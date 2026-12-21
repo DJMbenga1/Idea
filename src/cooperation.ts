@@ -21,13 +21,14 @@ export type Leg = {
   crossing: boolean
 }
 export const xy = (v: Point) => ({ x: v.x, y: v.y })
+// Support decisions can use reports without treating them as sightings.
+export function knownDown(u: Unit, id: number) {
+  return u.mind.witnessed.has(id) || u.squad.casualties.has(id)
+}
 export function buddy(b: Battle, u: Unit) {
   return b.units.find(
     (v) =>
-      v.side === u.side &&
-      v.slot === (u.s.buddy ?? u.slot ^ 1) &&
-      !v.reserve &&
-      !u.mind.witnessed.has(v.s.id),
+      v.side === u.side && v.slot === (u.s.buddy ?? u.slot ^ 1) && !v.reserve && !knownDown(u, v.s.id),
   )
 }
 export function recall(u: Unit, id: number) {
@@ -57,7 +58,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
   let best = -Infinity,
     mate: Unit | undefined
   for (const v of b.units) {
-    if (v === u || v.reserve || v.side !== u.side || u.mind.witnessed.has(v.s.id)) continue
+    if (v === u || v.reserve || v.side !== u.side || knownDown(u, v.s.id)) continue
     const id = v.s.id
     const d = distance(u, v)
     const known = u.mind.team.mates.get(id)

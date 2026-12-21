@@ -1504,3 +1504,24 @@
 .partnerChoice > div:first-of-type b {
   color: var(--gold);
 }
+.squadReadout {
+  margin-top: 10px;
+  padding: 10px 0 2px;
+  border-top: 1px solid #ffffff18;
+  font-size: 12px;
+}
+.squadReadout p {
+  font-size: 11px;
+  color: #bdcccf;
+  margin: 0;
+}
+.cohesionTrack {
+  margin: 6px 0;
+  background: #101c20;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.cohesionTrack div {
+  height: 4px;
+  background: var(--aqua);
+}

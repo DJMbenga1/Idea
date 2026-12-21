@@ -1,3 +1,4 @@
+import { pairsReplay } from './fixtures'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Battle, hz, resume } from '../src/sim'
@@ -281,8 +282,8 @@ test('brief occlusion suspends effective support, reacquisition resumes it and a
   assert.equal(u.mind.team.support, call.id)
 })
 
-test('the default move, completion, and reciprocal offer replay in order without future information', () => {
-  const plan = toPlan(defaults())
+test('the original pairs move, completion, and reciprocal offer replay in order without future information', () => {
+  const plan = pairsReplay()
   const b = new Battle(plan),
     u = b.units[0]
   while (!b.outcome && !occurred(b, u, 'handoff')) b.step()
@@ -305,7 +306,7 @@ test('the default move, completion, and reciprocal offer replay in order without
 })
 
 test('in the valley a former guard can accept a return offer and head for shelter', () => {
-  const b = new Battle(toPlan({ ...defaults(), map: 0, seed: 42837 }))
+  const b = new Battle(pairsReplay(42837, 0))
   while (!b.outcome && b.time < 40) b.step()
   const returned = b.signals.find((c) => c.returnedFor != null && c.recipients[0].result === 'Moving')!
   const prior = b.signals[returned.returnedFor!]

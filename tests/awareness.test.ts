@@ -1,3 +1,4 @@
+import { pairsReplay } from './fixtures'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Battle, hz, resume } from '../src/sim'
@@ -204,7 +205,7 @@ test('plan continuity drops immediately with incoming fire', () => {
   assert.ok(u.mind.options.every((o) => !('Continue current plan' in o.factors)))
 })
 test('event stepping finds the first matching tick and inspecting observations leaves replay identical', () => {
-  const plan = toPlan({ ...defaults(), seed: 42822 }),
+  const plan = pairsReplay(),
     b = new Battle(plan)
   const seen = new Map<string, number>()
   while (!b.outcome) {

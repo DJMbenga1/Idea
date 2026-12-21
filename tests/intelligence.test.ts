@@ -1,3 +1,4 @@
+import { pairsReplay } from './fixtures'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Battle, hz, resume } from '../src/sim'
@@ -290,9 +291,7 @@ test('a decision history entry reconstructs the exact step, including the pressu
 })
 
 test('seeded playground history explains interrupted aid and recovery without scripting the outcome', () => {
-  const setup = defaults()
-  setup.seed = 42836
-  const b = new Battle(toPlan(setup))
+  const b = new Battle(pairsReplay(42836))
   while (!b.outcome) b.step()
   const u = b.units[7]
   const interruption = u.mind.journal.find((e) => e.title === 'Treatment interrupted')

@@ -1,3 +1,4 @@
+import { coordinated, formationPoint } from './squad'
 import { caution, familiarity } from './cooperation'
 import { considerSupport, commitSupport, requestCover } from './team'
 import { reconsider, hesitating, reaction } from './psychology'
@@ -116,6 +117,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   }
   patrol(b, u)
   const arrived = distance(u, u.goal) < 0.2
+  const formation = formationPoint(b, u)
   const advance = mode === 'Advance'
   const far = !b.plan.elimination && distance(u, b.center) > radius
   const lowAmmo = u.mag + u.ammo === 0
@@ -155,14 +157,21 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       'Advance',
       partner
         ? last(partner.s) + ' is covering ' + hint + '. Move while the sector is covered.'
-        : advance
-          ? advanceReason + ' Orders favor movement.'
-          : bold && contact
-            ? 'Press forward despite the contact.'
-            : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
+        : formation
+          ? 'Move into the ' +
+            u.squad.order!.formation.toLowerCase() +
+            ' while closing on the objective.'
+          : advance
+            ? advanceReason + ' Orders favor movement.'
+            : bold && contact
+              ? 'Press forward despite the contact.'
+              : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
       {
         [mode + ' orders']: go,
         Confidence: confidence,
+        'Squad cohesion': coordinated(b, u) ? Math.round((u.squad.cohesion - 65) * 0.22) : 0,
+        'Taking initiative': u.squad.status === 'Initiative' ? 9 : 0,
+        'Lost direction': u.squad.status === 'Scattered' ? -24 : u.squad.status === 'Unclear' ? -13 : 0,
         [u.trait]: bold
           ? 12
           : watch

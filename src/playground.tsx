@@ -145,6 +145,18 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
         </label>
       </div>
       <div className="radioSetting">
+        <Users size={15} />
+        <span>Coordination</span>
+        <select
+          aria-label={teamName[side] + ' coordination'}
+          value={squad.coordination ?? 'Squad'}
+          onChange={(e) => change({ ...squad, coordination: e.target.value as Squad['coordination'] })}
+        >
+          <option value="Squad">Adaptive squad</option>
+          <option value="Pairs">Pairs only</option>
+        </select>
+      </div>
+      <div className="radioSetting">
         <Radio size={15} />
         <span>Team radio</span>
         <select

@@ -1,3 +1,4 @@
+import { formationPoint, inCommand, squadState, succeed, type SquadState } from './squad'
 import { spacedStep } from './spacing'
 import { offerCover, updateTeam, type TeamCall } from './team'
 import { muzzle, shotHeight } from './posture'
@@ -48,6 +49,7 @@ export type Event = {
 }
 
 export interface Unit extends Point {
+  squad: SquadState
   s: Soldier
   side: Side
   reserve: boolean
@@ -165,6 +167,7 @@ export function makeUnit(
     },
     face: side ? Math.PI : 0,
     memoryTime: 0,
+    squad: squadState(),
     mind: createMind(),
     path: [],
     travel: 0,
@@ -306,6 +309,7 @@ export class Battle {
     }
     this.oppositionLeader = this.units[team.length]
     for (const u of this.units) {
+      u.squad.commander = this.commander(u.side)!.s.id
       u.goal.x += this.center.x - 50
       if (!clear(this.boxes, u, u, 0, 0.42)) u.x = u.side ? 97 : 3
       if (!clear(this.boxes, u.goal, u.goal, 0, 0.42)) u.goal = { ...this.center }
@@ -323,7 +327,7 @@ export class Battle {
     return this.units.filter((u) => !u.side)
   }
   get leaderSkill() {
-    return this.leader?.s.stats.Leadership ?? 5
+    return this.leader && inCommand(this, this.leader) ? this.leader.s.stats.Leadership : 5
   }
   command(order: Order) {
     if (
@@ -355,6 +359,12 @@ export class Battle {
     } else this.order = o
     this.log(o === 'Reinforce' ? 'Reserves deployed' : o + ' acknowledged', 'good')
     for (const u of this.allies) {
+      if (!u.down && !u.reserve) {
+        u.squad.pending = u.squad.order = undefined
+        u.squad.lastHeard = this.time
+        u.squad.nextCall = 0
+        if (u.squad.status === 'Linked') u.squad.status = 'Assembling'
+      }
       u.path = []
       u.cover = undefined
       u.mind.shelter = undefined
@@ -384,7 +394,8 @@ export class Battle {
       gun = weapons[u.s.gun]
     const mode = this.mode(u)
     const leader = this.commander(u.side)
-    const leadership = leader && distance(u, leader) < 27 ? leader.s.stats.Leadership : 4
+    const leadership =
+      leader && inCommand(this, leader) && distance(u, leader) < 27 ? leader.s.stats.Leadership : 4
     u.stress = clamp(u.stress - dt * (4 + Composure * 0.4 + leadership * 0.18))
     if (!u.moving && this.time - u.lastThreat > 1.4)
       u.fatigue = clamp(u.fatigue - dt * (0.75 + Fitness * 0.075))
@@ -412,7 +423,8 @@ export class Battle {
       u.burst = 0
     }
     const v = u.target
-    const destination = u.aid?.stop ?? u.cover ?? u.mind.team.leg?.point ?? u.goal
+    const destination =
+      u.aid?.stop ?? u.cover ?? u.mind.team.leg?.point ?? formationPoint(this, u) ?? u.goal
     const approach = distance(u, destination) > 0.14
     const push = !!u.aid || u.advancing || !!u.cover
     const move =
@@ -451,7 +463,14 @@ export class Battle {
               0,
               0.4,
             )) *
-          (mode === 'Advance' ? 1.23 : 1)
+          (mode === 'Advance' ? 1.23 : 1) *
+          (u.aid || u.cover || u.mind.team.leg
+            ? 1
+            : u.squad.status === 'Scattered'
+              ? 0.58
+              : u.squad.status === 'Unclear'
+                ? 0.74
+                : 1)
         const step = Math.min(d, speed * dt)
         const next = d > 0.001 ? spacedStep(this, u, p, d, step) : undefined
         if (!next && u.path[0] === p && d > 0.001) {
@@ -694,19 +713,8 @@ export class Battle {
         }
       } else this.progress[side] = 0
     }
-    if (this.oppositionLeader?.down) {
-      this.oppositionLeader = alive
-        .filter((u) => u.side === 1)
-        .sort((a, b) => b.s.stats.Leadership - a.s.stats.Leadership)[0]
-      if (this.oppositionLeader)
-        this.log(this.name(this.oppositionLeader) + ' takes command', 'neutral', this.oppositionLeader)
-    }
-    if (this.leader?.down) {
-      this.leader = this.allies
-        .filter(active)
-        .sort((a, b) => b.s.stats.Leadership - a.s.stats.Leadership)[0]
-      if (this.leader) this.log(this.name(this.leader) + ' takes command', 'neutral', this.leader)
-    }
+    if (this.oppositionLeader?.down) this.oppositionLeader = succeed(this, this.oppositionLeader)
+    if (this.leader?.down) this.leader = succeed(this, this.leader)
     if (this.time >= this.duration) this.finish(this.plan.mission.defend ? 'Secured' : 'Timed out')
   }
 }

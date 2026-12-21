@@ -207,7 +207,9 @@ export interface Mission {
   day: number
 }
 export type RadioMode = 'Full' | 'Reports' | 'Silent'
+export type Coordination = 'Squad' | 'Pairs'
 export interface Plan {
+  coordination?: [Coordination, Coordination]
   radio?: [RadioMode, RadioMode]
   placements?: Placement[]
   adversary?: { team: Soldier[]; start: Order; route: Route }

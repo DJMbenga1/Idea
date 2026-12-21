@@ -1,5 +1,6 @@
 import {
   recall,
+  knownDown,
   participant,
   learn,
   xy,
@@ -12,6 +13,7 @@ import {
   type Partner,
   type Candidate,
 } from './cooperation'
+import { inCommand } from './squad'
 import { distance, type Point } from './arena'
 import { last } from './model'
 import { experience, note, reaction } from './psychology'
@@ -176,7 +178,8 @@ export function contactCall(b: Battle, u: Unit, c: Contact) {
     return
   }
   u.nextCall = b.time + 3.6
-  const reach = 14 + (b.commander(u.side)?.s.stats.Leadership ?? 6) * 1.8
+  const leader = b.commander(u.side)
+  const reach = 14 + (leader && inCommand(b, leader) ? leader.s.stats.Leadership : 6) * 1.8
   const listeners = b.units.filter(
     (v) => v !== u && v.side === u.side && !v.down && !v.reserve && distance(u, v) <= reach,
   )
@@ -215,7 +218,7 @@ export function offerCover(b: Battle, u: Unit) {
           (v) =>
             v.side === u.side &&
             v.s.id === relief.mate &&
-            !u.mind.witnessed.has(v.s.id) &&
+            !knownDown(u, v.s.id) &&
             !v.reserve &&
             distance(u, v) < 17,
         )
@@ -229,10 +232,19 @@ export function offerCover(b: Battle, u: Unit) {
     call.returnedFor = relief.call
     t.lastReturn = now
   }
-  call.reason = recipient ? 'Returning cover after a move' : 'Steady firing position'
+  const initiative = u.squad.status === 'Initiative'
+  call.reason = recipient
+    ? 'Returning cover after a move'
+    : initiative
+      ? 'Taking initiative'
+      : 'Steady firing position'
   t.returnTo = undefined
   t.covering = call.id
-  t.nextOffer = now + (u.s.role === 'Guard' ? 4.7 : u.s.role === 'Mover' ? 8.4 : 6.8) - experience(u)
+  t.nextOffer =
+    now -
+    (initiative ? 2 : 0) +
+    (u.s.role === 'Guard' ? 4.7 : u.s.role === 'Mover' ? 8.4 : 6.8) -
+    experience(u)
   note(
     b,
     u,
@@ -358,7 +370,7 @@ function reasonToStay(b: Battle, u: Unit, call: TeamCall, contact?: Contact) {
   if (u.mind.team.duty != null) return 'Already being covered'
   if (u.mind.team.covering != null) return 'Already covering someone'
   if (b.mode(u) === 'Hold') return 'Hold orders'
-  if (u.mind.witnessed.has(call.from)) return 'Covering teammate down'
+  if (knownDown(u, call.from)) return 'Covering teammate down'
   if (u.aid) return 'Giving first aid'
   if (u.pinned || u.panickedUntil > now || u.stress > 40) return 'Under pressure'
   if (u.reload || u.jam || !u.mag) return 'Weapon unavailable'
@@ -406,7 +418,7 @@ export function considerSupport(b: Battle, u: Unit, contact?: Contact) {
         t.support != null ||
         t.duty != null ||
         b.time >= call.until ||
-        u.mind.witnessed.has(call.from)
+        knownDown(u, call.from)
       ) {
         reply(b, u, call, 'Task changed')
       } else {
@@ -533,7 +545,7 @@ export function updateTeam(b: Battle, u: Unit) {
     recordOverlap(b, call)
     const reason = u.down
       ? 'Down'
-      : u.mind.witnessed.has(call.from)
+      : knownDown(u, call.from)
         ? 'Covering teammate down'
         : call.task === 'Aid' && !u.aid
           ? !u.kit
@@ -678,7 +690,7 @@ function waitingForSupport(b: Battle, u: Unit, mate: Unit, q: TeamCall) {
 function refusal(b: Battle, u: Unit, mate: Unit, q: TeamCall, local?: Contact, focus?: Contact) {
   const t = u.mind.team
   if (b.time >= q.until - 0.4) return 'Too late'
-  if (u.mind.witnessed.has(q.from)) return 'Teammate down'
+  if (knownDown(u, q.from)) return 'Teammate down'
   if (t.covering != null || t.support != null || t.duty != null || u.aid) return 'Already committed'
   if (u.reload || u.jam || u.mag < 2) return 'Weapon unavailable'
   const limit = u.trait === 'Protective' && q.task === 'Aid' ? 49 : 37

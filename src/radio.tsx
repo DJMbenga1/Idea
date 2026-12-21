@@ -1,3 +1,4 @@
+import { coordinated, trust } from './squad'
 import { originCall, activeCall, taskName, partnerName } from './cooperation'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -167,6 +168,57 @@ function Coverage({ c, b }: { c: TeamCall; b: Battle }) {
   )
 }
 
+function SquadReadout({ b, u }: Props) {
+  const s = u.squad
+  if (!coordinated(b, u)) return <p className="explain">Pairs only · No formation orders</p>
+  const order = s.order
+  const label = order ? order.formation : s.status
+  return (
+    <div className="squadReadout">
+      <div className="mindLine">
+        <b>
+          {label}
+          {order?.interval ? ' · ' + order.interval + ' m' : ''}
+        </b>
+        <span>Cohesion {Math.round(s.cohesion)}</span>
+      </div>
+      <div className="cohesionTrack">
+        <div style={{ width: s.cohesion + '%' }} />
+      </div>
+      {order && (
+        <p>
+          {
+            {
+              Column: 'Obstacles ahead',
+              Wedge: 'Open approach',
+              Line: 'Recent threat on open ground',
+              Hold: 'Hold orders',
+            }[order.formation]
+          }{' '}
+          · {radioMode(b, u) === 'Full' ? 'Squad radio' : 'Visual signal'}
+        </p>
+      )}
+      <p>
+        {u.down
+          ? 'Last direction before going down'
+          : order
+            ? (order.from === u.s.id ? 'Issued' : 'Received from ' + partnerName(b, order.from)) +
+              ' at ' +
+              timecode(s.lastHeard)
+            : s.status === 'Taking command'
+              ? 'Reorganizing · ' + Math.max(0, s.ready - b.time).toFixed(1) + 's'
+              : s.status === 'Initiative'
+                ? 'Steadying nearby teammates'
+                : s.status === 'Unclear'
+                  ? 'Misheard the call · Slowing down'
+                  : s.status === 'Scattered'
+                    ? 'Lost contact · Slowing down'
+                    : 'Waiting for direction'}
+        {s.errors > 0 && ' · Misheard ' + s.errors}
+      </p>
+    </div>
+  )
+}
 function TeamStatus({ u, b, choose }: Props) {
   const t = u.mind.team
   const members = b.units.filter((v) => v.side === u.side && v !== u && !v.reserve)
@@ -211,6 +263,7 @@ function TeamStatus({ u, b, choose }: Props) {
               </b>
               <small>
                 {v.s.role ?? 'Flexible'} · {status(v)}
+                {coordinated(b, u) && ' · Trust ' + trust(u, v.s.id)}
               </small>
               {m && m.helped + m.missed > 0 && (
                 <small>
@@ -402,7 +455,7 @@ export function TeamRadio(props: Props) {
         <div className="mindLine">
           <label>
             <Radio size={15} />
-            Team radio
+            Contacts & cover
           </label>
           <span>{modes[mode]}</span>
         </div>
@@ -420,8 +473,15 @@ export function TeamRadio(props: Props) {
         </div>
         <div className="mindLine">
           <span>{leader ? 'Led by ' + last(leader.s) : 'No active leader'}</span>
-          <span>{all.length === 1 ? '1 call' : 'Last ' + all.length + ' calls'}</span>
+          <span>
+            {all.length === 0
+              ? 'No exchanges yet'
+              : all.length === 1
+                ? '1 call'
+                : 'Last ' + all.length + ' calls'}
+          </span>
         </div>
+        <SquadReadout {...props} />
         <TeamStatus {...props} />
       </div>
       {current ? (
@@ -430,11 +490,11 @@ export function TeamRadio(props: Props) {
         <div className="mindSection">
           <p className="explain">
             {mode === 'Silent'
-              ? 'Radio silence. Each soldier relies on their own sight, hearing and memory.'
+              ? 'Radio silence. Soldiers use their own senses and can follow nearby visual signals.'
               : !filtered.length && all.length
                 ? 'No matching calls yet.'
                 : u.down || b.outcome
-                  ? 'No radio contact.'
+                  ? 'No contact reports or cover calls.'
                   : mode === 'Reports'
                     ? 'Waiting for a contact report. This team cannot offer covering fire.'
                     : 'Waiting for a call. Try Next radio to follow a report or Next bound to see this soldier accept cover.'}

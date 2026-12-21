@@ -1,3 +1,4 @@
+import { callForAid } from './squad'
 import { station, contactCall, receive, type ReportResult } from './team'
 import {
   certainty,
@@ -336,6 +337,7 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
     sight(b.boxes, b.map, u, mate, eyeHeight(u, b.time), falling ? eyeHeight(mate, b.time) : 0.35)
   if (!heard && !seen) return
   u.mind.witnessed.add(mate.s.id)
+  callForAid(b, u, mate)
   u.stress = clamp(u.stress + 29 - u.s.stats.Composure * 0.7)
   u.nextThink = Math.min(u.nextThink, b.time + reaction(u))
   note(

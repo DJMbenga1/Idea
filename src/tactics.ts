@@ -1,3 +1,4 @@
+import { inCommand, updateSquad } from './squad'
 import { checkCover, shotHeight } from './posture'
 import { clear, distance, sight, type Point } from './arena'
 import { clamp, last } from './model'
@@ -26,7 +27,7 @@ export function think(b: Battle, u: Unit) {
   perceive(b, u)
   const best = u.target,
     leader = b.commander(u.side)
-  const supported = !!leader && distance(leader, u) < 27
+  const supported = !!leader && inCommand(b, leader) && distance(leader, u) < 27
   const hurt = now - u.woundTime < 4.8
   const pinned = u.stress > 31 + skill.Composure + u.s.morale * 0.09 + veteran * 6
   const alarm = u.stress > 68 + skill.Composure * 0.68 + veteran * 8
@@ -65,6 +66,7 @@ export function think(b: Battle, u: Unit) {
 
   const previousPin = u.pinned
   u.pinned = pinned || u.panickedUntil > now
+  updateSquad(b, u)
   decide(b, u, supported)
   const behind = !!u.cover && distance(u, u.cover) < 0.2
   const shouldDuck = pinned || u.panickedUntil > now || (behind && (u.reload > 0 || u.stress > 32))

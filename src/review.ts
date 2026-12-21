@@ -2,6 +2,7 @@ import type { Battle, Unit } from './sim'
 
 export const stops = [
   'decision',
+  'formation',
   'sighting',
   'report',
   'radio',
@@ -23,6 +24,8 @@ export type Stop = (typeof stops)[number]
 export function occurred(b: Battle, u: Unit, stop: Stop) {
   const m = u.mind
   switch (stop) {
+    case 'formation':
+      return u.squad.lastChange === b.time
     case 'radio':
       return m.team.lastRadio === b.time
     case 'request':

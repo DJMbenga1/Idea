@@ -1,10 +1,26 @@
 # Blackridge
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.4.4 gives soldiers preferred partners, individual memories of past cooperation and the ability to ask for cover. Follow both sides of a call in the battlefield playground.
+A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.5.0 adds squad coordination to both the campaign and the playground.
 
-## Try the inspector
+## The functioning squad
 
-Open **Playground** and use **Reset setup** for the default four-on-four capture match at Belov Mill, seed **42822**. Leave both radios on **Reports + cover**. Resetting replaces your saved playground settings.
+Open **Playground** and choose **Reset setup** to restore the four-on-four match at Belov Mill, seed **42822**. Resetting replaces saved playground settings. Leave both teams on **Adaptive squad** and **Reports + cover**.
+
+1. Start the battle, pause and open **Team**. Select **Next formation** in the menu beside Next decision. Voss starts in a wedge and calls for a column at **00:03.02** as the route narrows. Choose Hayes to see the delay before his formation changes. Use **Perception** to see his current path.
+2. Follow Hayes through **00:15.80**. He mishears a direction and slows down. At **00:18.32** he receives a clear repeat. Check **History** to jump between these events.
+3. At **00:49.32** Hayes takes command. Select Cole to see how long it takes him to receive new instructions. Change Cole’s training to Veteran and replay the match to try a different response. Changing training can change the whole battle.
+4. For a comparison, set either team to **Pairs only**. Partners still exchange contact reports, request support, cover short moves and help observed casualties, subject to radio settings. This mode uses the earlier succession rules and disables squad orders and distress calls.
+
+### How coordination works
+
+- **Formation.** The leader uses terrain, recent personal contacts (including received reports), incoming fire and doctrine. Open approaches favor a wedge. A threat in open ground widens the line. Obstacles tighten the group into columns. Spacing is a target. Soldiers skip blocked or backward waypoints and keep their own objective, treatment, cover and supported moves. Hold prevents a formation advance.
+- **Communication.** Distance, stress and readiness affect delivery. Strain and low trust make a misunderstood call more likely. Reports only and Radio silence limit formation changes to nearby visual signals. Contact reports still require independent visual confirmation before firing. Team counts contact and cover exchanges separately from formation updates. History records changes and casualty notifications.
+- **Leadership.** Leadership, experience, stress and panic affect succession. A successor needs time to reorganize. Witnesses, soldiers who hear a casualty report and those who lose contact can fall out of formation at different times. Veterans who remain calm can keep moving, offer support sooner and help nearby soldiers regain cohesion.
+- **Trust and care.** Expand **Squad** in Team for each teammate’s trust score from the selected soldier’s perspective. Completed and missed exchanges affect trust for this battle. Nearby support, trust, stress and clear directions influence cohesion and the priority of advancing. A witness can report a casualty unless the radio is silent. A nearby helper can act on that report for ten seconds, subject to danger, route, dressing and single-helper checks.
+
+## Try the original pairs replays
+
+Use the default scenario with **Pairs only** on both sides and both radios on **Reports + cover**. Keep both sides in Pairs only after resetting for these examples.
 
 1. Start the battle, press **Resolve** and open **Results**. Select **Petric covered Voss · 3.3 m** under Gold. The game replays the exchange at half speed, then pauses.
 2. At **00:09.35**, Voss asks Petric for cover. Expand **Why Petric?** in **Team**. Hayes is his assigned partner, but he is moving. Petric reported the same area and has already stopped. Her score of 7.4 beats Cole’s 5.4 and Hayes’s 5.2.
@@ -59,7 +75,7 @@ Open **Playground** and use **Reset setup** for the default four-on-four capture
 
 ## Soldiers and field care
 
-The battlefield shows **v0.4.4 · WebGL 3D** or **v0.4.4 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+The battlefield shows **v0.5.0 · WebGL 3D** or **v0.5.0 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -86,7 +102,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.4.3. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.5.0. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -144,6 +160,7 @@ All 224 campaign checks finished before the limit. Difficulty still needs tuning
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
 - `src/arena.ts` defines cover, the mill interior, height on Drava Pass, line of sight and navigation.
 - `src/sim.ts` advances the battle at 40 fixed steps per second. `src/tactics.ts` handles suppression, stance and reactions to incoming fire. `src/posture.ts` checks peeks and firing clearance.
+- `src/squad.ts` handles succession, delayed formation orders, cohesion, initiative and casualty reports.
 - `src/team.ts` manages radio messages, requests, replies, handoffs and withdrawals. `src/cooperation.ts` evaluates partners, short routes and the memory of exposed ground. `src/spacing.ts` checks teammate clearance. `src/radio.tsx` displays the exchange timeline and replay controls.
 - `src/perception.ts` maintains personal observations, delayed messages, sensory limits and contact priorities. `src/evidence.ts` combines reports, records historical estimates and models hearing loss after loud shots. `src/judgment.ts` evaluates actions and records changes of intent.
 - `src/memory.ts` maintains anonymous areas and estimates movement. `src/cover.ts` compares nearby routes. `src/psychology.ts` handles response timing and judgment errors.

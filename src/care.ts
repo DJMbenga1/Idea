@@ -96,12 +96,13 @@ export function assess(b: Battle, u: Unit) {
     stop = { x: u.x, y: u.y }
   } else if (!u.target || danger > (protective ? 2.5 : 3.5)) {
     for (const mate of b.units) {
+      const reported = now - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < 10
       if (
         mate.side !== u.side ||
         mate.reserve ||
         mate.dead ||
         !mate.down ||
-        (!u.mind.witnessed.has(mate.s.id) && distance(u, mate) > 2.5) ||
+        (!reported && !u.mind.witnessed.has(mate.s.id) && distance(u, mate) > 2.5) ||
         mate.bleeding <= 0.05 ||
         now - mate.fell < 0.5
       )
@@ -109,7 +110,11 @@ export function assess(b: Battle, u: Unit) {
       const d = distance(u, mate)
       if (
         d >
-          (u.target ? (protective ? 5 : 3.8) : (protective ? 9.6 : 6.5) + u.s.stats.Fieldcraft * 0.18) ||
+          (u.target
+            ? protective
+              ? 5
+              : 3.8
+            : (protective ? 9.6 : 6.5) + (reported ? 3 : 0) + u.s.stats.Fieldcraft * 0.18) ||
         !clear(b.boxes, u, mate, 0, 0.36)
       )
         continue
