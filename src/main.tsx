@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.6.1</small>
+            Blackridge<small>PMC Manager · v0.6.2</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -447,12 +447,20 @@ function App() {
               Open Shots in the playground Inspector or a campaign replay. Choose Next shot, then Track
               to end. Select Map shot to compare the white aim point with the gold flight path. Drag the
               slider or select a flight log entry to see the round’s position and remaining energy while
-              the battle stays paused. The side view shows height over distance traveled. Latest returns
-              to the furthest step you’ve watched.
+              the battle stays paused. The graph shows height over distance traveled. Latest returns to
+              the furthest step you’ve watched.
             </p>
             <p>
-              Scroll down for the magazines, plate condition and balance at the current time. Reloads
-              retain partial magazines. A misfire costs a round.
+              Select Hits received to trace a hit back to the shooter. At impact shows the soldier’s pose
+              when the round arrived. The ring marks first contact. Each plate has nine zones. A strike
+              weakens its own zone and those sharing an edge. An intact zone can still stop a round
+              beside a breach. With Map shot open, select the plate and body entries separately to see
+              how much energy got through.
+            </p>
+            <p>
+              Select the name beside At impact to inspect that soldier. Expand Plate integrity to compare
+              both plates at the current battle time. Reloads retain partial magazines. A misfire costs a
+              round.
             </p>
             <h3>Wounds and first aid</h3>
             <p>

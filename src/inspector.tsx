@@ -377,8 +377,13 @@ function Journal({ u, seek }: { u: Unit; seek: Seek }) {
     </div>
   )
 }
-export type ReviewRequest = { tab: 'Team' | 'Shots'; sequence: number }
+export type ReviewRequest = {
+  tab: 'Team' | 'Shots'
+  sequence: number
+  shot?: { shooter: number; index: number }
+}
 export function Inspector({
+  reviewHit,
   followRound,
   mapShot,
   flight,
@@ -400,6 +405,7 @@ export function Inspector({
   mapShot: MapShot
   flight?: FlightReview
   review?: ReviewRequest
+  reviewHit: (shooter: Unit, index: number) => void
   plotted?: number
   plot: (n: number) => void
   signal?: number
@@ -509,7 +515,17 @@ export function Inspector({
         ) : tab === 'Team' ? (
           <TeamRadio seek={seek} u={u} b={b} choose={choose} signal={signal} trace={trace} />
         ) : tab === 'Shots' ? (
-          <Shots b={b} u={u} seek={seek} followRound={followRound} mapShot={mapShot} flight={flight} />
+          <Shots
+            b={b}
+            u={u}
+            initial={review?.shot?.shooter === u.s.id ? review.shot.index : undefined}
+            reviewHit={reviewHit}
+            choose={choose}
+            seek={seek}
+            followRound={followRound}
+            mapShot={mapShot}
+            flight={flight}
+          />
         ) : tab === 'Analysis' ? (
           <Analysis u={u} seek={seek} showRoute={showRoute} marked={marked} />
         ) : tab === 'History' ? (

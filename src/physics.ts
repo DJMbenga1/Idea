@@ -1,7 +1,8 @@
+import { strikePlate } from './armor'
 import { distance, durability, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
 import { clamp, weapons } from './model'
-import { bodyHit, eyeHeight, type Strike, type Limb } from './body'
+import { bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
 import { noticeCasualty, observeFall } from './perception'
 import { react } from './tactics'
 import { cancelAid, bloodLossRate } from './care'
@@ -62,21 +63,22 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   const owner = b.name(u)
   const incident = r.energy
   let armor = false
-  if (plate && u.plates[plate] > 0) {
-    const strength = u.plates[plate]
-    const power = weapons[r.from.s.gun].penetration
-    const residual = Math.max(0, r.energy - (1.12 * strength) / power)
-    u.plates[plate] = Math.max(0, strength - r.energy * power * 0.62)
-    armor = residual === 0
-    record(b, r, owner + ' · ' + plate + ' plate', armor ? 'Stopped' : 'Penetrated', residual, {
-      remaining: u.plates[plate],
-    })
-    if (!armor) loseEnergy(r, residual)
+  if (plate) {
+    const contact = hit.contact ?? { face: plate, zone: 4, x: 0.5, y: 0.5, incidence: 1 }
+    const zones = u.armor[plate]
+    if (zones[contact.zone] > 0) {
+      const residual = strikePlate(zones, contact, incident, weapons[r.from.s.gun].penetration)
+      armor = residual === 0
+      record(b, r, owner + ' · ' + plate + ' plate', armor ? 'Stopped' : 'Penetrated', residual, {
+        remaining: zones[contact.zone],
+      })
+      if (!armor) loseEnergy(r, residual)
+    }
   }
   if (!armor) {
     const region = hit.region ? (limb ? limb.split(' ')[0] + ' ' : '') + hit.region : (limb ?? part)
     const coverage =
-      !u.s.plates || part !== 'torso' ? '' : plate ? ' · broken plate' : ' · outside plate'
+      !u.s.plates || part !== 'torso' ? '' : plate ? ' · breached zone' : ' · outside plate'
     record(b, r, owner + ' · ' + region + coverage, 'Hit')
   }
   const factor =
@@ -235,7 +237,7 @@ function segment(b: Battle, r: Round, dt: number, elapsed: number) {
     end = hit.t
     ground = false
   }
-  let target: Unit | undefined, strike: Strike | undefined
+  let target: Unit | undefined, strike: BodyStrike | undefined
   const near: { v: Unit; t: number; d: number }[] = []
   for (const v of b.units) {
     if (v.down || v.reserve || v === r.from) continue
@@ -366,8 +368,24 @@ function resolve(b: Battle, s: Segment) {
     impact: !!box || ground || !!strike,
   })
   if (target && strike) {
+    const { contact } = strike
+    const before = target.s.plates && contact ? target.armor[contact.face][contact.zone] : undefined
+    const incident = r.energy
     wound(b, target, r, strike)
     const impact = r.shot.contacts.at(-1)!
+    // Copy the plate state now. A second strike can change it even on this same tick.
+    r.shot.impact = {
+      victim: target.s.id,
+      name: b.name(target),
+      stance: target.stance,
+      strike,
+      armor: target.s.plates
+        ? { front: target.armor.front.slice(), back: target.armor.back.slice() }
+        : undefined,
+      before,
+      incident,
+      residual: impact.result === 'Stopped' ? 0 : impact.before,
+    }
     impact.outcome = target.state + (target.side === r.from.side ? ' · Friendly fire' : '')
     return false
   }

@@ -738,13 +738,13 @@ export function flightCamera(shot: Shot): Camera {
 // Keep the labels and reticle the same size at every camera zoom.
 function flightMap(
   g: Ctx,
-  { shot, seconds }: FlightReview,
+  { shot, seconds, layer }: FlightReview,
   scale: number,
   cam: Camera,
   width: number,
   height: number,
 ) {
-  const cursor = sampleFlight(shot, seconds)
+  const cursor = sampleFlight(shot, seconds, layer)
   const x = (p: Position) => (p.x - cam.x) * scale + width / 2
   const y = (p: Position) => (flightY(p) - cam.y) * scale + height / 2
   g.save()
@@ -790,7 +790,7 @@ function flightMap(
   const labels: { x: number; y: number }[] = []
   for (const [i, c] of shot.contacts.entries()) {
     if (x(c) < 0 || x(c) > width || y(c) < 0 || y(c) > height) continue
-    const color = c.seconds <= seconds ? teal : '#bfcbcb'
+    const color = c.seconds <= seconds && (layer == null || i <= layer) ? teal : '#bfcbcb'
     const px = clamp(x(c), 14, width - 14)
     let py = y(c) < height / 2 ? y(c) + 32 : y(c) - 32
     while (labels.some((q) => Math.abs(q.x - px) < 24 && Math.abs(q.y - py) < 24))

@@ -1,0 +1,173 @@
+import { useEffect, useId, useRef } from 'react'
+import { ArrowRight, Shield } from 'lucide-react'
+import { halfWidth, rowAt, taper, top, width, zoneName, type Armor, type Plate } from './armor'
+import type { ImpactReview } from './ballistics'
+import { drawImpact } from './impactView'
+
+const percent = (n: number) => Math.round(n * 100) + '%'
+
+function PlateGrid({ armor, face, zone }: { armor: Armor; face: Plate; zone?: number }) {
+  const id = useId()
+  const cut = 100 * (0.5 - halfWidth(top) / width)
+  const outline = `${cut},0 ${100 - cut},0 100,${rowAt(taper) * 100} 100,100 0,100 0,${rowAt(taper) * 100}`
+  const values = armor[face]
+  return (
+    <svg
+      viewBox="-1 -1 102 102"
+      role="img"
+      aria-label={
+        face + ' plate integrity by row, left to right as worn. ' + values.map(percent).join(', ')
+      }
+    >
+      <defs>
+        <clipPath id={id}>
+          <polygon points={outline} />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${id})`}>
+        {values.map((n, i) => {
+          const x = ((i % 3) * 100) / 3,
+            y = (Math.floor(i / 3) * 100) / 3
+          return (
+            <g key={i}>
+              <title>
+                {zoneName(i)} · {percent(n)} integrity
+              </title>
+              <rect
+                x={x}
+                y={y}
+                width={100 / 3}
+                height={100 / 3}
+                fill={n === 0 ? '#732f32' : n < 0.5 ? '#775625' : n < 1 ? '#375654' : '#264447'}
+                stroke="#121a1d"
+                strokeWidth={1.2}
+              />
+              {zone === i && (
+                <rect
+                  x={x + 1.5}
+                  y={y + 1.5}
+                  width={100 / 3 - 3}
+                  height={100 / 3 - 3}
+                  fill="none"
+                  stroke="var(--gold)"
+                  strokeWidth={2}
+                />
+              )}
+              <text
+                textAnchor="middle"
+                x={x + 100 / 6}
+                y={y + (i === 0 || i === 2 ? 23 : 20)}
+                fontSize={10}
+                fontWeight="600"
+                fill={n === 1 ? '#96d7cc' : '#fff5e1'}
+              >
+                {Math.round(100 * n)}
+              </text>
+            </g>
+          )
+        })}
+      </g>
+      <polygon points={outline} fill="none" stroke="#84a6a5" />
+    </svg>
+  )
+}
+
+export function PlateStatus({ armor }: { armor: Armor }) {
+  return (
+    <details className="plateStatus">
+      <summary>
+        <Shield size={13} />
+        Plate integrity
+      </summary>
+      <div>
+        {(['front', 'back'] as const).map((face) => (
+          <div key={face}>
+            <PlateGrid armor={armor} face={face} />
+            {face} plate
+          </div>
+        ))}
+      </div>
+      <p>Percent remaining in each zone, from the wearer’s left to right.</p>
+    </details>
+  )
+}
+
+function Projection({ hit, profile = false }: { hit: ImpactReview; profile?: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    if (canvas.current) drawImpact(canvas.current, hit, profile)
+  }, [hit, profile])
+  return (
+    <figure>
+      <canvas
+        ref={canvas}
+        width="220"
+        height="220"
+        role="img"
+        aria-label={
+          (profile ? 'Side view of ' : 'Incoming path to ') + hit.name + ' · ' + hit.strike.region
+        }
+      />
+      <figcaption>{profile ? 'Side view' : 'Along flight'}</figcaption>
+    </figure>
+  )
+}
+
+export function ImpactDetail({
+  hit,
+  inspect,
+  time,
+}: {
+  hit: ImpactReview
+  inspect: () => void
+  time: string
+}) {
+  const { armor, strike, before, incident, residual } = hit
+  const contact = armor && strike.contact
+  const location = (strike.limb ? strike.limb.split(' ')[0] + ' ' : '') + strike.region
+  return (
+    <div className="mindSection impactReview">
+      <div className="mindLine">
+        <label>At impact · {time}</label>
+        <button onClick={inspect} aria-label={'Inspect ' + hit.name}>
+          {hit.name} <ArrowRight size={13} />
+        </button>
+      </div>
+      <div className="impactViews">
+        <Projection hit={hit} />
+        <Projection hit={hit} profile />
+      </div>
+      <div className="mindLine">
+        <b>{location}</b>
+        <span>
+          {hit.stance} · {armor ? 'Teal marks armor' : 'No plates'}
+        </span>
+      </div>
+      {armor && contact && before != null ? (
+        <div className="plateImpact">
+          <PlateGrid armor={armor} face={contact.face} zone={contact.zone} />
+          <div>
+            <b>
+              {contact.face} plate ·{' '}
+              {residual === 0 ? 'Stopped' : before === 0 ? 'Open zone' : 'Penetrated'}
+            </b>
+            <p>
+              {zoneName(contact.zone)} as worn
+              <br />
+              {percent(before)} → {percent(armor[contact.face][contact.zone])} integrity
+              <br />
+              {Math.round((Math.acos(contact.incidence) * 180) / Math.PI)}° from normal
+            </p>
+          </div>
+        </div>
+      ) : armor ? (
+        <p>The first contact fell outside plate coverage.</p>
+      ) : null}
+      <p>
+        {percent(incident)} energy on arrival
+        {contact &&
+          (residual === 0 ? ' · Blunt impact only' : ' · ' + percent(residual) + ' reached the body')}
+      </p>
+    </div>
+  )
+}

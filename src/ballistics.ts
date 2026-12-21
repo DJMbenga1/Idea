@@ -1,5 +1,6 @@
 import { elevation, type Box, type Point } from './arena'
-import type { Stance, Vec } from './body'
+import type { BodyStrike, Stance, Vec } from './body'
+import type { Armor } from './armor'
 import { weapons } from './model'
 import type { Battle, Round } from './sim'
 
@@ -18,7 +19,19 @@ export interface Contact extends Position {
   incidence?: number
   remaining?: number
 }
+export interface ImpactReview {
+  victim: number
+  name: string
+  stance: Stance
+  strike: BodyStrike
+  armor?: Armor
+  before?: number
+  incident: number
+  residual: number
+}
+
 export interface Shot {
+  impact?: ImpactReview
   tick: number
   target: string
   stance: Stance
@@ -125,7 +138,12 @@ export function response(r: Round, box: Box, hit: Surface) {
 
 // Replay interpolates only the already integrated path. Energy changes at the
 // instant of impact, including a plate and wound at the same point in time.
-export function sampleFlight(shot: Shot, seconds: number) {
+// Selecting a particular layer shows the energy immediately after that
+// contact. The time slider always includes all layers at the selected time.
+export function sampleFlight(shot: Shot, seconds: number, layer?: number) {
+  const c = layer != null ? shot.contacts[layer] : undefined
+  if (c && c.seconds === seconds)
+    return { seconds, meters: c.meters, x: c.x, y: c.y, z: c.z, energy: c.after }
   const t = Math.max(0, Math.min(seconds, shot.seconds))
   const next = shot.path.findIndex((p) => p.seconds > t)
   const a = shot.path[next < 0 ? shot.path.length - 1 : next - 1]
@@ -144,5 +162,5 @@ export function sampleFlight(shot: Shot, seconds: number) {
   }
 }
 
-export type FlightReview = { shot: Shot; seconds: number }
-export type MapShot = (index?: number, seconds?: number) => void
+export type FlightReview = { shot: Shot; seconds: number; layer?: number }
+export type MapShot = (index?: number, seconds?: number, layer?: number) => void

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Battle, hz, resume } from '../src/sim'
 import { defaults, toPlan } from '../src/scenario'
-import { bodyHit, mix, pose } from '../src/body'
+import { freshArmor, plateAt, strikePlate } from '../src/armor'
+import { impactFrame } from '../src/impactView'
+import { bodyHit, castBody, mix, pose } from '../src/body'
 import { exchange, loadKg, malfunction, settleWeapon } from '../src/handling'
 import { moveUnit } from '../src/motion'
 import { advanceRounds, fly } from '../src/physics'
@@ -316,4 +318,155 @@ test('the first arrival spends plate strength before a later arrival penetrates'
   )
   assert.equal(v.plates.front, 0)
   assert.equal(v.plates.back, 1)
+})
+
+test('adjacent plate zones can stop a follow-up that would penetrate the original zone', () => {
+  for (const shift of [0, -0.1]) {
+    const { b, v, launch } = lane()
+    function hit(offset: number) {
+      const r = Object.assign(launch(), { x: 44, y: 35 + offset, z: 1.2, vx: 800, vy: 0, vz: 0 })
+      assert.equal(b.fly(r), false)
+      return r.shot
+    }
+    const first = hit(0)
+    const saved = structuredClone(first)
+    const zone = first.impact!.strike.contact!.zone
+    const strength = v.armor.front[zone]
+    assert.ok(strength > 0 && strength < 1)
+    const second = hit(shift)
+    assert.equal(second.impact?.strike.contact?.face, 'front')
+    if (shift) {
+      assert.notEqual(second.impact!.strike.contact!.zone, zone)
+      assert.ok(second.impact!.before! > strength && second.impact!.before! < 1)
+      assert.equal(second.contacts[0].result, 'Stopped')
+      assert.equal(v.bleeding, 0)
+    } else {
+      assert.equal(second.impact?.before, strength)
+      assert.equal(second.contacts[0].result, 'Penetrated')
+      assert.ok(v.bleeding > 0)
+    }
+    assert.equal(v.armor.front[0], 1)
+    assert.ok(v.armor.back.every((n) => n === 1))
+    assert.deepEqual(first, saved)
+  }
+})
+
+test('a breach passes later rounds without consuming more armor or creating a second plate hit', () => {
+  const { b, v, launch } = lane()
+  const r = Object.assign(launch(), { x: 44, y: 35, z: 1.2, vx: 800, vy: 0, vz: 0 })
+  v.armor.front.fill(0)
+  b.fly(r)
+  assert.equal(r.shot.impact?.before, 0)
+  assert.equal(r.shot.impact?.incident, r.shot.impact?.residual)
+  assert.deepEqual(
+    r.shot.contacts.map((c) => c.result),
+    ['Hit'],
+  )
+  assert.match(r.shot.contacts[0].surface, /breached zone/)
+  assert.equal(v.wounds.length, 1)
+  assert.ok(v.armor.back.every((n) => n === 1))
+})
+
+test('the plate grid follows the spine and clips corners, including in a prone pose', () => {
+  const { u } = lane()
+  const front = bodyHit(u, 0, [2, 0, 1.2], [-4, 0, 0], 1)
+  const back = bodyHit(u, 0, [-2, 0, 1.2], [4, 0, 0], 1)
+  assert.equal(front?.contact?.zone, 7)
+  assert.equal(back?.contact?.zone, 7)
+  assert.equal(plateAt(0.11, 1.02, 0.12, -1), undefined)
+  assert.equal(plateAt(-0.1, 0.88, 0.12, -1)?.zone, 0)
+  assert.equal(plateAt(0.1, 0.42, -0.12, 1)?.zone, 8)
+  assert.equal(plateAt(0, 0.7, 0.12, 1), undefined)
+  u.stance = 'Prone'
+  const prone = bodyHit(u, 0, [0, 0, 2], [0, 0, -3], 1)
+  assert.equal(prone?.contact?.face, 'back')
+  assert.ok(prone!.contact!.incidence > 0.95)
+})
+
+test('a grazing plate contact traverses more material and only edge neighbors share damage', () => {
+  const direct = freshArmor()
+  const oblique = freshArmor()
+  const central = plateAt(0, 0.7, 0.15, -1)!
+  const energy = strikePlate(direct.front, central, 0.96, 1.25)
+  assert.ok(energy > 0)
+  assert.equal(direct.front[4], 0)
+  assert.equal(strikePlate(oblique.front, { ...central, incidence: 0.7 }, 0.96, 1.25), 0)
+  assert.ok(oblique.front[4] > 0)
+  for (const i of [0, 2, 6, 8]) assert.equal(oblique.front[i], 1)
+  for (const i of [1, 3, 5, 7]) assert.ok(oblique.front[i] > oblique.front[4] && oblique.front[i] < 1)
+  const opened = structuredClone(direct)
+  assert.equal(strikePlate(direct.front, central, 0.8, 1), 0.8)
+  assert.deepEqual(direct, opened)
+})
+
+test('a selected contact separates plate and body energy at the same time', () => {
+  const { b, v, launch } = lane()
+  v.armor.front.fill(0.42)
+  const r = Object.assign(launch(), { x: 44, y: 35, z: 1.2, vx: 800, vy: 0, vz: 0 })
+  b.fly(r)
+  const [plate, body] = r.shot.contacts
+  assert.equal(plate.seconds, body.seconds)
+  assert.equal(plate.after, body.before)
+  assert.ok(plate.after > 0)
+  assert.equal(sampleFlight(r.shot, plate.seconds, 0).energy, plate.after)
+  assert.equal(sampleFlight(r.shot, body.seconds, 1).energy, 0)
+  assert.equal(sampleFlight(r.shot, body.seconds).energy, 0)
+  assert.ok(sampleFlight(r.shot, body.seconds - 1e-6, 0).energy > plate.after)
+  assert.equal(r.shot.impact?.residual, plate.after)
+  assert.equal(r.shot.impact?.incident, plate.before)
+})
+
+test('a hit freezes the original pose, including occluding limbs, for both impact views', () => {
+  const { b, v, launch } = lane()
+  const r = Object.assign(launch(), { x: 44, y: 35, z: 1.3, vx: 800, vy: 0, vz: 0 })
+  b.fly(r)
+  const impact = r.shot.impact!
+  assert.equal(impact.strike.region, 'forearm')
+  assert.equal(impact.before, undefined)
+  const saved = structuredClone(impact)
+  v.stance = 'Prone'
+  v.face += 1.3
+  v.armor.front.fill(0)
+  assert.deepEqual(impact, saved)
+  for (const profile of [false, true]) {
+    const { x, y, origin, ray, candidates } = impactFrame(impact, profile, 220)
+    assert.ok(x > 0 && x < 220 && y > 0 && y < 220)
+    const body = impact.strike.body
+    for (let i = 4; i < 220; i += 11)
+      for (let j = 4; j < 220; j += 11) {
+        const start = origin(i, j)
+        assert.deepEqual(castBody(body, start, ray, 6, candidates(i, j)), castBody(body, start, ray, 6))
+      }
+    if (!profile) {
+      const hit = castBody(body, origin(x, y), ray, 6)!
+      assert.equal(hit.index, impact.strike.index)
+      hit.point.forEach((p, i) => assert.ok(Math.abs(p - impact.strike.point[i]) < 1e-8))
+    }
+  }
+})
+
+test('rewinding through a seeded plate penetration hides the future hit and reconstructs the damage', () => {
+  const plan = toPlan({ ...defaults(), seed: 42846 })
+  const battle = new Battle(plan)
+  while (!battle.outcome) battle.step()
+  const shot = battle.units[3].shotLog[3]
+  const target = battle.units[4]
+  const hit = shot.impact!
+  assert.equal(hit.victim, target.s.id)
+  assert.equal(hit.strike.contact?.zone, 7)
+  assert.equal(hit.armor?.front[7], 0)
+  assert.ok(hit.residual > 0 && hit.residual < 0.02)
+  assert.equal(
+    hit.armor?.back.every((n) => n === 1),
+    true,
+  )
+  const replay = resume({ plan, tick: shot.endTick! - 1, commands: [] }, false)
+  const air = replay.units[3].shotLog[3]
+  assert.ok(air)
+  assert.equal(Boolean(air.impact), false)
+  assert.equal(replay.units[4].armor.front[7], 1)
+  replay.step()
+  assert.deepEqual(air, shot)
+  assert.deepEqual(replay.units[4].armor, hit.armor)
+  assert.notEqual(replay.units[4].armor.front, air.impact?.armor?.front)
 })

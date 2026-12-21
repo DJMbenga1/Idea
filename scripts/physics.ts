@@ -1,6 +1,8 @@
 // Same maps and seeds as study.ts. Audit every shot and team inventory.
 import assert from 'node:assert/strict'
 import { sampleFlight } from '../src/ballistics'
+import { castBody } from '../src/body'
+import { impactFrame } from '../src/impactView'
 import { weapons } from '../src/model'
 import { defaults, toPlan } from '../src/scenario'
 import { Battle } from '../src/sim'
@@ -14,6 +16,9 @@ const totals = {
   penetrations: 0,
   deflections: 0,
   closePasses: 0,
+  impacts: 0,
+  plateStops: 0,
+  plateBreaches: 0,
 }
 const endings: Record<string, number> = {}
 for (let i = 0; i < runs; i++) {
@@ -52,7 +57,8 @@ for (let i = 0; i < runs; i++) {
       assert.equal(meters, shot.meters, label)
       meters = seconds = 0
       energy = 1
-      for (const c of shot.contacts) {
+      for (const [index, c] of shot.contacts.entries()) {
+        assert.equal(sampleFlight(shot, c.seconds, index).energy, c.after, label)
         assert.ok(c.seconds >= seconds && c.seconds <= shot.seconds && c.speed > 0, label)
         seconds = c.seconds
         assert.ok(c.before <= energy && c.before >= c.after && c.after >= 0, label)
@@ -74,8 +80,37 @@ for (let i = 0; i < runs; i++) {
       assert.ok(end.result !== 'Penetrated' && end.result !== 'Deflected', label)
       assert.equal(end.seconds, shot.seconds, label)
       assert.equal(sampleFlight(shot, shot.seconds).energy, end.after, label)
+      const hit = shot.impact
+      assert.equal(!!hit, !!end.outcome, label)
+      if (hit) {
+        const victim = b.units.find((v) => v.s.id === hit.victim)
+        assert.ok(victim && b.name(victim) === hit.name, label)
+        assert.equal(!!hit.armor, victim.s.plates, label)
+        const frame = impactFrame(hit, false, 220)
+        const { x, y, ray, origin, candidates } = frame
+        const sample = castBody(hit.strike.body, origin(x, y), ray, 6, candidates(x, y))
+        assert.equal(sample?.index, hit.strike.index, label)
+        assert.equal(sample?.contact?.zone, hit.strike.contact?.zone, label)
+        assert.ok(hit.residual >= 0 && hit.residual <= hit.incident, label)
+        if (hit.armor && hit.strike.contact) {
+          const { face, zone } = hit.strike.contact
+          assert.ok(hit.before != null && hit.before >= hit.armor[face][zone], label)
+          assert.notEqual(hit.armor[face], victim.armor[face], label)
+          if (hit.residual === 0) totals.plateStops++
+          else if (hit.before > 0) totals.plateBreaches++
+        } else assert.equal(hit.residual, hit.incident, label)
+        totals.impacts++
+      }
       endings[end.result] = (endings[end.result] ?? 0) + 1
       totals.rounds++
+    }
+  }
+  for (const v of b.units) {
+    const hits = b.units.flatMap((u) => u.shotLog).filter((s) => s.impact?.victim === v.s.id)
+    assert.equal(hits.length, v.wounds.length, seed + ' · ' + b.name(v))
+    for (const zones of [v.armor.front, v.armor.back]) {
+      assert.equal(zones.length, 9)
+      assert.ok(zones.every((n) => n >= 0 && n <= 1))
     }
   }
   for (const [key, delta] of stock) assert.equal(delta, 0, seed + ' · side/weapon ' + key)

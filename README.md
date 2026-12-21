@@ -1,14 +1,29 @@
 # Blackridge
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.6.1 adds a shot map and resolves competing impacts in order of arrival.
+A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.6.2 models local damage on each armor plate and lets you trace a hit from the soldier who received it back to the shooter.
 
-## Physical reality in 0.6.1
+## Physical reality in 0.6.2
 
 Open **Playground → Start battle → Inspector → Shots**. Choose **Next shot** from the menu beside Next decision, then press the button. **Track to end** follows an airborne round until it stops, leaves the map or the battle ends. You can also **Resolve** the battle, select a soldier and choose a round. Campaign reports offer the same controls under **Replay**.
 
 - **Map shot** pauses at the last observed step of the round’s flight and frames the whole recorded path. The white crosshair marks the target point at launch. The gold line follows the round. The numbered markers match the flight log.
 - **Drag the slider** or select a log entry to move the cursor on both the map and the height profile. Read the elapsed milliseconds, distance traveled and energy remaining. Only the cursor moves. Soldiers, cover and equipment stay at the paused battle time. The cursor interpolates between recorded positions and applies each energy loss at contact.
 - **Launch** and **End** jump to the corresponding battle steps. With the map closed, selecting a log entry also jumps to its battle step. **Latest** returns to the furthest step you’ve watched, restoring access to later shots.
+
+### Inspect an impact
+
+Select a soldier in **Inspector → Shots**. **Hits received** lists rounds that have reached that soldier so far, including armor stops. Choose an entry to pause and select the shooter and round. Scroll to **At impact** to see the soldier’s pose and armor when the round arrived. Select the name next to the timestamp to return to that soldier.
+
+- **Along flight** looks in the round’s direction on its final approach. **Side view** shows the round entering from the left. The ring marks first contact, gold highlights the region struck and teal marks plate coverage. The images use the same collision volumes as the simulation and omit equipment that does not stop rounds.
+- The plate diagram shows the percentage remaining in each zone immediately after the strike. Read both plates from the wearer’s left to right. **Plate integrity** in the equipment panel shows both plates at the current battle time. **Front minimum** and **Back minimum** report their weakest zones.
+- When a plate and body share a timestamp, open **Map shot** and select the numbered contacts separately. The slider alone shows the energy after all contacts at that time.
+
+Use the starting Belov Mill teams with **Resolve** to check these examples.
+
+| Seed | Inspect | Hits received | What to look for |
+| --- | --- | --- | --- |
+| 42835 | Marek Voss | Nasser #5 at 00:30.77 | The middle left zone of the front plate stops the shot. It retains 25% integrity. The three zones sharing an edge retain 87%. |
+| 42846 | Rafael Costa | Petric #4 at 00:32.45 | The lower center zone breaks. At 37.6 ms, contact 1 leaves 1% of launch energy. Contact 2 stops the round in the chest. |
 
 ### Follow a round through Belov Mill
 
@@ -20,13 +35,14 @@ Use the starting four-on-four setup, seed **42822**, with both teams on Adaptive
 
 As a separate first-aid example, set both teams to **Pairs only** with seed **42852**. Incoming fire interrupts Cole while treating Voss at **00:49.52**. He resumes care at **00:52.90** and stabilizes her at **00:57.40**.
 
-The profile plots height above the map datum against distance traveled. Its vertical scale changes per shot. A miss reports the horizontal offset from the intended target’s centerline, the round’s height over local ground and any movement by the target since launch. The log records the shooter’s stance, balance, fatigue, aim offset and residual recoil at launch. Each impact gives the speed on arrival. A plate and the body behind it can share a timestamp. The cursor shows the energy left after both contacts.
+The profile plots height above the map datum against distance traveled. Its vertical scale changes per shot. A miss reports the horizontal offset from the intended target’s centerline, the round’s height over local ground and any movement by the target since launch. The log records the shooter’s stance, balance, fatigue, aim offset and residual recoil at launch. Each impact gives the speed on arrival. A plate and the body behind it can share a timestamp. Select a contact in the flight log with the map open to inspect the energy left after that layer.
 
 ### What determines the outcome
 
 - **Flight and cover.** Each round leaves the animated barrel with its own velocity. Gravity changes its pitch and drag reduces its speed. Each step checks the swept segment for the first intersection, then spends any remaining time after a penetration or reflection. Material, thickness along the path and weapon determine the energy cost. Incidence is measured from the surface normal, so 0° is square on and 90° is grazing. Shallow strikes can reflect off stone and masonry. Energy deposited in crates and low barricades weakens them. Collapse opens sight lines and rebuilds navigation.
 - **Timing and near misses.** Within each 25 ms step, the earliest contact takes effect first. A round can break a barricade or weaken a plate before a later round reaches it. Exact ties follow launch order. A close pass triggers stress once per soldier per round, when the round passes the soldier with a clear line between them. Cover can shield the soldier. Height above the soldier’s stance counts toward clearance.
-- **Body and vest.** Ellipsoids follow the head, chest, abdomen and pelvis. Capsules follow the neck, limbs and feet. The first region touched counts, including an arm in front of a vest. Front and back plates follow the chest separately, leaving the sides and lower abdomen exposed. A stop can cause blunt trauma. A perforation passes residual energy to the body. Plates start each battle intact.
+- **Body and vest.** Ellipsoids follow the head, chest, abdomen and pelvis. Capsules follow the neck, limbs and feet. The first region touched counts, including an arm in front of a vest. Front and back plates follow the chest separately, leaving the sides and lower abdomen exposed.
+- **Plate damage.** Each plate begins a battle with nine intact zones. The angle of the incoming round changes the effective thickness, with a cap at grazing angles. Resistance depends on the struck zone’s integrity. A stop can cause blunt trauma. A penetration breaks the zone and passes residual energy to the body. Zones sharing an edge absorb some damage. A broken zone offers no further resistance. The opposite plate takes no damage.
 - **Handling and ammunition.** Recoil carries into the next shot and settles over time. Posture, injuries and balance affect control. Each weapon starts with one loaded magazine and four spares. A swap takes the fullest spare and keeps a partial magazine separate. Nearby teammates with the same weapon can pass a whole magazine. Heat, fatigue and fieldcraft affect the chance of a malfunction. A misfire discards a dud. A feed jam takes longer to clear and retains the round.
 - **Movement.** Acceleration limits starting, turning and stopping. Abrupt changes, impacts and firing disturb balance. The weapon, magazines, ammunition, dressing and vest contribute to carried weight. Distance, climbing, stance and changes of speed affect fatigue. Rest restores balance and reduces fatigue.
 
@@ -128,7 +144,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-The battlefield shows **v0.6.1 · WebGL 3D** or **v0.6.1 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+The battlefield shows **v0.6.2 · WebGL 3D** or **v0.6.2 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -155,7 +171,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.6.1. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.6.2. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -169,7 +185,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Exercise perception, decisions, replay, rendering, campaign progress, field care and large encounters |
-| `npm run physics` | Audit ammunition, flight timing, energy, close passes and final outcomes across 24 seeded matches |
+| `npm run physics` | Audit ammunition, flight timing, energy, close passes, impact views and armor across 24 seeded matches |
 | `npm run command` | Compare first handovers using Automatic and the second soldier as deputy |
 | `npm run formations` | Measure spacing and recovery from unclear directions in 16 repeatable matches |
 | `npm run study` | Compare 24 repeatable four-on-four playground battles across the four maps |
@@ -180,19 +196,19 @@ npm run dev
 
 ## Simulation checks
 
-### Shot accounting in v0.6.1
+### Shot accounting in v0.6.2
 
-`npm run physics` cycles through all four maps with seeds 42817–42840. The audit checks magazine totals by team and weapon, including duds. It also checks that recorded distances and flight times never decrease, energy never increases and the cursor agrees with the final record for every round.
+`npm run physics` cycles through all four maps with seeds 42817–42840. The audit checks magazine totals, flight times, distance traveled and energy at each contact. It also traces the incoming view through the hit marker and checks that it reaches the recorded body region and armor zone.
 
-| Outcome across 24 matches | v0.6.0 | v0.6.1 |
-| --- | ---: | ---: |
-| Left the map | 1,107 | 1,171 |
-| Stopped on terrain, cover or armor | 678 | 769 |
-| Reached a body region | 192 | 208 |
-| Airborne when the battle ended | 3 | 6 |
-| **Total rounds** | **1,980** | **2,154** |
+| Outcome across 24 matches | v0.6.0 | v0.6.1 | v0.6.2 |
+| --- | ---: | ---: | ---: |
+| Left the map | 1,107 | 1,171 | 1,156 |
+| Stopped on terrain, cover or armor | 678 | 769 | 760 |
+| Reached a body region | 192 | 208 | 207 |
+| Airborne when the battle ended | 3 | 6 | 6 |
+| **Total rounds** | **1,980** | **2,154** | **2,129** |
 
-The new timing and stress responses can change the course of a match, including how many shots soldiers take. The v0.6.1 runs recorded 138 penetrations, 36 deflections and 2,042 close passes. These can occur before a round’s final outcome. Cover collapsed 42 times. Of 18 malfunctions, nine discarded a dud.
+The v0.6.2 audit recorded 209 impacts on soldiers, including two armor stops. None of these matches included a plate penetration. The separate seed 42846 replay checks penetration and rewind. Across the 24 matches, the simulation recorded 133 material penetrations, 36 deflections and 2,021 close passes. Cover collapsed 39 times. Seven of 16 malfunctions discarded a dud.
 
 ### Leadership changes in v0.5.2
 

@@ -1,3 +1,4 @@
+import { ImpactDetail, PlateStatus } from './impact'
 import { useState } from 'react'
 import { Crosshair, Timer, Map as MapIcon } from 'lucide-react'
 import { timecode } from './analysis'
@@ -92,6 +93,9 @@ function Profile({
 }
 
 export function Shots({
+  initial,
+  reviewHit,
+  choose,
   b,
   u,
   seek,
@@ -101,22 +105,39 @@ export function Shots({
 }: {
   b: Battle
   u: Unit
+  initial?: number
+  reviewHit: (shooter: Unit, index: number) => void
+  choose: (soldier: Unit) => void
   seek: (tick: number) => void
   followRound: (shot: Shot) => void
   mapShot: MapShot
   flight?: FlightReview
 }) {
-  const [locked, select] = useState<number>()
+  const [locked, select] = useState<number | undefined>(initial)
+  const received = b.units
+    .flatMap((shooter) =>
+      shooter.shotLog.flatMap((s, i) =>
+        s.impact?.victim === u.s.id
+          ? [{ shooter, i, end: s.contacts.at(-1)!, hit: s.impact, launch: s.tick }]
+          : [],
+      ),
+    )
+    .sort((a, b) => (b.launch - a.launch) / hz + (b.end.seconds - a.end.seconds))
   const gun = weapons[u.s.gun]
   const list = u.shotLog
   const index = locked != null && locked < list.length ? locked : list.length - 1
   const shot = list[index]
   const finish = shot?.contacts.at(-1)
-  const cursor = flight && flight.shot === shot ? sampleFlight(shot, flight.seconds) : undefined
+  const cursor =
+    flight && flight.shot === shot ? sampleFlight(shot, flight.seconds, flight.layer) : undefined
   const events = shot
     ? [...shot.contacts, ...shot.closePasses].sort((a, b) => a.seconds - b.seconds)
     : []
-  const current = cursor ? events.findLast((c) => c.seconds <= cursor.seconds) : undefined
+  const current = cursor
+    ? flight?.layer != null
+      ? shot.contacts[flight.layer]
+      : events.findLast((c) => c.seconds <= cursor.seconds)
+    : undefined
   return (
     <>
       <div className="mindSection timing shotReview">
@@ -129,6 +150,27 @@ export function Shots({
             {u.hits} {u.hits === 1 ? 'hit' : 'hits'} · {u.shots} fired
           </span>
         </div>
+        {!!received.length && (
+          <select
+            className="received"
+            aria-label="Hits received"
+            value=""
+            onChange={(e) => {
+              const hit = received[+e.target.value]
+              if (hit) reviewHit(hit.shooter, hit.i)
+            }}
+          >
+            <option disabled value="">
+              Hits received · {received.length}
+            </option>
+            {received.map(({ shooter, i, end, hit }, n) => (
+              <option key={n} value={n}>
+                {timecode(end.tick / hz)} · {b.name(shooter)} #{i + 1} ·{' '}
+                {hit.before != null ? hit.strike.plate + ' plate' : hit.strike.region}
+              </option>
+            ))}
+          </select>
+        )}
         {!shot ? (
           <p>No rounds fired yet. Choose Next shot in the playback controls to find a launch.</p>
         ) : (
@@ -183,7 +225,11 @@ export function Shots({
                   <span>Flight</span>
                   <span>Contacts</span>
                 </div>
-                <small>Battle paused at {timecode(b.time)} · Slide to trace the round</small>
+                <small>
+                  {flight?.layer != null && current && 'surface' in current
+                    ? 'After contact ' + (flight.layer + 1) + ' · ' + current.surface
+                    : 'Battle paused at ' + timecode(b.time) + ' · Slide to trace the round'}
+                </small>
               </div>
             ) : (
               <div className="mindLine">
@@ -221,6 +267,16 @@ export function Shots({
           </>
         )}
       </div>
+      {shot?.impact && (
+        <ImpactDetail
+          hit={shot.impact}
+          time={timecode(shot.endTick! / hz)}
+          inspect={() => {
+            const victim = b.units.find((v) => v.s.id === shot.impact?.victim)
+            if (victim) choose(victim)
+          }}
+        />
+      )}
       {shot && (
         <div className="mindSection">
           <div className="mindLine">
@@ -241,7 +297,11 @@ export function Shots({
               className="shotContact"
               key={i}
               aria-current={current === c ? 'step' : undefined}
-              onClick={() => (cursor ? mapShot(index, c.seconds) : seek(c.tick))}
+              onClick={() =>
+                cursor
+                  ? mapShot(index, c.seconds, 'surface' in c ? shot.contacts.indexOf(c) : undefined)
+                  : seek(c.tick)
+              }
             >
               <span>
                 {'surface' in c && <strong>{shot.contacts.indexOf(c) + 1}</strong>}
@@ -258,7 +318,13 @@ export function Shots({
                   <small>
                     {percent(c.before)} → {percent(c.after)} energy
                     {c.remaining != null
-                      ? ' · ' + (c.remaining > 0 ? percent(c.remaining) + ' integrity' : 'Broken')
+                      ? ' · ' +
+                        (c.remaining > 0
+                          ? percent(c.remaining) +
+                            (c.thickness == null ? ' zone integrity' : ' integrity')
+                          : c.thickness == null
+                            ? 'Zone broken'
+                            : 'Broken')
                       : ''}
                   </small>
                   {c.incidence != null && (
@@ -331,16 +397,17 @@ export function Shots({
           {u.s.plates ? (
             <>
               <span>
-                Front plate <b>{percent(u.plates.front)}</b>
+                Front minimum <b>{percent(u.plates.front)}</b>
               </span>
               <span>
-                Back plate <b>{percent(u.plates.back)}</b>
+                Back minimum <b>{percent(u.plates.back)}</b>
               </span>
             </>
           ) : (
             <span>No plates</span>
           )}
         </div>
+        {u.s.plates && <PlateStatus armor={u.armor} />}
       </div>
     </>
   )

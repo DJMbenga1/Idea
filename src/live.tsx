@@ -83,7 +83,7 @@ export function Live({
     paused && inspecting && !observer && reviewPath?.id === selected && reviewPath.tick === b.tick
       ? reviewPath.flight
       : undefined
-  const mapShot: MapShot = (index, seconds) => {
+  const mapShot: MapShot = (index, seconds, layer) => {
     if (index == null) {
       reset()
       return
@@ -91,7 +91,7 @@ export function Live({
     const shot = subject.shotLog[index]
     if (!shot) return
     if (flight?.shot === shot && seconds != null) {
-      mark({ tick: b.tick, id: selected, flight: { shot, seconds } })
+      mark({ tick: b.tick, id: selected, flight: { shot, seconds, layer } })
       return
     }
     // Freeze the world at the last observed step of this flight. The slider
@@ -105,7 +105,7 @@ export function Live({
     mark({
       tick: snapshot.tick,
       id: selected,
-      flight: { shot: saved, seconds: seconds ?? saved.seconds },
+      flight: { shot: saved, seconds: seconds ?? saved.seconds, layer },
     })
   }
   const marked =
@@ -711,7 +711,7 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.6.1 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.6.2 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
               <button
@@ -910,6 +910,15 @@ export function Live({
           )}
           {inspecting ? (
             <Inspector
+              reviewHit={(shooter, index) => {
+                pause(true)
+                choose(shooter)
+                requestReview((previous) => ({
+                  tab: 'Shots',
+                  sequence: (previous?.sequence ?? 0) + 1,
+                  shot: { shooter: shooter.s.id, index },
+                }))
+              }}
               mapShot={mapShot}
               flight={flight}
               followRound={(shot) => {

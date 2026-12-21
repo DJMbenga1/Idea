@@ -1,3 +1,4 @@
+import { plateAt, type Plate, type PlateContact } from './armor'
 import { clamp } from './model'
 import type { Unit } from './sim'
 export type Vec = [number, number, number] // local forward, right, up in metres
@@ -227,12 +228,13 @@ function rig(u: Unit, time: number, stance: Stance) {
   })
   return { hip, shoulders, head, limbs, barrel, fall: f, angle }
 }
-export type Plate = 'front' | 'back'
+export type { Plate } from './armor'
 export interface Strike {
   part: Part
   limb?: Limb
   region?: string
   plate?: Plate
+  contact?: PlateContact
   t: number
 }
 
@@ -264,56 +266,105 @@ function capsule(a: Vec, v: Vec, start: Vec, end: Vec, r: number) {
   return height >= 0 && height <= 1 ? t : Math.min(entry(w, v, r), entry(sub(a, end), v, r))
 }
 
-// Sweep in the same forward/right/up frame as the animated skeleton.
-export function bodyHit(u: Unit, time: number, a: Vec, v: Vec, maxT: number): Strike | undefined {
+// Keep the exact collision geometry used by a hit. Only numerical data is
+// stored in a replay, with no references back to live soldiers or weapons.
+interface Volume {
+  part: Part
+  region: string
+  limb?: Limb
+  center: Vec
+  shape: { radii: Vec } | { end: Vec; radius: number }
+}
+
+export function collisionBody(u: Unit, time: number) {
   const p = pose(u, time)
-  let hit: Strike | undefined
-  function check(t: number, part: Part, region: string, limb?: Limb, plate?: Plate) {
-    if (t <= maxT && (!hit || t < hit.t)) hit = { t, part, region, limb, plate }
-  }
   const spine = sub(p.shoulders, p.hip)
   const length = Math.hypot(...spine)
   const tilt = Math.hypot(spine[0], spine[2])
   const up = spine.map((n) => n / length) as Vec
   const front: Vec = [spine[2] / tilt, 0, -spine[0] / tilt]
   const right: Vec = [up[1] * front[2], up[2] * front[0] - up[0] * front[2], -up[1] * front[0]]
-  function ellipsoid(center: Vec, depth: number, width: number, height: number) {
-    const scale = (q: Vec): Vec => [dot(q, front) / depth, dot(q, right) / width, dot(q, up) / height]
-    return entry(scale(sub(a, center)), scale(v), 1)
+  const volumes: Volume[] = []
+  function oval(part: Part, region: string, center: Vec, radii: Vec) {
+    volumes.push({ part, region, center, shape: { radii } })
   }
-  check(ellipsoid(p.head, 0.127, 0.103, 0.147), 'head', 'head')
-  check(capsule(a, v, p.shoulders, p.head, 0.073), 'head', 'neck')
-  const chest = ellipsoid(mix(p.hip, p.shoulders, 0.73), 0.158, 0.205, 0.213)
-  if (chest <= maxT) {
-    const point = sub(along(a, v, chest), p.hip)
-    const across = Math.abs(dot(point, right)),
-      h = dot(point, up) / length
-    const face = dot(point, front)
-    // The plate follows the rib cage even when prone. Leave the shoulders,
-    // flanks and lower abdomen exposed. Clip the two top corners.
-    const covered =
-      h >= 0.41 &&
-      h <= 1.03 &&
-      across < 0.14 - Math.max(0, h - 0.87) * 0.26 &&
-      Math.abs(face) > 0.064 &&
-      face * dot(v, front) < 0
-    check(chest, 'torso', 'chest', undefined, covered ? (face > 0 ? 'front' : 'back') : undefined)
+  function bone(part: Part, region: string, center: Vec, end: Vec, radius: number, limb?: Limb) {
+    volumes.push({ part, region, center, shape: { end, radius }, limb })
   }
-  check(ellipsoid(mix(p.hip, p.shoulders, 0.31), 0.142, 0.17, 0.174), 'abdomen', 'abdomen')
-  check(ellipsoid(p.hip, 0.14, 0.187, 0.132), 'abdomen', 'pelvis')
+  oval('head', 'head', p.head, [0.127, 0.103, 0.147])
+  bone('head', 'neck', p.shoulders, p.head, 0.073)
+  oval('torso', 'chest', mix(p.hip, p.shoulders, 0.73), [0.158, 0.205, 0.213])
+  oval('abdomen', 'abdomen', mix(p.hip, p.shoulders, 0.31), [0.142, 0.17, 0.174])
+  oval('abdomen', 'pelvis', p.hip, [0.14, 0.187, 0.132])
   for (const l of p.limbs) {
     const arm = limb(l.j, 'arm'),
       leg = limb(l.j, 'leg')
     if (u.lost !== arm) {
-      check(capsule(a, v, l.shoulder, l.elbow, 0.087), 'arm', 'upper arm', arm)
-      check(capsule(a, v, l.elbow, l.hand, 0.069), 'arm', 'forearm', arm)
-      check(entry(sub(a, l.hand), v, 0.074), 'arm', 'hand', arm)
+      bone('arm', 'upper arm', l.shoulder, l.elbow, 0.087, arm)
+      bone('arm', 'forearm', l.elbow, l.hand, 0.069, arm)
+      bone('arm', 'hand', l.hand, l.hand, 0.074, arm)
     }
     if (u.lost !== leg) {
-      check(capsule(a, v, l.thigh, l.knee, 0.106), 'leg', 'thigh', leg)
-      check(capsule(a, v, l.knee, l.boot, 0.082), 'leg', 'shin', leg)
-      check(capsule(a, v, l.boot, offset(l.boot, 0.13, 0, -0.015), 0.077), 'leg', 'foot', leg)
+      bone('leg', 'thigh', l.thigh, l.knee, 0.106, leg)
+      bone('leg', 'shin', l.knee, l.boot, 0.082, leg)
+      bone('leg', 'foot', l.boot, offset(l.boot, 0.13, 0, -0.015), 0.077, leg)
     }
   }
-  return hit
+  return { hip: p.hip, front, right, up, length, volumes }
+}
+export type CollisionBody = ReturnType<typeof collisionBody>
+
+export function castBody(body: CollisionBody, a: Vec, v: Vec, maxT: number, candidates?: number[]) {
+  const { front, right, up, volumes } = body
+  let index = -1,
+    t = maxT
+  const count = candidates?.length ?? volumes.length
+  for (let n = 0; n < count; n++) {
+    const i = candidates?.[n] ?? n
+    const { center, shape } = volumes[i]
+    let at: number
+    if ('radii' in shape) {
+      const [depth, width, height] = shape.radii
+      const scale = (q: Vec): Vec => [dot(q, front) / depth, dot(q, right) / width, dot(q, up) / height]
+      at = entry(scale(sub(a, center)), scale(v), 1)
+    } else {
+      at = capsule(a, v, center, shape.end, shape.radius)
+    }
+    if (at < t || (index < 0 && at === t)) {
+      t = at
+      index = i
+    }
+  }
+  if (index < 0) return
+  const point = along(a, v, t)
+  const volume = volumes[index]
+  let contact: PlateContact | undefined
+  if (volume.part === 'torso') {
+    const p = sub(point, body.hip)
+    contact = plateAt(
+      dot(p, right),
+      dot(p, up) / body.length,
+      dot(p, front),
+      dot(v, front) / Math.hypot(...v),
+    )
+  }
+  return { t, index, point, contact }
+}
+
+export interface BodyStrike extends Strike {
+  body: CollisionBody
+  index: number
+  point: Vec
+  direction: Vec
+}
+
+// Sweep in the same forward/right/up frame as the animated skeleton.
+export function bodyHit(u: Unit, time: number, a: Vec, v: Vec, maxT: number): BodyStrike | undefined {
+  const body = collisionBody(u, time)
+  const hit = castBody(body, a, v, maxT)
+  if (!hit) return
+  const { part, region, limb } = body.volumes[hit.index]
+  const speed = Math.hypot(...v)
+  const direction: Vec = speed ? [v[0] / speed, v[1] / speed, v[2] / speed] : [1, 0, 0]
+  return { ...hit, body, direction, part, region, limb, plate: hit.contact?.face }
 }

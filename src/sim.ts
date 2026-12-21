@@ -1,3 +1,4 @@
+import { freshArmor, type Armor } from './armor'
 import { record, type Shot } from './ballistics'
 import { exchange, settleWeapon, malfunction, kick } from './handling'
 import type { Handover } from './command'
@@ -128,7 +129,8 @@ export interface Unit extends Point {
   blood: number
   bleeding: number
   conscious: number
-  plates: { front: number; back: number }
+  armor: Armor
+  readonly plates: { front: number; back: number }
   shotLog: Shot[]
   jam: number
   jams: number
@@ -241,7 +243,10 @@ export function makeUnit(
     blood: 100,
     bleeding: 0,
     conscious: 100,
-    plates: { front: 1, back: 1 },
+    armor: freshArmor(),
+    get plates() {
+      return { front: Math.min(...this.armor.front), back: Math.min(...this.armor.back) }
+    },
     shotLog: [],
     jam: 0,
     jams: 0,
