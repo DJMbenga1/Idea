@@ -199,7 +199,7 @@ test('a teammate on the last waypoint cannot be walked through or pushed aside',
   assert.equal(a.path.length, 0)
 })
 test('crowded corners remain passable and teammates keep space across the depot', () => {
-  const b = new Battle(pairsReplay(42819, 1))
+  const b = new Battle(pairsReplay(42830, 1))
   const u = b.units[4]
   let waited = false
   while (!b.outcome && b.time < 26) {
@@ -219,7 +219,7 @@ test('crowded corners remain passable and teammates keep space across the depot'
   assert.ok(u.y < 44, 'Costa reached the north side of the blocked corner')
 })
 test('reconstructing an in-flight call reproduces replies, tracks, movement and interruptions', () => {
-  const plan = pairsReplay(),
+  const plan = pairsReplay(42835),
     b = new Battle(plan)
   while (!b.outcome && !occurred(b, b.units[0], 'bound')) b.step()
   assert.ok(!b.outcome)

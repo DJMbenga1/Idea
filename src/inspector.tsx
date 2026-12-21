@@ -1,3 +1,5 @@
+import { Shots } from './shots'
+import type { Shot } from './ballistics'
 import { TeamRadio, type TraceCall } from './radio'
 import { stops, type Stop } from './review'
 import { Compare, ContactBook, Listening } from './observations'
@@ -376,6 +378,7 @@ function Journal({ u, seek }: { u: Unit; seek: Seek }) {
   )
 }
 export function Inspector({
+  followRound,
   teamReview,
   b,
   u,
@@ -390,6 +393,7 @@ export function Inspector({
   plot,
   plotted,
 }: Props & {
+  followRound: (shot: Shot) => void
   teamReview: number
   plotted?: number
   plot: (n: number) => void
@@ -460,7 +464,7 @@ export function Inspector({
         </button>
       </div>
       <div className="mindTabs">
-        {['Intent', 'Contacts', 'Team', 'Analysis', 'History'].map((t) => (
+        {['Intent', 'Contacts', 'Team', 'Shots', 'Analysis', 'History'].map((t) => (
           <button
             key={t}
             aria-pressed={tab === t}
@@ -505,6 +509,8 @@ export function Inspector({
             signal={signal}
             trace={trace}
           />
+        ) : tab === 'Shots' ? (
+          <Shots b={b} u={u} seek={seek} followRound={followRound} />
         ) : tab === 'Analysis' ? (
           <Analysis u={u} seek={seek} showRoute={showRoute} marked={marked} />
         ) : tab === 'History' ? (

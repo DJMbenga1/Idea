@@ -87,7 +87,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !u.target &&
     !covering &&
     u.mag > 0 &&
-    u.ammo >= gun.mag &&
+    u.spares.some((n) => n > u.mag) &&
     !u.reload &&
     !u.jam &&
     !u.aid &&
@@ -453,7 +453,8 @@ export function intention(b: Battle, u: Unit) {
   if (u.jam > 0)
     return {
       title: 'Clear malfunction',
-      reason: 'Weapon jammed. Restore the action before firing again.',
+      reason:
+        (u.fault ?? 'Weapon jammed') + ' · ' + u.jam.toFixed(1) + 's of work left before aiming again.',
     }
   if (u.reload > 0)
     return {

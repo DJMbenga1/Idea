@@ -1,13 +1,30 @@
-import { distance, sight, type Point } from './arena'
-import { aimHeight, eyeHeight } from './body'
+import { elevation, distance, sight, type Point } from './arena'
+import { weapons } from './model'
+import { aimHeight, eyeHeight, pose } from './body'
 import { currentContact, note, tag } from './perception'
 import type { Battle, Unit } from './sim'
 
-// The same launch height and target point are used for the shot and its preview.
-export function muzzle(u: Unit, time: number) {
-  return eyeHeight(u, time) - (u.stance === 'Prone' ? 0.1 : 0.18)
+// Clamp the barrel at very short range so the launch cannot skip the target.
+export function launchPoint(b: Battle, u: Unit, v: Unit) {
+  const length = weapons[u.s.gun].length
+  const p = pose(u, b.time).barrel(length)
+  const scale = Math.min(1, (distance(u, v) * 0.45) / Math.hypot(p[0], p[1]))
+  const c = Math.cos(u.face),
+    s = Math.sin(u.face)
+  return {
+    x: u.x + (c * p[0] - s * p[1]) * scale,
+    y: u.y + (s * p[0] + c * p[1]) * scale,
+    z: elevation(b.map, u.x, u.y) + p[2],
+  }
 }
-export function shotHeight(b: Battle, u: Unit, v: Unit, z = muzzle(u, b.time), origin: Point = u) {
+export function shotHeight(b: Battle, u: Unit, v: Unit, z?: number, origin: Point = u) {
+  if (z == null) {
+    const p = launchPoint(b, u, v)
+    // Leave room for the bottom of the barrel and breathing above the lip.
+    z = p.z - elevation(b.map, p.x, p.y) - 0.04
+    if (!sight(b.boxes, b.map, u, p, p.z - elevation(b.map, u.x, u.y) - 0.04, z)) return
+    origin = p
+  }
   const center = aimHeight(v, b.time)
   if (sight(b.boxes, b.map, origin, v, z, center)) return center
   const exposed = center + (eyeHeight(v, b.time) - center) * 0.78

@@ -3,7 +3,7 @@ import { useRef, useEffect } from 'react'
 import { arena, elevation, objective, radius, type Box, type Point } from './arena'
 import { last, random, type Plan } from './model'
 import { type Battle, type Unit } from './sim'
-import { clamp } from './model'
+import { clamp, weapons } from './model'
 import { figureScale, type Figures } from './figures'
 import { limb, pose } from './body'
 
@@ -660,7 +660,7 @@ export function draw(
       y = screenY(b, u)
     const age = time - u.lastShot
     if (age < 1.13 && !u.down) {
-      const p = pose(u, time).barrel([0.98, 0.86, 1.15, 1.19][u.s.gun])
+      const p = pose(u, time).barrel(weapons[u.s.gun].length)
       const mx = x + size * (Math.cos(u.face) * p[0] - Math.sin(u.face) * p[1])
       const my = y + size * scaleY * (Math.sin(u.face) * p[0] + Math.cos(u.face) * p[1] - p[2])
       if (age < 0.1) flash(overlay, mx, my, size * 0.61)

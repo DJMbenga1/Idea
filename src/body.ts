@@ -132,7 +132,7 @@ function rig(u: Unit, time: number, stance: Stance) {
   const handsDown = u.reload > 0 || u.jam > 0
   const pitch =
     (u.down ? 0 : caring ? -0.78 : handsDown ? -0.51 : u.target?.down || !u.target ? -0.205 : 0.018) +
-    recoil * 0.061 -
+    u.rise -
     guard * (prone ? 0.095 : 0.53) -
     flinch * 0.23
   const barrel = (length: number, z = 0): Vec =>
@@ -148,7 +148,7 @@ function rig(u: Unit, time: number, stance: Stance) {
       : offset(
           gun,
           length * Math.cos(pitch) * Math.cos(twist * f) - recoil * 0.043,
-          length * Math.sin(twist * f),
+          length * Math.sin(twist * f + u.drift),
           z + Math.sin(pitch) * length,
         )
   const limbs = [-1, 1].map((j) => {
@@ -227,39 +227,92 @@ function rig(u: Unit, time: number, stance: Stance) {
   })
   return { hip, shoulders, head, limbs, barrel, fall: f, angle }
 }
+export type Plate = 'front' | 'back'
 export interface Strike {
   part: Part
   limb?: Limb
+  region?: string
+  plate?: Plate
   t: number
 }
-// Intersect a swept projectile with overlapping anatomical volumes in body coordinates.
-export function bodyHit(u: Unit, time: number, a: Vec, v: Vec, maxT: number) {
+
+const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const along = (a: Vec, v: Vec, t: number): Vec => [a[0] + v[0] * t, a[1] + v[1] * t, a[2] + v[2] * t]
+
+// Earliest intersection of a + t*v with a sphere at the origin.
+function entry(a: Vec, v: Vec, r: number) {
+  const c = dot(a, a) - r * r
+  if (c <= 0) return 0
+  const b = dot(a, v),
+    k = dot(v, v),
+    det = b * b - k * c
+  return b >= 0 || det < 0 ? Infinity : (-b - Math.sqrt(det)) / k
+}
+
+// Project onto the plane normal to the bone for the cylinder, then test
+// both rounded ends. No gaps or scalloped outlines when joints bend.
+function capsule(a: Vec, v: Vec, start: Vec, end: Vec, r: number) {
+  const axis = sub(end, start),
+    w = sub(a, start),
+    len2 = dot(axis, axis)
+  if (len2 < 1e-10) return entry(w, v, r)
+  const h = dot(w, axis) / len2,
+    rate = dot(v, axis) / len2
+  const t = entry(along(w, axis, -h), along(v, axis, -rate), r)
+  const height = h + t * rate
+  return height >= 0 && height <= 1 ? t : Math.min(entry(w, v, r), entry(sub(a, end), v, r))
+}
+
+// Sweep in the same forward/right/up frame as the animated skeleton.
+export function bodyHit(u: Unit, time: number, a: Vec, v: Vec, maxT: number): Strike | undefined {
   const p = pose(u, time)
   let hit: Strike | undefined
-  const length = v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
-  function sphere(part: Part, q: Vec, r: number, limb?: Limb) {
-    const x = q[0] - a[0],
-      y = q[1] - a[1],
-      z = q[2] - a[2]
-    const dot = x * v[0] + y * v[1] + z * v[2]
-    const det = dot * dot - length * (x * x + y * y + z * z - r * r)
-    if (det < 0) return
-    const root = Math.sqrt(det)
-    if (dot + root < 0) return
-    const t = Math.max(0, (dot - root) / length)
-    if (t <= maxT && (!hit || t < hit.t)) hit = { t, part, limb }
+  function check(t: number, part: Part, region: string, limb?: Limb, plate?: Plate) {
+    if (t <= maxT && (!hit || t < hit.t)) hit = { t, part, region, limb, plate }
   }
-  sphere('head', p.head, 0.153)
-  sphere('torso', p.shoulders, 0.199)
-  sphere('torso', mix(p.shoulders, p.hip, 0.32), 0.215)
-  sphere('abdomen', mix(p.shoulders, p.hip, 0.7), 0.182)
-  sphere('abdomen', p.hip, 0.181)
+  const spine = sub(p.shoulders, p.hip)
+  const length = Math.hypot(...spine)
+  const tilt = Math.hypot(spine[0], spine[2])
+  const up = spine.map((n) => n / length) as Vec
+  const front: Vec = [spine[2] / tilt, 0, -spine[0] / tilt]
+  const right: Vec = [up[1] * front[2], up[2] * front[0] - up[0] * front[2], -up[1] * front[0]]
+  function ellipsoid(center: Vec, depth: number, width: number, height: number) {
+    const scale = (q: Vec): Vec => [dot(q, front) / depth, dot(q, right) / width, dot(q, up) / height]
+    return entry(scale(sub(a, center)), scale(v), 1)
+  }
+  check(ellipsoid(p.head, 0.127, 0.103, 0.147), 'head', 'head')
+  check(capsule(a, v, p.shoulders, p.head, 0.073), 'head', 'neck')
+  const chest = ellipsoid(mix(p.hip, p.shoulders, 0.73), 0.158, 0.205, 0.213)
+  if (chest <= maxT) {
+    const point = sub(along(a, v, chest), p.hip)
+    const across = Math.abs(dot(point, right)),
+      h = dot(point, up) / length
+    const face = dot(point, front)
+    // The plate follows the rib cage even when prone. Leave the shoulders,
+    // flanks and lower abdomen exposed. Clip the two top corners.
+    const covered =
+      h >= 0.41 &&
+      h <= 1.03 &&
+      across < 0.14 - Math.max(0, h - 0.87) * 0.26 &&
+      Math.abs(face) > 0.064 &&
+      face * dot(v, front) < 0
+    check(chest, 'torso', 'chest', undefined, covered ? (face > 0 ? 'front' : 'back') : undefined)
+  }
+  check(ellipsoid(mix(p.hip, p.shoulders, 0.31), 0.142, 0.17, 0.174), 'abdomen', 'abdomen')
+  check(ellipsoid(p.hip, 0.14, 0.187, 0.132), 'abdomen', 'pelvis')
   for (const l of p.limbs) {
-    for (const t of [0, 0.33, 0.67, 1]) {
-      sphere('arm', mix(l.shoulder, l.elbow, t), 0.089, limb(l.j, 'arm'))
-      sphere('arm', mix(l.elbow, l.hand, t), 0.079, limb(l.j, 'arm'))
-      sphere('leg', mix(l.thigh, l.knee, t), 0.117, limb(l.j, 'leg'))
-      sphere('leg', mix(l.knee, l.boot, t), 0.099, limb(l.j, 'leg'))
+    const arm = limb(l.j, 'arm'),
+      leg = limb(l.j, 'leg')
+    if (u.lost !== arm) {
+      check(capsule(a, v, l.shoulder, l.elbow, 0.087), 'arm', 'upper arm', arm)
+      check(capsule(a, v, l.elbow, l.hand, 0.069), 'arm', 'forearm', arm)
+      check(entry(sub(a, l.hand), v, 0.074), 'arm', 'hand', arm)
+    }
+    if (u.lost !== leg) {
+      check(capsule(a, v, l.thigh, l.knee, 0.106), 'leg', 'thigh', leg)
+      check(capsule(a, v, l.knee, l.boot, 0.082), 'leg', 'shin', leg)
+      check(capsule(a, v, l.boot, offset(l.boot, 0.13, 0, -0.015), 0.077), 'leg', 'foot', leg)
     }
   }
   return hit

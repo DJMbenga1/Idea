@@ -291,18 +291,18 @@ test('a decision history entry reconstructs the exact step, including the pressu
 })
 
 test('seeded playground history explains interrupted aid and recovery without scripting the outcome', () => {
-  const b = new Battle(pairsReplay(42836))
+  const b = new Battle(pairsReplay())
   while (!b.outcome) b.step()
-  const u = b.units[7]
+  const u = b.units[2]
   const interruption = u.mind.journal.find((e) => e.title === 'Treatment interrupted')
-  const stabilized = u.mind.journal.find((e) => e.title === 'Novak stabilized')
+  const stabilized = u.mind.journal.find((e) => e.title === 'Petric stabilized')
   assert.ok(interruption && stabilized && stabilized.time > interruption.time)
-  assert.ok(u.mind.journal.some((e) => e.title === 'Treat Novak' && e.time < interruption.time))
+  assert.ok(u.mind.journal.some((e) => e.title === 'Treat Petric' && e.time < interruption.time))
   assert.ok(
     u.mind.journal.some(
-      (e) => e.title === 'Treat Novak' && e.time > interruption.time && e.time < stabilized.time,
+      (e) => e.title === 'Treat Petric' && e.time > interruption.time && e.time < stabilized.time,
     ),
   )
   assert.match(interruption.detail, /Incoming fire/)
-  assert.ok(b.events.some((e) => e.time === stabilized.time && e.text.includes('Stabilized by Nasser')))
+  assert.ok(b.events.some((e) => e.time === stabilized.time && e.text.includes('Stabilized by Cole')))
 })

@@ -11,6 +11,10 @@ export type Skill = (typeof attributes)[number]
 export const weapons = [
   {
     name: 'AKM',
+    length: 0.98,
+    kick: 0.024,
+    penetration: 1,
+    roundWeight: 0.016,
     type: 'Service rifle',
     price: 0,
     speed: 700,
@@ -22,6 +26,10 @@ export const weapons = [
   },
   {
     name: 'M4A1',
+    length: 0.86,
+    kick: 0.016,
+    penetration: 0.88,
+    roundWeight: 0.012,
     type: 'Carbine',
     price: 1100,
     speed: 830,
@@ -33,6 +41,10 @@ export const weapons = [
   },
   {
     name: 'M14',
+    length: 1.15,
+    kick: 0.034,
+    penetration: 1.25,
+    roundWeight: 0.024,
     type: 'Marksman rifle',
     price: 1550,
     speed: 850,
@@ -44,6 +56,10 @@ export const weapons = [
   },
   {
     name: 'RPK',
+    length: 1.19,
+    kick: 0.021,
+    penetration: 1.04,
+    roundWeight: 0.016,
     type: 'Support gun',
     price: 1850,
     speed: 745,

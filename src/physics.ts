@@ -1,5 +1,6 @@
-import { distance, intersect, type Point, type Box, elevation } from './arena'
-import { clamp } from './model'
+import { distance, durability, type Point, type Box, elevation } from './arena'
+import { record, response, surface, type Surface } from './ballistics'
+import { clamp, weapons } from './model'
 import { bodyHit, type Strike, type Limb } from './body'
 import { noticeCasualty, observeFall } from './perception'
 import { react } from './tactics'
@@ -21,6 +22,7 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
     cancelAid(b, u)
     u.fell = b.time
     u.moving = false
+    u.velocity.x = u.velocity.y = 0
     u.down = true
     u.burst = 0
     u.target = undefined
@@ -49,9 +51,29 @@ export function vitals(b: Battle, u: Unit, dt: number) {
 }
 export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   const { part, limb } = hit
-  const armor = part === 'torso' && u.s.plates && u.plateHealth > 0
-  const amount =
-    (part === 'head'
+  const plate = u.s.plates && part === 'torso' ? hit.plate : undefined
+  const owner = b.name(u)
+  const incident = r.energy
+  let armor = false
+  if (plate && u.plates[plate] > 0) {
+    const strength = u.plates[plate]
+    const power = weapons[r.from.s.gun].penetration
+    const residual = Math.max(0, r.energy - (1.12 * strength) / power)
+    u.plates[plate] = Math.max(0, strength - r.energy * power * 0.62)
+    armor = residual === 0
+    record(b, r, owner + ' · ' + plate + ' plate', armor ? 'Stopped' : 'Penetrated', residual, {
+      remaining: u.plates[plate],
+    })
+    if (!armor) r.energy = residual
+  }
+  if (!armor) {
+    const region = hit.region ? (limb ? limb.split(' ')[0] + ' ' : '') + hit.region : (limb ?? part)
+    const coverage =
+      !u.s.plates || part !== 'torso' ? '' : plate ? ' · broken plate' : ' · outside plate'
+    record(b, r, owner + ' · ' + region + coverage, 'Hit')
+  }
+  const factor =
+    part === 'head'
       ? 1.55
       : part === 'torso'
         ? 1.04
@@ -59,10 +81,12 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
           ? 0.85
           : part === 'arm'
             ? 0.42
-            : 0.54) *
-    r.energy *
-    (armor ? 0.38 : 1)
-  if (armor) u.plateHealth = Math.max(0, u.plateHealth - r.energy * 0.62)
+            : 0.54
+  // A perforated plate still transfers some of the absorbed energy as blunt
+  // trauma. Only the penetrating component causes bleeding.
+  const penetrating = armor ? 0 : r.energy
+  const amount = factor * (penetrating + (incident - penetrating) * 0.38)
+  u.balance = Math.max(0, u.balance - amount * (part === 'leg' ? 1.3 : 0.75))
   if (r.from.side !== u.side) r.from.hits++
   u.attacker = r.from
   u.trauma += amount
@@ -80,7 +104,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   u.pain = clamp(u.pain + amount * (armor ? 71 : 95))
   const recovery = 1.12 - u.s.stats.Composure * 0.021 - Math.min(0.14, u.s.ops * 0.01)
   const delay = armor ? 0.77 : part === 'leg' ? 1.24 : part === 'arm' ? 0.83 : 1.06
-  u.stunnedUntil = b.time + recovery * delay * (0.58 + 0.48 * r.energy)
+  u.stunnedUntil = b.time + recovery * delay * (0.58 + 0.48 * incident)
   u.threatAngle = Math.atan2(r.vy, r.vx)
   react(b, u, r.from, amount * 58, u.threatAngle)
   const sever =
@@ -91,7 +115,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   if (limb) u.injuries.push(limb)
   if (sever) u.lost = limb
   u.conscious = clamp(u.conscious - amount * 82 - (sever ? 50 : 0))
-  const bleed = armor ? 0 : sever ? 2.85 : amount * (limb ? 1.45 : 1.86)
+  const bleed = sever ? 2.85 : factor * penetrating * (limb ? 1.45 : 1.86)
   u.wounds.push({
     time: b.time,
     part,
@@ -143,9 +167,9 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
     )
   }
 }
-function breakCover(b: Battle, box: Box, r: Round) {
+function breakCover(b: Battle, box: Box, deposited: number) {
   if (box.integrity == null) return
-  box.integrity -= r.energy
+  box.integrity = Math.max(0, box.integrity - deposited * (box.kind === 'wood' ? 2 : 1))
   if (box.integrity > 0) return
   b.rubble.push({ ...box })
   b.boxes.splice(b.boxes.indexOf(box), 1)
@@ -167,23 +191,26 @@ function breakCover(b: Battle, box: Box, r: Round) {
   }
 }
 // Integrate a round to the first surface, then spend the remaining tick after penetration or a bounce.
-export function fly(b: Battle, r: Round, dt: number, depth = 0): boolean {
+export function fly(b: Battle, r: Round, dt: number): boolean {
   const dx = r.vx * dt,
     dy = r.vy * dt,
     dz = (r.vz - 4.905 * dt) * dt
-  let end = 1,
+  const boundary = Math.min(
+    dx > 0 ? (100 - r.x) / dx : dx < 0 ? -r.x / dx : Infinity,
+    dy > 0 ? (70 - r.y) / dy : dy < 0 ? -r.y / dy : Infinity,
+  )
+  let end = clamp(boundary, 0, 1),
     box: Box | undefined,
     ground = false,
-    normal: 'x' | 'y' | 'z' = 'z'
+    hitSurface: Surface | undefined
   const len2 = dx * dx + dy * dy
-  if (len2 < 1e-10) return true
   const samples = b.map === 2 ? Math.max(1, Math.ceil(Math.sqrt(len2))) : 1
   for (let i = 1; i <= samples; i++) {
-    const t = i / samples
+    const t = (end * i) / samples
     if (r.z + t * dz > elevation(b.map, r.x + t * dx, r.y + t * dy)) continue
-    let lo = (i - 1) / samples,
+    let lo = (end * (i - 1)) / samples,
       hi = t
-    for (let j = 0; j < 8; j++) {
+    for (let j = 0; j < 16; j++) {
       const mid = (lo + hi) * 0.5
       if (r.z + mid * dz > elevation(b.map, r.x + mid * dx, r.y + mid * dy)) lo = mid
       else hi = mid
@@ -193,21 +220,11 @@ export function fly(b: Battle, r: Round, dt: number, depth = 0): boolean {
     break
   }
   for (const o of b.boxes) {
-    if (r.pierced.has(o)) continue
-    let t = intersect(r, dx, dy, o)
-    if (t > end) continue
-    const top = o.h + elevation(b.map, o.x + o.w / 2, o.y + o.d / 2)
-    let n: 'x' | 'y' | 'z' =
-      Math.min(Math.abs(r.x + dx * t - o.x), Math.abs(r.x + dx * t - o.x - o.w)) < 0.0001 ? 'x' : 'y'
-    if (r.z + dz * t > top) {
-      if (dz >= 0) continue
-      t = (top - r.z) / dz
-      if (t > end || intersect({ x: r.x + t * dx, y: r.y + t * dy }, 0, 0, o) !== 0) continue
-      n = 'z'
-    }
+    const hit = surface(b.map, r, [dx, dy, dz], o, end)
+    if (!hit) continue
     box = o
-    end = t
-    normal = n
+    hitSurface = hit
+    end = hit.t
     ground = false
   }
   let target: Unit | undefined, strike: Strike | undefined
@@ -216,7 +233,7 @@ export function fly(b: Battle, r: Round, dt: number, depth = 0): boolean {
     if (v.down || v.reserve || v === r.from) continue
     const x = r.x - v.x,
       y = r.y - v.y
-    const t = clamp(-(x * dx + y * dy) / len2, 0, end)
+    const t = len2 ? clamp(-(x * dx + y * dy) / len2, 0, end) : 0
     const d = Math.hypot(x + t * dx, y + t * dy)
     if (d > 2.6) continue
     const z = r.z - elevation(b.map, v.x, v.y)
@@ -251,13 +268,31 @@ export function fly(b: Battle, r: Round, dt: number, depth = 0): boolean {
       r.near.add(v)
       r.from.pins += amt
     }
+  // Measure an actual pass at the moving target's position, before advancing
+  // the round. This is spectator data and never feeds the shooter's decisions.
+  const v = r.intended
+  const pass = len2 ? ((v.x - r.x) * dx + (v.y - r.y) * dy) / len2 : -1
+  if (!v.down && !r.shot.pass && pass >= 0 && pass <= end && target !== v) {
+    r.shot.pass = {
+      gap: Math.hypot(r.x + pass * dx - v.x, r.y + pass * dy - v.y),
+      height: r.z + pass * dz - elevation(b.map, v.x, v.y),
+    }
+  }
   const a = { x: r.x, y: r.y },
     z = r.z
   r.x += dx * end
   r.y += dy * end
   r.z += dz * end
   r.vz -= 9.81 * dt * end
-  r.energy *= 1 - 0.00075 * Math.sqrt(len2) * end
+  const meters = Math.hypot(dx, dy, dz) * end
+  r.shot.meters += meters
+  r.shot.path.push({ x: r.x, y: r.y, z: r.z, meters: r.shot.meters })
+  r.shot.seconds += dt * end
+  const drag = Math.exp(-0.000375 * meters)
+  r.vx *= drag
+  r.vy *= drag
+  r.vz *= drag
+  r.energy *= drag * drag
   b.traces.push({
     a,
     b: { x: r.x, y: r.y },
@@ -271,43 +306,46 @@ export function fly(b: Battle, r: Round, dt: number, depth = 0): boolean {
     wound(b, target, r, strike)
     return false
   }
-  if (ground || box) {
-    const splinter = box?.kind === 'wood'
-    const glance =
-      box &&
-      (box.kind === 'masonry' || box.kind === 'stone') &&
-      Math.abs(normal === 'x' ? dx : normal === 'y' ? dy : dz) < Math.sqrt(len2) * 0.32 &&
-      r.energy > 0.56
+  if (ground) {
+    record(b, r, 'Ground', 'Stopped')
+    b.effects.push({ time: b.time, x: r.x, y: r.y, z: r.z, type: 'dust', angle: Math.atan2(dy, dx) })
+    return false
+  }
+  if (box && hitSurface) {
+    const { after, result } = response(r, box, hitSurface)
+    const bounce = result === 'Deflected'
     b.effects.push({
       time: b.time,
       x: r.x,
       y: r.y,
       z: r.z,
-      type: splinter ? 'splinter' : glance ? 'spark' : 'dust',
+      type: box.kind === 'wood' || box.kind === 'tree' ? 'splinter' : bounce ? 'spark' : 'dust',
       angle: Math.atan2(dy, dx),
     })
-    if (!box) return false
-    breakCover(b, box, r)
-    if (splinter) {
-      r.energy *= 0.54
-      r.pierced.add(box)
-      r.vx *= 0.76
-      r.vy *= 0.76
-      r.vz *= 0.76
-    } else if (glance) {
-      const angle = (b.rng() - 0.5) * 0.15
-      const vx = r.vx * (normal === 'x' ? -1 : 1),
-        vy = r.vy * (normal === 'y' ? -1 : 1)
-      r.vx = (vx - vy * angle) * 0.52
-      r.vy = (vy + vx * angle) * 0.52
-      r.vz *= normal === 'z' ? -0.52 : 0.52
-      r.x += r.vx * 0.00002
-      r.y += r.vy * 0.00002
-      r.z += r.vz * 0.00002
-      r.energy *= 0.32
-    } else return false
-    if (r.energy < 0.22 || depth >= 3) return false
-    if (end < 0.99999) return fly(b, r, dt * (1 - end), depth + 1)
+    breakCover(b, box, r.energy - after)
+    const initial = durability(box.kind)
+    record(b, r, box.kind, result, after, {
+      thickness: hitSurface.thickness,
+      incidence: hitSurface.incidence,
+      remaining: box.integrity == null || !initial ? undefined : box.integrity / initial,
+    })
+    if (!after) return false
+    const scale = Math.sqrt(after / r.energy)
+    r.energy = after
+    r.vx *= scale
+    r.vy *= scale
+    r.vz *= scale
+    if (bounce) {
+      const axis = (['vx', 'vy', 'vz'] as const)[hitSurface.normal]
+      r[axis] *= -1
+      const coord = (['x', 'y', 'z'] as const)[hitSurface.normal]
+      r[coord] += Math.sign(r[axis]) * 1e-7
+    } else r.pierced.add(box)
+    if (end < 1) return fly(b, r, dt * (1 - end))
   }
-  return r.x > 0 && r.x < 100 && r.y > 0 && r.y < 70 && r.z > 0
+  if (boundary <= 1) {
+    record(b, r, 'Boundary', 'Left map', r.energy)
+    return false
+  }
+  return true
 }

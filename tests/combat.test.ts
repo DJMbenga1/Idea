@@ -122,8 +122,9 @@ test('jams delay fire, empty magazines reload, and ammunition can be shared', ()
   assert.equal(u.shots, 0)
   assert.ok(u.jam > 0)
   u.jam = 0
-  u.ammo = u.mag = 0
-  m.ammo = 60
+  u.spares = []
+  u.mag = 0
+  m.spares = [30, 30]
   think(b, u)
   assert.equal(u.ammo, 30)
   assert.equal(m.ammo, 30)

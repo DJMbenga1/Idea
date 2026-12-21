@@ -10,6 +10,9 @@ export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 export const objective = (defend: boolean) => ({ x: defend ? 27 : 50, y: 35 })
 export const radius = 9
 export type Placement = Point & { shape: 'crate' | 'horizontal' | 'vertical' }
+export function durability(kind: Box['kind']) {
+  return kind === 'wood' ? 2.1 : kind === 'stone' ? 6 : undefined
+}
 export function piece({ shape, x, y }: Placement): Box {
   const wood = shape === 'crate'
   const w = wood ? 2 : shape === 'vertical' ? 1 : 6,
@@ -21,7 +24,7 @@ export function piece({ shape, x, y }: Placement): Box {
     w,
     d,
     h: wood ? 1.29 : 1.04,
-    integrity: wood ? 2.1 : 6,
+    integrity: durability(wood ? 'wood' : 'stone'),
   }
 }
 // Keep deployment strips, both objective centres and a walkable gap around props clear.
@@ -40,7 +43,7 @@ export function arena(map: number, extra: Placement[] = []) {
   const boxes: Box[] = []
   function add(kind: Box['kind'], x: number, y: number, w: number, d: number, h: number) {
     boxes.push({
-      integrity: kind === 'wood' ? 2.1 : kind === 'stone' ? 6 : undefined,
+      integrity: durability(kind),
       kind,
       x: x - w / 2,
       y: y - d / 2,

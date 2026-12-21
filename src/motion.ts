@@ -1,0 +1,108 @@
+import { clear, distance, elevation, type Point } from './arena'
+import { impairment } from './care'
+import { loadKg } from './handling'
+import { clamp } from './model'
+import { spacedStep } from './spacing'
+import type { Battle, Unit } from './sim'
+
+function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
+  const grade =
+    elevation(b.map, u.x + (p.x - u.x) / d, u.y + (p.y - u.y) / d) - elevation(b.map, u.x, u.y)
+  const pace =
+    u.aid || u.cover || u.mind.team.leg
+      ? 1
+      : u.squad.status === 'Scattered'
+        ? u.squad.guide?.active
+          ? 0.86
+          : 0.58
+        : u.squad.status === 'Unclear'
+          ? 0.74
+          : 1
+  return (
+    (2.34 + u.s.stats.Fitness * 0.081 - load * 0.061) *
+    (1 - u.fatigue * 0.004) *
+    (1 - impairment(u, 'leg') * 0.77) *
+    (1 - u.pain * 0.0026) *
+    (1 - impairment(u, 'abdomen') * 0.18) *
+    (u.stance === 'Prone' ? 0.2 : u.stance === 'Crouching' ? 0.62 : 1) *
+    (1 - clamp(grade, 0, 0.4)) *
+    (b.mode(u) === 'Advance' ? 1.23 : 1) *
+    pace
+  )
+}
+
+// The path planner requests a velocity. Braking and steering share a finite
+// acceleration budget. A collision overrides momentum, even between waypoints.
+export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
+  const load = loadKg(u)
+  const acceleration =
+    ((14 + u.s.stats.Fitness * 0.25) / (1 + load * 0.042)) *
+    (0.65 + 0.35 * u.balance) *
+    (1 - impairment(u, 'leg') * 0.4)
+  const d = p ? distance(u, p) : 0
+  const speed = p && d > 0.001 ? Math.min(stride(b, u, p, d, load), Math.sqrt(2 * acceleration * d)) : 0
+  const next = speed && p ? spacedStep(b, u, p, d, Math.min(d, speed * dt)) : undefined
+  if (p && !next && u.path[0] === p && d > 0.001) {
+    if (u.mind.yieldSince < 0) u.mind.yieldSince = b.time
+    if (b.time - u.mind.yieldSince > 1.1 && u.cover && !u.aid) {
+      u.cover = undefined
+      u.mind.shelter = undefined
+      u.mind.coverKind = ''
+      u.path = []
+      u.nextCover = b.time + 0.8
+      u.nextThink = b.time
+    }
+  } else u.mind.yieldSince = -1
+  const v = u.velocity
+  const dx = (next ? (next.x - u.x) / dt : 0) - v.x
+  const dy = (next ? (next.y - u.y) / dt : 0) - v.y
+  const change = Math.hypot(dx, dy)
+  const fraction = change ? Math.min(1, (acceleration * dt) / change) : 0
+  const x = v.x + dx * fraction,
+    y = v.y + dy * fraction
+  const q = { x: u.x + x * dt, y: u.y + y * dt }
+  u.moving = false
+  if (p && d <= 0.001 && u.path[0] === p) u.path.shift()
+  if (
+    Math.hypot(x, y) < 0.001 ||
+    q.x < 1 ||
+    q.x > 99 ||
+    q.y < 1 ||
+    q.y > 69 ||
+    !clear(b.boxes, u, q, 0, 0.38) ||
+    (p && !clear(b.boxes, q, p, 0, 0.38)) ||
+    b.units.some(
+      (m) =>
+        m !== u &&
+        m.side === u.side &&
+        !m.reserve &&
+        !m.down &&
+        distance(m, q) < Math.min(0.86, distance(m, u)),
+    )
+  ) {
+    v.x = v.y = 0
+    return
+  }
+  const step = distance(u, q)
+  const climb = Math.max(0, elevation(b.map, q.x, q.y) - elevation(b.map, u.x, u.y))
+  const effort =
+    (step * 0.45 + climb * 1.9 + change * fraction * 0.056) *
+    (1 + load * 0.045) *
+    (1.25 - u.s.stats.Fitness * 0.033) *
+    (u.stance === 'Standing' ? 1 : 1.45)
+  u.fatigue = clamp(u.fatigue + effort)
+  u.balance = clamp(u.balance - change * fraction * (0.045 + load * 0.0015) - climb * 0.15, 0, 1)
+  if (u.bleeding > 0.16 && u.travel - u.lastDrop > 0.58 / Math.min(1, u.bleeding)) {
+    b.drops.push({ x: u.x, y: u.y })
+    u.lastDrop = u.travel
+  }
+  v.x = x
+  v.y = y
+  u.heading = Math.atan2(y, x)
+  u.x = q.x
+  u.y = q.y
+  u.travel += step
+  u.moving = true
+  u.movingTime += dt
+  if (p && u.path[0] === p && distance(u, p) <= 0.001) u.path.shift()
+}

@@ -62,7 +62,9 @@ export function Live({
     }
   })
   const [side, inspect] = useState<number>(focus?.side ?? 0)
-  const [inspecting, openInspector] = useState(!!b.plan.adversary)
+  const lab = !!b.plan.adversary
+  const reviewable = lab || replay
+  const [inspecting, openInspector] = useState(reviewable)
   const [selected, selectUnit] = useState(focus?.s.id ?? b.units[0].s.id)
   const [perception, setPerception] = useState(false)
   const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
@@ -200,7 +202,6 @@ export function Live({
   }
   const furthest = useRef(b.tick)
   const { canvas: actors, figures, software } = useFigures()
-  const lab = !!b.plan.adversary
   const tail = useRef(0)
   const opening = useRef(!moment && b.tick === 0)
   const hud = useRef<HTMLCanvasElement>(null)
@@ -255,10 +256,10 @@ export function Live({
     reset()
     setPerception(true)
   }
-  // Playground inputs are immutable. Backward jumps reconstruct the exact
+  // Playground and replay inputs are immutable. Backward jumps reconstruct the exact
   // simulation step, including each soldier's evidence and choices.
   function seek(to: number) {
-    if (!lab) return
+    if (!reviewable) return
     reportMiss(undefined)
     if (plotted != null || signal != null) reset()
     mark(undefined)
@@ -282,7 +283,7 @@ export function Live({
   const [teamReview, openTeamReview] = useState(moment?.handover ? 1 : 0)
   function next(stop: Stop) {
     const teamWide = stop === 'command'
-    if (!lab || (!teamWide && subject.down) || b.outcome) return
+    if (!reviewable || (!teamWide && subject.down) || b.outcome) return
     mark(undefined)
     tail.current = 0
     pause(true)
@@ -578,7 +579,7 @@ export function Live({
   const done = b.outcome
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
-    <div className={lab ? 'live labLive' : 'live'}>
+    <div className={reviewable ? 'live labLive' : 'live'}>
       <div className="liveHead">
         {leave && (
           <button className="icon" aria-label="Edit setup" title="Edit setup" onClick={leave}>
@@ -670,7 +671,7 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.5.2 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.6.0 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
               <button
@@ -836,8 +837,8 @@ export function Live({
             </div>
           )}
         </div>
-        <div className={lab ? 'labRail' : 'campaignRail'}>
-          {lab && (
+        <div className={reviewable ? 'labRail' : 'campaignRail'}>
+          {reviewable && (
             <div className="railTabs">
               <button
                 aria-pressed={!inspecting}
@@ -864,6 +865,10 @@ export function Live({
           )}
           {inspecting ? (
             <Inspector
+              followRound={(shot) => {
+                while (!b.outcome && shot.endTick == null) advance(1)
+                seek(b.tick)
+              }}
               teamReview={teamReview}
               b={b}
               u={subject}
@@ -1039,7 +1044,7 @@ export function Live({
             })}
           </>
         )}
-        {replay && !moment && <small>Recorded orders</small>}
+        {replay && !inspecting && !moment && <small>Recorded orders</small>}
       </div>
       {confirm && (
         <Modal title="Order withdrawal?" close={() => ask(false)}>

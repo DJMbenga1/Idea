@@ -205,7 +205,7 @@ test('plan continuity drops immediately with incoming fire', () => {
   assert.ok(u.mind.options.every((o) => !('Continue current plan' in o.factors)))
 })
 test('event stepping finds the first matching tick and inspecting observations leaves replay identical', () => {
-  const plan = pairsReplay(),
+  const plan = pairsReplay(42829),
     b = new Battle(plan)
   const seen = new Map<string, number>()
   while (!b.outcome) {

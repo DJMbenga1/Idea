@@ -209,7 +209,7 @@ export function settle(c: Company, b: Battle) {
       deployed.push(s.id)
       s.ops++
       s.kills += u.kills
-      cost += u.shots * 2
+      cost += (u.shots + u.duds) * 2
       s.fitness = clamp(s.fitness - 20 - u.fatigue * 0.28)
       s.morale = clamp(s.morale + (win ? 8 : -12) - (u.down ? 10 : 0))
       if (u.dead) {

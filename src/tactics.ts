@@ -14,7 +14,11 @@ export function turn(u: Unit, point: Point | undefined, dt: number) {
   const desired = Math.atan2(point.y - u.y, point.x - u.x)
   const delta = Math.atan2(Math.sin(desired - u.face), Math.cos(desired - u.face))
   const step =
-    dt * (3 + u.s.stats.Awareness * 0.14) * (u.stance === 'Prone' ? 0.58 : 1) * (1 - u.pain * 0.003)
+    dt *
+    (3 + u.s.stats.Awareness * 0.14) *
+    (u.stance === 'Prone' ? 0.58 : 1) *
+    (1 - u.pain * 0.003) *
+    (0.8 + u.balance * 0.2)
   u.face += clamp(delta, -step, step)
   return Math.abs(delta) <= step + 0.001
 }
@@ -53,14 +57,16 @@ export function think(b: Battle, u: Unit) {
         !m.reserve &&
         m.side === u.side &&
         m.s.gun === u.s.gun &&
-        m.ammo >= 30 &&
+        !m.reload &&
+        m.spares.length > 0 &&
+        m.mag + m.ammo > Math.max(...m.spares) &&
         distance(u, m) < 5,
     )
     if (donor) {
-      const n = Math.min(30, donor.ammo)
-      donor.ammo -= n
-      u.ammo += n
-      b.log(b.name(u) + ' · Ammunition received', 'neutral', u)
+      const n = Math.max(...donor.spares)
+      donor.spares.splice(donor.spares.indexOf(n), 1)
+      u.spares.push(n)
+      b.log(b.name(u) + ' · Magazine received · ' + n + ' rounds', 'neutral', u)
     }
   }
 

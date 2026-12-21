@@ -5,7 +5,7 @@ import { pose, limb, mix, offset, type Vec } from './body'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './view'
 import { elevation } from './arena'
-import { clamp } from './model'
+import { clamp, weapons } from './model'
 import { fabric, panel } from './tailoring'
 
 export const figureScale = (zoom: number) => clamp(2.1 - zoom * 0.075, 1.35, 1.98)
@@ -221,7 +221,7 @@ export class Figures {
         if (!gore || u.lost !== limb(l.j, 'arm')) this.strap(l.elbow, l.hand, 0.068, gear)
       }
       this.strap(barrel(0), barrel(0.67), 0.06, black)
-      this.strap(barrel(0.63), barrel([0.98, 0.86, 1.15, 1.19][u.s.gun]), 0.027, black)
+      this.strap(barrel(0.63), barrel(weapons[u.s.gun].length), 0.027, black)
       return
     }
     const mid = mix(hip, shoulders, 0.51)
@@ -501,7 +501,7 @@ export class Figures {
     }
     const gun = u.s.gun
     const stock = gun === 0 || gun === 3 ? 0x824925 : dim
-    const length = [0.98, 0.86, 1.15, 1.19][gun]
+    const length = weapons[gun].length
     if (treating) this.strap(offset(shoulders, -0.13, 0.102, 0.02), barrel(0.4), 0.016, gear)
     const axis = barrel(0),
       tip = barrel(1)

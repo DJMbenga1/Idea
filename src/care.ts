@@ -44,6 +44,7 @@ export function changeStance(u: Unit, stance: Stance, now: number) {
   u.stanceAt = now
   u.stance = stance
   u.aimed *= 0.8
+  u.balance *= 0.86
 }
 export function impairment(u: Unit, part: Part) {
   let n = 0
@@ -162,6 +163,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
     b.log(b.name(u) + (self ? ' · Applying dressing' : ' · Treating ' + last(patient.s)), 'neutral', u)
   }
   u.moving = false
+  u.velocity.x = u.velocity.y = 0
   u.state = self ? 'Self-aid' : 'Treating ' + last(patient.s)
   changeStance(u, self && u.stance === 'Prone' ? 'Prone' : 'Crouching', b.time)
   aid.elapsed += dt

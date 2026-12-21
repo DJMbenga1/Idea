@@ -835,7 +835,7 @@ export function Armory({ ui }: { ui: UI }) {
                 <h2>{w.name}</h2>
               </div>
               <p>
-                {w.weight} kg · {w.mag} rounds · {w.speed} m/s
+                {w.weight} kg · 5 × {w.mag} rounds · {w.speed} m/s
                 <br />
                 {w.burst === 1 ? 'Single shot' : w.burst + '-shot burst'} · {Math.round(w.spread * 100)}%
                 of standard spread
@@ -853,7 +853,10 @@ export function Armory({ ui }: { ui: UI }) {
       </div>
       <section className="panel padding flow">
         <h3>Ballistic vest</h3>
-        <p>Reduces torso trauma by 57%. Movement speed drops by 0.35 m/s.</p>
+        <p>
+          Front and back plates protect the center of the chest. Each loses strength on impact. The extra
+          6 kg slows movement and increases fatigue.
+        </p>
         <button
           disabled={s.plates || c.funds < 900}
           className="primary"

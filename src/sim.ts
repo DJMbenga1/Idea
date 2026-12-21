@@ -1,8 +1,10 @@
+import { record, type Shot } from './ballistics'
+import { exchange, settleWeapon, malfunction, kick } from './handling'
 import type { Handover } from './command'
 import { formationPoint, inCommand, squadState, succeed, type SquadState } from './squad'
-import { spacedStep } from './spacing'
+import { moveUnit } from './motion'
 import { offerCover, updateTeam, type TeamCall } from './team'
-import { muzzle, shotHeight } from './posture'
+import { launchPoint, shotHeight } from './posture'
 import { finishResponse, hesitating, recordResponse } from './psychology'
 import {
   clamp,
@@ -63,7 +65,15 @@ export interface Unit extends Point {
   path: Point[]
   travel: number
   mag: number
-  ammo: number
+  spares: number[]
+  readonly ammo: number
+  fault?: 'Misfire' | 'Feed jam'
+  duds: number
+  heat: number
+  rise: number
+  drift: number
+  balance: number
+  velocity: Point
   reload: number
   cool: number
   aimed: number
@@ -118,7 +128,8 @@ export interface Unit extends Point {
   blood: number
   bleeding: number
   conscious: number
-  plateHealth: number
+  plates: { front: number; back: number }
+  shotLog: Shot[]
   jam: number
   jams: number
   fell: number
@@ -127,6 +138,8 @@ export interface Unit extends Point {
   movingTime: number
 }
 export interface Round extends Point {
+  intended: Unit
+  shot: Shot
   z: number
   vx: number
   vy: number
@@ -174,7 +187,16 @@ export function makeUnit(
     path: [],
     travel: 0,
     mag: weapons[s.gun].mag,
-    ammo: weapons[s.gun].mag * 4,
+    spares: Array(4).fill(weapons[s.gun].mag),
+    get ammo(): number {
+      return this.spares.reduce((n, v) => n + v, 0)
+    },
+    heat: 0,
+    duds: 0,
+    rise: 0,
+    drift: 0,
+    balance: 1,
+    velocity: { x: 0, y: 0 },
     reload: 0,
     cool: 0,
     aimed: 0,
@@ -219,7 +241,8 @@ export function makeUnit(
     blood: 100,
     bleeding: 0,
     conscious: 100,
-    plateHealth: 1,
+    plates: { front: 1, back: 1 },
+    shotLog: [],
     jam: 0,
     jams: 0,
     fell: 0,
@@ -381,6 +404,8 @@ export class Battle {
   }
   finish(o: Outcome) {
     this.outcome = o
+    for (const r of this.rounds) record(this, r, 'In flight', 'Battle ended', r.energy)
+    this.rounds = []
     for (const u of this.units) finishResponse(this, u, 'Battle ended')
     this.log(
       this.plan.adversary
@@ -397,6 +422,7 @@ export class Battle {
     const dt = 1 / hz,
       { Composure, Fitness } = u.s.stats,
       gun = weapons[u.s.gun]
+    settleWeapon(u, dt)
     const mode = this.mode(u)
     const leader = this.commander(u.side)
     const leadership =
@@ -410,6 +436,7 @@ export class Battle {
     } else maintain(this, u)
     if (u.stunnedUntil > this.time) {
       u.moving = false
+      u.velocity.x = u.velocity.y = 0
       u.state = u.wounds.at(-1)?.blunt
         ? 'Winded'
         : u.injury === 'leg'
@@ -438,8 +465,6 @@ export class Battle {
       !u.pinned &&
       push &&
       u.panickedUntil <= this.time
-    u.moving = false
-    if (!move) u.mind.yieldSince = -1
     if (move) {
       if (!u.path.length || u.path.at(-1) !== destination) {
         u.path = this.paths.find(u, destination)
@@ -448,70 +473,8 @@ export class Battle {
           u.goal = { x: this.center.x, y: 34 + this.rng() * 2 }
         }
       }
-      const p = u.path[0]
-      if (p) {
-        const d = distance(u, p)
-        const speed =
-          (2.34 + Fitness * 0.081 - gun.weight * 0.125 - (u.s.plates ? 0.35 : 0)) *
-          (1 - u.fatigue * 0.004) *
-          (1 - impairment(u, 'leg') * 0.77) *
-          (1 - u.pain * 0.0026) *
-          (1 - impairment(u, 'abdomen') * 0.18) *
-          (u.stance === 'Prone' ? 0.2 : u.stance === 'Crouching' ? 0.62 : 1) *
-          (1 -
-            clamp(
-              elevation(
-                this.map,
-                u.x + (p.x - u.x) / Math.max(0.01, d),
-                u.y + (p.y - u.y) / Math.max(0.01, d),
-              ) - elevation(this.map, u.x, u.y),
-              0,
-              0.4,
-            )) *
-          (mode === 'Advance' ? 1.23 : 1) *
-          (u.aid || u.cover || u.mind.team.leg
-            ? 1
-            : u.squad.status === 'Scattered'
-              ? u.squad.guide?.active
-                ? 0.86
-                : 0.58
-              : u.squad.status === 'Unclear'
-                ? 0.74
-                : 1)
-        const step = Math.min(d, speed * dt)
-        const next = d > 0.001 ? spacedStep(this, u, p, d, step) : undefined
-        if (!next && u.path[0] === p && d > 0.001) {
-          if (u.mind.yieldSince < 0) u.mind.yieldSince = this.time
-          if (this.time - u.mind.yieldSince > 1.1 && u.cover && !u.aid) {
-            u.cover = undefined
-            u.mind.shelter = undefined
-            u.mind.coverKind = ''
-            u.path = []
-            u.nextCover = this.time + 0.8
-            u.nextThink = this.time
-          }
-        } else u.mind.yieldSince = -1
-        if (next) {
-          u.heading = Math.atan2(next.y - u.y, next.x - u.x)
-          if (u.bleeding > 0.16 && u.travel - u.lastDrop > 0.58 / Math.min(1, u.bleeding)) {
-            this.drops.push({ x: u.x, y: u.y })
-            u.lastDrop = u.travel
-          }
-          u.x = next.x
-          u.y = next.y
-          u.travel += step
-          u.moving = true
-          u.movingTime += dt
-          u.fatigue = clamp(u.fatigue + dt * (2 - Fitness * 0.06))
-        }
-        if (u.path[0] === p && distance(u, p) <= 0.001) u.path.shift()
-      }
     }
-    if (u.moving && (u.x < 1 || u.x > 99 || u.y < 1 || u.y > 69)) {
-      u.x = clamp(u.x, 1, 99)
-      u.y = clamp(u.y, 1, 69)
-      u.path = []
-    }
+    moveUnit(this, u, move ? u.path[0] : undefined, dt)
     if (u.aid) {
       u.state = 'Going to aid'
       return
@@ -525,6 +488,7 @@ export class Battle {
     }
     if (u.jam > 0) {
       u.jam = Math.max(0, u.jam - dt)
+      if (!u.jam) u.fault = undefined
       u.state = 'Clearing jam'
       return
     }
@@ -533,10 +497,8 @@ export class Battle {
       u.reload -= dt
       u.state = 'Reloading'
       if (u.reload <= 0) {
-        const rounds = Math.min(gun.mag - u.mag, u.ammo)
-        u.mag += rounds
         u.reload = 0
-        u.ammo -= rounds
+        exchange(u)
       }
       return
     }
@@ -581,6 +543,8 @@ export class Battle {
         u.pain * 0.007 +
         impairment(u, 'arm') * 0.6 +
         u.fatigue * 0.0019 +
+        (1 - u.balance) * 0.28 +
+        (gun.weight - 3) * 0.04 +
         (u.moving ? 0.14 : 0) +
         (u.trait === 'Methodical' ? 0.09 : u.trait === 'Assertive' ? -0.06 : 0),
       0.37,
@@ -609,21 +573,17 @@ export class Battle {
       return
     }
     u.mind.laneSince = -1
-    if (this.rng() < 0.004 + 0.00036 * (20 - u.s.stats.Fieldcraft) + u.fatigue * 0.00005) {
-      u.burst = 0
-      u.jam = 4.8 - u.s.stats.Fieldcraft * 0.14
-      u.jams++
-      this.log(this.name(u) + ' · Weapon jam', 'neutral', u)
-      return
-    }
+    if (malfunction(this, u)) return
     if (!u.burst) u.burst = gun.burst
     this.fire(u, v)
     u.burst--
     u.cool = u.burst ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
   }
   fire(u: Unit, v: Unit) {
-    const gun = weapons[u.s.gun],
-      range = distance(u, v)
+    if (!u.mag || u.jam || u.reload || u.down || u.reserve) return
+    const gun = weapons[u.s.gun]
+    const muzzle = launchPoint(this, u, v)
+    const range = distance(muzzle, v)
     const error =
       (0.04 - u.s.stats.Marksmanship * 0.00145) *
       gun.spread *
@@ -635,23 +595,42 @@ export class Battle {
         (u.moving ? 1.15 : 0) +
         impairment(u, 'arm') * 1.75 +
         u.pain * 0.006 +
-        (gun.burst - u.burst) * 0.24)
+        (1 - u.balance) * 0.8)
     const jitter = () => (this.rng() + this.rng() + this.rng() - 1.5) * 2
-    const t = range / gun.speed,
-      dir = u.face + jitter() * error
-    const z = elevation(this.map, u.x, u.y) + muzzle(u, this.time),
-      speed = gun.speed
+    const lateral = jitter() * error + u.drift
+    const vertical = jitter() * error * 0.73 + u.rise
+    const dir = Math.atan2(v.y - muzzle.y, v.x - muzzle.x) + lateral
     const aim = shotHeight(this, u, v) ?? aimHeight(v, this.time)
+    const dz = elevation(this.map, v.x, v.y) + aim - muzzle.z
+    const pitch =
+      Math.atan2(dz, Math.max(range, 0.01)) + (4.905 * range) / (gun.speed * gun.speed) + vertical
+    const speed = gun.speed * Math.cos(pitch)
+    const shot: Shot = {
+      tick: this.tick,
+      target: this.name(v),
+      stance: u.stance,
+      moving: u.moving,
+      balance: u.balance,
+      fatigue: u.fatigue,
+      range,
+      muzzle,
+      path: [{ ...muzzle, meters: 0 }],
+      rise: u.rise,
+      drift: u.drift,
+      lateral,
+      vertical,
+      meters: 0,
+      seconds: 0,
+      contacts: [],
+    }
+    u.shotLog.push(shot)
     this.rounds.push({
-      x: u.x,
-      y: u.y,
-      z,
+      ...muzzle,
+      intended: v,
+      shot,
       vx: Math.cos(dir) * speed,
       vy: Math.sin(dir) * speed,
-      vz:
-        (elevation(this.map, v.x, v.y) + aim - z) / Math.max(0.004, t) +
-        4.905 * t +
-        speed * error * jitter() * 0.73,
+      vz: Math.sin(pitch) * gun.speed,
       from: u,
       energy: 1,
       near: new Set(),
@@ -660,6 +639,7 @@ export class Battle {
     finishResponse(this, u, 'Fired')
     u.shots++
     u.mag--
+    kick(u)
     u.lastShot = this.time
     hear(this, u)
     offerCover(this, u)
@@ -688,7 +668,7 @@ export class Battle {
       updateTeam(this, u)
       recordResponse(this, u)
       recordIntent(this, u)
-      if (this.plan.adversary && this.tick % (hz / 4) === 0 && !u.down)
+      if (this.tick % (hz / 4) === 0 && !u.down)
         u.mind.samples.push({ tick: this.tick, confidence: u.mind.confidence, stress: u.stress })
     }
     const alive = this.units.filter(active)

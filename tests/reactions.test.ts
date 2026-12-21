@@ -42,11 +42,11 @@ test('vest impact stops an aimed burst, winds the wearer and does not draw blood
   u.s.plates = true
   u.burst = 2
   u.aimed = 4
-  strike(b, { part: 'torso' })
+  strike(b, { part: 'torso', plate: 'front' })
   assert.equal(u.bleeding, 0)
   assert.equal(u.burst, 0)
   assert.equal(u.aimed, 0)
-  assert.ok(u.plateHealth < 1 && u.pain > 0)
+  assert.ok(u.plates.front < 1 && u.pain > 0)
   assert.equal(b.effects.at(-1)?.type, 'armor')
   b.update(u)
   assert.equal(u.state, 'Winded')

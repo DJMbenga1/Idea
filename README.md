@@ -1,6 +1,31 @@
 # Blackridge
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.5.2 adds deputy selection, local guidance from veterans and a replay of each leadership change.
+A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.6.0 adds a shot-by-shot review of the physical simulation.
+
+## Physical reality in 0.6.0
+
+Open **Playground → Start battle → Inspector → Shots**. Choose **Next shot** from the menu beside Next decision, then press the button. **Track to end** follows an airborne round until it stops, leaves the map or the battle ends. Select **Launch**, **End** or a contact to pause at that simulation step. After **Resolve**, select any soldier and round before leaving the battlefield. Campaign reports offer the same controls under **Replay**.
+
+### Follow a round through Belov Mill
+
+Use the starting four-on-four setup, seed **42822**, with both teams on Adaptive squad. After **Resolve**, select **Noah Cole** and open **Shots**.
+
+- **#3 at 00:16.85** deflects from masonry with about 23% of its launch energy and hits Costa.
+- **#5 at 00:17.15** travels through two crates. Energy drops from 98% to 72% at the first and from 72% to 27% at the second. Masonry stops it 32.2 m from launch, short of the intended target.
+- **#9 at 00:22.85** breaks a crate. The round continues into the ground. Rewind to launch to see the crate before impact.
+
+As a separate first-aid example, set both teams to **Pairs only** with the same seed. Incoming fire interrupts Cole while treating Petric at **00:21.85**. He resumes care at **00:38.17** and stabilizes her at **00:42.67**.
+
+The gold profile plots height above the map datum against distance traveled. Teal dots mark contacts. The vertical scale changes per shot. A pass reports horizontal distance from the intended target’s centerline and height over local ground. The flight log freezes the shooter’s stance, balance, fatigue, aim offset and residual recoil at launch. The equipment panel below shows the selected soldier **at the playback time**. Flight time includes fractions of a step. The replay clock identifies the 25 ms step that processed each event, so two impacts can share a timestamp.
+
+### What determines the outcome
+
+- **Flight and cover.** Each round leaves the animated barrel with its own velocity. Gravity changes its pitch and drag reduces its speed. Each step checks the swept segment for the first intersection, then spends any remaining time after a penetration or reflection. Material, thickness along the path and weapon determine the energy cost. Incidence is measured from the surface normal, so 0° is square on and 90° is grazing. Shallow strikes can reflect off stone and masonry. Energy deposited in crates and low barricades weakens them. Collapse opens sight lines and rebuilds navigation.
+- **Body and vest.** Ellipsoids follow the head, chest, abdomen and pelvis. Capsules follow the neck, limbs and feet. The first region touched counts, including an arm in front of a vest. Front and back plates follow the chest separately, leaving the sides and lower abdomen exposed. A stop can cause blunt trauma. A perforation passes residual energy to the body. Plates start each battle intact.
+- **Handling and ammunition.** Recoil carries into the next shot and settles over time. Posture, injuries and balance affect control. Each weapon starts with one loaded magazine and four spares. A swap takes the fullest spare and keeps a partial magazine separate. Nearby teammates with the same weapon can pass a whole magazine. Heat, fatigue and fieldcraft affect the chance of a malfunction. A misfire discards a dud. A feed jam takes longer to clear and retains the round.
+- **Movement.** Acceleration limits starting, turning and stopping. Abrupt changes, impacts and firing disturb balance. The weapon, magazines, ammunition, dressing and vest contribute to carried weight. Distance, climbing, stance and changes of speed affect fatigue. Rest restores balance and reduces fatigue.
+
+The dimensions, resistance, injury and handling values are game approximations. Energy percentages are relative to each round at launch. Bodies stop the round at the first struck region. Downed soldiers are excluded from further hits. The simulation samples the pose once per step, and the display enlarges figures for readability. Replaying an older save with this version can change the whole encounter. Earlier walkthroughs and benchmarks below describe their original builds.
 
 ## Changes of command in 0.5.2
 
@@ -10,14 +35,14 @@ Select a **Deputy** in campaign deployment or for either Adaptive squad in the p
 - **Next command** follows the selected team through a succession even if the selected soldier falls. It opens **Team** on the successor and stops again at the first order and each teammate’s first clear instruction from that leader. The observer panel separates receipt from acknowledgment. It tracks the soldiers in the field at succession. Expand **Why** for the original scores and select a timestamp to rewind. In **Results**, select a change of command to review the latest recorded milestone for that handover.
 - **Next rally** follows the selected soldier giving or receiving local guidance. A scattered soldier can keep pace with a calm veteran taking initiative within nine meters. Trust, experience and distance affect whom they follow. They need time to react and a clear view. Losing contact or coming under enough pressure to be pinned can interrupt guidance. Each soldier keeps their own objective, orders and contacts.
 
-### Try two replays
+### Historical replays for v0.5.2
 
 Use Belov Mill with the starting four-on-four teams, Adaptive squad and Reports + cover. Set **Gold deputy** to **Evan Hayes**.
 
 1. With seed **42822**, select **Next command**. Voss falls at **00:43.55**. Hayes issues his first order at **00:45.65**. Cole understands an order at **00:49.42**. Compare with Automatic below. A quicker handover can still leave a soldier waiting longer.
 2. With seed **42826**, set **Noah Cole** to **Veteran** and keep Hayes as deputy. Start the match and select **Anja Petric**. Choose **Next rally**. At **00:35.62**, she starts keeping pace with Cole while Hayes reorganizes. Review both sides in the formation log.
 
-## The functioning squad
+## The functioning squad in v0.5.2
 
 Open **Playground** and choose **Reset setup** to restore the four-on-four match at Belov Mill, seed **42822**. Resetting replaces saved playground settings. Leave both teams on **Adaptive squad**, **Automatic** deputy and **Reports + cover**.
 
@@ -39,7 +64,7 @@ Open **Playground** and choose **Reset setup** to restore the four-on-four match
 - **Leadership.** Leadership, experience, stress and panic affect succession. A successor needs time to reorganize. Witnesses, soldiers who hear a casualty report and those who lose contact can fall out of formation at different times. Veterans who remain calm can keep moving, offer support sooner and help nearby soldiers regain cohesion.
 - **Trust and care.** Expand **Squad** in Team for each teammate’s trust score from the selected soldier’s perspective. Completed and missed exchanges affect trust for this battle. Nearby support, trust, stress and clear directions influence cohesion and the priority of advancing. A witness can report a casualty unless the radio is silent. A nearby helper can act on that report for ten seconds, subject to danger, route, dressing and single-helper checks.
 
-## Try the original pairs replays
+## Historical pairs replays for v0.4.4
 
 Use the default scenario with **Pairs only** on both sides and both radios on **Reports + cover**. Keep both sides in Pairs only after resetting for these examples.
 
@@ -51,6 +76,8 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 6. Try **Karsk Valley** with seed **42837** and the same teams. In Red’s results, Nasser offers cover back to Costa at **00:33.67**. Costa moves toward shelter until incoming fire interrupts the move. He travels 4.7 m, including 4.6 m with Nasser watching.
 7. For an interrupted treatment, restore defaults and set seed **42836**. Inspect Karim Nasser’s history. Incoming fire interrupts care for Pavel Novak at **00:33.20**. Nasser returns and stabilizes Novak at **00:45.07**.
 8. Change Gold’s radio to **Reports only**, then **Radio silence**. Compare the two team summaries. Changing one setting can change the entire fight.
+
+## Inspector controls
 
 - **Inspector** opens on the Gold leader. Pick a soldier from the name menu, use the arrows or select a miniature on the overview. Use **Soldier** for a close-up and **Map** to zoom back out. **Roster** shows the field log, capture progress and both teams.
 - **Intent** explains what the soldier is doing, which observations matter and what can interrupt their plan. Expand a priority for its actual score contributions. Priority is a relative game score. Confidence affects willingness to advance. Treat both values as game scores.
@@ -96,7 +123,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-The battlefield shows **v0.5.2 · WebGL 3D** or **v0.5.2 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+The battlefield shows **v0.6.0 · WebGL 3D** or **v0.6.0 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -123,7 +150,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.5.2. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.6.0. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -137,6 +164,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Exercise perception, decisions, replay, rendering, campaign progress, field care and large encounters |
+| `npm run physics` | Audit ammunition, energy, contact order and final outcomes across 24 seeded matches |
 | `npm run command` | Compare first handovers using Automatic and the second soldier as deputy |
 | `npm run formations` | Measure spacing and recovery from unclear directions in 16 repeatable matches |
 | `npm run study` | Compare 24 repeatable four-on-four playground battles across the four maps |
@@ -147,7 +175,11 @@ npm run dev
 
 ## Simulation checks
 
-### Leadership changes
+### Shot accounting in v0.6.0
+
+`npm run physics` cycles through all four maps with seeds 42817–42840. In 24 matches, 1,107 rounds left the map, 678 stopped on terrain, cover or armor, 192 reached a body region and three were still airborne at the end. All 1,980 rounds had a terminal record. The 126 penetrations and 45 deflections are intermediate contacts. There were 28 cover collapses and 17 malfunctions, including six discarded duds. The audit checks conservation across compatible magazines by team, including those duds.
+
+### Leadership changes in v0.5.2
 
 In the 16 starting setups below, eight matches had a leadership change. The `scripts/command.ts` comparison names the second roster entry on each team and verifies that the first fall of a leader is the same in both runs. It measures the time from that fall to the successor’s first order. Both versions of all eight handovers reached an order.
 
@@ -216,6 +248,7 @@ All 224 campaign checks finished before the limit. Difficulty still needs tuning
 - `src/perception.ts` maintains personal observations, delayed messages, sensory limits and contact priorities. `src/evidence.ts` combines reports, records historical estimates and models hearing loss after loud shots. `src/judgment.ts` evaluates actions and records changes of intent.
 - `src/memory.ts` maintains anonymous areas and estimates movement. `src/cover.ts` compares nearby routes. `src/psychology.ts` handles response timing and judgment errors.
 - `src/inspector.tsx` displays decisions and history. `src/observations.tsx` shows comparisons and evidence. `src/review.ts` detects the selected replay event. `src/analysis.tsx` displays timing, cover comparisons and judgment replays. `src/field.ts` renders the perception layer. `src/scenario.ts` converts playground settings into repeatable matches.
+- `src/handling.ts` manages recoil, heat, stoppages and magazine swaps. `src/motion.ts` applies acceleration, weight and exertion. `src/ballistics.ts` resolves material interactions and records contact data for `src/shots.tsx`.
 - `src/body.ts` shares an articulated pose between collision volumes and animated models. `src/physics.ts` handles gravity, penetration, ricochet, damage to cover, injuries and bleeding. `src/care.ts` manages treatment decisions, interruptions and stabilization.
 - `src/figures.ts` and `src/tailoring.ts` use instanced Three.js meshes with an orthographic camera. `src/inspection.tsx` uses the same animated figures for the soldier editor. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. `src/useFigures.ts` switches to the CPU renderer in `src/software.ts` if WebGL 2 is unavailable or the context is lost. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.
 - `src/playground.tsx`, `src/main.tsx`, `src/ui.tsx` and `src/live.tsx` provide the React interface, saves, playback and radio commands.

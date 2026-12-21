@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.5.2</small>
+            Blackridge<small>PMC Manager · v0.6.0</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -441,6 +441,14 @@ function App() {
               a point on the stress chart. Latest returns to the furthest step you have watched. In
               Results, open a soldier’s report to replay decisions or a battle log entry to watch at half
               speed.
+            </p>
+            <h3>Review a shot</h3>
+            <p>
+              Open Shots in the playground Inspector or a campaign replay. Choose Next shot, then Track
+              to end. The gold line shows height over distance traveled. Select an impact to see when the
+              round hit, lost energy or changed direction. Energy is relative to the shot at launch.
+              Scroll down for the magazines, plate condition and balance at the current time. Reloads
+              retain partial magazines. A misfire costs a round.
             </p>
             <h3>Wounds and first aid</h3>
             <p>
