@@ -1,0 +1,468 @@
+import { useState, useEffect, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  LayoutDashboard,
+  Mail,
+  Users,
+  UserPlus,
+  Package,
+  ClipboardList,
+  Wallet,
+  Settings,
+  CalendarDays,
+  ChevronsRight,
+  GraduationCap,
+  Menu,
+  X,
+  ArrowLeft,
+  MapPin,
+  BookOpen,
+  ArrowRight,
+  Medal,
+  Crosshair,
+} from 'lucide-react'
+import { cash, date, rank, type Mission, type RecordBattle } from './model'
+import {
+  createCompany,
+  advance,
+  key,
+  payroll,
+  bankrupt,
+  settle,
+  type Report,
+  type Company,
+  type Page,
+} from './campaign'
+import {
+  type UI,
+  Overview,
+  Modal,
+  Board,
+  Planning,
+  Personnel,
+  Recruit,
+  Armory,
+  Training,
+  Finance,
+  Inbox,
+  Reports,
+  Profile,
+  Debrief,
+  Stars,
+} from './ui'
+import { Live } from './live'
+import './style.css'
+
+const groups: [string, [Page, typeof Mail][]][] = [
+  [
+    'Command',
+    [
+      ['Overview', LayoutDashboard],
+      ['Inbox', Mail],
+      ['Contracts', Crosshair],
+    ],
+  ],
+  [
+    'Company',
+    [
+      ['Personnel', Users],
+      ['Recruitment', UserPlus],
+      ['Armory', Package],
+      ['Training', GraduationCap],
+    ],
+  ],
+  [
+    'Records',
+    [
+      ['Finances', Wallet],
+      ['Reports', ClipboardList],
+    ],
+  ],
+]
+const pages = {
+  Overview,
+  Inbox,
+  Contracts: Board,
+  Personnel,
+  Recruitment: Recruit,
+  Armory,
+  Training,
+  Finances: Finance,
+  Reports,
+}
+type Dialog = 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
+function start(): Company {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null') ?? createCompany()
+  } catch {
+    return createCompany()
+  }
+}
+function App() {
+  const [c, setCompany] = useState(start),
+    [saved, setSaved] = useState(true),
+    [page, setPage] = useState<Page>('Overview')
+  const [modal, show] = useState<Dialog>(),
+    [drawer, open] = useState(false),
+    [index, setIndex] = useState(0)
+  const [job, brief] = useState<Mission>(),
+    [r, report] = useState<Report>(),
+    [replay, setReplay] = useState<RecordBattle>()
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(c))
+      setSaved(true)
+    } catch {
+      setSaved(false)
+    }
+  }, [c])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [page, job, r, c.day])
+  function change(fn: (d: Company) => void) {
+    setCompany((old) => {
+      const draft = structuredClone(old)
+      fn(draft)
+      return draft
+    })
+  }
+  function go(p: Page) {
+    setPage(p)
+    show(undefined)
+    brief(undefined)
+    report(undefined)
+    open(false)
+    window.scrollTo(0, 0)
+  }
+  const ui: UI = {
+    c,
+    change,
+    go,
+    brief,
+    report,
+    read: (i) => {
+      change((d) => (d.inbox[i].read = true))
+      setIndex(i)
+      show('read')
+    },
+    profile: (id) => {
+      setIndex(id)
+      show('profile')
+    },
+  }
+  if (c.battle || replay)
+    return (
+      <Live
+        record={(replay || c.battle)!}
+        replay={!!replay}
+        save={(record) => change((d) => (d.battle = record))}
+        finish={(b) => {
+          if (replay) {
+            setReplay(undefined)
+            return
+          }
+          const next = structuredClone(c)
+          settle(next, b)
+          setCompany(next)
+          go('Reports')
+          report(next.reports[0])
+        }}
+      />
+    )
+  const unread = c.inbox.filter((m) => !m.read).length
+  const Screen = pages[page]
+  const s = c.team.find((t) => t.id === index),
+    msg = c.inbox[index],
+    cost = payroll(c)
+  const close = () => show(undefined)
+  function dialog(title: string, children: ReactNode) {
+    return (
+      <Modal close={close} title={title}>
+        {children}
+      </Modal>
+    )
+  }
+  const end = bankrupt(c)
+  return (
+    <>
+      {drawer && <div className="veil" onClick={() => open(false)} />}
+      <aside className={drawer ? 'nav shown' : 'nav'}>
+        <button className="brand" onClick={() => go('Overview')}>
+          <img src="/crest.svg" alt="" />
+          <span>
+            Blackridge<small>Private Military Co.</small>
+          </span>
+        </button>
+        <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
+          <X />
+        </button>
+        <nav>
+          {groups.map(([name, links]) => (
+            <div key={name}>
+              <label>{name}</label>
+              {links.map(([p, Icon]) => (
+                <button
+                  key={p}
+                  className={(r ? 'Reports' : job ? 'Contracts' : page) === p ? 'selected' : ''}
+                  onClick={() => go(p)}
+                >
+                  <Icon />
+                  {p}
+                  {p === 'Inbox' && unread > 0 && <span className="badge">{unread}</span>}
+                  {p === 'Contracts' && <span className="navcount">3</span>}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="bottom">
+          <button
+            onClick={() => {
+              show('manual')
+              open(false)
+            }}
+          >
+            <BookOpen />
+            Field manual
+          </button>
+          <button
+            onClick={() => {
+              show('settings')
+              open(false)
+            }}
+          >
+            <Settings />
+            Settings
+          </button>
+        </div>
+      </aside>
+      <div className="body">
+        <header>
+          <button className="icon mobile" aria-label="Menu" onClick={() => open(true)}>
+            <Menu />
+          </button>
+          <div className="day">
+            <CalendarDays />
+            <div>
+              <label>Day {String(c.day).padStart(2, '0')}</label>
+              <b>{date(c.day)}</b>
+            </div>
+          </div>
+          <span className="spacer" />
+          <button className="topMetric" onClick={() => go('Finances')}>
+            <Wallet />
+            <div>
+              <label>Balance</label>
+              <b>{cash(c.funds)}</b>
+            </div>
+          </button>
+          <button
+            className="topMetric reputation"
+            onClick={() => go('Reports')}
+            title={c.rep + ' reputation points'}
+          >
+            <Medal />
+            <div>
+              <label>Reputation</label>
+              <Stars rep={c.rep} />
+            </div>
+          </button>
+          <button className="primary" disabled={end} onClick={() => show('advance')}>
+            Advance day
+            <ChevronsRight />
+          </button>
+        </header>
+        <main>
+          <div className="heading">
+            {(job || r) && (
+              <button
+                aria-label="Back"
+                className="icon"
+                onClick={() => {
+                  brief(undefined)
+                  report(undefined)
+                }}
+              >
+                <ArrowLeft />
+              </button>
+            )}
+            <h2>
+              {job
+                ? 'Operation ' + job.name
+                : r
+                  ? 'After-action report'
+                  : page === 'Overview'
+                    ? 'Command overview'
+                    : page}
+            </h2>
+            <span className="spacer" />
+            {page === 'Overview' && !job && !r ? (
+              <div className="sector">
+                <MapPin size={16} />
+                Vardania <span>/</span> Northern Sector
+              </div>
+            ) : (
+              <small className="tablet">{saved ? 'Autosaved' : 'Session only'}</small>
+            )}
+          </div>
+          {!saved && (
+            <p className="red">Storage is unavailable. Keep this tab open to retain progress.</p>
+          )}
+          {end && !r ? (
+            <section className="panel padding flow">
+              <h2>Company dissolved</h2>
+              <p>
+                {c.funds < 0
+                  ? 'The company ran out of funds.'
+                  : 'No personnel remain and the company cannot afford a recruit.'}{' '}
+                You secured {c.victories} contracts in {c.day - 1} days.
+              </p>
+              <button className="primary" onClick={() => show('reset')}>
+                New campaign
+              </button>
+              <Reports ui={ui} />
+            </section>
+          ) : job ? (
+            <Planning
+              ui={ui}
+              m={job}
+              launch={(plan) => {
+                brief(undefined)
+                change((d) => (d.battle = { plan: structuredClone(plan), tick: 0, commands: [] }))
+              }}
+            />
+          ) : r ? (
+            <Debrief ui={ui} r={r} replay={() => setReplay(r.record)} />
+          ) : (
+            <Screen key={c.day} ui={ui} />
+          )}
+        </main>
+      </div>
+      {modal === 'profile' && s && dialog('Personnel file', <Profile ui={ui} s={s} />)}
+      {modal === 'read' &&
+        msg &&
+        dialog(
+          'Inbox',
+          <>
+            <label className="gold">
+              {msg.link} · {date(msg.day)}
+            </label>
+            <h3>{msg.title}</h3>
+            <p>{msg.body}</p>
+            <button className="primary" onClick={() => go(msg.link)}>
+              Open {msg.link.toLowerCase()} <ArrowRight />
+            </button>
+          </>,
+        )}
+      {modal === 'manual' &&
+        dialog(
+          'Field manual',
+          <>
+            <h3>Build Blackridge</h3>
+            <p>
+              Start with a pair of founders. Open a contract, choose your field team and deploy. The goal
+              is to reach five stars while staying solvent. Every 30 reputation points unlock another
+              rank and larger contracts. You can keep playing after rank five.
+            </p>
+            <h3>Command by radio</h3>
+            <p>
+              Gold markers are yours. Red markers are hostiles. The observer sees both sides, but
+              soldiers need line of sight to fire. On a junction contract, hold the zone alone for 12
+              seconds or neutralize the enemy. During depot defense, deny the enemy a capture for one
+              minute.
+            </p>
+            <p>
+              Issue squad orders from the radio bar. Stress and low leadership delay responses. A
+              withdrawal ends the mission without payment when acknowledged. Space pauses the simulation.
+              Scroll or pinch to zoom and drag to pan.
+            </p>
+            <h3>Keep the company running</h3>
+            <p>
+              Each deployment or rest advances one day. Wages and training are due daily. Spending more
+              than your balance ends the campaign. Rest injured operators and anyone below 35% fitness.
+              Use Training to set the skill improved by field experience. Ratings run from 1 to 20.
+            </p>
+            <p>Saving is automatic in this browser. Settings lets you start over.</p>
+          </>,
+        )}
+      {modal === 'settings' &&
+        dialog(
+          'Settings',
+          <>
+            <h3>Campaign</h3>
+            <p>
+              Day {c.day} · Rank {rank(c.rep)} · {c.victories} victories
+              <br />
+              {saved
+                ? 'Progress is saved automatically in this browser.'
+                : 'Progress is kept only in this tab.'}
+            </p>
+            <button className="secondary wide" onClick={() => show('manual')}>
+              Read field manual
+            </button>
+            <button className="secondary wide red" onClick={() => show('reset')}>
+              Start new campaign
+            </button>
+          </>,
+        )}
+      {modal === 'reset' &&
+        dialog(
+          'Start a new campaign?',
+          <>
+            <p>This replaces your current company, including its personnel, history and replays.</p>
+            <div className="actions">
+              <button className="secondary" onClick={close}>
+                Cancel
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  setCompany(createCompany())
+                  go('Overview')
+                }}
+              >
+                Start over
+              </button>
+            </div>
+          </>,
+        )}
+      {modal === 'advance' &&
+        dialog(
+          'Advance to ' + date(c.day + 1) + '?',
+          <>
+            <p>
+              Rest the company for one day. Today’s offers will expire. Wounded operators recover a day
+              and healthy trainees progress toward their next improvement.
+            </p>
+            <div className="row">
+              Pay & training <span className="spacer" />
+              {cash(-cost)}
+            </div>
+            <div className="row">
+              Closing balance
+              <span className="spacer" />
+              {cash(c.funds - cost)}
+            </div>
+            {cost > c.funds && (
+              <p className="red">This will bankrupt your company and end the campaign.</p>
+            )}
+            <div className="actions">
+              <button className="secondary" onClick={close}>
+                Cancel
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  change((d) => advance(d))
+                  go('Overview')
+                }}
+              >
+                Confirm <ChevronsRight />
+              </button>
+            </div>
+          </>,
+        )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)
