@@ -54,7 +54,8 @@ export const weapons = [
     weight: 5.1,
   },
 ]
-export type Temperament = 'Methodical' | 'Assertive' | 'Watchful'
+export const temperaments = ['Methodical', 'Assertive', 'Watchful', 'Cautious', 'Protective'] as const
+export type Temperament = (typeof temperaments)[number]
 export interface Soldier {
   temperament?: Temperament
   id: number

@@ -70,6 +70,8 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   u.aimed = 0
   u.nextThink = b.time + 0.08
   u.cover = undefined
+  u.mind.shelter = undefined
+  u.mind.coverKind = ''
   u.nextCover = 0
   u.path = []
   u.pain = clamp(u.pain + amount * (armor ? 71 : 95))
@@ -153,6 +155,9 @@ function breakCover(b: Battle, box: Box, r: Round) {
         Math.max(box.w, box.d) / 2 + 1.5
     ) {
       unit.cover = undefined
+      unit.mind.shelter = undefined
+      unit.mind.coverKind = ''
+      unit.path = []
       unit.nextCover = 0
       unit.nextThink = 0
     }

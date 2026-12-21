@@ -83,17 +83,18 @@ export function assess(b: Battle, u: Unit) {
   )
     return
   u.nextAid = now + 0.48
+  const protective = u.trait === 'Protective'
   const danger = now - u.lastThreat
-  if (danger < 1.45) return
+  if (danger < (protective ? 1.1 : 1.45)) return
   const self = u.bleeding > 0.15 && now - u.woundTime > 1.65
-  if (u.target && distance(u, u.target) < (self ? 12 : 19)) return
+  if (u.target && distance(u, u.target) < (self ? 12 : protective ? 15 : 19)) return
   let patient: Unit | undefined,
     stop: Point | undefined,
     score = -1
   if (self && (!u.target || (u.cover && distance(u, u.cover) < 0.4) || danger > 2.8 || u.blood < 77)) {
     patient = u
     stop = { x: u.x, y: u.y }
-  } else if (!u.target || danger > 3.5) {
+  } else if (!u.target || danger > (protective ? 2.5 : 3.5)) {
     for (const mate of b.units) {
       if (
         mate.side !== u.side ||
@@ -106,10 +107,14 @@ export function assess(b: Battle, u: Unit) {
       )
         continue
       const d = distance(u, mate)
-      if (d > (u.target ? 3.8 : 6.5 + u.s.stats.Fieldcraft * 0.18) || !clear(b.boxes, u, mate, 0, 0.36))
+      if (
+        d >
+          (u.target ? (protective ? 5 : 3.8) : (protective ? 9.6 : 6.5) + u.s.stats.Fieldcraft * 0.18) ||
+        !clear(b.boxes, u, mate, 0, 0.36)
+      )
         continue
       if (b.units.some((v) => !v.down && v.aid?.patient === mate)) continue
-      const urgency = 10 - d + (100 - mate.blood) * 0.1 + mate.bleeding
+      const urgency = 14 - d + (100 - mate.blood) * 0.1 + mate.bleeding
       if (urgency <= score) continue
       score = urgency
       patient = mate

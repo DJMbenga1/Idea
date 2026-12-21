@@ -1,89 +1,20 @@
-import { clear, distance, radius, sight, type Box, type Point } from './arena'
+import { reconsider, hesitating } from './psychology'
+import { shelter, type Shelter } from './cover'
+import { searchPoint } from './memory'
+import { clear, distance, radius, sight } from './arena'
 import { clamp, last, weapons, type Temperament } from './model'
 import { condition } from './care'
 import { bearing, certainty, currentContact, experience, note, tag, type Option } from './perception'
 import type { Battle, Unit } from './sim'
 
 export const personalities: Record<Temperament, string> = {
+  Cautious: 'Checks uncertain sectors, avoids exposed routes and breaks contact more readily.',
+  Protective: 'Prefers cover near teammates and accepts more risk to aid a casualty.',
   Methodical: 'Waits for a clear shot, remembers positions longer and changes magazines early.',
   Assertive: 'Reacts quickly and favors closing the distance, even under pressure.',
   Watchful: 'Looks farther to the sides, checks uncertain sounds and prefers sheltered positions.',
 }
 
-type Shelter = { point: Point; box: Box; cost: number; protectedFrom: number }
-const names = {
-  house: 'building',
-  masonry: 'brick wall',
-  wood: 'crate',
-  stone: 'stone wall',
-  tree: 'tree',
-}
-function shelter(b: Battle, u: Unit, hurt: boolean) {
-  const primary = currentContact(u)
-  if (!primary) return
-  const field = u.s.stats.Fieldcraft,
-    mode = b.mode(u)
-  const here = distance(u, b.center)
-  const reach = mode === 'Hold' ? 5 : Math.min(16, 6 + field * 0.48 + experience(u) * 2)
-  const threats = u.mind.contacts.filter((c) => c === primary || certainty(c, b.time) > 0.36)
-  let best: Shelter | undefined
-  for (const box of b.boxes) {
-    const mid = box.x + box.w * 0.5,
-      cy = box.y + box.d * 0.5
-    if (distance(u, { x: mid, y: cy }) > reach + Math.max(box.w, box.d)) continue
-    const x = primary.x > mid ? box.x - 0.82 : box.x + box.w + 0.82
-    const y = primary.y > cy ? box.y - 0.82 : box.y + box.d + 0.82
-    const options = [
-      { x, y: box.y + 0.18 },
-      { x, y: box.y + box.d - 0.18 },
-      { x, y: cy },
-      { x: box.x + 0.18, y },
-      { x: box.x + box.w - 0.18, y },
-      { x: mid, y },
-    ]
-    for (const p of options) {
-      const d = distance(u, p)
-      if (d > reach || p.x < 1 || p.x > 99 || p.y < 1 || p.y > 69 || !clear(b.boxes, u, p, 0, 0.39))
-        continue
-      if (
-        clear([box], p, primary, 0.59) ||
-        b.units.some(
-          (m) =>
-            m !== u && m.side === u.side && !m.down && !m.reserve && distance(m.cover ?? m, p) < 1.85,
-        )
-      )
-        continue
-      const forward = distance(p, b.center) - here
-      if (!hurt && mode === 'Advance' && forward > -0.6) continue
-      if (sight(b.boxes, b.map, p, primary, 0.73, 1.45)) continue
-      if (!hurt && !b.plan.elimination && here < radius && distance(p, b.center) > radius) continue
-      const hidden = !sight(b.boxes, b.map, p, primary, 1.66, 1.4)
-      const weak =
-        (box.kind === 'wood' ? 1.4 : box.kind === 'tree' ? 1.1 : 0) +
-        (box.integrity != null && box.integrity < 1 ? 2 : 0)
-      let exposed = 0,
-        protectedFrom = 0
-      for (const c of threats) {
-        if (!sight(b.boxes, b.map, p, c, 0.73, 1.45)) protectedFrom++
-        else exposed += certainty(c, b.time)
-      }
-      // A route that crosses open space is less attractive to skilled readers of terrain.
-      const midRoute = { x: (p.x + u.x) / 2, y: (p.y + u.y) / 2 }
-      const crossing =
-        d > 4 && sight(b.boxes, b.map, midRoute, primary, 1.3, 1.45) ? d * field * 0.013 : 0
-      const cost =
-        d * (hurt ? 0.9 : 0.51) +
-        weak +
-        crossing +
-        exposed * (1.5 + field * 0.12) +
-        (hidden ? (hurt ? -3 : 4) : 0) +
-        forward * (hurt ? 0.03 : mode === 'Hold' ? 0.08 : u.trait === 'Assertive' ? 0.76 : 0.41) +
-        b.rng() * (20 - field) * 0.1
-      if (!best || cost < best.cost) best = { point: p, box, cost, protectedFrom }
-    }
-  }
-  return best
-}
 function patrol(b: Battle, u: Unit) {
   const m = u.mind
   if (
@@ -95,7 +26,8 @@ function patrol(b: Battle, u: Unit) {
   )
     return
   // Search last known ground, then sweep a lane. No access to enemy positions.
-  const clue = currentContact(u)
+  const contact = currentContact(u)
+  const clue = contact ? searchPoint(b, u, contact) : m.recheck
   const lane = ((m.patrol + u.slot) % 3) - 1
   const x = [67, 87, 51, 28, 49][m.patrol % 5]
   const p =
@@ -118,7 +50,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const danger = injured || incoming || u.stress > 38 || !!u.reload || u.mag === 0
   const veteran = experience(u),
     watch = u.trait === 'Watchful',
-    bold = u.trait === 'Assertive'
+    bold = u.trait === 'Assertive',
+    cautious = u.trait === 'Cautious',
+    protective = u.trait === 'Protective'
   const mates = b.units.filter(
     (v) => v !== u && v.side === u.side && !v.down && !v.reserve && distance(u, v) < 18,
   )
@@ -134,7 +68,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         veteran * 11 +
         (supported ? 5 : 0) +
         Math.min(mates.length * 3, 9) +
-        (bold ? 5 : 0) -
+        (bold ? 5 : cautious ? -5 : protective && mates.length ? 4 : 0) -
         u.stress * 0.44 -
         u.fatigue * 0.16 -
         u.pain * 0.31 -
@@ -152,7 +86,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !u.pinned &&
     !incoming &&
     now - u.lastShot > 2.4 &&
-    u.mag / gun.mag < (bold ? 0.15 : watch ? 0.24 : 0.31)
+    u.mag / gun.mag < (bold ? 0.15 : watch || protective ? 0.24 : 0.31)
   ) {
     u.reload = 3.45 - u.s.stats.Fieldcraft * 0.06
     u.burst = 0
@@ -181,13 +115,19 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const confidence = (m.confidence - 55) * 0.25
   const weights: Option[] = []
   function add(title: string, reason: string, factors: Record<string, number>) {
-    const persist = m.options[0]?.title === title && now - m.chosenAt < 1.4 && !injured && !incoming
+    const persist =
+      m.bias?.title !== title &&
+      m.options[0]?.title === title &&
+      now - m.chosenAt < 1.8 &&
+      !injured &&
+      !incoming
     if (persist) factors['Continue current plan'] = 6
     const sum = Object.values(factors).reduce((a, b) => a + b, 0)
     weights.push({ title, reason, factors, score: Math.round(clamp(sum, 1, 100)) })
   }
   const hint = contact ? tag(contact) + ' to the ' + bearing(u, contact) : ''
-  const fresh = contact && !contact.visible && now - contact.at < (watch ? 2.85 : bold ? 0.8 : 1.65)
+  const fresh =
+    contact && !contact.visible && now - contact.at < (watch ? 2.85 : bold ? 0.8 : cautious ? 2.2 : 1.65)
   if (mode !== 'Hold' && !arrived && !lowAmmo) {
     const go = advance ? 83 : 61
     const advanceReason = b.plan.elimination
@@ -207,7 +147,15 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       {
         [mode + ' orders']: go,
         Confidence: confidence,
-        [u.trait]: bold ? 12 : watch ? -5 : 0,
+        [u.trait]: bold
+          ? 12
+          : watch
+            ? -5
+            : cautious && contact
+              ? -10
+              : protective && contact && !mates.length
+                ? -6
+                : 0,
         'Supporting fire': support ? 10 : 0,
         'Outside objective': far ? 3 : 0,
         'Incoming fire': incoming ? -13 : 0,
@@ -251,9 +199,16 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         '. Wait for visual confirmation.',
       {
         [fresh ? 'Recent evidence' : 'Old evidence']: fresh ? 65 : 27,
-        [u.trait]: watch ? 10 : bold ? -7 : 0,
+        [u.trait]: watch ? 10 : bold ? -7 : cautious ? 6 : 0,
         'Incoming fire': incoming ? 7 : 0,
       },
+    )
+  }
+  if (!contact && m.recheck && !lowAmmo) {
+    add(
+      'Recheck sector',
+      'No confirmed contact. Check the old sighting to the ' + bearing(u, m.recheck) + '.',
+      { 'Earlier sighting': 50, [u.trait]: watch ? 13 : cautious ? 15 : bold ? -12 : 0 },
     )
   }
   if (!u.target && u.fatigue > 64 && !incoming && !advance) {
@@ -288,7 +243,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const point = u.cover ?? candidate?.point
   if (point && contact) {
     const settled = distance(u, point) < 0.2
-    const kind = candidate ? names[candidate.box.kind] : m.coverKind
+    const kind = candidate?.kind ?? m.coverKind
     const count =
       candidate?.protectedFrom ??
       m.contacts.filter(
@@ -322,7 +277,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : ' for protection from ' + tag(contact) + '.'),
         {
           Shelter: 69,
-          [u.trait]: watch ? 9 : bold ? -4 : 0,
+          [u.trait]: watch ? 9 : bold ? -4 : cautious ? 13 : 0,
           'Incoming fire': incoming ? 15 : 0,
           [injured ? 'Wounded' : 'Out of ammunition']: injured || lowAmmo ? 22 : 0,
           'Multiple threats': seen > 1 ? 6 : 0,
@@ -335,7 +290,19 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         },
       )
   }
-  weights.sort((a, b) => b.score - a.score)
+  reconsider(
+    b,
+    u,
+    weights,
+    injured ||
+      incoming ||
+      !!u.aid ||
+      u.pinned ||
+      lowAmmo ||
+      !!u.reload ||
+      !!u.jam ||
+      (!!u.target && distance(u, u.target) < 10),
+  )
   const choice = weights[0].title
   if (m.options[0]?.title !== choice) m.chosenAt = now
   m.evaluatedAt = now
@@ -343,10 +310,11 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   if (choice === 'Seek cover' || choice === 'Use cover' || choice === 'Clear firing lane') {
     if (candidate) {
       u.cover = candidate.point
-      u.leaveAt = now + (watch ? 7 : bold ? 3.6 : 5.1) + veteran
+      u.leaveAt = now + (watch || cautious ? 7 : bold ? 3.6 : 5.1) + veteran
       m.shelter = candidate.box
-      m.coverKind = names[candidate.box.kind]
-      u.path = []
+      m.coverKind = candidate.kind
+      if (m.coverReview) m.coverReview.accepted = true
+      u.path = candidate.via ? [candidate.via, candidate.point] : [candidate.point]
     }
   } else if (u.cover && !u.pinned) {
     u.cover = undefined
@@ -365,12 +333,18 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
 export function lookAt(b: Battle, u: Unit) {
   if (u.target) return u.target
   const c = currentContact(u)
+  if (c && c.source !== 'Sight' && b.time < u.mind.orientAt) return
   const ahead = u.moving ? u.heading : u.side ? Math.PI : 0
   let angle = ahead,
     offset = u.mind.sweep
   if (c && (b.time - c.at < 3.2 || !u.moving)) {
-    angle = Math.atan2(c.y - u.y, c.x - u.x)
+    const estimate = searchPoint(b, u, c)
+    angle = Math.atan2(estimate.y - u.y, estimate.x - u.x)
     offset *= b.time - c.at < 0.6 ? 0 : 0.57
+  } else if (!c && u.mind.recheck) {
+    const s = u.mind.recheck
+    angle = Math.atan2(s.y - u.y, s.x - u.x)
+    offset *= 0.24
   } else if (u.moving) offset *= 0.64
   return { x: u.x + Math.cos(angle + offset), y: u.y + Math.sin(angle + offset) }
 }
@@ -415,10 +389,21 @@ export function intention(b: Battle, u: Unit) {
     }
   if (u.state === 'Checking fire')
     return { title: 'Hold fire', reason: 'A teammate is crossing the line of fire.' }
+  if (hesitating(u, b.time))
+    return {
+      title: 'Hesitating',
+      reason: 'The contact is visible. A moment of uncertainty is delaying a response.',
+    }
   if (u.target && b.time < u.mind.readyAt)
     return { title: 'React to contact', reason: 'Orient toward the new threat and identify the shot.' }
   if (!u.target && u.mind.options[0]?.title.startsWith('Engage'))
     return { title: 'Check contact', reason: 'Line of sight broken. Reassess the last known position.' }
+  const bias = u.mind.bias
+  if (bias && u.mind.options[0]?.title === bias.title)
+    return {
+      title: bias.title,
+      reason: bias.reason + ' Reconsidering ' + bias.opportunity.toLowerCase() + '.',
+    }
   return u.mind.options[0] ?? { title: 'Deploy', reason: 'Survey the assigned sector.' }
 }
 export function recordIntent(b: Battle, u: Unit) {

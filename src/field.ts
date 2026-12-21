@@ -1,3 +1,4 @@
+import { relevance } from './memory'
 import { elevation, intersect, type Point } from './arena'
 import { eyeHeight } from './body'
 import { certainty, senses, spread, tag } from './perception'
@@ -21,6 +22,29 @@ const cyan = '#7ce3d9',
 // samples posture, exposure, motion and flashes for each individual.
 export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) => number) {
   if (u.down) return
+  for (const area of u.mind.sectors) {
+    if (u.mind.contacts.some((c) => Math.hypot(c.x - area.x, c.y - area.y) < 8)) continue
+    g.save()
+    g.translate(area.x, sy(area))
+    g.scale(1 / scale, 1 / scale)
+    const radius = scale * 6
+    g.globalAlpha = 0.45 + 0.5 * relevance(area, b.time)
+    g.fillStyle = '#b4a1ff26'
+    g.strokeStyle = '#d8c8ff'
+    g.lineWidth = u.mind.recheck === area ? 2.3 : 1.2
+    g.setLineDash([2, 5])
+    g.beginPath()
+    g.ellipse(0, 0, radius, radius * 0.714, 0, 0, Math.PI * 2)
+    g.fill()
+    g.stroke()
+    g.fillStyle = '#151328e6'
+    g.fillRect(-19, -9, 38, 18)
+    g.fillStyle = '#e0d8ff'
+    g.font = '600 10px Inter'
+    g.textAlign = 'center'
+    g.fillText(Math.floor(b.time - area.at) + 's', 0, 4)
+    g.restore()
+  }
   const { half, range } = senses(u)
   const eye = eyeHeight(u, b.time)
   const origin = elevation(b.map, u.x, u.y) + eye
@@ -135,6 +159,56 @@ export function annotate(
     g.textAlign = 'center'
     g.fillText(tag(c), label.x, label.y + 4)
     g.restore()
+  }
+  g.restore()
+}
+
+// The inspector pauses at the evaluation tick before displaying this snapshot.
+export function routeMap(g: Ctx, u: Unit, scale: number, sy: (p: Point) => number, index: number) {
+  const review = u.mind.coverReview
+  if (!review || !review.choices[index]) return
+  g.save()
+  g.scale(1 / scale, 1 / scale)
+  const order = review.choices
+    .map((_, i) => i)
+    .filter((i) => i !== index)
+    .concat(index)
+  for (const i of order) {
+    const option = review.choices[i]
+    if (!option) continue
+    const active = index === i
+    const p = option.point
+    const color = active ? gold : '#c8ddd9'
+    g.globalAlpha = active ? 1 : 0.8
+    g.beginPath()
+    g.moveTo(review.origin.x * scale, sy(review.origin) * scale)
+    if (option.via) g.lineTo(option.via.x * scale, sy(option.via) * scale)
+    g.lineTo(p.x * scale, sy(p) * scale)
+    g.setLineDash(active ? [] : [5, 5])
+    g.strokeStyle = '#10181fcc'
+    g.lineWidth = active ? 5 : 3
+    g.stroke()
+    g.lineWidth = active ? 2.8 : 1.3
+    g.strokeStyle = color
+    g.stroke()
+    g.setLineDash([])
+  }
+  for (const i of order) {
+    const active = index === i,
+      p = review.choices[i].point,
+      color = active ? gold : '#c8ddd9'
+    g.globalAlpha = active ? 1 : 0.92
+    g.strokeStyle = color
+    g.beginPath()
+    g.arc(p.x * scale, sy(p) * scale, active ? 12 : 10, 0, Math.PI * 2)
+    g.fillStyle = '#172125'
+    g.fill()
+    g.lineWidth = 2
+    g.stroke()
+    g.fillStyle = color
+    g.font = '700 12px Inter'
+    g.textAlign = 'center'
+    g.fillText('ABC'[i], p.x * scale, sy(p) * scale + 4)
   }
   g.restore()
 }

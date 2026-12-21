@@ -289,13 +289,21 @@ test('a decision history entry reconstructs the exact step, including the pressu
   assert.ok(u.mind.samples.every((s, i) => s.tick === ((i + 1) * hz) / 4))
 })
 
-test('default playground history explains interrupted aid and recovery without scripting the outcome', () => {
-  const b = new Battle(toPlan(defaults()))
+test('seeded playground history explains interrupted aid and recovery without scripting the outcome', () => {
+  const setup = defaults()
+  setup.seed = 42859
+  const b = new Battle(toPlan(setup))
   while (!b.outcome) b.step()
-  const u = b.units[0]
+  const u = b.units[6]
   const interruption = u.mind.journal.find((e) => e.title === 'Treatment interrupted')
-  const stabilized = u.mind.journal.find((e) => e.title === 'Petric stabilized')
+  const stabilized = u.mind.journal.find((e) => e.title === 'Traoré stabilized')
   assert.ok(interruption && stabilized && stabilized.time > interruption.time)
+  assert.ok(u.mind.journal.some((e) => e.title === 'Treat Traoré' && e.time < interruption.time))
+  assert.ok(
+    u.mind.journal.some(
+      (e) => e.title === 'Treat Traoré' && e.time > interruption.time && e.time < stabilized.time,
+    ),
+  )
   assert.match(interruption.detail, /Incoming fire/)
-  assert.ok(b.events.some((e) => e.time === stabilized.time && e.text.includes('Stabilized by Voss')))
+  assert.ok(b.events.some((e) => e.time === stabilized.time && e.text.includes('Stabilized by Novak')))
 })

@@ -1,3 +1,4 @@
+import { finishResponse, hesitating, recordResponse } from './psychology'
 import {
   clamp,
   last,
@@ -10,6 +11,7 @@ import {
   type Plan,
   type Soldier,
   type Temperament,
+  temperaments,
 } from './model'
 import {
   arena,
@@ -182,7 +184,7 @@ export function makeUnit(
     moving: false,
     nextThink: i * 0.042,
     slot: i,
-    trait: s.temperament ?? (['Methodical', 'Assertive', 'Watchful'] as const)[s.face % 3],
+    trait: s.temperament ?? temperaments[s.face % temperaments.length],
     stance: 'Standing',
     stanceAt: 0,
     advancing: false,
@@ -350,12 +352,16 @@ export class Battle {
     for (const u of this.allies) {
       u.path = []
       u.cover = undefined
+      u.mind.shelter = undefined
+      u.mind.coverKind = ''
+      u.mind.bias = undefined
       u.mind.options = []
       u.nextThink = 0
     }
   }
   finish(o: Outcome) {
     this.outcome = o
+    for (const u of this.units) finishResponse(this, u, 'Battle ended')
     this.log(
       this.plan.adversary
         ? o === 'Secured'
@@ -404,7 +410,12 @@ export class Battle {
     const destination = u.aid?.stop ?? u.cover ?? u.goal
     const approach = distance(u, destination) > 0.14
     const push = !!u.aid || u.advancing || !!u.cover
-    const move = approach && !u.pinned && push && u.panickedUntil <= this.time
+    const move =
+      approach &&
+      (u.aid || u.cover || !hesitating(u, this.time)) &&
+      !u.pinned &&
+      push &&
+      u.panickedUntil <= this.time
     u.moving = false
     if (move) {
       if (!u.path.length || u.path.at(-1) !== destination) {
@@ -476,7 +487,7 @@ export class Battle {
       u.state = 'Going to aid'
       return
     }
-    const aligned = turn(u, lookAt(this, u), dt)
+    const aligned = (!v || this.time >= u.mind.readyAt) && turn(u, lookAt(this, u), dt)
     u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : u.cover ? 'In cover' : 'Holding'
     if (u.moving && u.cover) u.state = u.injury ? 'Seeking shelter' : 'Moving to cover'
     if (u.panickedUntil > this.time) {
@@ -509,11 +520,11 @@ export class Battle {
     }
     if (u.pinned) return
     if (!v) {
-      if (!u.moving && u.memory) u.state = 'Scanning'
+      if (!u.moving && (u.memory || u.mind.recheck)) u.state = 'Scanning'
       return
     }
     if (this.time < u.mind.readyAt) {
-      u.state = 'Orienting'
+      u.state = hesitating(u, this.time) ? 'Hesitating' : 'Orienting'
       return
     }
     if (!aligned) {
@@ -525,12 +536,19 @@ export class Battle {
       return
     }
     u.aimed += dt
-    const needed =
-      2.08 -
-      u.s.stats.Marksmanship * 0.044 +
-      u.stress * 0.008 +
-      u.pain * 0.008 +
-      impairment(u, 'arm') * 0.63
+    const needed = (u.mind.aimTime = clamp(
+      0.88 +
+        Math.min(65, distance(u, v)) * 0.0135 -
+        u.s.stats.Marksmanship * 0.034 +
+        u.stress * 0.006 +
+        u.pain * 0.007 +
+        impairment(u, 'arm') * 0.6 +
+        u.fatigue * 0.0019 +
+        (u.moving ? 0.14 : 0) +
+        (u.trait === 'Methodical' ? 0.09 : u.trait === 'Assertive' ? -0.06 : 0),
+      0.37,
+      3.1,
+    ))
     if (!u.moving) u.state = u.aimed < needed ? 'Aiming' : u.cover ? 'In cover' : 'Engaging'
     if (u.cool > 0 || u.aimed < needed) return
     if (!sight(this.boxes, this.map, u, v, eyeHeight(u, this.time), eyeHeight(v, this.time))) {
@@ -600,6 +618,7 @@ export class Battle {
       near: new Set(),
       pierced: new Set(),
     })
+    finishResponse(this, u, 'Fired')
     u.shots++
     u.mag--
     u.lastShot = this.time
@@ -626,6 +645,7 @@ export class Battle {
     }
     for (const u of this.units) {
       if (u.reserve) continue
+      recordResponse(this, u)
       recordIntent(this, u)
       if (this.plan.adversary && this.tick % (hz / 4) === 0 && !u.down)
         u.mind.samples.push({ tick: this.tick, confidence: u.mind.confidence, stress: u.stress })

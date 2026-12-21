@@ -1,3 +1,4 @@
+import { judgmentCount } from './analysis'
 import { useEffect, useState, type MouseEvent, type CSSProperties } from 'react'
 import {
   ArrowLeft,
@@ -470,6 +471,25 @@ function SoldierReport({
           ))}
         </section>
       )}
+      <section>
+        <label>Judgment · {judgmentCount(u)}</label>
+        {u.mind.journal
+          .filter((e) => e.kind === 'Judgment' && e.title !== 'Reassessed')
+          .slice(-4)
+          .map((e, i) => (
+            <button
+              key={i}
+              className="row moment"
+              onClick={() =>
+                review({ subject: u.s.id, time: e.time, text: e.title, tone: 'neutral', decision: true })
+              }
+            >
+              <Play size={13} />
+              <small>{clock(e.time)}</small>
+              {e.title}
+            </button>
+          ))}
+      </section>
       {u.mind.journal.length > 0 && (
         <section>
           <label>Review decisions in the inspector</label>
@@ -712,8 +732,8 @@ export function Playground() {
               <div>
                 <h2>Battlefield playground</h2>
                 <p>
-                  Inspect a soldier’s decisions and contacts during battle. Repeat a seed to compare
-                  changes.
+                  Inspect a soldier’s decisions, response times and cover choices during battle. Repeat a
+                  seed to compare changes.
                 </p>
               </div>
               <button

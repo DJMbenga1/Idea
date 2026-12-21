@@ -1,3 +1,16 @@
+import type { CoverReview } from './cover'
+import { rememberArea, updateAreas, type Sector } from './memory'
+import {
+  beginResponse,
+  finishResponse,
+  experience,
+  reaction,
+  note,
+  type Entry,
+  type Response,
+  type Bias,
+} from './psychology'
+export { experience, reaction, note, type Entry } from './psychology'
 import { clear, distance, elevation, sight, type Box, type Point } from './arena'
 import { eyeHeight, aimHeight } from './body'
 import { clamp, last } from './model'
@@ -18,29 +31,43 @@ export type Contact = Point & {
   strength: number
   priority: number
   clearedSince?: number
+  recognizedAt: number
+  recognition: number
+  cued: boolean
+  lastLost?: number
+  vx: number
+  vy: number
 }
 export type Message = { point: Point; at: number; seen: number; sender: string }
 export type Option = { title: string; reason: string; score: number; factors: Record<string, number> }
-export type Entry = {
-  time: number
-  kind: 'Decision' | 'Sight' | 'Sound' | 'Radio' | 'Action'
-  title: string
-  detail: string
-}
 export function createMind() {
   return {
     contacts: [] as Contact[],
     sequence: 0,
+    responses: [] as Response[],
+    aimTime: 0,
+    randomState: undefined as number | undefined,
+    noPauseUntil: -1,
+    hesitations: 0,
+    mistakes: 0,
+    bias: undefined as Bias | undefined,
+    reassessAt: 0,
+    glimpseAt: new Map<number, number>(),
     primary: 0,
     // Unresolved glimpses are sensory input only. They cannot guide movement or fire.
     exposure: new Map<number, number>(),
     messages: [] as Message[],
     lastSeen: -1,
     nextListen: 0,
+    sectors: [] as Sector[],
+    recheck: undefined as Sector | undefined,
+    nextCheck: 0,
+    checkUntil: 0,
     witnessed: new Set<number>(),
     samples: [] as { tick: number; confidence: number; stress: number }[],
 
     readyAt: 0,
+    orientAt: 0,
     nextSweep: 0,
     sweep: 0,
     options: [] as Option[],
@@ -50,19 +77,13 @@ export function createMind() {
     journal: [] as Entry[],
     changes: 0,
     current: '',
+    coverReview: undefined as CoverReview | undefined,
     coverKind: '',
     shelter: undefined as Box | undefined,
     nextPatrol: 0,
     patrol: 0,
   }
 }
-export function note(b: Battle, u: Unit, kind: Entry['kind'], title: string, detail: string) {
-  const m = u.mind
-  m.journal.push({ time: b.time, kind, title, detail })
-  m.changes++
-  if (m.journal.length > 180) m.journal.shift()
-}
-export const experience = (u: Unit) => Math.min(1, u.s.ops / 18)
 export const tag = (c: Contact) => '#' + String(c.number).padStart(2, '0')
 export const certainty = (c: Contact, now: number) =>
   c.visible ? 1 : c.strength * clamp((c.expires - now) / (c.expires - c.at), 0, 1)
@@ -81,26 +102,13 @@ export function senses(u: Unit) {
     1.23 +
       alert * 0.019 +
       veteran * 0.14 +
-      (u.trait === 'Watchful' ? 0.16 : 0) -
+      (u.trait === 'Watchful' ? 0.21 : u.trait === 'Assertive' ? -0.08 : 0) -
       (u.target ? 0.22 : 0) -
       load,
     0.65,
     1.93,
   )
   return { half, range: Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22) }
-}
-export function reaction(u: Unit) {
-  return clamp(
-    0.58 -
-      u.s.stats.Awareness * 0.013 -
-      experience(u) * 0.13 +
-      u.stress * 0.003 +
-      u.fatigue * 0.002 +
-      u.pain * 0.002 +
-      (u.trait === 'Assertive' ? -0.07 : u.trait === 'Watchful' ? 0.05 : 0),
-    0.13,
-    1.15,
-  )
 }
 function facing(u: Unit, p: Point, d: number) {
   return ((p.x - u.x) * Math.cos(u.face) + (p.y - u.y) * Math.sin(u.face)) / Math.max(0.01, d)
@@ -118,6 +126,7 @@ function focus(u: Unit, c?: Contact) {
   u.mind.primary = c?.number ?? 0
   u.memory = c ? { x: c.x, y: c.y } : undefined
   u.source = c?.source
+  if (c) u.mind.recheck = undefined
   if (c) u.memoryTime = c.at
 }
 function rank(b: Battle, u: Unit) {
@@ -156,6 +165,11 @@ function makeContact(
     precision,
     strength,
     priority: 0,
+    recognition: 0,
+    recognizedAt: -1,
+    cued: false,
+    vx: 0,
+    vy: 0,
     expires: at + retention(u) * (source === 'Sound' ? 0.64 : source === 'Radio' ? 0.8 : 1),
   }
   u.mind.contacts.push(c)
@@ -211,7 +225,9 @@ function report(
         ' Awaiting visual confirmation.',
     )
   }
+  const old = m.primary
   rank(b, u)
+  if (m.primary !== old && !u.target) m.orientAt = b.time + reaction(u) * 0.55
   u.nextThink = Math.min(u.nextThink, b.time + reaction(u) * 0.55)
 }
 function noise(b: Battle, u: Unit, from: Point, cue: string, range: number, muffled: boolean) {
@@ -326,7 +342,8 @@ function listen(b: Battle, u: Unit) {
       (v.stance === 'Standing' ? 6 : 2) +
         u.s.stats.Awareness * 0.34 -
         u.stress * 0.05 -
-        (u.moving ? 3 : 0)
+        (u.moving ? 3 : 0) +
+        (u.trait === 'Watchful' ? 2 : 0)
     )
       continue
     if (u.mind.contacts.some((c) => c.visible && c.id === v.s.id)) continue
@@ -339,10 +356,11 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
     d = distance(u, v),
     dot = facing(u, v, d)
   const { half, range } = senses(u)
-  if (d > 3 && dot < Math.cos(half)) return false
+  if (d > 3 && dot < Math.cos(half + (known?.visible && u.target === v ? 0.22 : 0))) return false
   const firing = now - v.lastShot < 1.3
   const alerted =
     !!known?.visible || u.mind.contacts.some((c) => distance(c, v) < Math.max(4, c.precision))
+  const checking = u.mind.recheck && distance(u.mind.recheck, v) < 8
   const reach =
     range +
     (firing ? 19 : 0) +
@@ -357,7 +375,7 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
     (0.64 + Math.max(0, dot) * 0.36) *
     (firing ? 1.9 : 1) *
     (v.moving ? 1.22 : 1) *
-    (alerted ? 1.35 : 1) *
+    (alerted ? 1.35 : checking ? 1.2 : 1) *
     (v.stance === 'Prone' ? 0.62 : 1) *
     (1.25 - reaction(u) * 0.65)
   const value = (u.mind.exposure.get(v.s.id) ?? 0) + salience
@@ -367,6 +385,9 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
 }
 function lose(b: Battle, u: Unit, c: Contact) {
   c.visible = false
+  c.lastLost = b.time
+  c.cued = false
+  rememberArea(b, u, c)
   note(
     b,
     u,
@@ -375,16 +396,25 @@ function lose(b: Battle, u: Unit, c: Contact) {
     'Holding the last observed position to the ' + bearing(u, c) + '.',
   )
   if (u.target?.s.id === c.id) {
+    finishResponse(b, u, 'Lost sight')
     u.target = undefined
     u.aimed = u.burst = 0
     u.nextThink = Math.min(u.nextThink, b.time + 0.1)
   }
 }
-function track(b: Battle, u: Unit, v: Unit, c: Contact) {
-  const d = distance(u, v)
+function observeMotion(c: Contact, v: Unit, now: number) {
+  const dt = now - c.at
+  if (c.visible && dt > 0) {
+    c.vx = c.vx * 0.7 + clamp((v.x - c.x) / dt, -4, 4) * 0.3
+    c.vy = c.vy * 0.7 + clamp((v.y - c.y) / dt, -4, 4) * 0.3
+  } else if (!c.visible) c.vx = c.vy = 0
   c.x = v.x
   c.y = v.y
-  c.at = b.time
+  c.at = now
+}
+function track(b: Battle, u: Unit, v: Unit, c: Contact) {
+  const d = distance(u, v)
+  observeMotion(c, v, b.time)
   c.expires = b.time + retention(u)
   c.clearedSince = undefined
   if (!c.visible) {
@@ -413,7 +443,7 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
     (v.s.gun === 3 ? 4 : 0) +
     Math.max(0, 55 - d) * 0.47 +
     (d < 10 ? 18 : 0) +
-    (u.target === v ? 9 : 0) -
+    (u.target === v ? (u.mind.responses[0]?.end == null ? 16 : 11) : 0) -
     (blocked(b, u, v) ? 22 : 0)
 }
 function prune(b: Battle, u: Unit) {
@@ -453,16 +483,29 @@ export function perceive(b: Battle, u: Unit) {
     let c = m.contacts.find((c) => c.id === v.s.id)
     const identified = !v.down && identify(b, u, v, c)
     if (!identified) {
-      if (identified === false) m.exposure.delete(v.s.id)
+      if (identified === false) {
+        m.exposure.delete(v.s.id)
+        m.glimpseAt.delete(v.s.id)
+      } else if (!m.glimpseAt.has(v.s.id)) m.glimpseAt.set(v.s.id, now)
       if (c?.visible) lose(b, u, c)
       continue
     }
     m.exposure.delete(v.s.id)
+    if (c && !c.visible) {
+      // Reconcile a close unverified report with a re-identified track.
+      m.contacts = m.contacts.filter((t) => t.id != null || distance(t, v) > Math.min(4, t.precision))
+    }
     if (!c) {
       c = m.contacts.find((t) => t.id == null && distance(t, v) < Math.max(t.precision, 3))
       if (!c) c = makeContact(u, v, 'Sight', now, 'Visual', 0.75, 0.94)
+      c.cued = c.source !== 'Sight'
       Object.assign(c, { id: v.s.id, source: 'Sight', precision: 0.75, strength: 0.94 })
     }
+    if (!c.visible) {
+      c.recognition = now - (m.glimpseAt.get(v.s.id) ?? now)
+      c.recognizedAt = now
+    }
+    m.glimpseAt.delete(v.s.id)
     track(b, u, v, c)
     if (!primary || c.priority > primary.priority) {
       best = v
@@ -470,10 +513,11 @@ export function perceive(b: Battle, u: Unit) {
     }
   }
   prune(b, u)
+  updateAreas(b, u, senses(u).range)
   if (best !== u.target) {
-    u.aimed = u.burst = 0
+    m.aimTime = u.aimed = u.burst = 0
     if (best && primary) {
-      m.readyAt = now + reaction(u) * (u.target ? 0.65 : 1)
+      beginResponse(b, u, primary, m.contacts.filter((c) => c.visible).length)
       note(
         b,
         u,
@@ -507,9 +551,8 @@ export function maintain(b: Battle, u: Unit) {
       lose(b, u, c)
       changed = true
     } else {
-      c.x = v.x
-      c.y = v.y
-      c.at = u.mind.lastSeen = b.time
+      observeMotion(c, v, b.time)
+      u.mind.lastSeen = b.time
       c.expires = b.time + retention(u)
       if (c.number === u.mind.primary) {
         u.memory = { x: c.x, y: c.y }

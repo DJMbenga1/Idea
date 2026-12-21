@@ -1,4 +1,13 @@
-import { attributes, missions, random, soldier, type Route, type Temperament, type Plan } from './model'
+import {
+  temperaments,
+  attributes,
+  missions,
+  random,
+  soldier,
+  type Route,
+  type Temperament,
+  type Plan,
+} from './model'
 import type { Placement } from './arena'
 import type { modes } from './ui'
 
@@ -15,7 +24,7 @@ export const rules = [
   'Take the opposing force out of action before 02:15. No capture zone.',
 ]
 export const routes: Route[] = ['North', 'Center', 'South']
-export const traits: Temperament[] = ['Methodical', 'Assertive', 'Watchful']
+export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = { face: number; level: number; gun: number; plates: boolean; trait: Temperament }
 export type Squad = { roster: Slot[]; route: Route; order: (typeof modes)[number] }

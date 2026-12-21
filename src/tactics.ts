@@ -67,7 +67,7 @@ export function think(b: Battle, u: Unit) {
   decide(b, u, supported)
   const behind = !!u.cover && distance(u, u.cover) < 0.2
   const shouldDuck = pinned || u.panickedUntil > now || (behind && (u.reload > 0 || u.stress > 32))
-  const brace = !u.advancing && !!best && !u.cover
+  const brace = (!u.advancing && !!best && !u.cover) || behind
   const treating = u.aid?.started
   let next: Unit['stance'] =
     shouldDuck || (brace && u.s.gun === 3) ? 'Prone' : brace || u.stress > 30 ? 'Crouching' : 'Standing'
@@ -80,8 +80,7 @@ export function think(b: Battle, u: Unit) {
   if (hurt && !shouldDuck)
     next = u.injury === 'leg' && !u.cover && now - u.woundTime < 1.6 ? 'Prone' : 'Crouching'
   if (!treating) changeStance(u, next, now)
-  if (shouldDuck && !previousPin) b.log(b.name(u) + ' · Pinned down', u.side ? 'neutral' : 'bad', u)
-  u.pinned = shouldDuck
+  if (u.pinned && !previousPin) b.log(b.name(u) + ' · Pinned down', u.side ? 'neutral' : 'bad', u)
 }
 export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: number) {
   const jump = b.time - u.lastThreat > 4
@@ -110,7 +109,17 @@ export function sidestep(b: Battle, u: Unit, v: Unit) {
       blocked(b, u, v, p)
     )
       continue
-    if (b.units.some((m) => m !== u && !m.down && !m.reserve && distance(m, p) < 1.34)) continue
+    if (
+      b.units.some(
+        (m) =>
+          m !== u &&
+          (m.side === u.side || u.mind.contacts.some((c) => c.visible && c.id === m.s.id)) &&
+          !m.down &&
+          !m.reserve &&
+          distance(m, p) < 1.34,
+      )
+    )
+      continue
     if (!sight(b.boxes, b.map, p, v, eyeHeight(u, b.time), eyeHeight(v, b.time))) continue
     u.mind.coverKind = 'clear lane'
     u.mind.shelter = undefined

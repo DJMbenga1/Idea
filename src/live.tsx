@@ -65,6 +65,34 @@ export function Live({
   const [perception, setPerception] = useState(false)
   const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
   const observer = inspecting && perception ? subject : undefined
+  const [reviewPath, mark] = useState<{ tick: number; id: number; index: number }>()
+  const marked =
+    observer && paused && reviewPath?.id === selected && reviewPath.tick === b.tick
+      ? reviewPath.index
+      : undefined
+  function showRoute(index: number) {
+    const review = subject.mind.coverReview
+    if (!review) return
+    const tick = Math.round(review.at * hz)
+    seek(tick)
+    showMap()
+    const points = [review.origin, ...review.choices.map((o) => o.point)]
+    const xs = points.map((p) => p.x),
+      ys = points.map((p) => screenY(b, p))
+    const bounds = {
+      x: (Math.min(...xs) + Math.max(...xs)) * 0.5,
+      y: (Math.min(...ys) + Math.max(...ys)) * 0.5,
+    }
+    camera.current = {
+      ...bounds,
+      zoom: Math.min(
+        4.6,
+        37 / (Math.max(...ys) - Math.min(...ys) + 3),
+        74 / (Math.max(...xs) - Math.min(...xs) + 3),
+      ),
+    }
+    mark({ tick, id: subject.s.id, index })
+  }
   const furthest = useRef(b.tick)
   const { canvas: actors, figures, software } = useFigures()
   const lab = !!b.plan.adversary
@@ -105,6 +133,7 @@ export function Live({
     opening.current = false
     auto(false)
     follow(undefined)
+    mark(undefined)
     camera.current = { x: 50, y: 25, zoom: 1 }
     update()
   }
@@ -122,6 +151,7 @@ export function Live({
   // simulation step, including each soldier's evidence and choices.
   function seek(to: number) {
     if (!lab) return
+    mark(undefined)
     pause(true)
     if (opening.current && !focus) reset()
     opening.current = false
@@ -340,6 +370,7 @@ export function Live({
             b.time + tail.current,
             watched,
             observer,
+            marked,
           )
           lastDraw = id
           refreshAt = now + 650
@@ -354,7 +385,21 @@ export function Live({
       cancelAnimationFrame(frame)
       window.removeEventListener('pagehide', store)
     }
-  }, [speed, paused, confirm, focus, audio, director, gore, software, b, subject, inspecting, observer])
+  }, [
+    speed,
+    paused,
+    confirm,
+    focus,
+    audio,
+    director,
+    gore,
+    software,
+    b,
+    subject,
+    inspecting,
+    observer,
+    marked,
+  ])
   useEffect(
     () => () => {
       audio?.ctx.close()
@@ -462,7 +507,7 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.4 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.4.1 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
               <button aria-pressed={!perception} onClick={() => setPerception(false)}>
@@ -637,6 +682,8 @@ export function Live({
               seek={seek}
               perception={perception}
               showMap={showMap}
+              marked={marked}
+              showRoute={showRoute}
             />
           ) : (
             <div className="intel">

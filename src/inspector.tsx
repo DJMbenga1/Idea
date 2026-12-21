@@ -10,6 +10,7 @@ import {
   Ear,
   Radio,
   History,
+  TriangleAlert,
   ScanEye,
   Brain,
   Crosshair,
@@ -23,7 +24,8 @@ import {
 import { distance } from './arena'
 import { Avatar } from './ui'
 import { type Battle, type Unit, hz } from './sim'
-import { weapons, clock } from './model'
+import { Analysis, timecode } from './analysis'
+import { weapons } from './model'
 import { condition, injuryName, bloodLossRate } from './care'
 import {
   certainty,
@@ -38,8 +40,6 @@ import {
 import { intention, personalities } from './judgment'
 import './inspector.css'
 
-const timecode = (s: number) =>
-  clock(s) + '.' + (Math.floor(s * 100 + 0.00001) % 100).toString().padStart(2, '0')
 type Props = { b: Battle; u: Unit }
 function Meter({ name, value, color }: { name: string; value: number; color: string }) {
   return (
@@ -60,7 +60,7 @@ function Intent({ b, u }: Props) {
   const [expanded, expand] = useState('')
   const seen = m.contacts.filter((c) => c.visible).length
   const target = currentContact(u)
-  const delayed = action.title === 'React to contact'
+  const delayed = action.title === 'React to contact' || action.title === 'Hesitating'
   const aid = u.aid ?? b.units.find((v) => v.aid?.patient === u)?.aid
   return (
     <>
@@ -74,7 +74,10 @@ function Intent({ b, u }: Props) {
         </div>
         <h2>{action.title}</h2>
         <p>{action.reason}</p>
-        {delayed && <small>Reaction · {(m.readyAt - b.time).toFixed(2)}s remaining</small>}
+        {delayed && <small>Ready in {(m.readyAt - b.time).toFixed(2)}s</small>}
+        {m.bias && !u.down && action.title === m.bias.title && (
+          <small className="gold">{m.bias.label} · Reassessing shortly</small>
+        )}
       </div>
       <div className="mindSection pulse">
         <div className="mindLine">
@@ -237,6 +240,7 @@ function Contacts({ b, u }: Props) {
   const { half, range } = senses(u)
   const list = [...u.mind.contacts].sort((a, b) => b.priority - a.priority)
   const now = u.down ? u.fell : b.time
+  const areas = u.mind.sectors.filter((s) => !list.some((c) => distance(s, c) < 8) && s.until > now)
   return (
     <>
       <div className="mindSection sensorStats">
@@ -276,6 +280,32 @@ function Contacts({ b, u }: Props) {
           <ContactRow key={c.number} c={c} u={u} now={now} />
         ))}
       </div>
+      {areas.length > 0 && (
+        <div className="mindSection oldGround">
+          <div className="mindLine">
+            <label>
+              <History size={14} /> Remembered ground
+            </label>
+            <span>
+              {areas.length} {areas.length === 1 ? 'area' : 'areas'}
+            </span>
+          </div>
+          <p className="explain">
+            Violet circles mark old sightings. A soldier can check the area without knowing who is there.
+          </p>
+          {areas.map((s, i) => (
+            <div className="mindLine" key={i}>
+              <b>
+                {bearing(u, s)} · ~{Math.round(distance(u, s))} m
+              </b>
+              <span>
+                {s === u.mind.recheck && !u.down ? 'Rechecking · ' : ''}
+                {(now - s.at).toFixed(1)}s ago
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="mindSection fieldKey">
         <label>Reading the perception map</label>
         <p>
@@ -367,7 +397,14 @@ function Journal({ u, seek }: { u: Unit; seek: Seek }) {
       <HistoryChart u={u} seek={seek} />
       <p className="explain">Select the chart or an entry to pause at that moment.</p>
       {entries.map((e, i) => {
-        const Icon = { Decision: Brain, Action: Activity, Sound: Ear, Radio, Sight: Eye }[e.kind]
+        const Icon = {
+          Judgment: TriangleAlert,
+          Decision: Brain,
+          Action: Activity,
+          Sound: Ear,
+          Radio,
+          Sight: Eye,
+        }[e.kind]
         return (
           <button
             key={u.mind.changes - i}
@@ -394,7 +431,16 @@ export function Inspector({
   seek,
   perception,
   showMap,
-}: Props & { choose: (v: Unit) => void; seek: Seek; perception: boolean; showMap: () => void }) {
+  showRoute,
+  marked,
+}: Props & {
+  showRoute: (i: number) => void
+  marked?: number
+  choose: (v: Unit) => void
+  seek: Seek
+  perception: boolean
+  showMap: () => void
+}) {
   const [tab, setTab] = useState('Intent')
   const at = b.units.indexOf(u)
   const units = b.units
@@ -445,7 +491,7 @@ export function Inspector({
         </button>
       </div>
       <div className="mindTabs">
-        {['Intent', 'Contacts', 'History'].map((t) => (
+        {['Intent', 'Contacts', 'Analysis', 'History'].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
             {t}
             {t === 'Contacts' && <span>{u.mind.contacts.length}</span>}
@@ -455,6 +501,8 @@ export function Inspector({
       <div className="mindScroll" key={tab + u.s.id}>
         {tab === 'Intent' ? (
           <Intent b={b} u={u} />
+        ) : tab === 'Analysis' ? (
+          <Analysis u={u} seek={seek} showRoute={showRoute} marked={marked} />
         ) : tab === 'History' ? (
           <Journal
             u={u}

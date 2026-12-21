@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.4</small>
+            Blackridge<small>PMC Manager · v0.4.1</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -397,7 +397,13 @@ function App() {
             <p>
               Choose Perception to hide unseen opponents and show what the selected soldier remembers.
               Check Contacts for the source, age and certainty of each report. Expand a priority under
-              Intent to see how the soldier weighed each choice. Injuries can interrupt the plan.
+              Intent to see how the soldier weighed each choice. Violet circles mark areas worth a second
+              look.
+            </p>
+            <p>
+              Open Analysis to review a hesitation, a judgment error or the time spent aiming. Select a
+              phase to revisit it. Choose a cover route to pause when it was considered and compare it
+              with the alternatives on the map.
             </p>
             <p>
               Next decision pauses when the soldier changes intent. Use History to revisit an entry or a
