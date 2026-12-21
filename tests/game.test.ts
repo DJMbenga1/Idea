@@ -68,7 +68,8 @@ test('a projectile crosses gaps between ticks, loses energy in wood and stops on
     b.fire(shooter, target)
     const round = b.rounds[0]
     Object.assign(round, { vx: 700, vy: 0, vz: 0, z: 1.2 })
-    assert.equal(b.fly(round), false)
+    assert.equal(b.fly(round), kind !== 'stone')
+    assert.equal(round.shot.contacts.at(-1)?.result, kind === 'stone' ? 'Stopped' : 'Through')
     assert.equal(shooter.kills, 0, 'friendly fire never counts as a kill')
     return target.trauma
   }

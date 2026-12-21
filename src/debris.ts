@@ -1,20 +1,23 @@
+import { reach, prismContact, thickness, sweepPrism } from './prism'
 import { elevation, foundation, intersect } from './arena'
 import type { Fragment, Collapse } from './collapse'
 import type { Battle } from './sim'
 
 export const radiusOf = (p: Fragment) => 0.38 * Math.sqrt(p.width * p.depth)
 
-// Round contact proxies let irregular pieces tumble without sharp corners
-// catching. The center must stay above terrain and outside standing cover.
+// Bound the separation impulse by standing cover. Older recordings check
+// the fragment center. Current pieces sweep the full rotated footprint.
 function separate(b: Battle, p: Fragment, x: number, y: number, z: number) {
-  const clear = !b.boxes.some((o) => foundation(b.map, o) + o.h > p.z && intersect(p, x, y, o) <= 1)
+  const test = b.rules === '0.6.8' ? sweepPrism : intersect
+  const clear = !b.boxes.some((o) => foundation(b.map, o) + o.h > p.z && test(p, x, y, o) <= 1)
   if (clear) {
     p.x += x
     p.y += y
   }
   let floor = elevation(b.map, p.x, p.y)
   for (const o of b.boxes)
-    if (intersect(p, 0, 0, o) === 0) floor = Math.max(floor, foundation(b.map, o) + o.h)
+    if (test(p, 0, 0, o) === 0 && (b.rules !== '0.6.8' || foundation(b.map, o) + o.h <= p.z + 1e-6))
+      floor = Math.max(floor, foundation(b.map, o) + o.h)
   p.z = Math.max(floor, p.z + z)
 }
 
@@ -25,41 +28,51 @@ export function collide(b: Battle, a: Fragment, c: Fragment) {
   const dx = c.x - a.x,
     dy = c.y - a.y,
     dz = c.z - a.z
+  const precise = b.rules === '0.6.8'
   const ra = radiusOf(a),
-    rc = radiusOf(c),
-    r = ra + rc
-  const d2 = dx * dx + dy * dy + dz * dz
-  if (d2 >= r * r) return 0
-  const length = Math.sqrt(d2)
-  const x = length ? dx / length : 1,
-    y = length ? dy / length : 0,
-    z = length ? dz / length : 0
+    rc = radiusOf(c)
+  const shape = precise ? prismContact(a, c) : undefined
+  const length = Math.sqrt(dx * dx + dy * dy + dz * dz)
+  const overlap = precise ? (shape?.depth ?? 0) : ra + rc - length
+  if (overlap <= 0) return 0
+  const { x, y, z, armA, armB } = shape ?? {
+    x: length ? dx / length : 1,
+    y: length ? dy / length : 0,
+    z: length ? dz / length : 0,
+    armA: 0,
+    armB: 0,
+  }
   const vx = c.vx - a.vx,
     vy = c.vy - a.vy,
     vz = c.vz - a.vz
-  const speed = vx * x + vy * y + vz * z
+  const speed = vx * x + vy * y + vz * z + a.spin * armA - c.spin * armB
   if (
     b.boxes.some((o) => foundation(b.map, o) + o.h > Math.min(a.z, c.z) && intersect(a, dx, dy, o) <= 1)
   )
     return 0
   const ia = 1 / a.mass,
     ic = 1 / c.mass
+  const inertiaA = (12 * ia) / (a.width ** 2 + a.depth ** 2),
+    inertiaB = (12 * ic) / (c.width ** 2 + c.depth ** 2)
+  const turnA = armA ** 2 * inertiaA,
+    turnB = armB ** 2 * inertiaB
   const transfer = Math.max(0, -1.24 * speed)
-  const freeImpulse = transfer / (ia + ic)
+  const freeImpulse = transfer / (ia + ic + turnA + turnB)
   if (freeImpulse * ia > 0.45) a.resting = false
   if (freeImpulse * ic > 0.45) c.resting = false
   const ma = a.resting ? 0 : ia,
     mc = c.resting ? 0 : ic
   // Below the wake threshold a stationary support is fixed to the ground.
   // Its inverse mass must also be zero in the velocity solve.
-  const impulse = transfer / (ma + mc)
-  const correction = (0.85 * Math.max(0, r - length - 0.001)) / (ma + mc)
+  const impulse = transfer / (ma + mc + (ma ? turnA : 0) + (mc ? turnB : 0))
+  const correction = (0.85 * Math.max(0, overlap - 0.001)) / (ma + mc)
   if (ma) separate(b, a, -x * correction * ma, -y * correction * ma, -z * correction * ma)
   if (mc) separate(b, c, x * correction * mc, y * correction * mc, z * correction * mc)
   if (!impulse) return 0
-  const tx = vx - speed * x,
-    ty = vy - speed * y,
-    tz = vz - speed * z
+  const linear = vx * x + vy * y + vz * z
+  const tx = vx - linear * x,
+    ty = vy - linear * y,
+    tz = vz - linear * z
   const drag = Math.min((0.26 * impulse) / Math.max(1e-9, Math.hypot(tx, ty, tz)), 0.34 / (ma + mc))
   const jx = x * impulse - tx * drag,
     jy = y * impulse - ty * drag,
@@ -70,6 +83,8 @@ export function collide(b: Battle, a: Fragment, c: Fragment) {
   c.vx += jx * mc
   c.vy += jy * mc
   c.vz += jz * mc
+  if (ma) a.spin += armA * impulse * inertiaA
+  if (mc) c.spin -= armB * impulse * inertiaB
   const twist = (x * ty - y * tx) * drag
   a.spin += (twist * ma) / ra
   c.spin += (twist * mc) / rc
@@ -80,8 +95,23 @@ export function collide(b: Battle, a: Fragment, c: Fragment) {
 // lower bearing surface again after a pile is disturbed or cover disappears.
 function supported(b: Battle, p: Fragment, pieces: { p: Fragment; r: number }[]) {
   if (p.z <= elevation(b.map, p.x, p.y) + 1e-6) return true
-  if (b.boxes.some((o) => intersect(p, 0, 0, o) === 0 && foundation(b.map, o) + o.h >= p.z - 1e-6))
+  const precise = b.rules === '0.6.8'
+  if (
+    b.boxes.some(
+      (o) =>
+        (precise ? sweepPrism(p, 0, 0, o) : intersect(p, 0, 0, o)) === 0 &&
+        foundation(b.map, o) + o.h >= p.z - 1e-6,
+    )
+  )
     return true
+  if (precise)
+    return pieces.some(
+      ({ p: q }) =>
+        q.resting &&
+        q.z < p.z &&
+        Math.abs(q.z + thickness(q) - p.z) < 0.006 &&
+        prismContact(q, p, 0.006) != null,
+    )
   const radius = radiusOf(p)
   return pieces.some(
     ({ p: q, r }) =>
@@ -95,14 +125,21 @@ type Move = (b: Battle, event: Collapse, p: Fragment, dt: number) => void
 export function advanceDebris(b: Battle, dt: number, move: Move) {
   if (!b.dirty && !b.collapses.some((e) => e.settled == null && e.tick < b.tick)) return
   // Include previously settled piles. A subsequent fall can dislodge them.
+  const precise = b.rules === '0.6.8'
   const pieces = b.collapses
     .filter((e) => e.tick < b.tick)
-    .flatMap((event) => event.fragments.map((p) => ({ event, p, r: radiusOf(p) })))
+    .flatMap((event) => event.fragments.map((p) => ({ event, p, r: precise ? reach(p) : radiusOf(p) })))
   for (const { p } of pieces) if (p.resting && !supported(b, p, pieces)) p.resting = p.bounced = false
   let steps = 1
   for (const { p, r } of pieces)
     if (!p.resting)
-      steps = Math.max(steps, Math.ceil(((Math.hypot(p.vx, p.vy, p.vz) + 9.81 * dt) * dt) / (r * 0.55)))
+      steps = Math.max(
+        steps,
+        Math.ceil(
+          ((Math.hypot(p.vx, p.vy, p.vz) + 9.81 * dt + (precise ? Math.abs(p.spin) * r : 0)) * dt) /
+            (precise ? Math.min(p.width, thickness(p)) * 0.48 : r * 0.55),
+        ),
+      )
   steps = Math.min(steps, 32)
   for (let i = 0; i < steps; i++) {
     const start = pieces.map(({ p }) => ({ p, x: p.x, y: p.y, z: p.z }))
@@ -121,7 +158,25 @@ export function advanceDebris(b: Battle, dt: number, move: Move) {
         }
       }
     }
+    // Resolve the base of a stack first. Several contacts in one step
+    // can compress a resting stack by a few millimeters. Restore the
+    // bearing plane instead of counting the same weight as a fresh hit.
+    if (precise) start.sort((a, b) => a.p.z - b.p.z)
     for (const { p, x, y, z } of start) {
+      if (precise && !p.resting && Math.hypot(p.vx, p.vy) < 0.18 && Math.abs(p.vz) < 0.45) {
+        const support = pieces.find(
+          ({ p: q }) =>
+            q.resting &&
+            q.z < p.z &&
+            Math.abs(q.z + thickness(q) - p.z) < 0.035 &&
+            prismContact(q, p, 0.002)?.z === 1,
+        )
+        if (support) {
+          p.z = support.p.z + thickness(support.p)
+          p.vx = p.vy = p.vz = p.spin = 0
+          p.resting = true
+        }
+      }
       if (p.resting) {
         if (!supported(b, p, pieces)) p.resting = p.bounced = false
       } else if (

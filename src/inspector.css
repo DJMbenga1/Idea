@@ -2114,3 +2114,65 @@
   font-weight: 600;
   color: var(--gold);
 }
+.impactChain,
+.frameLoads {
+  margin: 9px 0;
+  color: #a5bbbf;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.impactChain > div {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+.impactReview .impactChain button {
+  width: 100%;
+  background: #11191d;
+  padding: 7px 8px;
+  margin-top: 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  text-align: left;
+}
+.impactChain button strong {
+  display: grid;
+  place-items: center;
+  color: #101a1d;
+  background: var(--aqua);
+  width: 17px;
+  height: 17px;
+  flex: none;
+  border-radius: 50%;
+  font-size: 11px;
+}
+.impactChain button span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.impactReview .impactChain [aria-pressed='true'] {
+  background: #f3bb5414;
+  border-color: #f3bb5477;
+  color: var(--gold);
+}
+.impactChain [aria-pressed='true'] strong {
+  background: var(--gold);
+}
+.frameLoads > div + div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+.fallReview .frameLoads button {
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 1px;
+  gap: 2px;
+  font-size: 11px;
+  border: 1px solid #ffffff17;
+  border-radius: 4px;
+}
+.frameLoads button b {
+  font-size: 14px;
+}

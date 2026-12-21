@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { timecode } from './analysis'
 import { coverLabel } from './coverImpact'
 import type { Collapse } from './collapse'
@@ -9,33 +10,52 @@ export const fallLabel = (e: Collapse) =>
 export type ReviewCollapse = (index: number, offset?: number, watch?: boolean) => void
 
 function Loads({ event }: { event: Collapse }) {
-  const { capacity, load } = event.loads!
+  const [face, setFace] = useState(event.area.face)
+  const faces = event.loads!.faces
+  const { capacity, load } = faces?.find((f) => f.face === face) ?? event.loads!
+  const sum = (arr: number[]) => arr.reduce((a, n) => a + n, 0)
+  const total = faces ? sum(faces.flatMap((f) => f.load)) : 0
   const scale = 100 / Math.max(1, ...load)
   return (
-    <div className="wallLoads">
-      <div>
-        <span>{event.support ? 'Before failure' : 'After failure'}</span>
-        <span>Load / Capacity</span>
-      </div>
-      {capacity.map((n, i) => (
-        <div key={i} className={load[i] > n ? 'strained' : ''}>
-          <span>#{i + 1}</span>
-          <div aria-hidden="true">
-            <i style={{ width: load[i] * scale + '%' }} />
-            <i style={{ width: n * scale + '%' }} />
+    <>
+      {faces && (
+        <div className="frameLoads">
+          <div>Share of transferred load</div>
+          <div>
+            {faces.map((f) => (
+              <button key={f.face} onClick={() => setFace(f.face)} aria-pressed={face === f.face}>
+                {f.face}
+                <b>{total ? ((100 * sum(f.load)) / total).toFixed(1) + '%' : '—'}</b>
+              </button>
+            ))}
           </div>
-          <span>
-            {n ? (
-              <>
-                {Math.round(load[i] * 100)}% / {Math.round(n * 100)}%
-              </>
-            ) : (
-              'Open'
-            )}
-          </span>
         </div>
-      ))}
-    </div>
+      )}
+      <div className="wallLoads">
+        <div>
+          <span>{event.support ? 'Before failure' : 'After failure'}</span>
+          <span>Load / Capacity</span>
+        </div>
+        {capacity.map((n, i) => (
+          <div key={i} className={load[i] > n ? 'strained' : ''}>
+            <span>#{i + 1}</span>
+            <div aria-hidden="true">
+              <i style={{ width: load[i] * scale + '%' }} />
+              <i style={{ width: n * scale + '%' }} />
+            </div>
+            <span>
+              {n ? (
+                <>
+                  {Math.round(load[i] * 100)}% / {Math.round(n * 100)}%
+                </>
+              ) : (
+                'Open'
+              )}
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
   )
 }
 
@@ -77,7 +97,7 @@ export function CollapseReview({
               (event.source.shot + 1) +
               ' broke this section. The opening is clear for movement and fire.'}
       </p>
-      {event.loads && <Loads event={event} />}
+      {event.loads && <Loads key={index} event={event} />}
       <div className="fallStats">
         <span>
           <b>{airborne.length}</b>Airborne
@@ -88,7 +108,7 @@ export function CollapseReview({
         <span>
           <b>{highest.toFixed(1)} m</b>Highest
         </span>
-        {b.rules === '0.6.7' && (
+        {(b.rules === '0.6.7' || b.rules === '0.6.8') && (
           <span>
             <b>{event.contacts}</b>Collisions
           </span>

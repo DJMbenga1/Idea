@@ -17,7 +17,7 @@ export interface Contact extends Position {
   before: number
   after: number
   surface: string
-  result: 'Penetrated' | 'Deflected' | 'Stopped' | 'Hit' | 'Left map' | 'Battle ended'
+  result: 'Penetrated' | 'Deflected' | 'Stopped' | 'Through' | 'Hit' | 'Left map' | 'Battle ended'
   thickness?: number
   incidence?: number
   remaining?: number
@@ -25,6 +25,7 @@ export interface Contact extends Position {
   material?: MaterialTrace
 }
 export interface ImpactReview {
+  contactIndex: number
   victim: number
   name: string
   stance: Stance
@@ -38,6 +39,7 @@ export interface ImpactReview {
 export interface Shot {
   feed: LaunchFeed
   impact?: ImpactReview
+  impacts?: ImpactReview[]
   tick: number
   target: string
   stance: Stance
@@ -83,7 +85,7 @@ export function record(
     result,
     ...detail,
   })
-  if (result !== 'Deflected' && result !== 'Penetrated') shot.endTick = b.tick
+  if (result !== 'Through' && result !== 'Deflected' && result !== 'Penetrated') shot.endTick = b.tick
 }
 
 // Intersect all three slabs. Leave the far side unbounded by this tick so

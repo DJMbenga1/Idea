@@ -15,6 +15,7 @@ export interface Box extends Point {
   face?: 'North' | 'South' | 'East' | 'West'
   base?: number
   structure?: CoverState
+  frame?: import('./structure').HouseFrame
   integrity?: number
   w: number
   d: number

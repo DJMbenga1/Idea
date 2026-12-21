@@ -41,4 +41,100 @@ export function wallLoads(box: Box, wall: CoverState) {
   }
   return { capacity, load, weights }
 }
-export type LoadSnapshot = ReturnType<typeof wallLoads>
+export type LoadSnapshot = ReturnType<typeof wallLoads> & { faces?: FaceLoads[] }
+
+type Face = NonNullable<Box['face']>
+export type HouseFrame = {
+  walls: Record<Face, CoverState>
+  roof: NonNullable<Box['roof']>
+  height: number
+}
+export type FaceLoads = ReturnType<typeof wallLoads> & { face: Face }
+const faces: Face[] = ['North', 'South', 'West', 'East']
+
+// The four walls keep their original section indices even after a breach
+// splits one wall into several separate navigation obstacles.
+export function connectHouse(walls: Box[]) {
+  const states = {} as HouseFrame['walls']
+  for (const o of walls) {
+    const { x, y, w, d } = o
+    states[o.face!] = o.structure ??= {
+      x,
+      y,
+      w,
+      d,
+      base: o.base!,
+      marks: [],
+      health: Array(Math.max(1, Math.round(Math.max(w, d) / 2))).fill(1),
+    }
+  }
+  const frame: HouseFrame = { walls: states, roof: walls.find((o) => o.roof)!.roof!, height: walls[0].h }
+  for (const o of walls) o.frame = frame
+  return frame
+}
+
+// Solve the coupled spring network for a small house. Headers meet at the
+// four corners. Each roof strip ties the two eaves until it actually drops.
+// Only the added weight over openings is included in the demand.
+export function houseLoads(frame: HouseFrame): FaceLoads[] {
+  const { walls, roof, height } = frame
+  let n = 0
+  const offsets = {} as Record<Face, number>
+  const output = faces.map((face) => {
+    offsets[face] = n
+    const capacity = walls[face].health.slice()
+    n += capacity.length
+    return { face, capacity, load: capacity.map(() => 0), weights: capacity.map(() => 0) }
+  })
+  if (!output.some((row) => row.capacity.some(Boolean))) return output
+  const matrix = Array.from({ length: n }, () => new Float64Array(n + 1))
+  function tie(a: number, b: number, k: number) {
+    matrix[a][a] += k
+    matrix[b][b] += k
+    matrix[a][b] -= k
+    matrix[b][a] -= k
+  }
+  const last = (face: Face) => offsets[face] + walls[face].health.length - 1
+  for (const { face, capacity, weights } of output) {
+    const start = offsets[face],
+      w = walls[face],
+      step = sectionWidth(w)
+    const header = (step * 0.14 * height) / (7.5 * Math.min(w.w, w.d))
+    for (const [j, h] of capacity.entries()) {
+      const i = start + j
+      if (j) tie(i - 1, i, 0.21 * (2 / step) ** 2)
+      const eave = face === 'North' || face === 'South'
+      if (h > 0) matrix[i][i] += 0.45 + 0.55 * h
+      else weights[j] = matrix[i][n] = header + (eave && !roof.dropped.has(j) ? 0.03 * step * roof.d : 0)
+      if (face === 'North' && !roof.dropped.has(j)) tie(i, offsets.South + j, (0.12 * step) / roof.d)
+    }
+  }
+  tie(offsets.North, offsets.West, 0.13)
+  tie(last('North'), offsets.East, 0.13)
+  tie(offsets.South, last('West'), 0.13)
+  tie(last('South'), last('East'), 0.13)
+  // The connected frame is positive definite while any support survives.
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const ratio = matrix[j][i] / matrix[i][i]
+      if (ratio) for (let k = i + 1; k <= n; k++) matrix[j][k] -= ratio * matrix[i][k]
+    }
+  }
+  const displacement = new Float64Array(n)
+  for (let i = n - 1; i >= 0; i--) {
+    let x = matrix[i][n]
+    for (let j = i + 1; j < n; j++) x -= matrix[i][j] * displacement[j]
+    displacement[i] = x / matrix[i][i]
+  }
+  for (const { face, capacity, load } of output)
+    for (const [j, h] of capacity.entries()) {
+      if (h) load[j] = displacement[offsets[face] + j] * (0.45 + 0.55 * h)
+    }
+  return output
+}
+
+export function loadSnapshot(box: Box): LoadSnapshot {
+  if (!box.frame) return wallLoads(box, box.structure!)
+  const faces = houseLoads(box.frame)
+  return { ...faces.find((f) => f.face === box.face)!, faces }
+}

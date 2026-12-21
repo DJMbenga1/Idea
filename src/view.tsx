@@ -1,3 +1,4 @@
+import { outline } from './prism'
 import type { Collapse } from './collapse'
 import { sectionWidth, type CoverDamage } from './destruction'
 import { sampleFlight, type FlightReview, type Position, type Shot } from './ballistics'
@@ -475,7 +476,10 @@ function debris(g: Ctx, b: Battle) {
     }
     for (const [i, p] of event.fragments.entries()) {
       const w = p.width,
-        h = p.depth * (p.resting ? 0.71 : 0.8 + 0.27 * Math.sin(p.angle * 2))
+        h =
+          b.rules === '0.6.8'
+            ? p.depth
+            : p.depth * (p.resting ? 0.71 : 0.8 + 0.27 * Math.sin(p.angle * 2))
       const tint = roof
         ? ['#ae5734', '#c3734c', '#87452e']
         : brick
@@ -501,7 +505,8 @@ function debris(g: Ctx, b: Battle) {
         0,
         h * 1.18,
       )
-      poly(g, tint[i % 3], 0, 0.035, w * 0.92, 0, w, h * 0.68, w * 0.83, h, 0, h * 0.9)
+      if (b.rules === '0.6.8') poly(g, tint[i % 3], ...outline.flatMap(([x, y]) => [x * w, y * h]))
+      else poly(g, tint[i % 3], 0, 0.035, w * 0.92, 0, w, h * 0.68, w * 0.83, h, 0, h * 0.9)
       line(g, '#ffe6bb99', 0.018, 0, 0.035, w * 0.92, 0)
       line(g, '#35211988', 0.019, 0, h * 0.89, w * 0.8, h * 0.97)
       if (roof)

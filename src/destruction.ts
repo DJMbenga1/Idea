@@ -92,6 +92,7 @@ export function splitSection(box: Box, section: number) {
       h,
       kind,
       structure: s,
+      frame: box.frame,
       face: box.face,
       roof: box.roof,
       integrity: Math.min(...s.health.slice(start, end + 1)) * full,
@@ -102,6 +103,12 @@ export function splitSection(box: Box, section: number) {
   if (section < last) survivors.push(span(section + 1, last))
   return {
     survivors,
-    fallen: { ...span(section, section), base: s.base, structure: undefined, roof: undefined },
+    fallen: {
+      ...span(section, section),
+      base: s.base,
+      structure: undefined,
+      frame: undefined,
+      roof: undefined,
+    },
   }
 }

@@ -137,7 +137,7 @@ test('a delayed distress call allows one helper to approach without granting a s
 })
 
 test('the adaptive playground reproduces errors, recovery, succession and movement after a rewind', () => {
-  const plan = toPlan(defaults())
+  const plan = toPlan({ ...defaults(), seed: 42825 })
   const b = new Battle(plan)
   let checkpoint = 0
   while (!b.outcome) {
@@ -259,7 +259,7 @@ test('a blocked assignment can be offset without rewriting the issued point or o
 })
 
 test('rewinding a pending repeat exposes only local events and replays the correction', () => {
-  const plan = toPlan(defaults())
+  const plan = toPlan({ ...defaults(), seed: 42825 })
   const b = new Battle(plan)
   const [leader, u] = b.units
   while (!b.outcome && !occurred(b, u, 'repeat')) b.step()

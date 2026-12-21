@@ -40,7 +40,20 @@ export function anatomy(body: CollisionBody) {
     parts.push({ part, limb, region, kind: 'Bone', center, shape: { end, radius, tip: radius } })
   }
   function organ(part: Part, region: string, center: Vec, radii: Vec) {
-    parts.push({ part, region, kind: 'Organ', center, shape: { radii } })
+    const contour = region.endsWith('lung')
+      ? 'lung'
+      : region.endsWith('kidney')
+        ? 'kidney'
+        : region === 'Liver'
+          ? 'liver'
+          : undefined
+    parts.push({
+      part,
+      region,
+      kind: 'Organ',
+      center,
+      shape: { radii, contour: body.detailed ? contour : undefined },
+    })
   }
   // Each pair of ribs follows a curved arch. The spaces between them
   // are real gaps, and individual arches can be intersected from either side.
@@ -105,6 +118,12 @@ export function anatomy(body: CollisionBody) {
   organ('abdomen', 'Liver', at(0.028, 0.053, 0.377), [0.081, 0.088, 0.062])
   organ('abdomen', 'Stomach', at(0.033, -0.061, 0.32), [0.063, 0.056, 0.062])
   organ('abdomen', 'Spleen', at(-0.006, -0.125, 0.39), [0.034, 0.021, 0.047])
+  if (body.detailed) {
+    organ('abdomen', 'Pancreas', at(-0.022, -0.015, 0.366), [0.023, 0.073, 0.023])
+    organ('abdomen', 'Bowel', at(0.018, 0, 0.18), [0.085, 0.108, 0.068])
+    organ('abdomen', 'Bladder', at(0.04, 0, -0.045), [0.047, 0.048, 0.052])
+    organ('torso', 'Trachea', at(0.003, 0, 0.94), [0.013, 0.014, 0.069])
+  }
   for (const v of body.volumes) {
     const { part, region, center, shape, limb } = v
     if ('end' in shape) {
@@ -140,6 +159,42 @@ export function anatomy(body: CollisionBody) {
       if (region === 'skull') {
         parts.push({ ...v, region: 'Skull', kind: 'Bone', shape: scaled(0.9) })
         parts.push({ ...v, region: 'Brain', kind: 'Organ', shape: scaled(0.8) })
+      } else if (body.detailed && (region === 'foot' || region === 'hand')) {
+        const foot = region === 'foot'
+        const origin = (x: number, y: number): Vec => [
+          center[0] + shape.radii[0] * x,
+          center[1] + shape.radii[1] * y,
+          center[2],
+        ]
+        const sign = limb!.startsWith('left') ? -1 : 1
+        bone(
+          part,
+          foot ? 'Heel' : 'Wrist',
+          origin(-0.62, 0),
+          origin(-0.32, 0),
+          foot ? 0.032 : 0.019,
+          limb,
+        )
+        for (let i = 0; i < 5; i++) {
+          const y = sign * (i - 2) * 0.29
+          const joint = origin(0.32, y)
+          bone(
+            part,
+            (foot ? 'Metatarsal ' : 'Metacarpal ') + (i + 1),
+            origin(-0.31, y * 0.6),
+            joint,
+            foot ? 0.008 : 0.006,
+            limb,
+          )
+          bone(
+            part,
+            (foot ? 'Toe ' : 'Finger ') + (i + 1),
+            joint,
+            origin(0.8 - 0.065 * Math.abs(i - 2), y),
+            0.005,
+            limb,
+          )
+        }
       } else {
         const names: Record<string, string> = {
           jaw: 'Mandible',

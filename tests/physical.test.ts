@@ -363,7 +363,7 @@ test('adjacent plate zones can stop a follow-up that would penetrate the origina
   }
 })
 
-test('a breach passes later rounds without consuming more armor or creating a second plate hit', () => {
+test('an open front zone passes the round and the rear plate catches it on exit', () => {
   const { b, v, launch } = lane()
   const r = Object.assign(launch(), { x: 44, y: 35, z: 1.2, vx: 800, vy: 0, vz: 0 })
   v.armor.front.fill(0)
@@ -372,11 +372,13 @@ test('a breach passes later rounds without consuming more armor or creating a se
   assert.equal(r.shot.impact?.incident, r.shot.impact?.residual)
   assert.deepEqual(
     r.shot.contacts.map((c) => c.result),
-    ['Hit'],
+    ['Through', 'Stopped'],
   )
   assert.match(r.shot.contacts[0].surface, /breached zone/)
   assert.equal(v.wounds.length, 1)
-  assert.ok(v.armor.back.every((n) => n === 1))
+  assert.match(r.shot.contacts[1].surface, /back plate on exit/)
+  assert.ok(v.armor.back.some((n) => n < 1))
+  assert.ok(v.armor.front.every((n) => n === 0))
 })
 
 test('the plate grid follows the spine and clips corners, including in a prone pose', () => {
@@ -458,25 +460,25 @@ test('a hit freezes the original pose, including occluding limbs, for both impac
 })
 
 test('rewinding through a seeded plate penetration hides the future hit and reconstructs the damage', () => {
-  const plan = toPlan({ ...defaults(), seed: 42831 })
+  const plan = toPlan({ ...defaults(), map: 0, seed: 42827 })
   const battle = new Battle(plan)
   while (!battle.outcome) battle.step()
-  const shot = battle.units[7].shotLog[2]
+  const shot = battle.units[7].shotLog[3]
   const target = battle.units[0]
   const hit = shot.impact!
   assert.equal(hit.victim, target.s.id)
-  assert.equal(hit.strike.contact?.zone, 8)
-  assert.equal(hit.armor?.front[8], 0)
-  assert.ok(hit.residual > 0 && hit.residual < 0.02)
+  assert.equal(hit.strike.contact?.zone, 5)
+  assert.equal(hit.armor?.front[5], 0)
+  assert.ok(hit.residual > 0 && hit.residual < 0.07)
   assert.equal(
     hit.armor?.back.every((n) => n === 1),
     true,
   )
   const replay = resume({ plan, tick: shot.endTick! - 1, commands: [] }, false)
-  const air = replay.units[7].shotLog[2]
+  const air = replay.units[7].shotLog[3]
   assert.ok(air)
   assert.equal(Boolean(air.impact), false)
-  assert.equal(replay.units[0].armor.front[8], 1)
+  assert.equal(replay.units[0].armor.front[5], 1)
   replay.step()
   assert.deepEqual(air, shot)
   assert.deepEqual(replay.units[0].armor, hit.armor)
@@ -595,7 +597,7 @@ test('rewinding to the step before a breach restores the wall and reproduces the
   const b = new Battle(plan)
   while (!b.outcome && b.rubble.length < 4) b.step()
   const gap = b.rubble[3]
-  assert.equal(gap.tick / hz, 44.975)
+  assert.equal(gap.tick / hz, 44.1)
   const copy = resume({ plan, tick: gap.tick - 1, commands: [] }, false)
   assert.equal(occurred(copy, copy.units[0], 'breach'), false)
   assert.equal(copy.rubble.length, 3)
@@ -801,12 +803,12 @@ test('wear changes deflection only at the struck section of the same stone wall'
 })
 
 test('rewinding a Karsk house breach preserves the cutaway, its neighbors and the layer history', () => {
-  const plan = toPlan({ ...defaults(), map: 0, seed: 42830 })
+  const plan = toPlan({ ...defaults(), map: 0, seed: 42825 })
   const b = new Battle(plan)
   while (!b.outcome && !b.rubble.some((o) => o.kind === 'house')) b.step()
   const gap = b.rubble.at(-1)!
-  assert.equal(gap.face, 'North')
-  assert.equal(gap.tick / hz, 91.2)
+  assert.equal(gap.face, 'South')
+  assert.equal(gap.tick / hz, 47.825)
   const copy = resume({ plan, tick: gap.tick - 1, commands: [] }, false)
   const outside = { x: gap.x + gap.w / 2, y: gap.y - 1 }
   const inside = { x: outside.x, y: gap.y + gap.d + 1 }
@@ -819,6 +821,6 @@ test('rewinding a Karsk house breach preserves the cutaway, its neighbors and th
     battle.units.find((v) => v.s.id === gap.shooter)!.shotLog[gap.shot].contacts[gap.contact]
   assert.deepEqual(hit(copy), hit(b))
   assert.equal(hit(copy).material?.layers.at(-1)?.absorbed, 0)
-  assert.equal(hit(copy).damage?.marks.length, 7)
+  assert.equal(hit(copy).damage?.marks.length, 3)
   assert.equal(hit(copy).result, 'Stopped')
 })

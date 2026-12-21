@@ -1,3 +1,4 @@
+import { vertices } from './contours'
 import { anatomy } from './anatomy'
 import { castBody, type Vec } from './body'
 import type { ImpactReview } from './ballistics'
@@ -31,7 +32,10 @@ export function impactFrame({ strike }: ImpactReview, profile: boolean, size: nu
       x1 = -Infinity,
       y0 = Infinity,
       y1 = -Infinity
-    const radius = 'radii' in shape ? Math.max(...shape.radii) : Math.max(shape.radius, shape.tip)
+    const radius =
+      'radii' in shape
+        ? Math.max(...shape.radii) * (shape.contour ? 1.25 : 1)
+        : Math.max(shape.radius, shape.tip)
     for (const p of 'end' in shape ? [center, shape.end] : [center]) {
       const x = dot(p, right),
         y = -dot(p, vertical)
@@ -99,6 +103,26 @@ export function impactFrame({ strike }: ImpactReview, profile: boolean, size: nu
   }
 }
 
+// The projected silhouette of a convex mesh is the convex hull of its
+// projected vertices. Traverse the lower and upper chains in order.
+function silhouette(points: { x: number; y: number }[]) {
+  points.sort((a, b) => a.x - b.x || a.y - b.y)
+  const chain = (points: { x: number; y: number }[]) => {
+    const line: typeof points = []
+    for (const p of points) {
+      while (line.length > 1) {
+        const a = line.at(-2)!,
+          b = line.at(-1)!
+        if ((b.x - a.x) * (p.y - a.y) > (b.y - a.y) * (p.x - a.x)) break
+        line.pop()
+      }
+      line.push(p)
+    }
+    return line.slice(0, -1)
+  }
+  return chain(points).concat(chain(points.reverse()))
+}
+
 // Project the same articulated bones and organs used for interval tests.
 // For a rotated ellipsoid the two eigenvalues of its projected covariance
 // give the squared radii of its silhouette.
@@ -134,6 +158,23 @@ function drawAnatomy(
       g.stroke()
     } else {
       const { front, right, up } = shape.axes ?? strike.body
+      if (shape.contour) {
+        const rim = vertices(shape.contour).map(([a, b, c]) =>
+          project(
+            center.map(
+              (v, j) =>
+                v +
+                a * front[j] * shape.radii[0] +
+                b * right[j] * shape.radii[1] +
+                c * up[j] * shape.radii[2],
+            ) as Vec,
+          ),
+        )
+        for (const p of silhouette(rim)) g.lineTo(p.x, p.y)
+        g.closePath()
+        g.fill()
+        continue
+      }
       let xx = 0,
         xy = 0,
         yy = 0

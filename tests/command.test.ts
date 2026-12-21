@@ -140,7 +140,7 @@ test('local guidance favors trusted veterans but yields to restored orders', () 
 
 test('seeded succession rewinds before delivery and reconstructs both command changes and veteran support', () => {
   const s = setup()
-  s.seed = 42844
+  s.seed = 42854
   s.teams[0].roster[2].level = 2
   const plan = toPlan(s)
   const b = new Battle(plan)

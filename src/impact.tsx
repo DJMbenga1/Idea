@@ -2,7 +2,7 @@ import type { Track } from './anatomy'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowRight, Shield } from 'lucide-react'
 import { halfWidth, rowAt, taper, top, width, zoneName, type Armor, type Plate } from './armor'
-import type { ImpactReview } from './ballistics'
+import type { ImpactReview, Shot } from './ballistics'
 import { drawImpact } from './impactView'
 
 const percent = (n: number) => Math.round(n * 100) + '%'
@@ -93,7 +93,7 @@ export function PlateStatus({ armor }: { armor: Armor }) {
   )
 }
 
-function LayerPath({ track, depth }: { track: Track; depth: number }) {
+function LayerPath({ track, depth, through }: { track: Track; depth: number; through: boolean }) {
   const cm = (v: number) => (v * 100).toFixed(1) + ' cm'
   return (
     <div className="tissuePath">
@@ -115,17 +115,19 @@ function LayerPath({ track, depth }: { track: Track; depth: number }) {
         </div>
       ))}
       <p>
-        {track.remainder > 0
-          ? 'Region boundary reached · ' +
-            (100 * track.remainder).toFixed(1) +
-            '% left when tracing ended'
-          : 'Energy spent at ' + cm(track.traveled)}
+        {through
+          ? (track.remainder * 100).toFixed(1) + '% carried into the next part of the flight'
+          : track.remainder > 0
+            ? 'Region boundary reached · ' +
+              (100 * track.remainder).toFixed(1) +
+              '% left when tracing ended'
+            : 'Energy spent at ' + cm(track.traveled)}
         . Percentages use launch energy.
       </p>
     </div>
   )
 }
-const percentOf = (n: number, total: number) => (100 * n) / total + '%'
+const percentOf = (n: number, total: number) => (total ? (100 * n) / total : 0) + '%'
 
 function Projection({
   hit,
@@ -160,10 +162,14 @@ function Projection({
 
 export function ImpactDetail({
   hit,
+  shot,
+  select,
   inspect,
   time,
 }: {
   hit: ImpactReview
+  shot: Shot
+  select: (hit: ImpactReview) => void
   inspect: () => void
   time: string
 }) {
@@ -181,6 +187,28 @@ export function ImpactDetail({
           {hit.name} <ArrowRight size={13} />
         </button>
       </div>
+      {shot.impacts && shot.impacts.length > 1 && (
+        <div className="impactChain">
+          <div>
+            <span>Body contacts</span>
+            <span>Energy in → out</span>
+          </div>
+          {shot.impacts.map((h, i) => {
+            const c = shot.contacts[h.contactIndex]
+            return (
+              <button key={h.contactIndex} aria-pressed={h === hit} onClick={() => select(h)}>
+                <strong>{i + 1}</strong>
+                <span>
+                  {h.name.split(' · ').at(-1)} · {h.strike.limb?.split(' ')[0]} {h.strike.region}
+                </span>
+                <span>
+                  {percent(h.incident)} → {percent(c.after)}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
       <div className="impactViews">
         <Projection hit={hit} internal={internal} />
         <Projection hit={hit} profile internal={internal} />
@@ -209,7 +237,13 @@ export function ImpactDetail({
                 : 'Soft tissue'}
         </p>
       )}
-      {track && <LayerPath track={track} depth={strike.tissue!.depth} />}
+      {track && (
+        <LayerPath
+          through={shot.contacts[hit.contactIndex].result === 'Through'}
+          track={track}
+          depth={strike.tissue!.depth}
+        />
+      )}
       {armor && contact && before != null ? (
         <div className="plateImpact">
           <PlateGrid armor={armor} face={contact.face} zone={contact.zone} />
@@ -228,8 +262,14 @@ export function ImpactDetail({
           </div>
         </div>
       ) : armor ? (
-        <p>The first contact fell outside plate coverage.</p>
+        <p>This contact fell outside plate coverage.</p>
       ) : null}
+      {shot.contacts[hit.contactIndex + 1]?.surface.endsWith('plate on exit') && (
+        <p>
+          {shot.contacts[hit.contactIndex + 1].surface} · {shot.contacts[hit.contactIndex + 1].result} ·{' '}
+          {percent(shot.contacts[hit.contactIndex + 1].after)} left
+        </p>
+      )}
       <p>
         {percent(incident)} energy on arrival
         {contact &&

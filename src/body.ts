@@ -1,3 +1,4 @@
+import { contourEntry, contourFor, type Contour } from './contours'
 import { swapProgress } from './feed'
 import { plateAt, type Plate, type PlateContact } from './armor'
 import { clamp } from './model'
@@ -333,10 +334,10 @@ export interface Volume {
   region: string
   limb?: Limb
   center: Vec
-  shape: { radii: Vec; axes?: Axes } | { end: Vec; radius: number; tip: number }
+  shape: { radii: Vec; axes?: Axes; contour?: Contour } | { end: Vec; radius: number; tip: number }
 }
 
-export function collisionBody(u: Unit, time: number) {
+export function collisionBody(u: Unit, time: number, detailed = false) {
   const p = pose(u, time)
   const spine = sub(p.shoulders, p.hip)
   const length = Math.hypot(...spine)
@@ -346,7 +347,13 @@ export function collisionBody(u: Unit, time: number) {
   const right: Vec = [up[1] * front[2], up[2] * front[0] - up[0] * front[2], -up[1] * front[0]]
   const volumes: Volume[] = []
   function oval(part: Part, region: string, center: Vec, radii: Vec, axes?: Axes, limb?: Limb) {
-    volumes.push({ part, region, center, limb, shape: { radii, axes } })
+    volumes.push({
+      part,
+      region,
+      center,
+      limb,
+      shape: { radii, axes, contour: detailed ? contourFor(region) : undefined },
+    })
   }
   function bone(
     part: Part,
@@ -394,7 +401,7 @@ export function collisionBody(u: Unit, time: number) {
       joint('leg', 'foot', offset(l.boot, 0.05, 0, -0.012), [0.15, 0.071, 0.077])
     }
   }
-  return { hip: p.hip, front, right, up, length, volumes }
+  return { hip: p.hip, front, right, up, length, volumes, detailed }
 }
 export type CollisionBody = ReturnType<typeof collisionBody>
 
@@ -404,7 +411,9 @@ export function castVolume(body: CollisionBody, volume: Volume, a: Vec, v: Vec) 
     const { front, right, up } = shape.axes ?? body
     const [depth, width, height] = shape.radii
     const scale = (q: Vec): Vec => [dot(q, front) / depth, dot(q, right) / width, dot(q, up) / height]
-    return entry(scale(sub(a, center)), scale(v), 1)
+    const position = scale(sub(a, center)),
+      delta = scale(v)
+    return shape.contour ? contourEntry(shape.contour, position, delta) : entry(position, delta, 1)
   } else {
     return capsule(a, v, center, shape.end, shape.radius, shape.tip)
   }
@@ -448,8 +457,15 @@ export interface BodyStrike extends Strike {
 }
 
 // Sweep in the same forward/right/up frame as the animated skeleton.
-export function bodyHit(u: Unit, time: number, a: Vec, v: Vec, maxT: number): BodyStrike | undefined {
-  const body = collisionBody(u, time)
+export function bodyHit(
+  u: Unit,
+  time: number,
+  a: Vec,
+  v: Vec,
+  maxT: number,
+  detailed = false,
+): BodyStrike | undefined {
+  const body = collisionBody(u, time, detailed)
   const hit = castBody(body, a, v, maxT)
   if (!hit) return
   const { part, region, limb } = body.volumes[hit.index]

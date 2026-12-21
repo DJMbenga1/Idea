@@ -370,7 +370,7 @@ export function Live({
     requestReview((previous) => ({
       tab: 'Shots',
       sequence: (previous?.sequence ?? 0) + 1,
-      shot: { shooter: id, index },
+      shot: { shooter: id, index, layer },
     }))
   }
   function reviewWeapon(id: number, at?: number) {
@@ -802,7 +802,7 @@ export function Live({
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
           <small className="renderMode">
-            v0.6.7 · {b.rules !== '0.6.7' && 'Legacy physics · '}
+            v0.6.8 · {b.rules !== '0.6.8' && 'Legacy physics · '}
             {software ? 'Software 3D' : 'WebGL 3D'}
           </small>
           {inspecting && (

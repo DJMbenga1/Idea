@@ -382,7 +382,7 @@ function Journal({ u, seek }: { u: Unit; seek: Seek }) {
 export type ReviewRequest = {
   tab: 'Team' | 'Shots'
   sequence: number
-  shot?: { shooter: number; index: number }
+  shot?: { shooter: number; index: number; layer?: number }
   weapon?: number
 }
 export function Inspector({
@@ -527,6 +527,7 @@ export function Inspector({
           <Shots
             b={b}
             u={u}
+            initialLayer={review?.shot?.shooter === u.s.id ? review.shot.layer : undefined}
             initial={review?.shot?.shooter === u.s.id ? review.shot.index : undefined}
             reviewCollapse={reviewCollapse}
             collapse={collapse}

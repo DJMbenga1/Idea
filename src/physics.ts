@@ -1,3 +1,5 @@
+import { connectHouse } from './structure'
+import { passages, type Passage } from './passages'
 import { traceAnatomy } from './anatomy'
 import { damageCover } from './destruction'
 import { removeSection, checkSupport } from './collapse'
@@ -79,11 +81,13 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     }
   }
   if (!armor) {
-    if (b.rules === '0.6.7' && 'body' in hit) hit.tissue = traceAnatomy(hit, r.energy)
+    if ((b.rules === '0.6.7' || b.rules === '0.6.8') && 'body' in hit)
+      hit.tissue = traceAnatomy(hit, r.energy)
     const region = hit.region ? (limb ? limb.split(' ')[0] + ' ' : '') + hit.region : (limb ?? part)
     const coverage =
       !u.s.plates || part !== 'torso' ? '' : plate ? ' · breached zone' : ' · outside plate'
-    record(b, r, owner + ' · ' + region + coverage, 'Hit')
+    const carried = b.rules === '0.6.8' ? (hit.tissue?.track?.remainder ?? 0) : 0
+    record(b, r, owner + ' · ' + region + coverage, carried ? 'Through' : 'Hit', carried)
   }
   const factor =
     part === 'head'
@@ -103,10 +107,14 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const penetrating = armor ? 0 : r.energy
   const transfer = graze ? 0.25 + (0.75 * hit.tissue!.depth) / 0.045 : 1
   const track = hit.tissue?.track
-  const amount =
-    factor * (penetrating * transfer + (track?.trauma ?? 0) + (incident - penetrating) * 0.38)
+  const deposited = penetrating - (b.rules === '0.6.8' ? (track?.remainder ?? 0) : 0)
+  const amount = factor * (deposited * transfer + (track?.trauma ?? 0) + (incident - penetrating) * 0.38)
   u.balance = Math.max(0, u.balance - amount * (part === 'leg' ? 1.3 : 0.75))
-  if (r.from.side !== u.side) r.from.hits++
+  // Accuracy counts successful shots. A through shot may produce several wounds.
+  if (r.from.side !== u.side && !r.credited) {
+    r.from.hits++
+    r.credited = true
+  }
   u.attacker = r.from
   u.trauma += amount
   u.injury = part
@@ -129,15 +137,15 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const sever =
     limb &&
     !graze &&
-    r.energy > 0.73 &&
-    ((u.injuries.includes(limb) && r.energy >= 0.995) ||
+    deposited > 0.73 &&
+    ((u.injuries.includes(limb) && deposited >= 0.995) ||
       b.rng() < (u.injuries.includes(limb) ? 0.18 : r.from.s.gun === 2 ? 0.045 : 0.016))
   if (limb) u.injuries.push(limb)
   if (sever) u.lost = limb
   u.conscious = clamp(u.conscious - amount * 82 - (sever ? 50 : 0))
   const bleed = sever
     ? 2.85
-    : factor * (penetrating * transfer + (track?.bleeding ?? 0)) * (limb ? 1.45 : 1.86)
+    : factor * (deposited * transfer + (track?.bleeding ?? 0)) * (limb ? 1.45 : 1.86)
   u.wounds.push({
     time: b.time,
     part,
@@ -166,9 +174,10 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const detail =
     (armor ? 'Vest hit' : sever ? 'Lost ' + limb : (limb ?? part) + ' hit') +
     (u.side === r.from.side ? ' · Friendly fire' : '')
+  if (u.dead) return
   const killed = amount >= 1.3 || u.trauma >= 1.65 || (amount >= 0.92 && b.rng() < 0.19)
   if (killed || sever || u.conscious <= 12 || u.trauma >= 1.05) casualty(b, u, killed, detail)
-  else {
+  else if (!u.down) {
     u.state = armor
       ? 'Winded'
       : part === 'leg'
@@ -195,6 +204,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
 // Replace the closed footprint atomically. Pending rounds replan against
 // the walls and soldiers using the building keep their nearest shelter.
 function revealWalls(b: Battle, house: Box, walls: Box[]) {
+  if (b.rules === '0.6.8') connectHouse(walls)
   b.boxes.splice(b.boxes.indexOf(house), 1, ...walls)
   b.dirty = true
   for (const unit of b.units) {
@@ -266,9 +276,23 @@ function segment(b: Battle, r: Round, dt: number, elapsed: number) {
     end = hit.t
     ground = false
   }
-  let target: Unit | undefined, strike: BodyStrike | undefined
+  let target: Unit | undefined, strike: BodyStrike | undefined, transit: Passage | undefined
   const near: { v: Unit; t: number; d: number }[] = []
   for (const v of b.units) {
+    const path = r.passages?.get(v)
+    if (path) {
+      const next = path[0]
+      if (next) {
+        const t = Math.max(0, next.at - r.shot.meters) / Math.hypot(dx, dy, dz)
+        if (t <= end) {
+          target = v
+          transit = next
+          end = t
+          strike = next.strike
+        }
+      }
+      continue
+    }
     if (v.down || v.reserve || v === r.from) continue
     const x = r.x - v.x,
       y = r.y - v.y
@@ -286,8 +310,10 @@ function segment(b: Battle, r: Round, dt: number, elapsed: number) {
         [x * c + y * s, y * c - x * s, z],
         [dx * c + dy * s, dy * c - dx * s, dz],
         end,
+        b.rules === '0.6.8',
       )
       if (hit) {
+        transit = undefined
         strike = hit
         target = v
         end = hit.t
@@ -315,6 +341,7 @@ function segment(b: Battle, r: Round, dt: number, elapsed: number) {
     ground,
     target,
     strike,
+    transit,
     near: near.filter((n) => n.t <= end),
   }
 }
@@ -397,6 +424,23 @@ function resolve(b: Battle, s: Segment) {
     impact: !!box || ground || !!strike,
   })
   if (target && strike) {
+    if (s.transit) r.passages!.get(target)!.shift()
+    const exit = s.transit?.exit
+    if (exit) {
+      const zones = target.armor[exit.face]
+      if (zones[exit.zone] === 0) return true
+      const after = strikePlate(zones, exit, r.energy, weapons[r.from.s.gun].penetration)
+      record(
+        b,
+        r,
+        b.name(target) + ' · ' + exit.face + ' plate on exit',
+        after ? 'Penetrated' : 'Stopped',
+        after,
+        { remaining: zones[exit.zone] },
+      )
+      if (after) loseEnergy(r, after)
+      return after > 0
+    }
     const { contact } = strike
     const before = target.s.plates && contact ? target.armor[contact.face][contact.zone] : undefined
     const incident = r.energy
@@ -405,7 +449,8 @@ function resolve(b: Battle, s: Segment) {
     if (r.shot.contacts.at(-1)?.result === 'Stopped') strike.tissue = undefined
     const impact = r.shot.contacts.at(-1)!
     // Copy the plate state now. A second strike can change it even on this same tick.
-    r.shot.impact = {
+    const review = {
+      contactIndex: r.shot.contacts.length - 1,
       victim: target.s.id,
       name: b.name(target),
       stance: target.stance,
@@ -417,7 +462,18 @@ function resolve(b: Battle, s: Segment) {
       incident,
       residual: impact.result === 'Stopped' ? 0 : impact.before,
     }
+    r.shot.impact ??= review
+    r.shot.impacts ??= []
+    r.shot.impacts.push(review)
     impact.outcome = target.state + (target.side === r.from.side ? ' · Friendly fire' : '')
+    if (impact.result === 'Through') {
+      if (!s.transit) {
+        r.passages ??= new Map()
+        r.passages.set(target, passages(strike, r.shot.meters, target.s.plates))
+      }
+      loseEnergy(r, impact.after)
+      return true
+    }
     return false
   }
   if (ground) {
@@ -449,6 +505,7 @@ function resolve(b: Battle, s: Segment) {
     if (!after) return false
     loseEnergy(r, after)
     if (bounce) {
+      r.passages?.clear()
       const axis = (['vx', 'vy', 'vz'] as const)[hitSurface.normal]
       r[axis] *= -1
       const coord = (['x', 'y', 'z'] as const)[hitSurface.normal]
@@ -475,7 +532,7 @@ export function advanceRounds(b: Battle, rounds: Round[], dt: number) {
       earliest = Infinity
     for (let i = 0; i < pending.length; i++) {
       let s = pending[i]
-      if (s.target?.down || (s.box && !b.boxes.includes(s.box))) {
+      if ((s.target?.down && !s.transit) || (s.box && !b.boxes.includes(s.box))) {
         s = pending[i] = segment(b, s.r, s.dt, s.elapsed)
         // A later collapse cannot expose a previously shielded soldier retroactively.
         s.near = s.near.filter((n) => s.elapsed + s.dt * n.t >= now)

@@ -162,6 +162,8 @@ export interface Round extends Point {
   energy: number
   near: Set<Unit>
   pierced: Set<Box>
+  credited?: boolean
+  passages?: Map<Unit, import('./passages').Passage[]>
 }
 export type Streak = {
   a: Point

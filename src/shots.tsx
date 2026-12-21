@@ -97,6 +97,7 @@ function Profile({
 
 export function Shots({
   initial,
+  initialLayer,
   reviewCollapse,
   collapse,
   reviewHit,
@@ -113,6 +114,7 @@ export function Shots({
   b: Battle
   u: Unit
   initial?: number
+  initialLayer?: number
   weapon: boolean
   reviewWeapon: ReviewWeapon
   collapse?: number
@@ -124,6 +126,7 @@ export function Shots({
   mapShot: MapShot
   flight?: FlightReview
 }) {
+  const [region, setRegion] = useState(initialLayer)
   const [locked, select] = useState<number | undefined>(initial)
   const [showWeapon, setWeapon] = useState(weapon)
   const controls = (
@@ -188,9 +191,9 @@ export function Shots({
   const received = b.units
     .flatMap((shooter) =>
       shooter.shotLog.flatMap((s, i) =>
-        s.impact?.victim === u.s.id
-          ? [{ shooter, i, end: s.contacts.at(-1)!, hit: s.impact, launch: s.tick }]
-          : [],
+        (s.impacts ?? [])
+          .filter((hit) => hit.victim === u.s.id)
+          .map((hit) => ({ shooter, i, end: s.contacts[hit.contactIndex], hit, launch: s.tick })),
       ),
     )
     .sort((a, b) => (b.launch - a.launch) / hz + (b.end.seconds - a.end.seconds))
@@ -215,6 +218,15 @@ export function Shots({
     : -1
   const cursor =
     flight && flight.shot === shot ? sampleFlight(shot, flight.seconds, flight.layer) : undefined
+  const impacts = shot?.impacts ?? []
+  const viewed =
+    (cursor
+      ? impacts.findLast(
+          (h) =>
+            h.contactIndex <=
+            (flight?.layer ?? shot.contacts.findLastIndex((c) => c.seconds <= cursor.seconds)),
+        )
+      : impacts.find((h) => h.contactIndex === region)) ?? impacts[0]
   const events = shot
     ? [...shot.contacts, ...shot.closePasses].sort((a, b) => a.seconds - b.seconds)
     : []
@@ -252,7 +264,7 @@ export function Shots({
               value=""
               onChange={(e) => {
                 const hit = received[+e.target.value]
-                if (hit) reviewHit(hit.shooter, hit.i)
+                if (hit) reviewHit(hit.shooter, hit.i, hit.hit.contactIndex)
               }}
             >
               <option disabled value="">
@@ -327,6 +339,7 @@ export function Shots({
               value={index === locked ? index : -1}
               onChange={(e) => {
                 if (flight || collapse != null) mapShot()
+                setRegion(undefined)
                 select(+e.target.value < 0 ? undefined : +e.target.value)
               }}
             >
@@ -443,12 +456,17 @@ export function Shots({
           </>
         )}
       </div>
-      {shot?.impact && (
+      {viewed && (
         <ImpactDetail
-          hit={shot.impact}
-          time={timecode(shot.endTick! / hz)}
+          hit={viewed}
+          shot={shot}
+          select={(h) => {
+            setRegion(h.contactIndex)
+            if (cursor) mapShot(index, shot.contacts[h.contactIndex].seconds, h.contactIndex)
+          }}
+          time={timecode(shot.contacts[viewed.contactIndex].tick / hz)}
           inspect={() => {
-            const victim = b.units.find((v) => v.s.id === shot.impact?.victim)
+            const victim = b.units.find((v) => v.s.id === viewed.victim)
             if (victim) choose(victim)
           }}
         />

@@ -37,6 +37,10 @@ const totals = {
   deflections: 0,
   closePasses: 0,
   impacts: 0,
+  through: 0,
+  multiple: 0,
+  multiplePeople: 0,
+  crossWall: 0,
   plateStops: 0,
   plateBreaches: 0,
 }
@@ -107,6 +111,12 @@ for (let i = 0; i < runs; i++) {
     totals.malfunctions += u.jams
     totals.duds += u.duds
     assert.equal(u.shots, u.shotLog.length, label)
+    const enemyIds = new Set(b.units.filter((v) => v.side !== u.side).map((v) => v.s.id))
+    assert.equal(
+      u.shotLog.filter((shot) => shot.impacts?.some((h) => enemyIds.has(h.victim))).length,
+      u.hits,
+      label,
+    )
     for (const [number, shot] of u.shotLog.entries()) {
       account(shot.feed.round, u.side, u.s.gun)
       if (shot.feed.round.source !== shot.feed.inserted) totals.retainedShots++
@@ -208,20 +218,41 @@ for (let i = 0; i < runs; i++) {
       }
       const end = shot.contacts.at(-1)
       assert.ok(end && end.tick === shot.endTick && end.tick >= shot.tick && end.tick <= b.tick, label)
-      assert.ok(end.result !== 'Penetrated' && end.result !== 'Deflected', label)
+      assert.ok(
+        end.result !== 'Through' && end.result !== 'Penetrated' && end.result !== 'Deflected',
+        label,
+      )
       assert.equal(end.seconds, shot.seconds, label)
       assert.equal(sampleFlight(shot, shot.seconds).energy, end.after, label)
-      const hit = shot.impact
-      assert.equal(!!hit, !!end.outcome, label)
-      if (hit) {
+      const hits = shot.impacts ?? []
+      assert.equal(shot.impact, hits[0], label)
+      assert.equal(hits.length, shot.contacts.filter((c) => c.outcome).length, label)
+      if (hits.length > 1) totals.multiple++
+      if (new Set(hits.map((h) => h.victim)).size > 1) totals.multiplePeople++
+      const lastExit = new Map<number, number>()
+      for (const hit of hits) {
+        const contact = shot.contacts[hit.contactIndex]
+        assert.ok(contact?.outcome && contact.meters + 1e-6 >= (lastExit.get(hit.victim) ?? 0), label)
+        if (contact.result === 'Through') {
+          totals.through++
+          assert.ok(contact.after > 0 && contact.after === hit.strike.tissue?.track?.remainder, label)
+          lastExit.set(hit.victim, contact.meters + hit.strike.tissue!.depth)
+        } else assert.equal(contact.after, 0, label)
         const victim = b.units.find((v) => v.s.id === hit.victim)
         assert.ok(victim && b.name(victim) === hit.name, label)
         assert.equal(!!hit.armor, victim.s.plates, label)
         const frame = impactFrame(hit, false, 220)
         const { x, y, ray, origin, candidates } = frame
         const sample = castBody(hit.strike.body, origin(x, y), ray, 6, candidates(x, y))
-        assert.equal(sample?.index, hit.strike.index, label)
-        assert.equal(sample?.contact?.zone, hit.strike.contact?.zone, label)
+        if (hits.find((h) => h.victim === hit.victim) === hit) {
+          assert.equal(sample?.index, hit.strike.index, label)
+          assert.equal(sample?.contact?.zone, hit.strike.contact?.zone, label)
+        } else {
+          // A later entry can be occluded by the preceding limb in projection.
+          const entry = frame.project(hit.strike.point)
+          assert.ok(Math.abs(entry.x - x) + Math.abs(entry.y - y) < 1e-8, label)
+          assert.ok(sample, label)
+        }
         assert.ok(hit.residual >= 0 && hit.residual <= hit.incident, label)
         if (hit.armor && hit.strike.contact) {
           const { face, zone } = hit.strike.contact
@@ -272,7 +303,12 @@ for (let i = 0; i < runs; i++) {
     if (e.contacts > 0) totals.fallsWithCollisions++
     if (e.loads) {
       const sum = (v: number[]) => v.reduce((a, x) => a + x, 0)
-      assert.ok(Math.abs(sum(e.loads.load) - sum(e.loads.weights)) < 1e-8)
+      const walls = e.loads.faces ?? [e.loads]
+      if (walls.length > 1) totals.crossWall++
+      assert.ok(
+        Math.abs(sum(walls.flatMap((row) => row.load)) - sum(walls.flatMap((row) => row.weights))) <
+          1e-8,
+      )
       if (e.support) {
         assert.equal(e.loads.capacity[e.section], e.support.before)
         assert.equal(e.loads.load[e.section], e.support.load)
@@ -324,7 +360,10 @@ for (let i = 0; i < runs; i++) {
     }
   }
   for (const v of b.units) {
-    const hits = b.units.flatMap((u) => u.shotLog).filter((s) => s.impact?.victim === v.s.id)
+    const hits = b.units
+      .flatMap((u) => u.shotLog)
+      .flatMap((s) => s.impacts ?? [])
+      .filter((h) => h.victim === v.s.id)
     assert.equal(hits.length, v.wounds.length, seed + ' · ' + b.name(v))
     for (const zones of [v.armor.front, v.armor.back]) {
       assert.equal(zones.length, 9)

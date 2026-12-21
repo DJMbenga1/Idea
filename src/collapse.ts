@@ -1,6 +1,7 @@
+import { sweepPrism, corners, thickness } from './prism'
 import { advanceDebris } from './debris'
 import { elevation, foundation, intersect, type Box, type CoverState, type Point } from './arena'
-import { wallLoads, type LoadSnapshot } from './structure'
+import { loadSnapshot, type LoadSnapshot } from './structure'
 import { bodyHit } from './body'
 import { cancelAid } from './care'
 import { includesSection, sectionAt, splitSection } from './destruction'
@@ -9,7 +10,8 @@ import { hz, type Battle, type Unit } from './sim'
 
 type Source = { tick: number; shooter: number; shot: number; contact: number }
 export type Pending = { due: number; section: number; source: Source } & (
-  { roof: Box; span: NonNullable<Box['roof']> } | { wall: CoverState; load: number }
+  | { roof: Box; span: NonNullable<Box['roof']>; frame?: Box['frame'] }
+  | { wall: CoverState; load: number }
 )
 export type Fragment = Point & {
   z: number
@@ -138,10 +140,11 @@ export function checkSupport(
         due: b.tick + Math.round(0.375 * hz),
         roof: { ...fallen, y: roof.y, d: roof.d },
         span: roof,
+        frame: box.frame,
       })
     }
   }
-  if (b.rules === '0.6.7') {
+  if (b.rules === '0.6.7' || b.rules === '0.6.8') {
     const loads = redistribute(b, box, source)
     if (fallen) b.collapses.at(-1)!.loads = loads
     return
@@ -162,11 +165,16 @@ export function checkSupport(
   }
 }
 
-// Recompute every support on the same wall after a loss of capacity
+// Recompute every connected support after a loss of capacity
 // or weight. A scheduled failure can be relieved before it takes effect.
 function redistribute(b: Battle, box: Box, source: Source) {
-  const wall = box.structure!
-  const snapshot = wallLoads(box, wall)
+  const snapshot = loadSnapshot(box)
+  if (snapshot.faces)
+    for (const row of snapshot.faces) schedule(b, box.frame!.walls[row.face], source, row)
+  else schedule(b, box.structure!, source, snapshot)
+  return snapshot
+}
+function schedule(b: Battle, wall: CoverState, source: Source, snapshot: LoadSnapshot) {
   for (const [section, load] of snapshot.load.entries()) {
     const capacity = wall.health[section]
     const previous = b.unstable.findIndex((j) => 'wall' in j && j.wall === wall && j.section === section)
@@ -181,7 +189,6 @@ function redistribute(b: Battle, box: Box, source: Source) {
       job.load = load
     } else b.unstable.push({ due, wall, load, source, section })
   }
-  return snapshot
 }
 
 function stagger(b: Battle, u: Unit, event: Collapse, p: Fragment, region: string) {
@@ -204,18 +211,24 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   const dx = p.vx * dt,
     dy = p.vy * dt,
     dz = (p.vz - 4.905 * dt) * dt
+  const precise = b.rules === '0.6.8'
   let t = 1
   let floor = elevation(b.map, p.x + dx, p.y + dy)
   // A fragment that encounters a wall falls down its face. Pieces landing
   // on the top of low cover come to rest there instead of tunnelling through.
   for (const o of b.boxes) {
-    const at = intersect(p, dx, dy, o)
+    const at = precise ? sweepPrism(p, dx, dy, o) : intersect(p, dx, dy, o)
     if (at > t) continue
     const top = foundation(b.map, o) + o.h
     if (p.z + dz * at < top) {
       t = Math.max(0, at - 1e-5)
       p.vx = p.vy = 0
-    } else if (intersect({ x: p.x + dx, y: p.y + dy }, 0, 0, o) === 0) floor = Math.max(floor, top)
+    } else if (
+      (precise
+        ? sweepPrism({ ...p, x: p.x + dx, y: p.y + dy }, 0, 0, o)
+        : intersect({ x: p.x + dx, y: p.y + dy }, 0, 0, o)) === 0
+    )
+      floor = Math.max(floor, top)
   }
   const x = p.x + t * dx,
     y = p.y + t * dy
@@ -227,20 +240,31 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
       if (u.down || u.reserve || Math.hypot(p.x - u.x, p.y - u.y) > 1.6) continue
       const c = Math.cos(u.face),
         s = Math.sin(u.face)
-      const a = p.x - u.x,
-        d = p.y - u.y
-      const hit = bodyHit(
-        u,
-        b.time,
-        [a * c + d * s, d * c - a * s, p.z - elevation(b.map, u.x, u.y)],
-        [t * (dx * c + dy * s), t * (dy * c - dx * s), z - p.z],
-        1,
-      )
+      const probes = precise ? [p, ...corners(p)] : [p]
+      let hit: ReturnType<typeof bodyHit>
+      let contact = p as Point,
+        height = p.z
+      for (const start of probes)
+        for (const offset of precise ? [0, thickness(p)] : [0]) {
+          const a = start.x - u.x,
+            d = start.y - u.y
+          const strike = bodyHit(
+            u,
+            b.time,
+            [a * c + d * s, d * c - a * s, p.z + offset - elevation(b.map, u.x, u.y)],
+            [t * (dx * c + dy * s), t * (dy * c - dx * s), z - p.z],
+            hit?.t ?? 1,
+            precise,
+          )
+          if (strike) {
+            hit = strike
+            contact = { x: start.x + t * dx * hit.t, y: start.y + t * dy * hit.t }
+            height = p.z + offset + (z - p.z) * hit.t
+          }
+        }
       if (!hit) continue
       // An extended arm can protrude through thin cover at close range.
       // Reject contact if the wall separates it from its owner at that height.
-      const contact = { x: p.x + t * dx * hit.t, y: p.y + t * dy * hit.t }
-      const height = p.z + (z - p.z) * hit.t
       if (
         b.boxes.some(
           (o) =>
@@ -259,7 +283,12 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   p.x = x
   p.y = y
   p.z = z
+  const previous = p.angle
   p.angle += p.spin * dt
+  if (precise && b.boxes.some((o) => foundation(b.map, o) + o.h > z && sweepPrism(p, 0, 0, o) === 0)) {
+    p.angle = previous
+    p.spin = 0
+  }
   if (z > floor) return
   if (!p.bounced && p.vz < -2) {
     p.vz *= -0.18
@@ -282,14 +311,18 @@ export function settleStructures(b: Battle, dt: number) {
     const { section, source } = job
     if ('roof' in job) {
       release(b, job.roof, section, source, 'Roof')
-      if (b.rules === '0.6.7') {
+      if (b.rules === '0.6.7' || b.rules === '0.6.8') {
         job.span.dropped.add(section)
-        const seen = new Set<CoverState>()
-        for (const o of b.boxes) {
-          if (o.roof !== job.span || !o.structure || seen.has(o.structure)) continue
-          seen.add(o.structure)
-          const loads = redistribute(b, o, source)
-          if (o.face === job.roof.face) b.collapses.at(-1)!.loads = loads
+        if (job.frame) {
+          b.collapses.at(-1)!.loads = redistribute(b, { ...job.roof, frame: job.frame }, source)
+        } else {
+          const seen = new Set<CoverState>()
+          for (const o of b.boxes) {
+            if (o.roof !== job.span || !o.structure || seen.has(o.structure)) continue
+            seen.add(o.structure)
+            const loads = redistribute(b, o, source)
+            if (o.face === job.roof.face) b.collapses.at(-1)!.loads = loads
+          }
         }
       }
       b.log('Roof strip fell · ' + job.roof.face + ' support lost')
@@ -298,7 +331,7 @@ export function settleStructures(b: Battle, dt: number) {
     const { wall } = job
     const box = b.boxes.find((o) => o.structure === wall && includesSection(o, section))
     if (!box) continue
-    const loads = b.rules === '0.6.7' ? wallLoads(box, wall) : undefined
+    const loads = b.rules === '0.6.7' || b.rules === '0.6.8' ? loadSnapshot(box) : undefined
     const load = loads?.load[section] ?? job.load
     const before = wall.health[section]
     if (!before || before >= load) continue
@@ -313,7 +346,7 @@ export function settleStructures(b: Battle, dt: number) {
     if (loads) b.collapses.at(-1)!.loads = loads
     b.log((box.face ?? 'Mill') + ' wall collapsed · lost support')
   }
-  if (b.rules === '0.6.7') return advanceDebris(b, dt, move)
+  if (b.rules === '0.6.7' || b.rules === '0.6.8') return advanceDebris(b, dt, move)
   for (const event of b.collapses) {
     if (b.dirty)
       for (const p of event.fragments) {

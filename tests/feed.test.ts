@@ -171,13 +171,13 @@ test('rewinding two overlapping feed jams restores each blocked cartridge at its
   assert.equal(jam.tick / hz, 11.475)
 })
 
-test('a rewind during a misfire or reload never borrows later cartridges or events', () => {
+test('v0.6.7 replay · a rewind during a misfire or reload never borrows later cartridges or events', () => {
   const plan = toPlan({ ...defaults(), map: 0, seed: 42834 })
-  const b = new Battle(plan)
+  const b = new Battle(plan, '0.6.7')
   while (!b.outcome) b.step()
   const misfire = b.weaponEvents.find((e) => e.kind === 'Misfire')!
   const reload = b.weaponEvents.find((e) => e.kind === 'Reload' && e.retained)!
-  const at = (tick: number) => resume({ plan, tick, commands: [] }, false)
+  const at = (tick: number) => resume({ plan, rules: '0.6.7', tick, commands: [] }, false)
   const copy = at(misfire.tick - 1)
   assert.equal(copy.weaponEvents.length, 0)
   copy.step()
