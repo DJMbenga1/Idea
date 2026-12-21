@@ -17,13 +17,20 @@ import { distance } from './arena'
 import { last } from './model'
 import { bearing } from './perception'
 import { timecode } from './analysis'
-import type { Battle, Unit } from './sim'
+import { hz, type Battle, type Unit } from './sim'
 import { radioMode, type TeamCall } from './team'
 
 const tag = (n: number) => '#' + String(n).padStart(2, '0')
 export type TraceCall = (id?: number, time?: number, watch?: boolean) => void
 const modes = { Full: 'Reports + cover', Reports: 'Reports only', Silent: 'Radio silence' }
-type Props = { b: Battle; u: Unit; signal?: number; trace: TraceCall; choose: (v: Unit) => void }
+type Props = {
+  seek: (tick: number) => void
+  b: Battle
+  u: Unit
+  signal?: number
+  trace: TraceCall
+  choose: (v: Unit) => void
+}
 
 function seconds(t: number) {
   return (Math.round(t * 1000) / 1000).toFixed(3).replace(/0$/, '')
@@ -168,11 +175,13 @@ function Coverage({ c, b }: { c: TeamCall; b: Battle }) {
   )
 }
 
-function SquadReadout({ b, u }: Props) {
+function SquadReadout({ b, u, seek }: Props) {
   const s = u.squad
   if (!coordinated(b, u)) return <p className="explain">Pairs only · No formation orders</p>
   const order = s.order
   const label = order ? order.formation : s.status
+  const confirmed = s.listeners.filter((v) => v.reply === 'Confirmed').length
+  const repeated = s.listeners.find((v) => v.reply === 'Repeated')
   return (
     <div className="squadReadout">
       <div className="mindLine">
@@ -214,8 +223,67 @@ function SquadReadout({ b, u }: Props) {
                   : s.status === 'Scattered'
                     ? 'Lost contact · Slowing down'
                     : 'Waiting for direction'}
-        {s.errors > 0 && ' · Misheard ' + s.errors}
+        {s.errors > 0 &&
+          s.status !== 'Unclear' &&
+          ' · ' + s.errors + (s.errors === 1 ? ' unclear call' : ' unclear calls')}
       </p>
+      {order?.adjusted && (
+        <p>Alternate stop · {distance(order.point!, order.adjusted).toFixed(1)} m from assignment</p>
+      )}
+      {order?.repeated && (
+        <p>Repeat understood · {seconds(s.lastHeard - order.sent)}s from original call</p>
+      )}
+      {s.status === 'Unclear' && s.lastRepeat === s.lastChange && (
+        <p>Asked for a repeat at {timecode(s.lastRepeat)}</p>
+      )}
+      {s.history.length > 0 && (
+        <details className="teamStatus formationLog">
+          <summary>
+            <span>Formation log</span>
+            <b>
+              {s.listeners.length ? confirmed + ' / ' + s.listeners.length + ' confirmed' : 'Review'}
+            </b>
+          </summary>
+          {s.listeners.length > 0 && (
+            <>
+              <p className="explain">Latest order · Replies reaching {last(u.s)}</p>
+              <div className="formationReplies">
+                {s.listeners.map((v) => (
+                  <button
+                    key={v.id}
+                    data-reply={v.reply}
+                    disabled={v.at == null}
+                    onClick={() => v.at != null && seek(Math.round(v.at * hz))}
+                  >
+                    {partnerName(b, v.id)} · {v.reply ?? 'Waiting'}
+                    {v.at != null && <time>{timecode(v.at)}</time>}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <p className="explain">Select a time to review this soldier’s instructions.</p>
+          {s.history.map((event, i) => (
+            <button
+              key={event.at + '-' + i}
+              aria-current={event.at === b.time ? 'time' : undefined}
+              onClick={() => seek(Math.round(event.at * hz))}
+            >
+              <time>{timecode(event.at)}</time>
+              <span>
+                {event.title}
+                <small>{event.detail}</small>
+              </span>
+              <ChevronRight size={14} />
+            </button>
+          ))}
+        </details>
+      )}
+      {repeated && (
+        <p>
+          Repeated to {partnerName(b, repeated.id)} at {timecode(repeated.at!)}
+        </p>
+      )}
     </div>
   )
 }

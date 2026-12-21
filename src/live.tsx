@@ -664,7 +664,7 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.5.0 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.5.1 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
               <button

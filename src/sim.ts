@@ -360,8 +360,10 @@ export class Battle {
     this.log(o === 'Reinforce' ? 'Reserves deployed' : o + ' acknowledged', 'good')
     for (const u of this.allies) {
       if (!u.down && !u.reserve) {
-        u.squad.pending = u.squad.order = undefined
+        u.squad.repeat = u.squad.pending = u.squad.order = undefined
         u.squad.lastHeard = this.time
+        u.squad.listeners = []
+        u.squad.replies = []
         u.squad.nextCall = 0
         if (u.squad.status === 'Linked') u.squad.status = 'Assembling'
       }

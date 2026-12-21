@@ -121,6 +121,19 @@ export function annotate(
     const p = u.path.at(-1)!
     g.fillStyle = cyan
     g.fillRect(p.x - 4 / scale, sy(p) - 4 / scale, 8 / scale, 8 / scale)
+    // Show only the selected soldier's received assignment and live detour.
+    const order = u.squad.order
+    if (order?.point && order.adjusted === p) {
+      const original = order.point
+      g.strokeStyle = gold
+      g.setLineDash([2 / scale, 3 / scale])
+      g.beginPath()
+      g.moveTo(p.x, sy(p))
+      g.lineTo(original.x, sy(original))
+      g.stroke()
+      g.setLineDash([])
+      g.strokeRect(original.x - 4 / scale, sy(original) - 4 / scale, 8 / scale, 8 / scale)
+    }
     g.restore()
   }
   const placed: Point[] = []

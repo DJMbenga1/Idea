@@ -1,3 +1,5 @@
+import { adjustSlot } from './formation'
+export { formationPoint } from './formation'
 import { clear, distance, type Point } from './arena'
 import { familiarity, knownDown } from './cooperation'
 import { clamp, last, random } from './model'
@@ -12,8 +14,12 @@ type Direction = {
   formation: Formation
   interval: number
   point?: Point
+  adjusted?: Point
+  repeated?: boolean
   misheard: boolean
 }
+type Reply = { from: number; sent: number; due: number; repeat: boolean }
+type Listener = { id: number; point?: Point; reply?: 'Confirmed' | 'Repeated'; at?: number }
 type Distress = { patient: number; from: string; sent: number; due: number }
 export interface SquadState {
   commander: number
@@ -22,6 +28,11 @@ export interface SquadState {
   lastChange: number
   cohesion: number
   status: 'Assembling' | 'Linked' | 'Unclear' | 'Scattered' | 'Initiative' | 'Taking command'
+  listeners: Listener[]
+  replies: Reply[]
+  history: { at: number; title: string; detail: string }[]
+  lastRepeat: number
+  repeat?: Direction
   pending?: Direction
   order?: Direction
   reports: Distress[]
@@ -32,6 +43,10 @@ export interface SquadState {
 export function squadState(): SquadState {
   return {
     commander: -1,
+    listeners: [],
+    replies: [],
+    history: [],
+    lastRepeat: -1,
     ready: 0,
     nextCall: 0,
     lastChange: -1,
@@ -55,9 +70,16 @@ export function inCommand(b: Battle, u: Unit) {
   )
 }
 
+function record(b: Battle, u: Unit, title: string, detail: string) {
+  const log = u.squad.history
+  log.unshift({ at: b.time, title, detail })
+  if (log.length > 16) log.pop()
+}
+
 function change(b: Battle, u: Unit, status: SquadState['status'], title: string, detail: string) {
   u.squad.status = status
   u.squad.lastChange = b.time
+  record(b, u, title, detail)
   note(b, u, 'Action', title, detail)
 }
 
@@ -71,7 +93,7 @@ export function succeed(b: Battle, fallen: Unit) {
   b.log(b.name(next) + ' takes command', 'neutral', next)
   if (coordinated(b, next)) {
     const s = next.squad
-    s.pending = s.order = undefined
+    s.repeat = s.pending = s.order = undefined
     s.commander = next.s.id
     const pause = clamp(4.6 - score(next) * 0.15, 1, 6)
     s.ready = s.nextCall = b.time + pause
@@ -112,6 +134,7 @@ export function callForAid(b: Battle, witness: Unit, patient: Unit) {
 function dispatch(b: Battle, leader: Unit) {
   const s = leader.squad
   s.nextCall = b.time + 3.2 - leader.s.stats.Leadership * 0.04
+  s.listeners = []
   const roster = b.units.filter(
     (v) => v.side === leader.side && !v.reserve && !knownDown(leader, v.s.id),
   )
@@ -132,7 +155,6 @@ function dispatch(b: Battle, leader: Unit) {
     b.mode(leader) === 'Hold' ? 'Hold' : narrow ? 'Column' : threat ? 'Line' : 'Wedge'
   const interval = formation === 'Column' ? 2 : formation === 'Hold' ? 0 : threat ? 4.6 : 3.4
   for (const [i, v] of roster.entries()) {
-    if (v.down) continue
     const d = distance(v, leader)
     if (
       v !== leader &&
@@ -146,6 +168,9 @@ function dispatch(b: Battle, leader: Unit) {
       x: x - sign * (depth + Math.floor(i / 6) * 3),
       y: y + (column ? Math.floor(i / 6) * 2 : lane * interval),
     }
+    const slot = formation === 'Hold' ? undefined : point
+    if (v !== leader && !local) s.listeners.push({ id: v.s.id, point: slot })
+    if (v.down) continue
     const wait = v === leader ? 0 : 0.25 + d * 0.018 + leader.stress * 0.008 + reaction(v)
     // Independent seed: inspecting a call never advances the combat RNG.
     const roll = random(
@@ -166,19 +191,72 @@ function dispatch(b: Battle, leader: Unit) {
       due: b.time + wait,
       formation,
       interval,
-      point: formation === 'Hold' ? undefined : point,
+      point: slot,
       misheard: v !== leader && formation !== 'Hold' && roll < risk,
     }
   }
 }
 
+// A reply belongs to one broadcast. Neither the request nor the leader's
+// clarification changes the other soldier's knowledge until delivery.
+function answer(b: Battle, u: Unit, order: Direction) {
+  if (order.from === u.s.id || (b.plan.radio?.[u.side] ?? 'Full') !== 'Full' || u.panickedUntil > b.time)
+    return false
+  const leader = b.units.find((v) => v.side === u.side && v.s.id === order.from)
+  if (!leader || distance(u, leader) > 14 + leader.s.stats.Leadership * 1.8) return false
+  // A sender cannot tell whether an unwitnessed casualty heard the reply.
+  if (leader.down) return true
+  leader.squad.replies.push({
+    from: u.s.id,
+    sent: order.sent,
+    repeat: order.misheard,
+    due: b.time + 0.2 + distance(u, leader) * 0.018 + u.stress * 0.005,
+  })
+  return true
+}
+
+function handleReplies(b: Battle, leader: Unit) {
+  const s = leader.squad
+  const order = s.order
+  for (const r of s.replies) {
+    if (r.due > b.time || !order || order.sent !== r.sent || knownDown(leader, r.from)) continue
+    const listener = s.listeners.find((v) => v.id === r.from)
+    if (!listener) continue
+    const v = b.units.find((v) => v.side === leader.side && v.s.id === r.from)!
+    const d = distance(v, leader)
+    if (!r.repeat) {
+      listener.reply = 'Confirmed'
+      listener.at = b.time
+      continue
+    }
+    if (d > 14 + leader.s.stats.Leadership * 1.8 || listener.reply || b.time >= s.nextCall) continue
+    listener.reply = 'Repeated'
+    listener.at = s.lastRepeat = b.time
+    record(b, leader, 'Repeated to ' + last(v.s), order.formation + ' · Requested clarification')
+    // Repeat only the original assignment. A subsequent broadcast supersedes it.
+    if (v.down) continue
+    v.squad.repeat = {
+      from: leader.s.id,
+      sent: r.sent,
+      formation: order.formation,
+      interval: order.interval,
+      point: listener.point,
+      repeated: true,
+      misheard: false,
+      due: b.time + 0.25 + d * 0.018 + leader.stress * 0.008 + reaction(v) * 0.5,
+    }
+  }
+  s.replies = s.replies.filter((r) => r.due > b.time)
+}
+
 function receive(b: Battle, u: Unit, order: Direction) {
   const s = u.squad
-  s.pending = undefined
   if (knownDown(u, order.from) || b.time - order.sent > 4) return
   s.lastHeard = b.time
   s.commander = order.from
+  const replied = answer(b, u, order)
   if (order.misheard) {
+    if (replied) s.lastRepeat = b.time
     s.errors++
     s.order = undefined
     change(
@@ -188,24 +266,26 @@ function receive(b: Battle, u: Unit, order: Direction) {
       'Misheard direction',
       'Heard a call to slow down instead of ' +
         order.formation.toLowerCase() +
-        '. Waiting for a repeat.',
+        (replied ? '. Asked for a repeat.' : '. Waiting for a new direction.'),
     )
     return
   }
   const changed =
     s.status !== 'Linked' || s.order?.formation !== order.formation || s.order?.from !== order.from
+  if (order.point) order.adjusted = adjustSlot(b, u, order.point)
   s.order = order
-  if (changed)
-    change(
-      b,
-      u,
-      'Linked',
-      order.formation + ' formation',
-      (order.from === u.s.id
-        ? 'Issued direction. '
-        : 'Direction received after ' + (b.time - order.sent).toFixed(2) + 's. ') +
-        (order.interval ? order.interval + ' m spacing.' : 'Stay in position.'),
-    )
+  if (order.repeated) s.lastRepeat = b.time
+  const detail =
+    (order.from === u.s.id
+      ? 'Issued'
+      : (order.repeated ? 'Repeat understood' : 'Received') +
+        ' after ' +
+        (b.time - order.sent).toFixed(2) +
+        's') +
+    (order.interval ? ' · ' + order.interval + ' m spacing' : ' · Stay in position') +
+    (order.adjusted ? ' · Adjusted ' + distance(order.point!, order.adjusted).toFixed(1) + ' m' : '')
+  if (changed) change(b, u, 'Linked', order.formation + ' formation', detail)
+  else record(b, u, order.formation + ' update', detail)
 }
 
 export function updateSquad(b: Battle, u: Unit) {
@@ -215,11 +295,23 @@ export function updateSquad(b: Battle, u: Unit) {
     if (r.due > b.time || knownDown(u, r.patient)) continue
     s.casualties.set(r.patient, r.sent)
     const mate = b.units.find((v) => v.side === u.side && v.s.id === r.patient)!
+    record(b, u, last(mate.s) + ' reported down', r.from + ' called for assistance.')
     note(b, u, 'Radio', last(mate.s) + ' reported down', r.from + ' called for assistance.')
   }
   if (s.reports.length) s.reports = s.reports.filter((r) => r.due > b.time)
-  if (b.commander(u.side) === u && inCommand(b, u) && b.time >= s.nextCall) dispatch(b, u)
-  if (s.pending && s.pending.due <= b.time) receive(b, u, s.pending)
+  if (b.commander(u.side) === u && inCommand(b, u)) {
+    if (s.replies.length) handleReplies(b, u)
+    if (b.time >= s.nextCall) dispatch(b, u)
+  }
+  // Keep a repeat in flight until a newer direction actually arrives.
+  if (s.pending && s.pending.due <= b.time) {
+    receive(b, u, s.pending)
+    s.pending = undefined
+    s.repeat = undefined
+  } else if (s.repeat && s.repeat.due <= b.time) {
+    if (s.status === 'Unclear' && s.commander === s.repeat.from) receive(b, u, s.repeat)
+    s.repeat = undefined
+  }
   const lost = knownDown(u, s.commander) || b.time - s.lastHeard > 4.5
   const initiative = experience(u) >= 0.6 && u.stress < 55 && !u.pinned
   if (lost && s.status !== 'Taking command' && s.status !== (initiative ? 'Initiative' : 'Scattered')) {
@@ -255,26 +347,4 @@ export function updateSquad(b: Battle, u: Unit) {
       u.stress * 0.45,
   )
   s.cohesion += clamp(target - s.cohesion, -6, 3)
-}
-
-// Short, disposable waypoints never replace mission goals or supported moves.
-export function formationPoint(b: Battle, u: Unit) {
-  const p = u.squad.order?.point
-  if (
-    !p ||
-    u.target ||
-    u.pinned ||
-    b.mode(u) === 'Hold' ||
-    b.time - u.lastThreat < 2 ||
-    distance(u, u.goal) < 10 ||
-    distance(u, p) < 0.8 ||
-    distance(p, u.goal) >= distance(u, u.goal) - 0.6 ||
-    p.x < 1 ||
-    p.x > 99 ||
-    p.y < 1 ||
-    p.y > 69 ||
-    !clear(b.boxes, u, p, 0, 0.42)
-  )
-    return
-  return p
 }

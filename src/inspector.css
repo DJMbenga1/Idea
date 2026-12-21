@@ -1525,3 +1525,38 @@
   height: 4px;
   background: var(--aqua);
 }
+.formationReplies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.formationLog .formationReplies button {
+  width: auto;
+  border: 0;
+  font-weight: 500;
+  padding: 6px;
+
+  font-size: 11px;
+  background: #ffffff0b;
+  color: #bdcccf;
+  border-radius: 3px;
+}
+.formationLog .formationReplies button:enabled:hover {
+  background: #ffffff18;
+}
+.formationLog .formationReplies [data-reply='Confirmed'] {
+  color: var(--aqua);
+}
+.formationLog .formationReplies [data-reply='Repeated'],
+.formationLog [aria-current] time {
+  color: var(--gold);
+}
+.formationLog time {
+  font-weight: 400;
+  font-size: 11px;
+  color: #c5ced2;
+  font-variant-numeric: tabular-nums;
+}
+.formationLog [aria-current] {
+  background: #ffffff08;
+}

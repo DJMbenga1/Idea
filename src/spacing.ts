@@ -22,7 +22,10 @@ export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number
   const heading = Math.atan2(p.y - u.y, p.x - u.x)
   const side = (mate.x - u.x) * Math.sin(heading) - (mate.y - u.y) * Math.cos(heading) > 0 ? 1 : -1
   const wait = u.mind.yieldSince < 0 ? 0 : b.time - u.mind.yieldSince
-  const spacing = wait > 0.28 ? 0.86 : 1.43
+  // Leave more room on formation approaches, relaxing at stalled doorways.
+  const order = u.squad.order
+  const following = order?.point && u.advancing && !u.aid && !u.cover && !u.mind.team.leg
+  const spacing = wait > 0.28 ? 0.86 : following ? Math.min(2.1, order.interval * 0.86) : 1.43
   const free = (q: Point) => nearby.every((v) => distance(v, q) >= Math.min(spacing, distance(u, v)))
   function detour(angle: number) {
     const q = {

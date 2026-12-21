@@ -491,7 +491,7 @@ export function Inspector({
             }
           />
         ) : tab === 'Team' ? (
-          <TeamRadio u={u} b={b} choose={choose} signal={signal} trace={trace} />
+          <TeamRadio seek={seek} u={u} b={b} choose={choose} signal={signal} trace={trace} />
         ) : tab === 'Analysis' ? (
           <Analysis u={u} seek={seek} showRoute={showRoute} marked={marked} />
         ) : tab === 'History' ? (

@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.5.0</small>
+            Blackridge<small>PMC Manager · v0.5.1</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -400,7 +400,8 @@ function App() {
               Open Team and choose Next formation to follow a soldier’s instructions. Leaders call for a
               wedge in open ground, a column around obstacles and a line under threat. Missed orders slow
               movement. After a loss, veterans can steady nearby teammates while a successor takes
-              charge. Choose Pairs only in the playground to compare the same setup without squad
+              charge. Use Next repeat to follow a clarification. Open Formation log for replies and
+              replay times. Choose Pairs only in the playground to compare the same setup without squad
               coordination.
             </p>
             <h3>Team radio</h3>

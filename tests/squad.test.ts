@@ -166,3 +166,120 @@ test('the adaptive playground reproduces errors, recovery, succession and moveme
   )
   assert.deepEqual(copy.signals, b.signals)
 })
+
+test('a clarification and its acknowledgment travel separately and preserve the original slot', () => {
+  const b = openField()
+  const [leader, u] = b.units
+  updateSquad(b, leader)
+  const first = u.squad.pending!
+  first.misheard = true
+  const slot = structuredClone(first.point)
+  const listener = leader.squad.listeners.find((v) => v.id === u.s.id)!
+  b.tick = Math.ceil(first.due * hz)
+  updateSquad(b, u)
+  assert.ok(occurred(b, u, 'repeat'))
+  assert.equal(u.squad.status, 'Unclear')
+  assert.equal(listener.reply, undefined)
+  leader.x += 2
+  b.tick = Math.ceil(leader.squad.replies[0].due * hz)
+  updateSquad(b, leader)
+  assert.ok(occurred(b, leader, 'repeat'))
+  assert.equal(listener.reply, 'Repeated')
+  assert.equal(formationPoint(b, u), undefined)
+  b.tick = Math.ceil(u.squad.repeat!.due * hz)
+  updateSquad(b, u)
+  assert.deepEqual(u.squad.order?.point, slot)
+  assert.ok(u.squad.order?.repeated)
+  assert.equal(listener.reply, 'Repeated')
+  b.tick = Math.ceil(leader.squad.replies[0].due * hz)
+  updateSquad(b, leader)
+  assert.equal(listener.reply, 'Confirmed')
+  assert.equal(listener.at, b.time)
+})
+
+test('a new order supersedes an in-flight repeat and invalidates stale replies', () => {
+  const b = openField()
+  const [l, u] = b.units
+  updateSquad(b, l)
+  u.squad.pending!.misheard = true
+  b.tick = hz
+  updateSquad(b, u)
+  b.tick += hz / 2
+  updateSquad(b, l)
+  const repeat = u.squad.repeat!
+  assert.ok(repeat)
+  repeat.due = 3.9
+  b.tick = 3 * hz
+  b.order = 'Hold'
+  updateSquad(b, l)
+  b.tick = 4 * hz
+  updateSquad(b, u)
+  assert.equal(u.squad.order?.formation, 'Hold')
+  assert.equal(u.squad.repeat, undefined)
+  l.squad.replies.push({ from: u.s.id, sent: repeat.sent, due: b.time, repeat: true })
+  updateSquad(b, l)
+  assert.equal(l.squad.listeners[0].reply, undefined)
+  assert.equal(u.squad.repeat, undefined)
+})
+
+test('visual signals have no radio acknowledgment or clarification', () => {
+  for (const mode of ['Reports', 'Silent'] as const) {
+    const b = openField()
+    b.plan.radio = [mode, 'Full']
+    const [l, u] = b.units
+    updateSquad(b, l)
+    u.squad.pending!.misheard = true
+    b.tick = hz
+    updateSquad(b, u)
+    assert.equal(u.squad.status, 'Unclear')
+    assert.equal(l.squad.listeners.length, 0)
+    assert.equal(l.squad.replies.length, 0)
+    assert.ok(!occurred(b, u, 'repeat'))
+  }
+})
+
+test('a blocked assignment can be offset without rewriting the issued point or objective', () => {
+  const b = openField()
+  const [l, u] = b.units
+  updateSquad(b, l)
+  const goal = structuredClone(u.goal)
+  const slot = structuredClone(u.squad.pending!.point!)
+  b.boxes = [{ kind: 'wood', x: slot.x - 0.5, y: slot.y - 0.5, w: 1, d: 1, h: 1 }]
+  b.tick = hz
+  updateSquad(b, u)
+  const adjusted = formationPoint(b, u)!
+  assert.ok(adjusted && distance(adjusted, slot) > 0 && distance(adjusted, slot) <= 4.81)
+  assert.ok(clear(b.boxes, u, adjusted, 0, 0.42))
+  assert.ok(distance(adjusted, goal) < distance(u, goal))
+  assert.deepEqual(u.squad.order?.point, slot)
+  assert.deepEqual(l.squad.listeners[0].point, slot)
+  assert.deepEqual(u.goal, goal)
+  u.pinned = true
+  assert.equal(formationPoint(b, u), undefined)
+})
+
+test('rewinding a pending repeat exposes only local events and replays the correction', () => {
+  const plan = toPlan(defaults())
+  const b = new Battle(plan)
+  const [leader, u] = b.units
+  while (!b.outcome && !occurred(b, u, 'repeat')) b.step()
+  assert.equal(u.squad.status, 'Unclear')
+  const tick = b.tick
+  while (!b.outcome && !occurred(b, leader, 'repeat')) b.step()
+  assert.equal(leader.squad.listeners[0].reply, 'Repeated')
+  while (!b.outcome && !u.squad.order?.repeated) b.step()
+  assert.ok(u.squad.order?.repeated)
+  const copy = resume({ plan, tick, commands: [] }, false)
+  assert.equal(copy.units[1].squad.order, undefined)
+  assert.equal(copy.units[0].squad.listeners[0].reply, undefined)
+  while (copy.tick < b.tick && !copy.outcome) copy.step()
+  assert.deepEqual(
+    copy.units.map((v) => v.squad),
+    b.units.map((v) => v.squad),
+  )
+  assert.ok(
+    copy.units.every(
+      (v) => v.squad.history.length <= 16 && v.squad.history.every((e) => e.at <= copy.time),
+    ),
+  )
+})
