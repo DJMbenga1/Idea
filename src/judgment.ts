@@ -1,5 +1,6 @@
-import { considerSupport, commitSupport } from './team'
-import { reconsider, hesitating } from './psychology'
+import { caution, familiarity } from './cooperation'
+import { considerSupport, commitSupport, requestCover } from './team'
+import { reconsider, hesitating, reaction } from './psychology'
 import { shelter, type Shelter } from './cover'
 import { searchPoint } from './memory'
 import { clear, distance, radius, sight } from './arena'
@@ -60,6 +61,10 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const support = considerSupport(b, u, contact)
   const covering = m.team.covering != null && !injured && !u.reload && !u.jam && !u.pinned
   const partner = support ? b.units.find((v) => v.side === u.side && v.s.id === support.from) : undefined
+  const t = m.team
+  const duty = t.duty != null
+  const committed = !!support && support.recipients[0].result === 'Moving'
+  const coveringCall = t.covering == null ? undefined : b.signals[t.covering]
   const gun = weapons[u.s.gun]
   m.confidence = Math.round(
     clamp(
@@ -79,6 +84,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   )
   if (
     !u.target &&
+    !covering &&
     u.mag > 0 &&
     u.ammo >= gun.mag &&
     !u.reload &&
@@ -132,6 +138,12 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const hint = contact ? tag(contact) + ' to the ' + bearing(u, contact) : ''
   const fresh =
     contact && !contact.visible && now - contact.at < (watch ? 2.85 : bold ? 0.8 : cautious ? 2.2 : 1.65)
+  if (!u.target && t.requests.length && !danger && !covering) {
+    add('Check request', 'Look for a threat in the requested sector before agreeing to cover.', {
+      'Request for support': 76,
+      [u.trait]: watch || protective ? 8 : 0,
+    })
+  }
   if (mode !== 'Hold' && !arrived && !lowAmmo) {
     const go = advance ? 83 : 61
     const advanceReason = b.plan.elimination
@@ -161,7 +173,18 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
                 ? -6
                 : 0,
         'Supporting fire': support ? (cautious ? 14 : bold ? 18 : 16) + veteran * 4 : 0,
-        'Covering teammate': covering ? -12 : 0,
+        'Asked for cover': support?.request != null ? 8 : 0,
+        'Partner experience': support ? familiarity(u, support.from) : 0,
+        'Finish short move': committed ? 15 : 0,
+        'Reachable stop': support && t.leg && t.leg.risk < 4 ? 6 : 0,
+        'Preferred role': support ? (u.s.role === 'Mover' ? 8 : u.s.role === 'Guard' ? -8 : 0) : 0,
+        'Exposed path': support && t.leg ? -t.leg.risk : 0,
+        'No clear bound': support && !t.leg ? -48 : 0,
+        'Earlier incoming fire': -caution(u, now, t.leg?.point ?? u.goal) * (support ? 0.5 : 1),
+        'Covered reload': duty ? -32 : 0,
+        'Awaiting support': t.requesting != null && !support && !danger ? -12 : 0,
+        'Settle and observe': t.settleUntil > now ? -36 : 0,
+        'Covering teammate': covering ? -30 : 0,
         'Outside objective': far ? 3 : 0,
         'Incoming fire': incoming ? -13 : 0,
         Wounded: injured ? -25 : 0,
@@ -188,7 +211,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : 'Stop moving to steady the weapon.'
     add(
       'Engage ' + tag(contact),
-      (covering ? 'Cover a teammate while they move.' : reason) +
+      (covering
+        ? coveringCall?.task === 'Aid'
+          ? 'Watch the approach during treatment.'
+          : coveringCall?.task === 'Reload'
+            ? 'Cover a teammate during a reload.'
+            : 'Cover a teammate while they move.'
+        : reason) +
         ' ' +
         Math.round(distance(u, contact)) +
         ' m ' +
@@ -196,7 +225,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         '.',
       {
         'Visible target': 70,
-        'Covering teammate': covering ? 15 : 0,
+        'Covering teammate': covering ? 21 : 0,
         'Close range': distance(u, contact) < 12 ? 17 : 0,
         'Firing this way': contact.cue === 'Firing this way' ? 11 : 0,
         'Brace weapon': u.s.gun === 3 ? 8 : 0,
@@ -219,6 +248,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         [fresh ? 'Recent evidence' : 'Old evidence']: fresh ? 65 : 27,
         [u.trait]: watch ? 10 : bold ? -7 : cautious ? 6 : 0,
         'Incoming fire': incoming ? 7 : 0,
+        'Hold assigned sector': covering ? 25 : 0,
       },
     )
   }
@@ -295,7 +325,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : ' for protection from ' + tag(contact) + '.'),
         {
           Shelter: 69,
-          'Covered route': support && !settled ? 7 : 0,
+          'Covered route': support && !settled ? 8 : 0,
+          'Finish short move': committed && !settled && u.cover ? 10 : 0,
+          'Earlier incoming fire': settled ? 0 : -caution(u, now, point) * 0.45,
           [u.trait]: watch ? 9 : bold ? -4 : cautious ? 13 : 0,
           'Incoming fire': incoming ? 15 : 0,
           [injured ? 'Wounded' : 'Out of ammunition']: injured || lowAmmo ? 22 : 0,
@@ -325,7 +357,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       (!!u.target && distance(u, u.target) < 10),
   )
   const choice = weights[0].title
-  commitSupport(b, u, choice)
+  commitSupport(b, u, choice, point)
   if (previous !== choice) {
     m.chosenAt = now
     m.previousPlan = previous ?? ''
@@ -350,6 +382,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     u.nextCover = now + 1.3
   }
   u.advancing = choice === 'Advance'
+  requestCover(b, u, contact)
   if (now >= m.nextSweep) {
     m.nextSweep = now + 0.8 + b.rng() * 0.65
     m.sweep = (m.sweep <= 0 ? 1 : -1) * (0.32 + b.rng() * 0.36) * (watch ? 1.4 : bold ? 0.67 : 1)
@@ -358,6 +391,12 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
 
 export function lookAt(b: Battle, u: Unit) {
   if (u.target) return u.target
+  const t = u.mind.team
+  if (t.covering != null) return b.signals[t.covering].point
+  if (t.requests.length && u.mind.options[0]?.title === 'Check request') {
+    const q = b.signals[t.requests[0]]
+    if (b.time >= q.recipients[0].arrived! + reaction(u) * 0.5) return q.point
+  }
   const c = currentContact(u)
   if (c && c.source !== 'Sight' && b.time < u.mind.orientAt) return
   const ahead = u.moving ? u.heading : u.side ? Math.PI : 0
@@ -436,6 +475,24 @@ export function intention(b: Battle, u: Unit) {
     return u.mind.primary
       ? { title: 'Check contact', reason: 'Line of sight broken. Reassess the last known position.' }
       : { title: 'Scan', reason: 'No remaining contact. Check the surroundings.' }
+  if (u.mind.team.support != null && u.moving) {
+    const c = b.signals[u.mind.team.support]
+    const name = last(b.units.find((v) => v.s.id === c.from)!.s)
+    return {
+      title: 'Covered move',
+      reason: name + ' is watching the approach. ' + (u.mind.team.leg?.reason ?? 'Move forward') + '.',
+    }
+  }
+  if (u.mind.team.covering != null && !u.target)
+    return {
+      title: 'Keep watch',
+      reason: 'Lost sight briefly. Hold the sector and wait for visual confirmation.',
+    }
+  if (u.mind.yieldSince >= 0 && b.time - u.mind.yieldSince > 0.16)
+    return {
+      title: 'Give way',
+      reason: 'A teammate is using the same approach. Check for a way around.',
+    }
   const bias = u.mind.bias
   if (bias && u.mind.options[0]?.title === bias.title)
     return {

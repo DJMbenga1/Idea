@@ -1,8 +1,22 @@
-import { clear, distance, type Point } from './arena'
+import {
+  recall,
+  participant,
+  learn,
+  xy,
+  matching,
+  planLeg,
+  rememberRisk,
+  taskName,
+  type Task,
+  type Leg,
+  type Partner,
+  type Candidate,
+} from './cooperation'
+import { distance, type Point } from './arena'
 import { last } from './model'
 import { experience, note, reaction } from './psychology'
 import type { Contact, Message } from './perception'
-import type { Battle, Unit } from './sim'
+import { hz, type Battle, type Unit } from './sim'
 
 export type ReportResult =
   | 'New estimate'
@@ -17,7 +31,7 @@ export type Receipt = {
   expected: number
   arrived?: number
   position?: Point
-  result?: ReportResult | 'Moving' | 'Staying' | 'Interrupted'
+  result?: ReportResult | 'Moving' | 'Staying' | 'Interrupted' | 'Agreed' | 'Declined' | 'Assisted'
   reason?: string
   track?: number
   replyAt?: number
@@ -26,10 +40,25 @@ export type Receipt = {
   trail?: Point[]
   progress?: number
   startTravel?: number
+  destination?: Leg
+  completedAt?: number
+  closeHeard?: number
+  activeDistance?: number
+  supportedTime?: number
+  checking?: number
+  decided?: number
+  timedOut?: number
 }
 export type TeamCall = {
   id: number
-  kind: 'Contact' | 'Cover'
+  kind: 'Contact' | 'Cover' | 'Request'
+  task?: Task
+  request?: number
+  response?: number
+  candidates?: Candidate[]
+  returnedFor?: number
+  tracking?: { lost: number; regained?: number }[]
+  reason?: string
   from: number
   sent: number
   origin: Point
@@ -43,6 +72,21 @@ export type TeamCall = {
 }
 export function station() {
   return {
+    requesting: undefined as number | undefined,
+    requests: [] as number[],
+    nextRequest: 0,
+    nextService: 0,
+    lastRequest: -1,
+    lastGuard: -1,
+    lastSet: -1,
+    lastReturn: -1,
+    duty: undefined as number | undefined,
+    mates: new Map<number, Partner>(),
+    leg: undefined as Leg | undefined,
+    returnTo: undefined as { mate: number; call: number; until: number } | undefined,
+    danger: undefined as
+      (Point & { dx: number; dy: number; until: number; duration: number }) | undefined,
+    settleUntil: 0,
     covering: undefined as number | undefined,
     support: undefined as number | undefined,
     pending: [] as number[],
@@ -55,19 +99,27 @@ export function station() {
     log: [] as number[],
   }
 }
-const xy = (p: Point) => ({ x: p.x, y: p.y })
 function record(b: Battle, u: Unit, call: TeamCall) {
   const t = u.mind.team
   t.lastRadio = b.time
+  if (call.kind === 'Request') t.lastRequest = b.time
   if (call.kind === 'Cover') t.lastOffer = b.time
   t.log.unshift(call.id)
   if (t.log.length > 80) t.log.pop()
 }
-export function transmit(b: Battle, u: Unit, c: Contact, kind: TeamCall['kind'], listeners: Unit[]) {
+export function transmit(
+  b: Battle,
+  u: Unit,
+  c: Contact,
+  kind: TeamCall['kind'],
+  listeners: Unit[],
+  task?: Task,
+) {
   if (!listeners.length) return
   const call: TeamCall = {
     id: b.signals.length,
     kind,
+    task,
     from: u.s.id,
     sent: b.time,
     origin: xy(u),
@@ -76,7 +128,13 @@ export function transmit(b: Battle, u: Unit, c: Contact, kind: TeamCall['kind'],
     recipients: [],
     until:
       b.time +
-      (kind === 'Cover' ? 2.9 + experience(u) * 0.65 + (u.trait === 'Protective' ? 0.4 : 0) : 0),
+      (kind === 'Request'
+        ? 2.65
+        : kind === 'Cover'
+          ? (task === 'Aid' ? 5.8 : task === 'Reload' ? 3.5 : 3.6) +
+            experience(u) * 0.65 +
+            (u.trait === 'Protective' ? 0.4 : 0)
+          : 0),
   }
   b.signals.push(call)
   record(b, u, call)
@@ -139,7 +197,9 @@ export function offerCover(b: Battle, u: Unit) {
     u.stress > 43 ||
     u.reload ||
     u.jam ||
-    now < t.nextOffer ||
+    (now < t.nextOffer && !t.returnTo) ||
+    t.requesting != null ||
+    t.duty != null ||
     t.covering != null ||
     t.support != null ||
     !u.target ||
@@ -148,24 +208,31 @@ export function offerCover(b: Battle, u: Unit) {
     return
   const c = u.mind.contacts.find((c) => c.visible && c.id === u.target!.s.id)
   if (!c || distance(u, c) < 11) return
-  let mate: Unit | undefined,
-    best = -Infinity
-  for (const v of b.units) {
-    if (v === u || v.side !== u.side || v.reserve || v.down || v.aid?.started || v.reload || v.pinned)
-      continue
-    const d = distance(u, v)
-    if (d > 12 + u.s.stats.Leadership * 0.48 || !clear(b.boxes, u, v, 1.55)) continue
-    const score =
-      (v.moving ? 5 : 0) + (v.s.gun === 3 ? -3 : 0) - d * 0.32 - (now - v.lastShot < 1 ? 3 : 0)
-    if (score > best) {
-      best = score
-      mate = v
-    }
-  }
+  const relief = t.returnTo
+  const recipient =
+    relief && relief.until > now
+      ? b.units.find(
+          (v) =>
+            v.side === u.side &&
+            v.s.id === relief.mate &&
+            !u.mind.witnessed.has(v.s.id) &&
+            !v.reserve &&
+            distance(u, v) < 17,
+        )
+      : undefined
+  const pick = recipient ? undefined : participant(b, u, c, false)
+  const mate = recipient ?? pick?.mate
   if (!mate) return
-  const call = transmit(b, u, c, 'Cover', [mate])!
+  const call = transmit(b, u, c, 'Cover', [mate], 'Move')!
+  call.candidates = pick?.ranking
+  if (recipient && relief) {
+    call.returnedFor = relief.call
+    t.lastReturn = now
+  }
+  call.reason = recipient ? 'Returning cover after a move' : 'Steady firing position'
+  t.returnTo = undefined
   t.covering = call.id
-  t.nextOffer = now + 6.8 - experience(u)
+  t.nextOffer = now + (u.s.role === 'Guard' ? 4.7 : u.s.role === 'Mover' ? 8.4 : 6.8) - experience(u)
   note(
     b,
     u,
@@ -189,25 +256,52 @@ export function receive(
   const t = u.mind.team
   if (msg.notice) {
     t.lastRadio = b.time
+    if (msg.notice === 'Done') {
+      const r = call.recipients[0]
+      r.closeHeard = b.time
+      const good = r.completedAt != null
+      learn(u, r.to, b.time, good)
+      note(b, u, 'Radio', msg.sender + (good ? ' ready' : ' stopped'), r.stopReason ?? 'Task ended.')
+      if (t.covering === call.id) release(b, u, good ? 'Teammate ready' : 'Move stopped', false)
+      return
+    }
+    if (msg.notice === 'Decline') {
+      const r = call.recipients[0]
+      r.replyAt = b.time
+      if (t.requesting === call.id) {
+        t.requesting = undefined
+        learn(u, r.to, b.time, false)
+      }
+      note(
+        b,
+        u,
+        'Radio',
+        msg.sender + ' unavailable',
+        (r.reason ?? 'Cover declined') + '. Reassess independently.',
+      )
+      return
+    }
     if (msg.notice === 'Recall') {
       call.recalled = b.time
+      if (t.duty === call.id) endDuty(b, u, 'Support withdrawn')
       if (t.support === call.id) stopMoving(b, u, 'Support withdrawn')
       if (t.pending.includes(call.id)) {
         t.pending = t.pending.filter((id) => id !== call.id)
         call.recipients[0].result = 'Interrupted'
         call.recipients[0].reason = 'Withdrawn before response'
       }
-      note(b, u, 'Radio', 'Cover withdrawn', msg.sender + ' can no longer cover this move.')
+      note(b, u, 'Radio', 'Cover withdrawn', msg.sender + ' can no longer cover this sector.')
     } else {
       const r = call.recipients[0]
       r.replyAt = b.time
-      const moving = r.result === 'Moving'
+      const moving = r.result === 'Moving' || r.result === 'Assisted'
+      if (!moving) learn(u, r.to, b.time, false)
       note(
         b,
         u,
         'Radio',
-        msg.sender + (moving ? ' moving' : ' staying'),
-        moving ? 'Movement acknowledged.' : 'The offer was declined.',
+        msg.sender + (r.result === 'Assisted' ? ' confirmed support' : moving ? ' moving' : ' staying'),
+        moving ? taskName(call.task) + ' acknowledged.' : 'The offer was declined.',
       )
       if (!moving && t.covering === call.id) release(b, u, 'Offer declined', false)
     }
@@ -217,8 +311,19 @@ export function receive(
   r.arrived = b.time
   r.position = xy(u)
   record(b, u, call)
+  if (call.kind === 'Request') {
+    t.requests.push(call.id)
+    return
+  }
+  if (call.request != null) {
+    const q = b.signals[call.request]
+    q.recipients[0].replyAt = b.time
+    if (t.requesting === q.id) t.requesting = undefined
+  }
   if (call.kind === 'Contact') {
     Object.assign(r, read())
+    if (r.result === 'Already visible' || r.result === 'Updated estimate' || r.result === 'New estimate')
+      recall(u, call.from).last = { ...xy(msg.point), time: msg.seen }
     if (
       (r.result === 'New estimate' ||
         r.result === 'Updated estimate' ||
@@ -233,8 +338,13 @@ export function receive(
   } else t.pending.push(call.id)
 }
 
-function sendNotice(b: Battle, u: Unit, call: TeamCall, notice: 'Reply' | 'Recall') {
-  const id = notice === 'Reply' ? call.from : call.recipients[0].to
+function sendNotice(
+  b: Battle,
+  u: Unit,
+  call: TeamCall,
+  notice: 'Reply' | 'Recall' | 'Done' | 'Decline',
+) {
+  const id = notice === 'Recall' ? call.recipients[0].to : call.from
   const v = b.units.find((v) => v.s.id === id && v.side === u.side)
   if (!v || v.down || v.reserve) return
   const due = Math.max(u.stunnedUntil, b.time) + delay(u, v)
@@ -245,6 +355,7 @@ function reasonToStay(b: Battle, u: Unit, call: TeamCall, contact?: Contact) {
   const now = b.time
   if (now >= call.until) return 'Time elapsed'
   if (now >= call.until - 0.25 && u.mind.team.support == null) return 'Offer expired'
+  if (u.mind.team.duty != null) return 'Already being covered'
   if (u.mind.team.covering != null) return 'Already covering someone'
   if (b.mode(u) === 'Hold') return 'Hold orders'
   if (u.mind.witnessed.has(call.from)) return 'Covering teammate down'
@@ -253,7 +364,11 @@ function reasonToStay(b: Battle, u: Unit, call: TeamCall, contact?: Contact) {
   if (u.reload || u.jam || !u.mag) return 'Weapon unavailable'
   if (now - u.woundTime < 4.8 || u.bleeding > 0.28) return 'Wounded'
   if (now - u.lastThreat < 0.85) return 'Incoming fire'
-  if (!contact || now - contact.at > 2.6 || distance(call.point, contact) > 6.5)
+  if (
+    !contact ||
+    !matching(u, call.point, now) ||
+    (distance(call.point, contact) > 6.5 && (call.request == null || contact.cue === 'Firing this way'))
+  )
     return 'No matching threat'
   if (distance(u, contact) < 11) return 'Threat too close'
   if (u.fatigue > 70) return 'Exhausted'
@@ -264,6 +379,8 @@ function reply(b: Battle, u: Unit, call: TeamCall, reason: string, move = false)
   r.result = move ? 'Moving' : 'Staying'
   if (move) {
     r.trail = [xy(u)]
+    r.activeDistance = 0
+    r.supportedTime = 0
     r.startTravel = u.travel
     r.progress = 0
     u.mind.team.lastMove = b.time
@@ -276,13 +393,40 @@ function reply(b: Battle, u: Unit, call: TeamCall, reason: string, move = false)
 // evidence. A partner going down does not instantly update that knowledge.
 export function considerSupport(b: Battle, u: Unit, contact?: Contact) {
   const t = u.mind.team
-  for (const id of t.pending.splice(0)) {
-    const call = b.signals[id]
+  answerRequests(b, u, contact)
+  const offered = t.pending.splice(0).map((id) => b.signals[id])
+  // Use time left and relevant ground to break ties rather than arrival order.
+  offered.sort((a, d) => Number(d.request != null) - Number(a.request != null) || d.until - a.until)
+  for (const call of offered) {
+    if (call.task === 'Aid' || call.task === 'Reload') {
+      const needed = call.task === 'Aid' ? !!u.aid : !!u.reload
+      if (
+        !needed ||
+        t.covering != null ||
+        t.support != null ||
+        t.duty != null ||
+        b.time >= call.until ||
+        u.mind.witnessed.has(call.from)
+      ) {
+        reply(b, u, call, 'Task changed')
+      } else {
+        t.duty = call.id
+        t.lastGuard = b.time
+        const r = call.recipients[0]
+        r.result = 'Assisted'
+        r.reason = taskName(call.task) + ' covered'
+        r.supportedTime = 0
+        sendNotice(b, u, call, 'Reply')
+        note(b, u, 'Radio', r.reason, 'A teammate is watching the reported direction.')
+      }
+      continue
+    }
     const reason = t.support != null ? 'Another offer took priority' : reasonToStay(b, u, call, contact)
     if (reason) reply(b, u, call, reason)
     else {
-      t.support = id
-      call.recipients[0].track = contact!.number
+      t.support = call.id
+      call.recipients[0].track = matching(u, call.point, b.time)!.number
+      t.leg = planLeg(b, u, call)
     }
   }
   if (t.support == null) return
@@ -294,14 +438,28 @@ export function considerSupport(b: Battle, u: Unit, contact?: Contact) {
   }
   return call
 }
-export function commitSupport(b: Battle, u: Unit, choice: string) {
+export function commitSupport(b: Battle, u: Unit, choice: string, stop?: Point) {
   const t = u.mind.team
   if (t.support == null) return
   const call = b.signals[t.support]
+  if (choice === 'Advance' && !t.leg) return stopMoving(b, u, 'No short route')
   if (choice !== 'Advance' && choice !== 'Seek cover') {
     stopMoving(b, u, 'Chose ' + choice.toLowerCase())
-  } else if (!call.recipients[0].result)
+  } else if (!call.recipients[0].result) {
+    if (choice === 'Seek cover' && stop)
+      t.leg = {
+        point: xy(stop),
+        length: distance(u, stop),
+        risk: 0,
+        reason: 'Selected shelter',
+        exposure: 0,
+        crossing: false,
+      }
+    if (t.leg) call.recipients[0].destination = structuredClone(t.leg)
     reply(b, u, call, choice === 'Advance' ? 'Moving forward' : 'Moving to shelter', true)
+  } else if ((choice === 'Seek cover') !== (call.recipients[0].reason === 'Moving to shelter')) {
+    stopMoving(b, u, 'Changed destination')
+  }
 }
 function stopMoving(b: Battle, u: Unit, reason: string) {
   const t = u.mind.team
@@ -309,12 +467,27 @@ function stopMoving(b: Battle, u: Unit, reason: string) {
   const call = b.signals[t.support],
     r = call.recipients[0]
   t.support = undefined
+  if (r.result && (reason === 'Incoming fire' || reason === 'Hit' || reason === 'Pinned'))
+    rememberRisk(b, u, t.leg?.point ?? u.goal)
+  t.leg = undefined
   if (!r.result) reply(b, u, call, reason)
   else {
     if (r.trail) r.trail.push(xy(u))
     r.stopped = b.time
     r.stopReason = reason
-    if (!u.down) note(b, u, 'Action', 'End covered move', reason + '.')
+    if (!u.down) {
+      const success = reason === 'Arrived'
+      if (success) {
+        r.completedAt = b.time
+        t.lastSet = b.time
+        t.returnTo = { mate: call.from, call: call.id, until: b.time + 4.5 }
+        t.settleUntil = b.time + 0.9 + experience(u) * 0.3
+        u.advancing = false
+        learn(u, call.from, b.time, true)
+      } else if (reason === 'Support withdrawn') learn(u, call.from, b.time, false)
+      if (reason !== 'Support withdrawn') sendNotice(b, u, call, 'Done')
+      note(b, u, 'Action', 'End covered move', reason + '.')
+    }
     u.nextThink = Math.min(u.nextThink, b.time + 0.1)
   }
 }
@@ -347,17 +520,59 @@ export function updateTeam(b: Battle, u: Unit) {
             : u.reload || !u.mag
               ? 'Reloading'
               : undefined
+  if (t.returnTo && t.returnTo.until <= now) t.returnTo = undefined
+  if (t.requesting != null && now >= b.signals[t.requesting].until) {
+    const req = b.signals[t.requesting]
+    req.recipients[0].timedOut = now
+    if (!u.down) learn(u, req.recipients[0].to, now, false)
+    t.requesting = undefined
+    if (!u.down) note(b, u, 'Action', 'No reply', 'Support request timed out.')
+  }
+  if (t.duty != null) {
+    const call = b.signals[t.duty]
+    recordOverlap(b, call)
+    const reason = u.down
+      ? 'Down'
+      : u.mind.witnessed.has(call.from)
+        ? 'Covering teammate down'
+        : call.task === 'Aid' && !u.aid
+          ? !u.kit
+            ? 'Treatment finished'
+            : 'Treatment interrupted'
+          : call.task === 'Reload' && !u.reload
+            ? 'Reload finished'
+            : now >= call.until
+              ? 'Time elapsed'
+              : undefined
+    if (reason) endDuty(b, u, reason)
+  }
   if (t.covering != null) {
     const call = b.signals[t.covering]
+    const current = u.mind.contacts.find((c) => c.number === call.track)
+    const last = call.tracking?.at(-1)
+    if (
+      !u.target &&
+      current?.lastLost != null &&
+      current.lastLost >= call.sent &&
+      (!last || last.regained != null)
+    ) {
+      ;(call.tracking ??= []).push({ lost: now })
+    } else if (u.target && last && last.regained == null && u.mind.primary === call.track)
+      last.regained = now
+    const brief =
+      current?.lastLost != null &&
+      current.lastLost >= call.sent &&
+      now - current.lastLost < 0.65 + experience(u) * 0.4 + (u.trait === 'Watchful' ? 0.3 : 0)
+
     const why =
       unable ??
       (now >= call.until
         ? 'Time elapsed'
-        : !u.target
+        : !u.target && !brief
           ? 'Lost sight'
           : u.moving
             ? 'Changed position'
-            : u.mind.primary !== call.track
+            : u.target && u.mind.primary !== call.track
               ? 'Changed focus'
               : u.state === 'Checking fire'
                 ? 'Lane blocked'
@@ -370,16 +585,213 @@ export function updateTeam(b: Battle, u: Unit) {
     const call = b.signals[t.support],
       r = call.recipients[0]
     if (r.trail && distance(r.trail.at(-1)!, u) > 0.16) r.trail.push(xy(u))
-    r.progress = u.travel - (r.startTravel ?? u.travel)
+    const progress = u.travel - (r.startTravel ?? u.travel)
+    if (recordOverlap(b, call))
+      r.activeDistance = (r.activeDistance ?? 0) + Math.max(0, progress - (r.progress ?? 0))
+    r.progress = progress
     const why =
       unable ??
       (now >= call.until
         ? 'Time elapsed'
         : now - u.lastThreat < 0.4
           ? 'Incoming fire'
-          : distance(u, u.cover ?? u.goal) < 0.2
+          : distance(u, u.cover ?? t.leg?.point ?? u.goal) < 0.2
             ? 'Arrived'
             : undefined)
     if (why) stopMoving(b, u, why)
   }
+}
+
+// A request describes a task and an estimate. It contains no opponent ID.
+// The recipient can only agree after checking their own sector and readiness.
+export function requestCover(b: Battle, u: Unit, contact?: Contact) {
+  const t = u.mind.team,
+    now = b.time
+  if (
+    radioMode(b, u) !== 'Full' ||
+    !contact ||
+    u.down ||
+    u.reserve ||
+    u.stunnedUntil > now ||
+    u.pinned ||
+    u.jam ||
+    t.requesting != null ||
+    t.support != null ||
+    t.covering != null ||
+    t.duty != null ||
+    t.settleUntil > now
+  )
+    return
+  const task: Task = u.aid ? 'Aid' : u.reload > 1.25 ? 'Reload' : 'Move'
+  if (task === 'Move') {
+    if (
+      now < t.nextRequest ||
+      b.mode(u) === 'Hold' ||
+      u.reload ||
+      u.mag < 2 ||
+      u.stress > 35 ||
+      u.bleeding > 0.18 ||
+      distance(u, u.goal) < 3 ||
+      u.moving ||
+      now - contact.at > 1.5 ||
+      now - u.lastThreat < 1.2 ||
+      now - u.mind.chosenAt < (u.s.role === 'Mover' ? 0.4 : 0.75) ||
+      (u.s.gun === 3 && u.s.role !== 'Mover') ||
+      distance(u, contact) < 13
+    )
+      return
+    if (!u.mind.options[0]?.title.match(/^(Engage|Check contact|Use cover)/)) return
+  } else if (now < t.nextService || now - contact.at > 5) return
+  const pick = participant(b, u, contact, true)
+  if (!pick) return
+  const partner = pick.mate
+  const q = transmit(b, u, contact, 'Request', [partner], task)!
+  q.candidates = pick.ranking
+  t.requesting = q.id
+  t.nextRequest =
+    now +
+    (u.s.role === 'Guard' ? 10 : u.s.role === 'Mover' ? 4.8 : 6.2) +
+    (u.trait === 'Cautious' ? -0.7 : 0)
+  if (task !== 'Move') t.nextService = now + (task === 'Reload' ? 3.6 : 5)
+  q.reason =
+    task === 'Move'
+      ? 'Looking for a safer way forward'
+      : task === 'Aid'
+        ? 'Hands occupied by treatment'
+        : 'Changing magazine'
+  note(b, u, 'Radio', 'Asked ' + last(partner.s) + ' for cover', q.reason + '.')
+}
+// Two people can call each other before hearing either request. Resolve
+// crossed calls using shared roles, then the order of the two transmissions.
+// Neither soldier needs access to the other one's current intention.
+function waitingForSupport(b: Battle, u: Unit, mate: Unit, q: TeamCall) {
+  const pending = u.mind.team.requesting
+  if (pending == null || q.task !== 'Move') return false
+  const mine = b.signals[pending]
+  if (mine.task !== 'Move') return true
+  if (mine.recipients[0].to !== q.from) return u.s.role !== 'Guard'
+  const priority = (v: Unit) => (v.s.role === 'Mover' ? 2 : v.s.role === 'Guard' ? 0 : 1)
+  if (priority(u) !== priority(mate)) return priority(u) > priority(mate)
+  return mine.sent !== q.sent ? mine.sent < q.sent : u.slot < mate.slot
+}
+
+function refusal(b: Battle, u: Unit, mate: Unit, q: TeamCall, local?: Contact, focus?: Contact) {
+  const t = u.mind.team
+  if (b.time >= q.until - 0.4) return 'Too late'
+  if (u.mind.witnessed.has(q.from)) return 'Teammate down'
+  if (t.covering != null || t.support != null || t.duty != null || u.aid) return 'Already committed'
+  if (u.reload || u.jam || u.mag < 2) return 'Weapon unavailable'
+  const limit = u.trait === 'Protective' && q.task === 'Aid' ? 49 : 37
+  if (
+    u.stress > limit ||
+    u.pinned ||
+    u.panickedUntil > b.time ||
+    b.time - u.woundTime < 2 ||
+    u.bleeding > 0.25
+  )
+    return 'Under pressure'
+  if (t.requests.length) return 'Checking an earlier request'
+  if (!local?.visible) return 'No visual confirmation'
+  if (focus?.number !== local.number) return 'Watching another threat'
+  if (distance(u, local) < 10) return 'Threat too close'
+  if (u.state === 'Checking fire' || u.state === 'Raising weapon') return 'Firing lane obstructed'
+  if (u.cover && distance(u, u.cover) > 0.3) return 'Still moving to safety'
+  if (waitingForSupport(b, u, mate, q)) return 'Waiting for my own support'
+}
+
+function answerRequests(b: Battle, u: Unit, focus?: Contact) {
+  const t = u.mind.team,
+    now = b.time
+  const priority = { Aid: 3, Reload: 2, Move: 1 }
+  const queue = t.requests
+    .splice(0)
+    .map((id) => b.signals[id])
+    .sort((a, b) => priority[b.task!] - priority[a.task!])
+  for (const q of queue) {
+    const r = q.recipients[0]
+    const mate = b.units.find((v) => v.s.id === q.from && v.side === u.side)!
+    const local = focus?.visible && distance(focus, q.point) <= 6.5 ? focus : matching(u, q.point, now)
+    const why = refusal(b, u, mate, q, local, focus)
+    // With a free moment, turn and check the sector before answering. A
+    // single search at a time prevents bouncing between competing callers.
+    if (
+      why === 'No visual confirmation' &&
+      !u.target &&
+      now - u.lastThreat > 1 &&
+      !u.moving &&
+      t.requests.length === 0 &&
+      now - r.arrived! < 0.8 + reaction(u) * 0.45
+    ) {
+      if (r.checking == null) {
+        r.checking = now
+        note(
+          b,
+          u,
+          'Radio',
+          'Checking request',
+          last(mate.s) + ' needs cover. Look toward the reported position.',
+        )
+      }
+      t.requests.push(q.id)
+      continue
+    }
+    r.decided = now
+    if (why) {
+      r.result = 'Declined'
+      r.reason = why
+      sendNotice(b, u, q, 'Decline')
+      note(b, u, 'Radio', 'Cannot cover ' + last(mate.s), why + '.')
+      continue
+    }
+    r.result = 'Agreed'
+    r.reason = taskName(q.task) + ' support'
+    r.track = local!.number
+    const call = transmit(b, u, local!, 'Cover', [mate], q.task)!
+    q.response = call.id
+    call.request = q.id
+    call.reason = 'Requested by ' + last(mate.s)
+    t.covering = call.id
+    t.nextOffer = now + 5.4 - experience(u)
+    note(b, u, 'Radio', 'Covering ' + last(mate.s), taskName(q.task) + ' request. Hold this sector.')
+  }
+}
+function endDuty(b: Battle, u: Unit, reason: string) {
+  const t = u.mind.team,
+    call = b.signals[t.duty!],
+    r = call.recipients[0]
+  t.duty = undefined
+  r.stopped = b.time
+  r.stopReason = reason
+  if (!u.down) {
+    if (reason.endsWith('finished')) {
+      r.completedAt = b.time
+      learn(u, call.from, b.time, true)
+    }
+    if (reason === 'Support withdrawn') learn(u, call.from, b.time, false)
+    else sendNotice(b, u, call, 'Done')
+    note(b, u, 'Action', 'End support', reason + '.')
+  }
+}
+// Observer metrics stay separate from the two soldiers' delayed knowledge.
+function recordOverlap(b: Battle, call: TeamCall) {
+  const r = call.recipients[0]
+  const guard = b.units.find((v) => v.s.id === call.from)!
+  if (
+    call.ended != null ||
+    guard.down ||
+    guard.moving ||
+    guard.pinned ||
+    !guard.target ||
+    guard.mind.primary !== call.track ||
+    !guard.mag ||
+    guard.jam ||
+    guard.reload ||
+    guard.aid ||
+    guard.stunnedUntil > b.time ||
+    guard.state === 'Checking fire' ||
+    guard.state === 'Raising weapon'
+  )
+    return false
+  r.supportedTime = (r.supportedTime ?? 0) + 1 / hz
+  return true
 }

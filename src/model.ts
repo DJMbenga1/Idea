@@ -56,7 +56,10 @@ export const weapons = [
 ]
 export const temperaments = ['Methodical', 'Assertive', 'Watchful', 'Cautious', 'Protective'] as const
 export type Temperament = (typeof temperaments)[number]
+export type TeamRole = 'Flexible' | 'Mover' | 'Guard'
 export interface Soldier {
+  buddy?: number
+  role?: TeamRole
   temperament?: Temperament
   id: number
   face: number

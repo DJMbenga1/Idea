@@ -1,3 +1,4 @@
+import { originCall, activeCall, taskName, partnerName } from './cooperation'
 import { useEffect, useRef, useState } from 'react'
 import {
   Play,
@@ -26,61 +27,215 @@ type Props = { b: Battle; u: Unit; signal?: number; trace: TraceCall; choose: (v
 function seconds(t: number) {
   return (Math.round(t * 1000) / 1000).toFixed(3).replace(/0$/, '')
 }
-function details(b: Battle, c: TeamCall) {
-  const name = (id: number) => last(b.units.find((v) => v.s.id === id)!.s)
-  const from = name(c.from)
-  const cover = c.kind === 'Cover'
-  const rows = [
-    {
-      at: c.sent,
-      title: from + (cover ? ' offered cover' : ' sent a report'),
-      body:
-        tag(c.track) +
-        ' · ' +
-        bearing(c.origin, c.point) +
-        ' · ' +
-        Math.round(distance(c.origin, c.point)) +
-        ' m',
-      tone: 'sender',
-    },
-  ]
-  for (const r of c.recipients) {
-    const to = name(r.to)
-    if (r.arrived == null) continue
-    const delay = seconds(r.arrived - c.sent) + 's'
-    rows.push({
-      at: r.arrived,
-      title: to + ' · ' + (r.result ?? 'Received'),
-      body: '+' + delay + (r.track ? ' · ' + tag(r.track) : '') + (r.reason ? ' · ' + r.reason : ''),
-      tone: r.result === 'Moving' ? 'moved' : 'recipient',
-    })
-    if (r.replyAt != null)
-      rows.push({
-        at: r.replyAt,
-        title: from + ' heard the reply',
-        body: to + (r.result === 'Moving' ? ' acknowledged the move' : ' declined cover'),
-        tone: 'sender',
-      })
-    if (r.stopped != null)
-      rows.push({
-        at: r.stopped,
-        title: to + ' ended the move',
-        body: r.progress!.toFixed(1) + ' m · ' + r.stopReason,
-        tone: 'moved',
-      })
+type Entry = { at: number; title: string; body: string; tone: string }
+function details(b: Battle, root: TeamCall) {
+  const name = (id: number) => partnerName(b, id)
+  const rows: Entry[] = []
+  function row(at: number, title: string, body: string, tone = 'sender') {
+    rows.push({ at, title, body, tone })
   }
-  if (c.ended != null)
-    rows.push({ at: c.ended, title: from + ' stopped covering', body: c.endReason!, tone: 'sender' })
-  if (c.recalled != null)
-    rows.push({
-      at: c.recalled,
-      title: name(c.recipients[0].to) + ' heard the recall',
-      body: '+' + seconds(c.recalled - c.ended!) + 's after cover ended',
-      tone: 'recipient',
-    })
+  const estimate = (c: TeamCall) =>
+    tag(c.track) +
+    ' · ' +
+    bearing(c.origin, c.point) +
+    ' · ' +
+    Math.round(distance(c.origin, c.point)) +
+    ' m'
+  const c = activeCall(b, root)
+  if (root.kind === 'Request') {
+    const from = name(root.from),
+      r = root.recipients[0],
+      to = name(r.to)
+    row(root.sent, from + ' asked for cover', taskName(root.task) + ' · ' + estimate(root))
+    if (r.arrived != null)
+      row(
+        r.arrived,
+        to + ' received the request',
+        '+' + seconds(r.arrived - root.sent) + 's · ' + (root.reason ?? 'Check sector'),
+        'recipient',
+      )
+    if (r.checking != null)
+      row(r.checking, to + ' checked the sector', 'Looking for visual confirmation', 'recipient')
+    if (r.result === 'Declined' && r.decided != null) {
+      row(r.decided, to + ' declined', r.reason!, 'recipient')
+      if (r.replyAt != null) row(r.replyAt, from + ' heard the reply', 'Reassess without cover')
+    }
+    if (r.timedOut != null) row(r.timedOut, from + ' stopped waiting', 'No answer in time')
+  }
+  if (c.kind !== 'Request') {
+    const from = name(c.from)
+    row(
+      c.sent,
+      from +
+        (c.kind === 'Contact'
+          ? ' sent a report'
+          : c.request != null
+            ? ' agreed to cover'
+            : c.returnedFor != null
+              ? ' offered cover in return'
+              : ' offered cover'),
+      estimate(c),
+    )
+    for (const r of c.recipients) {
+      const to = name(r.to)
+      if (r.arrived == null) continue
+      const delay = seconds(r.arrived - c.sent) + 's'
+      const moved = r.result === 'Moving',
+        assisted = r.result === 'Assisted'
+      row(
+        r.arrived,
+        to + ' · ' + (r.result ?? 'Received'),
+        '+' + delay + (r.track ? ' · ' + tag(r.track) : '') + (r.reason ? ' · ' + r.reason : ''),
+        moved || assisted ? 'moved' : 'recipient',
+      )
+      if (r.replyAt != null)
+        row(
+          r.replyAt,
+          from + ' heard the reply',
+          to + (moved ? ' acknowledged the move' : assisted ? ' confirmed support' : ' declined cover'),
+        )
+      if (r.stopped != null)
+        row(
+          r.stopped,
+          to + (moved ? ' ended the move' : ' ended support'),
+          (moved ? r.progress!.toFixed(1) + ' m · ' : '') + r.stopReason,
+          'moved',
+        )
+      if (r.closeHeard != null)
+        row(
+          r.closeHeard,
+          from + ' heard the update',
+          to + (r.completedAt != null ? ' ready' : ' stopped'),
+        )
+    }
+    for (const loss of c.tracking ?? []) {
+      row(loss.lost, from + ' lost sight', 'No confirmed target')
+      if (loss.regained != null) row(loss.regained, from + ' regained sight', 'Visual contact restored')
+    }
+    if (c.ended != null) row(c.ended, from + ' stopped covering', c.endReason!)
+    if (c.recalled != null)
+      row(
+        c.recalled,
+        name(c.recipients[0].to) + ' heard the recall',
+        '+' + seconds(c.recalled - c.ended!) + 's after cover ended',
+        'recipient',
+      )
+  }
   return rows.sort((a, b) => a.at - b.at)
 }
-function Thread({ b, u, signal, trace, choose, c }: { c: TeamCall } & Props) {
+
+function Coverage({ c, b }: { c: TeamCall; b: Battle }) {
+  const r = c.recipients[0]
+  const moving = r.result === 'Moving'
+  if (!moving && r.result !== 'Assisted') return null
+  const elapsed = (r.stopped ?? b.time) - r.arrived!
+  const total = moving ? r.progress! : elapsed
+  const amount = moving ? r.activeDistance! : r.supportedTime!
+  const ratio = total > 0 ? Math.min(1, amount / total) : 0
+  const unit = moving ? ' m' : 's'
+  return (
+    <div className="coverage">
+      <div className="boundRead">
+        {moving ? <Footprints size={15} /> : <ShieldCheck size={15} />}
+        <b>
+          {total.toFixed(1)}
+          {unit}
+        </b>
+        <span>
+          {r.stopReason ?? (b.outcome ? 'At battle end' : moving ? 'Moving' : taskName(c.task))}
+        </span>
+        {moving && <small>{elapsed.toFixed(2)}s</small>}
+      </div>
+      <div className="watchMeter">
+        <div>
+          <b>
+            {Math.min(total, amount).toFixed(1)}
+            {unit} with eyes on target
+          </b>
+          <span>{Math.round(100 * ratio)}%</span>
+        </div>
+        <div className="watchBar">
+          <i style={{ width: ratio * 100 + '%' }} />
+        </div>
+        {r.destination && (
+          <small>
+            Planned {r.destination.length.toFixed(1)} m · {r.destination.reason}
+          </small>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function TeamStatus({ u, b, choose }: Props) {
+  const t = u.mind.team
+  const members = b.units.filter((v) => v.side === u.side && v !== u && !v.reserve)
+  const pair = members.find((v) => v.slot === (u.s.buddy ?? u.slot ^ 1))
+  function status(v: Unit) {
+    const m = v.mind.team
+    if (v.down) return v.state
+    if (m.covering != null) return 'Covering ' + partnerName(b, b.signals[m.covering].recipients[0].to)
+    if (m.support != null) return 'Moving with ' + partnerName(b, b.signals[m.support].from)
+    if (m.duty != null)
+      return taskName(b.signals[m.duty].task) + ' with ' + partnerName(b, b.signals[m.duty].from)
+    if (m.requests.length) return 'Checking request'
+    if (m.requesting != null)
+      return 'Waiting for ' + partnerName(b, b.signals[m.requesting].recipients[0].to)
+    if (m.settleUntil > b.time) return 'Settling in'
+    return v.state
+  }
+  if (!members.length) return null
+  return (
+    <details className="teamStatus">
+      <summary>
+        <span>
+          {u.s.role ?? 'Flexible'} · {pair ? 'Paired with ' + last(pair.s) : 'Unpaired'}
+        </span>
+        <b>Squad</b>
+      </summary>
+      <p className="explain">
+        {last(u.s)} · {status(u)}
+      </p>
+      {t.danger && t.danger.until > b.time && (
+        <p className="explain">Avoiding an exposed route for {(t.danger.until - b.time).toFixed(1)}s</p>
+      )}
+      {members.map((v) => {
+        const m = t.mates.get(v.s.id)
+        return (
+          <button key={v.s.id} onClick={() => choose(v)}>
+            <Avatar s={v.s} />
+            <span>
+              <b>
+                {last(v.s)}
+                {v === pair ? ' · Partner' : ''}
+              </b>
+              <small>
+                {v.s.role ?? 'Flexible'} · {status(v)}
+              </small>
+              {m && m.helped + m.missed > 0 && (
+                <small>
+                  {m.helped} completed · {m.missed} missed {m.busyUntil > b.time ? '· Try later' : ''}
+                </small>
+              )}
+            </span>
+            <ChevronRight size={14} />
+          </button>
+        )
+      })}
+      <p className="explain">
+        Live squad activity. Counts reflect only what {last(u.s)} has learned in this battle.
+      </p>
+    </details>
+  )
+}
+function Thread({ b, u, signal, trace, choose, c: root }: { c: TeamCall } & Props) {
+  const c = activeCall(b, root)
+  const mapped = signal === root.id
+  const request = c.kind === 'Request'
+  const related =
+    c.returnedFor != null
+      ? originCall(b, b.signals[c.returnedFor])
+      : b.signals.find((v) => v.returnedFor === c.id)
   const unit = (id: number) => b.units.find((v) => v.s.id === id)!
   const from = unit(c.from),
     r = c.recipients.find((r) => r.to === u.s.id) ?? c.recipients[0],
@@ -102,37 +257,46 @@ function Thread({ b, u, signal, trace, choose, c }: { c: TeamCall } & Props) {
     </button>
   )
   const elapsed = r.arrived == null ? undefined : r.arrived - c.sent
-  const rows = details(b, c)
+  const rows = details(b, root)
   const pending = c.recipients.filter((r) => r.arrived == null)
-  const over = !!b.outcome
   return (
     <div className="transcript mindSection">
       <div className="mindLine">
         <label>
           {cover ? <ShieldCheck size={15} /> : <Radio size={15} />}
-          {cover ? 'Covering fire' : 'Contact report'}
+          {request
+            ? 'Request'
+            : cover
+              ? c.returnedFor != null
+                ? 'Return offer'
+                : c.task === 'Aid'
+                  ? 'First aid'
+                  : c.task === 'Reload'
+                    ? 'Reload'
+                    : 'Covering fire'
+              : 'Contact report'}
         </label>
         <div className="callTools">
           <button
             className="mapClues"
             aria-label="Watch exchange"
             title="Replay this call at half speed"
-            onClick={() => trace(c.id, c.sent, true)}
+            onClick={() => trace(root.id, root.sent, true)}
           >
             <Play size={12} /> Watch
           </button>
           <button
             className="mapClues"
-            aria-pressed={signal === c.id}
-            onClick={() => trace(signal === c.id ? undefined : c.id, rows.at(-1)!.at)}
+            aria-pressed={mapped}
+            onClick={() => trace(mapped ? undefined : root.id, rows.at(-1)!.at)}
           >
             <MapPin size={13} />
-            {signal === c.id ? 'Close map' : 'Map call'}
+            {mapped ? 'Close map' : 'Map call'}
           </button>
         </div>
       </div>
       <div className="callPair">
-        {role(from, cover ? 'Covering' : 'Sender')}
+        {role(from, request ? 'Requesting' : cover ? 'Guard' : 'Sender')}
         <span>
           <ArrowRight size={16} />
           <small>
@@ -148,23 +312,39 @@ function Thread({ b, u, signal, trace, choose, c }: { c: TeamCall } & Props) {
             </div>
           </div>
         ) : (
-          role(to, cover ? 'Receiver' : 'Listener')
+          role(to, request ? 'Asked' : cover ? taskName(c.task) : 'Listener')
         )}
       </div>
-      {cover && r.result === 'Moving' && (
-        <div className="boundRead">
-          <Footprints size={15} />
-          <b>{r.progress!.toFixed(1)} m</b>
-          <span>{r.stopped != null ? 'Move ended' : over ? 'At battle end' : 'Moving under cover'}</span>
-          <small>{seconds((r.stopped ?? b.time) - r.arrived!)}s</small>
-        </div>
+      <Coverage c={c} b={b} />
+      {root.candidates && (
+        <details key={root.id} className="partnerChoice">
+          <summary>Why {partnerName(b, root.recipients[0].to)}?</summary>
+          <p className="explain">
+            {partnerName(b, root.from)}’s preferences at {timecode(root.sent)}. Higher scores win.
+          </p>
+          {root.candidates.map((v) => (
+            <div key={v.id}>
+              <div>
+                <b>{partnerName(b, v.id)}</b>
+                <small>{v.reason}</small>
+              </div>
+              <b>{v.score != null ? v.score.toFixed(1) : '—'}</b>
+            </div>
+          ))}
+        </details>
+      )}
+      {related && (
+        <button className="returnLink" onClick={() => trace(related.id, related.sent)}>
+          <CornerDownRight size={14} />
+          {c.returnedFor != null ? 'See preceding move' : 'See return offer'} · {timecode(related.sent)}
+        </button>
       )}
       <div className="radioEvents">
         {rows.map((e, i) => (
           <button
             key={i}
             className={e.tone + (b.time === e.at ? ' atCall' : '')}
-            onClick={() => trace(c.id, e.at)}
+            onClick={() => trace(root.id, e.at)}
           >
             <time>{timecode(e.at)}</time>
             <i />
@@ -178,13 +358,15 @@ function Thread({ b, u, signal, trace, choose, c }: { c: TeamCall } & Props) {
       {pending.length > 0 && (
         <p className="pendingCall">
           {pending
-            .map((r) => last(unit(r.to).s) + (over || unit(r.to).down ? ' · Missed' : ' · In transit'))
+            .map(
+              (r) => last(unit(r.to).s) + (b.outcome || unit(r.to).down ? ' · Missed' : ' · In transit'),
+            )
             .join(' / ')}
         </p>
       )}
       <p className="explain">
-        {signal === c.id
-          ? 'Purple links show radio traffic. The red arrow marks the reported direction.'
+        {mapped
+          ? 'Purple links show calls. Red points toward the threat. A gold diamond marks the planned stop.'
           : 'Select a time to replay the exchange. Contact numbers belong to each soldier.'}
       </p>
     </div>
@@ -198,16 +380,21 @@ export function TeamRadio(props: Props) {
   const anchor = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (signal == null) return
-    pin(signal)
+    pin(originCall(b, b.signals[signal]).id)
     if (filter !== 'All' && b.signals[signal].kind !== filter) setFilter('All')
     anchor.current?.closest('.mindScroll')?.scrollTo({ top: 0 })
   }, [signal])
   const all = t.log.map((id) => b.signals[id])
   const mode = radioMode(b, u)
-  const filtered = all.filter((c) => filter === 'All' || c.kind === filter)
+  const sharedMoves = all.filter((c) => c.kind === 'Cover' && c.recipients[0].result === 'Moving').length
+  const filtered = [...new Set(all.map((c) => originCall(b, c)))].filter(
+    (c) => filter === 'All' || c.kind === filter || activeCall(b, c).kind === filter,
+  )
   const current =
-    signal != null ? b.signals[signal] : (filtered.find((c) => c.id === pinned) ?? filtered[0])
-  const name = (id: number) => last(b.units.find((v) => v.s.id === id)!.s)
+    signal != null
+      ? originCall(b, b.signals[signal])
+      : (filtered.find((c) => c.id === pinned) ?? filtered[0])
+  const name = (id: number) => partnerName(b, id)
   const leader = b.commander(u.side)
   return (
     <>
@@ -227,14 +414,15 @@ export function TeamRadio(props: Props) {
             <b>{all.filter((c) => c.from !== u.s.id).length}</b>Received
           </div>
           <div>
-            <b>{all.filter((c) => c.kind === 'Cover' && c.recipients[0].result === 'Moving').length}</b>
-            Shared moves
+            <b>{sharedMoves}</b>
+            {sharedMoves === 1 ? 'Shared move' : 'Shared moves'}
           </div>
         </div>
         <div className="mindLine">
           <span>{leader ? 'Led by ' + last(leader.s) : 'No active leader'}</span>
-          <span>Last {all.length} calls</span>
+          <span>{all.length === 1 ? '1 call' : 'Last ' + all.length + ' calls'}</span>
         </div>
+        <TeamStatus {...props} />
       </div>
       {current ? (
         <Thread {...props} c={current} />
@@ -256,7 +444,7 @@ export function TeamRadio(props: Props) {
       {mode !== 'Silent' && (
         <div className="mindSection radioHistory">
           <div className="callFilters">
-            {['All', 'Contact', 'Cover'].map((f) => (
+            {['All', 'Contact', 'Request', 'Cover'].map((f) => (
               <button
                 key={f}
                 aria-pressed={f === filter}
@@ -266,7 +454,13 @@ export function TeamRadio(props: Props) {
                   setFilter(f)
                 }}
               >
-                {f === 'All' ? 'All calls' : f === 'Contact' ? 'Reports' : 'Cover'}
+                {f === 'All'
+                  ? 'All calls'
+                  : f === 'Contact'
+                    ? 'Reports'
+                    : f === 'Request'
+                      ? 'Requests'
+                      : 'Cover'}
               </button>
             ))}
           </div>
@@ -297,7 +491,15 @@ export function TeamRadio(props: Props) {
                   <small>
                     {c.kind === 'Contact'
                       ? 'Contact report'
-                      : 'Cover · ' + (r.result ?? (b.outcome ? 'Missed' : 'Sent'))}
+                      : (c.kind === 'Request'
+                          ? taskName(c.task) + ' request'
+                          : c.returnedFor != null
+                            ? 'Return offer'
+                            : 'Cover') +
+                        ' · ' +
+                        (activeCall(b, c).recipients[0].result ??
+                          r.result ??
+                          (b.outcome ? 'Missed' : 'Sent'))}
                   </small>
                 </span>
                 <ChevronRight size={14} />

@@ -11,6 +11,17 @@ let offers = 0,
   advanced = 0,
   travel = 0,
   contactCalls = 0
+let requests = 0,
+  agreed = 0,
+  arrived = 0,
+  activeDistance = 0,
+  watched = 0,
+  returned = 0,
+  handoffs = 0,
+  aid = 0,
+  reload = 0,
+  searches = 0,
+  found = 0
 let activeTicks = 0,
   crowded = 0,
   touch = 0,
@@ -34,8 +45,37 @@ for (let i = 0; i < runs; i++) {
   const seen = new Map<Unit, number>(),
     fired = new Set<Unit>(),
     last = new Map<Unit, string>()
+  // v0.4.3 logged total travel only. Sample the same readiness conditions
+  // at the end of a step when testing a checkout without overlap counters.
+  const sampled = new Map<number, { progress: number; distance: number }>()
   while (!b.outcome) {
     b.step()
+    for (const call of b.signals ?? []) {
+      const r = call.recipients[0]
+      if (r.result !== 'Moving' || r.activeDistance != null || !r.progress) continue
+      const previous = sampled.get(call.id) ?? { progress: 0, distance: 0 }
+      const step = r.progress - previous.progress
+      if (step <= 0) continue
+      previous.progress = r.progress
+      sampled.set(call.id, previous)
+      const guard = b.units.find((v) => v.s.id === call.from)!
+      if (
+        call.ended == null &&
+        !guard.down &&
+        !guard.pinned &&
+        !guard.moving &&
+        guard.target &&
+        guard.mind.primary === call.track &&
+        guard.mag &&
+        !guard.jam &&
+        !guard.reload &&
+        !guard.aid &&
+        guard.stunnedUntil <= b.time &&
+        guard.state !== 'Checking fire' &&
+        guard.state !== 'Raising weapon'
+      )
+        previous.distance += step
+    }
     for (const u of b.units) {
       if (!seen.has(u) && u.target) {
         seen.set(u, b.tick)
@@ -77,11 +117,35 @@ for (let i = 0; i < runs; i++) {
       contactCalls++
       continue
     }
-    offers++
     const r = call.recipients[0]
+    if (call.kind === 'Request') {
+      requests++
+      if (r.result === 'Agreed') agreed++
+      if (r.checking != null) {
+        searches++
+        if (r.result === 'Agreed') found++
+      }
+      continue
+    }
+    if (call.task === 'Aid' || call.task === 'Reload') {
+      if (r.result === 'Assisted') {
+        if (call.task === 'Aid') aid++
+        else reload++
+      }
+      continue
+    }
+    if (call.returnedFor != null) {
+      returned++
+      if (r.result === 'Moving') handoffs++
+    }
+    offers++
     if (r.arrived != null) delivered++
     if (r.result === 'Moving') {
       accepted++
+      const measured = r.activeDistance ?? sampled.get(call.id)?.distance ?? 0
+      activeDistance += measured
+      if (measured >= 1) watched++
+      if (r.stopReason === 'Arrived') arrived++
       travel += r.progress ?? 0
       if ((r.progress ?? 0) >= 1) advanced++
     }
@@ -110,6 +174,17 @@ console.log({
     accepted,
     movedAtLeastOneMeter: advanced,
     distanceMoved: travel,
+    requests,
+    agreed,
+    searches,
+    confirmedAfterSearch: found,
+    arrived,
+    activeDistance,
+    atLeastOneMeterWithSight: watched,
+    returnOffers: returned,
+    returnMoves: handoffs,
+    guardedAid: aid,
+    guardedReload: reload,
   },
   quickPlanReversals: reversals,
   quickReversalsPerActiveMinute: (reversals * 60 * hz) / trackedTicks,

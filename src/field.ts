@@ -1,3 +1,4 @@
+import { activeCall, taskName } from './cooperation'
 import { relevance } from './memory'
 import { elevation, intersect, distance, type Point } from './arena'
 import { eyeHeight } from './body'
@@ -302,8 +303,8 @@ export function radioMap(
   width: number,
   height: number,
 ) {
-  const c = b.signals[id]
-  if (!c) return
+  if (!b.signals[id]) return
+  const c = activeCall(b, b.signals[id])
   const small = width < 600 || height < 375
   const screen = (p: Point) => ({
     x: (p.x - cam.x) * scale + width / 2,
@@ -356,13 +357,34 @@ export function radioMap(
     2,
   )
   const pins = [
-    { p: origin, text: name(c.from), role: c.kind === 'Cover' ? 'Cover' : 'Sent', color: cyan },
+    {
+      p: origin,
+      text: name(c.from),
+      role: c.kind === 'Request' ? 'Ask' : c.kind === 'Cover' ? 'Cover' : 'Sent',
+      color: cyan,
+    },
   ]
   ring(origin, cyan)
   for (const r of c.recipients) {
     const p = screen(r.position ?? find(r.to))
     line([origin, p], '#c0afff', 1.6, true)
     const path = r.trail?.map(screen)
+    if (r.destination) {
+      const stop = screen(r.destination.point)
+      line([p, stop], gold, 1.4, true)
+      const { x, y } = stop
+      line(
+        [
+          { x, y: y - 6 },
+          { x: x + 6, y },
+          { x, y: y + 6 },
+          { x: x - 6, y },
+          { x, y: y - 6 },
+        ],
+        gold,
+        2,
+      )
+    }
     if (path?.length) line(path, gold, 3)
     const tip = path?.at(-1) ?? p
     ring(tip, gold)
@@ -370,11 +392,15 @@ export function radioMap(
       p: tip,
       text: name(r.to),
       role:
-        r.result === 'Moving'
-          ? r.progress!.toFixed(1) + ' m'
-          : r.arrived != null
-            ? '+' + (r.arrived - c.sent).toFixed(3).replace(/0$/, '') + 's'
-            : 'Sent',
+        r.result === 'Assisted'
+          ? taskName(c.task)
+          : r.result === 'Declined'
+            ? 'Declined'
+            : r.result === 'Moving'
+              ? r.progress!.toFixed(1) + ' m'
+              : r.arrived != null
+                ? '+' + (r.arrived - c.sent).toFixed(3).replace(/0$/, '') + 's'
+                : 'Sent',
       color: gold,
     })
   }

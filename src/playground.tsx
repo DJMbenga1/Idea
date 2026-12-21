@@ -1,3 +1,4 @@
+import { originCall, taskName } from './cooperation'
 import { judgmentCount, timecode } from './analysis'
 import { useEffect, useState, type MouseEvent, type CSSProperties } from 'react'
 import {
@@ -36,6 +37,10 @@ import './playground.css'
 
 import {
   maps,
+  pair,
+  promote,
+  resize,
+  teammate,
   objectives,
   rules,
   routes,
@@ -81,7 +86,7 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
           className="icon"
           aria-label={'Remove ' + teamName[side] + ' soldier'}
           disabled={roster.length === 1}
-          onClick={() => change({ ...squad, roster: roster.slice(0, -1) })}
+          onClick={() => change({ ...squad, roster: resize(roster) })}
         >
           <Minus />
         </button>
@@ -94,7 +99,7 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
             const s = slot(roster.length, side)
             while (roster.some((p) => p.face === s.face)) s.face = (s.face + 1) % 16
             if (same) s.level = roster[0].level
-            change({ ...squad, roster: [...roster, s] })
+            change({ ...squad, roster: resize(roster, s) })
           }}
         >
           <Plus />
@@ -163,6 +168,7 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
                 <small>
                   {i === 0 ? 'Leader · ' : ''}
                   {levels[p.level]}
+                  {p.role && p.role !== 'Flexible' ? ' · ' + p.role : ''}
                 </small>
               </div>
               <ChevronDown size={15} />
@@ -270,6 +276,42 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
               {selected.plates ? 'Remove vest' : 'Equip vest'}
             </button>
             <p className="personalityNote">{personalities[selected.trait]}</p>
+            <div className="pairEditor">
+              <div className="field">
+                <label htmlFor="buddy">Partner</label>
+                <select
+                  id="buddy"
+                  value={teammate(roster, editing)}
+                  onChange={(e) => change({ ...squad, roster: pair(roster, editing, +e.target.value) })}
+                >
+                  <option value={-1}>Unpaired</option>
+                  {roster.map((v, i) =>
+                    i === editing ? null : (
+                      <option key={i} value={i}>
+                        {member(v, side).name}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="role">Preferred role</label>
+                <select
+                  id="role"
+                  value={selected.role ?? 'Flexible'}
+                  onChange={(e) => update(editing, { role: e.target.value as Slot['role'] })}
+                >
+                  <option>Flexible</option>
+                  <option>Mover</option>
+                  <option>Guard</option>
+                </select>
+              </div>
+              <p>
+                {squad.radio && squad.radio !== 'Full'
+                  ? 'Choose Reports + cover to enable support.'
+                  : 'Partners favor each other. Changing pairs also pairs their former partners. Movers ask for cover more often. Guards offer it more often.'}
+              </p>
+            </div>
             <div className="stats">
               {attributes.map((k) => (
                 <div key={k}>
@@ -282,7 +324,7 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
               <button
                 className="secondary"
                 onClick={() => {
-                  change({ ...squad, roster: [selected, ...roster.filter((_, i) => i !== editing)] })
+                  change({ ...squad, roster: promote(roster, editing) })
                   edit(0)
                 }}
               >
@@ -556,26 +598,34 @@ function SoldierReport({
   )
 }
 function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e: Event) => void }) {
+  const count = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's')
   const team = teamName[units[0].side]
   const calls = b.signals.filter((c) => units.some((v) => v.s.id === c.from))
   const reports = calls.filter((c) => c.kind === 'Contact')
   const offers = calls.filter((c) => c.kind === 'Cover')
+  const requests = calls.filter((c) => c.kind === 'Request')
   const moves = offers
     .filter((c) => c.recipients[0].result === 'Moving')
-    .sort((a, b) => (b.recipients[0].progress ?? 0) - (a.recipients[0].progress ?? 0))
-  const c =
-    moves[0] ?? reports.find((c) => c.recipients.some((r) => r.result === 'New estimate')) ?? reports[0]
+    .sort((a, b) => (b.recipients[0].activeDistance ?? 0) - (a.recipients[0].activeDistance ?? 0))
+  const assists = offers
+    .filter((c) => c.recipients[0].result === 'Assisted')
+    .sort((a, b) => (b.recipients[0].supportedTime ?? 0) - (a.recipients[0].supportedTime ?? 0))
+  const returned = offers.filter((c) => c.returnedFor != null)
+  const best =
+    moves.find((c) => c.recipients[0].activeDistance! > 0) ??
+    assists[0] ??
+    moves[0] ??
+    requests[0] ??
+    reports.find((c) => c.recipients.some((r) => r.result === 'New estimate')) ??
+    reports[0]
+  const highlights = [
+    ...new Set([
+      best,
+      assists[0],
+      returned.find((c) => c.recipients[0].result === 'Moving') ?? returned[0],
+    ]),
+  ].filter(Boolean)
   const name = (id: number) => last(units.find((v) => v.s.id === id)!.s)
-  const text = c
-    ? c.kind === 'Contact'
-      ? name(c.from) + ' reported a contact'
-      : name(c.from) +
-        ' covered ' +
-        name(c.recipients[0].to) +
-        ' · ' +
-        (c.recipients[0].progress ?? 0).toFixed(1) +
-        ' m'
-    : ''
   return (
     <div className="teamRecap">
       <div>
@@ -588,32 +638,53 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
           )
         ) : (
           <span>
-            {reports.length} {reports.length === 1 ? 'report' : 'reports'} · {offers.length}{' '}
-            {offers.length === 1 ? 'offer' : 'offers'} · {moves.length} covered{' '}
-            {moves.length === 1 ? 'move' : 'moves'}
+            {count(reports.length, 'report')} · {count(requests.length, 'request')} ·{' '}
+            {count(moves.length, 'move')} · {count(assists.length, 'assist')}
+            {moves.length > 0 && (
+              <small>
+                {moves.reduce((a, c) => a + (c.recipients[0].activeDistance ?? 0), 0).toFixed(1)} m with
+                eyes on target · {count(returned.length, 'return offer')}
+              </small>
+            )}
           </span>
         )}
       </div>
-      {c && (
-        <button
-          className="radioHighlight"
-          aria-label={'Watch ' + team + ' radio highlight'}
-          onClick={() =>
-            review({
-              subject: c.from,
-              signal: c.id,
-              time: c.sent,
-              tone: 'neutral',
-              decision: true,
-              text,
-            })
-          }
-        >
-          <Play size={13} />
-          <time>{timecode(c.sent)}</time>
-          <span>{text}</span>
-        </button>
-      )}
+      {highlights.map((c, i) => {
+        const start = originCall(b, c)
+        const r = c.recipients[0]
+        const text =
+          name(c.from) +
+          (c.kind === 'Contact'
+            ? ' reported a contact'
+            : c.kind === 'Request'
+              ? ' requested cover'
+              : c.returnedFor != null
+                ? ' offered cover back to ' + name(r.to)
+                : r.result === 'Assisted'
+                  ? ' guarded ' + name(r.to) + ' · ' + taskName(c.task)
+                  : ' covered ' + name(r.to) + ' · ' + (r.activeDistance ?? 0).toFixed(1) + ' m')
+        return (
+          <button
+            key={c.id}
+            className="radioHighlight"
+            aria-label={'Watch ' + team + (i === 0 ? ' radio highlight' : ' ' + text)}
+            onClick={() =>
+              review({
+                subject: start.from,
+                signal: start.id,
+                time: start.sent,
+                tone: 'neutral',
+                decision: true,
+                text,
+              })
+            }
+          >
+            <Play size={13} />
+            <time>{timecode(start.sent)}</time>
+            <span>{text}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }

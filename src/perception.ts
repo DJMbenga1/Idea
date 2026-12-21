@@ -56,7 +56,7 @@ export type Contact = Point & {
 }
 export type Message = {
   call?: number
-  notice?: 'Reply' | 'Recall'
+  notice?: 'Reply' | 'Recall' | 'Done' | 'Decline'
   point: Point
   at: number
   seen: number
@@ -373,7 +373,9 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
   if (d > 3 && dot < Math.cos(half + (known?.visible && u.target === v ? 0.22 : 0))) return false
   const firing = now - v.lastShot < 1.3
   const alerted =
-    !!known?.visible || u.mind.contacts.some((c) => distance(c, v) < Math.max(4, c.precision))
+    !!known?.visible ||
+    u.mind.team.requests.some((id) => distance(b.signals[id].point, v) < 5) ||
+    u.mind.contacts.some((c) => distance(c, v) < Math.max(4, c.precision))
   const checking = u.mind.recheck && distance(u.mind.recheck, v) < 8
   const reach =
     range +
@@ -481,6 +483,9 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
   c.cue = firing ? (facingMe ? 'Firing this way' : 'Firing') : v.moving ? 'Moving' : v.stance
   c.reasons = {
     'In sight': 85,
+    'Requested sector': u.mind.team.requests.some((id) => distance(b.signals[id].point, c) < 5) ? 6 : 0,
+    'Guarding this sector':
+      u.mind.team.covering != null && b.signals[u.mind.team.covering].track === c.number ? 9 : 0,
     [facingMe ? 'Firing this way' : 'Firing']: firing ? (facingMe ? 24 : 13) : 0,
     'Facing me': facingMe ? 5 : 0,
     'Support weapon': v.s.gun === 3 ? 4 : 0,

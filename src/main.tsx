@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.4.3</small>
+            Blackridge<small>PMC Manager · v0.4.4</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -389,19 +389,22 @@ function App() {
             <h3>Battlefield playground</h3>
             <p>
               Test a matchup without risking your company. Edit cover on the map and choose each team's
-              approach, training and equipment. Select a soldier to change their temperament or assign
-              command. The inspector opens with the leader selected. Pick another name, tap a map figure
-              or use the arrows to switch soldiers. In Intent, choose a second soldier under Compare to
-              see both at the same time. Switch to Roster for the field log and score.
+              approach, training and equipment. Select a soldier to change their temperament, assign a
+              partner or choose a preferred role. The inspector opens with the leader selected. Pick
+              another name, tap a map figure or use the arrows to switch soldiers. In Intent, choose a
+              second soldier under Compare to see both at the same time. Switch to Roster for the field
+              log and score.
             </p>
             <h3>Team radio</h3>
             <p>
               Each team can share reports and cover each other, share reports only or stay silent. In the
-              inspector, Team shows who received a call and how they responded. Next radio follows
-              traffic and Next support finds a cover offer. Next bound finds a move the selected soldier
-              chose to make under cover. Watch replays the call at half speed. Purple lines show radio
-              links, gold shows the path taken, and the red arrow shows the reported direction. The
-              transcript shows both sides of each exchange.
+              inspector, open Team to see a soldier’s partner and calls. Next request finds a request for
+              cover. Next bound finds an accepted move. Next assist finds a guarded reload or treatment.
+              Next handoff finds an offer to cover a teammate in return. Use Watch to follow both sides
+              at half speed. Purple links show calls. The red arrow points toward the threat. The gold
+              diamond marks the intended stop and the solid line traces the path taken. The meter shows
+              how much of the move happened while the guard had a target in sight and could provide
+              support.
             </p>
             <h3>Inside a decision</h3>
             <p>

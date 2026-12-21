@@ -412,7 +412,7 @@ export class Battle {
       u.burst = 0
     }
     const v = u.target
-    const destination = u.aid?.stop ?? u.cover ?? u.goal
+    const destination = u.aid?.stop ?? u.cover ?? u.mind.team.leg?.point ?? u.goal
     const approach = distance(u, destination) > 0.14
     const push = !!u.aid || u.advancing || !!u.cover
     const move =

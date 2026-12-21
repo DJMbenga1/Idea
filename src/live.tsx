@@ -1,3 +1,4 @@
+import { originCall, activeCall } from './cooperation'
 import { occurred, type Stop } from './review'
 import { useEffect, useState, useRef } from 'react'
 import {
@@ -97,12 +98,15 @@ export function Live({
     const tick = Math.round(at * hz)
     const snapshot = seek(tick)
     if (!snapshot) return
-    const call = snapshot.signals[id]
-    if (!call) return
+    const raw = snapshot.signals[id]
+    if (!raw) return
+    const root = originCall(snapshot, raw)
+    id = root.id
+    const call = activeCall(snapshot, root)
     // Rewinding a received call to before delivery opens the sender's view.
     const view =
-      snapshot.units.find((v) => v.s.id === selected && v.mind.team.log.includes(id)) ??
-      snapshot.units.find((v) => v.s.id === call.from)!
+      snapshot.units.find((v) => v.s.id === selected && v.mind.team.log.includes(root.id)) ??
+      snapshot.units.find((v) => v.s.id === root.from)!
     if (view.s.id !== selected) selectUnit(view.s.id)
     showMap()
     const points = [
@@ -110,6 +114,7 @@ export function Live({
       ...call.recipients.flatMap((r) => [
         r.position ?? snapshot.units.find((v) => v.s.id === r.to)!,
         ...(r.trail ?? []),
+        ...(r.destination ? [r.destination.point] : []),
       ]),
     ]
     const x = points.map((p) => p.x),
@@ -124,7 +129,13 @@ export function Live({
       zoom: Math.max(1, Math.min(5, 51 / (right - left + 4), 25 / (bottom - top + 4))),
     }
     const playThrough = watch
-      ? Math.round((call.kind === 'Cover' ? call.until + 1.55 : call.sent + 2) * hz)
+      ? Math.round(
+          (root.kind === 'Request'
+            ? root.sent + (root.task === 'Aid' ? 9.5 : 7.5)
+            : call.kind === 'Cover'
+              ? call.until + 1.55
+              : call.sent + 2) * hz,
+        )
       : undefined
     mark({ tick, id: view.s.id, signal: id, playThrough })
     if (watch) {
@@ -278,10 +289,17 @@ export function Live({
       advance(1)
     } while (!b.outcome && !subject.down && !occurred(b, subject, stop))
     reportMiss(occurred(b, subject, stop) ? undefined : { id: selected, tick: b.tick, stop })
-    if (occurred(b, subject, stop) && (stop === 'support' || stop === 'bound' || stop === 'radio')) {
+    if (
+      occurred(b, subject, stop) &&
+      ['radio', 'request', 'support', 'bound', 'assist', 'handoff'].includes(stop)
+    ) {
       const t = subject.mind.team
       const id = t.log.find((id) => {
         const c = b.signals[id]
+        if (stop === 'handoff')
+          return c.returnedFor != null && c.sent === b.time && c.from === subject.s.id
+        if (stop === 'assist') return c.id === t.duty
+        if (stop === 'request' && c.kind !== 'Request') return false
         if (stop === 'bound')
           return c.recipients.some(
             (r) => r.to === subject.s.id && r.arrived === b.time && r.result === 'Moving',
@@ -290,7 +308,10 @@ export function Live({
         return (
           c.sent === b.time ||
           c.recipients.some((r) => r.to === subject.s.id && r.arrived === b.time) ||
-          (stop === 'radio' && (c.recalled === b.time || c.recipients[0].replyAt === b.time))
+          (stop === 'radio' &&
+            (c.recalled === b.time ||
+              c.recipients[0].replyAt === b.time ||
+              c.recipients[0].closeHeard === b.time))
         )
       })
       if (id != null) {
@@ -643,7 +664,7 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.4.3 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.4.4 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
               <button

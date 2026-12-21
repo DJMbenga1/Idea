@@ -5,8 +5,11 @@ export const stops = [
   'sighting',
   'report',
   'radio',
+  'request',
   'support',
   'bound',
+  'assist',
+  'handoff',
   'shot',
   'cover',
   'peek',
@@ -22,6 +25,12 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
   switch (stop) {
     case 'radio':
       return m.team.lastRadio === b.time
+    case 'request':
+      return m.team.lastRequest === b.time
+    case 'assist':
+      return m.team.lastGuard === b.time
+    case 'handoff':
+      return m.team.lastReturn === b.time
     case 'support':
       return m.team.lastOffer === b.time
     case 'bound':

@@ -5,6 +5,7 @@ import {
   random,
   soldier,
   type Route,
+  type TeamRole,
   type Temperament,
   type Plan,
   type RadioMode,
@@ -27,7 +28,15 @@ export const rules = [
 export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
-export type Slot = { face: number; level: number; gun: number; plates: boolean; trait: Temperament }
+export type Slot = {
+  buddy?: number
+  role?: TeamRole
+  face: number
+  level: number
+  gun: number
+  plates: boolean
+  trait: Temperament
+}
 export type Squad = { radio?: RadioMode; roster: Slot[]; route: Route; order: (typeof modes)[number] }
 export interface Setup {
   placements?: Placement[]
@@ -47,7 +56,7 @@ export function defaults(): Setup {
     route: 'Center',
     order: 'Balanced',
   })
-  return { map: 3, objective: 0, seed: 42817, teams: [squad(0), squad(1)] }
+  return { map: 3, objective: 0, seed: 42822, teams: [squad(0), squad(1)] }
 }
 export function member(config: Slot, side: number) {
   const s = soldier(config.face)
@@ -57,6 +66,8 @@ export function member(config: Slot, side: number) {
   s.gun = config.gun
   s.plates = config.plates
   s.temperament = config.trait
+  s.buddy = config.buddy
+  s.role = config.role
   s.id += side * 100
   return s
 }
@@ -81,4 +92,31 @@ export function toPlan(settings: Setup): Plan {
     adversary: { team: b.roster.map((s) => member(s, 1)), route: b.route, start: b.order },
     elimination: objective === 2,
   }
+}
+
+// Pairing is mutual. Reconnect the two former partners, preserving everyone
+// else's assignments and keeping deployment and command order independent.
+export function teammate(roster: Slot[], i: number) {
+  const j = roster[i].buddy ?? i ^ 1
+  return j !== i && roster[j] ? j : -1
+}
+export function pair(roster: Slot[], i: number, j: number) {
+  const partners = roster.map((_, k) => teammate(roster, k))
+  if (i === j || partners[i] === j) return roster
+  const a = partners[i],
+    d = partners[j] ?? -1
+  if (a >= 0) partners[a] = d
+  if (d >= 0) partners[d] = a
+  partners[i] = j
+  if (j >= 0) partners[j] = i
+  return roster.map((s, k) => ({ ...s, buddy: partners[k] }))
+}
+export function promote(roster: Slot[], i: number) {
+  const order = [i, ...roster.map((_, k) => k).filter((k) => k !== i)]
+  return order.map((k) => ({ ...roster[k], buddy: order.indexOf(teammate(roster, k)) }))
+}
+export function resize(roster: Slot[], added?: Slot) {
+  const next = added ? [...roster, added] : roster.slice(0, -1)
+  if (!roster.some((s) => s.buddy != null)) return next
+  return next.map((s, i) => ({ ...s, buddy: i === roster.length ? -1 : teammate(next, i) }))
 }
