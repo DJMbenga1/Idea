@@ -16,6 +16,8 @@ export const stops = [
   'handoff',
   'shot',
   'breach',
+  'malfunction',
+  'reload',
   'cover',
   'peek',
   'judgment',
@@ -23,6 +25,19 @@ export const stops = [
   'aid',
 ] as const
 export type Stop = (typeof stops)[number]
+export function fieldEvent(stop: Stop) {
+  return stop === 'breach' || stop === 'malfunction' || stop === 'reload'
+}
+
+export function weaponStop(b: Battle, stop: 'reload' | 'malfunction') {
+  if (b.weaponEvents.at(-1)?.tick !== b.tick) return
+  return b.weaponEvents.find(
+    (e) =>
+      e.tick === b.tick &&
+      (stop === 'reload' ? e.kind === 'Reload' : e.kind === 'Misfire' || e.kind === 'Feed jam'),
+  )
+}
+
 // Inspect the just-completed tick without consuming random numbers or
 // changing the selected soldier's plans or observations.
 export function occurred(b: Battle, u: Unit, stop: Stop) {
@@ -50,6 +65,9 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       return m.team.lastOffer === b.time
     case 'bound':
       return m.team.lastMove === b.time
+    case 'reload':
+    case 'malfunction':
+      return !!weaponStop(b, stop)
     case 'breach':
       return b.rubble.at(-1)?.tick === b.tick
     case 'shot':

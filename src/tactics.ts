@@ -1,3 +1,4 @@
+import { shareMagazine } from './feed'
 import { inCommand, updateSquad } from './squad'
 import { checkCover, shotHeight } from './posture'
 import { clear, distance, sight, type Point } from './arena'
@@ -49,26 +50,7 @@ export function think(b: Battle, u: Unit) {
       u,
     )
   }
-  if (u.mag + u.ammo === 0) {
-    const donor = b.units.find(
-      (m) =>
-        m !== u &&
-        !m.down &&
-        !m.reserve &&
-        m.side === u.side &&
-        m.s.gun === u.s.gun &&
-        !m.reload &&
-        m.spares.length > 0 &&
-        m.mag + m.ammo > Math.max(...m.spares) &&
-        distance(u, m) < 5,
-    )
-    if (donor) {
-      const n = Math.max(...donor.spares)
-      donor.spares.splice(donor.spares.indexOf(n), 1)
-      u.spares.push(n)
-      b.log(b.name(u) + ' · Magazine received · ' + n + ' rounds', 'neutral', u)
-    }
-  }
+  if (u.mag + u.ammo === 0) shareMagazine(b, u)
 
   const previousPin = u.pinned
   u.pinned = pinned || u.panickedUntil > now

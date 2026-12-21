@@ -1,7 +1,8 @@
+import { WeaponReview, cartridgeName, type ReviewWeapon } from './weaponReview'
 import { CoverImpact, remaining } from './coverImpact'
 import { ImpactDetail, PlateStatus } from './impact'
 import { useState } from 'react'
-import { Crosshair, Timer, Map as MapIcon } from 'lucide-react'
+import { Crosshair, Timer, Map as MapIcon, ArrowRight, List } from 'lucide-react'
 import { timecode } from './analysis'
 import { elevation } from './arena'
 import { sampleFlight, type MapShot, type FlightReview, type Shot } from './ballistics'
@@ -96,6 +97,8 @@ function Profile({
 export function Shots({
   initial,
   reviewHit,
+  weapon,
+  reviewWeapon,
   choose,
   b,
   u,
@@ -107,6 +110,8 @@ export function Shots({
   b: Battle
   u: Unit
   initial?: number
+  weapon: boolean
+  reviewWeapon: ReviewWeapon
   reviewHit: (shooter: Unit, index: number, layer?: number) => void
   choose: (soldier: Unit) => void
   seek: (tick: number) => void
@@ -115,6 +120,66 @@ export function Shots({
   flight?: FlightReview
 }) {
   const [locked, select] = useState<number | undefined>(initial)
+  const [showWeapon, setWeapon] = useState(weapon)
+  const controls = (
+    <div className="reviewSwitch">
+      <button aria-pressed={!showWeapon} onClick={() => setWeapon(false)}>
+        <Crosshair size={14} />
+        Flight
+      </button>
+      <button
+        aria-pressed={showWeapon}
+        onClick={() => {
+          if (flight) mapShot()
+          setWeapon(true)
+        }}
+      >
+        <List size={14} />
+        Weapon
+      </button>
+    </div>
+  )
+  const equipment = (
+    <div className="mindSection">
+      <div className="mindLine">
+        <label>Carried load</label>
+        <span>
+          {loadKg(u).toFixed(1)} kg · {Math.hypot(u.velocity.x, u.velocity.y).toFixed(1)} m/s
+        </span>
+      </div>
+      <div className="vitals">
+        <span>
+          Balance <b>{percent(u.balance)}</b>
+        </span>
+        <span>
+          Fatigue <b>{Math.round(u.fatigue)}%</b>
+        </span>
+      </div>
+      <div className="vitals">
+        {u.s.plates ? (
+          <>
+            <span>
+              Front minimum <b>{percent(u.plates.front)}</b>
+            </span>
+            <span>
+              Back minimum <b>{percent(u.plates.back)}</b>
+            </span>
+          </>
+        ) : (
+          <span>No plates</span>
+        )}
+      </div>
+      {u.s.plates && <PlateStatus armor={u.armor} />}
+    </div>
+  )
+  if (showWeapon)
+    return (
+      <>
+        {controls}
+        <WeaponReview u={u} b={b} reviewWeapon={reviewWeapon} openShot={(i) => reviewHit(u, i)} />
+        {equipment}
+      </>
+    )
   const received = b.units
     .flatMap((shooter) =>
       shooter.shotLog.flatMap((s, i) =>
@@ -145,6 +210,7 @@ export function Shots({
     : undefined
   return (
     <>
+      {controls}
       <div className="mindSection timing shotReview">
         <div className="mindLine">
           <label>
@@ -344,7 +410,17 @@ export function Shots({
             <label>Flight log</label>
             <span>Energy from launch</span>
           </div>
+          <button className="launchRound" onClick={() => reviewWeapon(u.s.id, shot.tick)}>
+            {cartridgeName(shot.feed.round)}{' '}
+            <small>
+              Weapon at launch <ArrowRight size={12} />
+            </small>
+          </button>
           <p className="launchDetail">
+            {shot.feed.inserted} inserted · {shot.feed.rounds} in magazine · 1 in chamber
+            <br />
+            {shot.feed.load.toFixed(2)} kg load · {percent(shot.feed.heat)} heat at launch
+            <br />
             {shot.stance}
             {shot.moving ? ' in motion' : ''} · {percent(shot.balance)} balance ·{' '}
             {Math.round(shot.fatigue)}% fatigue
@@ -405,71 +481,7 @@ export function Shots({
           ))}
         </div>
       )}
-      <div className="mindSection">
-        <div className="mindLine">
-          <label>
-            {gun.name} · {timecode(b.time)}
-          </label>
-          <span>
-            {u.fault
-              ? u.fault + ' · ' + u.jam.toFixed(1) + 's'
-              : u.reload
-                ? 'Reload · ' + u.reload.toFixed(1) + 's'
-                : u.jams + (u.jams === 1 ? ' malfunction' : ' malfunctions')}
-          </span>
-        </div>
-        <div className="magazines">
-          {[u.mag, ...u.spares].map((n, i) => (
-            <div key={i}>
-              <span>{i ? 'Spare' : 'Loaded'}</span>
-              <b>{n}</b>
-              <i style={{ width: percent(n / gun.mag) }} />
-            </div>
-          ))}
-        </div>
-        <div className="vitals">
-          <span>
-            Heat <b>{percent(u.heat)}</b>
-          </span>
-          <span>
-            Rise <b>{degrees(u.rise)}</b>
-          </span>
-          <span>
-            Duds <b>{u.duds}</b>
-          </span>
-        </div>
-      </div>
-      <div className="mindSection">
-        <div className="mindLine">
-          <label>Carried load</label>
-          <span>
-            {loadKg(u).toFixed(1)} kg · {Math.hypot(u.velocity.x, u.velocity.y).toFixed(1)} m/s
-          </span>
-        </div>
-        <div className="vitals">
-          <span>
-            Balance <b>{percent(u.balance)}</b>
-          </span>
-          <span>
-            Fatigue <b>{Math.round(u.fatigue)}%</b>
-          </span>
-        </div>
-        <div className="vitals">
-          {u.s.plates ? (
-            <>
-              <span>
-                Front minimum <b>{percent(u.plates.front)}</b>
-              </span>
-              <span>
-                Back minimum <b>{percent(u.plates.back)}</b>
-              </span>
-            </>
-          ) : (
-            <span>No plates</span>
-          )}
-        </div>
-        {u.s.plates && <PlateStatus armor={u.armor} />}
-      </div>
+      {equipment}
     </>
   )
 }

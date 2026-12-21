@@ -210,7 +210,8 @@ test('early reload conserves partially spent ammunition, and exhausted soldiers 
   const { b, u, v, w } = situation()
   w.x = v.x = 97
   u.trait = 'Methodical'
-  u.mag = 6
+  u.inserted!.rounds = 5
+  const retained = u.chamber
   u.fatigue = 86
   const count = u.mag + u.ammo
   think(b, u)
@@ -221,7 +222,9 @@ test('early reload conserves partially spent ammunition, and exhausted soldiers 
     b.update(u)
   }
   assert.equal(u.ammo + u.mag, count)
-  assert.equal(u.mag, weapons[u.s.gun].mag)
+  assert.equal(u.mag, weapons[u.s.gun].mag + 1)
+  assert.equal(u.chamber, retained)
+  assert.equal(u.spares.at(-1)?.rounds, 5)
   assert.ok(u.fatigue < 86)
 })
 test('decision scores are reconstructible and rewinding preserves observations, intentions and outcomes', () => {

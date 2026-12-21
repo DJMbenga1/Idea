@@ -1,3 +1,4 @@
+import { swapProgress } from './feed'
 import { plateAt, type Plate, type PlateContact } from './armor'
 import { clamp } from './model'
 import type { Unit } from './sim'
@@ -131,8 +132,17 @@ function rig(u: Unit, time: number, stance: Stance) {
     f,
   )
   const handsDown = u.reload > 0 || u.jam > 0
+  const actionPitch = prone ? 0.07 : -0.42
   const pitch =
-    (u.down ? 0 : caring ? -0.78 : handsDown ? -0.51 : u.target?.down || !u.target ? -0.205 : 0.018) +
+    (u.down
+      ? 0
+      : caring
+        ? -0.78
+        : handsDown
+          ? actionPitch
+          : u.target?.down || !u.target
+            ? -0.205
+            : 0.018) +
     u.rise -
     guard * (prone ? 0.095 : 0.53) -
     flinch * 0.23
@@ -184,8 +194,23 @@ function rig(u: Unit, time: number, stance: Stance) {
       f,
     )
     const grip = barrel(j < 0 ? 0.46 : 0.256, -0.057)
-    const reach = handsDown && j < 0 ? Math.sin(time * 6.3) * 0.47 + 0.5 : 0
-    let hand = mix(grip, offset(hip, 0.24, -0.18, 0.08), reach)
+    let hand = grip
+    if (j < 0 && u.swap) {
+      // Reach the well on removal and insertion. The hand and its collision
+      // volume pause together if the reload clock is interrupted.
+      const t = swapProgress(u)
+      const well = offset(barrel(0.402, -0.113), 0, -0.038, 0)
+      const pouch = offset(hip, prone ? 0.39 : 0.24, -0.18, 0.08)
+      const reach = clamp(1 - Math.abs(t - 0.5) * 6, 0, 1)
+      const working = clamp(Math.min(t, 1 - t) * 4, 0, 1)
+      hand = mix(grip, mix(well, pouch, reach * reach * (3 - 2 * reach)), working)
+    } else if (j < 0 && u.jam) {
+      hand = mix(
+        grip,
+        offset(barrel(0.32 + Math.sin(u.jam * 6) * 0.065), 0, -0.057, 0),
+        Math.min(1, u.jam * 5),
+      )
+    }
     if (caring) {
       const patient = u.aid!.patient
       const self = patient === u

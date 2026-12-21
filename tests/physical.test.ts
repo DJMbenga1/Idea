@@ -5,7 +5,8 @@ import { defaults, toPlan } from '../src/scenario'
 import { freshArmor, plateAt, strikePlate } from '../src/armor'
 import { impactFrame } from '../src/impactView'
 import { bodyHit, castBody, mix, pose } from '../src/body'
-import { exchange, loadKg, malfunction, settleWeapon } from '../src/handling'
+import { advanceReload, beginReload } from '../src/feed'
+import { loadKg, malfunction, settleWeapon } from '../src/handling'
 import { moveUnit } from '../src/motion'
 import { advanceRounds, fly } from '../src/physics'
 import { sampleFlight, surface } from '../src/ballistics'
@@ -114,17 +115,25 @@ test('the top face reflects a shallow descending round and the remaining tick is
 
 test('magazine swaps preserve partials, and stoppages distinguish ejected duds from feed delays', () => {
   const { b, u, launch } = lane()
-  u.spares = [6, 12, 8]
-  u.mag = 4
-  exchange(u)
-  assert.equal(u.mag, 12)
-  assert.deepEqual(u.spares, [6, 4, 8])
-  assert.equal(u.ammo, 18)
+  u.spares.length = 3
+  for (const [i, n] of [6, 12, 8].entries()) u.spares[i].rounds = n
+  u.inserted!.rounds = 3
+  const retained = u.chamber
+  assert.ok(beginReload(b, u, 3))
+  advanceReload(b, u, 3)
+  assert.equal(u.mag, 13)
+  assert.equal(u.chamber, retained)
+  assert.equal(u.inserted!.rounds, 12)
+  assert.deepEqual(
+    u.spares.map((m) => m.rounds),
+    [6, 8, 3],
+  )
+  assert.equal(u.ammo, 17)
   const kg = loadKg(u)
   b.rng = () => 0
   assert.ok(malfunction(b, u))
   assert.equal(u.fault, 'Misfire')
-  assert.equal(u.mag, 11)
+  assert.equal(u.mag, 12)
   assert.ok(loadKg(u) < kg)
   launch()
   assert.equal(b.rounds.length, 0)
@@ -136,7 +145,7 @@ test('magazine swaps preserve partials, and stoppages distinguish ejected duds f
   assert.ok(malfunction(b, u))
   assert.equal(u.fault, 'Feed jam')
   assert.ok(u.jam > delay)
-  assert.equal(u.mag, 11)
+  assert.equal(u.mag, 12)
   assert.equal(u.duds, 1)
 })
 

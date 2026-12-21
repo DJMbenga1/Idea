@@ -1,7 +1,8 @@
+import type { ReviewWeapon } from './weaponReview'
 import { Shots } from './shots'
 import type { Shot, MapShot, FlightReview } from './ballistics'
 import { TeamRadio, type TraceCall } from './radio'
-import { stops, type Stop } from './review'
+import { fieldEvent, stops, type Stop } from './review'
 import { Compare, ContactBook, Listening } from './observations'
 import { useState, useEffect } from 'react'
 import {
@@ -381,9 +382,11 @@ export type ReviewRequest = {
   tab: 'Team' | 'Shots'
   sequence: number
   shot?: { shooter: number; index: number }
+  weapon?: number
 }
 export function Inspector({
   reviewHit,
+  reviewWeapon,
   followRound,
   mapShot,
   flight,
@@ -405,6 +408,7 @@ export function Inspector({
   mapShot: MapShot
   flight?: FlightReview
   review?: ReviewRequest
+  reviewWeapon: ReviewWeapon
   reviewHit: (shooter: Unit, index: number, layer?: number) => void
   plotted?: number
   plot: (n: number) => void
@@ -520,6 +524,8 @@ export function Inspector({
             u={u}
             initial={review?.shot?.shooter === u.s.id ? review.shot.index : undefined}
             reviewHit={reviewHit}
+            reviewWeapon={reviewWeapon}
+            weapon={review?.weapon === u.s.id}
             choose={choose}
             seek={seek}
             followRound={followRound}
@@ -591,11 +597,11 @@ export function StudyControls({
       </button>
       <div className="studyNext">
         <button
-          disabled={!!b.outcome || (u.down && stop !== 'command' && stop !== 'breach')}
+          disabled={!!b.outcome || (u.down && stop !== 'command' && !fieldEvent(stop))}
           onClick={() => next(stop)}
           title={
-            stop === 'breach'
-              ? 'Find the next destroyed crate or wall section anywhere on the field'
+            fieldEvent(stop)
+              ? 'Find the next ' + stop + ' anywhere on the field'
               : 'Pause at the next ' + stop + ' for the selected soldier'
           }
         >

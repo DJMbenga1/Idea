@@ -121,14 +121,19 @@ test('jams delay fire, empty magazines reload, and ammunition can be shared', ()
   assert.equal(u.jams, 1)
   assert.equal(u.shots, 0)
   assert.ok(u.jam > 0)
+  u.fault = undefined
   u.jam = 0
   u.spares = []
-  u.mag = 0
-  m.spares = [30, 30]
+  u.inserted!.rounds = 0
+  Object.assign(u, { chamber: undefined })
+  m.spares.length = 2
+  const passed = m.spares[0]
   think(b, u)
   assert.equal(u.ammo, 30)
   assert.equal(m.ammo, 30)
-  for (let i = 0; i < 4 * hz && !u.mag; i++) b.update(u)
+  for (let i = 0; i < 4 * hz && !u.chamber; i++) b.update(u)
+  assert.equal(u.inserted, passed)
+  assert.equal(u.chamber?.source, passed.id)
   assert.equal(u.mag, 30)
   assert.equal(u.ammo, 0)
 })

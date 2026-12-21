@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.6.3</small>
+            Blackridge<small>PMC Manager · v0.6.4</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -459,8 +459,23 @@ function App() {
             </p>
             <p>
               Select the name beside At impact to inspect that soldier. Expand Plate integrity to compare
-              both plates at the current battle time. Reloads retain partial magazines. A misfire costs a
-              round.
+              both plates at the current battle time.
+            </p>
+            <h3>Follow a magazine</h3>
+            <p>
+              Open Shots and choose Weapon. Each magazine keeps its original team, roster position and
+              letter even when a teammate takes it. G03-A is Gold 03’s first magazine. Round numbers
+              count from the first cartridge fed. The chamber holds one round separately. An early reload
+              can leave a full magazine and one round from the previous magazine in the chamber.
+            </p>
+            <p>
+              Next reload and Next malfunction search both teams. Follow the action to completion or
+              select a timestamp in Weapon history to revisit a stage. A misfire discards one dud. A feed
+              jam keeps the blocked round for another attempt. Neither launches a projectile.
+            </p>
+            <p>
+              Choose a shot in Weapon history to open its flight log. Weapon at launch shows which round
+              fired and what the weapon holds at the end of that step. Latest brings back later events.
             </p>
             <h3>Review a breach</h3>
             <p>

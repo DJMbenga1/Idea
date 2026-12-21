@@ -2,24 +2,13 @@ import { impairment } from './care'
 import { clamp, weapons } from './model'
 import type { Battle, Unit } from './sim'
 
-// Each entry is one magazine. Changing hands or reloading never combines partials.
-export function exchange(u: Unit) {
-  const fullest = Math.max(...u.spares)
-  if (fullest <= u.mag) return
-  const i = u.spares.indexOf(fullest)
-  if (u.mag) u.spares[i] = u.mag
-  else u.spares.splice(i, 1)
-  u.mag = fullest
-  u.aimed = u.mind.carryAim = 0
-}
-
 export function loadKg(u: Unit) {
   const gun = weapons[u.s.gun]
   return (
     gun.weight +
     (u.s.plates ? 6 : 0) +
     (u.kit ? 0.3 : 0) +
-    (u.spares.length + 1) * 0.18 +
+    (u.spares.length + Number(!!u.inserted)) * 0.18 +
     (u.mag + u.ammo) * gun.roundWeight
   )
 }
@@ -46,18 +35,28 @@ export function kick(u: Unit) {
 }
 
 export function malfunction(b: Battle, u: Unit) {
+  if (!u.chamber || u.jam || u.reload || u.down || u.reserve) return false
   const chance =
     0.004 + 0.00036 * (20 - u.s.stats.Fieldcraft) + u.fatigue * 0.00005 + u.heat * u.heat * 0.025
   const roll = b.rng()
   if (roll >= chance) return false
   const misfire = roll < chance * 0.4
   u.fault = misfire ? 'Misfire' : 'Feed jam'
-  if (misfire) {
-    u.mag--
-    u.duds++
-  }
+  const round = u.chamber
+  u.chamber = undefined
+  if (misfire) u.duds++
+  else u.blockedRound = round
   u.burst = u.aimed = u.mind.carryAim = 0
   u.jam = (misfire ? 3.1 : 4.8) - u.s.stats.Fieldcraft * 0.1 + impairment(u, 'arm') * 1.5
+  b.weaponEvents.push({
+    tick: b.tick,
+    soldier: u.s.id,
+    kind: u.fault,
+    round,
+    duration: u.jam,
+    chance,
+    heat: u.heat,
+  })
   u.jams++
   u.state = 'Clearing jam'
   b.log(

@@ -1,3 +1,4 @@
+import { beginReload } from './feed'
 import { coordinated, formationPoint } from './squad'
 import { caution, familiarity } from './cooperation'
 import { considerSupport, commitSupport, requestCover } from './team'
@@ -87,17 +88,15 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !u.target &&
     !covering &&
     u.mag > 0 &&
-    u.spares.some((n) => n > u.mag) &&
     !u.reload &&
     !u.jam &&
     !u.aid &&
     !u.pinned &&
     !incoming &&
     now - u.lastShot > 2.4 &&
-    u.mag / gun.mag < (bold ? 0.15 : watch || protective ? 0.24 : 0.31)
+    u.mag / gun.mag < (bold ? 0.15 : watch || protective ? 0.24 : 0.31) &&
+    beginReload(b, u, 3.45 - u.s.stats.Fieldcraft * 0.06)
   ) {
-    u.reload = 3.45 - u.s.stats.Fieldcraft * 0.06
-    u.burst = 0
     note(b, u, 'Action', 'Early reload', u.mag + ' rounds left and no visible threat.')
   }
   const shift = m.coverKind === 'clear lane'

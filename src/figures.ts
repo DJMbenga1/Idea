@@ -1,3 +1,4 @@
+import { swapProgress } from './feed'
 import { observable } from './field'
 import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
@@ -517,8 +518,20 @@ export class Figures {
     component(0.36, 0.052, 0.28, 0.069, 0.018, steel)
     this.strap(barrel(0.27, -0.013), barrel(0.236, -0.151), 0.028, dim)
     component(0.335, -0.069, 0.079, 0.02, 0.011, steel)
-    component(0.402, -0.08, 0.075, 0.046, 0.13, steel)
-    this.strap(barrel(0.403, -0.115), barrel(0.449, gun === 3 ? -0.258 : -0.195), 0.037, dim)
+    if (u.inserted) {
+      component(0.402, -0.08, 0.075, 0.046, 0.13, steel)
+      this.strap(barrel(0.403, -0.115), barrel(0.449, gun === 3 ? -0.258 : -0.195), 0.037, dim)
+      if (this.detail)
+        for (let n = 0; n < 3; n++) component(0.38 + n * 0.02, -0.096, 0.008, 0.049, 0.084, 0x50544b)
+    } else if (u.swap && !u.down && !treating && (swapProgress(u) > 0.5 || u.swap.stow)) {
+      const hand = limbs[0].hand
+      this.strap(
+        offset(hand, 0, 0.035, 0.081),
+        offset(hand, 0.03, 0.035, gun === 3 ? -0.14 : -0.09),
+        0.035,
+        steel,
+      )
+    }
     component(0.585, 0.003, 0.214, 0.066, 0.074, stock)
     this.strap(barrel(0.676), barrel(length), 0.015, black)
     this.strap(barrel(length - 0.055), barrel(length), 0.023, dim)
@@ -529,7 +542,6 @@ export class Figures {
         component(0.502 + n * 0.021, 0.009, 0.008, 0.069, 0.076, stock === dim ? black : 0x572c19)
         component(0.245 + n * 0.025, 0.064, 0.011, 0.065, 0.009, dim)
       }
-      for (let n = 0; n < 3; n++) component(0.38 + n * 0.02, -0.096, 0.008, 0.049, 0.084, 0x50544b)
       for (const j of [-1, 1]) {
         this.strap(
           offset(barrel(0.241, 0.009), 0, j * 0.034, 0),

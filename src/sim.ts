@@ -1,6 +1,16 @@
 import { freshArmor, type Armor } from './armor'
 import { record, type Shot } from './ballistics'
-import { exchange, settleWeapon, malfunction, kick } from './handling'
+import {
+  advanceClearance,
+  advanceReload,
+  beginReload,
+  cycle,
+  issue,
+  type Feed,
+  type Fault,
+  type WeaponEvent,
+} from './feed'
+import { loadKg, settleWeapon, malfunction, kick } from './handling'
 import type { Handover } from './command'
 import { formationPoint, inCommand, squadState, succeed, type SquadState } from './squad'
 import { moveUnit } from './motion'
@@ -53,7 +63,7 @@ export type Event = {
   tone: 'good' | 'bad' | 'neutral'
 }
 
-export interface Unit extends Point {
+export interface Unit extends Point, Feed {
   squad: SquadState
   s: Soldier
   side: Side
@@ -65,10 +75,9 @@ export interface Unit extends Point {
   goal: Point
   path: Point[]
   travel: number
-  mag: number
-  spares: number[]
+  readonly mag: number
   readonly ammo: number
-  fault?: 'Misfire' | 'Feed jam'
+  fault?: Fault
   duds: number
   heat: number
   rise: number
@@ -188,10 +197,12 @@ export function makeUnit(
     mind: createMind(),
     path: [],
     travel: 0,
-    mag: weapons[s.gun].mag,
-    spares: Array(4).fill(weapons[s.gun].mag),
+    ...issue(side, i, weapons[s.gun].mag),
+    get mag(): number {
+      return (this.inserted?.rounds ?? 0) + (this.chamber || this.blockedRound ? 1 : 0)
+    },
     get ammo(): number {
-      return this.spares.reduce((n, v) => n + v, 0)
+      return this.spares.reduce((n, m) => n + m.rounds, 0)
     },
     heat: 0,
     duds: 0,
@@ -270,6 +281,7 @@ export class Battle {
   rounds: Round[] = []
   traces: Streak[] = []
   events: Event[] = []
+  weaponEvents: WeaponEvent[] = []
   orders: Command[] = []
   dirty = false
   drops: Point[] = []
@@ -492,25 +504,19 @@ export class Battle {
       return
     }
     if (u.jam > 0) {
-      u.jam = Math.max(0, u.jam - dt)
-      if (!u.jam) u.fault = undefined
+      advanceClearance(this, u, dt)
       u.state = 'Clearing jam'
       return
     }
     u.cool -= dt
     if (u.reload > 0) {
-      u.reload -= dt
+      advanceReload(this, u, dt)
       u.state = 'Reloading'
-      if (u.reload <= 0) {
-        u.reload = 0
-        exchange(u)
-      }
       return
     }
     if (!u.mag) {
       if (u.ammo) {
-        u.reload = 3.7 - u.s.stats.Fieldcraft * 0.06 + impairment(u, 'arm') * 2.1
-        u.burst = 0
+        beginReload(this, u, 3.7 - u.s.stats.Fieldcraft * 0.06 + impairment(u, 'arm') * 2.1)
       } else u.state = 'Out of ammo'
       return
     }
@@ -585,7 +591,7 @@ export class Battle {
     u.cool = u.burst ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
   }
   fire(u: Unit, v: Unit) {
-    if (!u.mag || u.jam || u.reload || u.down || u.reserve) return
+    if (!u.chamber || !u.inserted || u.jam || u.reload || u.down || u.reserve) return
     const gun = weapons[u.s.gun]
     const muzzle = launchPoint(this, u, v)
     const range = distance(muzzle, v)
@@ -611,6 +617,13 @@ export class Battle {
       Math.atan2(dz, Math.max(range, 0.01)) + (4.905 * range) / (gun.speed * gun.speed) + vertical
     const speed = gun.speed * Math.cos(pitch)
     const shot: Shot = {
+      feed: {
+        round: u.chamber,
+        inserted: u.inserted.id,
+        rounds: u.inserted.rounds,
+        heat: u.heat,
+        load: loadKg(u),
+      },
       tick: this.tick,
       target: this.name(v),
       aim: { x: v.x, y: v.y, z: elevation(this.map, v.x, v.y) + aim },
@@ -645,7 +658,7 @@ export class Battle {
     })
     finishResponse(this, u, 'Fired')
     u.shots++
-    u.mag--
+    cycle(u)
     kick(u)
     u.lastShot = this.time
     hear(this, u)

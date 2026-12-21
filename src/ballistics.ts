@@ -1,3 +1,4 @@
+import type { LaunchFeed } from './feed'
 import type { CoverDamage } from './destruction'
 import { foundation, type Box, type Point } from './arena'
 import type { BodyStrike, Stance, Vec } from './body'
@@ -33,6 +34,7 @@ export interface ImpactReview {
 }
 
 export interface Shot {
+  feed: LaunchFeed
   impact?: ImpactReview
   tick: number
   target: string

@@ -1712,9 +1712,6 @@
   min-width: 40px;
   position: relative;
 }
-.magazines div:first-child {
-  color: var(--gold);
-}
 .magazines b {
   display: block;
   font-size: 16px;

@@ -1,6 +1,6 @@
 import type { FlightReview, MapShot } from './ballistics'
 import { originCall, activeCall } from './cooperation'
-import { occurred, type Stop } from './review'
+import { fieldEvent, occurred, weaponStop, type Stop } from './review'
 import { useEffect, useState, useRef } from 'react'
 import {
   Pause,
@@ -341,9 +341,21 @@ export function Live({
       shot: { shooter: id, index },
     }))
   }
+  function reviewWeapon(id: number, at?: number) {
+    const unit = b.units.find((v) => v.s.id === id)!
+    if (at == null) {
+      // An action clock can pause, so follow actual progress to completion.
+      while (!b.outcome && !unit.down && (unit.jam || unit.reload)) advance(1)
+    }
+    const snapshot = seek(at ?? b.tick)
+    if (!snapshot) return
+    setPerception(false)
+    track(snapshot.units.find((v) => v.s.id === id)!)
+    requestReview((previous) => ({ tab: 'Shots', sequence: (previous?.sequence ?? 0) + 1, weapon: id }))
+  }
   function next(stop: Stop) {
     const teamWide = stop === 'command'
-    const global = teamWide || stop === 'breach'
+    const global = teamWide || fieldEvent(stop)
     if (!reviewable || (!global && subject.down) || b.outcome) return
     if (flight) reset()
     mark(undefined)
@@ -354,6 +366,10 @@ export function Live({
       advance(1)
     } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
+    if (found && (stop === 'reload' || stop === 'malfunction')) {
+      reviewWeapon(weaponStop(b, stop)!.soldier, b.tick)
+      return
+    }
     if (found && stop === 'breach') {
       const broken = b.rubble.find((r) => r.tick === b.tick)!
       reviewHit(
@@ -747,7 +763,7 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.6.3 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.6.4 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
               <button
@@ -788,8 +804,8 @@ export function Live({
           )}
           {inspecting && miss?.id === selected && miss.tick === b.tick && (
             <div className="missedStop" role="status">
-              {miss.stop === 'breach' ? (
-                'No later breach · Battle ended'
+              {fieldEvent(miss.stop) ? (
+                'No later ' + miss.stop + ' · Battle ended'
               ) : (
                 <>
                   No later {miss.stop} for{' '}
@@ -953,6 +969,7 @@ export function Live({
           {inspecting ? (
             <Inspector
               reviewHit={reviewHit}
+              reviewWeapon={reviewWeapon}
               mapShot={mapShot}
               flight={flight}
               followRound={(shot) => {

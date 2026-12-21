@@ -1,8 +1,26 @@
 # Blackridge
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. In version 0.6.3, concentrated fire can open a gap in a stone barricade while the ends still protect the soldiers behind them. Replay the shot that made the opening and see how much damage earlier strikes did.
+A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.6.4 lets you trace a shot back to a specific cartridge, including a round held in the chamber through a magazine change.
 
-## Physical reality in 0.6.3
+## Physical reality in 0.6.4
+
+### Follow a magazine
+
+Open **Playground**, choose **Karsk Valley** with seed **42825** and keep the starting four-on-four teams. Pause the battle and use **Next malfunction** or **Next reload** from the menu beside Next decision. Both search across the battlefield. Alternatively, press **Resolve**, open **Inspector → Shots → Weapon** and select an event under **Both teams**. Use **Latest** after a rewind to restore later events.
+
+| Time | Event | What to check |
+| --- | --- | --- |
+| 00:40.77 | Voss · Feed jam | G01-A round 9 is blocked. **Follow clearance** ends at 00:44.20 with the same round in the chamber. |
+| 00:43.15 | Cole · Misfire | G03-A round 18 is discarded. The shot count stays at 17. Clearing the stoppage chambers round 19. |
+| 01:10.27 | Voss · Empty reload | Voss drops an empty magazine, inserts G01-B and chambers its first round. That leaves 29 rounds in the magazine. |
+| 01:12.20 | Cole · Early reload | Choose **Follow reload**. At 01:14.85, G03-A is stowed with six rounds. G03-B holds 45. The chamber still holds round 39 from G03-A. |
+| 01:17.87 | Cole · Shot #38 | Choose **Next shot** after Cole’s reload. The flight log shows that round 39 from G03-A hit stone. Round 18 was a dud, which explains why shot 38 used cartridge 39. |
+
+Magazine IDs keep their original team, roster position and letter. **G03-A** is Gold 03’s first magazine. The number on a cartridge is its original feed order. Each soldier starts with five magazines’ worth of ammunition. The first cartridge comes out of the first magazine during setup. The roster shows rounds in the weapon, including the chamber or blocked feed, followed by spare rounds. After an early reload the weapon can hold a full magazine plus one chambered round.
+
+Select a stage in **Weapon history** to inspect removal, insertion or completion. A soldier cannot fire during a reload or stoppage. First aid, a stun or panic can pause an action. Following it advances the whole battle, so overlapping events may appear in the **Both teams** menu. A soldier who falls or a battle that ends can leave a reload unfinished.
+
+Choose a shot in **Weapon history** to see its flight. The flight log records the source cartridge, inserted magazine, load, heat and recoil immediately before firing. **Weapon at launch** pauses the battle at the end of the firing step. It identifies the shot just fired and shows the chamber after the weapon cycled.
 
 ### Find a breach
 
@@ -53,7 +71,7 @@ The profile plots height above the map datum against distance traveled. Its vert
 - **Timing and near misses.** Within each 25 ms step, the earliest contact takes effect first. A round can break a barricade or weaken a plate before a later round reaches it. Exact ties follow launch order. A close pass triggers stress once per soldier per round, when the round passes the soldier with a clear line between them. Cover can shield the soldier. Height above the soldier’s stance counts toward clearance.
 - **Body and vest.** Ellipsoids follow the head, chest, abdomen and pelvis. Capsules follow the neck, limbs and feet. The first region touched counts, including an arm in front of a vest. Front and back plates follow the chest separately, leaving the sides and lower abdomen exposed.
 - **Plate damage.** Each plate begins a battle with nine intact zones. The angle of the incoming round changes the effective thickness, with a cap at grazing angles. Resistance depends on the struck zone’s integrity. A stop can cause blunt trauma. A penetration breaks the zone and passes residual energy to the body. Zones sharing an edge absorb some damage. A broken zone offers no further resistance. The opposite plate takes no damage.
-- **Handling and ammunition.** Recoil carries into the next shot and settles over time. Posture, injuries and balance affect control. Each weapon starts with one loaded magazine and four spares. A swap takes the fullest spare and keeps a partial magazine separate. Nearby teammates with the same weapon can pass a whole magazine. Heat, fatigue and fieldcraft affect the chance of a malfunction. A misfire discards a dud. A feed jam takes longer to clear and retains the round.
+- **Handling and ammunition.** Recoil carries into the next shot and settles over time. Posture, injuries and balance affect control. A swap takes the fullest spare, keeps a partial magazine separate and drops an empty one. Reloading moves the support hand and its collision volume with the action timer. Nearby teammates with the same weapon can pass a whole magazine. Heat, fatigue and fieldcraft affect the chance of a malfunction. A misfire discards a dud. A feed jam takes longer to clear and retains the round.
 - **Movement.** Acceleration limits starting, turning and stopping. Abrupt changes, impacts and firing disturb balance. The weapon, magazines, ammunition, dressing and vest contribute to carried weight. Distance, climbing, stance and changes of speed affect fatigue. Rest restores balance and reduces fatigue.
 
 The dimensions, resistance, injury and handling values are game approximations. Energy percentages are relative to each round at launch. Bodies stop the round at the first struck region. Downed soldiers are excluded from further hits. The simulation samples the pose once per step, and the display enlarges figures for readability. Replaying an older save with this version can change the whole encounter. Earlier walkthroughs and benchmarks below describe their original builds.
@@ -154,7 +172,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-The battlefield shows **v0.6.3 · WebGL 3D** or **v0.6.3 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+The battlefield shows **v0.6.4 · WebGL 3D** or **v0.6.4 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -181,7 +199,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.6.3. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.6.4. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -195,7 +213,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Exercise perception, decisions, replay, rendering, campaign progress, field care and large encounters |
-| `npm run physics` | Audit ammunition, flights, cover damage, breaches, close passes, impact views and armor across 24 seeded matches |
+| `npm run physics` | Audit cartridge identities, flights, cover damage, breaches, close passes, impact views and armor across 24 seeded matches |
 | `npm run command` | Compare first handovers using Automatic and the second soldier as deputy |
 | `npm run formations` | Measure spacing and recovery from unclear directions in 16 repeatable matches |
 | `npm run study` | Compare 24 repeatable four-on-four playground battles across the four maps |
@@ -206,19 +224,19 @@ npm run dev
 
 ## Simulation checks
 
-### Shot accounting in v0.6.3
+### Shot accounting in v0.6.4
 
-`npm run physics` cycles through all four maps with seeds 42817–42840. The audit checks magazine totals, flight times, distance traveled and energy at each contact. It traces the incoming view through the hit marker and checks the body region and armor zone. It also checks the integrity history of each damaged structure, matches every opening to its shot and verifies which sections are still solid.
+`npm run physics` cycles through all four maps with seeds 42817–42840. The audit checks that every issued magazine ends up in a weapon, in a pouch or discarded empty. Every cartridge that left a magazine must be accounted for exactly once as fired, discarded as a dud, chambered or blocked in a feed. The audit also verifies flight times, distance, energy, struck body regions and plate zones. It matches every opening to a shot and checks the history and remaining solid sections of damaged cover.
 
-| Outcome across 24 matches | v0.6.0 | v0.6.1 | v0.6.2 | v0.6.3 |
-| --- | ---: | ---: | ---: | ---: |
-| Left the map | 1,107 | 1,171 | 1,156 | 1,147 |
-| Stopped on terrain, cover or armor | 678 | 769 | 760 | 718 |
-| Reached a body region | 192 | 208 | 207 | 192 |
-| Airborne when the battle ended | 3 | 6 | 6 | 2 |
-| **Total rounds** | **1,980** | **2,154** | **2,129** | **2,059** |
+| Outcome across 24 matches | v0.6.0 | v0.6.1 | v0.6.2 | v0.6.3 | v0.6.4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Left the map | 1,107 | 1,171 | 1,156 | 1,147 | 1,150 |
+| Stopped on terrain, cover or armor | 678 | 769 | 760 | 718 | 717 |
+| Reached a body region | 192 | 208 | 207 | 192 | 193 |
+| Airborne when the battle ended | 3 | 6 | 6 | 2 | 1 |
+| **Total rounds** | **1,980** | **2,154** | **2,129** | **2,059** | **2,061** |
 
-In v0.6.3, 391 strikes on destructible cover broke 35 stone sections and 19 crates. The audit recorded 194 impacts on soldiers, including two armor stops. None of these matches included a plate penetration. The separate seed 42846 replay checks penetration and rewind. The 24 matches included 139 penetrations, 38 deflections and 2,016 close passes. Six of 15 malfunctions discarded a dud.
+The matches in v0.6.4 started with 960 magazines. Soldiers began 18 reloads and fired 13 retained chambered rounds after a swap. Six misfires and nine feed jams produced no projectiles. There were 392 strikes on destructible cover, 35 broken stone sections, 19 shattered crates, 140 penetrations, 38 deflections and 2,017 close passes. Of 195 impacts on soldiers, two stopped at armor. The separate seed 42846 replay checks plate penetration and rewind.
 
 ### Leadership changes in v0.5.2
 
@@ -289,7 +307,8 @@ All 224 campaign checks finished before the limit. Difficulty still needs tuning
 - `src/perception.ts` maintains personal observations, delayed messages, sensory limits and contact priorities. `src/evidence.ts` combines reports, records historical estimates and models hearing loss after loud shots. `src/judgment.ts` evaluates actions and records changes of intent.
 - `src/memory.ts` maintains anonymous areas and estimates movement. `src/cover.ts` compares nearby routes. `src/psychology.ts` handles response timing and judgment errors.
 - `src/inspector.tsx` displays decisions and history. `src/observations.tsx` shows comparisons and evidence. `src/review.ts` detects the selected replay event. `src/analysis.tsx` displays timing, cover comparisons and judgment replays. `src/field.ts` renders the perception layer. `src/scenario.ts` converts playground settings into repeatable matches.
-- `src/handling.ts` manages recoil, heat, stoppages and magazine swaps. `src/motion.ts` applies acceleration, weight and exertion. `src/ballistics.ts` resolves material interactions and records contact data for `src/shots.tsx`.
+- `src/feed.ts` tracks individual magazines, chambered cartridges, jam clearance and reloads. `src/weaponReview.tsx` displays the feed diagram and event history.
+- `src/handling.ts` manages recoil, heat, load and stoppages. `src/motion.ts` applies acceleration, weight and exertion. `src/ballistics.ts` resolves material interactions and records contact data for `src/shots.tsx`.
 - `src/destruction.ts` tracks damage by section and splits breached walls into surviving pieces. `src/coverImpact.tsx` shows the structure before and after a contact.
 - `src/body.ts` shares an articulated pose between collision volumes and animated models. `src/physics.ts` handles gravity, penetration, ricochet, damage to cover, injuries and bleeding. `src/care.ts` manages treatment decisions, interruptions and stabilization.
 - `src/figures.ts` and `src/tailoring.ts` use instanced Three.js meshes with an orthographic camera. `src/inspection.tsx` uses the same animated figures for the soldier editor. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. `src/useFigures.ts` switches to the CPU renderer in `src/software.ts` if WebGL 2 is unavailable or the context is lost. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.

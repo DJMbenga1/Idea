@@ -4,6 +4,7 @@ import { sectionWidth, type CoverDamage } from '../src/destruction'
 import { sampleFlight } from '../src/ballistics'
 import { castBody } from '../src/body'
 import { impactFrame } from '../src/impactView'
+import type { Cartridge } from '../src/feed'
 import { weapons } from '../src/model'
 import { defaults, toPlan } from '../src/scenario'
 import { Battle } from '../src/sim'
@@ -13,6 +14,9 @@ const totals = {
   rounds: 0,
   malfunctions: 0,
   duds: 0,
+  reloads: 0,
+  retainedShots: 0,
+  magazines: 0,
   coverContacts: 0,
   stoneSections: 0,
   crates: 0,
@@ -27,7 +31,41 @@ const endings: Record<string, number> = {}
 for (let i = 0; i < runs; i++) {
   const seed = 42817 + i
   const b = new Battle(toPlan({ ...defaults(), map: i % 4, seed }))
+  // Keep the original issue list. Every cartridge must end up in exactly
+  // one place, even across a transfer, an interrupted swap or a stoppage.
+  const issued = new Map(
+    b.units.flatMap((u) =>
+      [u.inserted!, ...u.spares].map(
+        (m) => [m.id, { side: u.side, gun: u.s.gun, capacity: weapons[u.s.gun].mag }] as const,
+      ),
+    ),
+  )
+  assert.equal(issued.size, b.units.length * 5)
+  totals.magazines += issued.size
   while (!b.outcome) b.step()
+  const counts = new Map<string, number>()
+  const consumed = new Map<string, Set<number>>()
+  function account(round: Cartridge, side: number, gun: number) {
+    const { source, number } = round
+    const m = issued.get(source)
+    assert.ok(m && m.gun === gun && m.side === side, source)
+    assert.ok(Number.isInteger(number) && number > 0 && number <= m.capacity, source)
+    const set = consumed.get(source) ?? new Set<number>()
+    assert.ok(!set.has(number), seed + ' · duplicate ' + source + ' #' + number)
+    set.add(number)
+    consumed.set(source, set)
+  }
+  for (const e of b.weaponEvents) {
+    if (e.kind === 'Reload') totals.reloads++
+    if (e.kind === 'Dropped') {
+      assert.ok(issued.has(e.magazine) && !counts.has(e.magazine) && !e.rounds)
+      counts.set(e.magazine, 0)
+    }
+    if (e.kind === 'Misfire') {
+      const u = b.units.find((v) => v.s.id === e.soldier)!
+      account(e.round, u.side, u.s.gun)
+    }
+  }
   assert.equal(b.rounds.length, 0)
   const history = new Map<string, CoverDamage[]>()
   const openings = new Set(b.rubble)
@@ -35,8 +73,21 @@ for (let i = 0; i < runs; i++) {
   for (const u of b.units) {
     const label = seed + ' · ' + b.name(u)
     const magazine = weapons[u.s.gun].mag
-    for (const n of [u.mag, ...u.spares])
-      assert.ok(Number.isInteger(n) && n >= 0 && n <= magazine, label)
+    for (const m of [...u.spares, ...(u.inserted ? [u.inserted] : [])]) {
+      const origin = issued.get(m.id)
+      assert.ok(origin && origin.side === u.side && origin.gun === u.s.gun && !counts.has(m.id), label)
+      assert.ok(Number.isInteger(m.rounds) && m.rounds >= 0 && m.rounds <= magazine, label)
+      counts.set(m.id, m.rounds)
+    }
+    assert.ok(!u.chamber || !u.blockedRound, label)
+    if (u.chamber) account(u.chamber, u.side, u.s.gun)
+    if (u.blockedRound) account(u.blockedRound, u.side, u.s.gun)
+    assert.equal(!!u.blockedRound, u.fault === 'Feed jam', label)
+    assert.equal(
+      b.weaponEvents.filter((e) => e.soldier === u.s.id && e.kind === 'Misfire').length,
+      u.duds,
+      label,
+    )
     // Compatible magazines can change hands within a team.
     const key = u.side + '/' + u.s.gun
     stock.set(key, (stock.get(key) ?? 0) + u.mag + u.ammo + u.shots + u.duds - 5 * magazine)
@@ -44,6 +95,9 @@ for (let i = 0; i < runs; i++) {
     totals.duds += u.duds
     assert.equal(u.shots, u.shotLog.length, label)
     for (const [number, shot] of u.shotLog.entries()) {
+      account(shot.feed.round, u.side, u.s.gun)
+      if (shot.feed.round.source !== shot.feed.inserted) totals.retainedShots++
+      else assert.equal(shot.feed.round.number + shot.feed.rounds, magazine, label)
       let energy = 1,
         meters = 0,
         seconds = 0
@@ -144,6 +198,13 @@ for (let i = 0; i < runs; i++) {
       endings[end.result] = (endings[end.result] ?? 0) + 1
       totals.rounds++
     }
+  }
+  assert.equal(counts.size, issued.size)
+  for (const [id, { capacity }] of issued) {
+    const fed = capacity - counts.get(id)!
+    const used = consumed.get(id)
+    assert.equal(used?.size ?? 0, fed, id)
+    for (let n = 1; n <= fed; n++) assert.ok(used!.has(n), id)
   }
   assert.equal(openings.size, 0)
   for (const contacts of history.values()) {
