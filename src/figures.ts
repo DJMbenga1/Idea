@@ -8,7 +8,7 @@ import { elevation } from './arena'
 import { clamp } from './model'
 import { fabric, panel } from './tailoring'
 
-export const cameraScale = (width: number, height: number) => Math.min(0.75, 512 / width, 384 / height)
+export const cameraScale = (width: number, height: number) => Math.min(0.75, 352 / width, 288 / height)
 export const figureScale = (zoom: number) => clamp(2.1 - zoom * 0.075, 1.35, 1.98)
 const up = new THREE.Vector3(0, 1, 0)
 const color = new THREE.Color()
@@ -19,13 +19,13 @@ const olive = 0x54573e,
 const dim = 0x272a24,
   steel = 0x484b46
 const flesh = [
-  0xb47e5c, 0xc99b79, 0xbf906f, 0xc68d6c, 0xc6a180, 0xc6a389, 0xb78a61, 0xcc9567, 0x91603f, 0x71462e,
+  0xb47e5c, 0xc99b79, 0x714733, 0xc68d6c, 0xc6a180, 0xc6a389, 0xb78a61, 0xcc9567, 0x91603f, 0x71462e,
   0xd2a778, 0xaa7951, 0xc99674, 0x75442b, 0xc98a64, 0xc5967b,
 ]
 
 const faceIndex = (id: number) =>
-  [0, 4, 5, 10, 12].includes(id) ? 0 : [3, 14].includes(id) ? 1 : id === 9 ? 3 : 2
-const complexion = (id: number) => (id === 13 ? 0x805846 : 0xfff7e9)
+  [0, 3, 4, 5, 10, 12].includes(id) ? 0 : id === 14 ? 1 : id === 9 ? 3 : 2
+const complexion = (id: number) => (id === 2 || id === 13 ? 0x805846 : 0xfff7e9)
 // Geometry and materials are instanced across every visible character.
 export class Figures {
   private renderer: THREE.WebGLRenderer | SoftwareRenderer
@@ -328,31 +328,15 @@ export class Figures {
       new THREE.Euler(fall * 0.46, -scan, tilt + fall * (u.stance === 'Prone' ? -0.59 : 0.86), 'YXZ'),
     )
     const face = faceIndex(id)
-    const headSize = face === 1 || face === 3 ? 0.955 : 1
-    const crown = (x: number, y: number, z: number) =>
-      offset(head, x * headSize, y * headSize, z * headSize)
-    this.part(
-      this.faces[face],
-      head,
-      0.11 * headSize,
-      0.091 * headSize,
-      0.256 * headSize,
-      complexion(id),
-    )
+    const crown = (x: number, y: number, z: number) => offset(head, x, y, z)
+    this.part(this.faces[face], head, 0.11, 0.091, 0.256, complexion(id))
     this.oval(crown(-0.042, 0, 0.004), 0.096, 0.094, 0.119, 0x302820)
     this.oval(crown(-0.034, 0, -0.04), 0.078, 0.085, 0.073, skin)
     const hat = crown(-0.012, 0, 0.136)
-    this.oval(crown(-0.014, 0, 0.082), 0.151 * headSize, 0.136 * headSize, 0.03, dim)
-    this.part(this.helmets[u.side], hat, 0.153 * headSize, 0.136 * headSize, 0.137 * headSize, camo)
+    this.oval(crown(-0.014, 0, 0.082), 0.151, 0.136, 0.03, dim)
+    this.part(this.helmets[u.side], hat, 0.153, 0.136, 0.137, camo)
     const band = crown(-0.012, 0, 0.104)
-    this.strap(
-      offset(band, 0, 0, -0.012),
-      offset(band, 0, 0, 0.012),
-      0.148 * headSize,
-      gear,
-      false,
-      0.139 * headSize,
-    )
+    this.strap(offset(band, 0, 0, -0.012), offset(band, 0, 0, 0.012), 0.148, gear, false, 0.139)
     this.kit(crown(0.132, 0, 0.119), 0.025, 0.059, 0.053, dim)
     this.kit(crown(0.143, 0, 0.121), 0.011, 0.039, 0.034, black)
     for (const j of [-1, 1]) {

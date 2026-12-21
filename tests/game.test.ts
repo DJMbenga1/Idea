@@ -1,7 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Battle, hz, limit, tick, resume } from '../src/sim'
-import { advance, createCompany, develop, equip, hire, payroll, settle } from '../src/campaign'
+import {
+  advance,
+  createCompany,
+  loadCompany,
+  develop,
+  equip,
+  hire,
+  payroll,
+  settle,
+} from '../src/campaign'
 import { missions, soldier, type Plan, type RecordBattle } from '../src/model'
 import { clear, arena, Paths } from '../src/arena'
 
@@ -158,4 +167,21 @@ test('maximum engagement finishes on each map with all units in bounds', () => {
       assert.ok(!u.reserve && u.mag >= 0 && u.ammo >= 0)
     }
   }
+})
+
+test('updated personnel names carry through existing contracts, saved mail and replay plans', () => {
+  const c = createCompany()
+  c.team.push(soldier(3), soldier(9), soldier(14), soldier(19), soldier(25), soldier(30))
+  c.battle = { plan: { ...plan(), team: c.team }, commands: [], tick: 42 }
+  c.inbox[0].body = 'Medical check complete. Sean Ryan can be assigned to the next operation.'
+  c.ledger[0].text = 'Signed Andrej Petric'
+  const names = c.team.slice(2).map((s) => s.name.split(' ')[0])
+  assert.deepEqual(names, ['Andrej', 'Moussa', 'Sean', 'Stefan', 'Idrissa', 'Patrick'])
+  const legacy = ['Anja', 'Amina', 'Nora', 'Mira', 'Awa', 'Maeve']
+  const saved = names.reduce(
+    (json, name, i) => json.replaceAll(name + ' ', legacy[i] + ' '),
+    JSON.stringify(c),
+  )
+  assert.deepEqual(loadCompany(saved), c)
+  assert.deepEqual(loadCompany(JSON.stringify(c)), c)
 })

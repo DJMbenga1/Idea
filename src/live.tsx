@@ -24,7 +24,6 @@ import {
 import { draw, pick, screenY, type Camera } from './view'
 import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
 import { weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
-import { Flag } from './terminal'
 import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
@@ -32,6 +31,8 @@ import { condition, injuryName } from './care'
 import { useFigures } from './useFigures'
 import { Inspector, StudyControls } from './inspector'
 import { BattleAudio } from './sound'
+
+const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
 
 export function Live({
   record,
@@ -349,74 +350,79 @@ export function Live({
     checkpoint()
     update()
   }
+  const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
   useEffect(() => {
-    const el = canvas.current!,
-      points = new Map<number, number[]>()
+    const el = canvas.current!
     function wheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey) return
       e.preventDefault()
       zoom(Math.exp(-e.deltaY * 0.0015))
     }
-    let tap: number[] | undefined
     function down(e: PointerEvent) {
-      tap = points.size ? undefined : [e.clientX, e.clientY]
+      if (e.button !== 0 || !e.isPrimary) return
       el.setPointerCapture(e.pointerId)
-      points.set(e.pointerId, [e.clientX, e.clientY])
+      drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
     }
     function move(e: PointerEvent) {
-      const p = points.get(e.pointerId)
-      if (!p) return
-      if (tap && Math.hypot(tap[0] - e.clientX, tap[1] - e.clientY) < 5) return
-      tap = undefined
-      const cam = camera.current,
-        s = Math.min(el.clientWidth / 100, el.clientHeight / 50) * cam.zoom
-      const q = [...points].find(([id]) => id !== e.pointerId)?.[1]
-      if (q)
-        zoom(
-          Math.hypot(e.clientX - q[0], e.clientY - q[1]) /
-            Math.max(1, Math.hypot(p[0] - q[0], p[1] - q[1])),
-        )
-      else {
-        opening.current = false
-        follow(undefined)
-        auto(false)
-        cam.x -= (e.clientX - p[0]) / s
-        cam.y -= (e.clientY - p[1]) / s
-      }
-      points.set(e.pointerId, [e.clientX, e.clientY])
+      const p = drag.current
+      if (!p || p.id !== e.pointerId) return
+      const dx = e.clientX - p.x,
+        dy = e.clientY - p.y
+      if (!p.moved && Math.hypot(dx, dy) < 5) return
+      const cam = camera.current
+      const scale = Math.min(el.clientWidth / 100, el.clientHeight / 50) * cam.zoom
+      opening.current = false
+      follow(undefined)
+      auto(false)
+      cam.x -= dx / scale
+      cam.y -= dy / scale
+      drag.current = { id: p.id, x: e.clientX, y: e.clientY, moved: true }
     }
     function up(e: PointerEvent) {
-      if (tap && e.type === 'pointerup') {
+      const p = drag.current
+      if (!p || p.id !== e.pointerId) return
+      drag.current = null
+      if (!p.moved && e.type === 'pointerup') {
         const unit = pick(b, camera.current, el, e.clientX, e.clientY, observer)
         if (unit) {
           if (inspecting && !focus && camera.current.zoom < 4) choose(unit)
           else track(unit)
         }
       }
-      tap = undefined
-      points.delete(e.pointerId)
     }
-    function space(e: KeyboardEvent) {
+    function keydown(e: KeyboardEvent) {
       if (
-        e.code === 'Space' &&
-        !e.repeat &&
-        !confirm &&
-        !(e.target instanceof HTMLButtonElement) &&
-        !(e.target instanceof HTMLSelectElement)
-      ) {
-        e.preventDefault()
-        if (plotted != null || (signal != null && watchUntil == null)) reset()
-        pause((v) => !v)
-      }
+        confirm ||
+        b.outcome ||
+        e.defaultPrevented ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        (e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]'))
+      )
+        return
+      if (e.key === '+' || e.key === '=') zoom(1.55)
+      else if (e.key === '-') zoom(1 / 1.55)
+      else if (e.key === '0') reset()
+      else if (/^[1-5]$/.test(e.key)) setSpeed(playbackSpeeds[Number(e.key) - 1])
+      else if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+        if (!e.repeat) {
+          if (plotted != null || (signal != null && watchUntil == null)) reset()
+          pause((v) => !v)
+          checkpoint()
+        }
+      } else return
+      e.preventDefault()
     }
     el.addEventListener('wheel', wheel, { passive: false })
     el.onpointerdown = down
     el.onpointermove = move
     el.onpointerup = up
     el.onlostpointercapture = up
-    window.addEventListener('keydown', space)
+    window.addEventListener('keydown', keydown)
     return () => {
       el.removeEventListener('wheel', wheel)
-      window.removeEventListener('keydown', space)
+      window.removeEventListener('keydown', keydown)
     }
   }, [confirm, b, observer, inspecting, focus, director, plotted, signal, watchUntil])
   useEffect(() => {
@@ -577,7 +583,7 @@ export function Live({
   }, [audio, paused, confirm, b.outcome])
   const treatment = focus && (focus.aid ?? b.units.find((v) => v.aid?.patient === focus)?.aid)
   const portrait = (u: Unit) =>
-    !lab && u.side ? <Flag country={b.plan.mission.enemy} /> : <Avatar s={u.s} />
+    !lab && u.side ? <span className="unitCode">{b.plan.mission.enemy}</span> : <Avatar s={u.s} />
   const done = b.outcome
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
@@ -646,9 +652,11 @@ export function Live({
               {paused ? <Play /> : <Pause />}
             </button>
             <div className="segments">
-              {[0.25, 0.5, 1, 2, 4].map((v) => (
+              {playbackSpeeds.map((v, i) => (
                 <button
                   key={v}
+                  aria-keyshortcuts={String(i + 1)}
+                  title={v + '× playback [' + (i + 1) + ']'}
                   className={speed === v ? 'on' : ''}
                   onClick={(e) => {
                     setSpeed(v)
@@ -812,16 +820,22 @@ export function Live({
               <Video />
               Director
             </button>
-            <button className="icon" aria-label="Zoom in" onClick={() => zoom(1.55)}>
+            <button className="icon" aria-label="Zoom in" title="Zoom in [+]" onClick={() => zoom(1.55)}>
               <ZoomIn />
             </button>
-            <button className="icon" aria-label="Zoom out" onClick={() => zoom(1 / 1.55)}>
+            <button
+              className="icon"
+              aria-label="Zoom out"
+              title="Zoom out [−]"
+              onClick={() => zoom(1 / 1.55)}
+            >
               <ZoomOut />
             </button>
             <button
               className="icon director overview"
               aria-label="Reset camera"
-              title="Whole battlefield"
+              title="Whole battlefield [0]"
+              aria-keyshortcuts="0"
               onClick={reset}
             >
               <Maximize />

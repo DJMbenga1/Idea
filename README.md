@@ -1,8 +1,16 @@
 # Blackridge · Vardania 1986
 
+> **Desktop only.** Blackridge is designed for a desktop or laptop computer with a keyboard and mouse. Use a browser window of 1280 × 720 or larger. Phones and tablets are unsupported.
+
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
-## Cold War campaign proposal
+## Field terminal
+
+The overview combines the morning report, a dithered aerial photograph of the Orna crossing, the contract register and up to two personnel files, with available staff listed first. The 16 fictional identification photos are digitized at 40 × 40 pixels each.
+
+Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
+
+## Cold War campaign
 
 - **Pick a client each morning.** Each army offers two contracts, including one against a two-person patrol. On day one, choose Dustfall for the U.S. Army or Sawmill for the Soviet Army. You can switch clients the next day. The four sectors rotate through the risk levels, with 12 named operations in total.
 - **Watch the front.** Victory puts the sector under the client's control. Defeat or withdrawal gives it to the opposing army. A timeout leaves it contested. The overview reports the latest outcome and the board tracks sector control. Control records the front line and leaves all contracts available.
@@ -23,7 +31,7 @@ Select a **Deputy** in campaign deployment or for either Adaptive squad in the p
 Use Belov Mill with the starting four-on-four teams, Adaptive squad and Reports + cover. Set **Gold deputy** to **Evan Hayes**.
 
 1. With seed **42822**, select **Next command**. Voss falls at **00:43.55**. Hayes issues his first order at **00:45.65**. Cole understands an order at **00:49.42**. Compare with Automatic below. A quicker handover can still leave a soldier waiting longer.
-2. With seed **42826**, set **Noah Cole** to **Veteran** and keep Hayes as deputy. Start the match and select **Anja Petric**. Choose **Next rally**. At **00:35.62**, she starts keeping pace with Cole while Hayes reorganizes. Review both sides in the formation log.
+2. With seed **42826**, set **Noah Cole** to **Veteran** and keep Hayes as deputy. Start the match and select **Andrej Petric**. Choose **Next rally**. At **00:35.62**, he starts keeping pace with Cole while Hayes reorganizes. Review both sides in the formation log.
 
 ## The functioning squad
 
@@ -52,9 +60,9 @@ Open **Playground** and choose **Reset setup** to restore the four-on-four match
 Use the default scenario with **Pairs only** on both sides and both radios on **Reports + cover**. Keep both sides in Pairs only after resetting for these examples.
 
 1. Start the battle, press **Resolve** and open **Results**. Select **Petric covered Voss · 3.3 m** under Gold. The game replays the exchange at half speed, then pauses.
-2. At **00:09.35**, Voss asks Petric for cover. Expand **Why Petric?** in **Team**. Hayes is his assigned partner, but he is moving. Petric reported the same area and has already stopped. Her score of 7.4 beats Cole’s 5.4 and Hayes’s 5.2.
+2. At **00:09.35**, Voss asks Petric for cover. Expand **Why Petric?** in **Team**. Hayes is his assigned partner, but he is moving. Petric reported the same area and has already stopped. His score of 7.4 beats Cole’s 5.4 and Hayes’s 5.2.
 3. Petric agrees at **00:09.80**. Voss starts moving at **00:10.60** and reaches his stop at **00:11.92**. The gold diamond marks the planned stop. The solid line traces actual movement. The meter shows how much of the move Petric could watch. The clock rounds down from 25 ms simulation steps.
-4. Select **See return offer**. At **00:12.90**, Voss offers to cover Petric. He loses sight before she can move. Use **Watch** to follow his withdrawal. To see Voss cover first aid later, choose **Voss guarded Petric · First aid** in Results.
+4. Select **See return offer**. At **00:12.90**, Voss offers to cover Petric. He loses sight before Petric can move. Use **Watch** to follow his withdrawal. To see Voss cover first aid later, choose **Voss guarded Petric · First aid** in Results.
 5. To follow the exchange live, pause near the start with **Marek Voss** selected. In the menu beside **Next decision**, choose **Next request** and press the button. Continue with **Next bound** and **Next handoff**. A bound is a short move supported by a teammate.
 6. Try **Karsk Valley** with seed **42837** and the same teams. In Red’s results, Nasser offers cover back to Costa at **00:33.67**. Costa moves toward shelter until incoming fire interrupts the move. He travels 4.7 m, including 4.6 m with Nasser watching.
 7. For an interrupted treatment, restore defaults and set seed **42836**. Inspect Karim Nasser’s history. Incoming fire interrupts care for Pavel Novak at **00:33.20**. Nasser returns and stabilizes Novak at **00:45.07**.
@@ -104,7 +112,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-Terrain and figures share a camera feed of up to 512 × 384 pixels with a green tint, scanlines and a separate full-resolution annotation layer. WebGL and software mode render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+Terrain and figures share a camera feed of up to 352 × 288 pixels with a monochrome picture, scanlines and a separate full-resolution annotation layer. WebGL and software mode render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -113,9 +121,9 @@ Terrain and figures share a camera feed of up to 512 × 384 pixels with a green 
 
 ## Battlefield playground
 
-Select **Playground** in the command sidebar or open `#playground`. The initial scenario is a four-on-four capture match at Belov Mill, seed 42822. The playground saves its settings separately and never settles a campaign contract.
+Select **Playground** in the terminal footer or open `#playground`. The initial scenario is a four-on-four capture match at Belov Mill, seed 42822. The playground saves its settings separately and never settles a campaign contract.
 
-1. Choose one of four maps and an objective. Use **Edit cover** to place up to 16 crates and barricades on the map. Tap a marked object to remove it. Switching terrain removes the extra cover.
+1. Choose one of four maps and an objective. Use **Edit cover** to place up to 16 crates and barricades on the map. Click a marked object to remove it. Switching terrain removes the extra cover.
 2. Set each team to 1–12 operators. Choose training, approach, doctrine and radio settings for each side. The first operator leads. Select a name to change identity, individual training, temperament, partner, role or command. The shield toggles a vest. If both teams use Hold, they may spend the whole match out of sight.
 3. Start the simulation. The playground is spectator-only. Enable **Director** to track the action or select a figure or name from either team. The ring marks the last position known to the selected soldier. Reset the camera for an overview. The speaker enables stereo sound. The droplet toggles graphic blood and limb loss, on by default. It has no effect on the simulation.
 4. In **Results**, select a log entry for a half-speed replay starting up to three seconds earlier. Use **Rematch** to reproduce the original fight, **New seed** to vary it, or **Edit setup** to test a change.
@@ -127,7 +135,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - Gold marks your company. Red marks the patrol. The camera can see everyone, while soldiers need line of sight to engage.
 - Secure a junction by controlling zone A alone for 12 continuous seconds or neutralizing the patrol. The patrol can also capture the zone. On depot defense, keep the patrol from capturing it for one minute.
 - Change doctrine, commit reserves or call for withdrawal over the radio. The field leader's skill and stress influence the delay. You cannot move individual soldiers.
-- Use the playback controls or Space to pause. Scroll or pinch to zoom, drag to pan, or select a name in the field team to follow that operator. Resolve finishes the same simulation immediately.
+- Use the playback controls or Space to pause. Use the mouse wheel or **+ / −** to zoom, drag to pan, or select a name in the field team to follow that operator. Press **0** to reset the camera. Keys **1–5** select the five playback speeds in order. Resolve finishes the same simulation immediately.
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 

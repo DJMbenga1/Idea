@@ -1,11 +1,8 @@
-import { type ReactNode, useState, useEffect } from 'react'
+import { type ReactNode, useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
   ChevronRight,
-  Radio,
-  Plus,
   Crosshair,
-  MapPin,
   Users,
   Mail,
   UserPlus,
@@ -14,7 +11,6 @@ import {
   ScanLine,
   Check,
   X,
-  Star,
   HeartPulse,
   ShieldCheck,
   ChevronsUp,
@@ -55,7 +51,6 @@ import {
   bulletin,
 } from './campaign'
 import { captureTime, hz } from './sim'
-import { Flag } from './terminal'
 import { Preview } from './view'
 
 export type UI = {
@@ -83,15 +78,6 @@ export function Status({ s }: { s: Soldier }) {
     <span className={'tag ' + (ready(s) ? 'green' : 'red')}>
       <i />
       {s.days ? 'Wounded · ' + s.days + 'd' : ready(s) ? 'Ready' : 'Resting'}
-    </span>
-  )
-}
-export function Stars({ rep }: { rep: number }) {
-  return (
-    <span className="stars" aria-label={'Rank ' + rank(rep) + ' of 5'}>
-      {Array.from({ length: 5 }, (_, i) => (
-        <Star key={i} size={15} fill="currentColor" className={rank(rep) > i ? 'gold' : ''} />
-      ))}
     </span>
   )
 }
@@ -248,7 +234,6 @@ function Rates({ standing }: { standing: Standing }) {
         const pct = rate(standing[country])
         return (
           <div key={country}>
-            <Flag country={country} />
             <span>{armies[country]}</span>
             <b className={pct > 0 ? 'green' : pct < 0 ? 'red' : ''}>
               {pct === 0 ? 'Neutral' : (pct > 0 ? '+' : '') + pct + '% pay'}
@@ -270,95 +255,146 @@ function Location({ c, m }: { c: Company; m: Mission }) {
 function Parties({ m }: { m: Mission }) {
   return (
     <div className="parties">
-      <Flag country={m.client} />
       <b>{armies[m.client]}</b>
       <small>vs</small>
       <span>{armies[m.enemy]}</span>
     </div>
   )
 }
+function Register({ ui }: { ui: UI }) {
+  const list = offers(ui.c)
+  const [index, select] = useState(0)
+  const register = useRef<HTMLElement>(null)
+  useEffect(() => {
+    function choose(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role=dialog]')) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const next = (index + (e.key === 'ArrowUp' ? -1 : 1) + list.length) % list.length
+        select(next)
+        register.current?.querySelectorAll<HTMLButtonElement>('button.offer')[next]?.focus()
+      } else if (e.key === 'Enter' && e.target === document.body) {
+        e.preventDefault()
+        ui.brief(list[index])
+      }
+    }
+    window.addEventListener('keydown', choose)
+    return () => window.removeEventListener('keydown', choose)
+  }, [ui, index, list])
+  return (
+    <section className="file register" ref={register}>
+      <h2>Contract register</h2>
+      <div className="columns" aria-hidden="true">
+        <span />
+        <span>Client</span>
+        <span>Location</span>
+        <span>Risk</span>
+        <span>Fee</span>
+      </div>
+      {list.map((m, j) => (
+        <button
+          className={'offer columns' + (j === index ? ' cursor' : '')}
+          key={m.name}
+          onFocus={() => select(j)}
+          onClick={() => ui.brief(m)}
+          aria-label={
+            armies[m.client] + ', ' + m.location + ', ' + risk[m.level] + ' risk, ' + cash(m.pay)
+          }
+        >
+          <span>{j === index ? '>' : ''}</span>
+          <span>{m.client}</span>
+          <span>{m.location}</span>
+          <span>{risk[m.level]}</span>
+          <span>{cash(m.pay)}</span>
+        </button>
+      ))}
+      <div className="fileEnd">
+        <button onClick={() => ui.brief(list[index])}>[Enter] Review</button>
+        <button onClick={() => ui.go('Contracts')}>All contracts &gt;</button>
+      </div>
+    </section>
+  )
+}
+
 export function Overview({ ui }: { ui: UI }) {
   const { c, go } = ui
-  const list = offers(c)
   const last = c.reports[0]
-  const control = Object.values(c.control)
-  const us = control.filter((army) => army === 'USA').length
-  const dispatch = c.inbox.findIndex((msg) => !msg.read)
-  const selected = Math.max(dispatch, 0)
+  const held = Object.values(c.control)
+  const us = held.filter((side) => side === 'USA').length
+  const unread = c.inbox.filter((m) => !m.read).length
+  const selected = Math.max(
+    0,
+    c.inbox.findIndex((m) => !m.read),
+  )
   return (
-    <div className="flow home">
-      <section className="hero">
-        <div className="art" />
-        <div className="heroInfo">
-          <label className="eyebrow gold">
-            <span className="stripes" /> Northern sector
-          </label>
-          <h1>Vardania</h1>
+    <div className="home">
+      <section className="file sitrep">
+        <h2>Situation report</h2>
+        <div className="summaryText">
+          <h1>
+            Vardania <span>/</span> Northern district
+          </h1>
           <p>
             {last
-              ? `${bulletin(last.record.plan.mission, last.outcome)} U.S. forces hold ${us} of ${places.length} sectors. Soviet forces hold ${control.length - us}.`
-              : 'American and Soviet forces are at war. Both sides want Blackridge on the payroll.'}
+              ? bulletin(last.record.plan.mission, last.outcome) +
+                ' ' +
+                (held.length === places.length
+                  ? 'All sectors under military control.'
+                  : places.length - held.length + ' of ' + places.length + ' sectors contested.') +
+                ' U.S. control ' +
+                us +
+                ', Soviet control ' +
+                (held.length - us) +
+                '.'
+              : 'Soviet units crossed the Orna River on 14 Mar. U.S. forces report contact east of Karsk. Both commands have requested local contractors.'}
           </p>
-          <button className="primary" onClick={() => go('Contracts')}>
-            View contracts <ArrowRight />
-          </button>
-        </div>
-        <span className="coordinates">
-          <MapPin size={14} /> Karsk Valley &nbsp; // &nbsp; 47°12′N 26°34′E
-        </span>
-      </section>
-      <div className="grid homeGrid">
-        <section className="panel">
-          <PanelTitle
-            title="Open contracts"
-            link="View all"
-            click={() => go('Contracts')}
-            count={list.length}
-          />
-          {list.map((m) => (
-            <button className="row offer" key={m.name} onClick={() => ui.brief(m)}>
-              <Flag country={m.client} />
-              <div className="name">
-                <b>{m.name}</b>
-                <small>
-                  {armies[m.client]} · {m.location}
-                </small>
-              </div>
-              <span className="spacer" />
-              <span className={'threat level' + m.level}>
-                <i />
-                {risk[m.level]}
-              </span>
-              <b className="fee">{cash(m.pay)}</b>
-              <ChevronRight className="dim" size={16} />
+          <div className="accounts">
+            <button onClick={() => go('Finances')}>
+              Funds<b>{cash(c.funds)}</b>
             </button>
-          ))}
-        </section>
-        <section className="panel roster">
-          <PanelTitle
-            title="Active roster"
-            count={c.team.length}
-            link="Personnel"
-            click={() => go('Personnel')}
+            <button onClick={() => go('Personnel')}>
+              Fit for duty
+              <b>
+                {c.team.filter(ready).length} / {c.team.length}
+              </b>
+            </button>
+            <button onClick={() => go('Reports')}>
+              Rating<b>{rank(c.rep)} / 5</b>
+            </button>
+          </div>
+        </div>
+        <figure>
+          <img
+            src="/art/valley.webp"
+            alt="Four trucks approaching the Orna River crossing in Karsk Valley"
           />
-          {c.team.slice(0, 3).map((s) => (
-            <SoldierRow key={s.id} s={s} ui={ui} />
-          ))}
-          {c.team.length < 3 && (
-            <div className="recruit">
-              <button onClick={() => go('Recruitment')}>
-                <Plus size={16} />
-                Recruit operator
-              </button>
-            </div>
-          )}
+          <figcaption>
+            <span>Orna bridge</span>
+            <span>14 MAR 86 &nbsp; 0540Z</span>
+          </figcaption>
+        </figure>
+      </section>
+      <div className="homeGrid">
+        <Register ui={ui} />
+        <section className="file roster">
+          <h2>Duty roster</h2>
+          {[...c.team]
+            .sort((a, b) => Number(ready(b)) - Number(ready(a)))
+            .slice(0, 2)
+            .map((s) => (
+              <SoldierRow key={s.id} s={s} ui={ui} />
+            ))}
+          {c.team.length === 0 && <p>No personnel assigned.</p>}
+          <div className="fileEnd">
+            {c.team.length < maxTeam && <button onClick={() => go('Recruitment')}>[+] Recruit</button>}
+            <button onClick={() => go('Personnel')}>Personnel ({c.team.length}) &gt;</button>
+          </div>
         </section>
       </div>
       <button className="wire" onClick={() => ui.read(selected)}>
-        <Radio size={18} />
-        <b>{dispatch < 0 ? 'Last transmission' : 'New transmission'}</b>
+        <b>{unread ? 'Mail (' + unread + ')' : 'Last mail'}</b>
         <span>{c.inbox[selected].title}</span>
-        <ChevronRight size={16} />
+        <i aria-hidden="true" />
       </button>
     </div>
   )
@@ -975,7 +1011,6 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
   return (
     <div className="flow">
       <section className="panel hero debrief">
-        <div className="art" />
         <div className="heroInfo">
           <label className="eyebrow">
             {date(r.day)} · {clock(r.record.tick / hz)} · {m.name} · {m.client}

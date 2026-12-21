@@ -70,6 +70,26 @@ export interface Company {
   victories: number
 }
 export const key = 'blackridge.company.1986.v1'
+// The first 1986 build saved full names in messages, accounts and replay plans
+// as well as in the squad. Keep its IDs, attributes and battle history intact.
+const formerNames: Record<string, string> = {
+  Anja: 'Andrej',
+  Amina: 'Moussa',
+  Nora: 'Sean',
+  Mira: 'Stefan',
+  Awa: 'Idrissa',
+  Maeve: 'Patrick',
+}
+export function loadCompany(raw: string | null): Company {
+  if (!raw) return createCompany()
+  return (
+    JSON.parse(raw, (_, value) =>
+      typeof value === 'string'
+        ? value.replace(/\b(Anja|Amina|Nora|Mira|Awa|Maeve)(?= )/g, (name) => formerNames[name])
+        : value,
+    ) ?? createCompany()
+  )
+}
 export const maxTeam = 12
 export const payroll = (c: Company) => c.team.reduce((sum, s) => sum + s.pay + (s.training ? 40 : 0), 0)
 export const available = (c: Company) => c.pool.filter((s) => c.rep >= 30 || s.pay <= 150)
@@ -94,8 +114,8 @@ export function createCompany(): Company {
     inbox: [
       {
         day: 1,
-        title: 'Washington and Moscow are calling',
-        body: 'At 0400, Soviet tanks crossed the Orna River. American troops fired back from Karsk. Both commands are hiring private companies across Vardania. Dustfall puts us on the American payroll. Sawmill puts us on the Soviet one. We can only take one job today.',
+        title: 'Contract terms received from both liaison offices',
+        body: 'U.S. and Soviet liaison officers have submitted separate requests for local security teams. Each office will pay $2,400 for a two-person detail. The American assignment is at Karsk Valley and the Soviet assignment is at Belov Mill. Sign one agreement only. Unaccepted offers lapse at the end of the day.',
         link: 'Contracts',
         read: false,
       },

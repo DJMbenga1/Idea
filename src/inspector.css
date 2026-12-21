@@ -496,94 +496,6 @@
     font-size: 10.5px;
   }
 }
-@media (max-width: 820px) and (min-height: 521px), (max-width: 610px) {
-  .labRail {
-    width: 100%;
-    height: 49%;
-    border: 0;
-    border-top: 1px solid var(--line);
-  }
-  .railTabs {
-    padding: 5px 8px;
-  }
-  .railTabs button {
-    min-height: 26px;
-    font-size: 11px;
-  }
-  .identity {
-    padding: 6px 12px;
-  }
-  .identity .avatar {
-    width: 35px;
-  }
-  .identity small {
-    margin-top: 1px;
-    font-size: 10.5px;
-  }
-  .personName {
-    font-size: 18px;
-  }
-  .mindTabs button {
-    min-height: 29px;
-  }
-  .fieldMode {
-    top: 7px;
-    left: 8px;
-    padding: 3px;
-  }
-  .fieldMode button {
-    min-height: 24px;
-    padding: 0 7px;
-    font-size: 10px;
-    gap: 4px;
-  }
-  .labLive .orders {
-    padding: 7px 8px;
-    min-height: 40px;
-  }
-  .labLive:has(.studyControls) .radio {
-    display: none;
-  }
-  .studyControls {
-    width: 100%;
-    justify-content: center;
-    gap: 4px;
-  }
-  .studyControls button {
-    font-size: 10.5px;
-    padding: 0 6px;
-    gap: 3px;
-  }
-  .fineTime {
-    font-size: 10.5px;
-    margin-right: 2px;
-  }
-  .studyControls .fineTime svg {
-    display: none;
-  }
-  .labLive .orders > .spacer {
-    display: none;
-  }
-  .labLive .zoom {
-    left: 8px;
-    bottom: 7px;
-  }
-  .labLive .zoom .director.icon {
-    padding: 0 5px;
-    gap: 4px;
-  }
-}
-@media (max-width: 380px) {
-  .labLive .renderMode {
-    top: 42px;
-  }
-  .studyControls button svg {
-    display: none;
-  }
-  .studyControls button {
-    font-size: 10px;
-  }
-}
 @media (max-height: 520px) and (min-width: 611px) {
   .live {
     --rail: 285px;
@@ -629,34 +541,6 @@
   font-size: 10px;
   display: block;
   margin-top: 5px;
-}
-@media (max-width: 380px) {
-  .labLive .liveHead h3 {
-    font-size: 14px;
-  }
-  .labLive .liveHead {
-    padding: 6px;
-    gap: 4px;
-  }
-  .labLive .timer {
-    margin-left: 0;
-  }
-  .labLive .liveHead .secondary {
-    padding: 0 6px;
-    font-size: 11.5px;
-  }
-  .labLive .liveHead .primary {
-    font-size: 11px;
-    gap: 4px;
-  }
-  .labLive .renderMode {
-    font-size: 8px;
-    top: 9px;
-  }
-  .labLive .fieldMode button {
-    padding: 0 5px;
-    gap: 3px;
-  }
 }
 .mindTimeline {
   padding: 14px 0 3px;
@@ -1036,33 +920,6 @@
   font-size: 11px;
   color: #e6e6e6;
 }
-@media (max-width: 440px) {
-  .studyControls .studyNext button {
-    padding: 0 4px;
-  }
-  .studyControls .studyNext button svg {
-    display: none;
-  }
-  .studyControls button {
-    padding: 0 4px;
-  }
-  .stopSelect {
-    width: 25px;
-  }
-}
-@media (max-width: 358px) {
-  .labLive .studyControls {
-    gap: 2px;
-  }
-  .labLive .orders {
-    padding: 5px 3px;
-  }
-  .studyControls button,
-  .studyControls .studyNext button {
-    padding: 0 3px;
-    font-size: 9.7px;
-  }
-}
 .mapClues {
   color: var(--aqua);
   gap: 5px;
@@ -1090,7 +947,7 @@
 .endPlot:hover {
   color: white;
 }
-@media (max-width: 820px), (max-height: 520px) {
+@media (max-height: 520px) {
   .endPlot {
     top: 44px;
     left: 8px;
@@ -1296,7 +1153,7 @@
 .radioRow svg {
   color: var(--aqua);
 }
-@media (max-width: 365px), (min-width: 861px) and (max-width: 1300px) {
+@media (max-width: 1300px) {
   .inspector .mindTabs {
     padding: 0 9px;
     gap: 2px;
@@ -1327,7 +1184,7 @@
 .callTools .mapClues {
   padding: 6px 8px;
 }
-@media (max-width: 369px), (min-width: 861px) and (max-width: 1300px) {
+@media (max-width: 1300px) {
   .callTools .mapClues {
     padding: 5px;
     font-size: 10px;
@@ -1437,7 +1294,7 @@
 .returnLink:hover {
   color: white;
 }
-@media (max-width: 369px), (min-width: 861px) and (max-width: 1300px) {
+@media (max-width: 1300px) {
   .callFilters button {
     font-size: 11px;
     padding: 6px 2px;
