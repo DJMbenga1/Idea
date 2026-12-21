@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>Private Military Co.</small>
+            Blackridge<small>PMC Manager · v0.3.1</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -382,9 +382,9 @@ function App() {
             <p>
               Issue squad orders from the radio bar. Stress and low leadership delay responses. A
               withdrawal ends the mission without payment when acknowledged. Space pauses the simulation.
-              Scroll or pinch to zoom and drag to pan. Choose Director to follow the action or select a
-              soldier on the map or roster to watch that individual. The droplet button hides blood and
-              limb loss without changing injuries.
+              Choose Soldier for a close-up, Director to follow the action or Map for the whole
+              battlefield. Select a figure or roster name to follow that soldier. Scroll or pinch to zoom
+              and drag to pan. The droplet button hides blood and limb loss without changing injuries.
             </p>
             <h3>Battlefield playground</h3>
             <p>

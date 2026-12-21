@@ -356,7 +356,6 @@
   align-items: center;
   gap: 8px;
 }
-.compat,
 .focusCard {
   position: absolute;
   background: #101316de;
@@ -479,5 +478,47 @@
   }
   .aidProgress .meter {
     width: 63px;
+  }
+}
+.renderMode {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  pointer-events: none;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: #dfddd4;
+  background: #13171bc9;
+  border-radius: 4px;
+  padding: 6px 9px;
+}
+@media (max-width: 610px) {
+  .focusCard {
+    max-width: calc(100% - 126px);
+  }
+  .renderMode {
+    font-size: 9px;
+    top: 8px;
+    right: 8px;
+    padding: 4px 6px;
+  }
+  .zoom .director.icon {
+    min-width: 0;
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .zoom .director svg {
+    width: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .zoom .overview span {
+    display: none;
+  }
+  .zoom {
+    gap: 4px;
+  }
+  .zoom .director.icon {
+    padding: 0 5px;
   }
 }

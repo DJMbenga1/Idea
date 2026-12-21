@@ -1,0 +1,69 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  Color,
+  InstancedMesh,
+  Matrix4,
+  MeshStandardMaterial,
+  OrthographicCamera,
+  PlaneGeometry,
+  Scene,
+} from 'three'
+import { SoftwareRenderer } from '../src/software'
+
+function fixture() {
+  let frame: ImageData
+  const ctx = {
+    createImageData(width: number, height: number) {
+      return { width, height, data: new Uint8ClampedArray(width * height * 4) }
+    },
+    putImageData(image: ImageData) {
+      frame = image
+    },
+  }
+  const canvas = { width: 16, height: 16, getContext: () => ctx } as unknown as HTMLCanvasElement
+  const renderer = new SoftwareRenderer(canvas)
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10)
+  camera.position.z = 5
+  const mesh = new InstancedMesh(new PlaneGeometry(1, 1), new MeshStandardMaterial(), 2)
+  mesh.setColorAt(0, new Color(0xff0000))
+  mesh.setColorAt(1, new Color(0x0000ff))
+  const scene = new Scene()
+  scene.add(mesh)
+  function pixel(x: number, y: number) {
+    const start = (frame.width * y + x) * 4
+    return frame.data.slice(start, start + 4)
+  }
+  return { renderer, mesh, camera, scene, pixel }
+}
+
+test('software figures preserve frontmost surfaces as overlapping instances move', () => {
+  const { renderer, mesh, camera, scene, pixel } = fixture()
+  mesh.setMatrixAt(0, new Matrix4().makeTranslation(0, 0, 1))
+  mesh.setMatrixAt(1, new Matrix4())
+  renderer.render(scene, camera)
+  assert.ok(pixel(8, 8)[0] > 0)
+  assert.equal(pixel(8, 8)[2], 0)
+  assert.equal(pixel(0, 0)[3], 0)
+
+  mesh.setMatrixAt(0, new Matrix4().makeTranslation(0, 0, -1))
+  renderer.render(scene, camera)
+  assert.ok(pixel(8, 8)[2] > 0)
+  assert.equal(pixel(8, 8)[0], 0)
+  mesh.count = 0
+  renderer.render(scene, camera)
+  assert.equal(pixel(8, 8)[3], 0)
+})
+
+test('software figures follow camera pans and canvas resizes', () => {
+  const { renderer, mesh, camera, scene, pixel } = fixture()
+  mesh.count = 1
+  mesh.setMatrixAt(0, new Matrix4())
+  renderer.render(scene, camera)
+  assert.equal(pixel(8, 8)[3], 255)
+  camera.position.x = 0.75
+  renderer.setSize(32, 16, false)
+  renderer.render(scene, camera)
+  assert.equal(pixel(4, 8)[3], 255)
+  assert.equal(pixel(16, 8)[3], 0)
+})

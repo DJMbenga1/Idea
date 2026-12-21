@@ -2,6 +2,12 @@
 
 A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.3 expands the soldier simulation, wound reactions, field care and 3D models.
 
+## See the soldiers in v0.3.1
+
+Open the standalone HTML in a browser, choose **Playground** and press **Start battle**. The camera opens on the leader and pulls back to the map. Press **Soldier** or select any deployed name for a sustained close-up. **Map** restores the full view. To inspect gear before battle, select a name in the playground and use the magnifier.
+
+The top right of the battlefield shows **v0.3.1 · WebGL 3D** or **v0.3.1 · Software 3D**. Both render the same textured models. Software rendering works without WebGL 2 and uses simpler lighting. All textures are embedded in the standalone file.
+
 ## Try the combat changes
 
 Open the playground, reset the setup, enter **42824** as the seed and start the Belov Mill match. Choose Director, or follow Anja Petric on Gold. Open Evan Hayes in Results and replay the entry where Petric stabilizes him. Set the speed to 0.25× to study the animations. This sequence comes from the simulation. Altering the team, terrain or rules can change the result.
@@ -57,7 +63,7 @@ npm run dev
 - `src/arena.ts` defines cover, the mill interior, height on Drava Pass, line of sight and navigation.
 - `src/sim.ts` advances the battle at 40 fixed steps per second. `src/tactics.ts` handles individual sight and memory, delayed communication, cover, suppression, stance changes and movement decisions.
 - `src/body.ts` shares an articulated pose between collision volumes and animated models. `src/physics.ts` handles gravity, penetration, ricochet, damage to cover, injuries and bleeding. `src/care.ts` manages treatment decisions, interruptions and stabilization.
-- `src/figures.ts` and `src/tailoring.ts` use instanced Three.js meshes with an orthographic camera. `src/inspection.tsx` uses the same animated figures for the soldier editor. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. Browsers without WebGL 2 get simplified Canvas figures. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.
+- `src/figures.ts` and `src/tailoring.ts` use instanced Three.js meshes with an orthographic camera. `src/inspection.tsx` uses the same animated figures for the soldier editor. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. `src/useFigures.ts` switches to the CPU renderer in `src/software.ts` if WebGL 2 is unavailable or the context is lost. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.
 - `src/playground.tsx`, `src/main.tsx`, `src/ui.tsx` and `src/live.tsx` provide the React interface, saves, playback and radio commands.
 
 ## Scope

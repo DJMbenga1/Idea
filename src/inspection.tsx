@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react'
-import { Figures } from './figures'
+import { useFigures } from './useFigures'
 import { makeUnit } from './sim'
 import { weapons, type Soldier } from './model'
 
@@ -14,9 +14,8 @@ export function Inspection({
   side: number
   leader: boolean
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
+  const { canvas, figures, software } = useFigures()
   const [close, zoom] = useState(false)
-  const [failed, error] = useState(false)
   const angle = useRef(0.94)
   const drag = useRef<number | undefined>(undefined)
   const config = useRef({ operator, leader, close })
@@ -25,15 +24,6 @@ export function Inspection({
   }, [operator, leader, close])
   useEffect(() => {
     const el = canvas.current!
-    let renderer: Figures
-    try {
-      const gl = el.getContext('webgl2', { alpha: true, antialias: true })
-      if (!gl) throw Error('WebGL unavailable')
-      renderer = new Figures(el, gl)
-    } catch {
-      error(true)
-      return
-    }
     const u = makeUnit(config.current.operator, side ? 1 : 0, 0, 1, 0)
     u.x = u.y = 0
     let frame = 0,
@@ -44,7 +34,7 @@ export function Inspection({
         u.face = angle.current
         const settings = config.current
         u.s = settings.operator
-        renderer.inspect(
+        figures.current?.inspect(
           u,
           settings.leader,
           el.clientWidth,
@@ -58,13 +48,12 @@ export function Inspection({
     frame = requestAnimationFrame(refresh)
     return () => {
       cancelAnimationFrame(frame)
-      renderer.dispose()
     }
-  }, [side])
-  if (failed) return null
+  }, [side, software, canvas, figures])
   return (
     <div className="inspection">
       <canvas
+        key={software ? 'software' : 'webgl'}
         ref={canvas}
         tabIndex={0}
         aria-label="Rotate soldier with drag or arrow keys"
@@ -101,7 +90,7 @@ export function Inspection({
           {close ? <ZoomOut /> : <ZoomIn />}
         </button>
       </div>
-      <small>Drag to rotate</small>
+      <small>Drag to rotate · {software ? 'Software 3D' : 'WebGL 3D'}</small>
     </div>
   )
 }

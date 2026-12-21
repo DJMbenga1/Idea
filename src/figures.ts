@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { SoftwareRenderer } from './software'
 import { pose, limb, mix, offset, type Vec } from './body'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './view'
@@ -20,9 +21,12 @@ const flesh = [
   0xd2a778, 0xaa7951, 0xc99674, 0x75442b, 0xc98a64, 0xc5967b,
 ]
 
+const faceIndex = (id: number) =>
+  [0, 4, 5, 10, 12].includes(id) ? 0 : [3, 14].includes(id) ? 1 : id === 9 ? 3 : 2
+const complexion = (id: number) => (id === 2 || id === 13 ? 0x805846 : 0xfff7e9)
 // Geometry and materials are instanced across every visible character.
 export class Figures {
-  private renderer: THREE.WebGLRenderer
+  private renderer: THREE.WebGLRenderer | SoftwareRenderer
   private camera = new THREE.OrthographicCamera(-50, 50, 25, -25, 0.1, 500)
   private scene = new THREE.Scene()
   private material = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.05 })
@@ -69,9 +73,15 @@ export class Figures {
   private spin = new THREE.Quaternion()
   private delta = new THREE.Vector3()
   private size = 1
-  constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
-    this.renderer.setClearColor(0, 0)
+  private brightness = 1
+  constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext | null) {
+    this.renderer = context
+      ? new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
+      : new SoftwareRenderer(canvas)
+    if (this.renderer instanceof THREE.WebGLRenderer) {
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+      this.renderer.setClearColor(0, 0)
+    }
     this.camera.position.set(0, 140, 140)
     this.camera.lookAt(0, 0, 0)
     for (const texture of [this.textiles, this.portraits]) {
@@ -79,7 +89,6 @@ export class Figures {
       texture.anisotropy = 4
     }
     const sun = this.sun
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     sun.shadow.mapSize.set(1024, 1024)
     Object.assign(sun.shadow.camera, { left: -5, right: 5, bottom: -5, top: 5, near: 1, far: 42 })
     sun.shadow.camera.updateProjectionMatrix()
@@ -98,6 +107,7 @@ export class Figures {
     }
   }
   private light(x: number, y: number, z: number, radius: number) {
+    if (this.renderer instanceof SoftwareRenderer) return
     this.renderer.shadowMap.enabled = this.detail
     this.sun.castShadow = this.detail
     if (!this.detail) return
@@ -141,7 +151,7 @@ export class Figures {
     if (rotation) o.quaternion.multiply(rotation)
     o.updateMatrix()
     m.setMatrixAt(m.count, o.matrix)
-    m.setColorAt(m.count++, color.setHex(c))
+    m.setColorAt(m.count++, color.setHex(c).multiplyScalar(this.brightness))
   }
   private oval(p: Vec, x: number, y: number, z: number, c: number) {
     this.part(this.ball, p, x, y, z, c)
@@ -189,7 +199,7 @@ export class Figures {
       this.fitted(this.carriers, shoulders, hip, 0.164, 0.202, vest)
       this.oval(hip, 0.146, 0.183, 0.117, cloth)
       this.strap(shoulders, head, 0.086, gear)
-      this.oval(head, 0.113, 0.104, 0.131, skin)
+      this.part(this.faces[faceIndex(id)], head, 0.11, 0.091, 0.256, complexion(id))
       this.part(this.helmets[u.side], offset(head, 0, 0, 0.095), 0.162, 0.151, 0.159, camo)
       this.strap(offset(head, 0.112, -0.081, 0.011), offset(head, 0.112, 0.081, 0.011), 0.029, black)
       const back = offset(
@@ -200,11 +210,11 @@ export class Figures {
       )
       this.part(this.bags, back, 0.113, 0.161, 0.328, vest)
       for (const l of limbs) {
-        this.strap(l.thigh, l.knee, 0.103, cloth)
-        this.strap(l.shoulder, l.elbow, 0.098, cloth)
+        this.fitted(pants, l.thigh, l.knee, 0.105, 0.099, camo)
+        this.fitted(jacket, l.shoulder, l.elbow, 0.091, 0.087, camo)
         this.strap(mix(l.shoulder, l.elbow, 0.23), mix(l.shoulder, l.elbow, 0.46), 0.107, tape)
         if (!gore || u.lost !== limb(l.j, 'leg')) {
-          this.strap(l.knee, l.boot, 0.082, cloth)
+          this.fitted(pants, l.knee, l.boot, 0.082, 0.082, camo)
           this.oval(offset(l.boot, 0.05, 0, -0.016), 0.142, 0.082, 0.081, leather)
         }
         if (!gore || u.lost !== limb(l.j, 'arm')) this.strap(l.elbow, l.hand, 0.068, gear)
@@ -315,12 +325,18 @@ export class Figures {
     this.neck.setFromEuler(
       new THREE.Euler(fall * 0.46, -scan, tilt + fall * (u.stance === 'Prone' ? -0.59 : 0.86), 'YXZ'),
     )
-    const face = [0, 4, 5, 10, 12].includes(id) ? 0 : [3, 14].includes(id) ? 1 : id === 9 ? 3 : 2
-    const complexion = id === 2 || id === 13 ? 0x805846 : 0xfff7e9
+    const face = faceIndex(id)
     const headSize = face === 1 || face === 3 ? 0.955 : 1
     const crown = (x: number, y: number, z: number) =>
       offset(head, x * headSize, y * headSize, z * headSize)
-    this.part(this.faces[face], head, 0.11 * headSize, 0.091 * headSize, 0.256 * headSize, complexion)
+    this.part(
+      this.faces[face],
+      head,
+      0.11 * headSize,
+      0.091 * headSize,
+      0.256 * headSize,
+      complexion(id),
+    )
     this.oval(crown(-0.042, 0, 0.004), 0.096, 0.094, 0.119, 0x302820)
     this.oval(crown(-0.034, 0, -0.04), 0.078, 0.085, 0.073, skin)
     const hat = crown(-0.012, 0, 0.136)
@@ -556,6 +572,8 @@ export class Figures {
     c.lookAt(0.04, cy, 0)
     c.updateProjectionMatrix()
     this.size = 1
+    this.brightness = 1.15
+    this.distant = false
     this.detail = true
     this.light(0, 1, 0, 1.4)
     for (const m of this.batches) m.count = 0
@@ -563,7 +581,7 @@ export class Figures {
     this.flush()
   }
   render(b: Battle, cam: Camera, w: number, h: number, scale: number, gore: boolean, time: number) {
-    const pixel = Math.min(devicePixelRatio, 1.65)
+    const pixel = this.renderer instanceof SoftwareRenderer ? 1 : Math.min(devicePixelRatio, 1.65)
     if (
       this.renderer.domElement.width !== Math.floor(w * pixel) ||
       this.renderer.domElement.height !== Math.floor(h * pixel)
@@ -577,8 +595,10 @@ export class Figures {
     c.position.set(cam.x, 140, 140 + cam.y * Math.SQRT2)
     c.updateProjectionMatrix()
     this.size = figureScale(cam.zoom)
-    this.distant = scale * this.size < 40
-    this.detail = cam.zoom >= 5.5
+    // Lift the smallest silhouettes against shaded ground as the camera pulls back.
+    this.brightness = 1.15 + 0.55 * clamp((65 - scale * this.size) / 45, 0, 1)
+    this.distant = scale * this.size < 30
+    this.detail = !this.distant && cam.zoom >= 4
     this.light(cam.x, 1, cam.y * Math.SQRT2, Math.max(4.5, c.top * 0.95))
     for (const m of this.batches) m.count = 0
     for (const u of b.units)

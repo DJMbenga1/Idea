@@ -14,6 +14,7 @@ import {
   Droplets,
   ArrowLeft,
   Eye,
+  UserRound,
 } from 'lucide-react'
 import { draw, pick, screenY, type Camera } from './view'
 import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
@@ -22,7 +23,7 @@ import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
 import { condition, injuryName } from './care'
-import { Figures } from './figures'
+import { useFigures } from './useFigures'
 import { BattleAudio } from './sound'
 
 export function Live({
@@ -55,26 +56,11 @@ export function Live({
     }
   })
   const [side, inspect] = useState<number>(focus?.side ?? 0)
-  const [fallback, markFallback] = useState(false)
+  const { canvas: actors, figures, software } = useFigures()
   const lab = !!b.plan.adversary
   const tail = useRef(0)
-  const hud = useRef<HTMLCanvasElement>(null),
-    actors = useRef<HTMLCanvasElement>(null)
-  const figures = useRef<Figures | undefined>(undefined)
-  useEffect(() => {
-    const layer = actors.current!
-    try {
-      const context = layer.getContext('webgl2', { alpha: true, antialias: true })
-      if (context) figures.current = new Figures(layer, context)
-      else markFallback(true)
-    } catch {
-      markFallback(true)
-    }
-    return () => {
-      figures.current?.dispose()
-      figures.current = undefined
-    }
-  }, [])
+  const opening = useRef(!moment && b.tick === 0)
+  const hud = useRef<HTMLCanvasElement>(null)
   const [, refresh] = useState(0)
   const canvas = useRef<HTMLCanvasElement>(null),
     camera = useRef<Camera>({ x: 50, y: 25, zoom: focus ? 10.5 : 1 })
@@ -83,13 +69,29 @@ export function Live({
   const checkpoint = () => {
     if (!replay && !lab) save({ plan: b.plan, commands: b.orders.map((o) => ({ ...o })), tick: b.tick })
   }
+  function closeZoom() {
+    const width = canvas.current?.clientWidth ?? 1100
+    const height = canvas.current?.clientHeight ?? 700
+    const scale = Math.min(width / 100, height / 50)
+    return clamp(Math.min(height * 0.5, width * 0.52, 350) / (2 * scale), 8, 26)
+  }
+  function track(unit: Unit) {
+    opening.current = false
+    auto(false)
+    inspect(unit.side)
+    follow(unit)
+    camera.current.zoom = closeZoom()
+    update()
+  }
   function zoom(f: number) {
+    opening.current = false
     const cam = camera.current
     auto(false)
-    cam.zoom = clamp(cam.zoom * f, 1, 22)
+    cam.zoom = clamp(cam.zoom * f, 1, 30)
     update()
   }
   function reset() {
+    opening.current = false
     auto(false)
     follow(undefined)
     camera.current = { x: 50, y: 25, zoom: 1 }
@@ -140,6 +142,7 @@ export function Live({
             Math.max(1, Math.hypot(p[0] - q[0], p[1] - q[1])),
         )
       else {
+        opening.current = false
         follow(undefined)
         auto(false)
         cam.x -= (e.clientX - p[0]) / s
@@ -150,13 +153,7 @@ export function Live({
     function up(e: PointerEvent) {
       if (tap && e.type === 'pointerup') {
         const unit = pick(b, camera.current, el, e.clientX, e.clientY)
-        if (unit) {
-          auto(false)
-          inspect(unit.side)
-          follow(unit)
-          camera.current.zoom = 9.3
-          update()
-        }
+        if (unit) track(unit)
       }
       tap = undefined
       points.delete(e.pointerId)
@@ -210,6 +207,22 @@ export function Live({
         lastUI = now
       }
       const cam = camera.current
+      if (opening.current) {
+        // The first few seconds show the actual moving point soldier. Any
+        // camera input takes over immediately, including while paused.
+        const leader = b.leader ?? b.units[0]
+        const t = clamp((b.time - 3) / 2.5, 0, 1)
+        const weight = 1 - t * t * (3 - 2 * t)
+        cam.zoom = 1 + (closeZoom() - 1) * weight
+        cam.x = 50 + (leader.x + Math.cos(leader.face) * 0.42 - 50) * weight
+        cam.y = 25 + (screenY(b, leader, 1.27) - 25) * weight
+        if (!weight || b.outcome) {
+          opening.current = false
+          cam.x = 50
+          cam.y = 25
+          cam.zoom = 1
+        }
+      }
       if (director) {
         if (
           !subject ||
@@ -264,7 +277,7 @@ export function Live({
       cancelAnimationFrame(frame)
       window.removeEventListener('pagehide', store)
     }
-  }, [speed, paused, confirm, focus, audio, director, gore])
+  }, [speed, paused, confirm, focus, audio, director, gore, software])
   useEffect(
     () => () => {
       audio?.ctx.close()
@@ -370,9 +383,9 @@ export function Live({
       <div className="arena">
         <div className="viewport">
           <canvas aria-label="Battlefield" ref={canvas} />
-          <canvas className="actorLayer" ref={actors} aria-hidden />
+          <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          {fallback && <small className="compat">2D compatibility mode</small>}
+          <small className="renderMode">v0.3.1 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {focus && (
             <div className="focusCard">
               <div className="profile">
@@ -424,6 +437,22 @@ export function Live({
           )}
           <div className="zoom">
             <button
+              className={'icon director ' + (focus ? 'gold' : '')}
+              aria-pressed={!!focus}
+              title="Follow a soldier up close"
+              onClick={() => {
+                const subject =
+                  focus ??
+                  b.units.find((u) => u.side === side && !u.reserve && !u.down) ??
+                  b.leader ??
+                  b.units[0]
+                track(subject)
+              }}
+            >
+              <UserRound />
+              Soldier
+            </button>
+            <button
               className={'icon director ' + (director ? 'gold' : '')}
               aria-pressed={director}
               aria-label="Director camera"
@@ -431,6 +460,7 @@ export function Live({
               onClick={() => {
                 if (director) reset()
                 else {
+                  opening.current = false
                   follow(undefined)
                   auto(true)
                 }
@@ -445,8 +475,14 @@ export function Live({
             <button className="icon" aria-label="Zoom out" onClick={() => zoom(1 / 1.55)}>
               <ZoomOut />
             </button>
-            <button className="icon" aria-label="Reset camera" onClick={reset}>
+            <button
+              className="icon director overview"
+              aria-label="Reset camera"
+              title="Whole battlefield"
+              onClick={reset}
+            >
               <Maximize />
+              <span>Map</span>
             </button>
           </div>
           {done && (
@@ -534,11 +570,7 @@ export function Live({
                   key={u.s.id}
                   onClick={() => {
                     if (focus === u) reset()
-                    else {
-                      auto(false)
-                      follow(u)
-                      camera.current.zoom = 9.3
-                    }
+                    else track(u)
                   }}
                   className={'row ' + (u === focus ? 'watch' : '')}
                 >

@@ -557,35 +557,6 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
   }
   g.globalAlpha = 1
 }
-function fallback(g: Ctx, u: Unit, b: Battle, z: number, gore: boolean, time: number) {
-  const p = pose(u, time)
-  g.save()
-  g.translate(u.x, screenY(b, u))
-  g.scale(z, z)
-  const pos = ([f, s, h]: number[]) => [
-    Math.cos(p.angle) * f - Math.sin(p.angle) * s,
-    (Math.sin(p.angle) * f + Math.cos(p.angle) * s - h) * scaleY,
-  ]
-  function bone(a: number[], b: number[], w: number, c: string) {
-    const [x, y] = pos(a),
-      [x2, y2] = pos(b)
-    line(g, '#1a1c15', w + 0.04, x, y, x2, y2)
-    line(g, c, w, x, y, x2, y2)
-  }
-  const color = u.side ? '#885b40' : '#666742'
-  for (const l of p.limbs) {
-    bone(l.thigh, l.knee, 0.22, color)
-    if (!gore || u.lost !== (l.j === 1 ? 'right leg' : 'left leg')) bone(l.knee, l.boot, 0.17, '#413d2e')
-    bone(l.shoulder, l.elbow, 0.2, color)
-    if (!gore || u.lost !== (l.j === 1 ? 'right arm' : 'left arm')) bone(l.elbow, l.hand, 0.14, color)
-  }
-  bone(p.hip, p.shoulders, 0.42, u.s.plates ? '#272c23' : color)
-  bone(p.barrel(0.1), p.barrel(1), 0.06, '#242119')
-  const [x, y] = pos(p.head)
-  oval(g, '#161b18', x, y, 0.196, 0.16)
-  oval(g, color, x + 0.03, y - 0.04, 0.156, 0.133)
-  g.restore()
-}
 function prepare(canvas: HTMLCanvasElement, cam: Camera, scale: number) {
   const g = canvas.getContext('2d')!
   const w = canvas.clientWidth,
@@ -647,7 +618,6 @@ export function draw(
       g.stroke()
     }
     shadow(g, u, b, size, time, gore)
-    if (!figures) fallback(g, u, b, size, gore, time)
   }
   figures?.render(b, cam, width, height, scale, gore, time)
   effects(overlay, b, gore, time)
@@ -692,6 +662,11 @@ export function draw(
     overlay.translate(0, -size * scale * (u.stance === 'Prone' ? 0.96 : 1.52) - 5)
     poly(overlay, '#141719', -7, -8, 7, -8, 0, 2)
     poly(overlay, colors[u.side], -5, -7, 5, -7, 0, 0)
+    // Narrow displays already show the selected name in the floating card.
+    if (u === focus && width <= 610) {
+      overlay.restore()
+      continue
+    }
     const crowded = shown.some(
       (v) =>
         v !== u &&
