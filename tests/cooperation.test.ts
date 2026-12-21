@@ -283,9 +283,9 @@ test('brief occlusion suspends effective support, reacquisition resumes it and a
 })
 
 test('a supported move, completion, and reciprocal offer replay in order without future information', () => {
-  const plan = pairsReplay(42943)
+  const plan = pairsReplay(42876)
   const b = new Battle(plan),
-    u = b.units[3]
+    u = b.units[0]
   while (!b.outcome && !occurred(b, u, 'handoff')) b.step()
   assert.ok(!b.outcome)
   const handoff = b.signals[u.mind.team.covering!]
@@ -306,7 +306,7 @@ test('a supported move, completion, and reciprocal offer replay in order without
 })
 
 test('in the valley a former guard can accept a return offer and head for shelter', () => {
-  const b = new Battle(pairsReplay(42959, 0))
+  const b = new Battle(pairsReplay(42836, 0))
   while (!b.outcome && b.time < 40) b.step()
   const returned = b.signals.find((c) => c.returnedFor != null && c.recipients[0].result === 'Moving')!
   const prior = b.signals[returned.returnedFor!]

@@ -1,5 +1,5 @@
 import { Shots } from './shots'
-import type { Shot } from './ballistics'
+import type { Shot, MapShot, FlightReview } from './ballistics'
 import { TeamRadio, type TraceCall } from './radio'
 import { stops, type Stop } from './review'
 import { Compare, ContactBook, Listening } from './observations'
@@ -377,9 +377,12 @@ function Journal({ u, seek }: { u: Unit; seek: Seek }) {
     </div>
   )
 }
+export type ReviewRequest = { tab: 'Team' | 'Shots'; sequence: number }
 export function Inspector({
   followRound,
-  teamReview,
+  mapShot,
+  flight,
+  review,
   b,
   u,
   choose,
@@ -394,7 +397,9 @@ export function Inspector({
   plotted,
 }: Props & {
   followRound: (shot: Shot) => void
-  teamReview: number
+  mapShot: MapShot
+  flight?: FlightReview
+  review?: ReviewRequest
   plotted?: number
   plot: (n: number) => void
   signal?: number
@@ -406,10 +411,10 @@ export function Inspector({
   perception: boolean
   showMap: () => void
 }) {
-  const [tab, setTab] = useState(teamReview ? 'Team' : 'Intent')
+  const [tab, setTab] = useState<string>(review?.tab ?? 'Intent')
   useEffect(() => {
-    if (teamReview) setTab('Team')
-  }, [teamReview])
+    if (review) setTab(review.tab)
+  }, [review])
   useEffect(() => {
     if (signal != null) setTab('Team')
   }, [signal])
@@ -469,6 +474,7 @@ export function Inspector({
             key={t}
             aria-pressed={tab === t}
             onClick={() => {
+              if (t !== 'Shots' && flight) mapShot()
               if (t !== 'Contacts' && plotted != null) plot(plotted)
               if (t !== 'Team' && signal != null) trace()
               setTab(t)
@@ -479,7 +485,8 @@ export function Inspector({
           </button>
         ))}
       </div>
-      <div className="mindScroll" key={tab + u.s.id}>
+      {/* Stepping to a new event clears any previous shot selection and scroll position. */}
+      <div className="mindScroll" key={tab + u.s.id + '/' + review?.sequence}>
         {tab === 'Intent' ? (
           <Intent
             b={b}
@@ -500,17 +507,9 @@ export function Inspector({
             }
           />
         ) : tab === 'Team' ? (
-          <TeamRadio
-            key={teamReview}
-            seek={seek}
-            u={u}
-            b={b}
-            choose={choose}
-            signal={signal}
-            trace={trace}
-          />
+          <TeamRadio seek={seek} u={u} b={b} choose={choose} signal={signal} trace={trace} />
         ) : tab === 'Shots' ? (
-          <Shots b={b} u={u} seek={seek} followRound={followRound} />
+          <Shots b={b} u={u} seek={seek} followRound={followRound} mapShot={mapShot} flight={flight} />
         ) : tab === 'Analysis' ? (
           <Analysis u={u} seek={seek} showRoute={showRoute} marked={marked} />
         ) : tab === 'History' ? (

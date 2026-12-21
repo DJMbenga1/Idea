@@ -32,7 +32,7 @@ import {
   type Box,
   type Point,
 } from './arena'
-import { fly, vitals, type Impact } from './physics'
+import { advanceRounds, fly, vitals, type Impact } from './physics'
 import { createMind, maintain, type Message, type Source } from './perception'
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
@@ -608,13 +608,15 @@ export class Battle {
     const shot: Shot = {
       tick: this.tick,
       target: this.name(v),
+      aim: { x: v.x, y: v.y, z: elevation(this.map, v.x, v.y) + aim },
+      closePasses: [],
       stance: u.stance,
       moving: u.moving,
       balance: u.balance,
       fatigue: u.fatigue,
       range,
       muzzle,
-      path: [{ ...muzzle, meters: 0 }],
+      path: [{ ...muzzle, meters: 0, seconds: 0, energy: 1 }],
       rise: u.rise,
       drift: u.drift,
       lateral,
@@ -657,7 +659,7 @@ export class Battle {
       if (active(u)) this.update(u)
     }
     this.traces = this.traces.filter((t) => this.time - t.when < 0.52)
-    this.rounds = this.rounds.filter((r) => this.fly(r))
+    if (this.rounds.length) this.rounds = advanceRounds(this, this.rounds, 1 / hz)
     if (this.dirty) {
       this.dirty = false
       this.paths = new Paths(this.boxes)

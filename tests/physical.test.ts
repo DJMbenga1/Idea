@@ -5,7 +5,8 @@ import { defaults, toPlan } from '../src/scenario'
 import { bodyHit, mix, pose } from '../src/body'
 import { exchange, loadKg, malfunction, settleWeapon } from '../src/handling'
 import { moveUnit } from '../src/motion'
-import { fly } from '../src/physics'
+import { advanceRounds, fly } from '../src/physics'
+import { sampleFlight } from '../src/ballistics'
 import { weapons } from '../src/model'
 import { piece } from '../src/arena'
 
@@ -62,6 +63,7 @@ test('a plate stops the first round, then passes residual energy without damagin
     ['Penetrated', 'Hit'],
   )
   assert.equal(second[0].after, second[1].before)
+  assert.ok(second[0].speed > second[1].speed)
   assert.ok(v.bleeding > 0)
   assert.equal(v.plates.back, 1)
   assert.equal(v.plates.front, 0)
@@ -202,4 +204,116 @@ test('a rewind during flight has no future impacts and reproduces every shot and
     assert.deepEqual(copy.units[i].plates, u.plates)
     assert.equal(u.mag + u.ammo + u.shots + u.duds, 5 * weapons[u.s.gun].mag)
   }
+})
+
+test('the first arrival breaks a barricade even when queued last, with no pass through intact stone', () => {
+  for (const reverse of [true, false]) {
+    const { b, u, v, launch } = lane()
+    v.x = 21
+    b.boxes = [{ kind: 'stone', x: 19.5, y: 32, w: 1, d: 6, h: 2, integrity: 0.5 }]
+    const shot = (x: number) => Object.assign(launch(), { x, y: 35, z: 1.2, vx: 700, vy: 0, vz: 0 })
+    const far = shot(7),
+      near = shot(18)
+    if (reverse) b.rounds.reverse()
+    b.step()
+    assert.equal(near.shot.contacts[0].surface, 'stone')
+    assert.equal(near.shot.contacts[0].remaining, 0)
+    assert.equal(far.shot.contacts[0].surface, b.name(v) + ' · front plate')
+    assert.equal(far.shot.contacts[0].outcome, 'Winded')
+    assert.ok(far.shot.contacts[0].seconds > near.shot.contacts[0].seconds)
+    assert.equal(far.shot.contacts[0].tick, near.shot.contacts[0].tick)
+    assert.equal(near.shot.closePasses.length, 0)
+    assert.equal(u.pins, 0)
+    assert.equal(b.rubble.length, 1)
+  }
+})
+
+test('an intervening round can break cover while the first round slows in wood', () => {
+  const { b, launch } = lane()
+  const wood = piece({ shape: 'crate', x: 14, y: 35 })
+  const wall = piece({ shape: 'vertical', x: 20, y: 35 })
+  wall.integrity = 0.5
+  b.boxes = [wood, wall]
+  const first = Object.assign(launch(), { x: 10, y: 35, z: 1, vx: 700, vy: 0, vz: 0 })
+  const other = Object.assign(launch(), { x: 15, y: 33, z: 1, vx: 700, vy: 0, vz: 0 })
+  const live = advanceRounds(b, b.rounds, 1 / hz)
+  assert.equal(live.length, 1)
+  assert.equal(live[0], first)
+  assert.deepEqual(
+    first.shot.contacts.map((c) => c.surface),
+    ['wood'],
+  )
+  assert.equal(other.shot.contacts[0].surface, 'stone')
+  assert.ok(first.shot.contacts[0].seconds < other.shot.contacts[0].seconds)
+  assert.ok(first.x > wall.x + wall.w)
+})
+
+test('near misses wait for closest approach, respect intervening cover and count only once', () => {
+  for (const covered of [true, false]) {
+    const { b, u, v, launch } = lane()
+    if (covered) b.boxes = [{ kind: 'masonry', x: 19, y: 35.5, w: 6, d: 0.5, h: 2 }]
+    const r = Object.assign(launch(), { x: 10, y: 35, z: 1, vx: 500, vy: 0, vz: 0 })
+    Object.assign(v, { x: 22, y: 36.5 })
+    fly(b, r, 0.022)
+    assert.equal(u.pins, 0)
+    assert.equal(Boolean(r.shot.pass), false)
+    fly(b, r, 0.01)
+    fly(b, r, 0.01)
+    assert.equal(r.shot.closePasses.length, covered ? 0 : 1)
+    assert.equal(u.pins > 0, !covered)
+    assert.equal(r.shot.pass?.gap, 1.5)
+    assert.equal(r.shot.pass?.side, -1)
+    assert.ok(r.shot.pass!.movement > 0)
+    assert.equal(r.shot.aim.x, 50)
+  }
+})
+
+test('scrubbing interpolates distance in flight and applies each energy loss exactly at contact', () => {
+  const { b, launch } = lane()
+  b.boxes = [piece({ shape: 'crate', x: 15, y: 35 }), piece({ shape: 'vertical', x: 20, y: 35 })]
+  const r = launch()
+  Object.assign(r, { z: 1, vx: 700, vy: 0, vz: 0 })
+  b.fly(r)
+  const { shot } = r
+  const snapshot = structuredClone(shot)
+  const [wood, stone] = shot.contacts
+  assert.equal(wood.tick, stone.tick)
+  assert.ok(wood.seconds < stone.seconds && wood.speed > stone.speed)
+  const mid = sampleFlight(shot, (wood.seconds + stone.seconds) / 2)
+  assert.ok(Math.abs(mid.x - (wood.x + stone.x) / 2) < 1e-8)
+  assert.ok(sampleFlight(shot, wood.seconds - 1e-6).energy > wood.after)
+  assert.equal(sampleFlight(shot, wood.seconds).energy, wood.after)
+  assert.equal(sampleFlight(shot, stone.seconds).energy, 0)
+  assert.equal(sampleFlight(shot, -1).meters, 0)
+  assert.equal(sampleFlight(shot, 100).meters, shot.meters)
+  assert.deepEqual(shot, snapshot)
+})
+
+test('a sideways barrier only prevents a stress response while it stands', () => {
+  for (const early of [true, false]) {
+    const { b, v, launch } = lane()
+    Object.assign(v, { x: 22, y: 36.5 })
+    b.boxes = [{ kind: 'stone', x: 19, y: 35.5, w: 6, d: 0.8, h: 2, integrity: 0.5 }]
+    const passing = Object.assign(launch(), { x: 10, y: 35, z: 1, vx: 700, vy: 0, vz: 0 })
+    const breaker = Object.assign(launch(), { x: 20, y: early ? 34 : 20, z: 1, vx: 0, vy: 700, vz: 0 })
+    advanceRounds(b, b.rounds, 1 / hz)
+    assert.equal(breaker.shot.contacts[0].remaining, 0)
+    assert.equal(passing.shot.closePasses.length, early ? 1 : 0)
+  }
+})
+
+test('the first arrival spends plate strength before a later arrival penetrates', () => {
+  const { b, v, launch } = lane()
+  const shot = (x: number) => Object.assign(launch(), { x, y: 35, z: 1.2, vx: 800, vy: 0, vz: 0 })
+  const far = shot(34),
+    near = shot(44)
+  advanceRounds(b, b.rounds, 1 / hz)
+  assert.equal(near.shot.contacts[0].result, 'Stopped')
+  assert.ok(near.shot.contacts[0].remaining! > 0)
+  assert.deepEqual(
+    far.shot.contacts.map((c) => c.result),
+    ['Penetrated', 'Hit'],
+  )
+  assert.equal(v.plates.front, 0)
+  assert.equal(v.plates.back, 1)
 })

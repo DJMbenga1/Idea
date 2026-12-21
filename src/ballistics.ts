@@ -5,6 +5,9 @@ import type { Battle, Round } from './sim'
 
 export type Position = Point & { z: number }
 export interface Contact extends Position {
+  seconds: number
+  speed: number
+  outcome?: string
   tick: number
   meters: number
   before: number
@@ -23,8 +26,9 @@ export interface Shot {
   balance: number
   fatigue: number
   range: number
+  aim: Position
   muzzle: Position
-  path: (Position & { meters: number })[]
+  path: (Position & { meters: number; seconds: number; energy: number })[]
   rise: number
   drift: number
   lateral: number
@@ -33,7 +37,8 @@ export interface Shot {
   seconds: number
   contacts: Contact[]
   endTick?: number
-  pass?: { gap: number; height: number }
+  pass?: Position & { gap: number; height: number; movement: number; meters: number; side: number }
+  closePasses: { name: string; gap: number; seconds: number; tick: number }[]
 }
 
 export function record(
@@ -51,6 +56,8 @@ export function record(
     z,
     tick: b.tick,
     meters: shot.meters,
+    seconds: shot.seconds,
+    speed: Math.hypot(r.vx, r.vy, r.vz),
     before: energy,
     after,
     surface,
@@ -115,3 +122,27 @@ export function response(r: Round, box: Box, hit: Surface) {
   const result = !after ? 'Stopped' : bounce ? 'Deflected' : 'Penetrated'
   return { after, result } as const
 }
+
+// Replay interpolates only the already integrated path. Energy changes at the
+// instant of impact, including a plate and wound at the same point in time.
+export function sampleFlight(shot: Shot, seconds: number) {
+  const t = Math.max(0, Math.min(seconds, shot.seconds))
+  const next = shot.path.findIndex((p) => p.seconds > t)
+  const a = shot.path[next < 0 ? shot.path.length - 1 : next - 1]
+  const b = shot.path[next] ?? a
+  const f = b === a ? 0 : (t - a.seconds) / (b.seconds - a.seconds)
+  const impact = shot.contacts.findLast((c) => c.seconds === a.seconds)
+  const energy = impact?.after ?? a.energy
+  const mix = (x: number, y: number) => x + (y - x) * f
+  return {
+    seconds: t,
+    meters: mix(a.meters, b.meters),
+    x: mix(a.x, b.x),
+    y: mix(a.y, b.y),
+    z: mix(a.z, b.z),
+    energy: mix(energy, b.energy),
+  }
+}
+
+export type FlightReview = { shot: Shot; seconds: number }
+export type MapShot = (index?: number, seconds?: number) => void

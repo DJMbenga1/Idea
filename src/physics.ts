@@ -1,7 +1,7 @@
-import { distance, durability, type Point, type Box, elevation } from './arena'
+import { distance, durability, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
 import { clamp, weapons } from './model'
-import { bodyHit, type Strike, type Limb } from './body'
+import { bodyHit, eyeHeight, type Strike, type Limb } from './body'
 import { noticeCasualty, observeFall } from './perception'
 import { react } from './tactics'
 import { cancelAid, bloodLossRate } from './care'
@@ -49,6 +49,13 @@ export function vitals(b: Battle, u: Unit, dt: number) {
   if (u.blood < 35) casualty(b, u, true, 'Blood loss')
   else if (!u.down && (u.conscious <= 12 || u.blood < 60)) casualty(b, u, false, 'Lost consciousness')
 }
+function loseEnergy(r: Round, after: number) {
+  const scale = Math.sqrt(after / r.energy)
+  r.energy = after
+  r.vx *= scale
+  r.vy *= scale
+  r.vz *= scale
+}
 export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   const { part, limb } = hit
   const plate = u.s.plates && part === 'torso' ? hit.plate : undefined
@@ -64,7 +71,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
     record(b, r, owner + ' · ' + plate + ' plate', armor ? 'Stopped' : 'Penetrated', residual, {
       remaining: u.plates[plate],
     })
-    if (!armor) r.energy = residual
+    if (!armor) loseEnergy(r, residual)
   }
   if (!armor) {
     const region = hit.region ? (limb ? limb.split(' ')[0] + ' ' : '') + hit.region : (limb ?? part)
@@ -190,8 +197,9 @@ function breakCover(b: Battle, box: Box, deposited: number) {
     }
   }
 }
-// Integrate a round to the first surface, then spend the remaining tick after penetration or a bounce.
-export function fly(b: Battle, r: Round, dt: number): boolean {
+// Plan only up to the next impact. No reaction, random draw or change to
+// the world is allowed until this segment reaches the front of the queue.
+function segment(b: Battle, r: Round, dt: number, elapsed: number) {
   const dx = r.vx * dt,
     dy = r.vy * dt,
     dz = (r.vz - 4.905 * dt) * dt
@@ -233,9 +241,10 @@ export function fly(b: Battle, r: Round, dt: number): boolean {
     if (v.down || v.reserve || v === r.from) continue
     const x = r.x - v.x,
       y = r.y - v.y
-    const t = len2 ? clamp(-(x * dx + y * dy) / len2, 0, end) : 0
+    const closest = len2 ? -(x * dx + y * dy) / len2 : 0
+    const t = clamp(closest, 0, end)
     const d = Math.hypot(x + t * dx, y + t * dy)
-    if (d > 2.6) continue
+    if (d > 2.6 && v !== r.intended) continue
     const z = r.z - elevation(b.map, v.x, v.y)
     if (d < 1.5) {
       const c = Math.cos(v.face),
@@ -254,30 +263,77 @@ export function fly(b: Battle, r: Round, dt: number): boolean {
         continue
       }
     }
-    if (z + dz * t < 3.25 && v.side !== r.from.side && !r.near.has(v)) near.push({ v, t, d })
+    // Only crossing the target's plane counts as a pass. A segment
+    // ending at a wall or tick boundary short of it doesn't count.
+    if (closest !== t || r.near.has(v) || v.side === r.from.side) continue
+    const gap = Math.hypot(d, Math.max(0, z + dz * t - eyeHeight(v, b.time) - 0.13))
+    if (gap < 2.6 || (v === r.intended && !r.shot.pass)) near.push({ v, t, d: gap })
   }
-  for (const { v, t, d } of near)
-    if (t <= end) {
-      const amt = (21 - d * 6) * (1.24 - v.s.stats.Composure * 0.026) * r.energy
-      if (d < 1.2 && b.time - v.lastThreat > 1.25) {
-        v.duckUntil = b.time + (0.58 - v.s.stats.Composure * 0.014)
-        v.burst = 0
-        v.aimed *= 0.55
-      }
-      react(b, v, r.from, amt * 1.54, Math.atan2(r.vy, r.vx))
-      r.near.add(v)
-      r.from.pins += amt
-    }
-  // Measure an actual pass at the moving target's position, before advancing
-  // the round. This is spectator data and never feeds the shooter's decisions.
-  const v = r.intended
-  const pass = len2 ? ((v.x - r.x) * dx + (v.y - r.y) * dy) / len2 : -1
-  if (!v.down && !r.shot.pass && pass >= 0 && pass <= end && target !== v) {
+  near.sort((a, b) => a.t - b.t)
+  return {
+    r,
+    dt,
+    elapsed,
+    dx,
+    dy,
+    dz,
+    end,
+    boundary,
+    box,
+    hitSurface,
+    ground,
+    target,
+    strike,
+    near: near.filter((n) => n.t <= end),
+  }
+}
+type Segment = ReturnType<typeof segment>
+
+function passUnit(b: Battle, s: Segment) {
+  const { v, t, d } = s.near.shift()!
+  if (v.down) return
+  const { r, dx, dy, dz } = s
+  const point = { x: r.x + t * dx, y: r.y + t * dy, z: r.z + t * dz }
+  const height = point.z - elevation(b.map, v.x, v.y)
+  // Record the intended target's offset even on a wide miss. This is
+  // spectator data and never feeds the shooter's decisions.
+  if (v === r.intended && !r.shot.pass) {
     r.shot.pass = {
-      gap: Math.hypot(r.x + pass * dx - v.x, r.y + pass * dy - v.y),
-      height: r.z + pass * dz - elevation(b.map, v.x, v.y),
+      ...point,
+      meters: r.shot.meters + t * Math.hypot(dx, dy, dz),
+      movement: distance(v, r.shot.aim),
+      side: Math.sign(dx * (r.y - v.y) - dy * (r.x - v.x)),
+      gap: distance(point, v),
+      height,
     }
   }
+  // Another round may have broken the intervening cover earlier this tick.
+  if (
+    d >= 2.6 ||
+    !sight(
+      b.boxes,
+      b.map,
+      point,
+      v,
+      point.z - elevation(b.map, point.x, point.y),
+      Math.min(height, eyeHeight(v, b.time) + 0.13),
+    )
+  )
+    return
+  const amt = (21 - d * 6) * (1.24 - v.s.stats.Composure * 0.026) * r.energy
+  if (d < 1.2 && b.time - v.lastThreat > 1.25) {
+    v.duckUntil = b.time + (0.58 - v.s.stats.Composure * 0.014)
+    v.burst = 0
+    v.aimed *= 0.55
+  }
+  react(b, v, r.from, amt * 1.54, Math.atan2(r.vy, r.vx))
+  r.near.add(v)
+  r.from.pins += amt
+  r.shot.closePasses.push({ name: b.name(v), gap: d, seconds: r.shot.seconds + s.dt * t, tick: b.tick })
+}
+
+function resolve(b: Battle, s: Segment) {
+  const { r, dt, dx, dy, dz, end, boundary, box, hitSurface, ground, target, strike } = s
   const a = { x: r.x, y: r.y },
     z = r.z
   r.x += dx * end
@@ -286,13 +342,20 @@ export function fly(b: Battle, r: Round, dt: number): boolean {
   r.vz -= 9.81 * dt * end
   const meters = Math.hypot(dx, dy, dz) * end
   r.shot.meters += meters
-  r.shot.path.push({ x: r.x, y: r.y, z: r.z, meters: r.shot.meters })
   r.shot.seconds += dt * end
   const drag = Math.exp(-0.000375 * meters)
   r.vx *= drag
   r.vy *= drag
   r.vz *= drag
   r.energy *= drag * drag
+  r.shot.path.push({
+    x: r.x,
+    y: r.y,
+    z: r.z,
+    meters: r.shot.meters,
+    seconds: r.shot.seconds,
+    energy: r.energy,
+  })
   b.traces.push({
     a,
     b: { x: r.x, y: r.y },
@@ -304,6 +367,8 @@ export function fly(b: Battle, r: Round, dt: number): boolean {
   })
   if (target && strike) {
     wound(b, target, r, strike)
+    const impact = r.shot.contacts.at(-1)!
+    impact.outcome = target.state + (target.side === r.from.side ? ' · Friendly fire' : '')
     return false
   }
   if (ground) {
@@ -330,22 +395,63 @@ export function fly(b: Battle, r: Round, dt: number): boolean {
       remaining: box.integrity == null || !initial ? undefined : box.integrity / initial,
     })
     if (!after) return false
-    const scale = Math.sqrt(after / r.energy)
-    r.energy = after
-    r.vx *= scale
-    r.vy *= scale
-    r.vz *= scale
+    loseEnergy(r, after)
     if (bounce) {
       const axis = (['vx', 'vy', 'vz'] as const)[hitSurface.normal]
       r[axis] *= -1
       const coord = (['x', 'y', 'z'] as const)[hitSurface.normal]
       r[coord] += Math.sign(r[axis]) * 1e-7
     } else r.pierced.add(box)
-    if (end < 1) return fly(b, r, dt * (1 - end))
+    return true
   }
   if (boundary <= 1) {
     record(b, r, 'Boundary', 'Left map', r.energy)
     return false
   }
   return true
+}
+
+// Rounds can compete for the same piece of cover or plate within 25 ms.
+// Interleave individual contacts (including those after a bounce), preserving
+// launch order for exact ties. Only replan paths whose obstacle disappeared.
+export function advanceRounds(b: Battle, rounds: Round[], dt: number) {
+  const pending = rounds.map((r) => segment(b, r, dt, 0))
+  const surviving = new Set<Round>()
+  let now = 0
+  while (pending.length) {
+    let index = 0,
+      earliest = Infinity
+    for (let i = 0; i < pending.length; i++) {
+      let s = pending[i]
+      if (s.target?.down || (s.box && !b.boxes.includes(s.box))) {
+        s = pending[i] = segment(b, s.r, s.dt, s.elapsed)
+        // A later collapse cannot expose a previously shielded soldier retroactively.
+        s.near = s.near.filter((n) => s.elapsed + s.dt * n.t >= now)
+      }
+      const at = s.elapsed + s.dt * (s.near[0]?.t ?? s.end)
+      if (at < earliest) {
+        earliest = at
+        index = i
+      }
+    }
+    now = earliest
+    const s = pending[index]
+    if (s.near.length) {
+      passUnit(b, s)
+      continue
+    }
+    if (resolve(b, s)) {
+      if (s.end < 1) {
+        pending[index] = segment(b, s.r, s.dt * (1 - s.end), earliest)
+        continue
+      }
+      surviving.add(s.r)
+    }
+    pending.splice(index, 1)
+  }
+  return rounds.filter((r) => surviving.has(r))
+}
+
+export function fly(b: Battle, r: Round, dt: number) {
+  return advanceRounds(b, [r], dt).length > 0
 }

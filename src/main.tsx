@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.6.0</small>
+            Blackridge<small>PMC Manager · v0.6.1</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -445,8 +445,12 @@ function App() {
             <h3>Review a shot</h3>
             <p>
               Open Shots in the playground Inspector or a campaign replay. Choose Next shot, then Track
-              to end. The gold line shows height over distance traveled. Select an impact to see when the
-              round hit, lost energy or changed direction. Energy is relative to the shot at launch.
+              to end. Select Map shot to compare the white aim point with the gold flight path. Drag the
+              slider or select a flight log entry to see the round’s position and remaining energy while
+              the battle stays paused. The side view shows height over distance traveled. Latest returns
+              to the furthest step you’ve watched.
+            </p>
+            <p>
               Scroll down for the magazines, plate condition and balance at the current time. Reloads
               retain partial magazines. A misfire costs a round.
             </p>

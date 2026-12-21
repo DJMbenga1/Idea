@@ -1,3 +1,4 @@
+import type { FlightReview, MapShot } from './ballistics'
 import { originCall, activeCall } from './cooperation'
 import { occurred, type Stop } from './review'
 import { useEffect, useState, useRef } from 'react'
@@ -21,7 +22,7 @@ import {
   ScanEye,
   Brain,
 } from 'lucide-react'
-import { draw, pick, screenY, type Camera } from './view'
+import { draw, flightCamera, pick, screenY, type Camera } from './view'
 import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
 import { weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
 import { Avatar, Modal, modes, explanation } from './ui'
@@ -29,7 +30,7 @@ import './live.css'
 
 import { condition, injuryName } from './care'
 import { useFigures } from './useFigures'
-import { Inspector, StudyControls } from './inspector'
+import { Inspector, StudyControls, type ReviewRequest } from './inspector'
 import { BattleAudio } from './sound'
 
 export function Live({
@@ -76,7 +77,37 @@ export function Live({
     contact?: number
     signal?: number
     playThrough?: number
+    flight?: FlightReview
   }>()
+  const flight =
+    paused && inspecting && !observer && reviewPath?.id === selected && reviewPath.tick === b.tick
+      ? reviewPath.flight
+      : undefined
+  const mapShot: MapShot = (index, seconds) => {
+    if (index == null) {
+      reset()
+      return
+    }
+    const shot = subject.shotLog[index]
+    if (!shot) return
+    if (flight?.shot === shot && seconds != null) {
+      mark({ tick: b.tick, id: selected, flight: { shot, seconds } })
+      return
+    }
+    // Freeze the world at the last observed step of this flight. The slider
+    // only moves a marker along that shot's recorded segments.
+    const snapshot = seek(shot.endTick ?? b.tick)
+    const saved = snapshot?.units.find((v) => v.s.id === selected)?.shotLog[index]
+    if (!snapshot || !saved) return
+    reset()
+    setPerception(false)
+    camera.current = flightCamera(saved)
+    mark({
+      tick: snapshot.tick,
+      id: selected,
+      flight: { shot: saved, seconds: seconds ?? saved.seconds },
+    })
+  }
   const marked =
     observer && paused && reviewPath?.id === selected && reviewPath.tick === b.tick
       ? reviewPath.index
@@ -247,6 +278,7 @@ export function Live({
     update()
   }
   function choose(unit: Unit) {
+    if (flight) reset()
     selectUnit(unit.s.id)
     inspect(unit.side)
     if (focus) track(unit)
@@ -261,7 +293,7 @@ export function Live({
   function seek(to: number) {
     if (!reviewable) return
     reportMiss(undefined)
-    if (plotted != null || signal != null) reset()
+    if (flight || plotted != null || signal != null) reset()
     mark(undefined)
     pause(true)
     if (opening.current && !focus) reset()
@@ -280,10 +312,13 @@ export function Live({
     }
   }
   const [miss, reportMiss] = useState<{ id: number; tick: number; stop: Stop }>()
-  const [teamReview, openTeamReview] = useState(moment?.handover ? 1 : 0)
+  const [review, requestReview] = useState<ReviewRequest | undefined>(
+    moment?.handover ? { tab: 'Team', sequence: 1 } : undefined,
+  )
   function next(stop: Stop) {
     const teamWide = stop === 'command'
     if (!reviewable || (!teamWide && subject.down) || b.outcome) return
+    if (flight) reset()
     mark(undefined)
     tail.current = 0
     pause(true)
@@ -291,15 +326,16 @@ export function Live({
     do {
       advance(1)
     } while (!b.outcome && (teamWide || !subject.down) && !occurred(b, subject, stop))
-    if (occurred(b, subject, stop) && (teamWide || stop === 'rally')) {
+    const found = occurred(b, subject, stop)
+    if (found && (teamWide || stop === 'rally' || stop === 'shot')) {
       if (teamWide) choose(b.commander(subject.side)!)
-      openTeamReview((n) => n + 1)
+      requestReview((previous) => ({
+        tab: stop === 'shot' ? 'Shots' : 'Team',
+        sequence: (previous?.sequence ?? 0) + 1,
+      }))
     }
-    reportMiss(occurred(b, subject, stop) ? undefined : { id: selected, tick: b.tick, stop })
-    if (
-      occurred(b, subject, stop) &&
-      ['radio', 'request', 'support', 'bound', 'assist', 'handoff'].includes(stop)
-    ) {
+    reportMiss(found ? undefined : { id: selected, tick: b.tick, stop })
+    if (found && ['radio', 'request', 'support', 'bound', 'assist', 'handoff'].includes(stop)) {
       const t = subject.mind.team
       const id = t.log.find((id) => {
         const c = b.signals[id]
@@ -344,7 +380,7 @@ export function Live({
     furthest.current = Math.max(furthest.current, b.tick)
   }
   function skip() {
-    if (plotted != null || signal != null) reset()
+    if (flight || plotted != null || signal != null) reset()
     advance(limit * hz)
     checkpoint()
     update()
@@ -401,10 +437,11 @@ export function Live({
         !e.repeat &&
         !confirm &&
         !(e.target instanceof HTMLButtonElement) &&
-        !(e.target instanceof HTMLSelectElement)
+        !(e.target instanceof HTMLSelectElement) &&
+        !(e.target instanceof HTMLInputElement)
       ) {
         e.preventDefault()
-        if (plotted != null || (signal != null && watchUntil == null)) reset()
+        if (flight || plotted != null || (signal != null && watchUntil == null)) reset()
         pause((v) => !v)
       }
     }
@@ -418,7 +455,7 @@ export function Live({
       el.removeEventListener('wheel', wheel)
       window.removeEventListener('keydown', space)
     }
-  }, [confirm, b, observer, inspecting, focus, director, plotted, signal, watchUntil])
+  }, [confirm, b, observer, inspecting, focus, director, plotted, signal, watchUntil, flight])
   useEffect(() => {
     let frame = 0,
       t = performance.now(),
@@ -449,7 +486,8 @@ export function Live({
         }
       }
       // Let the last hit and fall finish without advancing the recorded result.
-      if (b.outcome) tail.current = Math.min(1.55, tail.current + clamp((now - t) / 1000, 0, 0.15))
+      if (b.outcome && !flight)
+        tail.current = Math.min(1.55, tail.current + clamp((now - t) / 1000, 0, 0.15))
       t = now
       if (now - lastUI > 95 && ((!paused && !b.outcome) || lastUI < 0)) {
         update()
@@ -531,6 +569,7 @@ export function Live({
             marked,
             plotted,
             signal,
+            flight,
           )
           lastDraw = id
           refreshAt = now + 650
@@ -562,6 +601,7 @@ export function Live({
     plotted,
     signal,
     watchUntil,
+    flight,
   ])
   useEffect(
     () => () => {
@@ -633,7 +673,7 @@ export function Live({
               aria-label={paused ? 'Play' : 'Pause'}
               onClick={(e) => {
                 e.currentTarget.blur()
-                if (plotted != null || (signal != null && watchUntil == null)) reset()
+                if (flight || plotted != null || (signal != null && watchUntil == null)) reset()
                 pause(!paused)
                 checkpoint()
               }}
@@ -671,13 +711,13 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.6.0 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.6.1 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
               <button
                 aria-pressed={!perception}
                 onClick={() => {
-                  if (plotted != null || signal != null) reset()
+                  if (flight || plotted != null || signal != null) reset()
                   setPerception(false)
                 }}
               >
@@ -693,6 +733,11 @@ export function Live({
                 Perception
               </button>
             </div>
+          )}
+          {flight && (
+            <button className="endPlot" onClick={reset}>
+              <CrosshairIcon size={13} /> Close shot map
+            </button>
           )}
           {signal != null && (
             <button className="endPlot" onClick={reset}>
@@ -813,7 +858,7 @@ export function Live({
               <span>Map</span>
             </button>
           </div>
-          {done && (
+          {done && !flight && (
             <div className="outcome">
               <h2>
                 {lab
@@ -843,7 +888,7 @@ export function Live({
               <button
                 aria-pressed={!inspecting}
                 onClick={() => {
-                  if (plotted != null || signal != null) reset()
+                  if (flight || plotted != null || signal != null) reset()
                   openInspector(false)
                   setPerception(false)
                 }}
@@ -865,11 +910,13 @@ export function Live({
           )}
           {inspecting ? (
             <Inspector
+              mapShot={mapShot}
+              flight={flight}
               followRound={(shot) => {
                 while (!b.outcome && shot.endTick == null) advance(1)
                 seek(b.tick)
               }}
-              teamReview={teamReview}
+              review={review}
               b={b}
               u={subject}
               choose={choose}

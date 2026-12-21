@@ -1,3 +1,4 @@
+import { sampleFlight, type FlightReview, type Position, type Shot } from './ballistics'
 import { radioMap, annotate, field, observable, routeMap, evidenceMap } from './field'
 import { useRef, useEffect } from 'react'
 import { arena, elevation, objective, radius, type Box, type Point } from './arena'
@@ -596,6 +597,7 @@ export function draw(
   routeIndex?: number,
   plot?: number,
   signal?: number,
+  flight?: FlightReview,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -635,6 +637,10 @@ export function draw(
     shadow(g, u, b, size, time, gore)
   }
   figures?.render(b, cam, width, height, scale, gore, time, observer)
+  if (flight) {
+    flightMap(overlay, flight, scale, cam, width, height)
+    return
+  }
   if (!observer) effects(overlay, b, gore, time)
   if (signal == null && plot == null && selected && cam.zoom < 6)
     annotate(overlay, b, selected, scale, (p) => screenY(b, p), !!observer)
@@ -709,4 +715,94 @@ export function draw(
     radioMap(overlay, b, scale, (p) => screenY(b, p), signal, cam, width, height)
   if (observer && plot != null)
     evidenceMap(overlay, observer, scale, (p) => screenY(b, p), plot, cam, width, height)
+}
+
+const flightY = (p: Position) => (p.y - p.z) * scaleY
+
+export function flightCamera(shot: Shot): Camera {
+  const points = [...shot.path, shot.aim]
+  const xs = points.map((p) => p.x),
+    ys = points.map(flightY)
+  const left = Math.min(...xs),
+    right = Math.max(...xs),
+    top = Math.min(...ys),
+    bottom = Math.max(...ys)
+  return {
+    x: (left + right) / 2,
+    y: (top + bottom) / 2,
+    zoom: Math.max(1, Math.min(7, 80 / (right - left + 3), 30 / (bottom - top + 3))),
+  }
+}
+
+// The map uses absolute elevation, just like the ordinary tracer layer.
+// Keep the labels and reticle the same size at every camera zoom.
+function flightMap(
+  g: Ctx,
+  { shot, seconds }: FlightReview,
+  scale: number,
+  cam: Camera,
+  width: number,
+  height: number,
+) {
+  const cursor = sampleFlight(shot, seconds)
+  const x = (p: Position) => (p.x - cam.x) * scale + width / 2
+  const y = (p: Position) => (flightY(p) - cam.y) * scale + height / 2
+  g.save()
+  g.translate(cam.x, cam.y)
+  g.scale(1 / scale, 1 / scale)
+  g.translate(-width / 2, -height / 2)
+  g.fillStyle = '#07101762'
+  g.fillRect(0, 0, width, height)
+  const start = shot.muzzle,
+    aim = shot.aim
+  g.setLineDash([5, 5])
+  line(g, '#fbf8edcc', 1.5, x(start), y(start), x(aim), y(aim))
+  g.setLineDash([])
+  for (const [i, p] of shot.path.entries()) {
+    if (!i) continue
+    const a = shot.path[i - 1]
+    line(g, '#14191cbf', 4.5, x(a), y(a), x(p), y(p))
+    line(g, '#ffce7599', 2.5, x(a), y(a), x(p), y(p))
+    if (a.seconds < seconds) {
+      const end = p.seconds <= seconds ? p : cursor
+      line(g, '#ffce75', 2.5, x(a), y(a), x(end), y(end))
+    }
+  }
+  const ink = '#10191e',
+    teal = '#82f2e2'
+  function marker(p: Position, color: string, rad: number) {
+    oval(g, ink, x(p), y(p), rad + 1.5, rad + 1.5)
+    oval(g, color, x(p), y(p), rad, rad)
+  }
+  marker(start, '#ffce75', 4)
+  g.strokeStyle = '#ffffff'
+  g.lineWidth = 1.75
+  g.beginPath()
+  g.arc(x(aim), y(aim), 10, 0, Math.PI * 2)
+  g.stroke()
+  for (const sign of [-1, 1]) {
+    line(g, '#ffffff', 1.6, x(aim) + 6 * sign, y(aim), x(aim) + 15 * sign, y(aim))
+    line(g, '#ffffff', 1.6, x(aim), y(aim) + 6 * sign, x(aim), y(aim) + 15 * sign)
+  }
+  g.font = '600 11px Inter'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  const labels: { x: number; y: number }[] = []
+  for (const [i, c] of shot.contacts.entries()) {
+    if (x(c) < 0 || x(c) > width || y(c) < 0 || y(c) > height) continue
+    const color = c.seconds <= seconds ? teal : '#bfcbcb'
+    const px = clamp(x(c), 14, width - 14)
+    let py = y(c) < height / 2 ? y(c) + 32 : y(c) - 32
+    while (labels.some((q) => Math.abs(q.x - px) < 24 && Math.abs(q.y - py) < 24))
+      py += y(c) < height / 2 ? 25 : -25
+    labels.push({ x: px, y: py })
+    line(g, color, 1.3, x(c), y(c), px, py)
+    marker(c, color, 3.6)
+    oval(g, color, px, py, 10.5, 10.5)
+    oval(g, ink, px, py, 9.25, 9.25)
+    g.fillStyle = color
+    g.fillText(String(i + 1), px, py)
+  }
+  marker(cursor, '#fff9c6', 4.5)
+  g.restore()
 }
