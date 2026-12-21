@@ -1,0 +1,140 @@
+import { elevation, intersect, type Point } from './arena'
+import { eyeHeight } from './body'
+import { certainty, senses, spread, tag } from './perception'
+import type { Battle, Unit } from './sim'
+
+export function observable(u: Unit, observer?: Unit) {
+  return (
+    !u.reserve &&
+    (!observer ||
+      u.side === observer.side ||
+      (!observer.down && !u.down && observer.mind.contacts.some((c) => c.visible && c.id === u.s.id)))
+  )
+}
+
+type Ctx = CanvasRenderingContext2D
+const cyan = '#7ce3d9',
+  gold = '#ffce75',
+  coral = '#ff9b89'
+
+// This is a reference envelope for standing figures. Actual detection also
+// samples posture, exposure, motion and flashes for each individual.
+export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) => number) {
+  if (u.down) return
+  const { half, range } = senses(u)
+  const eye = eyeHeight(u, b.time)
+  const origin = elevation(b.map, u.x, u.y) + eye
+  const y = sy(u)
+  g.save()
+  g.beginPath()
+  g.moveTo(u.x, y)
+  for (let i = 0; i <= 112; i++) {
+    const a = u.face - half + (2 * half * i) / 112
+    const dx = range * Math.cos(a),
+      dy = range * Math.sin(a)
+    let end = 1
+    if (dx > 0) end = Math.min(end, (100 - u.x) / dx)
+    if (dx < 0) end = Math.min(end, -u.x / dx)
+    if (dy > 0) end = Math.min(end, (70 - u.y) / dy)
+    if (dy < 0) end = Math.min(end, -u.y / dy)
+    for (const box of b.boxes) {
+      const t = intersect(u, dx, dy, box)
+      if (t >= end) continue
+      if (origin + t * (1.64 - eye) < box.h + elevation(b.map, box.x + box.w * 0.5, box.y + box.d * 0.5))
+        end = t
+    }
+    if (b.map === 2) {
+      for (let t = 1 / range; t < end; t += 1 / range) {
+        if (elevation(b.map, u.x + t * dx, u.y + t * dy) >= origin + t * (1.64 - eye)) {
+          end = t
+          break
+        }
+      }
+    }
+    const p = { x: u.x + dx * end, y: u.y + dy * end }
+    g.lineTo(p.x, sy(p))
+  }
+  g.closePath()
+  const tint = g.createRadialGradient(u.x, y, 0, u.x, y, range)
+  tint.addColorStop(0, '#70ffe145')
+  tint.addColorStop(1, '#67d5ca19')
+  g.fillStyle = tint
+  g.fill()
+  g.lineWidth = 1.2 / scale
+  g.strokeStyle = '#93e4d5ab'
+  g.stroke()
+  g.restore()
+}
+export function annotate(
+  g: Ctx,
+  b: Battle,
+  u: Unit,
+  scale: number,
+  sy: (p: Point) => number,
+  perception: boolean,
+) {
+  const y = sy(u)
+  g.save()
+  const r = Math.max(1.92, 11 / scale)
+  g.lineWidth = 1.9 / scale
+  g.strokeStyle = cyan
+  g.beginPath()
+  g.ellipse(u.x, y, r, r * 0.715, 0, 0, 2 * Math.PI)
+  g.stroke()
+  if (!perception || u.down) {
+    g.restore()
+    return
+  }
+  if (u.moving && u.path.length) {
+    g.save()
+    g.beginPath()
+    g.moveTo(u.x, y)
+    for (const p of u.path) g.lineTo(p.x, sy(p))
+    g.strokeStyle = cyan
+    g.setLineDash([6 / scale, 5 / scale])
+    g.stroke()
+    const p = u.path.at(-1)!
+    g.fillStyle = cyan
+    g.fillRect(p.x - 4 / scale, sy(p) - 4 / scale, 8 / scale, 8 / scale)
+    g.restore()
+  }
+  const placed: Point[] = []
+  for (const c of [...u.mind.contacts].sort((a, b) => b.priority - a.priority)) {
+    const col = c.visible ? coral : gold
+    const cy = sy(c)
+    g.save()
+    g.strokeStyle = col
+    if (c.number === u.mind.primary) {
+      g.beginPath()
+      g.moveTo(u.x, y)
+      g.lineTo(c.x, cy)
+      g.lineWidth = 1.4 / scale
+      g.setLineDash([7 / scale, 5 / scale])
+      g.stroke()
+    }
+    g.setLineDash(c.visible ? [] : [4 / scale, 4 / scale])
+    g.lineWidth = 1.4 / scale
+    const rad = c.visible ? Math.max(1.9, 10 / scale) : Math.max(spread(c, b.time), 10 / scale)
+    g.beginPath()
+    g.ellipse(c.x, cy, rad, rad * 0.714, 0, 0, 2 * Math.PI)
+    if (!c.visible) {
+      g.globalAlpha = 0.4 + certainty(c, b.time) * 0.55
+      g.fillStyle = gold + '28'
+      g.fill()
+    }
+    g.stroke()
+    const label = { x: c.x * scale, y: cy * scale - 12 - (c.visible ? Math.max(21, scale * 3.1) : 0) }
+    while (placed.some((p) => Math.abs(p.x - label.x) < 35 && Math.abs(p.y - label.y) < 19))
+      label.y -= 19
+    placed.push(label)
+    g.scale(1 / scale, 1 / scale)
+    g.fillStyle = '#10191cf5'
+    g.fillRect(label.x - 16, label.y - 9, 32, 18)
+    g.fillStyle = col
+    g.font = '700 11px Inter'
+    g.textAlign = 'center'
+    g.fillText(tag(c), label.x, label.y + 4)
+    g.restore()
+  }
+  g.restore()
+}

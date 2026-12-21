@@ -15,6 +15,9 @@ import {
   ArrowLeft,
   Eye,
   UserRound,
+  Users,
+  ScanEye,
+  Brain,
 } from 'lucide-react'
 import { draw, pick, screenY, type Camera } from './view'
 import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
@@ -24,6 +27,7 @@ import './live.css'
 
 import { condition, injuryName } from './care'
 import { useFigures } from './useFigures'
+import { Inspector, StudyControls } from './inspector'
 import { BattleAudio } from './sound'
 
 export function Live({
@@ -41,9 +45,9 @@ export function Live({
   finish: (b: Battle) => void
   save: (r: RecordBattle) => void
 }) {
-  const [b] = useState(() => resume(record, replay && !moment))
+  const [b, replaceBattle] = useState(() => resume(record, replay && !moment))
   const [speed, setSpeed] = useState(moment ? 0.5 : 1),
-    [paused, pause] = useState(!replay && record.tick > 0)
+    [paused, pause] = useState(!!moment?.decision || (!replay && record.tick > 0))
   const [confirm, ask] = useState(false),
     [focus, follow] = useState(() => b.units.find((u) => u.s.id === moment?.subject))
   const [audio, sound] = useState<BattleAudio>()
@@ -56,6 +60,12 @@ export function Live({
     }
   })
   const [side, inspect] = useState<number>(focus?.side ?? 0)
+  const [inspecting, openInspector] = useState(!!b.plan.adversary)
+  const [selected, selectUnit] = useState(focus?.s.id ?? b.units[0].s.id)
+  const [perception, setPerception] = useState(false)
+  const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
+  const observer = inspecting && perception ? subject : undefined
+  const furthest = useRef(b.tick)
   const { canvas: actors, figures, software } = useFigures()
   const lab = !!b.plan.adversary
   const tail = useRef(0)
@@ -79,6 +89,7 @@ export function Live({
     opening.current = false
     auto(false)
     inspect(unit.side)
+    selectUnit(unit.s.id)
     follow(unit)
     camera.current.zoom = closeZoom()
     update()
@@ -97,6 +108,45 @@ export function Live({
     camera.current = { x: 50, y: 25, zoom: 1 }
     update()
   }
+  function choose(unit: Unit) {
+    selectUnit(unit.s.id)
+    inspect(unit.side)
+    if (focus) track(unit)
+    else if (opening.current || camera.current.zoom > 1.01 || director) reset()
+  }
+  function showMap() {
+    reset()
+    setPerception(true)
+  }
+  // Playground inputs are immutable. Backward jumps reconstruct the exact
+  // simulation step, including each soldier's evidence and choices.
+  function seek(to: number) {
+    if (!lab) return
+    pause(true)
+    if (opening.current && !focus) reset()
+    opening.current = false
+    tail.current = 0
+    const at = Math.max(0, to)
+    if (at < b.tick) {
+      const restored = resume({ ...initial.current, tick: at }, false)
+      replaceBattle(restored)
+      if (focus) follow(restored.units.find((v) => v.s.id === focus.s.id))
+    } else {
+      advance(at - b.tick)
+      update()
+    }
+  }
+  function next() {
+    if (!lab || subject.down || b.outcome) return
+    const before = subject.mind.current
+    pause(true)
+    opening.current = false
+    do {
+      advance(1)
+    } while (!b.outcome && !subject.down && subject.mind.current === before)
+    if (!focus && camera.current.zoom > 1.01) reset()
+    update()
+  }
   function command(order: Order) {
     if (order === 'Withdraw') {
       ask(true)
@@ -109,6 +159,7 @@ export function Live({
   }
   function advance(n: number) {
     for (let i = 0; i < n && !b.outcome; i++) tick(b, initial.current)
+    furthest.current = Math.max(furthest.current, b.tick)
   }
   function skip() {
     advance(limit * hz)
@@ -152,14 +203,23 @@ export function Live({
     }
     function up(e: PointerEvent) {
       if (tap && e.type === 'pointerup') {
-        const unit = pick(b, camera.current, el, e.clientX, e.clientY)
-        if (unit) track(unit)
+        const unit = pick(b, camera.current, el, e.clientX, e.clientY, observer)
+        if (unit) {
+          if (inspecting && !focus && camera.current.zoom < 4) choose(unit)
+          else track(unit)
+        }
       }
       tap = undefined
       points.delete(e.pointerId)
     }
     function space(e: KeyboardEvent) {
-      if (e.code === 'Space' && !e.repeat && !confirm && !(e.target instanceof HTMLButtonElement)) {
+      if (
+        e.code === 'Space' &&
+        !e.repeat &&
+        !confirm &&
+        !(e.target instanceof HTMLButtonElement) &&
+        !(e.target instanceof HTMLSelectElement)
+      ) {
         e.preventDefault()
         pause((v) => !v)
       }
@@ -174,14 +234,15 @@ export function Live({
       el.removeEventListener('wheel', wheel)
       window.removeEventListener('keydown', space)
     }
-  }, [confirm])
+  }, [confirm, b, observer, inspecting, focus, director])
   useEffect(() => {
     let frame = 0,
       t = performance.now(),
       acc = 0,
       lastUI = -1000,
       saved = b.tick
-    let subject: Unit | undefined
+    const watched = inspecting ? subject : undefined
+    let subjectForCamera: Unit | undefined
     let cut = -10
     let lastDraw = '',
       refreshAt = 0
@@ -225,9 +286,10 @@ export function Live({
       }
       if (director) {
         if (
-          !subject ||
+          !subjectForCamera ||
           b.time - cut > 4.5 ||
-          (b.time - cut > 1.8 && b.units.some((u) => u !== subject && b.time - u.woundTime < 0.3))
+          (b.time - cut > 1.8 &&
+            b.units.some((u) => u !== subjectForCamera && b.time - u.woundTime < 0.3))
         ) {
           const priority = (u: Unit) =>
             b.time - u.woundTime < 0.9
@@ -238,17 +300,21 @@ export function Live({
                   (u.aid ? 14 : 0) +
                   (u.pinned ? 6 : 0) +
                   (u.target ? 4 : 0) -
-                  (subject === u ? 5 : 0)
-          subject = b.units.filter((u) => !u.reserve).sort((a, c) => priority(c) - priority(a))[0]
+                  (subjectForCamera === u ? 5 : 0)
+          subjectForCamera = b.units
+            .filter((u) => !u.reserve)
+            .sort((a, c) => priority(c) - priority(a))[0]
           cut = b.time
         }
-        if (subject) {
-          const close = b.time - subject.woundTime < 2
-          const desired = close || subject.aid ? 9 : subject.target ? 6.1 : 3.6
+        if (subjectForCamera) {
+          const close = b.time - subjectForCamera.woundTime < 2
+          const desired = close || subjectForCamera.aid ? 9 : subjectForCamera.target ? 6.1 : 3.6
           cam.x +=
-            (subject.x + Math.cos(subject.face) * (close || subject.aid?.started ? 0.55 : 2.3) - cam.x) *
+            (subjectForCamera.x +
+              Math.cos(subjectForCamera.face) * (close || subjectForCamera.aid?.started ? 0.55 : 2.3) -
+              cam.x) *
             0.14
-          cam.y += (screenY(b, subject, 1.5) - cam.y) * 0.14
+          cam.y += (screenY(b, subjectForCamera, 1.5) - cam.y) * 0.14
           cam.zoom += (desired - cam.zoom) * 0.08
         }
       }
@@ -263,7 +329,18 @@ export function Live({
           canvas.current.clientHeight,
         ].join('/')
         if (lastDraw !== id || director || now >= refreshAt) {
-          draw(canvas.current, hud.current, figures.current, b, cam, gore, focus, b.time + tail.current)
+          draw(
+            canvas.current,
+            hud.current,
+            figures.current,
+            b,
+            cam,
+            gore,
+            focus,
+            b.time + tail.current,
+            watched,
+            observer,
+          )
           lastDraw = id
           refreshAt = now + 650
         }
@@ -277,7 +354,7 @@ export function Live({
       cancelAnimationFrame(frame)
       window.removeEventListener('pagehide', store)
     }
-  }, [speed, paused, confirm, focus, audio, director, gore, software])
+  }, [speed, paused, confirm, focus, audio, director, gore, software, b, subject, inspecting, observer])
   useEffect(
     () => () => {
       audio?.ctx.close()
@@ -294,7 +371,7 @@ export function Live({
   const done = b.outcome
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
-    <div className="live">
+    <div className={lab ? 'live labLive' : 'live'}>
       <div className="liveHead">
         {leave && (
           <button className="icon" aria-label="Edit setup" title="Edit setup" onClick={leave}>
@@ -385,8 +462,24 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.3.1 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
-          {focus && (
+          <small className="renderMode">v0.4 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          {inspecting && (
+            <div className="fieldMode">
+              <button aria-pressed={!perception} onClick={() => setPerception(false)}>
+                <Eye size={14} />
+                All units
+              </button>
+              <button
+                aria-pressed={perception}
+                onClick={showMap}
+                title="Show the selected soldier’s field of view, contacts and route"
+              >
+                <ScanEye size={14} />
+                Perception
+              </button>
+            </div>
+          )}
+          {focus && !inspecting && (
             <div className="focusCard">
               <div className="profile">
                 <Avatar s={focus.s} />
@@ -441,12 +534,13 @@ export function Live({
               aria-pressed={!!focus}
               title="Follow a soldier up close"
               onClick={() => {
-                const subject =
+                const soldier =
                   focus ??
+                  (inspecting ? subject : undefined) ??
                   b.units.find((u) => u.side === side && !u.reserve && !u.down) ??
                   b.leader ??
                   b.units[0]
-                track(subject)
+                track(soldier)
               }}
             >
               <UserRound />
@@ -462,6 +556,7 @@ export function Live({
                 else {
                   opening.current = false
                   follow(undefined)
+                  setPerception(false)
                   auto(true)
                 }
               }}
@@ -509,107 +604,144 @@ export function Live({
             </div>
           )}
         </div>
-        <div className="intel">
-          <section className="capture">
-            <label>
-              {b.plan.elimination
-                ? 'Elimination · active'
-                : b.plan.mission.defend
-                  ? 'Defend A · 60s'
-                  : 'Junction A · Hold ' + captureTime + 's'}
-            </label>
-            {b.progress.map((n, i) =>
-              b.plan.elimination ? (
-                <div key={i} className={i ? 'red' : 'gold'}>
-                  <span>{i ? 'Red' : 'Gold'}</span>
-                  <span className="meter">
-                    <i
-                      style={{
-                        width: (active(i) * 100) / b.units.filter((u) => u.side === i).length + '%',
-                      }}
-                    />
-                  </span>
-                  {active(i)}
-                </div>
-              ) : b.plan.mission.defend && !i ? (
-                <div key={0} className="gold">
-                  <span>Hold</span>
-                  <span className="meter">
-                    <i style={{ width: (100 * b.time) / b.duration + '%' }} />
-                  </span>
-                  {Math.ceil(b.duration - b.time)}s
-                </div>
-              ) : (
-                <div key={i} className={i ? 'red' : 'gold'}>
-                  <span>{lab ? (i ? 'Red' : 'Gold') : i ? 'Enemy' : 'Allies'}</span>
-                  <span className="meter">
-                    <i style={{ width: (100 * n) / captureTime + '%' }} />
-                  </span>
-                  {Math.min(captureTime, n).toFixed(1)}s
-                </div>
-              ),
-            )}
-          </section>
-          <section className="squad">
-            <div className="teamTabs">
-              <button onClick={() => inspect(0)} className={side === 0 ? 'gold' : ''}>
-                {lab ? 'Gold' : 'Allies'} · {active(0)}
+        <div className={lab ? 'labRail' : 'campaignRail'}>
+          {lab && (
+            <div className="railTabs">
+              <button
+                aria-pressed={!inspecting}
+                onClick={() => {
+                  openInspector(false)
+                  setPerception(false)
+                }}
+              >
+                <Users size={15} />
+                Roster
               </button>
-              <button onClick={() => inspect(1)} className={side === 1 ? 'red' : ''}>
-                {lab ? 'Red' : 'Enemy'} · {active(1)}
+              <button
+                aria-pressed={inspecting}
+                onClick={() => {
+                  openInspector(true)
+                  if (focus) selectUnit(focus.s.id)
+                }}
+              >
+                <Brain size={16} />
+                Inspector
               </button>
             </div>
-            <label className="followLabel">
-              <Eye size={12} /> Select to follow
-            </label>
-            {b.units
-              .filter((u) => u.side === side)
-              .map((u) => (
-                <button
-                  disabled={u.reserve}
-                  key={u.s.id}
-                  onClick={() => {
-                    if (focus === u) reset()
-                    else track(u)
-                  }}
-                  className={'row ' + (u === focus ? 'watch' : '')}
-                >
-                  <Avatar s={u.s} />
-                  <div className="name">
-                    <b>{last(u.s)}</b>
-                    <small className={u.down ? 'red' : ''}>
-                      {u.state}
-                      {u.lost
-                        ? ' · Lost ' + u.lost
-                        : u.wounds.length && !u.dead
-                          ? ' · ' + injuryName(u.wounds.at(-1)!)
-                          : ''}
-                    </small>
-                  </div>
-                  <span className="spacer" />
-                  {!u.down && (
-                    <div className="ammo">
-                      {u.mag} / {u.ammo}
-                      <small>Stress {Math.round(u.stress)}%</small>
+          )}
+          {inspecting ? (
+            <Inspector
+              b={b}
+              u={subject}
+              choose={choose}
+              seek={seek}
+              perception={perception}
+              showMap={showMap}
+            />
+          ) : (
+            <div className="intel">
+              <section className="capture">
+                <label>
+                  {b.plan.elimination
+                    ? 'Elimination · active'
+                    : b.plan.mission.defend
+                      ? 'Defend A · 60s'
+                      : 'Junction A · Hold ' + captureTime + 's'}
+                </label>
+                {b.progress.map((n, i) =>
+                  b.plan.elimination ? (
+                    <div key={i} className={i ? 'red' : 'gold'}>
+                      <span>{i ? 'Red' : 'Gold'}</span>
+                      <span className="meter">
+                        <i
+                          style={{
+                            width: (active(i) * 100) / b.units.filter((u) => u.side === i).length + '%',
+                          }}
+                        />
+                      </span>
+                      {active(i)}
                     </div>
-                  )}
-                </button>
-              ))}
-          </section>
-          <section className="events">
-            <label>Field log</label>
-            {b.events
-              .slice()
-              .reverse()
-              .map((e, i) => (
-                <div key={i}>
-                  <time>{clock(e.time)}</time>
-                  <span className={e.tone === 'bad' ? 'red' : e.tone === 'good' ? 'green' : ''}>
-                    {e.text}
-                  </span>
+                  ) : b.plan.mission.defend && !i ? (
+                    <div key={0} className="gold">
+                      <span>Hold</span>
+                      <span className="meter">
+                        <i style={{ width: (100 * b.time) / b.duration + '%' }} />
+                      </span>
+                      {Math.ceil(b.duration - b.time)}s
+                    </div>
+                  ) : (
+                    <div key={i} className={i ? 'red' : 'gold'}>
+                      <span>{lab ? (i ? 'Red' : 'Gold') : i ? 'Enemy' : 'Allies'}</span>
+                      <span className="meter">
+                        <i style={{ width: (100 * n) / captureTime + '%' }} />
+                      </span>
+                      {Math.min(captureTime, n).toFixed(1)}s
+                    </div>
+                  ),
+                )}
+              </section>
+              <section className="squad">
+                <div className="teamTabs">
+                  <button onClick={() => inspect(0)} className={side === 0 ? 'gold' : ''}>
+                    {lab ? 'Gold' : 'Allies'} · {active(0)}
+                  </button>
+                  <button onClick={() => inspect(1)} className={side === 1 ? 'red' : ''}>
+                    {lab ? 'Red' : 'Enemy'} · {active(1)}
+                  </button>
                 </div>
-              ))}
-          </section>
+                <label className="followLabel">
+                  <Eye size={12} /> Select to follow
+                </label>
+                {b.units
+                  .filter((u) => u.side === side)
+                  .map((u) => (
+                    <button
+                      disabled={u.reserve}
+                      key={u.s.id}
+                      onClick={() => {
+                        if (focus === u) reset()
+                        else track(u)
+                      }}
+                      className={'row ' + (u === focus ? 'watch' : '')}
+                    >
+                      <Avatar s={u.s} />
+                      <div className="name">
+                        <b>{last(u.s)}</b>
+                        <small className={u.down ? 'red' : ''}>
+                          {u.state}
+                          {u.lost
+                            ? ' · Lost ' + u.lost
+                            : u.wounds.length && !u.dead
+                              ? ' · ' + injuryName(u.wounds.at(-1)!)
+                              : ''}
+                        </small>
+                      </div>
+                      <span className="spacer" />
+                      {!u.down && (
+                        <div className="ammo">
+                          {u.mag} / {u.ammo}
+                          <small>Stress {Math.round(u.stress)}%</small>
+                        </div>
+                      )}
+                    </button>
+                  ))}
+              </section>
+              <section className="events">
+                <label>Field log</label>
+                {b.events
+                  .slice()
+                  .reverse()
+                  .map((e, i) => (
+                    <div key={i}>
+                      <time>{clock(e.time)}</time>
+                      <span className={e.tone === 'bad' ? 'red' : e.tone === 'good' ? 'green' : ''}>
+                        {e.text}
+                      </span>
+                    </div>
+                  ))}
+              </section>
+            </div>
+          )}
         </div>
       </div>
       <div className="orders">
@@ -637,6 +769,9 @@ export function Live({
           </div>
         )}
         <span className="spacer" />
+        {inspecting && (
+          <StudyControls b={b} u={subject} seek={seek} next={next} furthest={furthest.current} />
+        )}
         {!done && !replay && !lab && (
           <>
             {[...modes, 'Reinforce', 'Withdraw'].map((o) => {

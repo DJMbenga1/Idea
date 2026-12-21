@@ -1,3 +1,4 @@
+import { note } from './perception'
 import { clear, distance, type Point } from './arena'
 import { last, clamp } from './model'
 import type { Limb, Part, Stance } from './body'
@@ -24,6 +25,7 @@ export interface Aid {
 export function injuryName(w: Wound) {
   return w.blunt ? 'Vest impact' : (w.limb ?? w.part)
 }
+export const bloodLossRate = (u: Unit) => (u.dead ? 0 : u.bleeding * (u.moving ? 1.23 : 1))
 export function condition(u: Unit) {
   if (u.dead) return 'Killed'
   if (u.down)
@@ -50,7 +52,19 @@ export function impairment(u: Unit, part: Part) {
 }
 export function cancelAid(b: Battle, u: Unit) {
   if (!u.aid) return
-  if (u.aid.started) b.log(b.name(u) + ' · Treatment interrupted', 'neutral', u)
+  if (u.aid.started) {
+    b.log(b.name(u) + ' · Treatment interrupted', 'neutral', u)
+    const reason = u.aid.patient.dead
+      ? 'The casualty died.'
+      : u.woundTime === b.time
+        ? 'A hit interrupted treatment.'
+        : b.time - u.lastThreat < 0.55
+          ? 'Incoming fire forced a break in treatment.'
+          : u.target && distance(u, u.target) < 9
+            ? 'A threat is too close.'
+            : 'Conditions no longer allow treatment.'
+    note(b, u, 'Action', 'Treatment interrupted', reason + ' Dressing retained.')
+  }
   u.aid = undefined
   u.nextAid = b.time + 2
   u.path = []
@@ -86,6 +100,7 @@ export function assess(b: Battle, u: Unit) {
         mate.reserve ||
         mate.dead ||
         !mate.down ||
+        (!u.mind.witnessed.has(mate.s.id) && distance(u, mate) > 2.5) ||
         mate.bleeding <= 0.05 ||
         now - mate.fell < 0.5
       )
@@ -152,6 +167,14 @@ export function treat(b: Battle, u: Unit, dt: number) {
       b.name(patient) + (self ? ' · Bleeding controlled' : ' · Stabilized by ' + last(u.s)),
       u.side ? 'neutral' : 'good',
       patient,
+    )
+    note(
+      b,
+      u,
+      'Action',
+      self ? 'Bleeding controlled' : last(patient.s) + ' stabilized',
+      'Dressing used. Bleeding stopped' +
+        (patient.down ? ' but the casualty remains out of action.' : '.'),
     )
     u.kit = false
     u.aid = undefined

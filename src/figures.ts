@@ -1,3 +1,4 @@
+import { observable } from './field'
 import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
 import { pose, limb, mix, offset, type Vec } from './body'
@@ -580,7 +581,16 @@ export class Figures {
     this.unit(u, { map: 0, commander: () => (leader ? u : undefined) }, false, time)
     this.flush()
   }
-  render(b: Battle, cam: Camera, w: number, h: number, scale: number, gore: boolean, time: number) {
+  render(
+    b: Battle,
+    cam: Camera,
+    w: number,
+    h: number,
+    scale: number,
+    gore: boolean,
+    time: number,
+    observer?: Unit,
+  ) {
     const pixel = this.renderer instanceof SoftwareRenderer ? 1 : Math.min(devicePixelRatio, 1.65)
     if (
       this.renderer.domElement.width !== Math.floor(w * pixel) ||
@@ -602,7 +612,11 @@ export class Figures {
     this.light(cam.x, 1, cam.y * Math.SQRT2, Math.max(4.5, c.top * 0.95))
     for (const m of this.batches) m.count = 0
     for (const u of b.units)
-      if (!u.reserve && Math.abs(u.x - cam.x) < c.right + 4 && Math.abs(u.y * 0.714 - cam.y) < c.top + 7)
+      if (
+        observable(u, observer) &&
+        Math.abs(u.x - cam.x) < c.right + 4 &&
+        Math.abs(u.y * 0.714 - cam.y) < c.top + 7
+      )
         this.unit(u, b, gore, time)
     this.flush()
   }

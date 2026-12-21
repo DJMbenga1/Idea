@@ -1,8 +1,9 @@
 import { distance, intersect, type Point, type Box, elevation } from './arena'
 import { clamp } from './model'
 import { bodyHit, type Strike, type Limb } from './body'
+import { noticeCasualty } from './perception'
 import { react } from './tactics'
-import { cancelAid } from './care'
+import { cancelAid, bloodLossRate } from './care'
 import type { Battle, Unit, Round } from './sim'
 
 export type Impact = Point & {
@@ -23,9 +24,7 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
     u.down = true
     u.burst = 0
     u.target = undefined
-    for (const mate of b.units)
-      if (mate.side === u.side && !mate.down && !mate.reserve && distance(u, mate) < 24)
-        mate.stress = clamp(mate.stress + 29 - mate.s.stats.Composure * 0.7)
+    for (const mate of b.units) noticeCasualty(b, mate, u, true)
   }
   if (killed && !u.dead) {
     u.dead = true
@@ -37,8 +36,7 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
 }
 export function vitals(b: Battle, u: Unit, dt: number) {
   if (u.dead || !u.trauma) return
-  const exertion = u.moving ? 1.23 : 1
-  u.blood = Math.max(0, u.blood - u.bleeding * dt * exertion)
+  u.blood = Math.max(0, u.blood - bloodLossRate(u) * dt)
   const floor = Math.min(50, u.trauma * 16 + u.bleeding * 10)
   u.pain = Math.max(floor, u.pain - dt * (u.moving ? 0.9 : 2))
   const shock = u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
@@ -79,7 +77,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   const delay = armor ? 0.77 : part === 'leg' ? 1.24 : part === 'arm' ? 0.83 : 1.06
   u.stunnedUntil = b.time + recovery * delay * (0.58 + 0.48 * r.energy)
   u.threatAngle = Math.atan2(r.vy, r.vx)
-  react(b, u, r.from, amount * 58)
+  react(b, u, r.from, amount * 58, u.threatAngle)
   const sever =
     limb &&
     r.energy > 0.73 &&
@@ -241,7 +239,7 @@ export function fly(b: Battle, r: Round, dt: number, depth = 0): boolean {
         v.burst = 0
         v.aimed *= 0.55
       }
-      react(b, v, r.from, amt * 1.54)
+      react(b, v, r.from, amt * 1.54, Math.atan2(r.vy, r.vx))
       r.near.add(v)
       r.from.pins += amt
     }

@@ -13,17 +13,7 @@ import {
   Minus,
   RefreshCw,
 } from 'lucide-react'
-import {
-  attributes,
-  clock,
-  missions,
-  random,
-  soldier,
-  weapons,
-  type Plan,
-  type Route,
-  type Temperament,
-} from './model'
+import { attributes, clock, soldier, weapons, type Plan, type Route, type Temperament } from './model'
 import { Avatar, Modal, modes } from './ui'
 import { Live } from './live'
 import { Inspection } from './inspection'
@@ -33,81 +23,29 @@ import { condition, injuryName } from './care'
 import { hz, type Event, type Battle, type Unit } from './sim'
 import './playground.css'
 
-const maps = [
-  ['Karsk Valley', 'Open fields · Farmhouses'],
-  ['Lesna Depot', 'Freight yard · Barricades'],
-  ['Drava Pass', 'Woodland · Elevated ridges'],
-  ['Belov Mill', 'Interior · Multiple entrances'],
-]
-const objectives = ['Capture', 'Defense', 'Elimination'] as const
-const rules = [
-  'Control A alone for 12 seconds or defeat the opposing force.',
-  'Gold defends A for one minute. Red needs 12 seconds of uncontested control.',
-  'Take the opposing force out of action before 02:15. No capture zone.',
-]
-const routes: Route[] = ['North', 'Center', 'South']
-const traits: Temperament[] = ['Methodical', 'Assertive', 'Watchful']
-const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
-type Slot = { face: number; level: number; gun: number; plates: boolean; trait: Temperament }
-type Squad = { roster: Slot[]; route: Route; order: (typeof modes)[number] }
-interface Setup {
-  placements?: Placement[]
-  map: number
-  objective: number
-  seed: number
-  teams: [Squad, Squad]
-}
+import {
+  maps,
+  objectives,
+  rules,
+  routes,
+  traits,
+  levels,
+  type Slot,
+  type Squad,
+  type Setup,
+  teamName,
+  slot,
+  defaults,
+  member,
+  toPlan,
+} from './scenario'
+import { personalities } from './judgment'
 const key = 'blackridge.playground.v2'
-const teamName = ['Gold', 'Red']
-function slot(i: number, side: number): Slot {
-  const face = (side * 8 + i) % 16
-  return { face, level: 1, gun: [1, 0, 3, 2][i % 4], plates: i === 0, trait: traits[i % 3] }
-}
-function defaults(): Setup {
-  const squad = (side: number): Squad => ({
-    roster: Array.from({ length: 4 }, (_, i) => slot(i, side)),
-    route: 'Center',
-    order: 'Balanced',
-  })
-  return { map: 3, objective: 0, seed: 42817, teams: [squad(0), squad(1)] }
-}
 function restore() {
   try {
     return (JSON.parse(localStorage.getItem(key) ?? 'null') as Setup) ?? defaults()
   } catch {
     return defaults()
-  }
-}
-function member(config: Slot, side: number) {
-  const s = soldier(config.face)
-  const rng = random(122 + config.face * 813)
-  for (const k of attributes) s.stats[k] = [7, 11, 14, 17][config.level] + Math.floor(rng() * 4)
-  s.ops = [0, 4, 12, 28][config.level]
-  s.gun = config.gun
-  s.plates = config.plates
-  s.temperament = config.trait
-  s.id += side * 100
-  return s
-}
-function toPlan(settings: Setup): Plan {
-  const { teams, map, objective, seed } = settings
-  const [a, b] = teams
-  return {
-    placements: settings.placements,
-    mission: {
-      ...missions(1, 0, seed)[0],
-      seed,
-      map,
-      defend: objective === 1,
-      count: b.roster.length,
-      name: maps[map][0],
-    },
-    team: a.roster.map((s) => member(s, 0)),
-    reserve: 0,
-    route: a.route,
-    start: a.order,
-    adversary: { team: b.roster.map((s) => member(s, 1)), route: b.route, start: b.order },
-    elimination: objective === 2,
   }
 }
 function randomSeed() {
@@ -307,6 +245,7 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
               <Shield size={15} />
               {selected.plates ? 'Remove vest' : 'Equip vest'}
             </button>
+            <p className="personalityNote">{personalities[selected.trait]}</p>
             <div className="stats">
               {attributes.map((k) => (
                 <div key={k}>
@@ -531,6 +470,33 @@ function SoldierReport({
           ))}
         </section>
       )}
+      {u.mind.journal.length > 0 && (
+        <section>
+          <label>Review decisions in the inspector</label>
+          {u.mind.journal
+            .filter((e) => e.kind === 'Decision')
+            .slice(-6)
+            .map((e, i) => (
+              <button
+                key={i}
+                className="row moment"
+                onClick={() =>
+                  review({
+                    subject: u.s.id,
+                    time: e.time,
+                    text: e.title,
+                    tone: 'neutral',
+                    decision: true,
+                  })
+                }
+              >
+                <Play size={13} />
+                <small>{clock(e.time)}</small>
+                {e.title}
+              </button>
+            ))}
+        </section>
+      )}
       {moments.length > 0 && (
         <section>
           <label>Replay a moment</label>
@@ -565,7 +531,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
         </p>
       </div>
       <small className="reportHint">
-        Select a soldier for injuries, field care and individual replays.
+        Select a soldier to review decisions, injuries and individual replays.
       </small>
       {inspected && <SoldierReport b={b} u={inspected} review={review} close={() => show(undefined)} />}
       <div className="grid">
@@ -655,7 +621,7 @@ export function Playground() {
         moment={moment}
         record={{
           plan: result.plan,
-          tick: Math.max(0, Math.round((moment.time - 3) * hz)),
+          tick: Math.max(0, Math.round((moment.time - (moment.decision ? 0 : 3)) * hz)),
           commands: [],
         }}
         replay
@@ -745,7 +711,10 @@ export function Playground() {
             <div className="labTitle">
               <div>
                 <h2>Battlefield playground</h2>
-                <p>Simulate a match without affecting your company. Repeat a seed to compare changes.</p>
+                <p>
+                  Inspect a soldier’s decisions and contacts during battle. Repeat a seed to compare
+                  changes.
+                </p>
               </div>
               <button
                 className="text"

@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.3.1</small>
+            Blackridge<small>PMC Manager · v0.4</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -390,7 +390,20 @@ function App() {
             <p>
               Test a matchup without risking your company. Edit cover on the map and choose each team's
               approach, training and equipment. Select a soldier to change their temperament or assign
-              command. Open a battle log entry in Results for a half-speed replay.
+              command. The inspector opens with the leader selected. Pick another name, tap a map figure
+              or use the arrows to compare soldiers. Switch to Roster for the field log and score.
+            </p>
+            <h3>Inside a decision</h3>
+            <p>
+              Choose Perception to hide unseen opponents and show what the selected soldier remembers.
+              Check Contacts for the source, age and certainty of each report. Expand a priority under
+              Intent to see how the soldier weighed each choice. Injuries can interrupt the plan.
+            </p>
+            <p>
+              Next decision pauses when the soldier changes intent. Use History to revisit an entry or a
+              point on the stress chart. Latest returns to the furthest step you have watched. In
+              Results, open a soldier’s report to replay decisions or a battle log entry to watch at half
+              speed.
             </p>
             <h3>Wounds and first aid</h3>
             <p>

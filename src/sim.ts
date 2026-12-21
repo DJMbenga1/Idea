@@ -24,6 +24,8 @@ import {
   type Point,
 } from './arena'
 import { fly, vitals, type Impact } from './physics'
+import { createMind, maintain, type Message, type Source } from './perception'
+import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
 import { assess, impairment, treat, type Aid, type Wound } from './care'
 import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
@@ -31,7 +33,13 @@ export const hz = 40,
   limit = 135,
   captureTime = 12
 type Side = 0 | 1
-export type Event = { subject?: number; time: number; text: string; tone: 'good' | 'bad' | 'neutral' }
+export type Event = {
+  decision?: boolean
+  subject?: number
+  time: number
+  text: string
+  tone: 'good' | 'bad' | 'neutral'
+}
 
 export interface Unit extends Point {
   s: Soldier
@@ -78,8 +86,9 @@ export interface Unit extends Point {
   leaveAt: number
   nextCall: number
   lastThreat: number
-  message?: { point: Point; at: number }
-  source?: 'Sight' | 'Radio' | 'Sound'
+  mind: ReturnType<typeof createMind>
+  message?: Message
+  source?: Source
   heading: number
   wounds: Wound[]
   stunnedUntil: number
@@ -150,6 +159,7 @@ export function makeUnit(
     },
     face: side ? Math.PI : 0,
     memoryTime: 0,
+    mind: createMind(),
     path: [],
     travel: 0,
     mag: weapons[s.gun].mag,
@@ -340,6 +350,7 @@ export class Battle {
     for (const u of this.allies) {
       u.path = []
       u.cover = undefined
+      u.mind.options = []
       u.nextThink = 0
     }
   }
@@ -364,10 +375,12 @@ export class Battle {
     const leader = this.commander(u.side)
     const leadership = leader && distance(u, leader) < 27 ? leader.s.stats.Leadership : 4
     u.stress = clamp(u.stress - dt * (4 + Composure * 0.4 + leadership * 0.18))
-    if (u.nextThink <= this.time) {
+    if (!u.moving && this.time - u.lastThreat > 1.4)
+      u.fatigue = clamp(u.fatigue - dt * (0.75 + Fitness * 0.075))
+    if (u.nextThink <= this.time && u.stunnedUntil <= this.time) {
       think(this, u)
       assess(this, u)
-    }
+    } else maintain(this, u)
     if (u.stunnedUntil > this.time) {
       u.moving = false
       u.state = u.wounds.at(-1)?.blunt
@@ -390,7 +403,7 @@ export class Battle {
     const v = u.target
     const destination = u.aid?.stop ?? u.cover ?? u.goal
     const approach = distance(u, destination) > 0.14
-    const push = !!u.aid || u.advancing || (!v && mode !== 'Hold') || !!u.cover
+    const push = !!u.aid || u.advancing || !!u.cover
     const move = approach && !u.pinned && push && u.panickedUntil <= this.time
     u.moving = false
     if (move) {
@@ -413,8 +426,11 @@ export class Battle {
           (u.stance === 'Prone' ? 0.2 : u.stance === 'Crouching' ? 0.62 : 1) *
           (1 -
             clamp(
-              elevation(this.map, u.x + Math.cos(u.face), u.y + Math.sin(u.face)) -
-                elevation(this.map, u.x, u.y),
+              elevation(
+                this.map,
+                u.x + (p.x - u.x) / Math.max(0.01, d),
+                u.y + (p.y - u.y) / Math.max(0.01, d),
+              ) - elevation(this.map, u.x, u.y),
               0,
               0.4,
             )) *
@@ -460,12 +476,7 @@ export class Battle {
       u.state = 'Going to aid'
       return
     }
-    const look = v ?? (u.memory && this.time - u.memoryTime < 2.5 ? u.memory : undefined)
-    const aligned = turn(
-      u,
-      look ?? (u.moving ? { x: u.x + Math.cos(u.heading), y: u.y + Math.sin(u.heading) } : undefined),
-      dt,
-    )
+    const aligned = turn(u, lookAt(this, u), dt)
     u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : u.cover ? 'In cover' : 'Holding'
     if (u.moving && u.cover) u.state = u.injury ? 'Seeking shelter' : 'Moving to cover'
     if (u.panickedUntil > this.time) {
@@ -482,8 +493,9 @@ export class Battle {
       u.reload -= dt
       u.state = 'Reloading'
       if (u.reload <= 0) {
-        const rounds = Math.min(gun.mag, u.ammo)
-        u.mag = rounds
+        const rounds = Math.min(gun.mag - u.mag, u.ammo)
+        u.mag += rounds
+        u.reload = 0
         u.ammo -= rounds
       }
       return
@@ -498,6 +510,10 @@ export class Battle {
     if (u.pinned) return
     if (!v) {
       if (!u.moving && u.memory) u.state = 'Scanning'
+      return
+    }
+    if (this.time < u.mind.readyAt) {
+      u.state = 'Orienting'
       return
     }
     if (!aligned) {
@@ -564,6 +580,11 @@ export class Battle {
     const z =
         elevation(this.map, u.x, u.y) + eyeHeight(u, this.time) - (u.stance === 'Prone' ? 0.1 : 0.18),
       speed = gun.speed
+    const center = aimHeight(v, this.time)
+    // A shooter can see the upper body over cover even when the center is obscured.
+    const aim = sight(this.boxes, this.map, u, v, z - elevation(this.map, u.x, u.y), center)
+      ? center
+      : center + (eyeHeight(v, this.time) - center) * 0.68
     this.rounds.push({
       x: u.x,
       y: u.y,
@@ -571,10 +592,7 @@ export class Battle {
       vx: Math.cos(dir) * speed,
       vy: Math.sin(dir) * speed,
       vz:
-        (elevation(this.map, v.x, v.y) +
-          (v.cover && v.stance === 'Standing' ? 1.45 : aimHeight(v, this.time)) -
-          z) /
-          Math.max(0.004, t) +
+        (elevation(this.map, v.x, v.y) + aim - z) / Math.max(0.004, t) +
         4.905 * t +
         speed * error * jitter() * 0.73,
       from: u,
@@ -605,6 +623,12 @@ export class Battle {
       this.dirty = false
       this.paths = new Paths(this.boxes)
       for (const u of this.units) u.path = []
+    }
+    for (const u of this.units) {
+      if (u.reserve) continue
+      recordIntent(this, u)
+      if (this.plan.adversary && this.tick % (hz / 4) === 0 && !u.down)
+        u.mind.samples.push({ tick: this.tick, confidence: u.mind.confidence, stress: u.stress })
     }
     const alive = this.units.filter(active)
     const present = alive.filter((u) => distance(u, this.center) <= radius)

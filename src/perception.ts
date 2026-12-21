@@ -1,0 +1,546 @@
+import { clear, distance, elevation, sight, type Box, type Point } from './arena'
+import { eyeHeight, aimHeight } from './body'
+import { clamp, last } from './model'
+import type { Battle, Unit } from './sim'
+
+// Tracks are local observations. Neither a sound nor a teammate's message carries
+// a live Unit reference. Only a confirmed sighting can identify an actor.
+export type Source = 'Sight' | 'Radio' | 'Sound'
+export type Contact = Point & {
+  number: number
+  id?: number
+  source: Source
+  cue: string
+  visible: boolean
+  at: number
+  expires: number
+  precision: number
+  strength: number
+  priority: number
+  clearedSince?: number
+}
+export type Message = { point: Point; at: number; seen: number; sender: string }
+export type Option = { title: string; reason: string; score: number; factors: Record<string, number> }
+export type Entry = {
+  time: number
+  kind: 'Decision' | 'Sight' | 'Sound' | 'Radio' | 'Action'
+  title: string
+  detail: string
+}
+export function createMind() {
+  return {
+    contacts: [] as Contact[],
+    sequence: 0,
+    primary: 0,
+    // Unresolved glimpses are sensory input only. They cannot guide movement or fire.
+    exposure: new Map<number, number>(),
+    messages: [] as Message[],
+    lastSeen: -1,
+    nextListen: 0,
+    witnessed: new Set<number>(),
+    samples: [] as { tick: number; confidence: number; stress: number }[],
+
+    readyAt: 0,
+    nextSweep: 0,
+    sweep: 0,
+    options: [] as Option[],
+    chosenAt: 0,
+    evaluatedAt: 0,
+    confidence: 0,
+    journal: [] as Entry[],
+    changes: 0,
+    current: '',
+    coverKind: '',
+    shelter: undefined as Box | undefined,
+    nextPatrol: 0,
+    patrol: 0,
+  }
+}
+export function note(b: Battle, u: Unit, kind: Entry['kind'], title: string, detail: string) {
+  const m = u.mind
+  m.journal.push({ time: b.time, kind, title, detail })
+  m.changes++
+  if (m.journal.length > 180) m.journal.shift()
+}
+export const experience = (u: Unit) => Math.min(1, u.s.ops / 18)
+export const tag = (c: Contact) => '#' + String(c.number).padStart(2, '0')
+export const certainty = (c: Contact, now: number) =>
+  c.visible ? 1 : c.strength * clamp((c.expires - now) / (c.expires - c.at), 0, 1)
+export const spread = (c: Contact, now: number) =>
+  c.visible ? 0 : Math.min(18, c.precision + Math.max(0, now - c.at) * 1.45)
+export const currentContact = (u: Unit) => u.mind.contacts.find((c) => c.number === u.mind.primary)
+export const bearing = (a: Point, b: Point) =>
+  ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][
+    (8 + Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 4) / Math.PI)) % 8
+  ]
+export function senses(u: Unit) {
+  const alert = u.s.stats.Awareness,
+    veteran = experience(u)
+  const load = u.stress * 0.005 + u.fatigue * 0.0015 + u.pain * 0.002 + (u.aid?.started ? 0.4 : 0)
+  const half = clamp(
+    1.23 +
+      alert * 0.019 +
+      veteran * 0.14 +
+      (u.trait === 'Watchful' ? 0.16 : 0) -
+      (u.target ? 0.22 : 0) -
+      load,
+    0.65,
+    1.93,
+  )
+  return { half, range: Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22) }
+}
+export function reaction(u: Unit) {
+  return clamp(
+    0.58 -
+      u.s.stats.Awareness * 0.013 -
+      experience(u) * 0.13 +
+      u.stress * 0.003 +
+      u.fatigue * 0.002 +
+      u.pain * 0.002 +
+      (u.trait === 'Assertive' ? -0.07 : u.trait === 'Watchful' ? 0.05 : 0),
+    0.13,
+    1.15,
+  )
+}
+function facing(u: Unit, p: Point, d: number) {
+  return ((p.x - u.x) * Math.cos(u.face) + (p.y - u.y) * Math.sin(u.face)) / Math.max(0.01, d)
+}
+function retention(u: Unit) {
+  return (
+    5 +
+    u.s.stats.Awareness * 0.2 +
+    experience(u) * 1.7 +
+    (u.trait === 'Methodical' ? 0.65 : 0) -
+    u.stress * 0.018
+  )
+}
+function focus(u: Unit, c?: Contact) {
+  u.mind.primary = c?.number ?? 0
+  u.memory = c ? { x: c.x, y: c.y } : undefined
+  u.source = c?.source
+  if (c) u.memoryTime = c.at
+}
+function rank(b: Battle, u: Unit) {
+  let best: Contact | undefined
+  for (const c of u.mind.contacts) {
+    if (!c.visible)
+      c.priority =
+        certainty(c, b.time) * (42 + 24 / (1 + distance(u, c) / 18)) +
+        (c.cue === 'Incoming fire' && b.time - c.at < 1 ? 14 : 0)
+    if (
+      !best ||
+      (c.visible && !best.visible) ||
+      (c.visible === best.visible && c.priority > best.priority)
+    )
+      best = c
+  }
+  focus(u, best)
+}
+function makeContact(
+  u: Unit,
+  p: Point,
+  source: Source,
+  at: number,
+  cue: string,
+  precision: number,
+  strength: number,
+) {
+  const c: Contact = {
+    number: ++u.mind.sequence,
+    x: p.x,
+    y: p.y,
+    source,
+    at,
+    cue,
+    visible: false,
+    precision,
+    strength,
+    priority: 0,
+    expires: at + retention(u) * (source === 'Sound' ? 0.64 : source === 'Radio' ? 0.8 : 1),
+  }
+  u.mind.contacts.push(c)
+  return c
+}
+function report(
+  b: Battle,
+  u: Unit,
+  p: Point,
+  source: 'Sound' | 'Radio',
+  cue: string,
+  radius: number,
+  at = b.time,
+) {
+  const m = u.mind
+  const matching = m.contacts.find(
+    (c) => distance(c, p) < Math.max(2.5, radius * 0.92, c.precision * 0.82),
+  )
+  if (
+    matching &&
+    (matching.visible || matching.at > at || (matching.source === 'Sight' && at - matching.at < 1.6))
+  )
+    return
+  const strength =
+    source === 'Radio' ? 0.73 : cue === 'Footsteps' ? 0.43 : cue === 'Incoming fire' ? 0.63 : 0.55
+  const life = retention(u) * (source === 'Radio' ? 0.8 : 0.64)
+  if (at + life <= b.time) return
+  if (matching && matching.id == null) {
+    if (at - matching.at < 0.8 || certainty(matching, b.time) > strength + 0.08) return
+    Object.assign(matching, {
+      x: p.x,
+      y: p.y,
+      at,
+      expires: at + life,
+      cue,
+      source,
+      precision: radius,
+      strength,
+      clearedSince: undefined,
+    })
+  } else {
+    const c = makeContact(u, p, source, at, cue, radius, strength)
+    note(
+      b,
+      u,
+      source,
+      cue + ' · ' + tag(c),
+      bearing(u, c) +
+        ' · ' +
+        (source === 'Radio'
+          ? 'Reported ' + (b.time - at).toFixed(1) + 's ago.'
+          : 'Approximate location.') +
+        ' Awaiting visual confirmation.',
+    )
+  }
+  rank(b, u)
+  u.nextThink = Math.min(u.nextThink, b.time + reaction(u) * 0.55)
+}
+function noise(b: Battle, u: Unit, from: Point, cue: string, range: number, muffled: boolean) {
+  const error = Math.max(1.8, range * (muffled ? 0.26 : 0.14) * (1.32 - u.s.stats.Awareness * 0.025))
+  const point = {
+    x: clamp(from.x + (b.rng() - 0.5) * error * 1.65, 0, 100),
+    y: clamp(from.y + (b.rng() - 0.5) * error * 1.65, 0, 70),
+  }
+  report(b, u, point, 'Sound', cue, error)
+}
+export function hear(b: Battle, shooter: Unit) {
+  for (const u of b.units) {
+    if (
+      u.down ||
+      u.reserve ||
+      u.side === shooter.side ||
+      u.mind.contacts.some((c) => c.visible && c.id === shooter.s.id)
+    )
+      continue
+    const d = distance(u, shooter)
+    const muffled = !clear(b.boxes, u, shooter, 1.95)
+    if (d > (muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1) continue
+    if (
+      u.mind.contacts.some(
+        (c) => b.time - c.at < 0.65 && distance(c, shooter) < Math.max(3, c.precision * 1.4),
+      )
+    )
+      continue
+    noise(b, u, shooter, muffled ? 'Muffled shots' : 'Gunfire', d, muffled)
+  }
+}
+// Shock supplies a bearing, never a range to the hidden shooter.
+export function incoming(b: Battle, u: Unit, from: Unit, angle?: number) {
+  if (u.side === from.side || u.mind.contacts.some((c) => c.visible && c.id === from.s.id)) return
+  const dir = angle == null ? Math.atan2(from.y - u.y, from.x - u.x) : angle + Math.PI
+  const d = 17 + b.rng() * 17
+  const a = dir + (b.rng() - 0.5) * (0.85 - u.s.stats.Awareness * 0.022)
+  if (u.mind.contacts.some((c) => b.time - c.at < 1.1 && facingAlong(u, c, dir) > 0.9)) return
+  report(
+    b,
+    u,
+    { x: clamp(u.x + Math.cos(a) * d, 0, 100), y: clamp(u.y + Math.sin(a) * d, 0, 70) },
+    'Sound',
+    'Incoming fire',
+    13,
+  )
+}
+function facingAlong(u: Unit, c: Contact, angle: number) {
+  return Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - angle)
+}
+function callContact(b: Battle, u: Unit, c: Contact) {
+  if (u.nextCall > b.time) return
+  u.nextCall = b.time + 3.6
+  const skill = b.commander(u.side)?.s.stats.Leadership ?? 6
+  for (const mate of b.units) {
+    if (mate === u || mate.side !== u.side || mate.down || mate.reserve) continue
+    const d = distance(u, mate)
+    if (d > 14 + skill * 1.8) continue
+    const message = {
+      at: b.time + 0.25 + d * 0.018 + u.stress * 0.008,
+      point: { x: c.x, y: c.y },
+      seen: c.at,
+      sender: last(u.s),
+    }
+    if (!mate.message || mate.message.at > message.at) {
+      if (mate.message) mate.mind.messages.unshift(mate.message)
+      mate.message = message
+    } else {
+      mate.mind.messages.push(message)
+      mate.mind.messages.sort((a, b) => a.at - b.at)
+    }
+  }
+}
+// Distress is only registered when the fall can be seen or heard nearby.
+// An unwitnessed casualty can still be discovered on a subsequent scan.
+export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) {
+  if (u === mate || u.down || u.reserve || u.side !== mate.side || u.mind.witnessed.has(mate.s.id))
+    return
+  const d = distance(u, mate)
+  if (d > 24) return
+  const heard = falling && d < 5.5 && clear(b.boxes, u, mate, 1.95)
+  const seen =
+    (d < 2.5 || facing(u, mate, d) >= Math.cos(senses(u).half)) &&
+    sight(b.boxes, b.map, u, mate, eyeHeight(u, b.time), falling ? eyeHeight(mate, b.time) : 0.35)
+  if (!heard && !seen) return
+  u.mind.witnessed.add(mate.s.id)
+  u.stress = clamp(u.stress + 29 - u.s.stats.Composure * 0.7)
+  u.nextThink = Math.min(u.nextThink, b.time + reaction(u))
+  note(
+    b,
+    u,
+    seen ? 'Sight' : 'Sound',
+    last(mate.s) + ' down',
+    (seen ? 'Spotted a fallen teammate ' : 'Heard a teammate fall ') +
+      Math.round(d) +
+      ' m away. Stress increased.',
+  )
+}
+function listen(b: Battle, u: Unit) {
+  while (u.message && u.message.at <= b.time) {
+    const msg = u.message
+    report(b, u, msg.point, 'Radio', 'Radio from ' + msg.sender, 2.2, msg.seen)
+    u.message = u.mind.messages.shift()
+  }
+  if (b.time < u.mind.nextListen || u.target) return
+  u.mind.nextListen = b.time + 0.95
+  for (const v of b.units) {
+    if (v.side === u.side || v.reserve || v.down || !v.moving || v.stance === 'Prone') continue
+    const d = distance(u, v)
+    if (
+      d >
+      (v.stance === 'Standing' ? 6 : 2) +
+        u.s.stats.Awareness * 0.34 -
+        u.stress * 0.05 -
+        (u.moving ? 3 : 0)
+    )
+      continue
+    if (u.mind.contacts.some((c) => c.visible && c.id === v.s.id)) continue
+    const muffled = !clear(b.boxes, u, v, 1.95)
+    if (!muffled || d < 5) noise(b, u, v, 'Footsteps', d, muffled)
+  }
+}
+function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
+  const now = b.time,
+    d = distance(u, v),
+    dot = facing(u, v, d)
+  const { half, range } = senses(u)
+  if (d > 3 && dot < Math.cos(half)) return false
+  const firing = now - v.lastShot < 1.3
+  const alerted =
+    !!known?.visible || u.mind.contacts.some((c) => distance(c, v) < Math.max(4, c.precision))
+  const reach =
+    range +
+    (firing ? 19 : 0) +
+    (alerted ? 5 : 0) +
+    (v.moving ? 4 : 0) -
+    (v.stance === 'Prone' ? 15 : v.stance === 'Crouching' ? 6 : 0)
+  if (d > reach || !sight(b.boxes, b.map, u, v, eyeHeight(u, now), eyeHeight(v, now))) return false
+  if (known?.visible || d <= 3 || (d <= 20 && dot > 0.78 && v.stance === 'Standing')) return true
+  // Peripheral movement and partially concealed targets take multiple scans to resolve.
+  const salience =
+    (1.12 - (d / Math.max(1, reach)) * 0.62) *
+    (0.64 + Math.max(0, dot) * 0.36) *
+    (firing ? 1.9 : 1) *
+    (v.moving ? 1.22 : 1) *
+    (alerted ? 1.35 : 1) *
+    (v.stance === 'Prone' ? 0.62 : 1) *
+    (1.25 - reaction(u) * 0.65)
+  const value = (u.mind.exposure.get(v.s.id) ?? 0) + salience
+  if (value >= 1) return true
+  u.mind.exposure.set(v.s.id, value)
+  return undefined
+}
+function lose(b: Battle, u: Unit, c: Contact) {
+  c.visible = false
+  note(
+    b,
+    u,
+    'Sight',
+    'Lost sight · ' + tag(c),
+    'Holding the last observed position to the ' + bearing(u, c) + '.',
+  )
+  if (u.target?.s.id === c.id) {
+    u.target = undefined
+    u.aimed = u.burst = 0
+    u.nextThink = Math.min(u.nextThink, b.time + 0.1)
+  }
+}
+function track(b: Battle, u: Unit, v: Unit, c: Contact) {
+  const d = distance(u, v)
+  c.x = v.x
+  c.y = v.y
+  c.at = b.time
+  c.expires = b.time + retention(u)
+  c.clearedSince = undefined
+  if (!c.visible) {
+    note(
+      b,
+      u,
+      'Sight',
+      'Visual contact · ' + tag(c),
+      Math.round(d) +
+        ' m ' +
+        bearing(u, c) +
+        ' · ' +
+        v.stance.toLowerCase() +
+        (v.moving ? ', moving.' : '.'),
+    )
+    c.visible = true
+  }
+  u.mind.lastSeen = b.time
+  const firing = b.time - v.lastShot < 1.45
+  const facingMe = facing(v, u, d) > 0.94
+  c.cue = firing ? (facingMe ? 'Firing this way' : 'Firing') : v.moving ? 'Moving' : v.stance
+  c.priority =
+    85 +
+    (firing ? (facingMe ? 24 : 13) : 0) +
+    (facingMe ? 5 : 0) +
+    (v.s.gun === 3 ? 4 : 0) +
+    Math.max(0, 55 - d) * 0.47 +
+    (d < 10 ? 18 : 0) +
+    (u.target === v ? 9 : 0) -
+    (blocked(b, u, v) ? 22 : 0)
+}
+function prune(b: Battle, u: Unit) {
+  const m = u.mind
+  m.contacts = m.contacts.filter((c) => {
+    if (c.visible) return true
+    if (c.expires <= b.time) {
+      note(b, u, c.source, 'Forgot ' + tag(c), 'The observation is too old to use.')
+      return false
+    }
+    const d = distance(u, c)
+    // Require time to check a known position. A noise behind a wall remains unresolved.
+    const clearView =
+      d < senses(u).range * 0.83 &&
+      facing(u, c, d) > 0.82 &&
+      sight(b.boxes, b.map, u, c, eyeHeight(u, b.time), 0.48)
+    if (!clearView) c.clearedSince = undefined
+    else if (c.clearedSince == null) c.clearedSince = b.time
+    else if (b.time - c.clearedSince > 1.15 + c.precision * 0.08) {
+      note(b, u, c.source, 'Cleared ' + tag(c), 'Checked the area and found no visible threat.')
+      return false
+    }
+    return true
+  })
+}
+export function perceive(b: Battle, u: Unit) {
+  listen(b, u)
+  const m = u.mind,
+    now = b.time
+  let best: Unit | undefined, primary: Contact | undefined
+  for (const v of b.units) {
+    if (v.side === u.side) {
+      if (v.down && !v.reserve) noticeCasualty(b, u, v)
+      continue
+    }
+    if (v.reserve) continue
+    let c = m.contacts.find((c) => c.id === v.s.id)
+    const identified = !v.down && identify(b, u, v, c)
+    if (!identified) {
+      if (identified === false) m.exposure.delete(v.s.id)
+      if (c?.visible) lose(b, u, c)
+      continue
+    }
+    m.exposure.delete(v.s.id)
+    if (!c) {
+      c = m.contacts.find((t) => t.id == null && distance(t, v) < Math.max(t.precision, 3))
+      if (!c) c = makeContact(u, v, 'Sight', now, 'Visual', 0.75, 0.94)
+      Object.assign(c, { id: v.s.id, source: 'Sight', precision: 0.75, strength: 0.94 })
+    }
+    track(b, u, v, c)
+    if (!primary || c.priority > primary.priority) {
+      best = v
+      primary = c
+    }
+  }
+  prune(b, u)
+  if (best !== u.target) {
+    u.aimed = u.burst = 0
+    if (best && primary) {
+      m.readyAt = now + reaction(u) * (u.target ? 0.65 : 1)
+      note(
+        b,
+        u,
+        'Action',
+        'Focusing on ' + tag(primary),
+        primary.cue + ' · ' + Math.round(distance(u, primary)) + ' m ' + bearing(u, primary) + '.',
+      )
+    }
+    u.target = best
+  }
+  rank(b, u)
+  if (primary) {
+    if (!u.side && !b.contact) {
+      b.contact = true
+      b.log(b.name(u) + ' · Contact, ' + Math.round(distance(u, primary)) + ' m', 'neutral', u)
+    }
+    callContact(b, u, primary)
+  }
+}
+// Between scans, keep a visual fix only while line of sight is unbroken.
+export function maintain(b: Battle, u: Unit) {
+  let changed = false
+  if (u.mind.contacts.some((c) => !c.visible && c.expires <= b.time)) {
+    prune(b, u)
+    changed = true
+  }
+  for (const c of u.mind.contacts) {
+    if (!c.visible) continue
+    const v = b.units.find((v) => v.side !== u.side && v.s.id === c.id)
+    if (!v || v.down || !identify(b, u, v, c)) {
+      lose(b, u, c)
+      changed = true
+    } else {
+      c.x = v.x
+      c.y = v.y
+      c.at = u.mind.lastSeen = b.time
+      c.expires = b.time + retention(u)
+      if (c.number === u.mind.primary) {
+        u.memory = { x: c.x, y: c.y }
+        u.memoryTime = b.time
+      }
+    }
+  }
+  if (changed) rank(b, u)
+}
+
+// Allow for the arc down to a low target, terrain height, crossing teammates and dispersion.
+export function blocked(b: Battle, u: Unit, v: Unit, origin: Point = u) {
+  const range = distance(origin, v)
+  if (range < 0.1) return false
+  const c = (v.x - origin.x) / range,
+    s = (v.y - origin.y) / range
+  const muzzle =
+    elevation(b.map, origin.x, origin.y) + eyeHeight(u, b.time) - (u.stance === 'Prone' ? 0.1 : 0.18)
+  const target = elevation(b.map, v.x, v.y) + aimHeight(v, b.time)
+  const allowance =
+    (0.019 + (20 - u.s.stats.Marksmanship) * 0.0014 + u.stress * 0.00023) * (u.moving ? 1.55 : 1)
+  for (const mate of b.units) {
+    if (mate === u || mate.side !== u.side || mate.down || mate.reserve) continue
+    const x = mate.x - origin.x,
+      y = mate.y - origin.y,
+      along = x * c + y * s
+    if (along < -0.12 || along > range + 5.5) continue
+    const extent = 0.51 + along * allowance + (mate.stance === 'Prone' ? 0.52 : mate.moving ? 0.32 : 0)
+    if (Math.abs(y * c - x * s) > extent) continue
+    const high = elevation(b.map, mate.x, mate.y) + eyeHeight(mate, b.time) + 0.25 + along * allowance
+    if (muzzle + (target - muzzle) * (along / range) < high) return true
+  }
+  return false
+}

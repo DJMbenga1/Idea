@@ -1,3 +1,4 @@
+import { annotate, field, observable } from './field'
 import { useRef, useEffect } from 'react'
 import { arena, elevation, objective, radius, type Box, type Point } from './arena'
 import { last, random, type Plan } from './model'
@@ -353,14 +354,21 @@ export function Preview({ plan }: { plan: Plan }) {
 export type Camera = { x: number; y: number; zoom: number }
 export const screenY = (b: Battle, p: Point, z = 0) => (p.y - elevation(b.map, p.x, p.y) - z) * scaleY
 
-export function pick(b: Battle, cam: Camera, el: HTMLCanvasElement, x: number, y: number) {
+export function pick(
+  b: Battle,
+  cam: Camera,
+  el: HTMLCanvasElement,
+  x: number,
+  y: number,
+  observer?: Unit,
+) {
   const rect = el.getBoundingClientRect()
   const scale = Math.min(rect.width / 100, rect.height / 50) * cam.zoom
   const size = figureScale(cam.zoom)
   let closest: Unit | undefined,
     distance = Infinity
   for (const u of b.units) {
-    if (u.reserve) continue
+    if (!observable(u, observer)) continue
     const height = u.down ? 0.16 : u.stance === 'Prone' ? 0.32 : u.stance === 'Crouching' ? 0.68 : 0.93
     const dx = x - rect.left - rect.width / 2 - (u.x - cam.x) * scale
     const dy = y - rect.top - rect.height / 2 - (screenY(b, u, height * size) - cam.y) * scale
@@ -583,6 +591,8 @@ export function draw(
   gore: boolean,
   focus?: Unit,
   time = b.time,
+  selected?: Unit,
+  observer?: Unit,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -605,8 +615,9 @@ export function draw(
   const g = prepare(canvas, cam, scale),
     overlay = prepare(hud, cam, scale)
   ground(g, b.map, b.progress, b.center, b.boxes, b.plan.elimination)
-  stains(g, b, gore, time)
-  const shown = b.units.filter((u) => !u.reserve)
+  if (observer) field(g, b, observer, scale, (p) => screenY(b, p))
+  else stains(g, b, gore, time)
+  const shown = b.units.filter((u) => observable(u, observer))
   for (const u of shown) {
     const x = u.x,
       y = screenY(b, u),
@@ -619,10 +630,11 @@ export function draw(
     }
     shadow(g, u, b, size, time, gore)
   }
-  figures?.render(b, cam, width, height, scale, gore, time)
-  effects(overlay, b, gore, time)
+  figures?.render(b, cam, width, height, scale, gore, time, observer)
+  if (!observer) effects(overlay, b, gore, time)
+  if (selected && cam.zoom < 6) annotate(overlay, b, selected, scale, (p) => screenY(b, p), !!observer)
   // The reticle marks the last contact this soldier knows about, even after it moves away.
-  if (focus && !focus.down && focus.memory && focus.source) {
+  if (!observer && focus && !focus.down && focus.memory && focus.source) {
     const memory = focus.memory
     overlay.save()
     overlay.translate(memory.x, screenY(b, memory, 0.6))
@@ -655,7 +667,7 @@ export function draw(
           age * 0.49 + 0.17,
         )
     }
-    if (u.down) continue
+    if (u.down || (observer && u.side !== observer.side && cam.zoom < 6)) continue
     overlay.save()
     overlay.translate(x, y)
     overlay.scale(1 / scale, 1 / scale)

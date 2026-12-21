@@ -1,0 +1,533 @@
+import { useState } from 'react'
+import {
+  Activity,
+  ArrowRight,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleDot,
+  Eye,
+  Ear,
+  Radio,
+  History,
+  ScanEye,
+  Brain,
+  Crosshair,
+  Footprints,
+  Shield,
+  Timer,
+  SkipForward,
+  StepForward,
+  Undo2,
+} from 'lucide-react'
+import { distance } from './arena'
+import { Avatar } from './ui'
+import { type Battle, type Unit, hz } from './sim'
+import { weapons, clock } from './model'
+import { condition, injuryName, bloodLossRate } from './care'
+import {
+  certainty,
+  spread,
+  bearing,
+  senses,
+  tag,
+  currentContact,
+  type Contact,
+  reaction,
+} from './perception'
+import { intention, personalities } from './judgment'
+import './inspector.css'
+
+const timecode = (s: number) =>
+  clock(s) + '.' + (Math.floor(s * 100 + 0.00001) % 100).toString().padStart(2, '0')
+type Props = { b: Battle; u: Unit }
+function Meter({ name, value, color }: { name: string; value: number; color: string }) {
+  return (
+    <div className="mentalMeter">
+      <div>
+        {name}
+        <b>{Math.round(value)}%</b>
+      </div>
+      <span>
+        <i style={{ width: value + '%', background: color }} />
+      </span>
+    </div>
+  )
+}
+function Intent({ b, u }: Props) {
+  const m = u.mind,
+    action = intention(b, u)
+  const [expanded, expand] = useState('')
+  const seen = m.contacts.filter((c) => c.visible).length
+  const target = currentContact(u)
+  const delayed = action.title === 'React to contact'
+  const aid = u.aid ?? b.units.find((v) => v.aid?.patient === u)?.aid
+  return (
+    <>
+      <div className="decision">
+        <div className="mindLine">
+          <label>
+            <Brain size={14} />
+            Current intent
+          </label>
+          <span>{u.down ? 'Inactive' : u.state}</span>
+        </div>
+        <h2>{action.title}</h2>
+        <p>{action.reason}</p>
+        {delayed && <small>Reaction · {(m.readyAt - b.time).toFixed(2)}s remaining</small>}
+      </div>
+      <div className="mindSection pulse">
+        <div className="mindLine">
+          <label>Awareness</label>
+          <span>
+            {m.lastSeen < 0
+              ? 'No visual yet'
+              : seen && !u.down
+                ? 'Visual contact'
+                : 'Last sighting ' + (b.time - m.lastSeen).toFixed(1) + 's ago'}
+          </span>
+        </div>
+        <div className="contactSummary">
+          <div>
+            <b>{u.down ? 0 : seen}</b> Visible
+          </div>
+          <div>
+            <b>{u.down ? 0 : m.contacts.length - seen}</b> Suspected
+          </div>
+          <div>
+            <b>{u.down ? '—' : target ? tag(target) : '—'}</b> Focus
+          </div>
+        </div>
+      </div>
+      <div className="mindSection">
+        <div className="mindLine">
+          <label>Condition</label>
+          <span>
+            {condition(u)} · {u.down ? 'Down' : u.stance}
+          </span>
+        </div>
+        {u.wounds.length > 0 && (
+          <p className="injuryDetail">
+            {[...new Set(u.wounds.map(injuryName))].join(' · ')}
+            {bloodLossRate(u) > 0 ? ' · Losing ' + bloodLossRate(u).toFixed(1) + '% blood/s' : ''}
+          </p>
+        )}
+        {aid?.started && (
+          <Meter name="First aid" value={(100 * aid.elapsed) / aid.duration} color="var(--green)" />
+        )}
+        <Meter name="Confidence" value={u.down ? 0 : m.confidence} color="var(--aqua)" />
+        <Meter name="Stress" value={u.stress} color="var(--red)" />
+        <Meter name="Fatigue" value={u.fatigue} color="var(--gold)" />
+        <div className="vitals">
+          <span>
+            {weapons[u.s.gun].name}{' '}
+            <b>
+              {u.mag} / {u.ammo}
+            </b>
+          </span>
+          <span>
+            Blood <b>{Math.round(u.blood)}%</b>
+          </span>
+          <span>
+            Pain <b>{Math.round(u.pain)}%</b>
+          </span>
+        </div>
+      </div>
+      <div className="mindSection">
+        <div className="mindLine">
+          <label>Last evaluation</label>
+          <span>{timecode(m.evaluatedAt)} · Priority</span>
+        </div>
+        {m.options.map((o, i) => (
+          <div key={o.title}>
+            <button
+              className={'optionRow ' + (!i ? 'winner' : '')}
+              aria-expanded={expanded === o.title}
+              onClick={() => expand(expanded === o.title ? '' : o.title)}
+            >
+              {i === 0 ? <ArrowRight size={13} /> : <span className="arrowSpace" />}
+              <span>{o.title}</span>
+              <span className="scoreBar">
+                <i style={{ width: o.score + '%' }} />
+              </span>
+              <b>{o.score}</b>
+              <ChevronDown size={13} />
+            </button>
+            {expanded === o.title && (
+              <div className="reasonDetail">
+                <p className="explain">{o.reason}</p>
+                {Object.entries(o.factors)
+                  .filter(([, v]) => Math.abs(v) >= 0.05)
+                  .map(([name, n]) => (
+                    <div key={name}>
+                      <span>{name}</span>
+                      <b className={n < 0 ? 'red' : 'green'}>
+                        {n > 0 ? '+' : ''}
+                        {Number(n.toFixed(1))}
+                      </b>
+                    </div>
+                  ))}
+                <small>Priority is rounded and capped at 100.</small>
+              </div>
+            )}
+          </div>
+        ))}
+        {!u.down && m.options[0] && m.options[0].title !== action.title && (
+          <p className="explain">The immediate reaction takes priority over the last plan.</p>
+        )}
+      </div>
+      <div className="mindSection profileRead">
+        <div className="mindLine">
+          <label>{u.trait}</label>
+          <span>
+            {u.s.ops} deployments · {b.mode(u)}
+          </span>
+        </div>
+        <p>{personalities[u.trait]}</p>
+        <div className="vitals">
+          <span>
+            Awareness <b>{u.s.stats.Awareness}</b>
+          </span>
+          <span>
+            Composure <b>{u.s.stats.Composure}</b>
+          </span>
+          <span>
+            Fieldcraft <b>{u.s.stats.Fieldcraft}</b>
+          </span>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function ContactRow({ u, c, now }: { u: Unit; c: Contact; now: number }) {
+  const visual = c.visible
+  const Icon = c.source === 'Sight' ? Eye : c.source === 'Radio' ? Radio : Ear
+  const conf = certainty(c, now)
+  const active = c.number === u.mind.primary
+  return (
+    <div className={'contactRow ' + (visual ? 'visual' : '')}>
+      <div className="contactTop">
+        <Icon size={15} />
+        <strong>{tag(c)}</strong>
+        <b>{c.cue}</b>
+        {active && <Crosshair size={14} aria-label="Focus" />}
+        <span className="spacer" />
+        <span>{visual ? 'In sight' : (now - c.at).toFixed(1) + 's ago'}</span>
+      </div>
+      <div className="contactInfo">
+        <span>
+          {c.source === 'Sight' && !visual ? 'Last seen' : c.source} · {bearing(u, c)} ·{' '}
+          {visual ? '' : '~'}
+          {Math.round(distance(u, c))} m
+        </span>
+        <span>{visual ? 'Confirmed' : '±' + spread(c, now).toFixed(1) + ' m'}</span>
+      </div>
+      <div className="trackCertainty">
+        <span>
+          <i style={{ width: 100 * conf + '%' }} />
+        </span>
+        {Math.round(conf * 100)}% certainty
+      </div>
+    </div>
+  )
+}
+
+function Contacts({ b, u }: Props) {
+  const { half, range } = senses(u)
+  const list = [...u.mind.contacts].sort((a, b) => b.priority - a.priority)
+  const now = u.down ? u.fell : b.time
+  return (
+    <>
+      <div className="mindSection sensorStats">
+        <div className="mindLine">
+          <label>
+            <ScanEye size={14} /> {u.down ? 'At last contact' : 'Perception'}
+          </label>
+          <span>{u.down ? 'Inactive' : u.stance}</span>
+        </div>
+        <div className="sensorRead">
+          <div>
+            <b>{Math.round((half * 360) / Math.PI)}°</b>Vision arc
+          </div>
+          <div>
+            <b>{Math.round(range)} m</b>Base range
+          </div>
+          <div>
+            <b>{reaction(u).toFixed(2)}s</b>Reaction
+          </div>
+        </div>
+      </div>
+      <div className="mindSection">
+        <div className="mindLine">
+          <label>{u.down ? 'Last observations' : 'Contact memory'}</label>
+          <span>
+            {list.length} {list.length === 1 ? 'track' : 'tracks'}
+          </span>
+        </div>
+        {!list.length && (
+          <div className="noTracks">
+            <ScanEye size={27} />
+            <b>No known contacts</b>
+            <p>Visual sightings, sounds and radio reports will appear here.</p>
+          </div>
+        )}
+        {list.map((c) => (
+          <ContactRow key={c.number} c={c} u={u} now={now} />
+        ))}
+      </div>
+      <div className="mindSection fieldKey">
+        <label>Reading the perception map</label>
+        <p>
+          <Eye />
+          Teal shows approximate vision for standing figures. Movement, posture and gunfire affect
+          detection.
+        </p>
+        <p>
+          <CircleDot />
+          Solid coral rings mark visible contacts. Dashed amber areas grow as evidence ages.
+        </p>
+        <p>
+          <Footprints />A teal dashed line shows the intended route. A crosshair marks the current focus.
+        </p>
+        <p>
+          <Shield />
+          Contact numbers belong to this soldier. Several clues may refer to one person.
+        </p>
+      </div>
+    </>
+  )
+}
+
+type Seek = (tick: number) => void
+function HistoryChart({ u, seek }: { u: Unit; seek: Seek }) {
+  const samples = u.mind.samples
+  const [point, setPoint] = useState<number>()
+  if (samples.length < 2) return null
+  const end = samples.length - 1
+  const index = Math.min(end, point ?? end)
+  const sample = samples[index]
+  const at = (x: number, el: HTMLElement) => {
+    const r = el.getBoundingClientRect()
+    return Math.min(end, Math.max(0, Math.round(((x - r.left) * end) / r.width)))
+  }
+  const line = (key: 'confidence' | 'stress') =>
+    samples.map((s, i) => [(300 * i) / end, 102 - s[key]].join(',')).join(' ')
+  return (
+    <div className="mindTimeline">
+      <div className="mindLine">
+        <b>Confidence {sample.confidence}%</b>
+        <b>Stress {Math.round(sample.stress)}%</b>
+        <time>{timecode(sample.tick / hz)}</time>
+      </div>
+      <button
+        aria-label="Review timeline"
+        title="Select a moment to pause there. Use the arrow keys and Enter for keyboard control."
+        onPointerMove={(e) => setPoint(at(e.clientX, e.currentTarget))}
+        onPointerLeave={() => setPoint(undefined)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault()
+            setPoint(Math.max(0, Math.min(end, index + (e.key === 'ArrowLeft' ? -1 : 1))))
+          }
+        }}
+        onClick={(e) => seek(e.detail ? samples[at(e.clientX, e.currentTarget)].tick : sample.tick)}
+      >
+        <svg viewBox="0 0 300 104" preserveAspectRatio="none" aria-hidden>
+          <path d="M0 2H300 M0 52H300 M0 102H300" stroke="#ffffff24" strokeDasharray="3 4" />
+          <polyline points={line('confidence')} stroke="var(--aqua)" />
+          <polyline points={line('stress')} stroke="var(--red)" />
+          <path d={'M' + (300 * index) / end + ' 0v104'} stroke="#ffffffaa" />
+        </svg>
+      </button>
+      <div className="mindLine">
+        <span>00:00</span>
+        <span>
+          {u.down ? 'Last active · ' : ''}
+          {timecode(samples[end].tick / hz)}
+        </span>
+      </div>
+    </div>
+  )
+}
+function Journal({ u, seek }: { u: Unit; seek: Seek }) {
+  const [filtered, filter] = useState(false)
+  const entries = u.mind.journal.filter((e) => !filtered || e.kind === 'Decision').reverse()
+  return (
+    <div className="mindSection historyList">
+      <div className="mindLine">
+        <label>
+          <History size={14} />
+          Replay a change
+        </label>
+        <button className="filter" aria-pressed={filtered} onClick={() => filter(!filtered)}>
+          Decisions only
+        </button>
+      </div>
+      <HistoryChart u={u} seek={seek} />
+      <p className="explain">Select the chart or an entry to pause at that moment.</p>
+      {entries.map((e, i) => {
+        const Icon = { Decision: Brain, Action: Activity, Sound: Ear, Radio, Sight: Eye }[e.kind]
+        return (
+          <button
+            key={u.mind.changes - i}
+            className={'journalEvent ' + (e.kind === 'Decision' ? 'isDecision' : '')}
+            onClick={() => seek(Math.round(e.time * hz))}
+          >
+            <time>{timecode(e.time)}</time>
+            <Icon size={14} />
+            <div>
+              <b>{e.title}</b>
+              <p>{e.detail}</p>
+            </div>
+          </button>
+        )
+      })}
+      {!entries.length && <p>Waiting for a decision.</p>}
+    </div>
+  )
+}
+export function Inspector({
+  b,
+  u,
+  choose,
+  seek,
+  perception,
+  showMap,
+}: Props & { choose: (v: Unit) => void; seek: Seek; perception: boolean; showMap: () => void }) {
+  const [tab, setTab] = useState('Intent')
+  const at = b.units.indexOf(u)
+  const units = b.units
+  function shift(n: number) {
+    choose(units[(at + n + units.length) % units.length])
+  }
+  return (
+    <div className="inspector">
+      <div className="identity">
+        <Avatar s={u.s} />
+        <div className="who">
+          <div className="personName">
+            {u.s.name}
+            <ChevronDown size={14} />
+          </div>
+          <small>
+            <b className={u.side ? 'red' : 'gold'}>
+              {u.side ? 'Red' : 'Gold'} {String(u.slot + 1).padStart(2, '0')}
+            </b>{' '}
+            · {u.trait}
+            {b.commander(u.side) === u ? ' · Leader' : ''}
+          </small>
+          <select
+            aria-label="Inspect soldier"
+            value={at}
+            onChange={(e) => choose(units[+e.target.value])}
+          >
+            {[0, 1].map((side) => (
+              <optgroup key={side} label={side ? 'Red team' : 'Gold team'}>
+                {units.map(
+                  (v, i) =>
+                    v.side === side && (
+                      <option key={i} value={i}>
+                        {v.s.name}
+                        {v.down ? ' · Down' : ''}
+                      </option>
+                    ),
+                )}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+        <button aria-label="Previous soldier" onClick={() => shift(-1)}>
+          <ChevronLeft size={16} />
+        </button>
+        <button aria-label="Next soldier" onClick={() => shift(1)}>
+          <ChevronRight size={16} />
+        </button>
+      </div>
+      <div className="mindTabs">
+        {['Intent', 'Contacts', 'History'].map((t) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+            {t}
+            {t === 'Contacts' && <span>{u.mind.contacts.length}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="mindScroll" key={tab + u.s.id}>
+        {tab === 'Intent' ? (
+          <Intent b={b} u={u} />
+        ) : tab === 'History' ? (
+          <Journal
+            u={u}
+            seek={(t) => {
+              seek(t)
+              setTab('Intent')
+            }}
+          />
+        ) : (
+          <>
+            {!perception && (
+              <button className="openField" onClick={showMap}>
+                <ScanEye size={14} />
+                Show perception map
+              </button>
+            )}
+            <Contacts b={b} u={u} />
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function StudyControls({
+  b,
+  u,
+  seek,
+  next,
+  furthest,
+}: {
+  b: Battle
+  u: Unit
+  seek: Seek
+  next: () => void
+  furthest: number
+}) {
+  return (
+    <div className="studyControls">
+      <span className="fineTime">
+        <Timer size={15} />
+        {timecode(b.time)}
+      </span>
+      <button
+        aria-label="Rewind five seconds"
+        title="Rewind five seconds"
+        disabled={!b.tick}
+        onClick={() => seek(b.tick - 5 * hz)}
+      >
+        <Undo2 size={14} />
+        5s
+      </button>
+      <button
+        aria-label="Step forward 0.25 seconds"
+        disabled={!!b.outcome}
+        onClick={() => seek(b.tick + hz / 4)}
+      >
+        <StepForward size={14} />
+        0.25s
+      </button>
+      <button
+        disabled={!!b.outcome || u.down}
+        onClick={next}
+        title="Pause when the selected soldier changes intent"
+      >
+        <SkipForward size={15} />
+        Next decision
+      </button>
+      {b.tick < furthest && (
+        <button title="Return to the latest observed step" onClick={() => seek(furthest)}>
+          Latest
+        </button>
+      )}
+    </div>
+  )
+}

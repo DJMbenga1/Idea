@@ -1,0 +1,702 @@
+.campaignRail {
+  display: contents;
+}
+.live {
+  --aqua: #88d8cc;
+  --rail: clamp(342px, 27vw, 410px);
+}
+.labRail {
+  width: var(--rail);
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #171b1f;
+  border-left: 1px solid var(--line);
+}
+.labRail .intel {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: none;
+}
+.railTabs,
+.mindTabs,
+.fieldMode,
+.studyControls,
+.mindLine,
+.identity,
+.personName,
+.contactTop,
+.trackCertainty,
+.fineTime,
+.vitals {
+  display: flex;
+  align-items: center;
+}
+.railTabs {
+  flex: none;
+  padding: 10px 15px;
+  gap: 5px;
+  background: #121518;
+  border-bottom: 1px solid var(--line);
+}
+.railTabs button,
+.fieldMode button {
+  gap: 7px;
+  font-size: 12px;
+  border-radius: 4px;
+  color: #b4bbc2;
+  min-height: 32px;
+}
+.railTabs button {
+  flex: 1;
+}
+.railTabs button:hover,
+.fieldMode button:hover,
+.studyControls button:hover:not(:disabled),
+.identity button:hover,
+.journalEvent:hover,
+.optionRow:hover {
+  background: #ffffff0d;
+}
+.railTabs button[aria-pressed='true'],
+.fieldMode button[aria-pressed='true'] {
+  background: #31383d;
+  color: #fff;
+  box-shadow:
+    0 1px 4px #0003,
+    inset 0 0 0 1px #ffffff10;
+}
+.railTabs button[aria-pressed='true'] svg,
+.fieldMode button[aria-pressed='true'] svg {
+  color: var(--aqua);
+}
+.fieldMode {
+  position: absolute;
+  top: 12px;
+  left: 15px;
+  padding: 4px;
+  border-radius: 6px;
+  background: #11161af0;
+  box-shadow: 0 2px 6px #0003;
+}
+.fieldMode button {
+  padding: 0 12px;
+  min-height: 30px;
+}
+.fieldMode button[aria-pressed='true']:nth-child(2) {
+  color: var(--aqua);
+  background: #263f3d;
+}
+.inspector {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+.inspector label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #a4aeb4;
+  font-size: 10px;
+  letter-spacing: 1.22px;
+}
+.identity {
+  padding: 16px 17px 13px;
+  gap: 4px;
+}
+.identity .avatar {
+  width: 50px;
+  border-radius: 7px;
+  margin-right: 7px;
+}
+.who {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.who:focus-within {
+  outline: 1px solid var(--aqua);
+}
+.who select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.who option,
+.who optgroup {
+  background: #1e2429;
+  color: #fff;
+}
+.personName {
+  font:
+    600 23px Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  gap: 6px;
+}
+.personName svg {
+  color: var(--muted);
+}
+.identity small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #c3cbd0;
+}
+.identity button {
+  height: 30px;
+  width: 28px;
+  border: 1px solid #ffffff20;
+  border-radius: 4px;
+}
+.mindTabs {
+  padding: 0 16px;
+  gap: 19px;
+  border-bottom: 1px solid var(--line);
+}
+.mindTabs button {
+  color: #abb4bb;
+  gap: 5px;
+  border-bottom: 2px solid transparent;
+  min-height: 36px;
+  font-size: 12px;
+}
+.mindTabs button[aria-pressed='true'] {
+  color: var(--aqua);
+  border-color: var(--aqua);
+}
+.mindTabs button span {
+  background: #ffffff12;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+}
+.mindScroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #434c50 transparent;
+  overscroll-behavior: contain;
+}
+.mindSection,
+.decision {
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.decision {
+  background: linear-gradient(100deg, #24403d99, #1b2629);
+  border-bottom-color: #314742;
+}
+.decision label,
+.decision small {
+  color: var(--aqua);
+}
+.decision small {
+  font-size: 11px;
+  display: block;
+  margin-top: 7px;
+}
+.decision h2 {
+  font-size: 26px;
+  letter-spacing: 0.015em;
+  margin: 9px 0 4px;
+}
+.inspector p.injuryDetail {
+  color: var(--red);
+  font-size: 11px;
+  margin: 6px 0;
+  text-transform: capitalize;
+}
+.inspector p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c2ccd0;
+}
+.mindLine {
+  gap: 6px;
+  justify-content: space-between;
+}
+.mindLine > span {
+  font-size: 11px;
+  color: #afb9c1;
+  font-variant-numeric: tabular-nums;
+}
+.decision .mindLine > span {
+  color: #caebe3;
+}
+.contactSummary,
+.sensorRead {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 0.9fr;
+  margin-top: 11px;
+}
+.contactSummary div,
+.sensorRead div {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 11px;
+  color: #b7c0c6;
+}
+.contactSummary div:last-child,
+.sensorRead div:last-child {
+  justify-content: flex-end;
+}
+.contactSummary b,
+.sensorRead b {
+  font: 600 22px Barlow;
+  color: #fff;
+}
+.contactSummary div:first-child b {
+  color: var(--red);
+}
+.contactSummary div:nth-child(2) b {
+  color: #ffd17a;
+}
+.mentalMeter {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 11px;
+  font-size: 11px;
+  color: #c4cdd3;
+}
+.mentalMeter div {
+  width: 42%;
+  display: flex;
+  justify-content: space-between;
+}
+.mentalMeter b,
+.vitals b {
+  color: #e7edef;
+  font-variant-numeric: tabular-nums;
+}
+.mentalMeter > span,
+.scoreBar,
+.trackCertainty > span {
+  height: 4px;
+  background: #33393e;
+  border-radius: 2px;
+  overflow: hidden;
+  flex: 1;
+}
+.mentalMeter i,
+.scoreBar i,
+.trackCertainty i {
+  height: 100%;
+  display: block;
+  border-radius: 2px;
+}
+.vitals {
+  font-size: 10.5px;
+  gap: 5px;
+  justify-content: space-between;
+  margin-top: 14px;
+  color: #9ea9b1;
+}
+.optionRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 13px 1.65fr 1fr 23px 14px;
+  gap: 5px;
+  align-items: center;
+  text-align: left;
+  font-size: 11.5px;
+  color: #c0c9cd;
+  min-height: 27px;
+}
+.optionRow b {
+  text-align: right;
+}
+.optionRow[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.optionRow i {
+  background: #737f88;
+}
+.winner {
+  color: var(--aqua);
+  margin-top: 7px;
+}
+.winner i {
+  background: var(--aqua);
+}
+.profileRead p,
+.inspector .explain {
+  color: #aeb8be;
+  font-size: 11.5px;
+  margin: 6px 0;
+}
+.sensorRead div {
+  display: block;
+}
+.sensorRead b {
+  display: block;
+  margin-bottom: 2px;
+}
+.contactRow {
+  margin-top: 14px;
+  padding: 11px 0 0;
+  border-top: 1px solid #ffffff15;
+}
+.contactRow + .contactRow {
+  margin-top: 11px;
+}
+.contactTop,
+.contactInfo,
+.trackCertainty {
+  gap: 6px;
+  font-size: 11px;
+  color: #aab5bc;
+}
+.contactTop b {
+  color: #f4f5f6;
+  font-size: 12px;
+}
+.contactRow svg,
+.contactRow strong {
+  color: #ffce75;
+}
+.visual svg,
+.visual strong {
+  color: #ff9b89;
+}
+.contactInfo {
+  margin: 7px 0;
+  display: flex;
+  justify-content: space-between;
+}
+.trackCertainty {
+  font-size: 10px;
+  gap: 10px;
+}
+.trackCertainty i {
+  background: #ffce75;
+}
+.visual .trackCertainty i {
+  background: #ff9b89;
+}
+.fieldKey p {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  margin-top: 12px;
+  color: #aab5bc;
+  font-size: 11.5px;
+}
+.fieldKey svg {
+  color: var(--aqua);
+  width: 16px;
+  height: 16px;
+}
+.noTracks {
+  text-align: center;
+  padding: 23px 18px;
+  color: #87999c;
+}
+.noTracks b {
+  display: block;
+  margin: 9px;
+  color: white;
+}
+.openField {
+  margin: 13px 16px 0;
+  color: var(--aqua);
+  gap: 6px;
+}
+.filter {
+  border: 1px solid #ffffff20;
+  border-radius: 4px;
+  padding: 5px 9px;
+  font-size: 11px;
+}
+.filter[aria-pressed='true'] {
+  color: var(--aqua);
+  background: #88d8cc16;
+}
+.journalEvent {
+  display: grid;
+  grid-template-columns: 53px 16px 1fr;
+  gap: 8px;
+  width: 100%;
+  align-items: baseline;
+  padding: 11px 0;
+  border-bottom: 1px solid #ffffff13;
+}
+.journalEvent time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #aab5bc;
+}
+.journalEvent svg {
+  color: var(--gold);
+  align-self: start;
+}
+.isDecision b,
+.isDecision svg {
+  color: var(--aqua);
+}
+.journalEvent p {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: #adb8c0;
+}
+.studyControls {
+  gap: 6px;
+  flex: none;
+}
+.fineTime {
+  gap: 7px;
+  color: var(--aqua);
+  font-variant-numeric: tabular-nums;
+  margin-right: 7px;
+  font-size: 12px;
+}
+.studyControls button {
+  min-height: 29px;
+  font-size: 11.5px;
+  border: 1px solid #ffffff25;
+  border-radius: 4px;
+  gap: 6px;
+  padding: 0 9px;
+}
+.labLive .orders {
+  padding: 8px 16px;
+  gap: 6px;
+}
+.labLive .radio {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  flex-shrink: 1;
+  font-size: 12px;
+}
+.personalityNote {
+  font-size: 12px;
+  margin: 12px 0;
+}
+@media (max-width: 1050px) {
+  .live {
+    --rail: 326px;
+  }
+  .identity {
+    padding: 10px 12px;
+  }
+  .mindSection,
+  .decision {
+    padding: 12px 14px;
+  }
+  .labLive .zoom {
+    gap: 4px;
+    left: 10px;
+  }
+  .labLive .zoom .director {
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .labLive .radio {
+    font-size: 10.5px;
+  }
+}
+@media (max-width: 820px) and (min-height: 521px), (max-width: 610px) {
+  .labRail {
+    width: 100%;
+    height: 49%;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .railTabs {
+    padding: 5px 8px;
+  }
+  .railTabs button {
+    min-height: 26px;
+    font-size: 11px;
+  }
+  .identity {
+    padding: 6px 12px;
+  }
+  .identity .avatar {
+    width: 35px;
+  }
+  .identity small {
+    margin-top: 1px;
+    font-size: 10.5px;
+  }
+  .personName {
+    font-size: 18px;
+  }
+  .mindTabs button {
+    min-height: 29px;
+  }
+  .fieldMode {
+    top: 7px;
+    left: 8px;
+    padding: 3px;
+  }
+  .fieldMode button {
+    min-height: 24px;
+    padding: 0 7px;
+    font-size: 10px;
+    gap: 4px;
+  }
+  .labLive .orders {
+    padding: 7px 8px;
+    min-height: 40px;
+  }
+  .labLive:has(.studyControls) .radio {
+    display: none;
+  }
+  .studyControls {
+    width: 100%;
+    justify-content: center;
+    gap: 4px;
+  }
+  .studyControls button {
+    font-size: 10.5px;
+    padding: 0 6px;
+    gap: 3px;
+  }
+  .fineTime {
+    font-size: 10.5px;
+    margin-right: 2px;
+  }
+  .studyControls .fineTime svg {
+    display: none;
+  }
+  .labLive .orders > .spacer {
+    display: none;
+  }
+  .labLive .zoom {
+    left: 8px;
+    bottom: 7px;
+  }
+  .labLive .zoom .director.icon {
+    padding: 0 5px;
+    gap: 4px;
+  }
+}
+@media (max-width: 380px) {
+  .labLive .renderMode {
+    top: 42px;
+  }
+  .studyControls button svg {
+    display: none;
+  }
+  .studyControls button {
+    font-size: 10px;
+  }
+}
+@media (max-height: 520px) and (min-width: 611px) {
+  .live {
+    --rail: 285px;
+  }
+  .identity {
+    padding: 6px 10px;
+  }
+  .identity .avatar {
+    width: 34px;
+  }
+  .railTabs {
+    padding: 4px 8px;
+  }
+  .labLive .zoom .director.icon {
+    padding: 0 4px;
+  }
+  .labLive .renderMode {
+    display: none;
+  }
+  .labLive:has(.studyControls) .radio {
+    display: none;
+  }
+  .personName {
+    font-size: 18px;
+  }
+  .identity small {
+    font-size: 10px;
+  }
+}
+.reasonDetail {
+  background: #0e141766;
+  padding: 6px 10px 10px;
+  border-radius: 4px;
+  margin: 2px 0 7px;
+}
+.reasonDetail > div {
+  display: flex;
+  justify-content: space-between;
+  line-height: 1.65;
+  font-size: 11px;
+  color: #bbc5cb;
+}
+.reasonDetail small {
+  font-size: 10px;
+  display: block;
+  margin-top: 5px;
+}
+@media (max-width: 380px) {
+  .labLive .liveHead h3 {
+    font-size: 14px;
+  }
+  .labLive .liveHead {
+    padding: 6px;
+    gap: 4px;
+  }
+  .labLive .timer {
+    margin-left: 0;
+  }
+  .labLive .liveHead .secondary {
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+  .labLive .liveHead .primary {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .labLive .renderMode {
+    font-size: 8px;
+    top: 9px;
+  }
+  .labLive .fieldMode button {
+    padding: 0 5px;
+    gap: 3px;
+  }
+}
+.mindTimeline {
+  padding: 14px 0 3px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.mindTimeline b:first-child {
+  color: var(--aqua);
+}
+.mindTimeline b:nth-child(2) {
+  color: var(--red);
+}
+.mindTimeline button {
+  display: block;
+  margin: 9px 0 5px;
+  width: 100%;
+  background: #0f1418a0;
+  cursor: crosshair;
+}
+.mindTimeline svg {
+  display: block;
+  height: 72px;
+  width: 100%;
+  fill: none;
+}
+.mindTimeline polyline {
+  stroke-width: 1.65;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.mindTimeline .mindLine span {
+  font-size: 10px;
+}
