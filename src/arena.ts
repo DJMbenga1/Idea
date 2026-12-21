@@ -1,17 +1,53 @@
 export type Point = { x: number; y: number }
 export interface Box extends Point {
+  integrity?: number
   w: number
   d: number
   h: number
-  kind: 'stone' | 'wood' | 'house' | 'tree'
+  kind: 'stone' | 'wood' | 'house' | 'tree' | 'masonry'
 }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 export const objective = (defend: boolean) => ({ x: defend ? 27 : 50, y: 35 })
 export const radius = 9
-export function arena(map: number) {
+export type Placement = Point & { shape: 'crate' | 'horizontal' | 'vertical' }
+export function piece({ shape, x, y }: Placement): Box {
+  const wood = shape === 'crate'
+  const w = wood ? 2 : shape === 'vertical' ? 1 : 6,
+    d = wood ? 2 : shape === 'vertical' ? 6 : 1
+  return {
+    kind: wood ? 'wood' : 'stone',
+    x: x - w / 2,
+    y: y - d / 2,
+    w,
+    d,
+    h: wood ? 1.29 : 1.04,
+    integrity: wood ? 2.1 : 6,
+  }
+}
+// Keep deployment strips, both objective centres and a walkable gap around props clear.
+export function fits(boxes: Box[], b: Box) {
+  const { x, y, w, d } = b
+  return (
+    x >= 10 &&
+    x + w <= 90 &&
+    y >= 2 &&
+    y + d <= 68 &&
+    [27, 50].every((cx) => intersect({ x: cx, y: 35 }, 0, 0, b, 1.25) === Infinity) &&
+    boxes.every((o) => x >= o.x + o.w + 1 || x + w + 1 <= o.x || y >= o.y + o.d + 1 || y + d + 1 <= o.y)
+  )
+}
+export function arena(map: number, extra: Placement[] = []) {
   const boxes: Box[] = []
   function add(kind: Box['kind'], x: number, y: number, w: number, d: number, h: number) {
-    boxes.push({ kind, x: x - w / 2, y: y - d / 2, w, d, h })
+    boxes.push({
+      integrity: kind === 'wood' ? 2.1 : kind === 'stone' ? 6 : undefined,
+      kind,
+      x: x - w / 2,
+      y: y - d / 2,
+      w,
+      d,
+      h,
+    })
   }
   for (const side of [0, 1]) {
     const mirror = (n: number) => (side ? 100 - n : n)
@@ -40,6 +76,26 @@ export function arena(map: number) {
       crate(26, 40)
       crate(29, 42)
       crate(41, 45)
+    } else if (map === 3) {
+      house(18, 13, 11, 9)
+      house(32, 55, 14, 8)
+      wall(25, 29, 1, 7)
+      wall(32, 41, 1, 8)
+      crate(28, 37)
+      crate(28, 39)
+      crate(39, 28)
+      // Roofless factory at the objective. Open doors on all four sides.
+      const masonry = (x: number, y: number, w: number, d: number) =>
+        add('masonry', mirror(x), turn(y), w, d, 2.85)
+      masonry(40, 30, 0.65, 7)
+      masonry(40, 40, 0.65, 7)
+      masonry(44, 26.5, 8, 0.65)
+      masonry(56, 26.5, 8, 0.65)
+      masonry(47, 30, 0.55, 3.3)
+      crate(44, 37.5)
+      crate(46.1, 37.5)
+      crate(52, 31)
+      // Leave the center corridor clear.
     } else {
       house(41, 17, 8, 6)
       wall(30, 23, 1, 10)
@@ -50,7 +106,7 @@ export function arena(map: number) {
       crate(39, 39)
       crate(41, 41)
     }
-    wall(46, side ? 31 : 32, 1, 4)
+    if (map !== 3) wall(46, side ? 31 : 32, 1, 4)
     wall(16, 19, 6, 1)
     for (const [x, y] of [
       [12, 13],
@@ -66,6 +122,28 @@ export function arena(map: number) {
       [9, 26],
     ])
       add('tree', mirror(x), turn(y), 0.75, 0.75, 4.4)
+  }
+  if (map === 2) {
+    for (const [x, y] of [
+      [29, 39],
+      [34, 41],
+      [37, 32],
+      [43, 30],
+      [64, 42],
+      [68, 40],
+      [56, 27],
+      [71, 33],
+      [72, 26],
+      [30, 53],
+      [55, 13],
+      [58, 17],
+    ]) {
+      add('tree', x, y, 0.68, 0.68, 5)
+    }
+  }
+  for (const entry of extra.slice(0, 16)) {
+    const box = piece(entry)
+    if (fits(boxes, box)) boxes.push(box)
   }
   return boxes
 }
@@ -142,4 +220,35 @@ export class Paths {
       }
     }
   }
+}
+
+// Terrain heights in meters. The same surface drives vision, rounds and rendering.
+export function elevation(map: number, x: number, y: number) {
+  if (map !== 2) return 0
+  const ridge = (cx: number, cy: number, width: number, depth: number) =>
+    Math.exp(-(((x - cx) / width) ** 2 + ((y - cy) / depth) ** 2))
+  return (
+    3.5 * ridge(39, 24, 10, 10) +
+    3.5 * ridge(61, 46, 10, 10) +
+    1.6 * ridge(50, 12, 27, 8) +
+    1.6 * ridge(50, 58, 27, 8)
+  )
+}
+export function sight(boxes: Box[], map: number, a: Point, b: Point, eye: number, aim: number) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y
+  const origin = elevation(map, a.x, a.y) + eye,
+    dz = elevation(map, b.x, b.y) + aim - origin
+  if (map === 2) {
+    const samples = Math.ceil(distance(a, b) / 1.5)
+    for (let i = 1; i < samples; i++) {
+      const t = i / samples
+      if (elevation(map, a.x + t * dx, a.y + t * dy) >= origin + dz * t) return false
+    }
+  }
+  for (const o of boxes) {
+    const t = intersect(a, dx, dy, o)
+    if (t <= 1 && origin + dz * t < elevation(map, o.x + o.w / 2, o.y + o.d / 2) + o.h) return false
+  }
+  return true
 }

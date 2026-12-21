@@ -1,6 +1,15 @@
 # Blackridge
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. This first playable build covers infantry skirmishes and small engagements.
+A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.2 adds a configurable skirmish playground and overhauls combat across the game.
+
+## Battlefield playground
+
+Select **Playground** in the command sidebar or open `#playground`. The initial scenario is a four-on-four capture match at Belov Mill, seed 42817. The playground saves its settings separately and never settles a campaign contract.
+
+1. Choose one of four maps and an objective. Use **Edit cover** to place up to 16 crates and barricades on the map. Tap a marked object to remove it. Switching terrain removes the extra cover.
+2. Set each team to 1–12 operators. Choose training, approach and doctrine for each side. The first operator leads. Select a name to change identity, individual training, temperament or command. The shield toggles a vest. If both teams use Hold, they may spend the whole match out of sight.
+3. Start the simulation. The playground is spectator-only. Enable **Director** to track the action or select a figure or name from either team. The ring marks the last position known to the selected soldier. Reset the camera for an overview. The speaker enables stereo sound. The droplet toggles graphic blood and limb loss, on by default. It has no effect on the simulation.
+4. In **Results**, select a log entry for a half-speed replay starting up to three seconds earlier. Use **Rematch** to reproduce the original fight, **New seed** to vary it, or **Edit setup** to test a change.
 
 ## First deployment
 
@@ -10,10 +19,10 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - Secure a junction by controlling zone A alone for 12 continuous seconds or neutralizing the patrol. The patrol can also capture the zone. On depot defense, keep the patrol from capturing it for one minute.
 - Change doctrine, commit reserves or call for withdrawal over the radio. The field leader's skill and stress influence the delay. You cannot move individual soldiers.
 - Use the playback controls or Space to pause. Scroll or pinch to zoom, drag to pan, or select a name in the field team to follow that operator. Resolve finishes the same simulation immediately.
-- View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Injuries require days off. Deaths are permanent.
+- View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Future changes to the simulation can change old replays. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. A v0.1 checkpoint or replay may play out differently under the v0.2 simulation. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -36,11 +45,14 @@ npm run dev
 
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
-- `src/arena.ts` defines static cover geometry, segment intersection and visibility graph navigation.
-- `src/sim.ts` advances combat at 40 fixed steps per second. The renderer is optional. Projectile motion includes vertical drop, swept collisions, simplified wooden cover penetration, hit regions, torso armor and near-miss stress.
-- `src/view.tsx` draws the angled battlefield and animated units on Canvas. The 100 by 70 meter playing field uses flat ground and elevated obstacles. Some vegetation at the edges is decorative. Markers and soldiers are enlarged for legibility.
-- `src/main.tsx`, `src/ui.tsx` and `src/live.tsx` provide the React interface, saves, playback and radio commands.
+- `src/arena.ts` defines cover, the mill interior, height on Drava Pass, line of sight and navigation.
+- `src/sim.ts` advances the battle at 40 fixed steps per second. `src/tactics.ts` handles individual sight and memory, delayed communication, cover, suppression, stance changes and movement decisions.
+- `src/body.ts` shares an articulated pose between collision volumes and animated models. `src/physics.ts` handles gravity, penetration, ricochet, damage to cover, injuries and bleeding.
+- `src/figures.ts` uses instanced Three.js geometry with an orthographic camera. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. Browsers without WebGL 2 get simplified Canvas figures. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.
+- `src/playground.tsx`, `src/main.tsx`, `src/ui.tsx` and `src/live.tsx` provide the React interface, saves, playback and radio commands.
 
-This prototype supports up to 12 company operators and 14 opponents, three map layouts, two objective types, four weapon options and body armor. Combat values are game approximations. There are no vehicles, faction politics, destructible buildings, elaborate medical simulation or cloud saves. The 16 generated portraits are reused across later recruitment classes.
+## Scope
 
-The company crest and canvas figures are original artwork for the game. Generated art assets are under `public/art`. Third-party font, icon and runtime notices are provided in `public/notices.txt` and included in the standalone build.
+Campaign contracts use the three original maps and two objectives, with up to 12 company operators and 14 opponents. Belov Mill and elimination are playground options. The mill has a playable interior. Other buildings are solid. Crates and low stone barricades can break. Vegetation at the edges is decorative. Figures are enlarged for readability. Injury, ballistics and behavior are game approximations.
+
+Generated artwork is under `public/art`. Third-party font, icon and runtime notices are in `public/notices.txt` and included in the standalone build.

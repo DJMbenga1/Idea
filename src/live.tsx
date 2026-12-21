@@ -9,57 +9,87 @@ import {
   Radio,
   Volume2,
   VolumeX,
+  Crosshair as CrosshairIcon,
+  Video,
+  Droplets,
+  ArrowLeft,
+  Eye,
 } from 'lucide-react'
-import { draw, type Camera } from './view'
-import { Battle, captureTime, hz, limit, type Unit, tick, resume } from './sim'
-import { clock, last, clamp, type RecordBattle, type Order } from './model'
+import { draw, pick, screenY, type Camera } from './view'
+import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
+import { weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
 import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
-function gunshot(ctx: AudioContext, side: number) {
-  const n = ctx.sampleRate * 0.24,
-    buf = ctx.createBuffer(1, n, ctx.sampleRate),
-    data = buf.getChannelData(0)
-  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * Math.exp((-i * 10) / n) * 0.39
-  const source = ctx.createBufferSource(),
-    filter = ctx.createBiquadFilter()
-  filter.frequency.value = side ? 550 : 1100
-  source.buffer = buf
-  source.connect(filter)
-  filter.connect(ctx.destination)
-  source.start()
-}
+import { Figures } from './figures'
+import { BattleAudio } from './sound'
+
 export function Live({
   record,
   replay,
   finish,
   save,
+  leave,
+  moment,
 }: {
+  moment?: Event
+  leave?: () => void
   record: RecordBattle
   replay: boolean
   finish: (b: Battle) => void
   save: (r: RecordBattle) => void
 }) {
-  const [b] = useState(() => resume(record, replay))
-  const [speed, setSpeed] = useState(1),
+  const [b] = useState(() => resume(record, replay && !moment))
+  const [speed, setSpeed] = useState(moment ? 0.5 : 1),
     [paused, pause] = useState(!replay && record.tick > 0)
   const [confirm, ask] = useState(false),
-    [focus, follow] = useState<Unit>()
-  const [audio, sound] = useState<AudioContext>()
+    [focus, follow] = useState(() => b.units.find((u) => u.s.id === moment?.subject))
+  const [audio, sound] = useState<BattleAudio>()
+  const [director, auto] = useState(false)
+  const [gore, violence] = useState(() => {
+    try {
+      return localStorage.getItem('blackridge.gore') !== 'off'
+    } catch {
+      return true
+    }
+  })
+  const [side, inspect] = useState<number>(focus?.side ?? 0)
+  const [fallback, markFallback] = useState(false)
+  const lab = !!b.plan.adversary
+  const tail = useRef(0)
+  const hud = useRef<HTMLCanvasElement>(null),
+    actors = useRef<HTMLCanvasElement>(null)
+  const figures = useRef<Figures | undefined>(undefined)
+  useEffect(() => {
+    const layer = actors.current!
+    try {
+      const context = layer.getContext('webgl2', { alpha: true, antialias: true })
+      if (context) figures.current = new Figures(layer, context)
+      else markFallback(true)
+    } catch {
+      markFallback(true)
+    }
+    return () => {
+      figures.current?.dispose()
+      figures.current = undefined
+    }
+  }, [])
   const [, refresh] = useState(0)
   const canvas = useRef<HTMLCanvasElement>(null),
-    camera = useRef<Camera>({ x: 50, y: 25, zoom: 1 })
+    camera = useRef<Camera>({ x: 50, y: 25, zoom: focus ? 7.3 : 1 })
   const initial = useRef(record)
   const update = () => refresh((t) => t + 1)
   const checkpoint = () => {
-    if (!replay) save({ plan: b.plan, commands: b.orders.map((o) => ({ ...o })), tick: b.tick })
+    if (!replay && !lab) save({ plan: b.plan, commands: b.orders.map((o) => ({ ...o })), tick: b.tick })
   }
   function zoom(f: number) {
     const cam = camera.current
-    cam.zoom = clamp(cam.zoom * f, 1, 4)
+    auto(false)
+    cam.zoom = clamp(cam.zoom * f, 1, 16)
     update()
   }
   function reset() {
+    auto(false)
     follow(undefined)
     camera.current = { x: 50, y: 25, zoom: 1 }
     update()
@@ -89,13 +119,17 @@ export function Live({
       e.preventDefault()
       zoom(Math.exp(-e.deltaY * 0.0015))
     }
+    let tap: number[] | undefined
     function down(e: PointerEvent) {
+      tap = points.size ? undefined : [e.clientX, e.clientY]
       el.setPointerCapture(e.pointerId)
       points.set(e.pointerId, [e.clientX, e.clientY])
     }
     function move(e: PointerEvent) {
       const p = points.get(e.pointerId)
       if (!p) return
+      if (tap && Math.hypot(tap[0] - e.clientX, tap[1] - e.clientY) < 5) return
+      tap = undefined
       const cam = camera.current,
         s = Math.min(el.clientWidth / 100, el.clientHeight / 50) * cam.zoom
       const q = [...points].find(([id]) => id !== e.pointerId)?.[1]
@@ -106,12 +140,24 @@ export function Live({
         )
       else {
         follow(undefined)
+        auto(false)
         cam.x -= (e.clientX - p[0]) / s
         cam.y -= (e.clientY - p[1]) / s
       }
       points.set(e.pointerId, [e.clientX, e.clientY])
     }
     function up(e: PointerEvent) {
+      if (tap && e.type === 'pointerup') {
+        const unit = pick(b, camera.current, el, e.clientX, e.clientY)
+        if (unit) {
+          auto(false)
+          inspect(unit.side)
+          follow(unit)
+          camera.current.zoom = 7.3
+          update()
+        }
+      }
+      tap = undefined
       points.delete(e.pointerId)
     }
     function space(e: KeyboardEvent) {
@@ -123,6 +169,7 @@ export function Live({
     el.addEventListener('wheel', wheel, { passive: false })
     el.onpointerdown = down
     el.onpointermove = move
+    el.onpointerup = up
     el.onlostpointercapture = up
     window.addEventListener('keydown', space)
     return () => {
@@ -136,27 +183,74 @@ export function Live({
       acc = 0,
       lastUI = -1000,
       saved = b.tick
+    let subject: Unit | undefined
+    let cut = -10
+    let lastDraw = '',
+      refreshAt = 0
     function loop(now: number) {
       if (!paused && !confirm && !document.hidden && !b.outcome) {
         acc += Math.min(0.15, (now - t) / 1000) * speed * hz
         const n = Math.floor(acc)
         acc -= n
-        const shots = b.units.reduce((a, u) => a + u.shots, 0)
+        const before = b.time
         advance(n)
-        if (audio && shots !== b.units.reduce((a, u) => a + u.shots, 0))
-          gunshot(audio, b.traces.at(-1)?.side ?? 0)
+        if (audio) audio.play(b, camera.current, before)
         if (b.tick - saved > 2 * hz || b.outcome) {
           checkpoint()
           saved = b.tick
           if (b.outcome) update()
         }
       }
+      // Let the last hit and fall finish without advancing the recorded result.
+      if (b.outcome) tail.current = Math.min(1.55, tail.current + clamp((now - t) / 1000, 0, 0.15))
       t = now
       if (now - lastUI > 95 && ((!paused && !b.outcome) || lastUI < 0)) {
         update()
         lastUI = now
       }
-      if (canvas.current) draw(canvas.current, b, camera.current, focus)
+      const cam = camera.current
+      if (director) {
+        if (
+          !subject ||
+          b.time - cut > 4.5 ||
+          (b.time - cut > 1.8 && b.units.some((u) => u !== subject && b.time - u.woundTime < 0.3))
+        ) {
+          const priority = (u: Unit) =>
+            b.time - u.woundTime < 0.9
+              ? 30
+              : u.down
+                ? -20
+                : (b.time - u.lastShot < 0.7 ? 9 : 0) +
+                  (u.pinned ? 6 : 0) +
+                  (u.target ? 4 : 0) -
+                  (subject === u ? 5 : 0)
+          subject = b.units.filter((u) => !u.reserve).sort((a, c) => priority(c) - priority(a))[0]
+          cut = b.time
+        }
+        if (subject) {
+          const close = b.time - subject.woundTime < 2
+          const desired = close ? 7.8 : subject.target ? 5 : 3.6
+          cam.x += (subject.x + Math.cos(subject.face) * 2.3 - cam.x) * 0.14
+          cam.y += (screenY(b, subject, 1.5) - cam.y) * 0.14
+          cam.zoom += (desired - cam.zoom) * 0.08
+        }
+      }
+      if (canvas.current && hud.current) {
+        const id = [
+          b.tick,
+          tail.current,
+          cam.x,
+          cam.y,
+          cam.zoom,
+          canvas.current.clientWidth,
+          canvas.current.clientHeight,
+        ].join('/')
+        if (lastDraw !== id || director || now >= refreshAt) {
+          draw(canvas.current, hud.current, figures.current, b, cam, gore, focus, b.time + tail.current)
+          lastDraw = id
+          refreshAt = now + 650
+        }
+      }
       frame = requestAnimationFrame(loop)
     }
     frame = requestAnimationFrame(loop)
@@ -166,20 +260,40 @@ export function Live({
       cancelAnimationFrame(frame)
       window.removeEventListener('pagehide', store)
     }
-  }, [speed, paused, confirm, focus, audio])
+  }, [speed, paused, confirm, focus, audio, director, gore])
   useEffect(
     () => () => {
-      audio?.close()
+      audio?.ctx.close()
     },
     [audio],
   )
+  useEffect(() => {
+    if (audio) {
+      if (paused || confirm || b.outcome) audio.ctx.suspend()
+      else audio.ctx.resume()
+    }
+  }, [audio, paused, confirm, b.outcome])
   const done = b.outcome
+  const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
     <div className="live">
       <div className="liveHead">
+        {leave && (
+          <button className="icon" aria-label="Edit setup" title="Edit setup" onClick={leave}>
+            <ArrowLeft />
+          </button>
+        )}
         <div>
           <label className="gold">
-            {replay ? 'Replay' : done ? 'Ended' : paused ? 'Paused' : 'Live operation'}
+            {replay
+              ? 'Replay'
+              : done
+                ? 'Ended'
+                : paused
+                  ? 'Paused'
+                  : lab
+                    ? 'Playground'
+                    : 'Live operation'}
           </label>
           <h3>{b.plan.mission.name}</h3>
         </div>
@@ -187,13 +301,27 @@ export function Live({
           {clock(b.time)} <small>/ {clock(b.duration)}</small>
         </div>
         <span className="spacer" />
+        <button
+          className={'icon ' + (gore ? 'red' : '')}
+          aria-pressed={gore}
+          aria-label="Blood and limb loss"
+          title={'Blood and limb loss · ' + (gore ? 'On' : 'Off')}
+          onClick={() => {
+            violence(!gore)
+            try {
+              localStorage.setItem('blackridge.gore', gore ? 'off' : 'on')
+            } catch {}
+          }}
+        >
+          <Droplets />
+        </button>
         {!done && (
           <>
             <button
               className="icon"
               title={audio ? 'Mute' : 'Enable battle sound'}
               aria-label={audio ? 'Mute' : 'Enable battle sound'}
-              onClick={() => sound(audio ? undefined : new AudioContext())}
+              onClick={() => sound(audio ? undefined : new BattleAudio())}
             >
               {audio ? <Volume2 /> : <VolumeX />}
             </button>
@@ -229,18 +357,72 @@ export function Live({
         )}
         {(done || replay) && (
           <button className="primary" onClick={() => finish(b)}>
-            {replay ? 'Exit replay' : 'View report'} <ArrowRight />
+            {moment ? 'Back to results' : replay ? 'Exit replay' : lab ? 'Results' : 'View report'}{' '}
+            <ArrowRight />
           </button>
         )}
       </div>
       <div className="arena">
         <div className="viewport">
-          <canvas aria-label="Battle at junction A" ref={canvas} />
+          <canvas aria-label="Battlefield" ref={canvas} />
+          <canvas className="actorLayer" ref={actors} aria-hidden />
+          <canvas className="actorLayer" ref={hud} aria-hidden />
+          {fallback && <small className="compat">2D compatibility mode</small>}
+          {focus && (
+            <div className="focusCard">
+              <div className="profile">
+                <Avatar s={focus.s} />
+                <div>
+                  <b className={focus.side ? 'red' : 'gold'}>{focus.s.name}</b>
+                  <small>
+                    {weapons[focus.s.gun].name} · {focus.trait} ·{' '}
+                    {focus.down ? focus.state : focus.stance}
+                  </small>
+                </div>
+              </div>
+              <div className="telemetry">
+                <span>Blood {Math.round(focus.blood)}%</span>
+                <span>Stress {Math.round(focus.stress)}%</span>
+                <span>Consciousness {focus.down ? 0 : Math.round(focus.conscious)}%</span>
+              </div>
+              {!focus.down && (
+                <small>
+                  {focus.state} ·{' '}
+                  {focus.source
+                    ? focus.source + ' contact · ' + (b.time - focus.memoryTime).toFixed(1) + ' s ago'
+                    : 'Searching'}
+                  {focus === b.commander(focus.side) ? ' · Leader' : ''}
+                </small>
+              )}
+              {focus.injury && (
+                <small className="red">
+                  {focus.lost ? 'Lost ' + focus.lost : focus.injury + ' wound'} ·{' '}
+                  {focus.dead ? 'No pulse' : focus.bleeding > 0.05 ? 'Bleeding' : 'Stable'}
+                </small>
+              )}
+            </div>
+          )}
           <div className="zoom">
-            <button className="icon" aria-label="Zoom in" onClick={() => zoom(1.28)}>
+            <button
+              className={'icon director ' + (director ? 'gold' : '')}
+              aria-pressed={director}
+              aria-label="Director camera"
+              title="Follow key events"
+              onClick={() => {
+                if (director) reset()
+                else {
+                  follow(undefined)
+                  auto(true)
+                }
+              }}
+            >
+              <Video />
+              Director
+            </button>
+            <button className="icon" aria-label="Zoom in" onClick={() => zoom(1.55)}>
               <ZoomIn />
             </button>
-            <button className="icon" aria-label="Zoom out" onClick={() => zoom(0.78)}>
+            <button className="icon" aria-label="Zoom out" onClick={() => zoom(1 / 1.55)}>
               <ZoomOut />
             </button>
             <button className="icon" aria-label="Reset camera" onClick={reset}>
@@ -249,9 +431,24 @@ export function Live({
           </div>
           {done && (
             <div className="outcome">
-              <h2>{done}</h2>
+              <h2>
+                {lab
+                  ? done === 'Secured'
+                    ? 'Gold wins'
+                    : done === 'Defeated'
+                      ? 'Red wins'
+                      : 'Draw'
+                  : done}
+              </h2>
               <button className="primary" onClick={() => finish(b)}>
-                {replay ? 'Exit replay' : 'After-action report'} <ArrowRight />
+                {moment
+                  ? 'Back to results'
+                  : replay
+                    ? 'Exit replay'
+                    : lab
+                      ? 'Battle summary'
+                      : 'After-action report'}{' '}
+                <ArrowRight />
               </button>
             </div>
           )}
@@ -259,10 +456,26 @@ export function Live({
         <div className="intel">
           <section className="capture">
             <label>
-              {b.plan.mission.defend ? 'Defend A · 60s' : 'Junction A · Hold ' + captureTime + 's'}
+              {b.plan.elimination
+                ? 'Elimination · active'
+                : b.plan.mission.defend
+                  ? 'Defend A · 60s'
+                  : 'Junction A · Hold ' + captureTime + 's'}
             </label>
             {b.progress.map((n, i) =>
-              b.plan.mission.defend && !i ? (
+              b.plan.elimination ? (
+                <div key={i} className={i ? 'red' : 'gold'}>
+                  <span>{i ? 'Red' : 'Gold'}</span>
+                  <span className="meter">
+                    <i
+                      style={{
+                        width: (active(i) * 100) / b.units.filter((u) => u.side === i).length + '%',
+                      }}
+                    />
+                  </span>
+                  {active(i)}
+                </div>
+              ) : b.plan.mission.defend && !i ? (
                 <div key={0} className="gold">
                   <span>Hold</span>
                   <span className="meter">
@@ -272,7 +485,7 @@ export function Live({
                 </div>
               ) : (
                 <div key={i} className={i ? 'red' : 'gold'}>
-                  <span>{i ? 'Enemy' : 'Allies'}</span>
+                  <span>{lab ? (i ? 'Red' : 'Gold') : i ? 'Enemy' : 'Allies'}</span>
                   <span className="meter">
                     <i style={{ width: (100 * n) / captureTime + '%' }} />
                   </span>
@@ -282,37 +495,50 @@ export function Live({
             )}
           </section>
           <section className="squad">
-            <label>Field team · Click to follow</label>
-            {b.allies.map((u) => (
-              <button
-                disabled={u.reserve}
-                key={u.s.id}
-                onClick={() => {
-                  if (focus === u) reset()
-                  else {
-                    follow(u)
-                    camera.current.zoom = 2.4
-                  }
-                }}
-                className={'row ' + (u === focus ? 'watch' : '')}
-              >
-                <Avatar s={u.s} />
-                <div className="name">
-                  <b>{last(u.s)}</b>
-                  <small className={u.down ? 'red' : ''}>
-                    {u.state}
-                    {u.injury && !u.down ? ' · Wounded' : ''}
-                  </small>
-                </div>
-                <span className="spacer" />
-                {!u.down && (
-                  <div className="ammo">
-                    {u.mag} / {u.ammo}
-                    <small>Stress {Math.round(u.stress)}%</small>
-                  </div>
-                )}
+            <div className="teamTabs">
+              <button onClick={() => inspect(0)} className={side === 0 ? 'gold' : ''}>
+                {lab ? 'Gold' : 'Allies'} · {active(0)}
               </button>
-            ))}
+              <button onClick={() => inspect(1)} className={side === 1 ? 'red' : ''}>
+                {lab ? 'Red' : 'Enemy'} · {active(1)}
+              </button>
+            </div>
+            <label className="followLabel">
+              <Eye size={12} /> Select to follow
+            </label>
+            {b.units
+              .filter((u) => u.side === side)
+              .map((u) => (
+                <button
+                  disabled={u.reserve}
+                  key={u.s.id}
+                  onClick={() => {
+                    if (focus === u) reset()
+                    else {
+                      auto(false)
+                      follow(u)
+                      camera.current.zoom = 7.3
+                    }
+                  }}
+                  className={'row ' + (u === focus ? 'watch' : '')}
+                >
+                  <Avatar s={u.s} />
+                  <div className="name">
+                    <b>{last(u.s)}</b>
+                    <small className={u.down ? 'red' : ''}>
+                      {u.state}
+                      {u.lost ? ' · Lost ' + u.lost : u.injury && !u.dead ? ' · ' + u.injury : ''}
+                    </small>
+                  </div>
+                  <span className="spacer" />
+                  {!u.down && (
+                    <div className="ammo">
+                      {u.mag} / {u.ammo}
+                      <small>Stress {Math.round(u.stress)}%</small>
+                    </div>
+                  )}
+                </button>
+              ))}
           </section>
           <section className="events">
             <label>Field log</label>
@@ -331,16 +557,31 @@ export function Live({
         </div>
       </div>
       <div className="orders">
-        <div className="radio">
-          <Radio size={19} />
-          <span>
-            {b.pending
-              ? b.pending.order + ' · ' + ((b.pending.due - b.tick) / hz).toFixed(1) + 's'
-              : (b.leader ? last(b.leader.s) : 'Team') + ' · ' + b.order}
-          </span>
-        </div>
+        {moment ? (
+          <div className="radio">
+            <Video size={16} />
+            <span className="gold">{clock(moment.time)}</span>
+            <span>{moment.text}</span>
+          </div>
+        ) : lab ? (
+          <div className="radio">
+            <CrosshairIcon size={18} />
+            <span>Seed {b.plan.mission.seed}</span>
+            <span className="gold">Gold · {b.order}</span>
+            <span className="red">Red · {b.plan.adversary?.start}</span>
+          </div>
+        ) : (
+          <div className="radio">
+            <Radio size={19} />
+            <span>
+              {b.pending
+                ? b.pending.order + ' · ' + ((b.pending.due - b.tick) / hz).toFixed(1) + 's'
+                : (b.leader ? last(b.leader.s) : 'Team') + ' · ' + b.order}
+            </span>
+          </div>
+        )}
         <span className="spacer" />
-        {!done && !replay && (
+        {!done && !replay && !lab && (
           <>
             {[...modes, 'Reinforce', 'Withdraw'].map((o) => {
               const order = o as Order
@@ -367,7 +608,7 @@ export function Live({
             })}
           </>
         )}
-        {replay && <small>Recorded orders</small>}
+        {replay && !moment && <small>Recorded orders</small>}
       </div>
       {confirm && (
         <Modal title="Order withdrawal?" close={() => ask(false)}>

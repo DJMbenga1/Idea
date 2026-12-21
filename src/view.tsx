@@ -1,8 +1,10 @@
 import { useRef, useEffect } from 'react'
-import { arena, objective, radius, type Box, type Point } from './arena'
+import { arena, elevation, objective, radius, type Box, type Point } from './arena'
 import { last, random, type Plan } from './model'
 import { type Battle, type Unit } from './sim'
 import { clamp } from './model'
+import { figureScale, type Figures } from './figures'
+import { pose } from './body'
 
 type Ctx = CanvasRenderingContext2D
 const scaleY = 5 / 7
@@ -10,6 +12,8 @@ const earth = new Image()
 earth.src = '/art/terrain.webp'
 const scenery = new Image()
 scenery.src = '/art/scenery.webp'
+const material = new Image()
+material.src = '/art/materials.webp'
 const colors = ['#ffca54', '#ff6960']
 function poly(g: Ctx, c: string, ...a: number[]) {
   g.fillStyle = c
@@ -43,7 +47,7 @@ function tree(g: Ctx, x: number, y: number, r: number, rand: () => number) {
 }
 function structure(g: Ctx, b: Box, rand: () => number, map: number) {
   const x = b.x,
-    y = b.y * scaleY,
+    y = (b.y - elevation(map, b.x + b.w / 2, b.y + b.d / 2)) * scaleY,
     w = b.w,
     d = b.d * scaleY,
     h = b.h * 0.71,
@@ -65,25 +69,53 @@ function structure(g: Ctx, b: Box, rand: () => number, map: number) {
     return
   }
   const wood = b.kind === 'wood'
-  poly(g, wood ? '#674322' : '#6d6654', 0, 0, -k, -h, -k, d - h, 0, d)
-  poly(g, wood ? '#805b35' : '#86806d', 0, d, w, d, w - k, d - h, -k, d - h)
-  g.translate(-k, -h)
-  g.fillStyle = wood ? '#a67a43' : '#aaa691'
-  g.fillRect(0, 0, w, d)
-  const step = wood ? 0.38 : 0.53
-  for (let i = 0; i < w; i += step)
-    for (let j = 0; j < d; j += step) {
-      g.fillStyle = rand() > 0.5 ? '#241c1255' : '#f7e4bc40'
-      g.fillRect(i, j, Math.min(step, w - i), Math.min(step, d - j))
+  const drawFace = (width: number, height: number, shade: number) => {
+    if (material.naturalWidth) {
+      const nx = wood ? 1 : Math.ceil(width / 4),
+        ny = wood ? 1 : Math.ceil(height / 3)
+      for (let iy = 0; iy < ny; iy++)
+        for (let ix = 0; ix < nx; ix++) {
+          const w = width / nx,
+            d = height / ny
+          g.drawImage(
+            material,
+            wood ? 1 : 630,
+            wood ? 630 : 1,
+            wood ? 622 : Math.min(620, w * 185),
+            wood ? 622 : Math.min(620, d * 240),
+            ix * w,
+            iy * d,
+            w + 0.012,
+            d + 0.012,
+          )
+        }
+    } else {
+      g.fillStyle = wood ? '#896545' : '#77756b'
+      g.fillRect(0, 0, width, height)
     }
-  for (let i = 0; i < w; i += wood ? 0.4 : 1) line(g, '#160f0a77', 0.045, i, 0, i, d)
-  for (let j = 0; j < d; j += 1) line(g, '#160f0a77', 0.045, 0, j, w, j)
-  if (wood) {
-    line(g, '#5a442a', 0.19, 0, 0, w, d)
-    line(g, '#d1a76b', 0.13, 0, 0, w, d)
-    g.strokeStyle = '#5e452c'
-    g.lineWidth = 0.15
-    g.strokeRect(0.06, 0.06, w - 0.12, d - 0.12)
+    g.fillStyle = 'rgba(24,19,10,' + shade + ')'
+    g.fillRect(0, 0, width, height)
+  }
+  g.save()
+  g.transform(1, 0, k / h, 1, -k, d - h)
+  drawFace(w, h, 0.26)
+  g.restore()
+  g.save()
+  g.transform(k / h, 1, 0, 1, -k, -h)
+  drawFace(h, d, 0.5)
+  g.restore()
+  g.translate(-k, -h)
+  drawFace(w, d, 0.02)
+  line(g, '#ffe7c374', 0.043, 0, d, w, d)
+  line(g, '#ffe7c347', 0.03, w, 0, w, d)
+  if (b.integrity !== undefined && b.integrity < (wood ? 2 : 5.9)) {
+    const n = wood ? 4 - b.integrity : 8 - b.integrity
+    for (let j = 0; j < n; j++) {
+      const x = rand() * w,
+        y = rand() * d
+      oval(g, '#291e16ce', x, y, 0.096, 0.061)
+      line(g, '#291e169a', 0.021, x, y, x + 0.18, y + 0.17)
+    }
   }
   g.restore()
 }
@@ -100,15 +132,41 @@ function landscape(map: number) {
   g.filter = [
     'saturate(73%) brightness(88%)',
     'saturate(52%) brightness(82%)',
-    'saturate(45%) brightness(93%)',
+    'saturate(64%) brightness(82%)',
+    'saturate(42%) brightness(74%)',
   ][map]
   if (earth.naturalWidth) g.drawImage(earth, 0, 0, 100, 50)
   g.filter = 'none'
+  if (map === 2) {
+    const shade = g.getImageData(0, 0, 2400, 1200)
+    const src = shade.data.slice()
+    for (let x = 0; x < 2400; x += 1)
+      for (let y = 0; y < 1200; y += 3) {
+        const h = elevation(map, x / 24, (y / 1200) * 70),
+          slope = elevation(map, x / 24 + 1, (y / 1200) * 70 + 1) - h
+        const delta = y - Math.round(h * scaleY * 24)
+        for (let j = 0; j < 4; j++) {
+          const index = ((delta + j) * 2400 + x) * 4
+          const source = ((y + j) * 2400 + x) * 4
+          for (let k = 0; k < 3; k++) shade.data[index + k] = src[source + k] * (1 - slope * 0.92)
+        }
+      }
+    g.putImageData(shade, 0, 0)
+  }
+  if (map === 3) {
+    g.save()
+    g.translate(40, 26.5 * scaleY)
+    g.scale(1, scaleY)
+    g.fillStyle = '#716f62'
+    g.fillRect(0, 0, 20, 17)
+    if (material.naturalWidth) g.drawImage(material, 2, 2, 622, 622, 0, 0, 20, 17)
+    g.restore()
+  }
   for (let i = 0; i < 800; i++) {
     const x = rand() * 100,
       y = rand() * 50
     if (Math.abs(y - 25) < 3 || Math.abs(x - 50) < 2) continue
-    const w = rand() * 0.24
+    const w = rand() * 0.105
     oval(g, '#20171042', x - 0.16, y - 0.05, w * 1.5, w * 0.75)
     oval(g, '#ac9e7a', x, y, w, w * 0.76)
   }
@@ -120,10 +178,10 @@ function landscape(map: number) {
   }
   for (const b of boxes) {
     const { x, w } = b,
-      y = b.y * scaleY,
+      y = (b.y - elevation(map, b.x + b.w / 2, b.y + b.d / 2)) * scaleY,
       d = b.d * scaleY,
       h = b.h
-    const shadow = '#211b0e77'
+    const shadow = b.integrity ? '#211b0e29' : '#211b0e77'
     poly(
       g,
       shadow,
@@ -140,6 +198,7 @@ function landscape(map: number) {
       x + w,
       y + d,
     )
+    if (b.kind === 'masonry' || b.kind === 'wood') continue
     const spots = b.kind === 'tree' ? 160 : 85
     for (let i = 0; i < spots; i++) {
       const a = rand() * Math.PI * 2,
@@ -151,12 +210,13 @@ function landscape(map: number) {
         rand() > 0.5 ? '#51492aa0' : '#b6ae6b99',
         xx,
         yy,
-        0.06 + rand() * 0.24,
-        0.05 + rand() * 0.15,
+        0.027 + rand() * 0.094,
+        0.022 + rand() * 0.057,
       )
     }
   }
-  for (const b of boxes.sort((a, b) => a.y + a.d - b.y - b.d)) structure(g, b, rand, map)
+  for (const b of boxes.sort((a, b) => a.y + a.d - b.y - b.d))
+    if (!b.integrity) structure(g, b, rand, map)
   for (let i = 0; i < 44000; i++)
     oval(g, i % 2 ? '#3e291123' : '#ffd79320', rand() * 100, rand() * 50, 0.04 + rand() * 0.095, 0.031)
   const vignette = g.createRadialGradient(50, 25, 18, 50, 25, 56)
@@ -164,23 +224,59 @@ function landscape(map: number) {
   vignette.addColorStop(1, '#0d1213aa')
   g.fillStyle = vignette
   g.fillRect(0, 0, 100, 50)
-  if (earth.naturalWidth && scenery.naturalWidth) cache = { map, canvas }
+  if (earth.naturalWidth && scenery.naturalWidth && material.naturalWidth) cache = { map, canvas }
   return canvas
 }
-function ground(g: Ctx, map: number, progress: number[], center: Point) {
+let dirt: HTMLCanvasElement | undefined
+function grit(g: Ctx) {
+  if (!material.naturalWidth) return
+  if (!dirt) {
+    dirt = document.createElement('canvas')
+    dirt.width = 512
+    dirt.height = 512
+    const c = dirt.getContext('2d')!
+    for (const x of [1, -1])
+      for (const y of [1, -1]) {
+        c.setTransform(x, 0, 0, y, x > 0 ? 0 : 512, y > 0 ? 0 : 512)
+        c.drawImage(material, 630, 630, 620, 620, 0, 0, 256, 256)
+      }
+  }
+  const pattern = g.createPattern(dirt, 'repeat')!
+  pattern.setTransform(new DOMMatrix().scale(0.015, 0.011))
+  g.save()
+  g.fillStyle = pattern
+  g.globalCompositeOperation = 'soft-light'
+  g.globalAlpha = 0.49
+  g.fillRect(0, 0, 100, 50)
+  g.restore()
+}
+function ground(
+  g: Ctx,
+  map: number,
+  progress: number[],
+  center: Point,
+  boxes = arena(map),
+  noZone = false,
+) {
   g.drawImage(landscape(map), 0, 0, 100, 50)
+  if (g.getTransform().a > 24) grit(g)
+  const rng = random(map + 314)
+  for (const o of boxes) if (o.integrity) structure(g, o, rng, map)
+  if (noZone) return
+  g.save()
+  g.translate(0, -elevation(map, center.x, center.y) * scaleY)
   g.save()
   g.translate(center.x, center.y * scaleY)
   g.scale(1, scaleY)
   g.strokeStyle = '#fff5c8dd'
-  g.lineWidth = 0.16
+  g.lineWidth = Math.min(0.16, 2 / g.getTransform().a)
   g.setLineDash([0.75, 0.54])
   oval(g, '#f1d38a1f', 0, 0, radius, radius)
   g.stroke()
   g.setLineDash([])
   for (let i = 0; i < 2; i++) {
     g.strokeStyle = colors[i]
-    g.lineWidth = 0.42
+    g.lineWidth = Math.min(0.42, 5 / g.getTransform().a)
     g.beginPath()
     g.arc(0, 0, radius, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * progress[i]) / 12)
     g.stroke()
@@ -200,6 +296,7 @@ function ground(g: Ctx, map: number, progress: number[], center: Point) {
   g.textAlign = 'center'
   g.fillText('A', 0, 0.5)
   g.restore()
+  g.restore()
 }
 export function Preview({ plan }: { plan: Plan }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -207,14 +304,24 @@ export function Preview({ plan }: { plan: Plan }) {
     const g = ref.current!.getContext('2d')!
     function paint() {
       g.setTransform(10, 0, 0, 10, 0, 0)
-      ground(g, plan.mission.map, [0, 0], objective(plan.mission.defend))
+      ground(
+        g,
+        plan.mission.map,
+        [0, 0],
+        objective(plan.mission.defend),
+        arena(plan.mission.map, plan.placements),
+        plan.elimination,
+      )
       const y = 25 + (plan.route === 'North' ? -8 : plan.route === 'South' ? 8 : 0)
+      const other = plan.adversary?.route
+      const enemyY = 25 + (other === 'North' ? -8 : other === 'South' ? 8 : 0)
       g.setLineDash([1, 1])
+      if (plan.adversary) line(g, colors[1], 0.42, 93, enemyY, objective(plan.mission.defend).x + 2, 25)
       line(g, colors[0], 0.42, 7, y, objective(plan.mission.defend).x - 2, 25)
       g.setLineDash([])
       for (let i = 0; i < 2; i++) {
         const x = i ? 93 : 7,
-          cy = i ? 25 : y
+          cy = i ? enemyY : y
         oval(g, '#14191c', x, cy, 3.6, 3.6)
         g.strokeStyle = colors[i]
         g.lineWidth = 0.45
@@ -226,7 +333,7 @@ export function Preview({ plan }: { plan: Plan }) {
       }
     }
     let mounted = true
-    Promise.allSettled([earth.decode(), scenery.decode()]).then(() => {
+    Promise.allSettled([earth.decode(), scenery.decode(), material.decode()]).then(() => {
       if (mounted) paint()
     })
     return () => {
@@ -239,167 +346,339 @@ export function Preview({ plan }: { plan: Plan }) {
       width={1000}
       height={500}
       ref={ref}
-      aria-label="Approach to junction A"
+      aria-label={plan.elimination ? 'Deployment preview' : 'Approach to junction A'}
     />
   )
 }
-function miniature(g: Ctx, u: Unit, time: number) {
-  const stride = u.moving ? Math.sin(u.movingTime * 13) * 0.34 : 0
-  const cos = Math.cos(u.face),
-    sin = Math.sin(u.face)
-  const c = u.side ? '#69513f' : '#4d5437',
-    light = u.side ? '#a07e65' : '#969861'
+export type Camera = { x: number; y: number; zoom: number }
+export const screenY = (b: Battle, p: Point, z = 0) => (p.y - elevation(b.map, p.x, p.y) - z) * scaleY
+
+export function pick(b: Battle, cam: Camera, el: HTMLCanvasElement, x: number, y: number) {
+  const rect = el.getBoundingClientRect()
+  const scale = Math.min(rect.width / 100, rect.height / 50) * cam.zoom
+  const size = figureScale(cam.zoom)
+  let closest: Unit | undefined,
+    distance = Infinity
+  for (const u of b.units) {
+    if (u.reserve) continue
+    const height = u.down ? 0.16 : u.stance === 'Prone' ? 0.32 : u.stance === 'Crouching' ? 0.68 : 0.93
+    const dx = x - rect.left - rect.width / 2 - (u.x - cam.x) * scale
+    const dy = y - rect.top - rect.height / 2 - (screenY(b, u, height * size) - cam.y) * scale
+    const d = Math.hypot(dx, dy * 0.8)
+    if (d < Math.max(14, size * scale * 0.8) && d < distance) {
+      distance = d
+      closest = u
+    }
+  }
+  return closest
+}
+
+// Project the same rig onto the earth to anchor feet and follow the fall.
+function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number) {
+  const p = pose(u, time),
+    c = Math.cos(p.angle),
+    s = Math.sin(p.angle)
+  const project = ([x, y, z]: number[]) => [
+    (x * c - y * s - z * 0.75) * size,
+    (x * s + y * c - z * 0.36) * size * scaleY,
+  ]
   g.save()
-  g.translate(u.x, u.y * scaleY)
-  g.scale(1.58, 1.58)
-  oval(g, '#20190988', -0.47, -0.23, 0.99, 0.31)
-  if (u.down) {
-    g.rotate(u.face)
-    line(g, '#27251b', 0.44, -0.84, 0, 0.69, 0)
-    line(g, c, 0.49, -0.4, 0, 0.53, 0)
-    oval(g, c, 0.78, 0, 0.26, 0.22)
-    line(g, '#181810', 0.1, -0.4, 0.46, 0.85, 0.29)
-    g.restore()
-    return
+  g.translate(u.x, screenY(b, u))
+  g.beginPath()
+  const stroke = (a: number[], q: number[], r: number) => {
+    const [x, y] = project(a),
+      [xx, yy] = project(q)
+    const angle = Math.atan2(yy - y, xx - x)
+    const w = r * size
+    g.moveTo(x + w * Math.sin(angle), y - w * Math.cos(angle))
+    g.arc(xx, yy, w, angle - Math.PI / 2, angle + Math.PI / 2)
+    g.arc(x, y, w, angle + Math.PI / 2, angle + Math.PI * 1.5)
+    g.closePath()
   }
-  const h = u.crouch ? 0.72 : 1.21
-  // Orthographic limbs in forward, sideways and up coordinates.
-  function pos(f: number, s: number, z: number) {
-    return { x: cos * f - sin * s - z * 0.08, y: (sin * f + cos * s - z) * scaleY }
+  stroke(p.hip, p.shoulders, 0.27)
+  stroke(p.shoulders, p.head, 0.156)
+  stroke(p.barrel(0.1), p.barrel(1), 0.045)
+  for (const l of p.limbs) {
+    stroke(l.thigh, l.knee, 0.119)
+    stroke(l.knee, l.boot, 0.096)
+    stroke(l.shoulder, l.elbow, 0.102)
+    stroke(l.elbow, l.hand, 0.076)
   }
-  function limb(a: Point, b: Point, w: number, col: string) {
-    line(g, '#1d211b', w + 0.067, a.x, a.y, b.x, b.y)
-    line(g, col, w, a.x, a.y, b.x, b.y)
-  }
-  const hip = pos(0, 0, h * 0.51),
-    head = pos(0.16, 0, h + 0.33)
-  for (const j of [-1, 1]) {
-    const foot = pos(j * stride - 0.09, j * 0.22, 0),
-      knee = pos(0.1 + j * stride * 0.5 + (u.crouch ? 0.21 : 0), j * 0.19, 0.37)
-    limb(foot, knee, 0.18, '#363528')
-    limb(knee, hip, 0.21, c)
-  }
-  limb(hip, pos(0.06, 0, h), 0.52, c)
-  limb(pos(-0.28, 0, h * 0.77), pos(-0.24, 0, h * 1.11), 0.39, '#393b2c')
-  for (const j of [-1, 1]) {
-    const shoulder = pos(0.05, j * 0.32, h),
-      elbow = pos(0.17, j * 0.4, h * 0.74)
-    limb(shoulder, elbow, 0.22, light)
-    limb(elbow, pos(j === 1 ? 0.37 : 0.72, 0.08, h), 0.15, c)
-  }
-  const tip = pos(1.27, 0.12, h + 0.07)
-  limb(pos(0.08, 0.12, h), tip, 0.058, '#1c1c15')
-  limb(pos(0.17, 0.12, h), pos(0.8, 0.12, h + 0.04), 0.115, '#2e2c28')
-  oval(g, '#29291d', head.x, head.y, 0.32, 0.296)
-  oval(g, c, head.x + 0.02, head.y - 0.05, 0.285, 0.246)
-  oval(g, light, head.x + 0.082, head.y - 0.12, 0.15, 0.092)
-  if (time - u.lastShot < 0.095) {
-    oval(g, '#ffc054aa', tip.x, tip.y, 0.51, 0.42)
-    oval(g, '#fffde2', tip.x, tip.y, 0.2, 0.2)
+  g.fillStyle = '#170f0980'
+  g.fill()
+  for (const l of p.limbs) {
+    const [x, y] = project(l.boot)
+    oval(g, '#17120b48', x, y, size * 0.16, size * 0.088)
   }
   g.restore()
 }
-export type Camera = { x: number; y: number; zoom: number }
-export function draw(canvas: HTMLCanvasElement, b: Battle, cam: Camera, focus?: Unit) {
-  const g = canvas.getContext('2d')!
-  const width = canvas.clientWidth,
-    height = canvas.clientHeight,
-    dpr = Math.min(window.devicePixelRatio, 2)
-  if (!width || !height) return
-  if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
-    canvas.width = Math.floor(width * dpr)
-    canvas.height = Math.floor(height * dpr)
+function stains(g: Ctx, b: Battle, gore: boolean, time: number) {
+  for (const box of b.rubble) {
+    const rand = random(105 + box.x)
+    for (let j = 0; j < 47; j++) {
+      const x = box.x + rand() * (box.w + 1) - 0.5,
+        y = screenY(b, { x, y: box.y + rand() * (box.d + 1) - 0.5 })
+      line(g, '#281f17aa', 0.126, x - 0.15, y + 0.07, x + 0.17, y)
+      line(
+        g,
+        box.kind === 'wood' ? '#95653e' : '#93907b',
+        0.106,
+        x - 0.14,
+        y,
+        x + rand() * 0.27,
+        y + rand() * 0.19,
+      )
+    }
   }
+  if (!gore) return
+  for (const [i, e] of b.effects.entries()) {
+    if (e.type !== 'blood') continue
+    const rand = random(892 + i * 71)
+    const age = time - e.time
+    const spread = clamp(age * 2, 0, 1)
+    const y = screenY(b, e)
+    for (let j = 0; j < 36; j++) {
+      const a = e.angle + (rand() - 0.5) * 1.76
+      const length = rand() ** 2 * (e.limb ? 2.85 : 1.87) * spread
+      const r = 0.018 + rand() * 0.08
+      oval(
+        g,
+        j % 2 ? '#61150edb' : '#4a0f0ce6',
+        e.x + Math.cos(a) * length,
+        y + Math.sin(a) * length * scaleY,
+        r * 1.22,
+        r * 0.78,
+      )
+    }
+  }
+  for (const u of b.units)
+    if (u.down && u.bleeding > 0.08) {
+      const age = Math.min(7, Math.max(0, time - u.fell))
+      const rand = random(393 + u.s.face)
+      const r = 0.28 + Math.sqrt(age) * 0.25
+      for (let i = 0; i < 23; i++) {
+        const x = u.x + (rand() - 0.5) * r,
+          y = screenY(b, u) + (rand() - 0.5) * r * 0.76
+        oval(
+          g,
+          i < 19 ? '#480908c4' : '#73110db5',
+          x,
+          y,
+          r * (rand() * 0.45 + 0.21),
+          r * (rand() * 0.31 + 0.16),
+        )
+      }
+    }
+}
+function flash(g: Ctx, x: number, y: number, r: number) {
+  const glow = g.createRadialGradient(x, y, 0, x, y, r)
+  glow.addColorStop(0, '#fffbd5')
+  glow.addColorStop(0.21, '#ffb937cf')
+  glow.addColorStop(1, '#ea601000')
+  g.fillStyle = glow
+  g.fillRect(x - r, y - r, r * 2, r * 2)
+}
+function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
+  for (const t of b.traces) {
+    const age = time - t.when
+    if (age > 0.105) continue
+    g.globalAlpha = (1 - age / 0.105) * 0.83
+    line(
+      g,
+      t.side ? '#ffa561' : '#ffe08d',
+      0.044,
+      t.a.x,
+      (t.a.y - t.z) * scaleY,
+      t.b.x,
+      (t.b.y - t.end) * scaleY,
+    )
+  }
+  g.globalAlpha = 1
+  for (let i = b.effects.length - 1; i >= 0; i--) {
+    const e = b.effects[i],
+      age = time - e.time
+    if (age > 1.35) break
+    const rand = random(i + 470)
+    const y = (e.y - e.z) * scaleY
+    const blood = gore && e.type === 'blood',
+      spark = e.type === 'spark' || e.type === 'armor'
+    if (spark && age < 0.11) flash(g, e.x, y, 0.75)
+    g.globalAlpha = clamp(1 - age / (blood ? 0.59 : spark ? 0.32 : 1.34), 0, 1)
+    for (let j = 0; j < (blood ? 25 : 10); j++) {
+      const angle = e.angle + (rand() - 0.5) * (blood ? 1.78 : 5)
+      const s = age * (1 + rand() * 4)
+      const x = e.x + Math.cos(angle) * s,
+        cy = y + Math.sin(angle) * s * 0.71
+      if (blood || spark || e.type === 'splinter') {
+        const py = cy + 0.71 * (4.905 * age * age - age * (1 + rand() * 3.7))
+        if (py <= screenY(b, e))
+          line(
+            g,
+            blood ? '#931810' : spark ? '#ffdc87' : '#664025',
+            blood ? 0.065 : 0.035,
+            x,
+            py,
+            x - 0.14 * Math.cos(angle),
+            py - 0.11 * Math.sin(angle),
+          )
+      } else
+        oval(
+          g,
+          '#d4c39c38',
+          e.x + (x - e.x) * 0.24,
+          cy * 0.16 + y * 0.84 - age,
+          0.21 + age * 0.66,
+          0.17 + age * 0.65,
+        )
+    }
+  }
+  g.globalAlpha = 1
+}
+function fallback(g: Ctx, u: Unit, b: Battle, z: number, gore: boolean, time: number) {
+  const p = pose(u, time)
+  g.save()
+  g.translate(u.x, screenY(b, u))
+  g.scale(z, z)
+  const pos = ([f, s, h]: number[]) => [
+    Math.cos(p.angle) * f - Math.sin(p.angle) * s,
+    (Math.sin(p.angle) * f + Math.cos(p.angle) * s - h) * scaleY,
+  ]
+  function bone(a: number[], b: number[], w: number, c: string) {
+    const [x, y] = pos(a),
+      [x2, y2] = pos(b)
+    line(g, '#1a1c15', w + 0.04, x, y, x2, y2)
+    line(g, c, w, x, y, x2, y2)
+  }
+  const color = u.side ? '#885b40' : '#666742'
+  for (const l of p.limbs) {
+    bone(l.thigh, l.knee, 0.22, color)
+    if (!gore || u.lost !== (l.j === 1 ? 'right leg' : 'left leg')) bone(l.knee, l.boot, 0.17, '#413d2e')
+    bone(l.shoulder, l.elbow, 0.2, color)
+    if (!gore || u.lost !== (l.j === 1 ? 'right arm' : 'left arm')) bone(l.elbow, l.hand, 0.14, color)
+  }
+  bone(p.hip, p.shoulders, 0.42, u.s.plates ? '#272c23' : color)
+  bone(p.barrel(0.1), p.barrel(1), 0.06, '#242119')
+  const [x, y] = pos(p.head)
+  oval(g, '#161b18', x, y, 0.196, 0.16)
+  oval(g, color, x + 0.03, y - 0.04, 0.156, 0.133)
+  g.restore()
+}
+function prepare(canvas: HTMLCanvasElement, cam: Camera, scale: number) {
+  const g = canvas.getContext('2d')!
+  const w = canvas.clientWidth,
+    h = canvas.clientHeight,
+    dpr = Math.min(devicePixelRatio, 2)
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+    canvas.width = Math.floor(w * dpr)
+    canvas.height = Math.floor(h * dpr)
+  }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  g.clearRect(0, 0, w, h)
+  g.translate(w / 2, h / 2)
+  g.scale(scale, scale)
+  g.translate(-cam.x, -cam.y)
+  g.lineCap = 'round'
+  return g
+}
+export function draw(
+  canvas: HTMLCanvasElement,
+  hud: HTMLCanvasElement,
+  figures: Figures | undefined,
+  b: Battle,
+  cam: Camera,
+  gore: boolean,
+  focus?: Unit,
+  time = b.time,
+) {
+  const width = canvas.clientWidth,
+    height = canvas.clientHeight
+  if (!width || !height || !scenery.complete || !earth.complete || !material.complete) return
   const scale = Math.min(width / 100, height / 50) * cam.zoom
+  const size = figureScale(cam.zoom)
   if (focus) {
-    cam.x = focus.x
-    cam.y = focus.y * scaleY
+    cam.x = focus.x + Math.cos(focus.face) * 1.25
+    cam.y = screenY(b, focus, 0.9 * size)
   }
   cam.x = width > scale * 100 ? 50 : clamp(cam.x, width / scale / 2, 100 - width / scale / 2)
   cam.y = height > scale * 50 ? 25 : clamp(cam.y, height / scale / 2, 50 - height / scale / 2)
-  g.setTransform(dpr, 0, 0, dpr, 0, 0)
-  g.clearRect(0, 0, width, height)
-  g.translate(width / 2, height / 2)
-  g.scale(scale, scale)
-  g.translate(-cam.x, -cam.y)
-  if (!scenery.complete || !earth.complete) return
-  g.lineCap = 'round'
-  ground(g, b.plan.mission.map, b.progress, b.center)
-  const shown = b.units.filter((u) => !u.reserve).sort((a, c) => a.y - c.y)
+  const g = prepare(canvas, cam, scale),
+    overlay = prepare(hud, cam, scale)
+  ground(g, b.map, b.progress, b.center, b.boxes, b.plan.elimination)
+  stains(g, b, gore, time)
+  const shown = b.units.filter((u) => !u.reserve)
   for (const u of shown) {
-    const { x } = u,
-      y = u.y * scaleY
+    const x = u.x,
+      y = screenY(b, u),
+      c = colors[u.side]
     if (!u.down) {
-      const c = colors[u.side]
-      oval(g, c + '2a', x, y, 1.54, 1.01)
-      g.strokeStyle = c
-      g.lineWidth = 0.13
+      oval(g, c + '18', x, y, size * 0.78, size * 0.55)
+      g.lineWidth = 1.25 / scale
+      g.strokeStyle = c + 'cc'
       g.stroke()
     }
-    miniature(g, u, b.time)
+    shadow(g, u, b, size, time)
+    if (!figures) fallback(g, u, b, size, gore, time)
   }
-  for (const t of b.traces) {
-    const age = b.time - t.when
-    if (age < 0.14) {
-      g.globalAlpha = (1 - age / 0.14) * 0.92
-      line(
-        g,
-        t.side ? '#ff8751' : '#fff49b',
-        0.085,
-        t.a.x,
-        (t.a.y - t.z) * scaleY,
-        t.b.x,
-        (t.b.y - t.end) * scaleY,
-      )
-      g.globalAlpha = 1
-    }
-    if (t.impact) {
-      g.globalAlpha = Math.max(0, 0.76 - age * 1.6)
-      oval(g, '#ebd2a3', t.b.x, (t.b.y - t.end) * scaleY - age * 1.9, 0.14 + age * 1.48, 0.12 + age)
-      g.globalAlpha = 1
-    }
+  figures?.render(b, cam, width, height, scale, gore, time)
+  effects(overlay, b, gore, time)
+  // The reticle marks the last contact this soldier knows about, even after it moves away.
+  if (focus && !focus.down && focus.memory && focus.source) {
+    const memory = focus.memory
+    overlay.save()
+    overlay.translate(memory.x, screenY(b, memory, 0.6))
+    overlay.scale(1 / scale, 1 / scale)
+    overlay.globalAlpha = clamp(1 - (b.time - focus.memoryTime) * 0.11, 0.35, 0.9)
+    overlay.strokeStyle = colors[1 - focus.side]
+    overlay.lineWidth = 1.5
+    overlay.setLineDash(focus.source === 'Sight' ? [11, 8] : [3, 4])
+    overlay.beginPath()
+    overlay.arc(0, 0, focus.source === 'Sight' ? 12 : 19, 0, 2 * Math.PI)
+    overlay.stroke()
+    overlay.restore()
   }
   for (const u of shown) {
-    g.save()
-    g.translate(u.x, u.y * scaleY)
-    g.scale(1 / scale, 1 / scale)
-    if (u.down) {
-      g.fillStyle = '#18181ecc'
-      g.fillRect(-6, -6, 12, 12)
-      line(g, colors[u.side], 1.7, -3, 0, 3, 0)
-      line(g, colors[u.side], 1.7, 0, -3, 0, 3)
-    } else {
-      g.translate(0, -2.5 * scale)
-      poly(g, '#211f18', -7, -8, 7, -8, 0, 2)
-      poly(g, colors[u.side], -5, -7, 5, -7, 0, 0)
-      const overlap = shown.some(
-        (v) =>
-          v !== u &&
-          !v.down &&
-          !v.side &&
-          Math.abs(v.x - u.x) * scale < 62 &&
-          Math.abs(v.y - u.y) * scaleY * scale < 24,
-      )
-      const pair = overlap && b.plan.team.length === 2
-      if (pair) {
-        const offset = u === b.units[0] ? -30 : 30
-        line(g, '#ffcb5abb', 1, 0, -9, offset, -17)
-        g.translate(offset, 0)
-      }
-      if (
-        (!u.side && (!overlap || pair) && scale > 6 && (b.plan.team.length < 5 || cam.zoom >= 1.7)) ||
-        focus === u
-      ) {
-        const name = last(u.s)
-        g.textAlign = 'center'
-        g.font = '600 11px Inter'
-        const w = g.measureText(name).width
-        g.fillStyle = '#11161bec'
-        g.fillRect(-w / 2 - 6, -26, w + 12, 18)
-        g.fillStyle = colors[u.side]
-        g.fillText(name, 0, -13)
-      }
+    const x = u.x,
+      y = screenY(b, u)
+    const age = time - u.lastShot
+    if (age < 1.13 && !u.down) {
+      const p = pose(u, time).barrel([0.98, 0.86, 1.15, 1.19][u.s.gun])
+      const mx = x + size * (Math.cos(u.face) * p[0] - Math.sin(u.face) * p[1])
+      const my = y + size * scaleY * (Math.sin(u.face) * p[0] + Math.cos(u.face) * p[1] - p[2])
+      if (age < 0.1) flash(overlay, mx, my, size * 0.61)
+      for (let j = 0; j < 4; j++)
+        oval(
+          overlay,
+          '#d6d2bd21',
+          mx + age * (0.33 + j * 0.14),
+          my - age * (0.74 + j * 0.24),
+          age * 0.5 + 0.12,
+          age * 0.49 + 0.17,
+        )
     }
-    g.restore()
+    if (u.down) continue
+    overlay.save()
+    overlay.translate(x, y)
+    overlay.scale(1 / scale, 1 / scale)
+    overlay.translate(0, -size * scale * (u.stance === 'Prone' ? 0.96 : 1.52) - 5)
+    poly(overlay, '#141719', -7, -8, 7, -8, 0, 2)
+    poly(overlay, colors[u.side], -5, -7, 5, -7, 0, 0)
+    const crowded = shown.some(
+      (v) =>
+        v !== u &&
+        !v.down &&
+        Math.abs(v.x - u.x) * scale < 73 &&
+        Math.abs(screenY(b, v) - y) * scale < 26,
+    )
+    if (u === focus || (!crowded && (scale > 23 || (shown.length <= 5 && width > 610)))) {
+      const name = last(u.s)
+      overlay.textAlign = 'center'
+      overlay.font = '600 11px Inter'
+      const w = overlay.measureText(name).width
+      overlay.fillStyle = '#11161bea'
+      overlay.fillRect(-w / 2 - 6, -26, w + 12, 18)
+      overlay.fillStyle = colors[u.side]
+      overlay.fillText(name, 0, -13)
+    }
+    overlay.restore()
   }
 }

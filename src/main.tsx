@@ -20,6 +20,7 @@ import {
   ArrowRight,
   Medal,
   Crosshair,
+  Swords,
 } from 'lucide-react'
 import { cash, date, rank, type Mission, type RecordBattle } from './model'
 import {
@@ -52,6 +53,7 @@ import {
 } from './ui'
 import { Live } from './live'
 import './style.css'
+import { Playground } from './playground'
 
 const groups: [string, [Page, typeof Mail][]][] = [
   [
@@ -214,6 +216,12 @@ function App() {
               ))}
             </div>
           ))}
+          <div className="sandboxNav">
+            <button className="gold" onClick={() => (location.hash = 'playground')}>
+              <Swords />
+              Playground
+            </button>
+          </div>
         </nav>
         <div className="bottom">
           <button
@@ -374,13 +382,22 @@ function App() {
             <p>
               Issue squad orders from the radio bar. Stress and low leadership delay responses. A
               withdrawal ends the mission without payment when acknowledged. Space pauses the simulation.
-              Scroll or pinch to zoom and drag to pan.
+              Scroll or pinch to zoom and drag to pan. Choose Director to follow the action or select a
+              soldier on the map or roster to watch that individual. The droplet button hides blood and
+              limb loss without changing injuries.
+            </p>
+            <h3>Battlefield playground</h3>
+            <p>
+              Test a matchup without risking your company. Edit cover on the map and choose each team's
+              approach, training and equipment. Select a soldier to change their temperament or assign
+              command. Open a battle log entry in Results for a half-speed replay.
             </p>
             <h3>Keep the company running</h3>
             <p>
               Each deployment or rest advances one day. Wages and training are due daily. Spending more
               than your balance ends the campaign. Rest injured operators and anyone below 35% fitness.
-              Use Training to set the skill improved by field experience. Ratings run from 1 to 20.
+              Survivors who lose a limb retire permanently. Use Training to set the skill improved by
+              field experience. Ratings run from 1 to 20.
             </p>
             <p>Saving is automatic in this browser. Settings lets you start over.</p>
           </>,
@@ -465,4 +482,16 @@ function App() {
     </>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+function Router() {
+  const [hash, route] = useState(location.hash)
+  useEffect(() => {
+    const onChange = () => {
+      route(location.hash)
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
+  return hash === '#playground' ? <Playground /> : <App />
+}
+createRoot(document.getElementById('root')!).render(<Router />)

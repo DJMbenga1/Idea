@@ -328,3 +328,117 @@
     font-size: 11px;
   }
 }
+.actorLayer {
+  pointer-events: none;
+}
+.director.icon {
+  width: auto;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.director[aria-pressed='true'] {
+  border-color: var(--gold);
+}
+.teamTabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.teamTabs button {
+  border-bottom: 2px solid currentColor;
+  padding: 6px 0 10px;
+  color: #9da1a6;
+  flex: 1;
+  font-size: 12px;
+}
+.followLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.compat,
+.focusCard {
+  position: absolute;
+  background: #101316de;
+  pointer-events: none;
+  top: 15px;
+  left: 15px;
+  padding: 14px;
+  border-radius: 6px;
+  border: 1px solid #ffffff1c;
+  font-size: 13px;
+}
+.focusCard .profile {
+  gap: 10px;
+}
+.focusCard .avatar {
+  width: 34px;
+}
+.focusCard small {
+  display: block;
+  font-size: 11px;
+  color: #ccc;
+  margin-top: 4px;
+}
+.telemetry {
+  display: flex;
+  font-size: 10px;
+  gap: 12px;
+  margin-top: 9px;
+  color: #d9dbdd;
+}
+.outcome {
+  inset: auto 15px 15px auto;
+  gap: 12px;
+  flex-direction: row;
+  padding: 10px 15px;
+  background: #15181af0;
+  border-radius: 6px;
+}
+.outcome h2 {
+  font-size: 24px;
+}
+.live .orders {
+  min-height: 47px;
+}
+@media (max-width: 780px) {
+  .focusCard {
+    left: 8px;
+    top: 8px;
+    padding: 8px;
+  }
+  .focusCard .avatar,
+  .telemetry {
+    display: none;
+  }
+  .focusCard .profile small {
+    font-size: 9px;
+  }
+  .director.icon {
+    font-size: 10px;
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .outcome {
+    bottom: 48px;
+    right: 8px;
+    padding: 6px;
+  }
+  .outcome h2 {
+    font-size: 17px;
+  }
+  .outcome button {
+    min-height: 30px;
+    font-size: 11px;
+  }
+  .teamTabs {
+    margin-bottom: 7px;
+  }
+  .teamTabs button {
+    font-size: 11px;
+    padding: 3px 0 6px;
+  }
+  .radio {
+    font-size: 10px;
+  }
+}

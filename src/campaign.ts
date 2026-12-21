@@ -52,6 +52,7 @@ export interface Company {
   team: Soldier[]
   pool: Soldier[]
   fallen: Soldier[]
+  retired?: Soldier[]
   next: number
   ledger: { day: number; text: string; amount: number }[]
   inbox: Mail[]
@@ -213,13 +214,28 @@ export function settle(c: Company, b: Battle) {
       if (u.dead) {
         c.fallen.unshift(s)
         c.team = c.team.filter((p) => p.id !== s.id)
+      } else if (u.lost) {
+        s.injury = 'Lost ' + u.lost
+        c.retired ??= []
+        c.retired.unshift(s)
+        c.team = c.team.filter((p) => p.id !== s.id)
+        cost += 225
+        mail(
+          c,
+          last(s) + ' medically retired',
+          s.name +
+            ' survived the operation with the loss of their ' +
+            u.lost +
+            '. Their service record is filed under Personnel.',
+          'Personnel',
+        )
       } else if (u.injury) {
         s.days = u.down ? 3 : 1
         s.injury = u.injury
         cost += u.down ? 225 : 85
       }
     }
-    const improvement = !u.dead && !u.reserve ? develop(s, win ? 50 : 30) : undefined
+    const improvement = !u.dead && !u.lost && !u.reserve ? develop(s, win ? 50 : 30) : undefined
     results.push({
       id: s.id,
       name: s.name,
@@ -231,9 +247,11 @@ export function settle(c: Company, b: Battle) {
         ? 'Reserve'
         : u.dead
           ? 'Killed'
-          : s.days
-            ? s.injury + ' · ' + s.days + 'd'
-            : 'Unhurt',
+          : u.lost
+            ? 'Retired · ' + u.lost
+            : s.days
+              ? s.injury + ' · ' + s.days + 'd'
+              : 'Unhurt',
       rating: u.reserve
         ? 0
         : clamp(

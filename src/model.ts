@@ -1,3 +1,4 @@
+import type { Placement } from './arena'
 export const attributes = [
   'Marksmanship',
   'Composure',
@@ -53,7 +54,9 @@ export const weapons = [
     weight: 5.1,
   },
 ]
+export type Temperament = 'Methodical' | 'Assertive' | 'Watchful'
 export interface Soldier {
+  temperament?: Temperament
   id: number
   face: number
   name: string
@@ -200,6 +203,9 @@ export interface Mission {
   day: number
 }
 export interface Plan {
+  placements?: Placement[]
+  adversary?: { team: Soldier[]; start: Order; route: Route }
+  elimination?: boolean
   mission: Mission
   team: Soldier[]
   reserve: number

@@ -549,6 +549,22 @@ export function Personnel({ ui }: { ui: UI }) {
         ))}
         {!c.team.length && <p className="padding">No active personnel. Recruit to rebuild.</p>}
       </section>
+      {!!c.retired?.length && (
+        <section className="panel">
+          <PanelTitle title="Medical retirements" />
+          {c.retired.map((s) => (
+            <div key={s.id} className="row">
+              <Avatar s={s} />
+              <div className="name">
+                <b>{s.name}</b>
+                <small>{s.injury}</small>
+              </div>
+              <span className="spacer" />
+              <small>{s.ops} operations</small>
+            </div>
+          ))}
+        </section>
+      )}
       {!!c.fallen.length && (
         <section className="panel">
           <PanelTitle title="In memoriam" />

@@ -1231,3 +1231,22 @@ select {
     background-position: 76% center;
   }
 }
+nav .sandboxNav {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+nav .sandboxNav button svg {
+  color: var(--gold);
+}
+@media (max-height: 850px) {
+  nav > div {
+    margin-bottom: 18px;
+  }
+  nav button {
+    min-height: 37px;
+  }
+  .brand {
+    min-height: 74px;
+  }
+}

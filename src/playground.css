@@ -1,0 +1,340 @@
+.playground {
+  background: radial-gradient(ellipse at top, #202528, #101214 72%);
+  min-height: 100vh;
+}
+.playground header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  gap: 14px;
+}
+.playground header .text {
+  color: #c8ced2;
+}
+.playground header .text svg {
+  width: 17px;
+}
+.playground main {
+  max-width: 1280px;
+}
+.seed,
+.labTitle,
+.member,
+.labHelp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.seed {
+  margin-right: 12px;
+}
+.seed input {
+  width: 104px;
+  padding: 9px;
+  background: #101214;
+  border: 1px solid var(--line);
+  color: #eee;
+  border-radius: 4px;
+  font: 13px monospace;
+}
+.labTitle {
+  justify-content: space-between;
+  padding: 28px 0 20px;
+}
+.labTitle p {
+  font-size: 13px;
+  margin-top: 5px;
+}
+.scenario {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  align-items: center;
+}
+.testMap {
+  position: relative;
+  aspect-ratio: 2;
+  display: flex;
+}
+.scenarioControls {
+  padding: 18px 28px;
+  display: grid;
+  gap: 10px;
+}
+.scenarioControls select {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.scenarioControls p {
+  font-size: 12px;
+  min-height: 38px;
+}
+.labHelp {
+  margin: 19px 0;
+  color: var(--light);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.force .flag {
+  background: var(--gold);
+  height: 17px;
+  width: 6px;
+  border-radius: 2px;
+}
+.team1 .flag {
+  background: var(--red);
+}
+.force .panelTitle b {
+  min-width: 23px;
+  text-align: center;
+}
+.forceSettings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 16px 20px;
+  background: #15181b;
+}
+.forceSettings label {
+  font-size: 9px;
+}
+.force select {
+  min-height: 34px;
+  font-weight: 500;
+  font-size: 12px;
+  padding: 0 9px;
+}
+.forceSettings select {
+  margin-top: 7px;
+  width: 100%;
+}
+.member {
+  flex: 1;
+  justify-content: flex-start;
+}
+.member svg {
+  color: var(--muted);
+}
+.member:hover b {
+  color: var(--gold);
+}
+.force .avatar {
+  width: 40px;
+}
+.plate:not(.armored) {
+  color: #78828a;
+}
+.plate.armored {
+  color: var(--gold);
+  background: #ffbe4814;
+  border-color: #936624;
+}
+.plate.armored svg {
+  fill: #ffbe4844;
+}
+.team1 .plate.armored {
+  color: var(--red);
+  border-color: #a95752;
+  background: #fa887c14;
+}
+.team1 .plate.armored svg {
+  fill: #fa887c44;
+}
+.force .row {
+  padding: 10px 20px;
+}
+.playground .panel:not(.force) .row {
+  min-height: 40px;
+  padding-block: 10px;
+}
+@media (max-width: 970px) {
+  .scenario {
+    grid-template-columns: 1fr 1fr;
+  }
+  .scenarioControls {
+    padding: 15px;
+  }
+  .scenarioControls select {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .scenarioControls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .force .row,
+  .forceSettings {
+    padding: 10px;
+  }
+  .forceSettings label {
+    min-width: 0;
+  }
+  .force .avatar {
+    width: 33px;
+  }
+  .member .name b {
+    font-size: 12px;
+  }
+  .member svg {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  .scenario {
+    grid-template-columns: 1fr;
+  }
+  .labTitle p {
+    display: none;
+  }
+  .labHelp {
+    font-size: 11px;
+  }
+  .labTitle button {
+    white-space: nowrap;
+  }
+  .playground header {
+    height: auto;
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .playground header .primary,
+  .playground header .secondary {
+    font-size: 12px;
+    padding: 0 10px;
+    min-height: 35px;
+  }
+  .seed {
+    order: 4;
+    width: 100%;
+    margin: 0;
+    gap: 10px;
+  }
+  .seed input {
+    flex: 1;
+  }
+  .labTitle {
+    padding: 16px 0;
+  }
+  .labTitle h2 {
+    font-size: 25px;
+  }
+  .scenarioControls p {
+    min-height: 0;
+  }
+  .force select {
+    padding: 0 5px;
+  }
+  .force .row {
+    gap: 8px;
+  }
+  .playground header .text {
+    font-size: 11px;
+  }
+  .force .name small {
+    font-size: 10.5px;
+  }
+}
+
+.playground .moment {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 13px;
+  color: inherit;
+}
+.playground .moment svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.playground .moment:hover,
+.playground .moment:focus-visible {
+  background: #ffbe4815;
+}
+.playground .moment small {
+  font-variant-numeric: tabular-nums;
+}
+
+.terrain {
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #131619;
+}
+.testMap.placing {
+  cursor: crosshair;
+}
+.testMap canvas {
+  position: absolute;
+  inset: 0;
+}
+.coverTools,
+.coverHint {
+  padding: 10px 18px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.coverTools .text {
+  font-size: 12px;
+  white-space: nowrap;
+  min-height: 24px;
+}
+.coverTools small,
+.coverHint {
+  font-size: 11px;
+  color: var(--light);
+}
+.coverHint {
+  padding-top: 0;
+}
+.coverTools .segments button {
+  min-height: 29px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+.placing .ghost,
+.placing .mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 1px solid #ffd15d;
+  z-index: 1;
+}
+.placing .ghost {
+  pointer-events: none;
+  background: #e5ab3266;
+}
+.placing .blocked {
+  border-color: #ff8873;
+  background: #cb3e455e;
+}
+.placing .mark {
+  background: #17191b8a;
+  min-width: 18px;
+  min-height: 18px;
+  color: #fff;
+  font: 16px Inter;
+  z-index: 2;
+}
+.placing .mark:hover {
+  background: #a63f33;
+}
+@media (max-width: 970px) {
+  .coverTools,
+  .coverHint {
+    padding: 7px 10px;
+    gap: 9px;
+  }
+  .coverTools .segments button {
+    font-size: 11px;
+    padding-inline: 5px;
+    white-space: nowrap;
+  }
+  .coverTools small,
+  .coverHint {
+    font-size: 10px;
+  }
+  .coverTools .text {
+    font-size: 11px;
+  }
+}
