@@ -32,6 +32,23 @@ function height(u: Unit, time: number, levels: Record<Stance, number>) {
 export const eyeHeight = (u: Unit, time: number) => height(u, time, eye)
 export const aimHeight = (u: Unit, time: number) => height(u, time, center)
 
+// The head scans independently of the spine, especially when prone.
+// The detailed figure and the collision rig use identical angles and scale.
+export const faceIndex = (id: number) =>
+  [0, 4, 5, 10, 12].includes(id) ? 0 : [3, 14].includes(id) ? 1 : id === 9 ? 3 : 2
+export function headPose(u: Unit, time: number) {
+  const treating = u.aid?.started
+  const alert = !u.target && !u.down && !treating && u.travel > 0
+  const scan = alert ? Math.sin(time * 1.9 + u.s.id) * 0.26 + Math.sin(time * 3) * 0.065 : 0
+  const tilt = treating
+    ? -0.48 + Math.sin(time * 5) * 0.055
+    : u.stunnedUntil > time
+      ? -0.2
+      : clamp(1 - (time - u.lastShot) * 5, 0, 1) * 0.071
+  const face = faceIndex(u.s.face)
+  return { scan, tilt, face, size: face === 1 || face === 3 ? 0.955 : 1 }
+}
+
 // Collision, muzzle location, shadows and rendering use the same interpolated skeleton.
 export function pose(u: Unit, time: number) {
   const p = rig(u, time, u.stance)
@@ -277,19 +294,36 @@ function entry(a: Vec, v: Vec, r: number) {
   return b >= 0 || det < 0 ? Infinity : (-b - Math.sqrt(det)) / k
 }
 
-// Project onto the plane normal to the bone for the cylinder, then test
-// both rounded ends. No gaps or scalloped outlines when joints bend.
-function capsule(a: Vec, v: Vec, start: Vec, end: Vec, r: number) {
+// A bone is the union of spheres swept from start to end with a linearly
+// varying radius. Minimize squared distance minus squared radius along the
+// bone, then solve for entry on the tapered side or either rounded end.
+function capsule(a: Vec, v: Vec, start: Vec, end: Vec, r: number, tip: number) {
   const axis = sub(end, start),
-    w = sub(a, start),
-    len2 = dot(axis, axis)
-  if (len2 < 1e-10) return entry(w, v, r)
-  const h = dot(w, axis) / len2,
-    rate = dot(v, axis) / len2
-  const t = entry(along(w, axis, -h), along(v, axis, -rate), r)
+    w = sub(a, start)
+  const change = tip - r,
+    den = dot(axis, axis) - change * change
+  const caps = Math.min(entry(w, v, r), entry(sub(a, end), v, tip))
+  if (den < 1e-10 || caps === 0) return caps
+  const h = dot(w, axis) + r * change,
+    rate = dot(v, axis)
+  const c = dot(w, w) - r * r - (h * h) / den
+  if (c <= 0 && h >= 0 && h <= den) return 0
+  const b = dot(w, v) - (h * rate) / den,
+    k = dot(v, v) - (rate * rate) / den
+  const det = b * b - k * c
+  if (det < 0) return caps
+  const root = Math.sqrt(det)
+  // Use the equivalent form that avoids cancellation as the ray
+  // approaches a tangent. A parallel ray can only enter through a cap
+  // if it never approaches the side.
+  if (k === 0 && b >= 0) return caps
+  const t = b < 0 ? c / (root - b) : (-b - root) / k
   const height = h + t * rate
-  return height >= 0 && height <= 1 ? t : Math.min(entry(w, v, r), entry(sub(a, end), v, r))
+  return t >= 0 && height >= 0 && height <= den ? Math.min(t, caps) : caps
 }
+
+type Axes = { front: Vec; right: Vec; up: Vec }
+const upright: Axes = { front: [1, 0, 0], right: [0, 1, 0], up: [0, 0, 1] }
 
 // Keep the exact collision geometry used by a hit. Only numerical data is
 // stored in a replay, with no references back to live soldiers or weapons.
@@ -298,41 +332,65 @@ interface Volume {
   region: string
   limb?: Limb
   center: Vec
-  shape: { radii: Vec } | { end: Vec; radius: number }
+  shape: { radii: Vec; axes?: Axes } | { end: Vec; radius: number; tip: number }
 }
 
 export function collisionBody(u: Unit, time: number) {
   const p = pose(u, time)
   const spine = sub(p.shoulders, p.hip)
   const length = Math.hypot(...spine)
-  const tilt = Math.hypot(spine[0], spine[2])
+  const spineTilt = Math.hypot(spine[0], spine[2])
   const up = spine.map((n) => n / length) as Vec
-  const front: Vec = [spine[2] / tilt, 0, -spine[0] / tilt]
+  const front: Vec = [spine[2] / spineTilt, 0, -spine[0] / spineTilt]
   const right: Vec = [up[1] * front[2], up[2] * front[0] - up[0] * front[2], -up[1] * front[0]]
   const volumes: Volume[] = []
-  function oval(part: Part, region: string, center: Vec, radii: Vec) {
-    volumes.push({ part, region, center, shape: { radii } })
+  function oval(part: Part, region: string, center: Vec, radii: Vec, axes?: Axes, limb?: Limb) {
+    volumes.push({ part, region, center, limb, shape: { radii, axes } })
   }
-  function bone(part: Part, region: string, center: Vec, end: Vec, radius: number, limb?: Limb) {
-    volumes.push({ part, region, center, shape: { end, radius }, limb })
+  function bone(
+    part: Part,
+    region: string,
+    center: Vec,
+    end: Vec,
+    radius: number,
+    tip: number,
+    limb?: Limb,
+  ) {
+    volumes.push({ part, region, center, shape: { end, radius, tip }, limb })
   }
-  oval('head', 'head', p.head, [0.127, 0.103, 0.147])
-  bone('head', 'neck', p.shoulders, p.head, 0.073)
+  const { scan, tilt, size } = headPose(u, time)
+  const c = Math.cos(scan),
+    s = Math.sin(scan),
+    ct = Math.cos(tilt),
+    st = Math.sin(tilt)
+  const head: Axes = { front: [c * ct, s * ct, st], right: [-s, c, 0], up: [-c * st, -s * st, ct] }
+  const facial = (forward: number, z: number) =>
+    along(along(p.head, head.front, forward * size), head.up, z * size)
+  oval('head', 'skull', facial(-0.016, 0.024), [0.122 * size, 0.097 * size, 0.117 * size], head)
+  oval('head', 'jaw', facial(0.038, -0.06), [0.079 * size, 0.076 * size, 0.074 * size], head)
+  bone('head', 'neck', p.shoulders, facial(-0.032, -0.053), 0.076, 0.063)
   oval('torso', 'chest', mix(p.hip, p.shoulders, 0.73), [0.158, 0.205, 0.213])
   oval('abdomen', 'abdomen', mix(p.hip, p.shoulders, 0.31), [0.142, 0.17, 0.174])
   oval('abdomen', 'pelvis', p.hip, [0.14, 0.187, 0.132])
   for (const l of p.limbs) {
     const arm = limb(l.j, 'arm'),
       leg = limb(l.j, 'leg')
+    const joint = (part: 'arm' | 'leg', name: string, pos: Vec, radii: Vec) =>
+      oval(part, name, pos, radii, upright, part === 'arm' ? arm : leg)
+    // Sleeves and trousers taper toward joints. Keep the proximal segment
+    // if the figure has lost its lower arm or lower leg.
+    joint('arm', 'shoulder', l.shoulder, [0.091, 0.085, 0.092])
+    bone('arm', 'upper arm', l.shoulder, l.elbow, 0.086, 0.071, arm)
+    joint('arm', 'elbow', l.elbow, [0.077, 0.074, 0.077])
     if (u.lost !== arm) {
-      bone('arm', 'upper arm', l.shoulder, l.elbow, 0.087, arm)
-      bone('arm', 'forearm', l.elbow, l.hand, 0.069, arm)
-      bone('arm', 'hand', l.hand, l.hand, 0.074, arm)
+      bone('arm', 'forearm', l.elbow, l.hand, 0.072, 0.048, arm)
+      joint('arm', 'hand', l.hand, [0.068, 0.052, 0.059])
     }
+    bone('leg', 'thigh', l.thigh, l.knee, 0.11, 0.083, leg)
+    joint('leg', 'knee', l.knee, [0.098, 0.089, 0.1])
     if (u.lost !== leg) {
-      bone('leg', 'thigh', l.thigh, l.knee, 0.106, leg)
-      bone('leg', 'shin', l.knee, l.boot, 0.082, leg)
-      bone('leg', 'foot', l.boot, offset(l.boot, 0.13, 0, -0.015), 0.077, leg)
+      bone('leg', 'shin', l.knee, l.boot, 0.086, 0.065, leg)
+      joint('leg', 'foot', offset(l.boot, 0.05, 0, -0.012), [0.15, 0.071, 0.077])
     }
   }
   return { hip: p.hip, front, right, up, length, volumes }
@@ -340,7 +398,7 @@ export function collisionBody(u: Unit, time: number) {
 export type CollisionBody = ReturnType<typeof collisionBody>
 
 export function castBody(body: CollisionBody, a: Vec, v: Vec, maxT: number, candidates?: number[]) {
-  const { front, right, up, volumes } = body
+  const { volumes } = body
   let index = -1,
     t = maxT
   const count = candidates?.length ?? volumes.length
@@ -349,11 +407,12 @@ export function castBody(body: CollisionBody, a: Vec, v: Vec, maxT: number, cand
     const { center, shape } = volumes[i]
     let at: number
     if ('radii' in shape) {
+      const { front, right, up } = shape.axes ?? body
       const [depth, width, height] = shape.radii
       const scale = (q: Vec): Vec => [dot(q, front) / depth, dot(q, right) / width, dot(q, up) / height]
       at = entry(scale(sub(a, center)), scale(v), 1)
     } else {
-      at = capsule(a, v, center, shape.end, shape.radius)
+      at = capsule(a, v, center, shape.end, shape.radius, shape.tip)
     }
     if (at < t || (index < 0 && at === t)) {
       t = at
@@ -365,6 +424,7 @@ export function castBody(body: CollisionBody, a: Vec, v: Vec, maxT: number, cand
   const volume = volumes[index]
   let contact: PlateContact | undefined
   if (volume.part === 'torso') {
+    const { front, right, up } = body
     const p = sub(point, body.hip)
     contact = plateAt(
       dot(p, right),

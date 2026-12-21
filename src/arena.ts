@@ -7,6 +7,11 @@ export interface CoverState extends Point {
   marks: (Point & { height: number; section: number })[]
 }
 export interface Box extends Point {
+  // An unopened building uses its envelope for navigation. The projectile
+  // solver checks its walls individually, including the far wall.
+  shell?: Box[]
+  face?: 'North' | 'South' | 'East' | 'West'
+  base?: number
   structure?: CoverState
   integrity?: number
   w: number
@@ -19,7 +24,18 @@ export const objective = (defend: boolean) => ({ x: defend ? 27 : 50, y: 35 })
 export const radius = 9
 export type Placement = Point & { shape: 'crate' | 'horizontal' | 'vertical' }
 export function durability(kind: Box['kind']) {
-  return kind === 'wood' ? 2.1 : kind === 'stone' ? 3 : undefined
+  switch (kind) {
+    case 'wood':
+      return 2.1
+    case 'stone':
+      return 3
+    case 'masonry':
+      return 3.25
+    case 'house':
+      return 2.4
+    case 'tree':
+      return undefined
+  }
 }
 export function piece({ shape, x, y }: Placement): Box {
   const wood = shape === 'crate'
@@ -47,6 +63,33 @@ export function fits(boxes: Box[], b: Box) {
     boxes.every((o) => x >= o.x + o.w + 1 || x + w + 1 <= o.x || y >= o.y + o.d + 1 || y + d + 1 <= o.y)
   )
 }
+export function building(map: number, cx: number, cy: number, w: number, d: number): Box {
+  const x = cx - w / 2,
+    y = cy - d / 2,
+    h = 3.15
+  const wall = 0.42
+  const base = elevation(map, cx, cy)
+  function side(face: Box['face'], x: number, y: number, w: number, d: number): Box {
+    return { kind: 'house', face, x, y, w, d, h, base, integrity: durability('house') }
+  }
+  // Butt joints keep the four corners solid without overlapping volumes.
+  return {
+    kind: 'house',
+    x,
+    y,
+    w,
+    d,
+    h,
+    base,
+    shell: [
+      side('North', x, y, w, wall),
+      side('South', x, y + d - wall, w, wall),
+      side('West', x, y + wall, wall, d - 2 * wall),
+      side('East', x + w - wall, y + wall, wall, d - 2 * wall),
+    ],
+  }
+}
+
 export function arena(map: number, extra: Placement[] = []) {
   const boxes: Box[] = []
   function add(kind: Box['kind'], x: number, y: number, w: number, d: number, h: number) {
@@ -64,7 +107,7 @@ export function arena(map: number, extra: Placement[] = []) {
     const mirror = (n: number) => (side ? 100 - n : n)
     const turn = (n: number) => (side ? 70 - n : n)
     const house = (x: number, y: number, w: number, d: number) =>
-      add('house', mirror(x), turn(y), w, d, 4)
+      boxes.push(building(map, mirror(x), turn(y), w, d))
     const wall = (x: number, y: number, w: number, d: number) =>
       add('stone', mirror(x), turn(y), w, d, 1.04)
     const crate = (x: number, y: number) => add('wood', mirror(x), turn(y), 2, 2, 1.29)
@@ -247,7 +290,7 @@ export function elevation(map: number, x: number, y: number) {
 }
 // A surviving fragment keeps the original foundation height on a slope.
 export function foundation(map: number, box: Box) {
-  return box.structure?.base ?? elevation(map, box.x + box.w / 2, box.y + box.d / 2)
+  return box.structure?.base ?? box.base ?? elevation(map, box.x + box.w / 2, box.y + box.d / 2)
 }
 export function sight(boxes: Box[], map: number, from: Point, to: Point, eye: number, aim: number) {
   // Test each footprint at the lowest point of the line inside it. Tracing

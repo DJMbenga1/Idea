@@ -2,7 +2,7 @@ import { swapProgress } from './feed'
 import { observable } from './field'
 import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
-import { pose, limb, mix, offset, type Vec } from './body'
+import { pose, limb, mix, offset, headPose, faceIndex, type Vec } from './body'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './view'
 import { elevation } from './arena'
@@ -23,8 +23,6 @@ const flesh = [
   0xd2a778, 0xaa7951, 0xc99674, 0x75442b, 0xc98a64, 0xc5967b,
 ]
 
-const faceIndex = (id: number) =>
-  [0, 4, 5, 10, 12].includes(id) ? 0 : [3, 14].includes(id) ? 1 : id === 9 ? 3 : 2
 const complexion = (id: number) => (id === 2 || id === 13 ? 0x805846 : 0xfff7e9)
 // Geometry and materials are instanced across every visible character.
 export class Figures {
@@ -316,19 +314,10 @@ export class Figures {
     this.headActive = true
     this.headPivot.set(head[0], head[2], head[1])
     const treating = u.aid?.started
-    const alert = !u.target && !u.down && !treating && u.travel > 0
-    const scan = alert ? Math.sin(time * 1.9 + u.s.id) * 0.26 + Math.sin(time * 3) * 0.065 : 0
-    const recoil = clamp(1 - (time - u.lastShot) * 5, 0, 1)
-    const tilt = treating
-      ? -0.48 + Math.sin(time * 5) * 0.055
-      : u.stunnedUntil > time
-        ? -0.2
-        : recoil * 0.071
+    const { scan, tilt, face, size: headSize } = headPose(u, time)
     this.neck.setFromEuler(
       new THREE.Euler(fall * 0.46, -scan, tilt + fall * (u.stance === 'Prone' ? -0.59 : 0.86), 'YXZ'),
     )
-    const face = faceIndex(id)
-    const headSize = face === 1 || face === 3 ? 0.955 : 1
     const crown = (x: number, y: number, z: number) =>
       offset(head, x * headSize, y * headSize, z * headSize)
     this.part(

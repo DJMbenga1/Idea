@@ -4,14 +4,14 @@ import { Battle, hz, resume } from '../src/sim'
 import { defaults, toPlan } from '../src/scenario'
 import { freshArmor, plateAt, strikePlate } from '../src/armor'
 import { impactFrame } from '../src/impactView'
-import { bodyHit, castBody, mix, pose } from '../src/body'
+import { bodyHit, castBody, collisionBody, mix, pose, type Vec } from '../src/body'
 import { advanceReload, beginReload } from '../src/feed'
 import { loadKg, malfunction, settleWeapon } from '../src/handling'
 import { moveUnit } from '../src/motion'
 import { advanceRounds, fly } from '../src/physics'
 import { sampleFlight, surface } from '../src/ballistics'
 import { weapons } from '../src/model'
-import { clear, foundation, piece, sight } from '../src/arena'
+import { building, clear, foundation, Paths, piece, sight } from '../src/arena'
 import { damageCover, integrityAt } from '../src/destruction'
 import { occurred } from '../src/review'
 
@@ -458,29 +458,29 @@ test('a hit freezes the original pose, including occluding limbs, for both impac
 })
 
 test('rewinding through a seeded plate penetration hides the future hit and reconstructs the damage', () => {
-  const plan = toPlan({ ...defaults(), seed: 42846 })
+  const plan = toPlan({ ...defaults(), seed: 42831 })
   const battle = new Battle(plan)
   while (!battle.outcome) battle.step()
-  const shot = battle.units[3].shotLog[3]
-  const target = battle.units[4]
+  const shot = battle.units[7].shotLog[2]
+  const target = battle.units[0]
   const hit = shot.impact!
   assert.equal(hit.victim, target.s.id)
-  assert.equal(hit.strike.contact?.zone, 7)
-  assert.equal(hit.armor?.front[7], 0)
+  assert.equal(hit.strike.contact?.zone, 8)
+  assert.equal(hit.armor?.front[8], 0)
   assert.ok(hit.residual > 0 && hit.residual < 0.02)
   assert.equal(
     hit.armor?.back.every((n) => n === 1),
     true,
   )
   const replay = resume({ plan, tick: shot.endTick! - 1, commands: [] }, false)
-  const air = replay.units[3].shotLog[3]
+  const air = replay.units[7].shotLog[2]
   assert.ok(air)
   assert.equal(Boolean(air.impact), false)
-  assert.equal(replay.units[4].armor.front[7], 1)
+  assert.equal(replay.units[0].armor.front[8], 1)
   replay.step()
   assert.deepEqual(air, shot)
-  assert.deepEqual(replay.units[4].armor, hit.armor)
-  assert.notEqual(replay.units[4].armor.front, air.impact?.armor?.front)
+  assert.deepEqual(replay.units[0].armor, hit.armor)
+  assert.notEqual(replay.units[0].armor.front, air.impact?.armor?.front)
 })
 
 test('a descending sight line intersects the top of a low wall from either direction', () => {
@@ -593,12 +593,12 @@ test('internal damage boundaries never charge another penetration inside a survi
 test('rewinding to the step before a breach restores the wall and reproduces the exact contact', () => {
   const plan = toPlan({ ...defaults(), map: 0, seed: 42825 })
   const b = new Battle(plan)
-  while (!b.outcome && b.rubble.length < 5) b.step()
-  const gap = b.rubble[4]
-  assert.equal(gap.tick / hz, 52.55)
+  while (!b.outcome && b.rubble.length < 3) b.step()
+  const gap = b.rubble[2]
+  assert.equal(gap.tick / hz, 61.1)
   const copy = resume({ plan, tick: gap.tick - 1, commands: [] }, false)
   assert.equal(occurred(copy, copy.units[0], 'breach'), false)
-  assert.equal(copy.rubble.length, 4)
+  assert.equal(copy.rubble.length, 2)
   const a = { x: gap.x - 1, y: gap.y + gap.d / 2 },
     c = { x: gap.x + gap.w + 1, y: a.y }
   assert.equal(clear(copy.boxes, a, c, 0, 0.38), false)
@@ -623,4 +623,201 @@ test('three equal strikes that exhaust one section open it without a rounding de
   assert.deepEqual(third.damage.health, [1, 0, 1])
   assert.equal(third.fallen?.d, 2)
   assert.equal(third.survivors?.length, 2)
+})
+
+test('a prone skull looks forward and the jaw turns with a scan independently of the spine', () => {
+  const { u } = lane()
+  u.stance = 'Prone'
+  const still = collisionBody(u, 1)
+  const skull = still.volumes.find((v) => v.region === 'skull')!
+  assert.ok('radii' in skull.shape && skull.shape.axes!.up[2] > 0.99)
+  assert.ok(still.up[2] < 0.4)
+  const jaw = still.volumes.find((v) => v.region === 'jaw')!
+  assert.ok(jaw.center[2] < skull.center[2] && jaw.center[0] > skull.center[0])
+  u.target = undefined
+  u.travel = 1
+  const moving = collisionBody(u, 1)
+  const turned = moving.volumes.find((v) => v.region === 'jaw')!
+  assert.ok('radii' in turned.shape && turned.shape.axes!.front[1] > 0.1)
+  const p = pose(u, 1).head
+  assert.ok(turned.center[1] > p[1])
+  assert.deepEqual(still.up, moving.up)
+})
+
+test('a grazing ray clips the wide end of a forearm but clears the wrist and a lost hand', () => {
+  const { u } = lane()
+  const body = collisionBody(u, 1)
+  const i = body.volumes.findIndex((v) => v.region === 'forearm' && v.limb === 'left arm')
+  const { center, shape } = body.volumes[i]
+  assert.ok('end' in shape)
+  const [dx, dy, dz] = shape.end.map((v, j) => v - center[j])
+  const span = Math.hypot(dx, dy)
+  const length = Math.hypot(dx, dy, dz)
+  // Sweep across a cross-section at a fixed offset perpendicular to the bone.
+  const sweep: Vec = [-dy / span, dx / span, 0]
+  const radial: Vec = [(dx * dz) / span / length, (dy * dz) / span / length, -span / length]
+  const cast = (t: number, r: number) => {
+    const p = mix(center, shape.end, t).map((v, j) => v + radial[j] * r - 0.5 * sweep[j]) as Vec
+    return castBody(body, p, sweep, 1, [i])
+  }
+  assert.ok(cast(0.2, 0.06))
+  assert.equal(cast(0.85, 0.06), undefined)
+  assert.ok(cast(0.85, 0.04))
+  u.lost = 'left arm'
+  const proximal = collisionBody(u, 1).volumes.filter((v) => v.limb === 'left arm')
+  assert.deepEqual(
+    proximal.map((v) => v.region),
+    ['shoulder', 'upper arm', 'elbow'],
+  )
+})
+
+test('a corner clip touches only the planks and a square hit crosses both skins and packing', () => {
+  const { b, launch } = lane()
+  const box = piece({ shape: 'crate', x: 15, y: 35 })
+  const r = Object.assign(launch(), { x: 10, y: 35, z: 1 })
+  const center = surface(b.map, r, [10, 0, 0], box, 1)!
+  assert.deepEqual(
+    center.path.map((l) => l.name),
+    ['Planks', 'Packing', 'Planks'],
+  )
+  for (const [i, n] of [0.055, 1.89, 0.055].entries())
+    assert.ok(Math.abs(center.path[i].length - n) < 1e-8)
+  r.y = 31.96
+  const edge = surface(b.map, r, [10, 10, 0], box, 1)!
+  assert.deepEqual(
+    edge.path.map((l) => l.name),
+    ['Planks'],
+  )
+  assert.ok(Math.abs(edge.path[0].length - Math.SQRT2 * 0.04) < 1e-8)
+})
+
+test('a house opens one wall at a time, keeping all other sections, paths and shelter intact', () => {
+  const { b, u, v, launch } = lane()
+  const house = building(b.map, 25, 35, 8, 6)
+  b.boxes = [house]
+  const start = { x: 18, y: 35 },
+    inside = { x: 25, y: 35 },
+    end = { x: 32, y: 35 }
+  u.cover = { x: 20.18, y: 35 }
+  v.cover = { x: 29.82, y: 33.1 }
+  u.mind.shelter = v.mind.shelter = house
+  const fire = () => {
+    const r = Object.assign(launch(), { ...start, z: 1.35, vx: 800, vy: 0, vz: 0 })
+    b.fly(r)
+    return r.shot.contacts
+  }
+  const [west, east] = fire()
+  assert.equal(b.boxes.length, 4)
+  assert.equal(u.mind.shelter?.face, 'West')
+  assert.equal(v.mind.shelter?.face, 'East')
+  assert.equal(west.damage?.face, 'West')
+  assert.equal(east.damage?.face, 'East')
+  assert.equal(west.result, 'Penetrated')
+  assert.equal(east.result, 'Stopped')
+  assert.ok(west.after > 0.26 && west.after < 0.28 && east.before < west.after)
+  assert.deepEqual(
+    west.material?.layers.map((l) => l.name),
+    ['Plaster', 'Timber', 'Plaster'],
+  )
+  assert.ok(east.material!.layers[1].absorbed > 0 && east.material!.layers[2].absorbed === 0)
+  assert.equal(new Paths(b.boxes).find(start, inside).length, 0)
+  const [weaker] = fire()
+  assert.ok(weaker.after > west.after && weaker.material!.strength < 1)
+  assert.equal(west.material?.strength, 1)
+  assert.equal(west.damage?.marks.length, 1)
+  for (let i = 0; i < 3; i++) fire()
+  assert.deepEqual(
+    b.rubble.map((o) => o.face),
+    ['West'],
+  )
+  assert.equal(u.cover, undefined)
+  assert.deepEqual(new Paths(b.boxes).find(start, inside), [inside])
+  assert.ok(sight(b.boxes, b.map, start, inside, 1.5, 1.5))
+  assert.ok(!sight(b.boxes, b.map, start, end, 1.5, 1.5))
+  assert.ok(!clear(b.boxes, start, end, 0, 0.38))
+  assert.deepEqual(
+    fire().map((c) => c.damage?.face),
+    ['East'],
+  )
+  assert.deepEqual(
+    b.rubble.map((o) => o.face),
+    ['West', 'East'],
+  )
+  assert.ok(b.boxes.includes(v.mind.shelter!))
+  assert.deepEqual(new Paths(b.boxes).find(start, end), [end])
+  assert.ok(sight(b.boxes, b.map, start, end, 1.5, 1.5))
+  assert.ok(!clear(b.boxes, { x: 18, y: 33.1 }, { x: 32, y: 33.1 }, 0, 0.38))
+  assert.deepEqual(fire(), [])
+})
+
+test('simultaneous hits on an unopened building pay once per wall and respect actual arrival order', () => {
+  const { b, launch } = lane()
+  b.boxes = [building(b.map, 25, 35, 8, 6)]
+  const shot = (x: number) => Object.assign(launch(), { x, y: 35, z: 1.35, vx: 800, vy: 0, vz: 0 })
+  const far = shot(17),
+    near = shot(18)
+  advanceRounds(b, [far, near], 1 / hz)
+  for (const r of [far, near])
+    assert.deepEqual(
+      r.shot.contacts.map((c) => c.damage?.face),
+      ['West', 'East'],
+    )
+  // The later round spends less energy on weakened plaster, overtakes the
+  // first one inside the room, and reaches the intact far wall first.
+  assert.ok(far.shot.contacts[0].after > near.shot.contacts[0].after)
+  for (const [first, second] of [
+    [near.shot.contacts[0], far.shot.contacts[0]],
+    [far.shot.contacts[1], near.shot.contacts[1]],
+  ]) {
+    assert.ok(first.seconds < second.seconds)
+    assert.equal(first.remaining, second.damage?.before)
+    assert.equal(first.material?.strength, 1)
+    assert.ok(second.material!.strength < 1)
+  }
+})
+
+test('wear changes deflection only at the struck section of the same stone wall', () => {
+  const { b, launch } = lane()
+  const wall = piece({ shape: 'horizontal', x: 20, y: 35 })
+  b.boxes = [wall]
+  const shot = (x: number) => {
+    const r = Object.assign(launch(), { x, y: 34.23, z: 0.82, vx: 700, vy: 189, vz: 0 })
+    b.fly(r)
+    return r.shot.contacts[0]
+  }
+  const first = shot(16.5)
+  assert.equal(first.result, 'Deflected')
+  assert.equal(first.material?.strength, 1)
+  assert.equal(shot(16.5).result, 'Deflected')
+  const worn = shot(16.5)
+  assert.equal(worn.result, 'Stopped')
+  assert.ok(worn.material!.strength < 0.8)
+  const fresh = shot(18.5)
+  assert.equal(fresh.material?.strength, 1)
+  assert.equal(fresh.result, 'Deflected')
+  assert.equal(fresh.damage?.section, 1)
+  assert.equal(first.damage?.marks.length, 1)
+})
+
+test('rewinding a Karsk house breach preserves the cutaway, its neighbors and the layer history', () => {
+  const plan = toPlan({ ...defaults(), map: 0, seed: 42828 })
+  const b = new Battle(plan)
+  while (!b.outcome && !b.rubble.some((o) => o.kind === 'house')) b.step()
+  const gap = b.rubble.at(-1)!
+  assert.equal(gap.face, 'North')
+  assert.equal(gap.tick / hz, 51.7)
+  const copy = resume({ plan, tick: gap.tick - 1, commands: [] }, false)
+  const outside = { x: gap.x + gap.w / 2, y: gap.y - 1 }
+  const inside = { x: outside.x, y: gap.y + gap.d + 1 }
+  assert.equal(clear(copy.boxes, outside, inside, 0, 0.38), false)
+  copy.step()
+  assert.deepEqual(copy.boxes, b.boxes)
+  assert.ok(clear(copy.boxes, outside, inside, 0, 0.38))
+  assert.deepEqual(copy.paths.find(outside, inside), [inside])
+  const hit = (battle: Battle) =>
+    battle.units.find((v) => v.s.id === gap.shooter)!.shotLog[gap.shot].contacts[gap.contact]
+  assert.deepEqual(hit(copy), hit(b))
+  assert.equal(hit(copy).material?.layers.at(-1)?.absorbed, 0)
+  assert.equal(hit(copy).damage?.marks.length, 5)
+  assert.equal(hit(copy).result, 'Stopped')
 })

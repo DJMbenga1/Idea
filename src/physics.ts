@@ -177,6 +177,21 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
     )
   }
 }
+// Replace the closed footprint atomically. Pending rounds replan against
+// the walls and soldiers using the building keep their nearest shelter.
+function revealWalls(b: Battle, house: Box, walls: Box[]) {
+  b.boxes.splice(b.boxes.indexOf(house), 1, ...walls)
+  b.dirty = true
+  for (const unit of b.units) {
+    if (unit.mind.shelter !== house) continue
+    const p = unit.cover ?? unit
+    const gap = (o: Box) =>
+      Math.hypot(clamp(p.x, o.x, o.x + o.w) - p.x, clamp(p.y, o.y, o.y + o.d) - p.y)
+    unit.mind.shelter = walls.reduce((a, c) => (gap(a) <= gap(c) ? a : c))
+    unit.nextThink = 0
+  }
+}
+
 function breakCover(b: Battle, r: Round, box: Box, deposited: number) {
   const result = damageCover(b.map, box, r, deposited)
   if (!result?.fallen) return result?.damage
@@ -191,7 +206,9 @@ function breakCover(b: Battle, r: Round, box: Box, deposited: number) {
   })
   b.boxes.splice(b.boxes.indexOf(box), 1, ...survivors)
   b.dirty = true
-  b.log(box.kind === 'wood' ? 'Crate shattered' : 'Stone barricade breached', 'neutral', r.from)
+  const label =
+    box.kind === 'masonry' ? 'Mill wall' : box.face ? box.face + ' house wall' : 'Stone barricade'
+  b.log(box.kind === 'wood' ? 'Crate shattered' : label + ' breached', 'neutral', r.from)
   for (const unit of b.units) {
     if (unit.mind.shelter !== box) continue
     // Anchor a shelter to its section, even when the gap is narrower than
@@ -405,7 +422,9 @@ function resolve(b: Battle, s: Segment) {
     return false
   }
   if (box && hitSurface) {
-    const { after, result } = response(r, box, hitSurface)
+    const wall = hitSurface.box
+    if (box.shell) revealWalls(b, box, box.shell)
+    const { after, result, material } = response(r, hitSurface)
     const bounce = result === 'Deflected'
     b.effects.push({
       time: b.time,
@@ -415,8 +434,9 @@ function resolve(b: Battle, s: Segment) {
       type: box.kind === 'wood' || box.kind === 'tree' ? 'splinter' : bounce ? 'spark' : 'dust',
       angle: Math.atan2(dy, dx),
     })
-    const damage = breakCover(b, r, box, r.energy - after)
-    record(b, r, box.kind, result, after, {
+    const damage = breakCover(b, r, wall, r.energy - after)
+    record(b, r, wall.kind, result, after, {
+      material,
       thickness: hitSurface.thickness,
       incidence: hitSurface.incidence,
       damage,
@@ -429,7 +449,7 @@ function resolve(b: Battle, s: Segment) {
       r[axis] *= -1
       const coord = (['x', 'y', 'z'] as const)[hitSurface.normal]
       r[coord] += Math.sign(r[axis]) * 1e-7
-    } else r.pierced.add(box)
+    } else r.pierced.add(wall)
     return true
   }
   if (boundary <= 1) {

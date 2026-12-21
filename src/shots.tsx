@@ -1,5 +1,5 @@
 import { WeaponReview, cartridgeName, type ReviewWeapon } from './weaponReview'
-import { CoverImpact, remaining } from './coverImpact'
+import { CoverImpact, coverLabel, remaining } from './coverImpact'
 import { ImpactDetail, PlateStatus } from './impact'
 import { useState } from 'react'
 import { Crosshair, Timer, Map as MapIcon, ArrowRight, List } from 'lucide-react'
@@ -262,7 +262,7 @@ export function Shots({
               {b.rubble
                 .map((r, i) => (
                   <option key={i} value={i}>
-                    {timecode(r.tick / hz)} · {r.kind === 'wood' ? 'Crate' : 'Stone'} ·{' '}
+                    {timecode(r.tick / hz)} · {coverLabel(r.kind, r.face)} ·{' '}
                     {b.name(b.units.find((v) => v.s.id === r.shooter)!)} #{r.shot + 1}
                   </option>
                 ))
@@ -385,7 +385,7 @@ export function Shots({
                   (c, i) =>
                     c.damage && (
                       <button key={i} aria-pressed={close === c} onClick={() => reviewHit(u, index, i)}>
-                        Inspect #{i + 1} · {c.surface}
+                        Inspect #{i + 1} · {coverLabel(c.surface, c.damage.face)}
                       </button>
                     ),
                 )}
@@ -464,6 +464,18 @@ export function Shots({
                             : 'Broken')
                       : ''}
                   </small>
+                  {c.material && (
+                    <small>
+                      {c.result === 'Deflected'
+                        ? c.material.layers[0].name
+                        : c.material.layers
+                            .filter((l) => l.absorbed > 0)
+                            .map((l) => l.name)
+                            .join(' → ')}
+                      {' · '}
+                      {Math.round(c.material.strength * 100)}% resistance
+                    </small>
+                  )}
                   {c.incidence != null && (
                     <small>
                       {c.thickness?.toFixed(2)} m in line of fire ·{' '}

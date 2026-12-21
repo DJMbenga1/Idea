@@ -1,3 +1,4 @@
+import { materialPath, resist, type MaterialTrace } from './material'
 import type { LaunchFeed } from './feed'
 import type { CoverDamage } from './destruction'
 import { foundation, type Box, type Point } from './arena'
@@ -21,6 +22,7 @@ export interface Contact extends Position {
   incidence?: number
   remaining?: number
   damage?: CoverDamage
+  material?: MaterialTrace
 }
 export interface ImpactReview {
   victim: number
@@ -64,7 +66,7 @@ export function record(
   surface: string,
   result: Contact['result'],
   after = 0,
-  detail: Partial<Pick<Contact, 'incidence' | 'remaining' | 'thickness' | 'damage'>> = {},
+  detail: Partial<Pick<Contact, 'incidence' | 'remaining' | 'thickness' | 'damage' | 'material'>> = {},
 ) {
   const { x, y, z, energy, shot } = r
   shot.contacts.push({
@@ -86,7 +88,7 @@ export function record(
 
 // Intersect all three slabs. Leave the far side unbounded by this tick so
 // the same material costs the same energy even across a tick boundary.
-export function surface(map: number, r: Round, delta: Vec, box: Box, maxT: number) {
+function slab(map: number, r: Round, delta: Vec, box: Box, maxT: number) {
   const top = box.h + foundation(map, box)
   const min = [box.x - r.x, box.y - r.y, -r.z]
   const max = [min[0] + box.w, min[1] + box.d, top - r.z]
@@ -115,33 +117,34 @@ export function surface(map: number, r: Round, delta: Vec, box: Box, maxT: numbe
   }
   const t = Math.max(0, enter)
   const length = Math.hypot(...delta)
+  if (!length) return
+  const thickness = (exit - t) * length
+  const relative = (p: number[]) => p.map((n, i) => n - t * delta[i]) as Vec
+  const direction = delta.map((n) => n / length) as Vec
   return {
+    box,
     t,
     normal,
-    thickness: (exit - t) * length,
-    incidence: Math.min(1, Math.abs(delta[normal]) / length),
+    thickness,
+    incidence: Math.min(1, Math.abs(direction[normal])),
+    path: materialPath(box.kind, relative(min), relative(max), direction, thickness),
   }
 }
 
-// Relative resistance per metre and grazing thresholds are gameplay values.
-// Incidence is the cosine from the face normal (zero at a grazing angle).
-const materials = {
-  wood: { resistance: 0.23, glance: 0, retention: 0 },
-  tree: { resistance: 1.5, glance: 0, retention: 0 },
-  stone: { resistance: 1.48, glance: 0.32, retention: 0.32 },
-  masonry: { resistance: 2.5, glance: 0.26, retention: 0.24 },
-  house: { resistance: 3.2, glance: 0, retention: 0 },
+export type Surface = NonNullable<ReturnType<typeof slab>>
+export function surface(map: number, r: Round, delta: Vec, box: Box, maxT: number) {
+  if (!box.shell) return slab(map, r, delta, box, maxT)
+  let first: Surface | undefined
+  for (const wall of box.shell) {
+    const hit = slab(map, r, delta, wall, first?.t ?? maxT)
+    if (hit && (!first || hit.t < first.t)) first = hit
+  }
+  return first
 }
 
-export type Surface = NonNullable<ReturnType<typeof surface>>
-export function response(r: Round, box: Box, hit: Surface) {
-  const m = materials[box.kind]
-  const bounce = hit.incidence < m.glance && r.energy > 0.56
-  const loss = (m.resistance * hit.thickness) / weapons[r.from.s.gun].penetration
-  const energy = bounce ? r.energy * m.retention : r.energy - loss
-  const after = energy < 0.1 ? 0 : energy
-  const result = !after ? 'Stopped' : bounce ? 'Deflected' : 'Penetrated'
-  return { after, result } as const
+export function response(r: Round, hit: Surface) {
+  // Read damage now, after all earlier strikes in this step have landed.
+  return resist(hit.box, r, r.energy, weapons[r.from.s.gun].penetration, hit.incidence, hit.path)
 }
 
 // Replay interpolates only the already integrated path. Energy changes at the

@@ -4,6 +4,7 @@ import { clamp } from './model'
 // A wall stays one solid collision volume until a section fails. Section
 // boundaries aren't extra faces for penetration, ricochet or pathfinding.
 export interface CoverDamage extends CoverState {
+  face?: Box['face']
   section: number
   before: number
   height: number
@@ -32,7 +33,7 @@ export function damageCover(map: number, box: Box, p: Point & { z: number }, dep
   const full = durability(box.kind)
   if (box.integrity == null || full == null) return
   const { x, y, w, d, h, kind } = box
-  const count = kind === 'stone' ? Math.max(1, Math.round(Math.max(w, d) / 2)) : 1
+  const count = kind === 'wood' ? 1 : Math.max(1, Math.round(Math.max(w, d) / 2))
   const s: CoverState = (box.structure ??= {
     x,
     y,
@@ -55,6 +56,7 @@ export function damageCover(map: number, box: Box, p: Point & { z: number }, dep
     section,
     before,
     height: h,
+    face: box.face,
   }
   const { first, last } = sectionRange(box, s)
   box.integrity = Math.min(...s.health.slice(first, last + 1)) * full
@@ -71,6 +73,7 @@ export function damageCover(map: number, box: Box, p: Point & { z: number }, dep
       h,
       kind,
       structure: s,
+      face: box.face,
       integrity: Math.min(...s.health.slice(start, end + 1)) * full,
     }
   }

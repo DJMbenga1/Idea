@@ -62,7 +62,7 @@ function structure(g: Ctx, b: Box, rand: () => number, map: number) {
     g.restore()
     return
   }
-  if (b.kind === 'house') {
+  if (b.shell) {
     const shed = map === 1 || b.w < 9
     g.fillStyle = '#211b113b'
     g.fillRect(-0.25, d - 0.47, w + 0.52, 0.7)
@@ -94,6 +94,10 @@ function structure(g: Ctx, b: Box, rand: () => number, map: number) {
         }
     } else {
       g.fillStyle = wood ? '#896545' : '#77756b'
+      g.fillRect(0, 0, width, height)
+    }
+    if (b.kind === 'house' || b.kind === 'masonry') {
+      g.fillStyle = b.kind === 'house' ? '#d5bd96ad' : '#a5573c6e'
       g.fillRect(0, 0, width, height)
     }
     g.fillStyle = 'rgba(24,19,10,' + shade + ')'
@@ -215,7 +219,18 @@ function landscape(map: number) {
     const { x, w } = b,
       y = (b.y - foundation(map, b)) * scaleY,
       d = b.d * scaleY
-    if (!b.integrity) structureShadow(g, b, map)
+    if (b.shell) {
+      // The floor stays on the map when the roof is lifted for the cutaway.
+      g.fillStyle = '#59432e'
+      g.fillRect(x, y, w, d)
+      for (let row = 0; row < Math.floor(d / 0.32); row++) {
+        const top = y + row * 0.32
+        g.fillStyle = ['#876848', '#775c40', '#816246'][row % 3]
+        g.fillRect(x, top, w, 0.29)
+        for (let seam = 1 + (row % 3); seam < w; seam += 3.8)
+          line(g, '#352719aa', 0.03, x + seam, top, x + seam, top + 0.29)
+      }
+    } else if (!b.integrity) structureShadow(g, b, map)
     if (b.kind === 'masonry' || b.kind === 'wood') continue
     const spots = b.kind === 'tree' ? 160 : 85
     for (let i = 0; i < spots; i++) {
@@ -234,7 +249,7 @@ function landscape(map: number) {
     }
   }
   for (const b of boxes.sort((a, b) => a.y + a.d - b.y - b.d))
-    if (!b.integrity) structure(g, b, rand, map)
+    if (!b.integrity && !b.shell) structure(g, b, rand, map)
   for (let i = 0; i < 44000; i++)
     oval(g, i % 2 ? '#3e291123' : '#ffd79320', rand() * 100, rand() * 50, 0.04 + rand() * 0.095, 0.031)
   const vignette = g.createRadialGradient(50, 25, 18, 50, 25, 56)
@@ -279,8 +294,8 @@ function ground(
   g.drawImage(landscape(map), 0, 0, 100, 50)
   if (g.getTransform().a > 24) grit(g)
   const rng = random(map + 314)
-  for (const o of boxes) if (o.integrity) structureShadow(g, o, map)
-  for (const o of boxes) if (o.integrity) structure(g, o, rng, map)
+  for (const o of boxes) if (o.integrity || o.shell) structureShadow(g, o, map)
+  for (const o of boxes) if (o.integrity || o.shell) structure(g, o, rng, map)
   if (noZone) return
   g.save()
   g.translate(0, -elevation(map, center.x, center.y) * scaleY)

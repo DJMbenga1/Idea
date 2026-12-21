@@ -1941,3 +1941,31 @@
 .coverImpact .openFlight {
   width: 100%;
 }
+.layerReport {
+  margin: 10px 0;
+  padding: 10px;
+  border-radius: 4px;
+  background: #11191d;
+  font-variant-numeric: tabular-nums;
+}
+.layerReport > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  color: var(--gold);
+}
+.layerReport .layerRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.1fr;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.layerReport .layerRow span:first-child {
+  text-align: left;
+}
+.layerReport .layerRow:nth-child(2),
+.layerReport p {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: #a9bfc1;
+}

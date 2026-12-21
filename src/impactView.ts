@@ -30,7 +30,7 @@ export function impactFrame({ strike }: ImpactReview, profile: boolean, size: nu
       x1 = -Infinity,
       y0 = Infinity,
       y1 = -Infinity
-    const radius = 'radii' in shape ? Math.max(...shape.radii) : shape.radius
+    const radius = 'radii' in shape ? Math.max(...shape.radii) : Math.max(shape.radius, shape.tip)
     for (const p of 'end' in shape ? [center, shape.end] : [center]) {
       const x = dot(p, right),
         y = -dot(p, vertical)

@@ -1,10 +1,62 @@
 import { useId, useState } from 'react'
+import type { Box } from './arena'
 import type { Contact } from './ballistics'
 import { sectionWidth } from './destruction'
 import { clamp } from './model'
 
 export const remaining = (hp: number) =>
   hp === 0 ? 'Gone' : hp < 0.005 ? '<1%' : Math.round(hp * 100) + '%'
+
+export function coverLabel(kind: string, face?: Box['face']) {
+  switch (kind) {
+    case 'wood':
+      return 'Crate'
+    case 'masonry':
+      return 'Mill wall'
+    case 'house':
+      return face ? face + ' wall' : 'House wall'
+    default:
+      return 'Stone barricade'
+  }
+}
+
+function LayerReport({ contact }: { contact: Contact }) {
+  if (!contact.material) return null
+  const { strength, layers } = contact.material
+  const bounce = contact.result === 'Deflected'
+  return (
+    <section className="layerReport" aria-label="Material resistance">
+      <div>
+        <b>Resistance</b>
+        <span>{Math.round(strength * 100)}% of intact</span>
+      </div>
+      {bounce ? (
+        <p>
+          Glanced off {layers[0].name.toLowerCase()} at{' '}
+          {Math.round((Math.asin(contact.incidence!) * 180) / Math.PI)}° to the surface.
+        </p>
+      ) : (
+        <>
+          <div className="layerRow">
+            <span>Layer</span>
+            <span>Thickness</span>
+            <span>Energy lost</span>
+          </div>
+          {layers.map(({ name, length, absorbed }, i) => (
+            <div key={i} className="layerRow">
+              <span>{name}</span>
+              <span>{(length * 100).toFixed(1)} cm</span>
+              <span>
+                {!absorbed ? 'Unreached' : absorbed < 0.005 ? '<1%' : Math.round(absorbed * 100) + '%'}
+              </span>
+            </div>
+          ))}
+          <p>Thickness along the shot line. Losses use launch energy.</p>
+        </>
+      )}
+    </section>
+  )
+}
 
 // Unfold the long face from west to east or north to south. Vertical
 // placement is relative to the original foundation, even after a split.
@@ -25,7 +77,7 @@ export function CoverImpact({ contact, fullFlight }: { contact: Contact; fullFli
     <div className="coverImpact">
       <div className="mindLine">
         <label>
-          {wood ? 'Crate' : 'Stone barricade'} · {span.toFixed(1)} m
+          {coverLabel(contact.surface, d.face)} · {span.toFixed(1)} m
         </label>
         <div className="damageToggle">
           <button aria-pressed={before} onClick={() => setBefore(true)}>
@@ -130,6 +182,7 @@ export function CoverImpact({ contact, fullFlight }: { contact: Contact; fullFli
         {contact.result} at {Math.abs(z).toFixed(2)} m {z < 0 ? 'below' : 'above'} the base ·{' '}
         {Math.round(contact.before * 100)}% → {Math.round(contact.after * 100)}% energy
       </p>
+      <LayerReport contact={contact} />
       <button className="openFlight" onClick={fullFlight}>
         Show full flight
       </button>

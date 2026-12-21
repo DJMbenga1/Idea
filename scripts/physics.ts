@@ -19,6 +19,10 @@ const totals = {
   magazines: 0,
   coverContacts: 0,
   stoneSections: 0,
+  houseSections: 0,
+  millSections: 0,
+  layers: 0,
+  wornContacts: 0,
   crates: 0,
   penetrations: 0,
   deflections: 0,
@@ -123,7 +127,22 @@ for (let i = 0; i < runs; i++) {
         assert.ok(c.meters >= meters && c.meters <= shot.meters, label)
         energy = c.after
         meters = c.meters
-        if (c.surface === 'wood' || c.surface === 'stone') {
+        if (c.thickness != null) {
+          const m = c.material
+          assert.ok(m && m.strength > 0 && m.strength <= 1 && m.layers.length, label)
+          assert.ok(
+            m.layers.every((l) => l.length > 0 && l.absorbed >= 0 && l.cost > 0),
+            label,
+          )
+          assert.ok(Math.abs(m.layers.reduce((n, l) => n + l.length, 0) - c.thickness) < 1e-8, label)
+          assert.ok(
+            Math.abs(m.layers.reduce((n, l) => n + l.absorbed, 0) + c.after - c.before) < 1e-8,
+            label,
+          )
+          totals.layers += m.layers.length
+          if (m.strength < 1) totals.wornContacts++
+        }
+        if (['wood', 'stone', 'masonry', 'house'].includes(c.surface)) {
           const d = c.damage
           assert.ok(d && d.before > 0 && d.before <= 1, label)
           const after = d.health[d.section]
@@ -134,7 +153,8 @@ for (let i = 0; i < runs; i++) {
             { x: c.x, y: c.y, height: c.z - d.base, section: d.section },
             label,
           )
-          const key = d.x + ',' + d.y
+          assert.equal(c.material!.strength < 1, d.before < 1, label)
+          const key = [d.x, d.y, d.w, d.d].join(',')
           const contacts = history.get(key) ?? []
           contacts.push(d)
           history.set(key, contacts)
@@ -146,6 +166,7 @@ for (let i = 0; i < runs; i++) {
             assert.ok(gap && openings.delete(gap), label)
             assert.equal(gap.tick, c.tick, label)
             assert.equal(gap.kind, c.surface, label)
+            assert.equal(gap.face, d.face, label)
             const step = sectionWidth(d)
             const along = d.w >= d.d
             assert.deepEqual(
@@ -156,6 +177,8 @@ for (let i = 0; i < runs; i++) {
               label,
             )
             if (c.surface === 'wood') totals.crates++
+            else if (c.surface === 'house') totals.houseSections++
+            else if (c.surface === 'masonry') totals.millSections++
             else totals.stoneSections++
           }
         }
@@ -219,7 +242,9 @@ for (let i = 0; i < runs; i++) {
       health[d.section] = d.health[d.section]
       assert.deepEqual(d.health, health)
     }
-    const fragments = b.boxes.filter((o) => o.structure?.x === last.x && o.structure.y === last.y)
+    const fragments = b.boxes.filter(
+      ({ structure: s }) => s?.x === last.x && s.y === last.y && s.w === last.w && s.d === last.d,
+    )
     const step = sectionWidth(last)
     for (const [j, hp] of health.entries()) {
       const x = last.x + (last.w >= last.d ? (j + 0.5) * step : last.w / 2)

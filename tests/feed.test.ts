@@ -151,37 +151,52 @@ test('a shared partial keeps its original cartridge numbers and cannot be passed
   assert.deepEqual(other.chamber, { source: 'G02-A', number: 10 })
 })
 
-test('a rewind during a seeded stoppage or reload never borrows later cartridges or events', () => {
-  const plan = toPlan({ ...defaults(), map: 0, seed: 42825 })
+test('rewinding two overlapping feed jams restores each blocked cartridge at its own tick', () => {
+  const plan = toPlan({ ...defaults(), map: 0, seed: 42836 })
   const b = new Battle(plan)
-  while (!b.outcome) b.step()
-  const jam = b.weaponEvents.find((e) => e.kind === 'Feed jam')!
-  const misfire = b.weaponEvents.find((e) => e.kind === 'Misfire')!
-  const reload = b.weaponEvents.find((e) => e.kind === 'Reload' && e.retained)!
-  const at = (tick: number) => resume({ plan, tick, commands: [] }, false)
-  const copy = at(jam.tick - 1)
+  while (!b.outcome && b.weaponEvents.length < 4) b.step()
+  const [jam, second] = b.weaponEvents
+  assert.equal(jam.kind, 'Feed jam')
+  assert.equal(second.kind, 'Feed jam')
+  const copy = resume({ plan, tick: jam.tick - 1, commands: [] }, false)
   assert.equal(copy.weaponEvents.length, 0)
   copy.step()
   assert.ok(occurred(copy, copy.units[7], 'malfunction'))
   assert.deepEqual(copy.weaponEvents, [jam])
-  while (copy.tick < misfire.tick) copy.step()
+  while (!copy.outcome && copy.tick < second.tick) copy.step()
+  assert.deepEqual(copy.units[3].blockedRound, { source: 'G04-A', number: 1 })
+  assert.deepEqual(copy.units[2].blockedRound, { source: 'G03-A', number: 9 })
+  while (!copy.outcome && copy.tick < b.tick) copy.step()
+  assert.deepEqual(copy.weaponEvents, b.weaponEvents)
+  assert.equal(jam.tick / hz, 11.475)
+})
+
+test('a rewind during a misfire or reload never borrows later cartridges or events', () => {
+  const plan = toPlan({ ...defaults(), map: 0, seed: 42834 })
+  const b = new Battle(plan)
+  while (!b.outcome) b.step()
+  const misfire = b.weaponEvents.find((e) => e.kind === 'Misfire')!
+  const reload = b.weaponEvents.find((e) => e.kind === 'Reload' && e.retained)!
+  const at = (tick: number) => resume({ plan, tick, commands: [] }, false)
+  const copy = at(misfire.tick - 1)
+  assert.equal(copy.weaponEvents.length, 0)
+  copy.step()
   assert.equal(copy.units[2].duds, 1)
-  assert.ok(copy.units[0].blockedRound)
-  while (copy.tick < reload.tick) copy.step()
+  assert.deepEqual(copy.weaponEvents, [misfire])
+  while (!copy.outcome && copy.tick < reload.tick) copy.step()
   assert.ok(occurred(copy, copy.units[7], 'reload'))
   const u = copy.units[2]
   while (u.swap?.phase === 'Removing') copy.step()
   const middle = at(copy.tick)
   assert.deepEqual(middle.weaponEvents, copy.weaponEvents)
   assert.equal(middle.units[2].inserted, undefined)
-  assert.deepEqual(middle.units[2].chamber, { source: 'G03-A', number: 39 })
-  assert.equal(middle.units[2].shots, 37)
+  assert.deepEqual(middle.units[2].chamber, { source: 'G03-A', number: 37 })
+  assert.equal(middle.units[2].shots, 35)
   while (!middle.outcome) middle.step()
   assert.deepEqual(middle.weaponEvents, b.weaponEvents)
   assert.deepEqual(middle.units[2].shotLog, b.units[2].shotLog)
-  assert.equal(middle.units[2].shotLog[37].feed.inserted, 'G03-B')
-  assert.equal(middle.units[2].shotLog[37].feed.round.number, 39)
-  assert.equal(jam.tick / hz, 40.775)
+  assert.equal(middle.units[2].shotLog[35].feed.inserted, 'G03-B')
+  assert.equal(middle.units[2].shotLog[35].feed.round.number, 37)
 })
 
 test('the support hand and collision volume move with the reload clock, even while prone', () => {

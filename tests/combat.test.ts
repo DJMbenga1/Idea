@@ -155,7 +155,8 @@ test('glancing impacts deflect while a weakened crate breaks and opens a path', 
   b.rounds = [second]
   b.step()
   assert.ok(second.pierced.has(box))
-  assert.ok(second.energy < 0.6)
+  assert.ok(second.energy > 0.68 && second.energy < 0.72)
+  assert.equal(second.shot.contacts[0].material?.strength, 0.64)
   assert.equal(b.rubble.length, 1)
   assert.equal(b.boxes.length, 0)
   assert.equal(b.paths.boxes.length, 0)

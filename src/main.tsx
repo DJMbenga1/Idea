@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.6.4</small>
+            Blackridge<small>PMC Manager · v0.6.5</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -452,10 +452,11 @@ function App() {
             </p>
             <p>
               Select Hits received to trace a hit back to the shooter. At impact shows the soldier’s pose
-              when the round arrived. The ring marks first contact. Each plate has nine zones. A strike
-              weakens its own zone and those sharing an edge. An intact zone can still stop a round
-              beside a breach. With Map shot open, select the plate and body entries separately to see
-              how much energy got through.
+              when the round arrived. The ring marks first contact on the moving body. The head can turn
+              independently, and arms and legs narrow toward the hands and feet. Each plate has nine
+              zones. A strike weakens its own zone and those sharing an edge. An intact zone can still
+              stop a round beside a breach. With Map shot open, select the plate and body entries
+              separately to see how much energy got through.
             </p>
             <p>
               Select the name beside At impact to inspect that soldier. Expand Plate integrity to compare
@@ -479,15 +480,22 @@ function App() {
             </p>
             <h3>Review a breach</h3>
             <p>
-              Choose Next breach to find the next crate or stone wall section that breaks anywhere on the
-              map. In Shots, open Breaches to revisit an earlier opening. Teal outlines show the sections
-              still standing. Dashed gold outlines mark gaps that let soldiers and rounds through.
+              Choose Next breach to find the next crate, barricade or building section that breaks
+              anywhere on the map. In Shots, open Breaches to revisit an earlier opening. Teal outlines
+              show the sections still standing. Dashed gold outlines mark gaps that let soldiers and
+              rounds through.
             </p>
             <p>
-              Inspect a numbered wood or stone contact to see where the round struck. Before and After
-              switch the diagram between the two states of the same piece of cover. Gold marks the
-              selected strike. The battlefield stays paused at the end of that step. Choose Show full
-              flight to follow the round through other surfaces.
+              Inspect a numbered cover contact to see where the round struck. Before and After switch the
+              diagram between the two states of the same piece of cover. Gold marks the selected strike.
+              The battlefield stays paused at the end of that step. Choose Show full flight to follow the
+              round through other surfaces.
+            </p>
+            <p>
+              Resistance shows how much of the original material strength remained before impact. The
+              table lists the layers along the shot line and the energy each absorbed. A glancing strike
+              can deflect off stone or brick. A hit on a house lifts the roof for a cutaway. A round can
+              cross the room and strike a second wall. Soldiers need a gap to enter.
             </p>
             <h3>Wounds and first aid</h3>
             <p>
