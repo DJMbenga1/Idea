@@ -1,3 +1,4 @@
+import { muzzle, shotHeight } from './posture'
 import { finishResponse, hesitating, recordResponse } from './psychology'
 import {
   clamp,
@@ -535,6 +536,14 @@ export class Battle {
       u.state = 'Flinching'
       return
     }
+    if (u.mind.carryAim > 0) {
+      const r = u.mind.responses[0]
+      if (r && r.end == null && this.time - r.at < 1.2 && !u.pinned && this.time - u.woundTime > 1.2) {
+        r.retained = u.mind.carryAim
+        u.aimed += r.retained
+      }
+      u.mind.carryAim = 0
+    }
     u.aimed += dt
     const needed = (u.mind.aimTime = clamp(
       0.88 +
@@ -559,12 +568,19 @@ export class Battle {
       u.state = 'Lost sight'
       return
     }
-    if (blocked(this, u, v)) {
+    const obstruction = shotHeight(this, u, v) == null
+    if (obstruction || blocked(this, u, v)) {
       u.burst = 0
-      u.state = 'Checking fire'
-      if (mode !== 'Hold') sidestep(this, u, v)
+      u.state = obstruction ? 'Raising weapon' : 'Checking fire'
+      const m = u.mind
+      if (m.laneSince < 0) m.laneSince = this.time
+      if (obstruction) m.raisedUntil = this.time + 0.6
+      // Give a crossing teammate or an ongoing stance change time to clear.
+      if (mode !== 'Hold' && this.time - m.laneSince > (obstruction ? 0.5 : 0.22) && !u.moving)
+        sidestep(this, u, v)
       return
     }
+    u.mind.laneSince = -1
     if (this.rng() < 0.004 + 0.00036 * (20 - u.s.stats.Fieldcraft) + u.fatigue * 0.00005) {
       u.burst = 0
       u.jam = 4.8 - u.s.stats.Fieldcraft * 0.14
@@ -595,14 +611,9 @@ export class Battle {
     const jitter = () => (this.rng() + this.rng() + this.rng() - 1.5) * 2
     const t = range / gun.speed,
       dir = u.face + jitter() * error
-    const z =
-        elevation(this.map, u.x, u.y) + eyeHeight(u, this.time) - (u.stance === 'Prone' ? 0.1 : 0.18),
+    const z = elevation(this.map, u.x, u.y) + muzzle(u, this.time),
       speed = gun.speed
-    const center = aimHeight(v, this.time)
-    // A shooter can see the upper body over cover even when the center is obscured.
-    const aim = sight(this.boxes, this.map, u, v, z - elevation(this.map, u.x, u.y), center)
-      ? center
-      : center + (eyeHeight(v, this.time) - center) * 0.68
+    const aim = shotHeight(this, u, v) ?? aimHeight(v, this.time)
     this.rounds.push({
       x: u.x,
       y: u.y,

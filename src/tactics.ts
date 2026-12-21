@@ -1,3 +1,4 @@
+import { checkCover, shotHeight } from './posture'
 import { clear, distance, sight, type Point } from './arena'
 import { clamp, last } from './model'
 import { eyeHeight } from './body'
@@ -67,6 +68,7 @@ export function think(b: Battle, u: Unit) {
   decide(b, u, supported)
   const behind = !!u.cover && distance(u, u.cover) < 0.2
   const shouldDuck = pinned || u.panickedUntil > now || (behind && (u.reload > 0 || u.stress > 32))
+  checkCover(b, u, behind, shouldDuck || hurt)
   const brace = (!u.advancing && !!best && !u.cover) || behind
   const treating = u.aid?.started
   let next: Unit['stance'] =
@@ -74,9 +76,18 @@ export function think(b: Battle, u: Unit) {
   // A calm gunner stays high enough to see over the obstacle while bracing.
   if (!shouldDuck && best && next !== 'Standing') {
     const height = eyeHeight(best, now)
-    if (next === 'Prone' && !sight(b.boxes, b.map, u, best, 0.42, height)) next = 'Crouching'
-    if (next === 'Crouching' && !sight(b.boxes, b.map, u, best, 1.15, height)) next = 'Standing'
+    if (
+      next === 'Prone' &&
+      (!sight(b.boxes, b.map, u, best, 0.42, height) || shotHeight(b, u, best, 0.32) == null)
+    )
+      next = 'Crouching'
+    if (
+      next === 'Crouching' &&
+      (!sight(b.boxes, b.map, u, best, 1.15, height) || shotHeight(b, u, best, 0.97) == null)
+    )
+      next = 'Standing'
   }
+  if (!shouldDuck && (u.mind.peekUntil > now || u.mind.raisedUntil > now)) next = 'Standing'
   if (hurt && !shouldDuck)
     next = u.injury === 'leg' && !u.cover && now - u.woundTime < 1.6 ? 'Prone' : 'Crouching'
   if (!treating) changeStance(u, next, now)
@@ -120,7 +131,11 @@ export function sidestep(b: Battle, u: Unit, v: Unit) {
       )
     )
       continue
-    if (!sight(b.boxes, b.map, p, v, eyeHeight(u, b.time), eyeHeight(v, b.time))) continue
+    if (
+      !sight(b.boxes, b.map, p, v, eyeHeight(u, b.time), eyeHeight(v, b.time)) ||
+      shotHeight(b, u, v, 1.46, p) == null
+    )
+      continue
     u.mind.coverKind = 'clear lane'
     u.mind.shelter = undefined
     u.cover = p

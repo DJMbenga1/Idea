@@ -1,0 +1,43 @@
+import type { Battle, Unit } from './sim'
+
+export const stops = [
+  'decision',
+  'sighting',
+  'report',
+  'shot',
+  'cover',
+  'peek',
+  'judgment',
+  'wound',
+  'aid',
+] as const
+export type Stop = (typeof stops)[number]
+// Inspect the just-completed tick without consuming random numbers or
+// changing the selected soldier's plans or observations.
+export function occurred(b: Battle, u: Unit, stop: Stop) {
+  const m = u.mind
+  switch (stop) {
+    case 'shot':
+      return u.lastShot === b.time
+    case 'wound':
+      return u.woundTime === b.time
+    case 'cover':
+      return m.coverReview?.at === b.time && m.coverReview.accepted
+    case 'sighting':
+      return m.contacts.some((c) => c.recognizedAt === b.time)
+    case 'peek':
+      return m.journal.some((e) => e.time === b.time && e.title === 'Looking over cover')
+    case 'report':
+      return m.contacts.some((c) => c.trail.some((e) => e.time === b.time && e.source !== 'Sight'))
+    case 'judgment':
+      return m.journal.some(
+        (e) => e.time === b.time && e.kind === 'Judgment' && e.title !== 'Reassessed',
+      )
+    case 'aid':
+      return m.journal.some(
+        (e) => e.time === b.time && e.kind === 'Decision' && /^(Treat |Reach |Dress own)/.test(e.title),
+      )
+    case 'decision':
+      return m.journal.some((e) => e.time === b.time && e.kind === 'Decision')
+  }
+}

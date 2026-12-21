@@ -73,7 +73,8 @@ export type Response = {
   steps: { at: number; phase: string }[]
   updated: number
   end?: number
-  result?: 'Fired' | 'Lost sight' | 'Switched' | 'Down' | 'Battle ended'
+  retained: number
+  result?: 'Saw fall' | 'Fired' | 'Lost sight' | 'Switched' | 'Down' | 'Battle ended'
 }
 export function finishResponse(b: Battle, u: Unit, result: Response['result']) {
   const r = u.mind.responses[0]
@@ -113,13 +114,15 @@ export function recordResponse(b: Battle, u: Unit) {
               ? 'Hesitation'
               : u.state === 'Checking fire'
                 ? 'Blocked'
-                : u.state === 'Turning'
-                  ? 'Turning'
-                  : u.cool > 0 && u.aimed >= u.mind.aimTime
-                    ? 'Cooldown'
-                    : u.ammo + u.mag === 0
-                      ? 'No ammo'
-                      : 'Aiming'
+                : u.state === 'Raising weapon'
+                  ? 'Clearance'
+                  : u.state === 'Turning'
+                    ? 'Turning'
+                    : u.cool > 0 && u.aimed >= u.mind.aimTime
+                      ? 'Cooldown'
+                      : u.ammo + u.mag === 0
+                        ? 'No ammo'
+                        : 'Aiming'
   if (r.steps.at(-1)?.phase !== r.phase) r.steps.push({ at: b.time, phase: r.phase })
   if (r.phase === 'Hesitation' && !r.phases.Hesitation) {
     u.mind.hesitations++
@@ -172,9 +175,29 @@ export function beginResponse(b: Battle, u: Unit, c: Contact, choices: number) {
   const pause =
     b.time > m.noPauseUntil && roll(b, u) < risk ? 0.24 + roll(b, u) * (0.32 + strain(u) * 0.8) : 0
 
+  // Recover only a fraction of the previous aim on a brief break in sight.
+  // The previous focus must match and the weapon must still point nearby.
+  const since = c.lastLost == null ? Infinity : b.time - c.lastLost
+  if (
+    !switching &&
+    m.responses[0]?.number === c.number &&
+    since < 1.15 &&
+    c.lastAim &&
+    u.woundTime < c.lastLost! &&
+    !u.reload &&
+    !u.jam &&
+    !u.pinned &&
+    !u.aid &&
+    b.time >= u.duckUntil &&
+    Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - u.face) > 0.965
+  ) {
+    m.carryAim = c.lastAim * (1 - since / 1.15) * (0.5 + 0.25 * experience(u))
+  }
+  c.lastAim = undefined
   m.readyAt = b.time + delay + pause
   m.responses.unshift({
     number: c.number,
+    retained: 0,
     at: b.time,
     reason,
     delay,

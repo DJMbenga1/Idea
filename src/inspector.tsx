@@ -1,3 +1,5 @@
+import { stops, type Stop } from './review'
+import { Compare, ContactBook, Listening } from './observations'
 import { useState } from 'react'
 import {
   Activity,
@@ -13,7 +15,6 @@ import {
   TriangleAlert,
   ScanEye,
   Brain,
-  Crosshair,
   Footprints,
   Shield,
   Timer,
@@ -27,16 +28,7 @@ import { type Battle, type Unit, hz } from './sim'
 import { Analysis, timecode } from './analysis'
 import { weapons } from './model'
 import { condition, injuryName, bloodLossRate } from './care'
-import {
-  certainty,
-  spread,
-  bearing,
-  senses,
-  tag,
-  currentContact,
-  type Contact,
-  reaction,
-} from './perception'
+import { bearing, senses, tag, currentContact, reaction } from './perception'
 import { intention, personalities } from './judgment'
 import './inspector.css'
 
@@ -54,7 +46,7 @@ function Meter({ name, value, color }: { name: string; value: number; color: str
     </div>
   )
 }
-function Intent({ b, u }: Props) {
+function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
   const m = u.mind,
     action = intention(b, u)
   const [expanded, expand] = useState('')
@@ -102,6 +94,7 @@ function Intent({ b, u }: Props) {
           </div>
         </div>
       </div>
+      {compare}
       <div className="mindSection">
         <div className="mindLine">
           <label>Condition</label>
@@ -203,40 +196,13 @@ function Intent({ b, u }: Props) {
   )
 }
 
-function ContactRow({ u, c, now }: { u: Unit; c: Contact; now: number }) {
-  const visual = c.visible
-  const Icon = c.source === 'Sight' ? Eye : c.source === 'Radio' ? Radio : Ear
-  const conf = certainty(c, now)
-  const active = c.number === u.mind.primary
-  return (
-    <div className={'contactRow ' + (visual ? 'visual' : '')}>
-      <div className="contactTop">
-        <Icon size={15} />
-        <strong>{tag(c)}</strong>
-        <b>{c.cue}</b>
-        {active && <Crosshair size={14} aria-label="Focus" />}
-        <span className="spacer" />
-        <span>{visual ? 'In sight' : (now - c.at).toFixed(1) + 's ago'}</span>
-      </div>
-      <div className="contactInfo">
-        <span>
-          {c.source === 'Sight' && !visual ? 'Last seen' : c.source} · {bearing(u, c)} ·{' '}
-          {visual ? '' : '~'}
-          {Math.round(distance(u, c))} m
-        </span>
-        <span>{visual ? 'Confirmed' : '±' + spread(c, now).toFixed(1) + ' m'}</span>
-      </div>
-      <div className="trackCertainty">
-        <span>
-          <i style={{ width: 100 * conf + '%' }} />
-        </span>
-        {Math.round(conf * 100)}% certainty
-      </div>
-    </div>
-  )
-}
-
-function Contacts({ b, u }: Props) {
+function Contacts({
+  b,
+  u,
+  seek,
+  plotted,
+  plot,
+}: Props & { seek: Seek; plotted?: number; plot: (n: number) => void }) {
   const { half, range } = senses(u)
   const list = [...u.mind.contacts].sort((a, b) => b.priority - a.priority)
   const now = u.down ? u.fell : b.time
@@ -258,28 +224,12 @@ function Contacts({ b, u }: Props) {
             <b>{Math.round(range)} m</b>Base range
           </div>
           <div>
-            <b>{reaction(u).toFixed(2)}s</b>Reaction
+            <b>{reaction(u).toFixed(2)}s</b>Base delay
           </div>
         </div>
+        <Listening u={u} now={now} />
       </div>
-      <div className="mindSection">
-        <div className="mindLine">
-          <label>{u.down ? 'Last observations' : 'Contact memory'}</label>
-          <span>
-            {list.length} {list.length === 1 ? 'track' : 'tracks'}
-          </span>
-        </div>
-        {!list.length && (
-          <div className="noTracks">
-            <ScanEye size={27} />
-            <b>No known contacts</b>
-            <p>Visual sightings, sounds and radio reports will appear here.</p>
-          </div>
-        )}
-        {list.map((c) => (
-          <ContactRow key={c.number} c={c} u={u} now={now} />
-        ))}
-      </div>
+      <ContactBook u={u} now={now} list={list} seek={seek} plot={plot} plotted={plotted} />
       {areas.length > 0 && (
         <div className="mindSection oldGround">
           <div className="mindLine">
@@ -433,7 +383,11 @@ export function Inspector({
   showMap,
   showRoute,
   marked,
+  plot,
+  plotted,
 }: Props & {
+  plotted?: number
+  plot: (n: number) => void
   showRoute: (i: number) => void
   marked?: number
   choose: (v: Unit) => void
@@ -442,6 +396,8 @@ export function Inspector({
   showMap: () => void
 }) {
   const [tab, setTab] = useState('Intent')
+  const [partner, setPartner] = useState<number>()
+  const other = b.units.find((v) => v.s.id === partner && v !== u)
   const at = b.units.indexOf(u)
   const units = b.units
   function shift(n: number) {
@@ -492,7 +448,14 @@ export function Inspector({
       </div>
       <div className="mindTabs">
         {['Intent', 'Contacts', 'Analysis', 'History'].map((t) => (
-          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+          <button
+            key={t}
+            aria-pressed={tab === t}
+            onClick={() => {
+              if (t !== 'Contacts' && plotted != null) plot(plotted)
+              setTab(t)
+            }}
+          >
             {t}
             {t === 'Contacts' && <span>{u.mind.contacts.length}</span>}
           </button>
@@ -500,7 +463,24 @@ export function Inspector({
       </div>
       <div className="mindScroll" key={tab + u.s.id}>
         {tab === 'Intent' ? (
-          <Intent b={b} u={u} />
+          <Intent
+            b={b}
+            u={u}
+            compare={
+              <Compare
+                b={b}
+                u={u}
+                other={other}
+                setPartner={setPartner}
+                swap={() => {
+                  if (other) {
+                    setPartner(u.s.id)
+                    choose(other)
+                  }
+                }}
+              />
+            }
+          />
         ) : tab === 'Analysis' ? (
           <Analysis u={u} seek={seek} showRoute={showRoute} marked={marked} />
         ) : tab === 'History' ? (
@@ -519,7 +499,7 @@ export function Inspector({
                 Show perception map
               </button>
             )}
-            <Contacts b={b} u={u} />
+            <Contacts b={b} u={u} seek={seek} plot={plot} plotted={plotted} />
           </>
         )}
       </div>
@@ -537,9 +517,10 @@ export function StudyControls({
   b: Battle
   u: Unit
   seek: Seek
-  next: () => void
+  next: (stop: Stop) => void
   furthest: number
 }) {
+  const [stop, setStop] = useState<Stop>('decision')
   return (
     <div className="studyControls">
       <span className="fineTime">
@@ -563,14 +544,31 @@ export function StudyControls({
         <StepForward size={14} />
         0.25s
       </button>
-      <button
-        disabled={!!b.outcome || u.down}
-        onClick={next}
-        title="Pause when the selected soldier changes intent"
-      >
-        <SkipForward size={15} />
-        Next decision
-      </button>
+      <div className="studyNext">
+        <button
+          disabled={!!b.outcome || u.down}
+          onClick={() => next(stop)}
+          title={'Pause at the next ' + stop + ' for the selected soldier'}
+        >
+          <SkipForward size={15} />
+          Next {stop}
+        </button>
+        <div className="stopSelect">
+          <ChevronDown size={13} />
+          <select
+            aria-label="Choose next event"
+            title="Choose what to pause on"
+            value={stop}
+            onChange={(e) => setStop(e.target.value as Stop)}
+          >
+            {stops.map((s) => (
+              <option key={s} value={s}>
+                Next {s}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       {b.tick < furthest && (
         <button title="Return to the latest observed step" onClick={() => seek(furthest)}>
           Latest

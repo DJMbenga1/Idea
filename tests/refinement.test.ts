@@ -250,7 +250,7 @@ test('reloading behind a wall is distinct from being pinned', () => {
 })
 
 test('route snapshots match walkable segments and replay the same comparison, errors and timings', () => {
-  const plan = toPlan(defaults())
+  const plan = toPlan({ ...defaults(), seed: 42820 })
   const b = new Battle(plan)
   let bent = 0,
     pauses = 0,

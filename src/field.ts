@@ -212,3 +212,80 @@ export function routeMap(g: Ctx, u: Unit, scale: number, sy: (p: Point) => numbe
   }
   g.restore()
 }
+
+// Draw only the observer's recorded estimates. Circles are uncertainty
+// at receipt. The labels point to separate snapshots, never a live path.
+export function evidenceMap(
+  g: Ctx,
+  u: Unit,
+  scale: number,
+  sy: (p: Point) => number,
+  number: number,
+  cam: Point,
+  width: number,
+  height: number,
+) {
+  const c =
+    u.mind.contacts.find((c) => c.number === number) ?? u.mind.archive.find((c) => c.number === number)
+  if (!c) return
+  const small = width < 560 || height < 330
+  const clues = c.trail.slice(0, small ? 3 : 5)
+  const positions = clues.map((e) => ({
+    x: (e.x - cam.x) * scale + width / 2,
+    y: (sy(e) - cam.y) * scale + height / 2,
+    radius: e.precision * scale,
+    color: e.source === 'Sound' ? gold : e.source === 'Radio' ? '#c7b5ff' : coral,
+    label: e.source + ' · ' + (Math.floor(e.time * 100 + 0.00001) / 100).toFixed(2) + 's',
+  }))
+  g.save()
+  const dpr = Math.min(devicePixelRatio, 2)
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  const left = positions.reduce((s, p) => s + p.x, 0) > width * positions.length * 0.5
+  const w = small ? 96 : 122,
+    h = small ? 21 : 26
+  const x = left ? (small ? 8 : width * 0.09) : width - w - (small ? 8 : width * 0.09)
+  const step = small ? 31 : 42
+  positions.forEach((p) => {
+    if (p.radius < 1) return
+    g.strokeStyle = p.color
+    g.lineWidth = 1.5
+    g.setLineDash([4, 4])
+    g.fillStyle = p.color + '10'
+    g.beginPath()
+    g.ellipse(p.x, p.y, p.radius, (p.radius * 5) / 7, 0, 0, Math.PI * 2)
+    g.fill()
+    g.stroke()
+    g.setLineDash([])
+  })
+  positions.forEach((p, i) => {
+    const y = height / 2 + step * (i - (positions.length - 1) * 0.5)
+    const edge = left ? x + w : x,
+      elbow = edge + (left ? 1 : -1) * (small ? 9 : 28)
+    g.beginPath()
+    g.moveTo(edge, y)
+    g.lineTo(elbow, y)
+    g.lineTo(p.x, p.y)
+    g.strokeStyle = '#151a1fc7'
+    g.lineWidth = 3
+    g.stroke()
+    g.strokeStyle = p.color
+    g.lineWidth = 1.35
+    g.stroke()
+    g.beginPath()
+    g.arc(p.x, p.y, 4, 0, Math.PI * 2)
+    g.fillStyle = p.color
+    g.fill()
+    g.strokeStyle = '#161d21'
+    g.stroke()
+    g.fillStyle = '#10171cf5'
+    g.beginPath()
+    g.roundRect(x, y - h / 2, w, h, 4)
+    g.fill()
+    g.fillStyle = p.color
+    g.fillRect(x, y - h / 2 + 2, 2, h - 4)
+    g.font = small ? '600 10px Inter' : '600 12px Inter'
+    g.textAlign = 'center'
+    g.fillText(p.label, x + w / 2, y + 4)
+  })
+  g.restore()
+}

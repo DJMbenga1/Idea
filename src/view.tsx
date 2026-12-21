@@ -1,4 +1,4 @@
-import { annotate, field, observable, routeMap } from './field'
+import { annotate, field, observable, routeMap, evidenceMap } from './field'
 import { useRef, useEffect } from 'react'
 import { arena, elevation, objective, radius, type Box, type Point } from './arena'
 import { last, random, type Plan } from './model'
@@ -594,6 +594,7 @@ export function draw(
   selected?: Unit,
   observer?: Unit,
   routeIndex?: number,
+  plot?: number,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -633,7 +634,8 @@ export function draw(
   }
   figures?.render(b, cam, width, height, scale, gore, time, observer)
   if (!observer) effects(overlay, b, gore, time)
-  if (selected && cam.zoom < 6) annotate(overlay, b, selected, scale, (p) => screenY(b, p), !!observer)
+  if (plot == null && selected && cam.zoom < 6)
+    annotate(overlay, b, selected, scale, (p) => screenY(b, p), !!observer)
   if (observer && routeIndex != null)
     routeMap(overlay, observer, scale, (p) => screenY(b, p), routeIndex)
   // The reticle marks the last contact this soldier knows about, even after it moves away.
@@ -701,4 +703,6 @@ export function draw(
     }
     overlay.restore()
   }
+  if (observer && plot != null)
+    evidenceMap(overlay, observer, scale, (p) => screenY(b, p), plot, cam, width, height)
 }

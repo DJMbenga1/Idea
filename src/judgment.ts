@@ -114,14 +114,17 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const lowAmmo = u.mag + u.ammo === 0
   const confidence = (m.confidence - 55) * 0.25
   const weights: Option[] = []
+  const previous = m.options[0]?.title
+  // Commitment resists tiny score changes, but cannot revive an unavailable
+  // action. A new focus, incoming fire or a wound suspends it.
+  const interrupted = injured || incoming || u.pinned || !!u.aid || lowAmmo || m.lastFocus !== m.primary
+  const settling = now - m.chosenAt < 0.78 + veteran * 0.3
+
   function add(title: string, reason: string, factors: Record<string, number>) {
-    const persist =
-      m.bias?.title !== title &&
-      m.options[0]?.title === title &&
-      now - m.chosenAt < 1.8 &&
-      !injured &&
-      !incoming
-    if (persist) factors['Continue current plan'] = 6
+    if (!interrupted && !m.bias && now - m.chosenAt < 1.8) {
+      if (previous === title) factors['Continue current plan'] = settling ? 10 : 5
+      else if (m.previousPlan === title && settling) factors['Just left this plan'] = -7
+    }
     const sum = Object.values(factors).reduce((a, b) => a + b, 0)
     weights.push({ title, reason, factors, score: Math.round(clamp(sum, 1, 100)) })
   }
@@ -160,6 +163,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         'Outside objective': far ? 3 : 0,
         'Incoming fire': incoming ? -13 : 0,
         Wounded: injured ? -25 : 0,
+        'Paused to confirm':
+          !u.target &&
+          contact?.lastLost != null &&
+          now - contact.lastLost < 0.85 &&
+          (previous?.startsWith('Engage') || previous === 'Check contact')
+            ? -14
+            : 0,
         'Moving shot': u.target ? (u.s.gun === 3 ? -21 : -7) : 0,
         Fatigue: -u.fatigue * 0.18,
       },
@@ -283,10 +293,12 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           'Multiple threats': seen > 1 ? 6 : 0,
           Reloading: u.reload > 0 ? 11 : 0,
           'Position chosen': u.cover ? 12 : 0,
+          'Almost there': u.cover && !settled && distance(u, point) < 2 ? 7 : 0,
+          'Checking from cover': settled && now < m.peekUntil ? 21 : 0,
           'Route and protection': -(candidate?.cost ?? 0) * 1.7,
           'Advance orders': advance ? -12 : 0,
           'No immediate threat': settled && !u.target && !fresh && !danger ? -43 : 0,
-          'Old evidence': !contact.visible && !fresh ? -22 : 0,
+          'Old evidence': !contact.visible && !fresh ? (u.cover && !settled ? -10 : -22) : 0,
         },
       )
   }
@@ -304,7 +316,11 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       (!!u.target && distance(u, u.target) < 10),
   )
   const choice = weights[0].title
-  if (m.options[0]?.title !== choice) m.chosenAt = now
+  if (previous !== choice) {
+    m.chosenAt = now
+    m.previousPlan = previous ?? ''
+  }
+  m.lastFocus = m.primary
   m.evaluatedAt = now
   m.options = weights
   if (choice === 'Seek cover' || choice === 'Use cover' || choice === 'Clear firing lane') {
@@ -387,6 +403,16 @@ export function intention(b: Battle, u: Unit) {
         ? 'A lull gives time to replace a low magazine.'
         : 'Magazine empty. Load from reserves.',
     }
+  if (u.state === 'Raising weapon')
+    return {
+      title: 'Clear the obstacle',
+      reason: 'The contact is visible but cover blocks the weapon. Hold fire and adjust stance.',
+    }
+  if (!u.target && u.mind.peekUntil > b.time && u.cover)
+    return {
+      title: 'Look over cover',
+      reason: 'Rise briefly to check the last estimate. Wait for visual confirmation.',
+    }
   if (u.state === 'Checking fire')
     return { title: 'Hold fire', reason: 'A teammate is crossing the line of fire.' }
   if (hesitating(u, b.time))
@@ -397,7 +423,9 @@ export function intention(b: Battle, u: Unit) {
   if (u.target && b.time < u.mind.readyAt)
     return { title: 'React to contact', reason: 'Orient toward the new threat and identify the shot.' }
   if (!u.target && u.mind.options[0]?.title.startsWith('Engage'))
-    return { title: 'Check contact', reason: 'Line of sight broken. Reassess the last known position.' }
+    return u.mind.primary
+      ? { title: 'Check contact', reason: 'Line of sight broken. Reassess the last known position.' }
+      : { title: 'Scan', reason: 'No remaining contact. Check the surroundings.' }
   const bias = u.mind.bias
   if (bias && u.mind.options[0]?.title === bias.title)
     return {

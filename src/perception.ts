@@ -1,3 +1,15 @@
+import {
+  certainty,
+  closeTrack,
+  corroborate,
+  footRange,
+  masking,
+  nearest,
+  stamp,
+  superseded,
+  type Closed,
+  type Observation,
+} from './evidence'
 import type { CoverReview } from './cover'
 import { rememberArea, updateAreas, type Sector } from './memory'
 import {
@@ -30,6 +42,9 @@ export type Contact = Point & {
   precision: number
   strength: number
   priority: number
+  reasons: Record<string, number>
+  trail: Observation[]
+  lastAim?: number
   clearedSince?: number
   recognizedAt: number
   recognition: number
@@ -44,8 +59,22 @@ export function createMind() {
   return {
     contacts: [] as Contact[],
     sequence: 0,
+    archive: [] as Closed[],
+    noiseUntil: -1,
+    merged: 0,
+    observedFalls: 0,
     responses: [] as Response[],
     aimTime: 0,
+    carryAim: 0,
+    peekUntil: 0,
+    nextPeek: 0,
+    settledAt: -1,
+    peeks: 0,
+    raisedUntil: 0,
+    laneSince: -1,
+    previousPlan: '',
+    lastFocus: 0,
+
     randomState: undefined as number | undefined,
     noPauseUntil: -1,
     hesitations: 0,
@@ -85,10 +114,7 @@ export function createMind() {
   }
 }
 export const tag = (c: Contact) => '#' + String(c.number).padStart(2, '0')
-export const certainty = (c: Contact, now: number) =>
-  c.visible ? 1 : c.strength * clamp((c.expires - now) / (c.expires - c.at), 0, 1)
-export const spread = (c: Contact, now: number) =>
-  c.visible ? 0 : Math.min(18, c.precision + Math.max(0, now - c.at) * 1.45)
+export { certainty, spread } from './evidence'
 export const currentContact = (u: Unit) => u.mind.contacts.find((c) => c.number === u.mind.primary)
 export const bearing = (a: Point, b: Point) =>
   ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][
@@ -132,10 +158,15 @@ function focus(u: Unit, c?: Contact) {
 function rank(b: Battle, u: Unit) {
   let best: Contact | undefined
   for (const c of u.mind.contacts) {
-    if (!c.visible)
-      c.priority =
-        certainty(c, b.time) * (42 + 24 / (1 + distance(u, c) / 18)) +
-        (c.cue === 'Incoming fire' && b.time - c.at < 1 ? 14 : 0)
+    if (!c.visible) {
+      const conf = certainty(c, b.time)
+      c.reasons = {
+        Evidence: conf * 42,
+        Proximity: (conf * 24) / (1 + distance(u, c) / 18),
+        'Recent incoming fire': c.cue === 'Incoming fire' && b.time - c.at < 1 ? 14 : 0,
+      }
+      c.priority = Object.values(c.reasons).reduce((a, v) => a + v, 0)
+    }
     if (
       !best ||
       (c.visible && !best.visible) ||
@@ -165,6 +196,8 @@ function makeContact(
     precision,
     strength,
     priority: 0,
+    reasons: {},
+    trail: [],
     recognition: 0,
     recognizedAt: -1,
     cued: false,
@@ -185,33 +218,27 @@ function report(
   at = b.time,
 ) {
   const m = u.mind
-  const matching = m.contacts.find(
-    (c) => distance(c, p) < Math.max(2.5, radius * 0.92, c.precision * 0.82),
-  )
-  if (
-    matching &&
-    (matching.visible || matching.at > at || (matching.source === 'Sight' && at - matching.at < 1.6))
-  )
-    return
+  if (source === 'Radio' && superseded(u, p, at)) return
+  const matching = nearest(m.contacts, p, at, radius)
   const strength =
     source === 'Radio' ? 0.73 : cue === 'Footsteps' ? 0.43 : cue === 'Incoming fire' ? 0.63 : 0.55
   const life = retention(u) * (source === 'Radio' ? 0.8 : 0.64)
   if (at + life <= b.time) return
-  if (matching && matching.id == null) {
-    if (at - matching.at < 0.8 || certainty(matching, b.time) > strength + 0.08) return
-    Object.assign(matching, {
-      x: p.x,
-      y: p.y,
-      at,
-      expires: at + life,
-      cue,
-      source,
-      precision: radius,
-      strength,
-      clearedSince: undefined,
-    })
+  if (matching) {
+    const previous = matching.source
+    if (!corroborate(b, matching, p, source, at, cue, radius, strength, life)) return
+    m.merged++
+    if (previous !== source)
+      note(
+        b,
+        u,
+        source,
+        'Updated ' + tag(matching),
+        cue + ' fits the earlier ' + previous.toLowerCase() + ' estimate. Still unconfirmed.',
+      )
   } else {
     const c = makeContact(u, p, source, at, cue, radius, strength)
+    stamp(b, c, cue)
     note(
       b,
       u,
@@ -231,7 +258,9 @@ function report(
   u.nextThink = Math.min(u.nextThink, b.time + reaction(u) * 0.55)
 }
 function noise(b: Battle, u: Unit, from: Point, cue: string, range: number, muffled: boolean) {
-  const error = Math.max(1.8, range * (muffled ? 0.26 : 0.14) * (1.32 - u.s.stats.Awareness * 0.025))
+  const error =
+    Math.max(1.8, range * (muffled ? 0.26 : 0.14) * (1.32 - u.s.stats.Awareness * 0.025)) *
+    (1 + masking(u, b.time) * 0.65)
   const point = {
     x: clamp(from.x + (b.rng() - 0.5) * error * 1.65, 0, 100),
     y: clamp(from.y + (b.rng() - 0.5) * error * 1.65, 0, 70),
@@ -240,16 +269,14 @@ function noise(b: Battle, u: Unit, from: Point, cue: string, range: number, muff
 }
 export function hear(b: Battle, shooter: Unit) {
   for (const u of b.units) {
-    if (
-      u.down ||
-      u.reserve ||
-      u.side === shooter.side ||
-      u.mind.contacts.some((c) => c.visible && c.id === shooter.s.id)
-    )
-      continue
+    if (u.down || u.reserve) continue
     const d = distance(u, shooter)
     const muffled = !clear(b.boxes, u, shooter, 1.95)
-    if (d > (muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1) continue
+    const masked = masking(u, b.time)
+    if (!muffled && d < 10) u.mind.noiseUntil = Math.max(u.mind.noiseUntil, b.time + 1.6 * (1 - d / 10))
+    if (u.side === shooter.side || u.mind.contacts.some((c) => c.visible && c.id === shooter.s.id))
+      continue
+    if (d > (muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1 - masked * 13) continue
     if (
       u.mind.contacts.some(
         (c) => b.time - c.at < 0.65 && distance(c, shooter) < Math.max(3, c.precision * 1.4),
@@ -337,15 +364,7 @@ function listen(b: Battle, u: Unit) {
   for (const v of b.units) {
     if (v.side === u.side || v.reserve || v.down || !v.moving || v.stance === 'Prone') continue
     const d = distance(u, v)
-    if (
-      d >
-      (v.stance === 'Standing' ? 6 : 2) +
-        u.s.stats.Awareness * 0.34 -
-        u.stress * 0.05 -
-        (u.moving ? 3 : 0) +
-        (u.trait === 'Watchful' ? 2 : 0)
-    )
-      continue
+    if (d > footRange(u, b.time, v.stance === 'Standing')) continue
     if (u.mind.contacts.some((c) => c.visible && c.id === v.s.id)) continue
     const muffled = !clear(b.boxes, u, v, 1.95)
     if (!muffled || d < 5) noise(b, u, v, 'Footsteps', d, muffled)
@@ -387,6 +406,8 @@ function lose(b: Battle, u: Unit, c: Contact) {
   c.visible = false
   c.lastLost = b.time
   c.cued = false
+  c.lastAim = u.target?.s.id === c.id ? Math.min(0.75, u.aimed) : 0
+  stamp(b, c, 'Lost sight', 'Sight', b.time)
   rememberArea(b, u, c)
   note(
     b,
@@ -398,9 +419,35 @@ function lose(b: Battle, u: Unit, c: Contact) {
   if (u.target?.s.id === c.id) {
     finishResponse(b, u, 'Lost sight')
     u.target = undefined
+    u.mind.carryAim = 0
     u.aimed = u.burst = 0
     u.nextThink = Math.min(u.nextThink, b.time + 0.1)
   }
+}
+// A witnessed fall is a local observation, never a team-wide death notice.
+// If the view is obstructed the observer only retains the last known position.
+export function observeFall(b: Battle, u: Unit, v: Unit) {
+  if (u.side === v.side || u.down || u.reserve) return
+  const m = u.mind
+  const c = m.contacts.find((c) => c.visible && c.id === v.s.id)
+  if (!c) return
+  if (!identify(b, u, v, c)) {
+    lose(b, u, c)
+    rank(b, u)
+    return
+  }
+  if (u.target === v) {
+    finishResponse(b, u, 'Saw fall')
+    u.target = undefined
+    u.aimed = u.burst = m.carryAim = 0
+    u.nextThink = Math.min(u.nextThink, b.time + 0.1)
+    if (u.state === 'Checking fire') u.state = 'Scanning'
+  }
+  m.contacts = m.contacts.filter((t) => t !== c)
+  m.observedFalls++
+  closeTrack(b, u, c, 'Saw fall')
+  note(b, u, 'Sight', 'Saw ' + tag(c) + ' fall', 'Stopped tracking this contact. Condition unknown.')
+  rank(b, u)
 }
 function observeMotion(c: Contact, v: Unit, now: number) {
   const dt = now - c.at
@@ -431,26 +478,30 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
         (v.moving ? ', moving.' : '.'),
     )
     c.visible = true
+    stamp(b, c, c.lastLost != null ? 'Reacquired' : 'Visual confirmation')
   }
   u.mind.lastSeen = b.time
   const firing = b.time - v.lastShot < 1.45
   const facingMe = facing(v, u, d) > 0.94
   c.cue = firing ? (facingMe ? 'Firing this way' : 'Firing') : v.moving ? 'Moving' : v.stance
-  c.priority =
-    85 +
-    (firing ? (facingMe ? 24 : 13) : 0) +
-    (facingMe ? 5 : 0) +
-    (v.s.gun === 3 ? 4 : 0) +
-    Math.max(0, 55 - d) * 0.47 +
-    (d < 10 ? 18 : 0) +
-    (u.target === v ? (u.mind.responses[0]?.end == null ? 16 : 11) : 0) -
-    (blocked(b, u, v) ? 22 : 0)
+  c.reasons = {
+    'In sight': 85,
+    [facingMe ? 'Firing this way' : 'Firing']: firing ? (facingMe ? 24 : 13) : 0,
+    'Facing me': facingMe ? 5 : 0,
+    'Support weapon': v.s.gun === 3 ? 4 : 0,
+    Proximity: Math.max(0, 55 - d) * 0.47,
+    'Close contact': d < 10 ? 18 : 0,
+    'Already focused': u.target === v ? (u.mind.responses[0]?.end == null ? 16 : 11) : 0,
+    'Teammate in the way': blocked(b, u, v) ? -22 : 0,
+  }
+  c.priority = Object.values(c.reasons).reduce((a, v) => a + v, 0)
 }
 function prune(b: Battle, u: Unit) {
   const m = u.mind
   m.contacts = m.contacts.filter((c) => {
     if (c.visible) return true
     if (c.expires <= b.time) {
+      closeTrack(b, u, c, 'Expired')
       note(b, u, c.source, 'Forgot ' + tag(c), 'The observation is too old to use.')
       return false
     }
@@ -463,6 +514,7 @@ function prune(b: Battle, u: Unit) {
     if (!clearView) c.clearedSince = undefined
     else if (c.clearedSince == null) c.clearedSince = b.time
     else if (b.time - c.clearedSince > 1.15 + c.precision * 0.08) {
+      closeTrack(b, u, c, 'Cleared')
       note(b, u, c.source, 'Cleared ' + tag(c), 'Checked the area and found no visible threat.')
       return false
     }
@@ -491,17 +543,24 @@ export function perceive(b: Battle, u: Unit) {
       continue
     }
     m.exposure.delete(v.s.id)
-    if (c && !c.visible) {
-      // Reconcile a close unverified report with a re-identified track.
-      m.contacts = m.contacts.filter((t) => t.id != null || distance(t, v) > Math.min(4, t.precision))
-    }
     if (!c) {
-      c = m.contacts.find((t) => t.id == null && distance(t, v) < Math.max(t.precision, 3))
+      c = nearest(m.contacts, v, now, 3, true)
       if (!c) c = makeContact(u, v, 'Sight', now, 'Visual', 0.75, 0.94)
       c.cued = c.source !== 'Sight'
-      Object.assign(c, { id: v.s.id, source: 'Sight', precision: 0.75, strength: 0.94 })
     }
     if (!c.visible) {
+      const matched = m.contacts.filter(
+        (t) => t !== c && t.id == null && distance(t, v) < Math.min(4, Math.max(3, t.precision)),
+      )
+      if (matched.length) {
+        c.cued = true
+        c.trail = [...c.trail, ...matched.flatMap((t) => t.trail)]
+          .sort((a, b) => b.time - a.time)
+          .slice(0, 10)
+        m.contacts = m.contacts.filter((t) => !matched.includes(t))
+        m.merged += matched.length
+      }
+      Object.assign(c, { id: v.s.id, source: 'Sight', precision: 0.75, strength: 0.94 })
       c.recognition = now - (m.glimpseAt.get(v.s.id) ?? now)
       c.recognizedAt = now
     }
@@ -515,7 +574,8 @@ export function perceive(b: Battle, u: Unit) {
   prune(b, u)
   updateAreas(b, u, senses(u).range)
   if (best !== u.target) {
-    m.aimTime = u.aimed = u.burst = 0
+    m.laneSince = -1
+    m.carryAim = m.aimTime = u.aimed = u.burst = 0
     if (best && primary) {
       beginResponse(b, u, primary, m.contacts.filter((c) => c.visible).length)
       note(

@@ -14,6 +14,7 @@ const colors: Record<string, string> = {
   Aiming: '#efc26d',
   Hesitation: '#ff997d',
   Blocked: '#f68690',
+  Clearance: '#9fc7eb',
   Pressure: '#ec8daa',
   Weapon: '#b8bcce',
   'First aid': '#aada94',
@@ -85,6 +86,7 @@ function Timing({ u, seek }: Review) {
             ? 'to first shot'
             : r.result
               ? {
+                  'Saw fall': 'before contact fell',
                   'Battle ended': 'before battle ended',
                   Switched: 'before switching focus',
                   Down: 'before going down',
@@ -105,6 +107,9 @@ function Timing({ u, seek }: Review) {
             ? 'Already visible'
             : 'Single scan'}
       </p>
+      {r.retained > 0 && (
+        <p className="explain">A brief loss of sight preserved {r.retained.toFixed(2)}s of aim.</p>
+      )}
       <div className="timeStack">
         {timeline.map((step, i) => {
           const seconds = (timeline[i + 1]?.at ?? r.updated) - step.at

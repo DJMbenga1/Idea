@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.4.1</small>
+            Blackridge<small>PMC Manager · v0.4.2</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -391,14 +391,16 @@ function App() {
               Test a matchup without risking your company. Edit cover on the map and choose each team's
               approach, training and equipment. Select a soldier to change their temperament or assign
               command. The inspector opens with the leader selected. Pick another name, tap a map figure
-              or use the arrows to compare soldiers. Switch to Roster for the field log and score.
+              or use the arrows to switch soldiers. In Intent, choose a second soldier under Compare to
+              see both at the same time. Switch to Roster for the field log and score.
             </p>
             <h3>Inside a decision</h3>
             <p>
               Choose Perception to hide unseen opponents and show what the selected soldier remembers.
-              Check Contacts for the source, age and certainty of each report. Expand a priority under
-              Intent to see how the soldier weighed each choice. Violet circles mark areas worth a second
-              look.
+              Open a track in Contacts to see its priority, check what the soldier heard and replay each
+              observation. Map evidence plots the most recent estimates and how uncertain they were when
+              received. Expand a priority under Intent to see how the soldier weighed each choice. Violet
+              circles mark areas worth a second look.
             </p>
             <p>
               Open Analysis to review a hesitation, a judgment error or the time spent aiming. Select a
@@ -406,8 +408,9 @@ function App() {
               with the alternatives on the map.
             </p>
             <p>
-              Next decision pauses when the soldier changes intent. Use History to revisit an entry or a
-              point on the stress chart. Latest returns to the furthest step you have watched. In
+              Use the arrow beside Next decision to choose a moment such as a sighting, a peek over cover
+              or a judgment error. Press the button to advance to it. Use History to revisit an entry or
+              a point on the stress chart. Latest returns to the furthest step you have watched. In
               Results, open a soldier’s report to replay decisions or a battle log entry to watch at half
               speed.
             </p>

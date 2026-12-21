@@ -1,7 +1,7 @@
 import { distance, intersect, type Point, type Box, elevation } from './arena'
 import { clamp } from './model'
 import { bodyHit, type Strike, type Limb } from './body'
-import { noticeCasualty } from './perception'
+import { noticeCasualty, observeFall } from './perception'
 import { react } from './tactics'
 import { cancelAid, bloodLossRate } from './care'
 import type { Battle, Unit, Round } from './sim'
@@ -24,7 +24,10 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
     u.down = true
     u.burst = 0
     u.target = undefined
-    for (const mate of b.units) noticeCasualty(b, mate, u, true)
+    for (const mate of b.units) {
+      if (mate.side === u.side) noticeCasualty(b, mate, u, true)
+      else observeFall(b, mate, u)
+    }
   }
   if (killed && !u.dead) {
     u.dead = true
@@ -67,7 +70,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   u.woundTime = b.time
   cancelAid(b, u)
   u.burst = 0
-  u.aimed = 0
+  u.aimed = u.mind.carryAim = 0
   u.nextThink = b.time + 0.08
   u.cover = undefined
   u.mind.shelter = undefined

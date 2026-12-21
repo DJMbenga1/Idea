@@ -1,3 +1,4 @@
+import { occurred, type Stop } from './review'
 import { useEffect, useState, useRef } from 'react'
 import {
   Pause,
@@ -65,11 +66,40 @@ export function Live({
   const [perception, setPerception] = useState(false)
   const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
   const observer = inspecting && perception ? subject : undefined
-  const [reviewPath, mark] = useState<{ tick: number; id: number; index: number }>()
+  const [reviewPath, mark] = useState<{ tick: number; id: number; index?: number; contact?: number }>()
   const marked =
     observer && paused && reviewPath?.id === selected && reviewPath.tick === b.tick
       ? reviewPath.index
       : undefined
+  const plotted =
+    observer && paused && reviewPath?.id === selected && reviewPath.tick === b.tick
+      ? reviewPath.contact
+      : undefined
+  function plot(number: number) {
+    if (plotted === number) {
+      reset()
+      return
+    }
+    const contact =
+      subject.mind.contacts.find((c) => c.number === number) ??
+      subject.mind.archive.find((c) => c.number === number)
+    if (!contact) return
+    pause(true)
+    showMap()
+    const points = contact.trail.slice(0, 5)
+    const x = points.map((p) => p.x),
+      y = points.map((p) => screenY(b, p))
+    const left = Math.min(...x),
+      right = Math.max(...x),
+      top = Math.min(...y),
+      bottom = Math.max(...y)
+    camera.current = {
+      x: (left + right) / 2,
+      y: (top + bottom) / 2,
+      zoom: Math.max(1, Math.min(5, 50 / (right - left + 6), 28 / (bottom - top + 6))),
+    }
+    mark({ tick: b.tick, id: selected, contact: number })
+  }
   function showRoute(index: number) {
     const review = subject.mind.coverReview
     if (!review) return
@@ -114,6 +144,7 @@ export function Live({
     return clamp(Math.min(height * 0.5, width * 0.52, 350) / (2 * scale), 8, 26)
   }
   function track(unit: Unit) {
+    mark(undefined)
     opening.current = false
     auto(false)
     inspect(unit.side)
@@ -126,6 +157,7 @@ export function Live({
     opening.current = false
     const cam = camera.current
     auto(false)
+    if (plotted != null) mark(undefined)
     cam.zoom = clamp(cam.zoom * f, 1, 30)
     update()
   }
@@ -151,6 +183,8 @@ export function Live({
   // simulation step, including each soldier's evidence and choices.
   function seek(to: number) {
     if (!lab) return
+    reportMiss(undefined)
+    if (plotted != null) reset()
     mark(undefined)
     pause(true)
     if (opening.current && !focus) reset()
@@ -166,14 +200,17 @@ export function Live({
       update()
     }
   }
-  function next() {
+  const [miss, reportMiss] = useState<{ id: number; tick: number; stop: Stop }>()
+  function next(stop: Stop) {
     if (!lab || subject.down || b.outcome) return
-    const before = subject.mind.current
+    mark(undefined)
+    tail.current = 0
     pause(true)
     opening.current = false
     do {
       advance(1)
-    } while (!b.outcome && !subject.down && subject.mind.current === before)
+    } while (!b.outcome && !subject.down && !occurred(b, subject, stop))
+    reportMiss(occurred(b, subject, stop) ? undefined : { id: selected, tick: b.tick, stop })
     if (!focus && camera.current.zoom > 1.01) reset()
     update()
   }
@@ -192,6 +229,7 @@ export function Live({
     furthest.current = Math.max(furthest.current, b.tick)
   }
   function skip() {
+    if (plotted != null) reset()
     advance(limit * hz)
     checkpoint()
     update()
@@ -251,6 +289,7 @@ export function Live({
         !(e.target instanceof HTMLSelectElement)
       ) {
         e.preventDefault()
+        if (plotted != null) reset()
         pause((v) => !v)
       }
     }
@@ -264,7 +303,7 @@ export function Live({
       el.removeEventListener('wheel', wheel)
       window.removeEventListener('keydown', space)
     }
-  }, [confirm, b, observer, inspecting, focus, director])
+  }, [confirm, b, observer, inspecting, focus, director, plotted])
   useEffect(() => {
     let frame = 0,
       t = performance.now(),
@@ -371,6 +410,7 @@ export function Live({
             watched,
             observer,
             marked,
+            plotted,
           )
           lastDraw = id
           refreshAt = now + 650
@@ -399,6 +439,7 @@ export function Live({
     inspecting,
     observer,
     marked,
+    plotted,
   ])
   useEffect(
     () => () => {
@@ -470,6 +511,7 @@ export function Live({
               aria-label={paused ? 'Play' : 'Pause'}
               onClick={(e) => {
                 e.currentTarget.blur()
+                if (plotted != null) reset()
                 pause(!paused)
                 checkpoint()
               }}
@@ -507,10 +549,16 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.4.1 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.4.2 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
-              <button aria-pressed={!perception} onClick={() => setPerception(false)}>
+              <button
+                aria-pressed={!perception}
+                onClick={() => {
+                  if (plotted != null) reset()
+                  setPerception(false)
+                }}
+              >
                 <Eye size={14} />
                 All units
               </button>
@@ -522,6 +570,17 @@ export function Live({
                 <ScanEye size={14} />
                 Perception
               </button>
+            </div>
+          )}
+          {plotted != null && (
+            <button className="endPlot" onClick={reset}>
+              #{String(plotted).padStart(2, '0')} · Close evidence map
+            </button>
+          )}
+          {inspecting && miss?.id === selected && miss.tick === b.tick && (
+            <div className="missedStop" role="status">
+              No later {miss.stop} for {last(subject.s)} ·{' '}
+              {subject.down ? 'Soldier down' : 'Battle ended'}
             </div>
           )}
           {focus && !inspecting && (
@@ -655,6 +714,7 @@ export function Live({
               <button
                 aria-pressed={!inspecting}
                 onClick={() => {
+                  if (plotted != null) reset()
                   openInspector(false)
                   setPerception(false)
                 }}
@@ -683,6 +743,8 @@ export function Live({
               perception={perception}
               showMap={showMap}
               marked={marked}
+              plotted={plotted}
+              plot={plot}
               showRoute={showRoute}
             />
           ) : (
