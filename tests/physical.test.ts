@@ -591,14 +591,14 @@ test('internal damage boundaries never charge another penetration inside a survi
 })
 
 test('rewinding to the step before a breach restores the wall and reproduces the exact contact', () => {
-  const plan = toPlan({ ...defaults(), map: 0, seed: 42825 })
+  const plan = toPlan({ ...defaults(), map: 0, seed: 42829 })
   const b = new Battle(plan)
-  while (!b.outcome && b.rubble.length < 3) b.step()
-  const gap = b.rubble[2]
-  assert.equal(gap.tick / hz, 61.1)
+  while (!b.outcome && b.rubble.length < 4) b.step()
+  const gap = b.rubble[3]
+  assert.equal(gap.tick / hz, 44.975)
   const copy = resume({ plan, tick: gap.tick - 1, commands: [] }, false)
   assert.equal(occurred(copy, copy.units[0], 'breach'), false)
-  assert.equal(copy.rubble.length, 2)
+  assert.equal(copy.rubble.length, 3)
   const a = { x: gap.x - 1, y: gap.y + gap.d / 2 },
     c = { x: gap.x + gap.w + 1, y: a.y }
   assert.equal(clear(copy.boxes, a, c, 0, 0.38), false)
@@ -788,8 +788,9 @@ test('wear changes deflection only at the struck section of the same stone wall'
   const first = shot(16.5)
   assert.equal(first.result, 'Deflected')
   assert.equal(first.material?.strength, 1)
-  assert.equal(shot(16.5).result, 'Deflected')
-  const worn = shot(16.5)
+  // Space the marks apart to isolate section wear from a local chip.
+  assert.equal(shot(16.8).result, 'Deflected')
+  const worn = shot(17.1)
   assert.equal(worn.result, 'Stopped')
   assert.ok(worn.material!.strength < 0.8)
   const fresh = shot(18.5)

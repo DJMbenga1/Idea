@@ -143,6 +143,16 @@ export function ImpactDetail({
           {hit.stance} · {armor ? 'Teal marks armor' : 'No plates'}
         </span>
       </div>
+      {strike.tissue && (
+        <p>
+          Path across region · {(strike.tissue.depth * 100).toFixed(1)} cm ·{' '}
+          {strike.tissue.graze
+            ? 'Graze'
+            : strike.tissue.bone
+              ? 'Bone in path · ' + strike.tissue.bone
+              : 'Soft tissue'}
+        </p>
+      )}
       {armor && contact && before != null ? (
         <div className="plateImpact">
           <PlateGrid armor={armor} face={contact.face} zone={contact.zone} />

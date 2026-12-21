@@ -1,3 +1,4 @@
+import { settleStructures, type Collapse, type Pending } from './collapse'
 import { freshArmor, type Armor } from './armor'
 import { record, type Shot } from './ballistics'
 import {
@@ -24,6 +25,8 @@ import {
   soldier,
   weapons,
   type RecordBattle,
+  currentRules,
+  type Rules,
   type Command,
   type Order,
   type Plan,
@@ -286,6 +289,8 @@ export class Battle {
   dirty = false
   drops: Point[] = []
   effects: Impact[] = []
+  collapses: Collapse[] = []
+  unstable: Pending[] = []
   rubble: (Box & { tick: number; shooter: number; shot: number; contact: number })[] = []
   oppositionLeader?: Unit
   get map() {
@@ -313,7 +318,10 @@ export class Battle {
       ? 'Advance'
       : 'Balanced'
   }
-  constructor(public plan: Plan) {
+  constructor(
+    public plan: Plan,
+    public rules: Rules = currentRules,
+  ) {
     const { team, mission, reserve, start, route } = plan
     this.center = objective(mission.defend)
     this.duration = mission.defend ? 60 : limit
@@ -678,6 +686,7 @@ export class Battle {
     }
     this.traces = this.traces.filter((t) => this.time - t.when < 0.52)
     if (this.rounds.length) this.rounds = advanceRounds(this, this.rounds, 1 / hz)
+    if (this.unstable.length || this.collapses.length) settleStructures(this, 1 / hz)
     if (this.dirty) {
       this.dirty = false
       this.paths = new Paths(this.boxes)
@@ -734,7 +743,7 @@ export function tick(b: Battle, r: RecordBattle) {
   b.step()
 }
 export function resume(record: RecordBattle, replay: boolean) {
-  const b = new Battle(record.plan)
+  const b = new Battle(record.plan, record.rules)
   if (!replay) {
     while (!b.outcome && b.tick < record.tick) tick(b, record)
     for (const cmd of record.commands.slice(b.orders.length))

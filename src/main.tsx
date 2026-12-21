@@ -22,7 +22,7 @@ import {
   Crosshair,
   Swords,
 } from 'lucide-react'
-import { cash, date, rank, type Mission, type RecordBattle } from './model'
+import { currentRules, cash, date, rank, type Mission, type RecordBattle } from './model'
 import {
   createCompany,
   advance,
@@ -152,10 +152,11 @@ function App() {
       show('profile')
     },
   }
-  if (c.battle || replay)
+  const record = replay ?? c.battle
+  if (record)
     return (
       <Live
-        record={(replay || c.battle)!}
+        record={{ ...record, rules: record.rules ?? '0.6.5' }}
         replay={!!replay}
         save={(record) => change((d) => (d.battle = record))}
         finish={(b) => {
@@ -192,7 +193,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.6.5</small>
+            Blackridge<small>PMC Manager · v0.6.6</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -336,7 +337,15 @@ function App() {
               m={job}
               launch={(plan) => {
                 brief(undefined)
-                change((d) => (d.battle = { plan: structuredClone(plan), tick: 0, commands: [] }))
+                change(
+                  (d) =>
+                    (d.battle = {
+                      rules: currentRules,
+                      plan: structuredClone(plan),
+                      tick: 0,
+                      commands: [],
+                    }),
+                )
               }}
             />
           ) : r ? (
@@ -459,8 +468,10 @@ function App() {
               separately to see how much energy got through.
             </p>
             <p>
-              Select the name beside At impact to inspect that soldier. Expand Plate integrity to compare
-              both plates at the current battle time.
+              The gold bracket in Side view measures the path across the struck region. A shallow clip
+              clear of the modeled bones counts as a graze and causes less trauma. Select the name beside
+              At impact to inspect that soldier. Expand Plate integrity to compare both plates at the
+              current battle time.
             </p>
             <h3>Follow a magazine</h3>
             <p>
@@ -495,7 +506,20 @@ function App() {
               Resistance shows how much of the original material strength remained before impact. The
               table lists the layers along the shot line and the energy each absorbed. A glancing strike
               can deflect off stone or brick. A hit on a house lifts the roof for a cutaway. A round can
-              cross the room and strike a second wall. Soldiers need a gap to enter.
+              cross the room and strike a second wall. Soldiers need a gap to enter. A hit close to a
+              previous chip can pass deeper into the same material.
+            </p>
+            <h3>Follow a collapse</h3>
+            <p>
+              Next collapse finds a falling wall section or roof strip. Choose Watch fall to replay two
+              seconds at half speed. The dashed outline marks its original footprint. Use the time
+              buttons to compare airborne and settled pieces. Source shot returns to the strike that
+              started the failure.
+            </p>
+            <p>
+              A gap puts extra load on the sections beside it. A weak neighbor may fail after a delay. A
+              house roof spans its north and south walls. Losing either support drops that strip. Debris
+              can interrupt a soldier’s aim and slow movement after landing.
             </p>
             <h3>Wounds and first aid</h3>
             <p>

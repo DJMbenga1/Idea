@@ -1,3 +1,4 @@
+import { onRubble } from './collapse'
 import { clear, distance, elevation, type Point } from './arena'
 import { impairment } from './care'
 import { loadKg } from './handling'
@@ -27,7 +28,8 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
     (u.stance === 'Prone' ? 0.2 : u.stance === 'Crouching' ? 0.62 : 1) *
     (1 - clamp(grade, 0, 0.4)) *
     (b.mode(u) === 'Advance' ? 1.23 : 1) *
-    pace
+    pace *
+    (onRubble(b, u) ? 0.72 : 1)
   )
 }
 

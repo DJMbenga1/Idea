@@ -22,7 +22,7 @@ import {
   ScanEye,
   Brain,
 } from 'lucide-react'
-import { draw, coverCamera, flightCamera, pick, screenY, type Camera } from './view'
+import { draw, collapseCamera, coverCamera, flightCamera, pick, screenY, type Camera } from './view'
 import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
 import { weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
 import { Avatar, Modal, modes, explanation } from './ui'
@@ -77,6 +77,7 @@ export function Live({
     contact?: number
     signal?: number
     playThrough?: number
+    collapse?: number
     flight?: FlightReview
   }>()
   const flight =
@@ -117,7 +118,10 @@ export function Live({
     observer && paused && reviewPath?.id === selected && reviewPath.tick === b.tick
       ? reviewPath.contact
       : undefined
-  const watchUntil = observer && reviewPath?.id === selected ? reviewPath.playThrough : undefined
+  const collapse =
+    inspecting && !observer && reviewPath?.id === selected ? reviewPath.collapse : undefined
+  const watchUntil =
+    (observer || collapse != null) && reviewPath?.id === selected ? reviewPath.playThrough : undefined
   const signal =
     observer &&
     reviewPath?.id === selected &&
@@ -243,7 +247,8 @@ export function Live({
   const initial = useRef(record)
   const update = () => refresh((t) => t + 1)
   const checkpoint = () => {
-    if (!replay && !lab) save({ plan: b.plan, commands: b.orders.map((o) => ({ ...o })), tick: b.tick })
+    if (!replay && !lab)
+      save({ rules: b.rules, plan: b.plan, commands: b.orders.map((o) => ({ ...o })), tick: b.tick })
   }
   function closeZoom() {
     const width = canvas.current?.clientWidth ?? 1100
@@ -294,7 +299,7 @@ export function Live({
   function seek(to: number) {
     if (!reviewable) return
     reportMiss(undefined)
-    if (flight || plotted != null || signal != null) reset()
+    if (flight || collapse != null || plotted != null || signal != null) reset()
     mark(undefined)
     pause(true)
     if (opening.current && !focus) reset()
@@ -316,6 +321,33 @@ export function Live({
   const [review, requestReview] = useState<ReviewRequest | undefined>(
     moment?.handover ? { tab: 'Team', sequence: 1 } : undefined,
   )
+  function reviewCollapse(index: number, offset = 0, watch = false) {
+    const event = b.collapses[index]
+    if (!event) return
+    const snapshot = seek(event.tick + Math.round(offset * hz))
+    if (!snapshot) return
+    const { shooter, shot } = event.source
+    reset()
+    inspect(snapshot.units.find((u) => u.s.id === shooter)!.side)
+    selectUnit(shooter)
+    setPerception(false)
+    camera.current = collapseCamera(event)
+    mark({
+      tick: snapshot.tick,
+      id: shooter,
+      collapse: index,
+      playThrough: watch ? event.tick + 2 * hz : undefined,
+    })
+    requestReview((prev) => ({
+      tab: 'Shots',
+      sequence: (prev?.sequence ?? 0) + 1,
+      shot: { shooter, index: shot },
+    }))
+    if (watch && !snapshot.outcome) {
+      setSpeed(0.5)
+      pause(false)
+    }
+  }
   function reviewHit(shooter: Unit, index: number, layer?: number) {
     const id = shooter.s.id
     const c = layer == null ? undefined : shooter.shotLog[index].contacts[layer]
@@ -368,6 +400,10 @@ export function Live({
     const found = occurred(b, subject, stop)
     if (found && (stop === 'reload' || stop === 'malfunction')) {
       reviewWeapon(weaponStop(b, stop)!.soldier, b.tick)
+      return
+    }
+    if (found && stop === 'collapse') {
+      reviewCollapse(b.collapses.findIndex((e) => e.tick === b.tick))
       return
     }
     if (found && stop === 'breach') {
@@ -432,7 +468,7 @@ export function Live({
     furthest.current = Math.max(furthest.current, b.tick)
   }
   function skip() {
-    if (flight || plotted != null || signal != null) reset()
+    if (flight || collapse != null || plotted != null || signal != null) reset()
     advance(limit * hz)
     checkpoint()
     update()
@@ -528,7 +564,7 @@ export function Live({
         advance(watchUntil == null ? n : Math.min(n, watchUntil - b.tick))
         if (watchUntil != null && (b.tick >= watchUntil || b.outcome)) {
           pause(true)
-          mark({ tick: b.tick, id: selected, signal })
+          mark({ tick: b.tick, id: selected, signal, collapse })
         }
         if (audio) audio.play(b, camera.current, before)
         if (b.tick - saved > 2 * hz || b.outcome) {
@@ -622,6 +658,7 @@ export function Live({
             plotted,
             signal,
             flight,
+            collapse == null ? undefined : b.collapses[collapse],
           )
           lastDraw = id
           refreshAt = now + 650
@@ -653,6 +690,7 @@ export function Live({
     plotted,
     signal,
     watchUntil,
+    collapse,
     flight,
   ])
   useEffect(
@@ -763,13 +801,16 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.6.5 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">
+            v0.6.6 · {b.rules === '0.6.5' && 'Legacy physics · '}
+            {software ? 'Software 3D' : 'WebGL 3D'}
+          </small>
           {inspecting && (
             <div className="fieldMode">
               <button
                 aria-pressed={!perception}
                 onClick={() => {
-                  if (flight || plotted != null || signal != null) reset()
+                  if (flight || collapse != null || plotted != null || signal != null) reset()
                   setPerception(false)
                 }}
               >
@@ -785,6 +826,11 @@ export function Live({
                 Perception
               </button>
             </div>
+          )}
+          {collapse != null && (
+            <button className="endPlot" onClick={reset}>
+              <CrosshairIcon size={13} /> Close collapse view
+            </button>
           )}
           {flight && (
             <button className="endPlot" onClick={reset}>
@@ -946,7 +992,7 @@ export function Live({
               <button
                 aria-pressed={!inspecting}
                 onClick={() => {
-                  if (flight || plotted != null || signal != null) reset()
+                  if (flight || collapse != null || plotted != null || signal != null) reset()
                   openInspector(false)
                   setPerception(false)
                 }}
@@ -968,6 +1014,8 @@ export function Live({
           )}
           {inspecting ? (
             <Inspector
+              reviewCollapse={reviewCollapse}
+              collapse={collapse}
               reviewHit={reviewHit}
               reviewWeapon={reviewWeapon}
               mapShot={mapShot}

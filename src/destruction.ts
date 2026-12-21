@@ -18,6 +18,11 @@ function sectionRange(box: Box, s: CoverState) {
   return { first, last: first + Math.round((vertical ? box.d : box.w) / step) - 1 }
 }
 
+export function includesSection(box: Box, index: number) {
+  const { first, last } = sectionRange(box, box.structure!)
+  return index >= first && index <= last
+}
+
 export function sectionAt(box: Box, p: Point) {
   const s = box.structure!
   const { first, last } = sectionRange(box, s)
@@ -59,8 +64,22 @@ export function damageCover(map: number, box: Box, p: Point & { z: number }, dep
     face: box.face,
   }
   const { first, last } = sectionRange(box, s)
-  box.integrity = Math.min(...s.health.slice(first, last + 1)) * full
-  if (s.health[section] > 0) return { damage }
+  if (s.health[section] > 0) {
+    box.integrity = Math.min(...s.health.slice(first, last + 1)) * full
+    return { damage, fallen: undefined, survivors: undefined }
+  }
+  return { damage, ...splitSection(box, section) }
+}
+
+// Support failures open the same physical gap without fabricating another
+// bullet, impact mark or loss of projectile energy.
+export function splitSection(box: Box, section: number) {
+  const { kind, h, structure: s } = box
+  if (!s || !includesSection(box, section)) throw new Error('Section no longer standing')
+  const full = durability(kind)!
+  const { first, last } = sectionRange(box, s)
+  s.health[section] = 0
+  box.integrity = 0
   const step = sectionWidth(s)
   const span = (start: number, end: number): Box => {
     const length = (end - start + 1) * step
@@ -74,11 +93,15 @@ export function damageCover(map: number, box: Box, p: Point & { z: number }, dep
       kind,
       structure: s,
       face: box.face,
+      roof: box.roof,
       integrity: Math.min(...s.health.slice(start, end + 1)) * full,
     }
   }
   const survivors: Box[] = []
   if (section > first) survivors.push(span(first, section - 1))
   if (section < last) survivors.push(span(section + 1, last))
-  return { damage, survivors, fallen: span(section, section) }
+  return {
+    survivors,
+    fallen: { ...span(section, section), base: s.base, structure: undefined, roof: undefined },
+  }
 }

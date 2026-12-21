@@ -272,6 +272,7 @@ function rig(u: Unit, time: number, stance: Stance) {
 }
 export type { Plate } from './armor'
 export interface Strike {
+  tissue?: { depth: number; bone?: string; graze: boolean }
   part: Part
   limb?: Limb
   region?: string
@@ -452,4 +453,47 @@ export function bodyHit(u: Unit, time: number, a: Vec, v: Vec, maxT: number): Bo
   const speed = Math.hypot(...v)
   const direction: Vec = speed ? [v[0] / speed, v[1] / speed, v[2] / speed] : [1, 0, 0]
   return { ...hit, body, direction, part, region, limb, plate: hit.contact?.face }
+}
+
+// Measure the connected chord in the struck region, merging overlapping
+// joint and limb shapes so a seam between two volumes is never a graze.
+export function tissuePath(hit: BodyStrike) {
+  const { body, point, direction, part, limb } = hit
+  const end = along(point, direction, 2)
+  const reverse = direction.map((n) => -n) as Vec
+  const spans: { enter: number; exit: number; index: number }[] = []
+  for (const [index, v] of body.volumes.entries()) {
+    if (v.part !== part || v.limb !== limb) continue
+    const enter = index === hit.index ? 0 : castBody(body, point, direction, 2, [index])?.t
+    if (enter == null) continue
+    const back = castBody(body, end, reverse, 2, [index])
+    if (back) spans.push({ enter, exit: 2 - back.t, index })
+  }
+  let depth = 0
+  const cores: Volume[] = []
+  for (const span of spans.sort((a, b) => a.enter - b.enter)) {
+    if (span.enter > depth + 1e-6) break
+    depth = Math.max(depth, span.exit)
+    const volume = body.volumes[span.index],
+      shape = volume.shape
+    if ('end' in shape) {
+      const radius = part === 'leg' ? 0.021 : 0.014
+      cores.push({ ...volume, shape: { ...shape, radius, tip: radius } })
+    } else if (volume.region !== 'chest' && volume.region !== 'abdomen') {
+      const scale = volume.region === 'skull' ? 0.9 : volume.region === 'pelvis' ? 0.72 : 0.52
+      cores.push({ ...volume, shape: { ...shape, radii: shape.radii.map((r) => r * scale) as Vec } })
+    }
+  }
+  if (part === 'torso' || part === 'abdomen') {
+    const center = along(body.hip, body.front, -0.065)
+    cores.push({
+      part,
+      region: 'spine',
+      center,
+      shape: { end: along(center, body.up, body.length), radius: 0.023, tip: 0.019 },
+    })
+  }
+  const core = castBody({ ...body, volumes: cores }, point, direction, depth)
+  const bone = core ? cores[core.index].region : undefined
+  return { depth, bone, graze: !bone && depth < 0.045 }
 }

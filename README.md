@@ -1,18 +1,30 @@
 # Blackridge
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. In v0.6.5 a round can cross a room, strike a second wall and leave a gap that changes where soldiers can move. The shot inspector shows which layers absorbed the energy and what was standing at the time.
+A single-player browser game about running a private military company in fictional Vardania, March 2005. In v0.6.6 a hit can start a sequence of failures. Follow a round from the first chip in a wall to the moment debris lands, then check how the opening changes movement.
 
-## Physical reality in 0.6.5
+## Physical reality in 0.6.6
+
+### Follow a collapse
+
+Use **Playground** with the starting four-on-four teams and **Adaptive squad**. Start the battle and pause. Choose **Next collapse** from the playback menu to go to the next falling wall section or roof strip. Each stop selects the soldier whose shot started the failure.
+
+| Map and seed | Stop | What to check |
+| --- | --- | --- |
+| Karsk Valley · 42828 | First, 00:51.70 | Traoré’s shot #17 breaks the north wall. Choose **Watch fall** for two seconds at half speed. The wall sheds 16 pieces. |
+| Karsk Valley · 42828 | Second, 00:52.07 | The roof strip above section 3 loses its north support. Select **+0.4 s** to see the tiles falling and **+1.6 s** to see them settled. |
+| Belov Mill · 42819 | Third, 00:25.22 | A section that retained 40% of its capacity fails under a 42% load. **Source shot** takes you to Novak’s shot #14. |
+
+The dashed gold outline marks the original footprint. The counts and height refer to the selected section. **Start** restores the instant it gave way. **Shots → Collapses** lists failures observed so far. **Latest** returns to the furthest observed step. A shot can precede a support failure by several steps, so the original shot diagram can still show a standing wall.
 
 ### Inspect a building breach
 
 1. In **Playground**, choose **Karsk Valley** with seed **42828** and the starting four-on-four teams. Start the battle, press **Resolve** and open **Inspector → Shots → Breaches**.
 2. Choose **Traoré #17** at **00:51.70**. The roof has lifted to expose the ground floor. Teal outlines mark standing sections. The dashed gold rectangle marks a two-meter gap in the north wall.
 3. Switch between **Before** and **After**. The third section from the west had 20% integrity left. The strike brought it down. The diagram changes while the map stays at the end of the step.
-4. Read **Resistance**. The damaged section still offered 59% of the resistance of intact material. The round arrived with 97% of its launch energy. The outer plaster took 25% and the timber took the remaining 72%. The inner plaster was never reached. The shot stopped even though the section fell.
+4. Read **Resistance**. The damaged section still offered 59% of the resistance of intact material. The round arrived with 97% of its launch energy. The outer plaster took 25% and the timber took the remaining 72%. The inner plaster was never reached. The shot stopped 110.6 cm along the oblique path into the wall. The gold bar shows how far it got. Choose **Watch collapse** to follow the falling section.
 5. Choose **Show full flight** to follow the round. Select **Inspect #** to reopen a contact. **Latest** restores access to later events after a rewind.
 
-**Next breach** finds the next collapse anywhere on the map. Crates, stone barricades, mill walls and house walls all appear in the same list.
+**Next breach** finds the next opening caused directly by a shot. Crates, stone barricades, mill walls and house walls all appear in the same list.
 
 ### Follow a magazine
 
@@ -70,15 +82,17 @@ The profile plots height above the map datum against distance traveled. Its vert
 
 ### What determines the outcome
 
-- **Flight and cover.** Each round leaves the animated barrel with its own velocity. Gravity changes its pitch and drag reduces its speed. Each step checks the swept segment for the first intersection, then spends any remaining time after a penetration or reflection. The solver measures the thickness of each layer along the shot line. A glancing hit on a crate can clip a plank without reaching the packing. Tree trunks have bark, mill walls have brick and infill, and houses have plaster over timber. The solver charges the entire path once at entry, even across a step boundary. A layer that leaves less than 10% of launch energy absorbs the remainder. Wear lowers resistance and reduces the range of angles that can produce a deflection. Incidence is measured from the surface normal, so 0° is square on and 90° is grazing. Shallow strikes can reflect off stone and masonry. A sight line that crosses the top of low cover is blocked in both directions.
-- **Destructible cover.** A crate breaks as a single unit. Stone barricades, mill walls and the four walls of each house have independent sections about two meters wide. On the first hit the house switches to a cutaway view. The room between opposing walls costs no material energy. A strike weakens its section according to the energy deposited there. Intact sections form one continuous collision volume. When a section fails, the entire height of that section falls. The surviving ends keep their original elevation and damage. Later rounds in the same step can cross the gap. Soldiers reconsider lost shelter and navigation updates at the end of the step. Rubble is decorative.
+- **Flight and cover.** Each round leaves the animated barrel with its own velocity. Gravity changes its pitch and drag reduces its speed. Each step checks the swept segment for the first intersection, then spends any remaining time after a penetration or reflection. The solver measures the thickness of each layer along the shot line. A glancing hit on a crate can clip a plank without reaching the packing. Tree trunks have bark, mill walls have brick and infill, and houses have plaster over timber. The solver evaluates the full path once at entry, even across a step boundary. A strike within 16 cm of a previous chip on the same section can reduce entry resistance by up to 22%, fading with distance in three dimensions. Deeper layers still have their usual section resistance. When a layer stops the round, the inspector estimates the distance reached from the fraction of its resistance overcome. A layer that leaves less than 10% of launch energy absorbs the remainder. Wear lowers resistance and reduces the range of angles that can produce a deflection. Incidence is measured from the surface normal, so 0° is square on and 90° is grazing. Shallow strikes can reflect off stone and masonry. A sight line that crosses the top of low cover is blocked in both directions.
+- **Destructible cover.** A crate breaks as a single unit. Stone barricades, mill walls and the four walls of each house have independent sections about two meters wide. On the first hit the house switches to a cutaway view. The room between opposing walls costs no material energy. A strike weakens its section according to the energy deposited there. Intact sections form one continuous collision volume. When a section fails, the entire height of that section falls. The surviving ends keep their original elevation and damage. Later rounds in the same step can cross the gap. Soldiers reconsider lost shelter and navigation updates at the end of the step. Crate and low barricade rubble is decorative.
+- **Loss of support.** Each missing neighbor adds a load of 42% of original capacity to a mill section or 50% to a house section. If the section’s remaining integrity is lower, it fails after a delay based on how overloaded it is. This can start another failure. A house roof spans the north and south walls in strips. Each strip releases once, 15 steps after the first end support falls.
+- **Falling debris.** Fragments tumble under gravity, meet standing cover, bounce and settle. A fragment can strike a moving body, disrupting aim and balance and interrupting first aid. Each falling section can stagger a given soldier once. These impacts do not count as gunshot wounds. Settled debris on the ground reduces the desired walking speed by 28% while crossing it.
 - **Timing and near misses.** Within each 25 ms step, the earliest contact takes effect first. A round can break a barricade or weaken a plate before a later round reaches it. Exact ties follow launch order. A close pass triggers stress once per soldier per round, when the round passes the soldier with a clear line between them. Cover can shield the soldier. Height above the soldier’s stance counts toward clearance.
-- **Body and vest.** The skull and jaw turn with the head independently of the torso. Tapered capsules follow the neck and limbs. Ellipsoids model the chest, abdomen, pelvis, shoulders, elbows, knees, hands and feet. The impact views use the collision shapes saved when the round arrived. The first region touched counts, including an arm in front of a vest. Front and back plates follow the chest separately, leaving the sides and lower abdomen exposed.
+- **Body and vest.** The skull and jaw turn with the head independently of the torso. Tapered capsules follow the neck and limbs. Ellipsoids model the chest, abdomen, pelvis, shoulders, elbows, knees, hands and feet. The impact views use the collision shapes saved when the round arrived. A gold bracket in **Side view** measures the path across the connected part of that region. Overlapping volumes on the same limb count once. A path shorter than 4.5 cm that misses the modeled bones is a graze. Shorter grazes cause less trauma and bleeding. In Belov Mill seed 42822, compare Nasser’s shot #8 against Hayes’s upper arm with Costa’s shot #6. The first region touched counts, including an arm in front of a vest. Front and back plates follow the chest separately, leaving the sides and lower abdomen exposed.
 - **Plate damage.** Each plate begins a battle with nine intact zones. The angle of the incoming round changes the effective thickness, with a cap at grazing angles. Resistance depends on the struck zone’s integrity. A stop can cause blunt trauma. A penetration breaks the zone and passes residual energy to the body. Zones sharing an edge absorb some damage. A broken zone offers no further resistance. The opposite plate takes no damage.
 - **Handling and ammunition.** Recoil carries into the next shot and settles over time. Posture, injuries and balance affect control. A swap takes the fullest spare, keeps a partial magazine separate and drops an empty one. Reloading moves the support hand and its collision volume with the action timer. Nearby teammates with the same weapon can pass a whole magazine. Heat, fatigue and fieldcraft affect the chance of a malfunction. A misfire discards a dud. A feed jam takes longer to clear and retains the round.
 - **Movement.** Acceleration limits starting, turning and stopping. Abrupt changes, impacts and firing disturb balance. The weapon, magazines, ammunition, dressing and vest contribute to carried weight. Distance, climbing, stance and changes of speed affect fatigue. Rest restores balance and reduces fatigue.
 
-The dimensions, material resistance, injuries and handling values are approximations for gameplay. A house has a single open room. Roofs are visual, and the game does not simulate load transfer, falling debris or progressive structural collapse. Energy percentages are relative to each round at launch. Bodies stop the round at the first struck region. Downed soldiers are excluded from further hits. The simulation samples the pose once per step, and the display enlarges figures for readability. Replaying an older save with this version can change the whole encounter. Earlier walkthroughs and benchmarks below describe their original builds.
+The dimensions, material strengths, load thresholds, injury effects and movement values are gameplay approximations. Each house has one room. Wall loads pass to immediate neighbors, and roof strips fall independently. The simulation tracks fragment centers and does not resolve collisions between fragments. Roof geometry is hidden in the cutaway and does not intercept bullets. Bodies stop a projectile in the first struck region. The measured tissue path describes its geometry. The model omits individual organs and most small bones. Downed soldiers are excluded from further hits. The simulation samples poses once per step and enlarges figures for readability. Earlier walkthroughs and benchmarks below describe their original builds.
 
 ## Changes of command in 0.5.2
 
@@ -176,7 +190,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-The battlefield shows **v0.6.5 · WebGL 3D** or **v0.6.5 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+The battlefield shows **v0.6.6 · WebGL 3D** or **v0.6.6 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -203,7 +217,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.6.5. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy physics**. This keeps the previous release’s rules for existing campaigns in progress. Records from builds before v0.6.5 can still play out differently. New battles use v0.6.6. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -228,19 +242,21 @@ npm run dev
 
 ## Simulation checks
 
-### Shot accounting in v0.6.5
+### Shot accounting in v0.6.6
 
 `npm run physics` cycles through all four maps with seeds 42817–42840. The audit checks that every issued magazine ends up in a weapon, in a pouch or discarded empty. Every cartridge that left a magazine must be accounted for exactly once as fired, discarded as a dud, chambered or blocked in a feed. The audit verifies flight times, distance, energy, struck body regions and plate zones. It checks that layer thicknesses add up to the full material path and energy losses add up to the total recorded for the contact. It matches every opening to a shot and checks the history and remaining solid sections of damaged cover.
 
-| Outcome across 24 matches | v0.6.0 | v0.6.1 | v0.6.2 | v0.6.3 | v0.6.4 | v0.6.5 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Left the map | 1,107 | 1,171 | 1,156 | 1,147 | 1,150 | 1,204 |
-| Stopped on terrain, cover or armor | 678 | 769 | 760 | 718 | 717 | 715 |
-| Reached a body region | 192 | 208 | 207 | 192 | 193 | 193 |
-| Airborne when the battle ended | 3 | 6 | 6 | 2 | 1 | 0 |
-| **Total rounds** | **1,980** | **2,154** | **2,129** | **2,059** | **2,061** | **2,112** |
+| Outcome across 24 matches | v0.6.0 | v0.6.1 | v0.6.2 | v0.6.3 | v0.6.4 | v0.6.5 | v0.6.6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Left the map | 1,107 | 1,171 | 1,156 | 1,147 | 1,150 | 1,204 | 1,222 |
+| Stopped on terrain, cover or armor | 678 | 769 | 760 | 718 | 717 | 715 | 705 |
+| Reached a body region | 192 | 208 | 207 | 192 | 193 | 193 | 180 |
+| Airborne when the battle ended | 3 | 6 | 6 | 2 | 1 | 0 | 1 |
+| **Total rounds** | **1,980** | **2,154** | **2,129** | **2,059** | **2,061** | **2,112** | **2,108** |
 
-The v0.6.5 matches started with 960 magazines. Soldiers began 16 reloads and fired 11 retained chambered rounds after a swap. Five misfires and seven feed jams produced no projectiles. There were 543 strikes on destructible cover, 37 broken stone sections, 16 broken mill sections and 31 shattered crates. The audit recorded 297 strikes on worn material, 164 penetrations, 34 deflections and 2,188 close passes. Of 195 impacts on soldiers, two stopped at armor and two penetrated intact or damaged plate zones. No house sections fell in this sample. A separate regression test uses Karsk Valley seed 42828 to check a house breach and rewind.
+The 24 matches in v0.6.6 started with 960 magazines. Soldiers began 18 reloads and fired nine retained rounds. Eight misfires and ten feed jams produced no projectiles. The audit recorded 495 hits on destructible cover, including 24 at previous chips. There were 154 penetrations, 33 deflections and 2,168 close passes. Of 181 soldier impacts, one stopped at armor. The remaining hits included seven grazes and 52 paths intersecting modeled bones.
+
+Shots broke 39 stone sections, nine mill sections and 26 crates. One more mill section failed after losing support. The ten mill failures released 160 fragments. The 24 matches contained no roof failures or debris strikes on soldiers. Separate tests cover those cases, delayed chain reactions, simultaneous loss of both roof supports and replay after a collapse.
 
 ### Leadership changes in v0.5.2
 
@@ -315,6 +331,7 @@ All 224 campaign checks finished before the limit. Difficulty still needs tuning
 - `src/handling.ts` manages recoil, heat, load and stoppages. `src/motion.ts` applies acceleration, weight and exertion.
 - `src/material.ts` computes layer thickness, resistance and energy loss. `src/ballistics.ts` resolves surface intersections and records contact data for `src/shots.tsx`.
 - `src/destruction.ts` tracks damage by section and splits breached walls into surviving pieces. `src/coverImpact.tsx` shows the structure before and after a contact.
+- `src/collapse.ts` schedules support failures and integrates debris motion. `src/collapseReview.tsx` shows the cause, elapsed time, debris counts and strikes.
 - `src/body.ts` shares an articulated pose between collision volumes and animated models. `src/physics.ts` handles gravity, penetration, ricochet, damage to cover, injuries and bleeding. `src/care.ts` manages treatment decisions, interruptions and stabilization.
 - `src/figures.ts` and `src/tailoring.ts` use instanced Three.js meshes with an orthographic camera. `src/inspection.tsx` uses the same animated figures for the soldier editor. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. `src/useFigures.ts` switches to the CPU renderer in `src/software.ts` if WebGL 2 is unavailable or the context is lost. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.
 - `src/playground.tsx`, `src/main.tsx`, `src/ui.tsx` and `src/live.tsx` provide the React interface, saves, playback and radio commands.

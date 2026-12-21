@@ -22,7 +22,9 @@ export function coverLabel(kind: string, face?: Box['face']) {
 
 function LayerReport({ contact }: { contact: Contact }) {
   if (!contact.material) return null
-  const { strength, layers } = contact.material
+  const { strength, layers, chipping } = contact.material
+  const depth = layers.reduce((n, l) => n + l.traveled, 0)
+  const last = layers.findLast((l) => l.traveled > 0)
   const bounce = contact.result === 'Deflected'
   return (
     <section className="layerReport" aria-label="Material resistance">
@@ -30,6 +32,9 @@ function LayerReport({ contact }: { contact: Contact }) {
         <b>Resistance</b>
         <span>{Math.round(strength * 100)}% of intact</span>
       </div>
+      {chipping >= 0.005 && (
+        <p>Earlier chip · {Math.round(chipping * 100)}% less resistance at the entry face</p>
+      )}
       {bounce ? (
         <p>
           Glanced off {layers[0].name.toLowerCase()} at{' '}
@@ -37,7 +42,14 @@ function LayerReport({ contact }: { contact: Contact }) {
         </p>
       ) : (
         <>
-          <div className="layerRow">
+          <div className="layerPath" aria-hidden="true">
+            {layers.map((l, i) => (
+              <div key={i} style={{ flexGrow: l.length }}>
+                <span style={{ width: (100 * l.traveled) / l.length + '%' }} />
+              </div>
+            ))}
+          </div>
+          <div className="layerRow layerHead">
             <span>Layer</span>
             <span>Thickness</span>
             <span>Energy lost</span>
@@ -51,7 +63,12 @@ function LayerReport({ contact }: { contact: Contact }) {
               </span>
             </div>
           ))}
-          <p>Thickness along the shot line. Losses use launch energy.</p>
+          {contact.result === 'Stopped' && last && (
+            <p>
+              <b>Stopped in {last.name.toLowerCase()}</b> · {(100 * depth).toFixed(1)} cm into cover
+            </p>
+          )}
+          <p>Gold shows depth reached along the shot line. Losses use launch energy.</p>
         </>
       )}
     </section>
@@ -60,7 +77,15 @@ function LayerReport({ contact }: { contact: Contact }) {
 
 // Unfold the long face from west to east or north to south. Vertical
 // placement is relative to the original foundation, even after a split.
-export function CoverImpact({ contact, fullFlight }: { contact: Contact; fullFlight: () => void }) {
+export function CoverImpact({
+  contact,
+  fullFlight,
+  follow,
+}: {
+  contact: Contact
+  fullFlight: () => void
+  follow?: () => void
+}) {
   const d = contact.damage!
   const [before, setBefore] = useState(false)
   const pattern = useId()
@@ -182,6 +207,11 @@ export function CoverImpact({ contact, fullFlight }: { contact: Contact; fullFli
         {contact.result} at {Math.abs(z).toFixed(2)} m {z < 0 ? 'below' : 'above'} the base ·{' '}
         {Math.round(contact.before * 100)}% → {Math.round(contact.after * 100)}% energy
       </p>
+      {follow && (
+        <button className="openFlight" onClick={follow}>
+          Watch collapse
+        </button>
+      )}
       <LayerReport contact={contact} />
       <button className="openFlight" onClick={fullFlight}>
         Show full flight

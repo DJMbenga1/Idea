@@ -142,9 +142,9 @@ export function surface(map: number, r: Round, delta: Vec, box: Box, maxT: numbe
   return first
 }
 
-export function response(r: Round, hit: Surface) {
+export function response(r: Round, hit: Surface, scars = true) {
   // Read damage now, after all earlier strikes in this step have landed.
-  return resist(hit.box, r, r.energy, weapons[r.from.s.gun].penetration, hit.incidence, hit.path)
+  return resist(hit.box, r, r.energy, weapons[r.from.s.gun].penetration, hit.incidence, hit.path, scars)
 }
 
 // Replay interpolates only the already integrated path. Energy changes at the

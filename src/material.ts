@@ -1,5 +1,5 @@
 import { durability, type Box, type Point } from './arena'
-import { integrityAt } from './destruction'
+import { sectionAt, integrityAt } from './destruction'
 import { clamp } from './model'
 import type { Vec } from './body'
 
@@ -50,8 +50,8 @@ const materials: Record<Box['kind'], Profile> = {
   },
 }
 
-export type Layer = { name: string; length: number; cost: number; absorbed: number }
-export type MaterialTrace = { strength: number; layers: Layer[] }
+export type Layer = { name: string; length: number; cost: number; absorbed: number; traveled: number }
+export type MaterialTrace = { strength: number; layers: Layer[]; chipping: number }
 
 // Intersect the inset box with the complete line through the outer slab.
 // Bounds are relative to entry. Distances can extend beyond the current tick.
@@ -86,21 +86,34 @@ export function materialPath(kind: Box['kind'], min: Vec, max: Vec, dir: Vec, le
 
 export function resist(
   box: Box,
-  point: Point,
+  point: Point & { z: number },
   energy: number,
   penetration: number,
   incidence: number,
   path: ReturnType<typeof materialPath>,
+  scars = true,
 ) {
   const m = materials[box.kind]
   const full = durability(box.kind)
   const health = full == null ? 1 : clamp((integrityAt(box, point) ?? full) / full, 0, 1)
   const strength = 1 - m.wear * (1 - health)
-  const threshold = m.glance * strength
+  // A chip weakens only the entry facing. Marks on the reverse face, at
+  // another height or across a section boundary cannot reduce this cost.
+  let chipping = 0
+  const s = box.structure
+  if (scars && s) {
+    const section = sectionAt(box, point)
+    for (const mark of s.marks) {
+      if (mark.section !== section) continue
+      const gap = Math.hypot(mark.x - point.x, mark.y - point.y, s.base + mark.height - point.z)
+      chipping = Math.max(chipping, 0.22 * (1 - gap / 0.16))
+    }
+  }
+  const threshold = m.glance * strength * (1 - chipping)
   const bounce = incidence < threshold && energy > 0.56
   let after = energy
   const layers = path.map(({ name, length, resistance }, i) => {
-    const cost = (length * resistance * strength) / penetration
+    const cost = ((length * resistance * strength) / penetration) * (i === 0 ? 1 - chipping : 1)
     const incoming = after
     if (bounce) {
       if (i === 0) after = energy * m.retention * strength * (1.2 - (0.4 * incidence) / threshold)
@@ -109,8 +122,9 @@ export function resist(
     }
     // Residual energy below the flight cutoff is spent at the contact.
     if (after < 0.1) after = 0
-    return { name, length, cost, absorbed: incoming - after }
+    const traveled = bounce ? 0 : length * Math.min(1, incoming / cost)
+    return { name, length, cost, traveled, absorbed: incoming - after }
   })
   const result = !after ? 'Stopped' : bounce ? 'Deflected' : 'Penetrated'
-  return { after, result, material: { strength, layers } } as const
+  return { after, result, material: { strength, layers, chipping } } as const
 }

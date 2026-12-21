@@ -1,9 +1,10 @@
-import { damageCover, sectionAt } from './destruction'
+import { damageCover } from './destruction'
+import { removeSection, checkSupport } from './collapse'
 import { strikePlate } from './armor'
 import { distance, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
 import { clamp, weapons } from './model'
-import { bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
+import { tissuePath, bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
 import { noticeCasualty, observeFall } from './perception'
 import { react } from './tactics'
 import { cancelAid, bloodLossRate } from './care'
@@ -94,8 +95,12 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
             : 0.54
   // A perforated plate still transfers some of the absorbed energy as blunt
   // trauma. Only the penetrating component causes bleeding.
+  // A shallow edge clip transfers less trauma than a strike through the
+  // region. A plate still transfers its blunt component independently.
+  const graze = hit.tissue?.graze
   const penetrating = armor ? 0 : r.energy
-  const amount = factor * (penetrating + (incident - penetrating) * 0.38)
+  const transfer = graze ? 0.25 + (0.75 * hit.tissue!.depth) / 0.045 : 1
+  const amount = factor * (penetrating * transfer + (incident - penetrating) * 0.38)
   u.balance = Math.max(0, u.balance - amount * (part === 'leg' ? 1.3 : 0.75))
   if (r.from.side !== u.side) r.from.hits++
   u.attacker = r.from
@@ -119,13 +124,14 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   react(b, u, r.from, amount * 58, u.threatAngle)
   const sever =
     limb &&
+    !graze &&
     r.energy > 0.73 &&
     ((u.injuries.includes(limb) && r.energy >= 0.995) ||
       b.rng() < (u.injuries.includes(limb) ? 0.18 : r.from.s.gun === 2 ? 0.045 : 0.016))
   if (limb) u.injuries.push(limb)
   if (sever) u.lost = limb
   u.conscious = clamp(u.conscious - amount * 82 - (sever ? 50 : 0))
-  const bleed = sever ? 2.85 : factor * penetrating * (limb ? 1.45 : 1.86)
+  const bleed = sever ? 2.85 : factor * penetrating * transfer * (limb ? 1.45 : 1.86)
   u.wounds.push({
     time: b.time,
     part,
@@ -194,36 +200,23 @@ function revealWalls(b: Battle, house: Box, walls: Box[]) {
 
 function breakCover(b: Battle, r: Round, box: Box, deposited: number) {
   const result = damageCover(b.map, box, r, deposited)
-  if (!result?.fallen) return result?.damage
-  const { damage, fallen, survivors } = result
-  b.rubble.push({
-    ...fallen,
-    structure: undefined,
+  if (!result) return
+  const { damage } = result
+  const source = {
     tick: b.tick,
     shooter: r.from.s.id,
     shot: r.from.shotLog.indexOf(r.shot),
     contact: r.shot.contacts.length,
-  })
-  b.boxes.splice(b.boxes.indexOf(box), 1, ...survivors)
-  b.dirty = true
-  const label =
-    box.kind === 'masonry' ? 'Mill wall' : box.face ? box.face + ' house wall' : 'Stone barricade'
-  b.log(box.kind === 'wood' ? 'Crate shattered' : label + ' breached', 'neutral', r.from)
-  for (const unit of b.units) {
-    if (unit.mind.shelter !== box) continue
-    // Anchor a shelter to its section, even when the gap is narrower than
-    // two soldiers' stand-off distances from the new ends.
-    const section = unit.cover && sectionAt(box, unit.cover)
-    const survivor = survivors.find((o) => unit.cover && sectionAt(o, unit.cover) === section)
-    unit.mind.shelter = survivor
-    if (!survivor) {
-      unit.cover = undefined
-      unit.mind.coverKind = ''
-      unit.path = []
-      unit.nextCover = 0
-    }
-    unit.nextThink = 0
   }
+  if (result.fallen) {
+    b.rubble.push({ ...result.fallen, ...source })
+    removeSection(b, box, result.survivors)
+    const label =
+      box.kind === 'masonry' ? 'Mill wall' : box.face ? box.face + ' house wall' : 'Stone barricade'
+    b.log(box.kind === 'wood' ? 'Crate shattered' : label + ' breached', 'neutral', r.from)
+  }
+  if (b.rules !== '0.6.5' && (box.kind === 'masonry' || box.kind === 'house'))
+    checkSupport(b, box, damage.section, source, result.fallen)
   return damage
 }
 // Plan only up to the next impact. No reaction, random draw or change to
@@ -398,7 +391,9 @@ function resolve(b: Battle, s: Segment) {
     const { contact } = strike
     const before = target.s.plates && contact ? target.armor[contact.face][contact.zone] : undefined
     const incident = r.energy
+    if (b.rules !== '0.6.5') strike.tissue = tissuePath(strike)
     wound(b, target, r, strike)
+    if (r.shot.contacts.at(-1)?.result === 'Stopped') strike.tissue = undefined
     const impact = r.shot.contacts.at(-1)!
     // Copy the plate state now. A second strike can change it even on this same tick.
     r.shot.impact = {
@@ -424,7 +419,7 @@ function resolve(b: Battle, s: Segment) {
   if (box && hitSurface) {
     const wall = hitSurface.box
     if (box.shell) revealWalls(b, box, box.shell)
-    const { after, result, material } = response(r, hitSurface)
+    const { after, result, material } = response(r, hitSurface, b.rules !== '0.6.5')
     const bounce = result === 'Deflected'
     b.effects.push({
       time: b.time,

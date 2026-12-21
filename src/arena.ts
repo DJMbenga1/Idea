@@ -10,6 +10,8 @@ export interface Box extends Point {
   // An unopened building uses its envelope for navigation. The projectile
   // solver checks its walls individually, including the far wall.
   shell?: Box[]
+  // Each strip of a gable roof rests on the two opposing eaves.
+  roof?: { y: number; d: number; released: Set<number> }
   face?: 'North' | 'South' | 'East' | 'West'
   base?: number
   structure?: CoverState
@@ -69,8 +71,20 @@ export function building(map: number, cx: number, cy: number, w: number, d: numb
     h = 3.15
   const wall = 0.42
   const base = elevation(map, cx, cy)
+  const roof = { y, d, released: new Set<number>() }
   function side(face: Box['face'], x: number, y: number, w: number, d: number): Box {
-    return { kind: 'house', face, x, y, w, d, h, base, integrity: durability('house') }
+    return {
+      kind: 'house',
+      face,
+      x,
+      y,
+      w,
+      d,
+      h,
+      base,
+      roof: face === 'North' || face === 'South' ? roof : undefined,
+      integrity: durability('house'),
+    }
   }
   // Butt joints keep the four corners solid without overlapping volumes.
   return {

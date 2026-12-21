@@ -1,3 +1,4 @@
+import type { ReviewCollapse } from './collapseReview'
 import type { ReviewWeapon } from './weaponReview'
 import { Shots } from './shots'
 import type { Shot, MapShot, FlightReview } from './ballistics'
@@ -385,6 +386,8 @@ export type ReviewRequest = {
   weapon?: number
 }
 export function Inspector({
+  reviewCollapse,
+  collapse,
   reviewHit,
   reviewWeapon,
   followRound,
@@ -409,6 +412,8 @@ export function Inspector({
   flight?: FlightReview
   review?: ReviewRequest
   reviewWeapon: ReviewWeapon
+  collapse?: number
+  reviewCollapse: ReviewCollapse
   reviewHit: (shooter: Unit, index: number, layer?: number) => void
   plotted?: number
   plot: (n: number) => void
@@ -484,7 +489,7 @@ export function Inspector({
             key={t}
             aria-pressed={tab === t}
             onClick={() => {
-              if (t !== 'Shots' && flight) mapShot()
+              if (t !== 'Shots' && (flight || collapse != null)) mapShot()
               if (t !== 'Contacts' && plotted != null) plot(plotted)
               if (t !== 'Team' && signal != null) trace()
               setTab(t)
@@ -523,6 +528,8 @@ export function Inspector({
             b={b}
             u={u}
             initial={review?.shot?.shooter === u.s.id ? review.shot.index : undefined}
+            reviewCollapse={reviewCollapse}
+            collapse={collapse}
             reviewHit={reviewHit}
             reviewWeapon={reviewWeapon}
             weapon={review?.weapon === u.s.id}

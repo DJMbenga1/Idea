@@ -16,6 +16,7 @@ export const stops = [
   'handoff',
   'shot',
   'breach',
+  'collapse',
   'malfunction',
   'reload',
   'cover',
@@ -26,7 +27,7 @@ export const stops = [
 ] as const
 export type Stop = (typeof stops)[number]
 export function fieldEvent(stop: Stop) {
-  return stop === 'breach' || stop === 'malfunction' || stop === 'reload'
+  return stop === 'collapse' || stop === 'breach' || stop === 'malfunction' || stop === 'reload'
 }
 
 export function weaponStop(b: Battle, stop: 'reload' | 'malfunction') {
@@ -68,6 +69,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
     case 'reload':
     case 'malfunction':
       return !!weaponStop(b, stop)
+    case 'collapse':
+      return b.collapses.at(-1)?.tick === b.tick
     case 'breach':
       return b.rubble.at(-1)?.tick === b.tick
     case 'shot':

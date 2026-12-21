@@ -18,6 +18,13 @@ const totals = {
   retainedShots: 0,
   magazines: 0,
   coverContacts: 0,
+  chipped: 0,
+  grazes: 0,
+  boneContacts: 0,
+  wallFailures: 0,
+  roofFailures: 0,
+  fragments: 0,
+  debrisHits: 0,
   stoneSections: 0,
   houseSections: 0,
   millSections: 0,
@@ -139,6 +146,11 @@ for (let i = 0; i < runs; i++) {
             Math.abs(m.layers.reduce((n, l) => n + l.absorbed, 0) + c.after - c.before) < 1e-8,
             label,
           )
+          for (const l of m.layers) assert.ok(l.traveled >= 0 && l.traveled <= l.length, label)
+          const traveled = m.layers.reduce((n, l) => n + l.traveled, 0)
+          if (c.result === 'Deflected') assert.equal(traveled, 0, label)
+          if (c.result === 'Penetrated') assert.ok(Math.abs(traveled - c.thickness) < 1e-8, label)
+          if (m.chipping > 0) totals.chipped++
           totals.layers += m.layers.length
           if (m.strength < 1) totals.wornContacts++
         }
@@ -216,6 +228,12 @@ for (let i = 0; i < runs; i++) {
           if (hit.residual === 0) totals.plateStops++
           else if (hit.before > 0) totals.plateBreaches++
         } else assert.equal(hit.residual, hit.incident, label)
+        if (hit.residual) {
+          const t = hit.strike.tissue
+          assert.ok(t && t.depth > 0 && t.depth < 2, label)
+          if (t.graze) totals.grazes++
+          if (t.bone) totals.boneContacts++
+        } else assert.equal(hit.strike.tissue, undefined, label)
         totals.impacts++
       }
       endings[end.result] = (endings[end.result] ?? 0) + 1
@@ -230,6 +248,25 @@ for (let i = 0; i < runs; i++) {
     for (let n = 1; n <= fed; n++) assert.ok(used!.has(n), id)
   }
   assert.equal(openings.size, 0)
+  for (const e of b.collapses) {
+    const { shooter, shot, contact, tick } = e.source
+    const c = b.units.find((u) => u.s.id === shooter)!.shotLog[shot].contacts[contact]
+    assert.equal(c.tick, tick)
+    assert.ok(c.damage && e.tick >= tick)
+    if (e.cause === 'Impact') assert.equal(c.remaining, 0)
+    if (e.cause === 'Support') {
+      assert.ok(e.support && e.support.before < e.support.load && e.tick > tick)
+      totals.wallFailures++
+    }
+    if (e.cause === 'Roof') totals.roofFailures++
+    assert.equal(
+      e.settled != null,
+      e.fragments.every((p) => p.resting),
+    )
+    for (const p of e.fragments) assert.ok(Number.isFinite(p.x + p.y + p.z) && p.mass > 0)
+    totals.fragments += e.fragments.length
+    totals.debrisHits += e.strikes.length
+  }
   for (const contacts of history.values()) {
     // Strike order comes from the simulation, independent of roster order.
     contacts.sort((a, b) => a.marks.length - b.marks.length)
@@ -241,6 +278,14 @@ for (let i = 0; i < runs; i++) {
       assert.equal(d.before, health[d.section])
       health[d.section] = d.health[d.section]
       assert.deepEqual(d.health, health)
+      // Include each delayed break after the last mark it observed. No
+      // bullet is invented when a neighboring section loses support.
+      for (const { support, section } of b.collapses) {
+        if (support?.wall.x !== d.x || support.wall.y !== d.y || support.marks !== d.marks.length)
+          continue
+        assert.equal(health[section], support.before)
+        health[section] = 0
+      }
     }
     const fragments = b.boxes.filter(
       ({ structure: s }) => s?.x === last.x && s.y === last.y && s.w === last.w && s.d === last.d,

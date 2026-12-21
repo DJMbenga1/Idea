@@ -282,7 +282,7 @@ export function settle(c: Company, b: Battle) {
     cost,
     rep,
     results,
-    record: { plan: b.plan, commands: b.orders, tick: b.tick },
+    record: { rules: b.rules, plan: b.plan, commands: b.orders, tick: b.tick },
     outcome: b.outcome,
     reason:
       b.outcome === 'Withdrawn'

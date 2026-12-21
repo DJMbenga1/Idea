@@ -125,6 +125,22 @@ export function drawImpact(canvas: HTMLCanvasElement, hit: ImpactReview, profile
       img.data[4 * k + 3] = 255
     }
   g.putImageData(img, 0, 0)
+  // The side view projects the actual shot direction onto the horizontal.
+  // This bracket measures the connected region, not an exit wound.
+  if (profile && hit.strike.tissue) {
+    const edge = x + hit.strike.tissue.depth * scale
+    g.beginPath()
+    g.moveTo(x, y)
+    g.lineTo(edge, y)
+    g.moveTo(edge, y - 5)
+    g.lineTo(edge, y + 5)
+    g.strokeStyle = '#141a1e'
+    g.lineWidth = 5
+    g.stroke()
+    g.strokeStyle = '#ffcf7a'
+    g.lineWidth = 2.5
+    g.stroke()
+  }
   g.beginPath()
   if (profile) {
     g.moveTo(6, y)

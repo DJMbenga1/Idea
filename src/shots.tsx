@@ -1,3 +1,4 @@
+import { CollapseReview, fallLabel, type ReviewCollapse } from './collapseReview'
 import { WeaponReview, cartridgeName, type ReviewWeapon } from './weaponReview'
 import { CoverImpact, coverLabel, remaining } from './coverImpact'
 import { ImpactDetail, PlateStatus } from './impact'
@@ -96,6 +97,8 @@ function Profile({
 
 export function Shots({
   initial,
+  reviewCollapse,
+  collapse,
   reviewHit,
   weapon,
   reviewWeapon,
@@ -112,6 +115,8 @@ export function Shots({
   initial?: number
   weapon: boolean
   reviewWeapon: ReviewWeapon
+  collapse?: number
+  reviewCollapse: ReviewCollapse
   reviewHit: (shooter: Unit, index: number, layer?: number) => void
   choose: (soldier: Unit) => void
   seek: (tick: number) => void
@@ -130,7 +135,7 @@ export function Shots({
       <button
         aria-pressed={showWeapon}
         onClick={() => {
-          if (flight) mapShot()
+          if (flight || collapse != null) mapShot()
           setWeapon(true)
         }}
       >
@@ -198,6 +203,16 @@ export function Shots({
     flight?.closeUp && flight.shot === shot && flight.layer != null
       ? shot.contacts[flight.layer]
       : undefined
+  const fall = collapse != null ? b.collapses[collapse] : undefined
+  const release = close
+    ? b.collapses.findIndex(
+        (e) =>
+          e.cause === 'Impact' &&
+          e.source.shooter === u.s.id &&
+          e.source.shot === index &&
+          e.source.contact === flight?.layer,
+      )
+    : -1
   const cursor =
     flight && flight.shot === shot ? sampleFlight(shot, flight.seconds, flight.layer) : undefined
   const events = shot
@@ -211,6 +226,14 @@ export function Shots({
   return (
     <>
       {controls}
+      {collapse != null && fall && (
+        <CollapseReview
+          b={b}
+          index={collapse}
+          review={reviewCollapse}
+          source={() => reviewHit(u, fall.source.shot, fall.source.contact)}
+        />
+      )}
       <div className="mindSection timing shotReview">
         <div className="mindLine">
           <label>
@@ -270,6 +293,31 @@ export function Shots({
             </select>
           )}
         </div>
+        {!!b.collapses.length && (
+          <div className="reviewLinks">
+            <select
+              aria-label="Building collapses"
+              value=""
+              onChange={(e) => reviewCollapse(+e.target.value)}
+            >
+              <option value="" disabled>
+                Collapses · {b.collapses.length}
+              </option>
+              {b.collapses
+                .map((event, i) => (
+                  <option key={i} value={i}>
+                    {timecode(event.tick / hz)} · {fallLabel(event)} ·{' '}
+                    {event.cause === 'Support'
+                      ? 'Lost support'
+                      : event.cause === 'Roof'
+                        ? 'Lost end support'
+                        : 'Direct hit'}
+                  </option>
+                ))
+                .reverse()}
+            </select>
+          </div>
+        )}
         {!shot ? (
           <p>No rounds fired yet. Choose Next shot in the playback controls to find a launch.</p>
         ) : (
@@ -278,7 +326,7 @@ export function Shots({
               aria-label="Review shot"
               value={index === locked ? index : -1}
               onChange={(e) => {
-                if (flight) mapShot()
+                if (flight || collapse != null) mapShot()
                 select(+e.target.value < 0 ? undefined : +e.target.value)
               }}
             >
@@ -310,6 +358,7 @@ export function Shots({
               <CoverImpact
                 key={u.s.id + '-' + index + '-' + flight?.layer}
                 contact={close}
+                follow={release < 0 ? undefined : () => reviewCollapse(release, 0, true)}
                 fullFlight={() => mapShot(index, close.seconds, flight?.layer)}
               />
             ) : (

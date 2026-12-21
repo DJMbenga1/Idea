@@ -1963,9 +1963,57 @@
 .layerReport .layerRow span:first-child {
   text-align: left;
 }
-.layerReport .layerRow:nth-child(2),
+.layerPath {
+  display: flex;
+  gap: 2px;
+  margin-top: 9px;
+}
+.layerPath > div {
+  background: #344246;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.layerPath span {
+  display: block;
+  height: 7px;
+  background: #efbe70;
+}
+.layerPath > div:nth-child(even) span {
+  background: #b58146;
+}
+.layerReport .layerHead,
 .layerReport p {
   margin: 6px 0 0;
   font-size: 11px;
   color: #a9bfc1;
+}
+.fallStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 12px 0;
+  background: #11191d;
+  border-radius: 4px;
+}
+.fallStats span {
+  padding: 8px;
+  color: #a9bfc1;
+  font-size: 11px;
+}
+.fallStats b {
+  display: block;
+  color: var(--gold);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.fallReview button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+}
+.fallReview button[aria-pressed='true'],
+.coverImpact button.openFlight:hover {
+  color: var(--gold);
+  background: #f3bb5420;
+  border-color: #f3bb5477;
 }

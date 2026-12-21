@@ -1,3 +1,4 @@
+import type { Collapse } from './collapse'
 import { sectionWidth, type CoverDamage } from './destruction'
 import { sampleFlight, type FlightReview, type Position, type Shot } from './ballistics'
 import { radioMap, annotate, field, observable, routeMap, evidenceMap } from './field'
@@ -454,8 +455,75 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
   }
   g.restore()
 }
+// Debris uses simulated world positions. Ground shadows separate flying
+// pieces from settled rubble even when the camera is almost overhead.
+function debris(g: Ctx, b: Battle) {
+  for (const event of b.collapses) {
+    const roof = event.cause === 'Roof',
+      brick = event.area.kind === 'masonry'
+    for (const p of event.fragments) {
+      const base = elevation(b.map, p.x, p.y)
+      const air = Math.max(0, p.z - base)
+      oval(
+        g,
+        p.resting ? '#190f0999' : '#1e160c50',
+        p.x - air * 0.31,
+        (p.y - base - air * 0.14) * scaleY,
+        p.width * 0.63,
+        p.depth * 0.48,
+      )
+    }
+    for (const [i, p] of event.fragments.entries()) {
+      const w = p.width,
+        h = p.depth * (p.resting ? 0.71 : 0.8 + 0.27 * Math.sin(p.angle * 2))
+      const tint = roof
+        ? ['#ae5734', '#c3734c', '#87452e']
+        : brick
+          ? ['#ab7359', '#9c6247', '#b98970']
+          : ['#cac0a0', '#ad9173', '#c7ab8a']
+      g.save()
+      g.translate(p.x, (p.y - p.z) * scaleY)
+      g.rotate(p.angle)
+      g.translate(-w * 0.5, -h * 0.5)
+      poly(
+        g,
+        '#49352a',
+        0,
+        h * 0.9,
+        w * 0.82,
+        h * 0.8,
+        w,
+        h * 0.68,
+        w,
+        h * 1.04,
+        w * 0.85,
+        h * 1.23,
+        0,
+        h * 1.18,
+      )
+      poly(g, tint[i % 3], 0, 0.035, w * 0.92, 0, w, h * 0.68, w * 0.83, h, 0, h * 0.9)
+      line(g, '#ffe6bb99', 0.018, 0, 0.035, w * 0.92, 0)
+      line(g, '#35211988', 0.019, 0, h * 0.89, w * 0.8, h * 0.97)
+      if (roof)
+        for (const t of [0.23, 0.49, 0.75]) line(g, '#4d281b9e', 0.026, w * t, 0.03, w * t, h * 0.86)
+      else line(g, '#613b275a', 0.02, 0.09, h * 0.31, w * 0.54, h * 0.39)
+      g.restore()
+    }
+  }
+}
+
+export function collapseCamera(e: Collapse): Camera {
+  const { x, y, w, d, base = 0, h } = e.area
+  return {
+    x: x + w / 2,
+    y: (y + d / 2 - base - h * 0.43) * scaleY,
+    zoom: Math.min(12, 77 / (w + 5), 42 / ((d + h + 1.4) * scaleY)),
+  }
+}
+
 function stains(g: Ctx, b: Battle, gore: boolean, time: number) {
   for (const box of b.rubble) {
+    if (b.rules !== '0.6.5' && (box.kind === 'house' || box.kind === 'masonry')) continue
     const rand = random(105 + box.x)
     for (let j = 0; j < 47; j++) {
       const x = box.x + rand() * (box.w + 1) - 0.5,
@@ -472,6 +540,7 @@ function stains(g: Ctx, b: Battle, gore: boolean, time: number) {
       )
     }
   }
+  debris(g, b)
   if (!gore) return
   const drip = random(92)
   for (const p of b.drops) {
@@ -630,6 +699,7 @@ export function draw(
   plot?: number,
   signal?: number,
   flight?: FlightReview,
+  collapse?: Collapse,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -672,6 +742,15 @@ export function draw(
   if (flight) {
     flightMap(overlay, flight, scale, cam, width, height)
     return
+  }
+  if (collapse) {
+    const { x, y, base = 0, w, d } = collapse.area
+    overlay.save()
+    overlay.strokeStyle = '#ffce75'
+    overlay.lineWidth = 1.6 / scale
+    overlay.setLineDash([6 / scale, 5 / scale])
+    overlay.strokeRect(x, (y - base) * scaleY, w, d * scaleY)
+    overlay.restore()
   }
   if (!observer) effects(overlay, b, gore, time)
   if (signal == null && plot == null && selected && cam.zoom < 6)
