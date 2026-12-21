@@ -4,7 +4,7 @@ import { last, random, type Plan } from './model'
 import { type Battle, type Unit } from './sim'
 import { clamp } from './model'
 import { figureScale, type Figures } from './figures'
-import { pose } from './body'
+import { limb, pose } from './body'
 
 type Ctx = CanvasRenderingContext2D
 const scaleY = 5 / 7
@@ -374,7 +374,7 @@ export function pick(b: Battle, cam: Camera, el: HTMLCanvasElement, x: number, y
 }
 
 // Project the same rig onto the earth to anchor feet and follow the fall.
-function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number) {
+function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: boolean) {
   const p = pose(u, time),
     c = Math.cos(p.angle),
     s = Math.sin(p.angle)
@@ -400,13 +400,14 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number) {
   stroke(p.barrel(0.1), p.barrel(1), 0.045)
   for (const l of p.limbs) {
     stroke(l.thigh, l.knee, 0.119)
-    stroke(l.knee, l.boot, 0.096)
+    if (!gore || u.lost !== limb(l.j, 'leg')) stroke(l.knee, l.boot, 0.096)
     stroke(l.shoulder, l.elbow, 0.102)
-    stroke(l.elbow, l.hand, 0.076)
+    if (!gore || u.lost !== limb(l.j, 'arm')) stroke(l.elbow, l.hand, 0.076)
   }
   g.fillStyle = '#170f0980'
   g.fill()
   for (const l of p.limbs) {
+    if (gore && u.lost === limb(l.j, 'leg')) continue
     const [x, y] = project(l.boot)
     oval(g, '#17120b48', x, y, size * 0.16, size * 0.088)
   }
@@ -431,6 +432,12 @@ function stains(g: Ctx, b: Battle, gore: boolean, time: number) {
     }
   }
   if (!gore) return
+  const drip = random(92)
+  for (const p of b.drops) {
+    const r = 0.038 + drip() * 0.068
+    oval(g, '#540c08c8', p.x + 0.19 * drip(), screenY(b, p) + 0.12 * drip(), r * 1.16, r * 0.78)
+    oval(g, '#480b09c8', p.x - 0.13, screenY(b, p) - 0.12 * drip(), r * 0.43, r * 0.38)
+  }
   for (const [i, e] of b.effects.entries()) {
     if (e.type !== 'blood') continue
     const rand = random(892 + i * 71)
@@ -452,22 +459,38 @@ function stains(g: Ctx, b: Battle, gore: boolean, time: number) {
     }
   }
   for (const u of b.units)
-    if (u.down && u.bleeding > 0.08) {
-      const age = Math.min(7, Math.max(0, time - u.fell))
+    if (u.down && (u.bleeding > 0.08 || (u.treatedAt != null && u.treatedAt >= u.fell))) {
+      const age = Math.min(
+        7,
+        Math.max(0, (u.treatedAt && u.treatedAt > u.fell ? u.treatedAt : time) - u.fell),
+      )
       const rand = random(393 + u.s.face)
-      const r = 0.28 + Math.sqrt(age) * 0.25
-      for (let i = 0; i < 23; i++) {
-        const x = u.x + (rand() - 0.5) * r,
-          y = screenY(b, u) + (rand() - 0.5) * r * 0.76
-        oval(
-          g,
-          i < 19 ? '#480908c4' : '#73110db5',
-          x,
-          y,
-          r * (rand() * 0.45 + 0.21),
-          r * (rand() * 0.31 + 0.16),
-        )
+      const r = 0.16 + Math.sqrt(age) * 0.235
+      g.save()
+      g.translate(u.x, screenY(b, u))
+      g.scale(r, r * scaleY)
+      const pool = g.createRadialGradient(0, 0, 0, 0, 0, 1.1)
+      pool.addColorStop(0, '#2b0405f5')
+      pool.addColorStop(0.64, '#47080bed')
+      pool.addColorStop(1, '#6c190ecb')
+      g.beginPath()
+      for (let i = 0; i < 48; i++) {
+        const t = (i * Math.PI) / 24
+        const extent = 0.88 + 0.14 * Math.cos(t * 4 + u.s.face) + 0.07 * Math.sin(9 * t) + rand() * 0.1
+        g.lineTo(extent * Math.cos(t), extent * Math.sin(t))
       }
+      g.closePath()
+      g.fillStyle = pool
+      g.fill()
+      for (let i = 0; i < 42; i++) {
+        const t = rand() * Math.PI * 2,
+          d = 0.8 + rand() * 0.59
+        const x = Math.cos(t) * d,
+          y = Math.sin(t) * d,
+          k = 0.018 + rand() ** 3 * 0.103
+        oval(g, '#55090bcc', x, y, k, k * 0.88)
+      }
+      g.restore()
     }
 }
 function flash(g: Ctx, x: number, y: number, r: number) {
@@ -596,8 +619,15 @@ export function draw(
   const scale = Math.min(width / 100, height / 50) * cam.zoom
   const size = figureScale(cam.zoom)
   if (focus) {
-    cam.x = focus.x + Math.cos(focus.face) * 1.25
-    cam.y = screenY(b, focus, 0.9 * size)
+    const partner =
+      focus.aid?.patient ?? (focus.down ? b.units.find((u) => u.aid?.patient === focus) : undefined)
+    if (partner && partner !== focus && Math.abs(partner.x - focus.x) < 3) {
+      cam.x = (focus.x + partner.x) / 2
+      cam.y = (screenY(b, focus) + screenY(b, partner)) / 2 - 0.45 * size
+    } else {
+      cam.x = focus.x + Math.cos(focus.face) * (focus.down ? 0 : Math.min(1.18, 11 / cam.zoom))
+      cam.y = screenY(b, focus, (focus.down ? 0.25 : focus.stance === 'Prone' ? 0.42 : 0.9) * size)
+    }
   }
   cam.x = width > scale * 100 ? 50 : clamp(cam.x, width / scale / 2, 100 - width / scale / 2)
   cam.y = height > scale * 50 ? 25 : clamp(cam.y, height / scale / 2, 50 - height / scale / 2)
@@ -616,7 +646,7 @@ export function draw(
       g.strokeStyle = c + 'cc'
       g.stroke()
     }
-    shadow(g, u, b, size, time)
+    shadow(g, u, b, size, time, gore)
     if (!figures) fallback(g, u, b, size, gore, time)
   }
   figures?.render(b, cam, width, height, scale, gore, time)

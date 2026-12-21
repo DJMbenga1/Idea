@@ -940,8 +940,8 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
         ))}
       </section>
       <p>
-        Rating out of 10 reflects hits, suppression, time securing the junction and survival. Field costs
-        include ammunition and treatment. Daily pay is recorded separately in Finances.
+        Rating out of 10 reflects hits, suppression, field care, time securing the junction and survival.
+        Field costs include ammunition and treatment. Daily pay is recorded separately in Finances.
       </p>
     </div>
   )

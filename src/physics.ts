@@ -2,6 +2,7 @@ import { distance, intersect, type Point, type Box, elevation } from './arena'
 import { clamp } from './model'
 import { bodyHit, type Strike, type Limb } from './body'
 import { react } from './tactics'
+import { cancelAid } from './care'
 import type { Battle, Unit, Round } from './sim'
 
 export type Impact = Point & {
@@ -16,6 +17,7 @@ export type Impact = Point & {
 function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   const first = !u.down
   if (first) {
+    cancelAid(b, u)
     u.fell = b.time
     u.moving = false
     u.down = true
@@ -27,20 +29,22 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   }
   if (killed && !u.dead) {
     u.dead = true
+    u.conscious = 0
     if (u.attacker && u.attacker.side !== u.side) u.attacker.kills++
   }
-  u.state = u.dead ? 'Killed' : 'Unconscious'
+  u.state = u.dead ? 'Killed' : u.bleeding > 0.05 ? 'Bleeding out' : 'Unconscious'
   b.log(b.name(u) + (u.dead ? ' killed' : ' down') + ' · ' + reason, u.side ? 'good' : 'bad', u)
 }
 export function vitals(b: Battle, u: Unit, dt: number) {
   if (u.dead || !u.trauma) return
-  u.blood = Math.max(0, u.blood - u.bleeding * dt)
-  u.conscious = clamp(u.conscious + dt * (u.down ? 0 : 0.8) - dt * u.bleeding * 1.3, 0, u.blood)
+  const exertion = u.moving ? 1.23 : 1
+  u.blood = Math.max(0, u.blood - u.bleeding * dt * exertion)
+  const floor = Math.min(50, u.trauma * 16 + u.bleeding * 10)
+  u.pain = Math.max(floor, u.pain - dt * (u.moving ? 0.9 : 2))
+  const shock = u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
+  u.conscious = clamp(u.conscious + dt * ((u.down ? 0 : 0.86) - shock), 0, u.blood)
   if (u.blood < 35) casualty(b, u, true, 'Blood loss')
   else if (!u.down && (u.conscious <= 12 || u.blood < 60)) casualty(b, u, false, 'Lost consciousness')
-  else if (u.bleeding > 0 && !u.down && u.stance === 'Prone' && !u.pinned && b.time - u.woundTime > 4) {
-    u.bleeding = Math.max(0, u.bleeding - 0.19 * dt)
-  }
 }
 export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   const { part, limb } = hit
@@ -57,22 +61,45 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
             : 0.54) *
     r.energy *
     (armor ? 0.38 : 1)
-  if (armor) u.plateHealth -= r.energy * 0.62
+  if (armor) u.plateHealth = Math.max(0, u.plateHealth - r.energy * 0.62)
   if (r.from.side !== u.side) r.from.hits++
   u.attacker = r.from
   u.trauma += amount
   u.injury = part
   u.woundTime = b.time
-  u.aimed *= 0.28
+  cancelAid(b, u)
+  u.burst = 0
+  u.aimed = 0
+  u.nextThink = b.time + 0.08
+  u.cover = undefined
+  u.nextCover = 0
+  u.path = []
+  u.pain = clamp(u.pain + amount * (armor ? 71 : 95))
+  const recovery = 1.12 - u.s.stats.Composure * 0.021 - Math.min(0.14, u.s.ops * 0.01)
+  const delay = armor ? 0.77 : part === 'leg' ? 1.24 : part === 'arm' ? 0.83 : 1.06
+  u.stunnedUntil = b.time + recovery * delay * (0.58 + 0.48 * r.energy)
+  u.threatAngle = Math.atan2(r.vy, r.vx)
   react(b, u, r.from, amount * 58)
   const sever =
     limb &&
     r.energy > 0.73 &&
-    (u.injuries.includes(limb) || b.rng() < (r.from.s.gun === 2 ? 0.21 : 0.095))
+    ((u.injuries.includes(limb) && r.energy >= 0.995) ||
+      b.rng() < (u.injuries.includes(limb) ? 0.18 : r.from.s.gun === 2 ? 0.045 : 0.016))
   if (limb) u.injuries.push(limb)
   if (sever) u.lost = limb
   u.conscious = clamp(u.conscious - amount * 82 - (sever ? 50 : 0))
-  u.bleeding += armor ? 0.023 : sever ? 2.7 : amount * (limb ? 0.93 : 1.32)
+  const bleed = armor ? 0 : sever ? 2.85 : amount * (limb ? 1.45 : 1.86)
+  u.wounds.push({
+    time: b.time,
+    part,
+    limb,
+    bleed,
+    blunt: armor,
+    severity: amount,
+    dressed: false,
+    angle: u.threatAngle,
+  })
+  u.bleeding += bleed
   const type = armor ? 'armor' : 'blood'
   b.effects.push({
     type,
@@ -89,7 +116,29 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
     (u.side === r.from.side ? ' · Friendly fire' : '')
   const killed = amount >= 1.3 || u.trauma >= 1.65 || (amount >= 0.92 && b.rng() < 0.19)
   if (killed || sever || u.conscious <= 12 || u.trauma >= 1.05) casualty(b, u, killed, detail)
-  else b.log(b.name(u) + ' · ' + detail, u.side ? 'neutral' : 'bad', u)
+  else {
+    u.state = armor
+      ? 'Winded'
+      : part === 'leg'
+        ? 'Buckling'
+        : part === 'arm'
+          ? 'Guarding arm'
+          : 'Reeling'
+    b.log(
+      b.name(u) +
+        ' · ' +
+        detail +
+        (armor
+          ? ' · Winded'
+          : part === 'leg'
+            ? ' · Stumbles'
+            : part === 'arm'
+              ? ' · Grip lost'
+              : ' · Staggers'),
+      u.side ? 'neutral' : 'bad',
+      u,
+    )
+  }
 }
 function breakCover(b: Battle, box: Box, r: Round) {
   if (box.integrity == null) return
@@ -187,6 +236,11 @@ export function fly(b: Battle, r: Round, dt: number, depth = 0): boolean {
   for (const { v, t, d } of near)
     if (t <= end) {
       const amt = (21 - d * 6) * (1.24 - v.s.stats.Composure * 0.026) * r.energy
+      if (d < 1.2 && b.time - v.lastThreat > 1.25) {
+        v.duckUntil = b.time + (0.58 - v.s.stats.Composure * 0.014)
+        v.burst = 0
+        v.aimed *= 0.55
+      }
       react(b, v, r.from, amt * 1.54)
       r.near.add(v)
       r.from.pins += amt

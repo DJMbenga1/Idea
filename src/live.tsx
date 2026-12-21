@@ -21,6 +21,7 @@ import { weapons, clock, last, clamp, type RecordBattle, type Order } from './mo
 import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
+import { condition, injuryName } from './care'
 import { Figures } from './figures'
 import { BattleAudio } from './sound'
 
@@ -76,7 +77,7 @@ export function Live({
   }, [])
   const [, refresh] = useState(0)
   const canvas = useRef<HTMLCanvasElement>(null),
-    camera = useRef<Camera>({ x: 50, y: 25, zoom: focus ? 7.3 : 1 })
+    camera = useRef<Camera>({ x: 50, y: 25, zoom: focus ? 10.5 : 1 })
   const initial = useRef(record)
   const update = () => refresh((t) => t + 1)
   const checkpoint = () => {
@@ -85,7 +86,7 @@ export function Live({
   function zoom(f: number) {
     const cam = camera.current
     auto(false)
-    cam.zoom = clamp(cam.zoom * f, 1, 16)
+    cam.zoom = clamp(cam.zoom * f, 1, 22)
     update()
   }
   function reset() {
@@ -153,7 +154,7 @@ export function Live({
           auto(false)
           inspect(unit.side)
           follow(unit)
-          camera.current.zoom = 7.3
+          camera.current.zoom = 9.3
           update()
         }
       }
@@ -221,6 +222,7 @@ export function Live({
               : u.down
                 ? -20
                 : (b.time - u.lastShot < 0.7 ? 9 : 0) +
+                  (u.aid ? 14 : 0) +
                   (u.pinned ? 6 : 0) +
                   (u.target ? 4 : 0) -
                   (subject === u ? 5 : 0)
@@ -229,8 +231,10 @@ export function Live({
         }
         if (subject) {
           const close = b.time - subject.woundTime < 2
-          const desired = close ? 7.8 : subject.target ? 5 : 3.6
-          cam.x += (subject.x + Math.cos(subject.face) * 2.3 - cam.x) * 0.14
+          const desired = close || subject.aid ? 9 : subject.target ? 6.1 : 3.6
+          cam.x +=
+            (subject.x + Math.cos(subject.face) * (close || subject.aid?.started ? 0.55 : 2.3) - cam.x) *
+            0.14
           cam.y += (screenY(b, subject, 1.5) - cam.y) * 0.14
           cam.zoom += (desired - cam.zoom) * 0.08
         }
@@ -273,6 +277,7 @@ export function Live({
       else audio.ctx.resume()
     }
   }, [audio, paused, confirm, b.outcome])
+  const treatment = focus && (focus.aid ?? b.units.find((v) => v.aid?.patient === focus)?.aid)
   const done = b.outcome
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
@@ -337,7 +342,7 @@ export function Live({
               {paused ? <Play /> : <Pause />}
             </button>
             <div className="segments">
-              {[0.5, 1, 2, 4].map((v) => (
+              {[0.25, 0.5, 1, 2, 4].map((v) => (
                 <button
                   key={v}
                   className={speed === v ? 'on' : ''}
@@ -383,7 +388,8 @@ export function Live({
               <div className="telemetry">
                 <span>Blood {Math.round(focus.blood)}%</span>
                 <span>Stress {Math.round(focus.stress)}%</span>
-                <span>Consciousness {focus.down ? 0 : Math.round(focus.conscious)}%</span>
+                <span>Pain {focus.dead ? '—' : Math.round(focus.pain) + '%'}</span>
+                <span>Alertness {focus.dead ? 0 : Math.round(focus.conscious)}%</span>
               </div>
               {!focus.down && (
                 <small>
@@ -394,11 +400,25 @@ export function Live({
                   {focus === b.commander(focus.side) ? ' · Leader' : ''}
                 </small>
               )}
-              {focus.injury && (
-                <small className="red">
-                  {focus.lost ? 'Lost ' + focus.lost : focus.injury + ' wound'} ·{' '}
-                  {focus.dead ? 'No pulse' : focus.bleeding > 0.05 ? 'Bleeding' : 'Stable'}
-                </small>
+              {focus.wounds.length > 0 && (
+                <div className="careReadout">
+                  <b className={focus.dead || focus.bleeding > 0.05 ? 'red' : 'green'}>
+                    {condition(focus)}
+                  </b>
+                  <span>
+                    {focus.lost
+                      ? 'Lost ' + focus.lost
+                      : [...new Set(focus.wounds.map(injuryName))].join(' · ')}
+                  </span>
+                </div>
+              )}
+              {treatment && (
+                <div className="aidProgress">
+                  <small>{treatment.started ? 'Applying dressing' : 'Moving to casualty'}</small>
+                  <div className="meter">
+                    <i style={{ width: (100 * treatment.elapsed) / treatment.duration + '%' }} />
+                  </div>
+                </div>
               )}
             </div>
           )}
@@ -517,7 +537,7 @@ export function Live({
                     else {
                       auto(false)
                       follow(u)
-                      camera.current.zoom = 7.3
+                      camera.current.zoom = 9.3
                     }
                   }}
                   className={'row ' + (u === focus ? 'watch' : '')}
@@ -527,7 +547,11 @@ export function Live({
                     <b>{last(u.s)}</b>
                     <small className={u.down ? 'red' : ''}>
                       {u.state}
-                      {u.lost ? ' · Lost ' + u.lost : u.injury && !u.dead ? ' · ' + u.injury : ''}
+                      {u.lost
+                        ? ' · Lost ' + u.lost
+                        : u.wounds.length && !u.dead
+                          ? ' · ' + injuryName(u.wounds.at(-1)!)
+                          : ''}
                     </small>
                   </div>
                   <span className="spacer" />

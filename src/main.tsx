@@ -392,6 +392,14 @@ function App() {
               approach, training and equipment. Select a soldier to change their temperament or assign
               command. Open a battle log entry in Results for a half-speed replay.
             </p>
+            <h3>Wounds and first aid</h3>
+            <p>
+              Soldiers carry one dressing each. They can treat themselves or move to help nearby
+              casualties when they feel safe. Incoming fire may interrupt treatment. A stabilized
+              casualty stops bleeding and stays out of action. Select a name in playground results to
+              review wounds and replay treatment. Select a name before deployment in the playground to
+              rotate the figure and inspect its gear.
+            </p>
             <h3>Keep the company running</h3>
             <p>
               Each deployment or rest advances one day. Wages and training are due daily. Spending more

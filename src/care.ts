@@ -1,0 +1,162 @@
+import { clear, distance, type Point } from './arena'
+import { last, clamp } from './model'
+import type { Limb, Part, Stance } from './body'
+import type { Unit, Battle } from './sim'
+
+export interface Wound {
+  part: Part
+  limb?: Limb
+  time: number
+  severity: number
+  bleed: number
+  blunt: boolean
+  dressed: boolean
+  angle: number
+}
+export interface Aid {
+  patient: Unit
+  stop: Point
+  elapsed: number
+  duration: number
+  started: boolean
+}
+
+export function injuryName(w: Wound) {
+  return w.blunt ? 'Vest impact' : (w.limb ?? w.part)
+}
+export function condition(u: Unit) {
+  if (u.dead) return 'Killed'
+  if (u.down)
+    return u.bleeding > 0.05
+      ? 'Bleeding out'
+      : u.wounds.some((w) => w.dressed)
+        ? 'Stabilized'
+        : 'Unconscious'
+  if (u.bleeding > 0.05) return 'Bleeding'
+  if (u.wounds.some((w) => w.dressed)) return 'Bandaged'
+  return u.injury ? 'Bruised' : 'Fit'
+}
+export function changeStance(u: Unit, stance: Stance, now: number) {
+  if (stance === u.stance) return
+  u.previousStance = u.stance
+  u.stanceAt = now
+  u.stance = stance
+  u.aimed *= 0.8
+}
+export function impairment(u: Unit, part: Part) {
+  let n = 0
+  for (const w of u.wounds) if (w.part === part) n += w.severity * (w.dressed ? 0.74 : 1)
+  return Math.min(1, n)
+}
+export function cancelAid(b: Battle, u: Unit) {
+  if (!u.aid) return
+  if (u.aid.started) b.log(b.name(u) + ' · Treatment interrupted', 'neutral', u)
+  u.aid = undefined
+  u.nextAid = b.time + 2
+  u.path = []
+}
+// Only a single volunteer may commit to a given patient. A kit is spent on completion.
+export function assess(b: Battle, u: Unit) {
+  const now = b.time
+  if (
+    u.aid ||
+    !u.kit ||
+    u.down ||
+    u.stunnedUntil > now ||
+    u.nextAid > now ||
+    u.panickedUntil > now ||
+    u.stress > 46
+  )
+    return
+  u.nextAid = now + 0.48
+  const danger = now - u.lastThreat
+  if (danger < 1.45) return
+  const self = u.bleeding > 0.15 && now - u.woundTime > 1.65
+  if (u.target && distance(u, u.target) < (self ? 12 : 19)) return
+  let patient: Unit | undefined,
+    stop: Point | undefined,
+    score = -1
+  if (self && (!u.target || (u.cover && distance(u, u.cover) < 0.4) || danger > 2.8 || u.blood < 77)) {
+    patient = u
+    stop = { x: u.x, y: u.y }
+  } else if (!u.target || danger > 3.5) {
+    for (const mate of b.units) {
+      if (
+        mate.side !== u.side ||
+        mate.reserve ||
+        mate.dead ||
+        !mate.down ||
+        mate.bleeding <= 0.05 ||
+        now - mate.fell < 0.5
+      )
+        continue
+      const d = distance(u, mate)
+      if (d > (u.target ? 3.8 : 6.5 + u.s.stats.Fieldcraft * 0.18) || !clear(b.boxes, u, mate, 0, 0.36))
+        continue
+      if (b.units.some((v) => !v.down && v.aid?.patient === mate)) continue
+      const urgency = 10 - d + (100 - mate.blood) * 0.1 + mate.bleeding
+      if (urgency <= score) continue
+      score = urgency
+      patient = mate
+      const t = Math.max(0, 1 - 1.18 / Math.max(0.01, d))
+      stop = { x: u.x + (mate.x - u.x) * t, y: u.y + (mate.y - u.y) * t }
+    }
+  }
+  if (!patient || !stop) return
+  u.aid = {
+    patient,
+    stop,
+    elapsed: 0,
+    duration: (patient === u ? 4.6 : 5.8) - u.s.stats.Fieldcraft * 0.1 + impairment(u, 'arm') * 2,
+    started: false,
+  }
+  u.burst = u.aimed = 0
+  u.path = []
+  if (patient !== u) b.log(b.name(u) + ' · Moving to help ' + last(patient.s), 'neutral', u)
+}
+export function treat(b: Battle, u: Unit, dt: number) {
+  const aid = u.aid
+  if (!aid) return false
+  const patient = aid.patient
+  if (
+    patient.dead ||
+    patient.bleeding <= 0.05 ||
+    u.panickedUntil > b.time ||
+    u.stress > 58 ||
+    u.stunnedUntil > b.time ||
+    b.time - u.lastThreat < 0.55 ||
+    (u.target && distance(u, u.target) < 9)
+  ) {
+    cancelAid(b, u)
+    return false
+  }
+  if (distance(u, patient) > 1.46) return false
+  const self = patient === u
+  if (!aid.started) {
+    aid.started = true
+    b.log(b.name(u) + (self ? ' · Applying dressing' : ' · Treating ' + last(patient.s)), 'neutral', u)
+  }
+  u.moving = false
+  u.state = self ? 'Self-aid' : 'Treating ' + last(patient.s)
+  changeStance(u, self && u.stance === 'Prone' ? 'Prone' : 'Crouching', b.time)
+  aid.elapsed += dt
+  if (aid.elapsed >= aid.duration) {
+    for (const w of patient.wounds) if (w.bleed > 0) w.dressed = true
+    patient.bleeding = 0
+    patient.treatedAt = b.time
+    if (!self) u.helped++
+    patient.pain *= 0.7
+    patient.stress = clamp(patient.stress - 15)
+    if (patient.down) patient.state = 'Stabilized'
+    b.log(
+      b.name(patient) + (self ? ' · Bleeding controlled' : ' · Stabilized by ' + last(u.s)),
+      u.side ? 'neutral' : 'good',
+      patient,
+    )
+    u.kit = false
+    u.aid = undefined
+    u.nextThink = 0
+    u.path = []
+  }
+  return true
+}

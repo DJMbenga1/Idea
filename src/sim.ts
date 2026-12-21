@@ -19,11 +19,13 @@ import {
   distance,
   clear,
   elevation,
+  sight,
   type Box,
   type Point,
 } from './arena'
 import { fly, vitals, type Impact } from './physics'
-import { think } from './tactics'
+import { think, turn, hear, blocked, sidestep } from './tactics'
+import { assess, impairment, treat, type Aid, type Wound } from './care'
 import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
   limit = 135,
@@ -78,6 +80,19 @@ export interface Unit extends Point {
   lastThreat: number
   message?: { point: Point; at: number }
   source?: 'Sight' | 'Radio' | 'Sound'
+  heading: number
+  wounds: Wound[]
+  stunnedUntil: number
+  pain: number
+  kit: boolean
+  aid?: Aid
+  nextAid: number
+  duckUntil: number
+  threatAngle: number
+  nextShift: number
+  helped: number
+  lastDrop: number
+  treatedAt?: number
   injuries: Limb[]
   lost?: Limb
   attacker?: Unit
@@ -168,6 +183,17 @@ export function makeUnit(
     leaveAt: 0,
     nextCall: 0,
     lastThreat: -6,
+    heading: side ? Math.PI : 0,
+    wounds: [],
+    stunnedUntil: -1,
+    pain: 0,
+    kit: true,
+    nextAid: 0,
+    duckUntil: -1,
+    threatAngle: 0,
+    nextShift: 0,
+    helped: 0,
+    lastDrop: -1,
     injuries: [],
     blood: 100,
     bleeding: 0,
@@ -195,6 +221,7 @@ export class Battle {
   events: Event[] = []
   orders: Command[] = []
   dirty = false
+  drops: Point[] = []
   effects: Impact[] = []
   rubble: Box[] = []
   oppositionLeader?: Unit
@@ -337,15 +364,33 @@ export class Battle {
     const leader = this.commander(u.side)
     const leadership = leader && distance(u, leader) < 27 ? leader.s.stats.Leadership : 4
     u.stress = clamp(u.stress - dt * (4 + Composure * 0.4 + leadership * 0.18))
-    if (u.nextThink <= this.time) think(this, u)
+    if (u.nextThink <= this.time) {
+      think(this, u)
+      assess(this, u)
+    }
+    if (u.stunnedUntil > this.time) {
+      u.moving = false
+      u.state = u.wounds.at(-1)?.blunt
+        ? 'Winded'
+        : u.injury === 'leg'
+          ? 'Buckling'
+          : u.injury === 'arm'
+            ? 'Guarding arm'
+            : 'Reeling'
+      return
+    }
+    if (u.aid) {
+      if (u.aid.patient !== u) turn(u, u.aid.patient, dt)
+      if (treat(this, u, dt)) return
+    }
     if (u.target?.down) {
       u.target = undefined
       u.burst = 0
     }
     const v = u.target
-    const destination = u.cover ?? u.goal
+    const destination = u.aid?.stop ?? u.cover ?? u.goal
     const approach = distance(u, destination) > 0.14
-    const push = u.advancing || (!v && mode !== 'Hold') || !!u.cover
+    const push = !!u.aid || u.advancing || (!v && mode !== 'Hold') || !!u.cover
     const move = approach && !u.pinned && push && u.panickedUntil <= this.time
     u.moving = false
     if (move) {
@@ -362,7 +407,9 @@ export class Battle {
         const speed =
           (2.34 + Fitness * 0.081 - gun.weight * 0.125 - (u.s.plates ? 0.35 : 0)) *
           (1 - u.fatigue * 0.004) *
-          (u.injuries.some((l) => l.endsWith('leg')) ? 0.54 : 1) *
+          (1 - impairment(u, 'leg') * 0.77) *
+          (1 - u.pain * 0.0026) *
+          (1 - impairment(u, 'abdomen') * 0.18) *
           (u.stance === 'Prone' ? 0.2 : u.stance === 'Crouching' ? 0.62 : 1) *
           (1 -
             clamp(
@@ -374,7 +421,7 @@ export class Battle {
           (mode === 'Advance' ? 1.23 : 1)
         const step = Math.min(d, speed * dt)
         if (d > 0.001) {
-          u.face = Math.atan2(p.y - u.y, p.x - u.x)
+          u.heading = Math.atan2(p.y - u.y, p.x - u.x)
           const next = { x: u.x + ((p.x - u.x) * step) / d, y: u.y + ((p.y - u.y) * step) / d }
           // Steer clear of nearby teammates while keeping the next waypoint reachable.
           const mate = this.units.find(
@@ -383,11 +430,16 @@ export class Battle {
           )
           if (mate && d > 2.5) {
             const side =
-              (mate.x - u.x) * Math.sin(u.face) - (mate.y - u.y) * Math.cos(u.face) > 0 ? 1 : -1
-            const angle = u.face + side * 0.86
+              (mate.x - u.x) * Math.sin(u.heading) - (mate.y - u.y) * Math.cos(u.heading) > 0 ? 1 : -1
+            const angle = u.heading + side * 0.86
             const alt = { x: u.x + Math.cos(angle) * step, y: u.y + Math.sin(angle) * step }
             if (clear(this.boxes, alt, p, 0, 0.37) && clear(this.boxes, u, alt, 0, 0.37))
               Object.assign(next, alt)
+          }
+          u.heading = Math.atan2(next.y - u.y, next.x - u.x)
+          if (u.bleeding > 0.16 && u.travel - u.lastDrop > 0.58 / Math.min(1, u.bleeding)) {
+            this.drops.push({ x: u.x, y: u.y })
+            u.lastDrop = u.travel
           }
           u.x = next.x
           u.y = next.y
@@ -404,8 +456,18 @@ export class Battle {
       u.y = clamp(u.y, 1, 69)
       u.path = []
     }
-    if (v) u.face = Math.atan2(v.y - u.y, v.x - u.x)
+    if (u.aid) {
+      u.state = 'Going to aid'
+      return
+    }
+    const look = v ?? (u.memory && this.time - u.memoryTime < 2.5 ? u.memory : undefined)
+    const aligned = turn(
+      u,
+      look ?? (u.moving ? { x: u.x + Math.cos(u.heading), y: u.y + Math.sin(u.heading) } : undefined),
+      dt,
+    )
     u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : u.cover ? 'In cover' : 'Holding'
+    if (u.moving && u.cover) u.state = u.injury ? 'Seeking shelter' : 'Moving to cover'
     if (u.panickedUntil > this.time) {
       u.state = 'Shaken'
       return
@@ -428,40 +490,45 @@ export class Battle {
     }
     if (!u.mag) {
       if (u.ammo) {
-        u.reload = 3.7 - u.s.stats.Fieldcraft * 0.06
+        u.reload = 3.7 - u.s.stats.Fieldcraft * 0.06 + impairment(u, 'arm') * 2.1
         u.burst = 0
       } else u.state = 'Out of ammo'
       return
     }
-    if (u.pinned || !v) return
+    if (u.pinned) return
+    if (!v) {
+      if (!u.moving && u.memory) u.state = 'Scanning'
+      return
+    }
+    if (!aligned) {
+      u.state = 'Turning'
+      return
+    }
+    if (this.time < u.duckUntil) {
+      u.state = 'Flinching'
+      return
+    }
     u.aimed += dt
-    const needed = 2.08 - u.s.stats.Marksmanship * 0.044 + u.stress * 0.008
+    const needed =
+      2.08 -
+      u.s.stats.Marksmanship * 0.044 +
+      u.stress * 0.008 +
+      u.pain * 0.008 +
+      impairment(u, 'arm') * 0.63
     if (!u.moving) u.state = u.aimed < needed ? 'Aiming' : u.cover ? 'In cover' : 'Engaging'
     if (u.cool > 0 || u.aimed < needed) return
-    // Avoid shooting directly through a teammate. Account for crossing traffic physically after firing.
-    const front = this.units.some((p) => {
-      if (
-        p.side !== u.side ||
-        !active(p) ||
-        p === u ||
-        eyeHeight(p, this.time) + 0.25 < eyeHeight(u, this.time)
-      )
-        return false
-      const dx = p.x - u.x,
-        dy = p.y - u.y,
-        forward = dx * Math.cos(u.face) + dy * Math.sin(u.face)
-      return (
-        forward > 0 &&
-        forward < distance(u, v) &&
-        Math.abs(dy * Math.cos(u.face) - dx * Math.sin(u.face)) < 0.45
-      )
-    })
-    if (front) {
+    if (!sight(this.boxes, this.map, u, v, eyeHeight(u, this.time), eyeHeight(v, this.time))) {
+      u.target = undefined
+      u.burst = 0
+      u.aimed = 0
+      u.nextThink = this.time + 0.15
+      u.state = 'Lost sight'
+      return
+    }
+    if (blocked(this, u, v)) {
+      u.burst = 0
       u.state = 'Checking fire'
-      if (!u.moving && mode !== 'Hold' && !u.cover) {
-        const pos = { x: u.x, y: clamp(u.y + (u.s.id % 2 ? 1 : -1) * 1.8, 2, 68) }
-        if (clear(this.boxes, u, pos, 0, 0.4)) u.cover = pos
-      }
+      if (mode !== 'Hold') sidestep(this, u, v)
       return
     }
     if (this.rng() < 0.004 + 0.00036 * (20 - u.s.stats.Fieldcraft) + u.fatigue * 0.00005) {
@@ -488,7 +555,8 @@ export class Battle {
         u.stress * 0.018 +
         u.fatigue * 0.008 +
         (u.moving ? 1.15 : 0) +
-        (u.injuries.some((l) => l.endsWith('arm')) ? 1 : 0) +
+        impairment(u, 'arm') * 1.75 +
+        u.pain * 0.006 +
         (gun.burst - u.burst) * 0.24)
     const jitter = () => (this.rng() + this.rng() + this.rng() - 1.5) * 2
     const t = range / gun.speed,
@@ -517,6 +585,7 @@ export class Battle {
     u.shots++
     u.mag--
     u.lastShot = this.time
+    hear(this, u)
   }
   fly(r: Round) {
     return fly(this, r, 1 / hz)

@@ -1,6 +1,15 @@
 # Blackridge
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.2 adds a configurable skirmish playground and overhauls combat across the game.
+A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.3 expands the soldier simulation, wound reactions, field care and 3D models.
+
+## Try the combat changes
+
+Open the playground, reset the setup, enter **42824** as the seed and start the Belov Mill match. Choose Director, or follow Anja Petric on Gold. Open Evan Hayes in Results and replay the entry where Petric stabilizes him. Set the speed to 0.25× to study the animations. This sequence comes from the simulation. Altering the team, terrain or rules can change the result.
+
+- Soldiers turn toward nearby gunfire, remember a rough location and need visual contact to shoot. They check the height and direction of their shot for teammates and can step aside when blocked.
+- A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
+- Each soldier starts with one dressing. When the danger subsides, soldiers may tend to themselves or move to a nearby casualty. Threats can interrupt treatment. Completing it stops current bleeding and consumes the dressing. Incapacitated soldiers remain out of action. Serious untreated injuries can add a day of campaign recovery. Helping a teammate contributes to the helper's rating.
+- In the playground, click a name to inspect equipment. Drag or use the arrow keys to turn the model. Use the magnifier to see the upper body. After a match, individual reports show injury sites, treatment and replays.
 
 ## Battlefield playground
 
@@ -22,7 +31,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. A v0.1 checkpoint or replay may play out differently under the v0.2 simulation. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Checkpoints and replays from v0.1 and v0.2 can play out differently under v0.3. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -47,12 +56,12 @@ npm run dev
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
 - `src/arena.ts` defines cover, the mill interior, height on Drava Pass, line of sight and navigation.
 - `src/sim.ts` advances the battle at 40 fixed steps per second. `src/tactics.ts` handles individual sight and memory, delayed communication, cover, suppression, stance changes and movement decisions.
-- `src/body.ts` shares an articulated pose between collision volumes and animated models. `src/physics.ts` handles gravity, penetration, ricochet, damage to cover, injuries and bleeding.
-- `src/figures.ts` uses instanced Three.js geometry with an orthographic camera. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. Browsers without WebGL 2 get simplified Canvas figures. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.
+- `src/body.ts` shares an articulated pose between collision volumes and animated models. `src/physics.ts` handles gravity, penetration, ricochet, damage to cover, injuries and bleeding. `src/care.ts` manages treatment decisions, interruptions and stabilization.
+- `src/figures.ts` and `src/tailoring.ts` use instanced Three.js meshes with an orthographic camera. `src/inspection.tsx` uses the same animated figures for the soldier editor. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. Browsers without WebGL 2 get simplified Canvas figures. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.
 - `src/playground.tsx`, `src/main.tsx`, `src/ui.tsx` and `src/live.tsx` provide the React interface, saves, playback and radio commands.
 
 ## Scope
 
-Campaign contracts use the three original maps and two objectives, with up to 12 company operators and 14 opponents. Belov Mill and elimination are playground options. The mill has a playable interior. Other buildings are solid. Crates and low stone barricades can break. Vegetation at the edges is decorative. Figures are enlarged for readability. Injury, ballistics and behavior are game approximations.
+Campaign contracts use the three original maps and two objectives, with up to 12 company operators and 14 opponents. Belov Mill and elimination are playground options. The mill has a playable interior. Other buildings are solid. Crates and low stone barricades can break. Vegetation at the edges is decorative. Figures are enlarged for readability. The 16 roster identities use four shared facial textures with variation in skin tone, equipment and camouflage. Injury, ballistics and behavior are game approximations.
 
 Generated artwork is under `public/art`. Third-party font, icon and runtime notices are in `public/notices.txt` and included in the standalone build.

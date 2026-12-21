@@ -4,12 +4,12 @@ import type { Unit, Battle } from './sim'
 import type { Camera } from './view'
 import { elevation } from './arena'
 import { clamp } from './model'
+import { fabric, panel } from './tailoring'
 
 export const figureScale = (zoom: number) => clamp(2.1 - zoom * 0.075, 1.35, 1.98)
 const up = new THREE.Vector3(0, 1, 0)
 const color = new THREE.Color()
 const olive = 0x54573e,
-  slate = 0x55514a,
   webbing = 0x413e2c,
   black = 0x191c19,
   leather = 0x3b3026
@@ -20,7 +20,7 @@ const flesh = [
   0xd2a778, 0xaa7951, 0xc99674, 0x75442b, 0xc98a64, 0xc5967b,
 ]
 
-// All figures share the same three instance buffers. There is no draw call per joint.
+// Geometry and materials are instanced across every visible character.
 export class Figures {
   private renderer: THREE.WebGLRenderer
   private camera = new THREE.OrthographicCamera(-50, 50, 25, -25, 0.1, 500)
@@ -29,7 +29,40 @@ export class Figures {
   private ball = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), this.material, 4200)
   private box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.material, 4200)
   private tube = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.91, 1, 1, 10), this.material, 4200)
-  private batches = [this.box, this.ball, this.tube]
+  private batches: THREE.InstancedMesh[] = [this.box, this.ball, this.tube]
+  private uniform = new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true })
+  private skinMaterial = new THREE.MeshStandardMaterial({ roughness: 0.82, vertexColors: true })
+  private textiles = new THREE.TextureLoader().load('/art/fabric.webp', (texture) => {
+    this.uniform.map = texture
+    this.uniform.needsUpdate = true
+  })
+  private portraits = new THREE.TextureLoader().load('/art/faces.webp', (texture) => {
+    this.skinMaterial.map = texture
+    this.skinMaterial.needsUpdate = true
+  })
+  private shape(name: Parameters<typeof fabric>[0], tile: number) {
+    const batch = new THREE.InstancedMesh(
+      panel(fabric(name), tile),
+      name === 'face' ? this.skinMaterial : this.uniform,
+      // The pack mesh is shared by up to 17 separate pouches per soldier.
+      name === 'pack' ? 26 * 20 : 256,
+    )
+    this.batches.push(batch)
+    return batch
+  }
+  private arms = [this.shape('sleeve', 0), this.shape('sleeve', 1)]
+  private legs = [this.shape('trousers', 0), this.shape('trousers', 1)]
+  private helmets = [this.shape('shell', 0), this.shape('shell', 1)]
+  private carriers = this.shape('vest', 2)
+  private bags = this.shape('pack', 3)
+  private boots = this.shape('boot', 3)
+  private faces = [0, 1, 2, 3].map((i) => this.shape('face', i))
+  private sun = new THREE.DirectionalLight(0xffecd0, 2.85)
+  private distant = false
+  private detail = false
+  private headPivot = new THREE.Vector3()
+  private neck = new THREE.Quaternion()
+  private headActive = false
   private object = new THREE.Object3D()
   private base = new THREE.Vector3()
   private turn = new THREE.Quaternion()
@@ -41,38 +74,39 @@ export class Figures {
     this.renderer.setClearColor(0, 0)
     this.camera.position.set(0, 140, 140)
     this.camera.lookAt(0, 0, 0)
-    const sun = new THREE.DirectionalLight(0xffecd0, 3.1)
+    for (const texture of [this.textiles, this.portraits]) {
+      texture.colorSpace = THREE.SRGBColorSpace
+      texture.anisotropy = 4
+    }
+    const sun = this.sun
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    sun.shadow.mapSize.set(1024, 1024)
+    Object.assign(sun.shadow.camera, { left: -5, right: 5, bottom: -5, top: 5, near: 1, far: 42 })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = 0.012
+    sun.shadow.bias = -0.00013
+    this.scene.add(sun.target)
     sun.position.set(8, 10, 3)
-    const rim = new THREE.DirectionalLight(0xffe2ad, 1.35)
+    const rim = new THREE.DirectionalLight(0xffe2ad, 1.13)
     rim.position.set(-4, 3, -8)
-    this.scene.add(new THREE.HemisphereLight(0xeaeffa, 0x785f42, 1.64), sun, rim)
+    this.scene.add(new THREE.HemisphereLight(0xeaeffa, 0x785f42, 1.85), sun, rim)
     for (const m of this.batches) {
+      m.castShadow = m.receiveShadow = true
       m.frustumCulled = false
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       this.scene.add(m)
     }
-    // Small variation in cloth and painted surfaces keeps highlights from looking plastic.
-    this.material.onBeforeCompile = (shader) => {
-      shader.vertexShader =
-        'varying vec3 modelSpace;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\n modelSpace=position;',
-        )
-      shader.fragmentShader =
-        'varying vec3 modelSpace;\n' +
-        shader.fragmentShader.replace(
-          '#include <color_fragment>',
-          `
- #include <color_fragment>
- float grain=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453);
- float mottling=sin(modelSpace.y*12.+3.*sin(modelSpace.x*7.))+cos(modelSpace.z*13.+modelSpace.x*5.+sin(modelSpace.y*17.)*1.5);
- float cloth=step(.035,diffuseColor.g)*step(.012,diffuseColor.g-diffuseColor.b);
- diffuseColor.rgb*=.85+.28*grain;
- diffuseColor.rgb*=mix(1.,.61+.27*step(-.5,mottling)+.47*step(.74,mottling),cloth);
- `,
-        )
-    }
+  }
+  private light(x: number, y: number, z: number, radius: number) {
+    this.renderer.shadowMap.enabled = this.detail
+    this.sun.castShadow = this.detail
+    if (!this.detail) return
+    this.sun.position.set(x + 8, y + 12, z + 6)
+    this.sun.target.position.set(x, y, z)
+    const c = this.sun.shadow.camera
+    c.left = c.bottom = -radius
+    c.top = c.right = radius
+    c.updateProjectionMatrix()
   }
   dispose() {
     for (const m of this.batches) {
@@ -80,6 +114,11 @@ export class Figures {
       m.dispose()
     }
     this.material.dispose()
+    this.sun.shadow.dispose()
+    this.textiles.dispose()
+    this.portraits.dispose()
+    this.uniform.dispose()
+    this.skinMaterial.dispose()
     this.renderer.dispose()
   }
   private part(
@@ -91,10 +130,14 @@ export class Figures {
     c: number,
     rotation?: THREE.Quaternion,
   ) {
+    if (m.count >= m.instanceMatrix.count) throw new Error('Character instance capacity exceeded')
     const o = this.object
-    o.position.set(p[0], p[2], p[1]).multiplyScalar(this.size).applyQuaternion(this.turn).add(this.base)
+    o.position.set(p[0], p[2], p[1])
+    if (this.headActive) o.position.sub(this.headPivot).applyQuaternion(this.neck).add(this.headPivot)
+    o.position.multiplyScalar(this.size).applyQuaternion(this.turn).add(this.base)
     o.scale.set(x * this.size, z * this.size, y * this.size)
     o.quaternion.copy(this.turn)
+    if (this.headActive) o.quaternion.multiply(this.neck)
     if (rotation) o.quaternion.multiply(rotation)
     o.updateMatrix()
     m.setMatrixAt(m.count, o.matrix)
@@ -120,156 +163,404 @@ export class Figures {
   private kit(p: Vec, x: number, y: number, z: number, c: number) {
     this.part(this.box, p, x, y, z, c)
   }
-  private unit(u: Unit, b: Battle, gore: boolean, time: number) {
-    const { hip, head, shoulders, limbs, barrel, fall, angle } = pose(u, time)
-    const prone = u.stance === 'Prone' || fall > 0.6
+  private fitted(mesh: THREE.InstancedMesh, a: Vec, b: Vec, r: number, w: number, tint = 0xffffff) {
+    const d = this.delta.set(a[0] - b[0], a[2] - b[2], a[1] - b[1])
+    const len = d.length()
+    this.spin.setFromUnitVectors(up, d.normalize())
+    this.part(mesh, mix(a, b, 0.5), r, w, len, tint, this.spin)
+  }
+  private unit(u: Unit, b: Pick<Battle, 'map' | 'commander'>, gore: boolean, time: number) {
+    const { hip, head, shoulders, limbs, barrel, angle, fall } = pose(u, time)
     this.turn.setFromAxisAngle(up, -angle)
     this.base.set(u.x, (elevation(b.map, u.x, u.y) * Math.SQRT2 * 5) / 7, (u.y * Math.SQRT2 * 5) / 7)
-    const skin = flesh[u.s.face]
-    const cloth = u.side ? 0x79634b : olive,
-      jacket = u.side ? 0x725846 : 0x606745
-    const pants = u.side ? slate : 0x55583a
-    const vest = u.s.plates ? 0x313531 : u.side ? 0x514034 : 0x48492e
-    const trim = u.side ? 0xb78459 : 0x888461
-    const tape = u.side ? 0xb83723 : 0xcda039
-    const hurt = gore && u.injury
-    const middle = mix(hip, shoulders, 0.52)
-    this.strap(hip, shoulders, 0.205, jacket, true, 0.254)
-    this.strap(mix(hip, shoulders, 0.23), shoulders, 0.211, vest, false, 0.249)
-    this.oval(hip, 0.18, 0.232, 0.135, pants)
-    this.strap(hip, mix(hip, shoulders, 0.13), 0.197, leather, false, 0.248)
-    const back = (pos: Vec, dist: number) => offset(pos, prone ? 0 : -dist, 0, prone ? dist : 0)
-    const front = back(middle, -0.194)
-    this.oval(back(middle, 0.214), 0.127, 0.192, 0.237, webbing)
-    this.oval(back(middle, 0.239), 0.115, 0.181, 0.207, vest)
-    this.oval(back(middle, 0.322), 0.069, 0.139, 0.13, cloth)
-    for (const dz of [-0.089, -0.039, 0.011, 0.061]) {
-      this.strap(
-        offset(back(middle, 0.382), 0, -0.105, dz),
-        offset(back(middle, 0.382), 0, 0.105, dz),
-        0.012,
-        webbing,
+    const skin = flesh[u.s.face],
+      id = u.s.face
+    const cloth = u.side ? 0x7d6048 : olive
+    const tape = u.side ? 0xb44029 : 0xc99d3c
+    const vest = u.s.plates ? 0x838783 : u.side ? 0xd1b59a : 0xc4c695
+    const trim = u.side ? 0x89684b : 0x686744
+    const gear = u.side ? 0x513f34 : 0x444532
+    const jacket = this.arms[u.side],
+      pants = this.legs[u.side]
+    const camo = [0xffffff, 0xe5e0dc, 0xc5c6be, 0xf9f2e0][id % 4]
+    if (this.distant) {
+      // A miniature at overview scale occupies about 25 pixels. Preserve its pose and
+      // silhouette without sending individual webbing loops and fingers to the GPU.
+      this.fitted(this.carriers, shoulders, hip, 0.164, 0.202, vest)
+      this.oval(hip, 0.146, 0.183, 0.117, cloth)
+      this.strap(shoulders, head, 0.086, gear)
+      this.oval(head, 0.113, 0.104, 0.131, skin)
+      this.part(this.helmets[u.side], offset(head, 0, 0, 0.095), 0.162, 0.151, 0.159, camo)
+      this.strap(offset(head, 0.112, -0.081, 0.011), offset(head, 0.112, 0.081, 0.011), 0.029, black)
+      const back = offset(
+        mix(hip, shoulders, 0.54),
+        u.stance === 'Prone' || fall > 0.48 ? 0 : -0.198,
+        0,
+        u.stance === 'Prone' || fall > 0.48 ? 0.169 : 0,
+      )
+      this.part(this.bags, back, 0.113, 0.161, 0.328, vest)
+      for (const l of limbs) {
+        this.strap(l.thigh, l.knee, 0.103, cloth)
+        this.strap(l.shoulder, l.elbow, 0.098, cloth)
+        this.strap(mix(l.shoulder, l.elbow, 0.23), mix(l.shoulder, l.elbow, 0.46), 0.107, tape)
+        if (!gore || u.lost !== limb(l.j, 'leg')) {
+          this.strap(l.knee, l.boot, 0.082, cloth)
+          this.oval(offset(l.boot, 0.05, 0, -0.016), 0.142, 0.082, 0.081, leather)
+        }
+        if (!gore || u.lost !== limb(l.j, 'arm')) this.strap(l.elbow, l.hand, 0.068, gear)
+      }
+      this.strap(barrel(0), barrel(0.67), 0.06, black)
+      this.strap(barrel(0.63), barrel([0.98, 0.86, 1.15, 1.19][u.s.gun]), 0.027, black)
+      return
+    }
+    const mid = mix(hip, shoulders, 0.51)
+    // Rotate the equipment with the spine, including when prone and falling.
+    const spine = this.delta
+      .set(shoulders[0] - hip[0], shoulders[2] - hip[2], shoulders[1] - hip[1])
+      .normalize()
+    const pitch = Math.atan2(spine.x, spine.y)
+    const normal = [Math.cos(pitch), 0, -Math.sin(pitch)]
+    const body = (along: number, fwd: number, side = 0) =>
+      offset(mix(hip, shoulders, along), normal[0] * fwd, side, normal[2] * fwd)
+    const pouch = (
+      along: number,
+      fwd: number,
+      j: number,
+      depth: number,
+      width: number,
+      length: number,
+      tint: number,
+    ) => {
+      this.fitted(
+        this.bags,
+        body(along + length, fwd, j),
+        body(along - length, fwd, j),
+        depth,
+        width,
+        tint,
       )
     }
-    for (const j of [-1, 1]) {
-      const top = offset(shoulders, 0, j * 0.145, 0.036)
-      this.strap(top, offset(front, 0, j * 0.149, -0.021), 0.027, trim)
-      this.strap(top, offset(back(middle, 0.255), 0, j * 0.143, 0.08), 0.021, webbing)
-      this.kit(offset(hip, 0, j * 0.234, 0.03), 0.14, 0.085, 0.115, vest)
-      this.kit(offset(hip, 0, j * 0.242, 0.074), 0.155, 0.091, 0.041, cloth)
+    this.fitted(pants, mid, offset(hip, 0, 0, -0.071), 0.139, 0.187, camo)
+    this.oval(hip, 0.132, 0.168, 0.114, cloth)
+    this.fitted(jacket, shoulders, body(0.08, 0), 0.141, 0.195, camo)
+    this.fitted(this.carriers, body(0.973, 0), body(0.18, 0), u.s.plates ? 0.171 : 0.156, 0.204, vest)
+    this.strap(body(0.025, 0), body(0.135, 0), 0.153, leather, false, 0.196)
+    this.strap(body(0.13, 0), body(0.166, 0), 0.158, webbing, false, 0.198)
+    pouch(0.578, -0.192, 0, 0.082, 0.146, 0.365, vest)
+    pouch(0.53, -0.277, 0, 0.042, 0.13, 0.205, 0xbaaf8a)
+    pouch(0.827, -0.25, 0, 0.043, 0.138, 0.084, vest)
+    this.strap(body(0.944, -0.236, -0.047), body(0.944, -0.236, 0.047), 0.011, webbing)
+    if (this.detail) {
+      for (const n of [0.42, 0.49, 0.56, 0.63]) {
+        this.strap(body(n, -0.319, -0.109), body(n, -0.319, 0.109), 0.008, gear)
+      }
+      for (const j of [-1, 1]) {
+        this.strap(body(0.27, -0.294, j * 0.094), body(0.85, -0.301, j * 0.094), 0.012, webbing)
+        this.kit(body(0.731, -0.297, j * 0.096), 0.024, 0.037, 0.035, black)
+        this.strap(body(0.535, -0.186, j * 0.152), body(0.224, -0.19, j * 0.15), 0.041, trim)
+      }
     }
+    for (const j of [-1, 1]) {
+      const top = body(1.046, -0.03, j * 0.127)
+      this.strap(top, body(0.728, 0.144, j * 0.128), 0.029, gear)
+      this.strap(top, body(0.841, -0.171, j * 0.143), 0.031, gear)
+      this.strap(top, body(0.74, 0.149, j * 0.131), 0.017, trim)
+      pouch(0.105, 0.005, j * 0.204, 0.065, 0.044, 0.115, vest)
+      pouch(0.155, 0.006, j * 0.21, 0.071, 0.047, 0.046, 0xa6a386)
+    }
+    const front = u.s.plates ? 0.186 : 0.17
     for (let i = -1; i <= 1; i++) {
-      const pouch = offset(front, 0.016, i * 0.106, -0.067)
-      this.kit(pouch, 0.097, 0.093, 0.164, webbing)
-      this.kit(offset(pouch, 0.007, 0, 0.057), 0.108, 0.097, 0.052, trim)
+      pouch(0.422, front, i * 0.097, 0.046, 0.045, 0.186, vest)
+      pouch(0.532, front + 0.016, i * 0.097, 0.045, 0.047, 0.064, 0xcecaaf)
+      if (this.detail) {
+        this.strap(
+          body(0.453, front + 0.048, i * 0.097),
+          body(0.316, front + 0.048, i * 0.097),
+          0.009,
+          gear,
+        )
+        this.kit(body(0.46, front + 0.06, i * 0.097), 0.014, 0.027, 0.024, black)
+      }
     }
-    if (u.s.plates) this.kit(offset(front, 0.029, 0, 0.085), 0.024, 0.238, 0.097, dim)
+    if (u.s.plates) pouch(0.764, 0.168, 0, 0.011, 0.105, 0.097, 0x655c56)
+    this.strap(body(0.93, 0), head, 0.08, skin)
+    this.fitted(this.carriers, body(1.197, 0.021), body(0.993, 0), 0.11, 0.128, 0x8e8862)
+    for (let i = 0; i < 3; i++)
+      this.strap(
+        body(1.043 + i * 0.049, -0.012),
+        body(1.071 + i * 0.049, -0.015),
+        0.111,
+        gear,
+        false,
+        0.13,
+      )
+    this.strap(body(0.975, 0), body(1.127, 0), 0.112, gear, false, 0.124)
     if (b.commander(u.side) === u) {
-      this.strap(
-        offset(shoulders, -0.205, 0.18, -0.135),
-        offset(shoulders, -0.24, 0.175, 0.356),
-        0.008,
-        black,
-      )
-      this.kit(offset(shoulders, -0.212, 0.16, -0.104), 0.081, 0.087, 0.153, black)
+      this.strap(body(0.83, -0.204, 0.161), body(1.72, -0.272, 0.173), 0.006, black)
+      this.strap(body(0.83, -0.204, 0.161), body(1.02, -0.218, 0.161), 0.012, dim)
+      pouch(0.698, -0.204, 0.156, 0.047, 0.039, 0.193, 0x5e5e53)
+      this.strap(body(0.846, 0.164, 0.113), body(0.953, 0.113, 0.153), 0.024, dim)
     }
-    this.strap(shoulders, head, 0.089, dim)
-    this.oval(head, 0.123, 0.113, 0.15, u.side ? dim : skin)
-    this.oval(offset(head, 0.062, 0, -0.04), 0.085, 0.095, 0.098, u.side ? dim : skin)
-    this.oval(offset(head, 0.13, 0, -0.023), 0.034, 0.027, 0.03, u.side ? cloth : skin)
-    this.oval(offset(head, 0.085, 0, -0.092), 0.061, 0.085, 0.055, u.side ? dim : 0x513e2e)
-    this.oval(offset(head, -0.018, 0, 0.091), 0.161, 0.155, 0.12, cloth)
-    this.oval(offset(head, 0.013, 0, 0.053), 0.179, 0.159, 0.041, dim)
-    this.oval(offset(head, 0, 0, 0.067), 0.167, 0.161, 0.04, trim)
-    this.oval(offset(head, 0.138, 0, 0.01), 0.027, 0.123, 0.045, 0x131b1c)
-    this.oval(offset(head, 0.156, 0, 0.024), 0.009, 0.091, 0.009, 0x7c8782)
+    this.headActive = true
+    this.headPivot.set(head[0], head[2], head[1])
+    const treating = u.aid?.started
+    const alert = !u.target && !u.down && !treating && u.travel > 0
+    const scan = alert ? Math.sin(time * 1.9 + u.s.id) * 0.26 + Math.sin(time * 3) * 0.065 : 0
+    const recoil = clamp(1 - (time - u.lastShot) * 5, 0, 1)
+    const tilt = treating
+      ? -0.48 + Math.sin(time * 5) * 0.055
+      : u.stunnedUntil > time
+        ? -0.2
+        : recoil * 0.071
+    this.neck.setFromEuler(
+      new THREE.Euler(fall * 0.46, -scan, tilt + fall * (u.stance === 'Prone' ? -0.59 : 0.86), 'YXZ'),
+    )
+    const face = [0, 4, 5, 10, 12].includes(id) ? 0 : [3, 14].includes(id) ? 1 : id === 9 ? 3 : 2
+    const complexion = id === 2 || id === 13 ? 0x805846 : 0xfff7e9
+    const headSize = face === 1 || face === 3 ? 0.955 : 1
+    const crown = (x: number, y: number, z: number) =>
+      offset(head, x * headSize, y * headSize, z * headSize)
+    this.part(this.faces[face], head, 0.11 * headSize, 0.091 * headSize, 0.256 * headSize, complexion)
+    this.oval(crown(-0.042, 0, 0.004), 0.096, 0.094, 0.119, 0x302820)
+    this.oval(crown(-0.034, 0, -0.04), 0.078, 0.085, 0.073, skin)
+    const hat = crown(-0.012, 0, 0.136)
+    this.oval(crown(-0.014, 0, 0.082), 0.151 * headSize, 0.136 * headSize, 0.03, dim)
+    this.part(this.helmets[u.side], hat, 0.153 * headSize, 0.136 * headSize, 0.137 * headSize, camo)
+    const band = crown(-0.012, 0, 0.104)
+    this.strap(
+      offset(band, 0, 0, -0.012),
+      offset(band, 0, 0, 0.012),
+      0.148 * headSize,
+      gear,
+      false,
+      0.139 * headSize,
+    )
+    this.kit(crown(0.132, 0, 0.119), 0.025, 0.059, 0.053, dim)
+    this.kit(crown(0.143, 0, 0.121), 0.011, 0.039, 0.034, black)
     for (const j of [-1, 1]) {
-      this.oval(offset(head, 0, j * 0.123, -0.012), 0.066, 0.038, 0.081, webbing)
-      this.oval(offset(head, -0.011, j * 0.145, -0.014), 0.046, 0.023, 0.056, black)
-      this.strap(
-        offset(head, 0.01, j * 0.125, -0.03),
-        offset(head, 0.097, j * 0.057, -0.123),
-        0.012,
-        webbing,
-      )
-      this.strap(
-        offset(head, -0.052, j * 0.15, 0.056),
-        offset(head, -0.057, j * 0.044, 0.198),
-        0.015,
-        webbing,
-      )
+      this.oval(crown(-0.024, j * 0.094, -0.011), 0.036, 0.019, 0.048, skin)
+      this.strap(crown(0.063, j * 0.11, 0.079), crown(0.013, j * 0.098, -0.055), 0.008, gear)
+      this.strap(crown(0.013, j * 0.098, -0.055), crown(0.075, j * 0.048, -0.116), 0.01, gear)
+      this.oval(crown(-0.038, j * 0.115, -0.006), 0.049, 0.027, 0.063, webbing)
+      this.oval(crown(-0.04, j * 0.137, -0.003), 0.04, 0.013, 0.052, dim)
+      if (this.detail) {
+        this.strap(crown(-0.09, j * 0.117, 0.089), crown(-0.04, j * 0.145, 0.014), 0.009, black)
+        this.strap(crown(-0.04, j * 0.145, 0.01), crown(0.012, j * 0.133, 0.09), 0.008, black)
+        this.strap(crown(-0.084, j * 0.1, 0.129), crown(0.048, j * 0.116, 0.13), 0.01, trim)
+        this.strap(crown(-0.117, j * 0.088, 0.083), crown(-0.031, j * 0.069, 0.2), 0.008, webbing)
+        this.strap(crown(-0.03, j * 0.067, 0.2), crown(0.095, j * 0.062, 0.154), 0.008, webbing)
+        this.strap(crown(-0.09, j * 0.125, 0.089), crown(0.036, j * 0.134, 0.085), 0.011, dim)
+        this.strap(crown(0.015, j * 0.14, 0.084), crown(0.033, j * 0.14, 0.084), 0.006, trim)
+        if (j > 0)
+          this.strap(crown(-0.006, j * 0.145, -0.028), crown(0.113, j * 0.074, -0.079), 0.004, black)
+      }
+      if (id % 3 === 1 || (u.side && id % 2 === 0)) {
+        this.oval(crown(0.101, j * 0.044, 0.032), 0.022, 0.05, 0.026, black)
+        this.oval(crown(0.115, j * 0.045, 0.034), 0.013, 0.043, 0.02, 0x1b2122)
+        this.strap(crown(0.127, j * 0.016, 0.038), crown(0.123, j * 0.069, 0.045), 0.003, 0x667879)
+      }
     }
-    this.kit(offset(head, 0.134, 0, 0.106), 0.04, 0.079, 0.066, dim)
-    if (hurt) {
-      const spot = u.injury === 'head' ? head : u.injury === 'abdomen' ? hip : middle
-      if (!['leg', 'arm'].includes(u.injury!))
-        this.oval(offset(spot, 0.12, 0, 0.056), 0.115, 0.145, 0.105, 0x6a1711)
+    this.oval(crown(0.108, 0.072, -0.079), 0.018, 0.012, 0.011, dim)
+    this.headActive = false
+    if (gore) {
+      for (const w of u.wounds) {
+        if (w.blunt || w.limb) continue
+        const h = w.part === 'abdomen' ? 0.22 : 0.704
+        const c = w.dressed ? 0xbca591 : 0x65150c
+        if (w.part === 'head') this.oval(crown(0.069, 0.052, 0.037), 0.067, 0.071, 0.065, c)
+        else {
+          const side = Math.cos(w.angle - angle) > 0 ? -1 : 1
+          this.oval(body(h, side * (side > 0 ? 0.177 : 0.236)), 0.067, 0.086, 0.084, c)
+          for (let n = 1; n < 9; n++) {
+            const p = body(h - 0.025 * n, side * (side > 0 ? 0.189 : 0.239), Math.sin(n * 19) * 0.074)
+            this.oval(p, 0.04, 0.026, 0.056, c)
+          }
+        }
+      }
     }
-    for (const l of limbs) {
-      const { j, thigh, knee, boot, shoulder, elbow, hand } = l
-      this.strap(thigh, knee, 0.124, pants, true, 0.119)
-      this.strap(mix(thigh, knee, 0.5), mix(thigh, knee, 0.58), 0.124, webbing)
-      this.oval(offset(mix(thigh, knee, 0.51), 0, j * 0.091, 0), 0.084, 0.045, 0.094, cloth)
-      this.oval(knee, 0.109, 0.102, 0.114, pants)
-      this.oval(offset(knee, 0.068, 0, 0), 0.075, 0.092, 0.095, dim)
+    for (const { j, thigh, knee, boot, shoulder, elbow, hand } of limbs) {
+      this.fitted(pants, thigh, knee, 0.105, 0.099, camo)
+      const cargo = offset(mix(thigh, knee, 0.518), 0, j * 0.096, 0)
+      this.fitted(
+        this.bags,
+        offset(cargo, 0, 0, 0.078),
+        offset(cargo, 0, 0, -0.078),
+        0.073,
+        0.036,
+        0xd3d0ae,
+      )
+      this.kit(offset(cargo, 0, j * 0.024, 0.047), 0.149, 0.034, 0.049, gear)
+      this.oval(knee, 0.098, 0.088, 0.103, gear)
+      this.oval(offset(knee, 0.071, 0, 0), 0.044, 0.076, 0.098, dim)
+      this.oval(offset(knee, 0.098, 0, 0), 0.02, 0.061, 0.077, webbing)
+      if (this.detail)
+        for (let i = -1; i <= 1; i++)
+          this.strap(
+            offset(knee, 0.117, -0.036, i * 0.028),
+            offset(knee, 0.117, 0.036, i * 0.028),
+            0.005,
+            dim,
+          )
       const lower = (kind: 'arm' | 'leg', start: Vec, end: Vec) => {
         const name = limb(j, kind)
         const lost = u.lost === name && gore
         if (lost) {
-          this.oval(start, 0.108, 0.1, 0.084, 0x771e16)
-          const age = time - u.woundTime
-          const t = clamp(age / 0.62, 0, 1)
-          start = offset([0, 0, 0.1], -t * 0.67, j * (0.18 + t * 0.95), 2.15 * t * (1 - t))
+          this.oval(start, 0.088, 0.084, 0.075, 0x771e16)
+          const t = clamp((time - u.woundTime) / 0.62, 0, 1)
+          start = mix(start, [-0.67, j * 1.13, 0.085], t)
+          start[2] += 1.54 * t * (1 - t)
           end = offset(start, Math.cos(t * 7) * 0.39, Math.sin(t * 7) * 0.33, 0)
           this.oval(start, 0.091, 0.092, 0.078, 0x65140f)
         }
         if (kind === 'leg') {
-          this.strap(start, end, 0.096, pants, true)
-          this.strap(mix(start, end, 0.63), end, 0.092, leather)
-          this.oval(offset(end, 0.054, 0, -0.019), 0.156, 0.088, 0.083, leather)
-          this.oval(offset(end, 0.055, 0, -0.063), 0.16, 0.09, 0.035, dim)
-          for (let i = 1; i < 5; i++)
-            this.strap(
-              offset(end, i * 0.024, -0.048, 0.074),
-              offset(end, i * 0.024, 0.048, 0.07),
-              0.007,
-              webbing,
-            )
+          this.fitted(pants, start, mix(start, end, 0.765), 0.086, 0.081, camo)
+          this.strap(mix(start, end, 0.64), end, 0.074, leather)
+          this.strap(mix(start, end, 0.61), mix(start, end, 0.66), 0.079, dim)
+          this.part(this.boots, offset(end, 0.049, 0, 0.003), 0.153, 0.065, 0.163, 0x867262)
+          this.oval(offset(end, 0.05, 0, -0.067), 0.152, 0.071, 0.021, black)
+          if (this.detail)
+            for (let n = 1; n <= 5; n++) {
+              this.strap(
+                offset(end, n * 0.018, -0.039, 0.083 - n * 0.01),
+                offset(end, n * 0.018 + 0.009, 0.039, 0.083 - n * 0.01),
+                0.005,
+                0x726659,
+              )
+              this.strap(
+                offset(end, n * 0.018 + 0.009, -0.039, 0.083 - n * 0.01),
+                offset(end, n * 0.018, 0.039, 0.083 - n * 0.01),
+                0.005,
+                0x726659,
+              )
+            }
         } else {
-          this.strap(start, end, 0.079, cloth, true)
-          this.strap(mix(start, end, 0.63), end, 0.068, skin)
-          this.oval(end, 0.082, 0.067, 0.067, dim)
+          this.fitted(jacket, start, mix(start, end, 0.815), 0.068, 0.065, camo)
+          this.strap(mix(start, end, 0.77), end, 0.047, gear)
+          this.strap(mix(start, end, 0.775), mix(start, end, 0.855), 0.058, black)
+          this.oval(end, 0.065, 0.05, 0.055, dim)
+          this.oval(offset(end, -0.013, j * 0.012, 0.033), 0.052, 0.044, 0.034, gear)
+          if (this.detail)
+            for (let k = -1; k <= 2; k++)
+              this.oval(offset(end, k * 0.019, -j * 0.026, -0.011), 0.012, 0.037, 0.04, leather)
         }
-        if (gore && u.injuries.includes(name))
-          this.strap(start, mix(start, end, 0.5), kind === 'leg' ? 0.109 : 0.091, 0x741409, true)
+        const w = u.wounds.find((w) => w.limb === name)
+        if (w && (gore || w.dressed)) {
+          const leg = kind === 'leg'
+          const a = mix(start, end, 0.16),
+            z = mix(start, end, 0.45)
+          this.strap(a, z, leg ? 0.097 : 0.076, w.dressed ? 0xc4ae87 : 0x5e1912)
+          if (w.dressed)
+            for (let n = 1; n < 5; n++)
+              this.strap(mix(a, z, n / 5), mix(a, z, n / 5 + 0.038), leg ? 0.098 : 0.078, 0x87765d)
+        }
       }
       lower('leg', knee, boot)
-      this.oval(shoulder, 0.126, 0.109, 0.114, jacket)
-      this.strap(shoulder, elbow, 0.1, jacket, true)
-      this.strap(mix(shoulder, elbow, 0.23), mix(shoulder, elbow, 0.4), 0.107, tape)
-      this.oval(elbow, 0.086, 0.084, 0.086, webbing)
+      this.oval(shoulder, 0.082, 0.081, 0.073, cloth)
+      this.fitted(
+        this.helmets[u.side],
+        offset(shoulder, 0, 0, 0.083),
+        mix(shoulder, elbow, 0.153),
+        0.096,
+        0.091,
+        camo,
+      )
+      this.fitted(jacket, shoulder, elbow, 0.091, 0.087, camo)
+      this.strap(mix(shoulder, elbow, 0.428), mix(shoulder, elbow, 0.261), 0.108, tape)
+      if (this.detail) {
+        const patch = offset(mix(shoulder, elbow, 0.548), 0, j * 0.082, 0)
+        this.kit(patch, 0.095, 0.026, 0.068, gear)
+        this.kit(offset(patch, 0, j * 0.014, 0.019), 0.083, 0.009, 0.011, trim)
+        this.kit(offset(patch, 0, j * 0.014, -0.005), 0.072, 0.009, 0.009, dim)
+      }
+      this.oval(elbow, 0.078, 0.078, 0.081, webbing)
+      this.oval(offset(elbow, -0.014, j * 0.051, 0), 0.066, 0.04, 0.073, dim)
+      this.strap(
+        offset(elbow, -0.043, j * 0.076, 0.01),
+        offset(elbow, 0.028, j * 0.076, 0.012),
+        0.01,
+        gear,
+      )
       lower('arm', elbow, hand)
     }
     const gun = u.s.gun
-    const stock = gun === 0 || gun === 3 ? 0x754521 : dim
+    const stock = gun === 0 || gun === 3 ? 0x824925 : dim
     const length = [0.98, 0.86, 1.15, 1.19][gun]
-    this.strap(barrel(0), barrel(0.28), 0.054, stock, false, 0.039)
-    this.strap(barrel(0.225), barrel(0.485), 0.056, black, false, 0.042)
-    this.strap(barrel(0.23, 0.046), barrel(0.57, 0.046), 0.013, steel)
-    this.strap(barrel(0.271), barrel(0.237, -0.154), 0.031, black)
-    this.strap(barrel(0.388, 0), barrel(0.407, -0.135), 0.043, steel)
-    this.strap(barrel(0.407, -0.135), barrel(0.452, gun === 3 ? -0.266 : -0.206), 0.042, dim)
-    this.strap(barrel(0.465), barrel(0.702), 0.043, stock)
-    this.strap(barrel(0.69), barrel(length), 0.019, black)
-    this.strap(barrel(length - 0.076), barrel(length), 0.029, dim)
-    this.strap(barrel(0.74), barrel(0.74, 0.07), 0.012, dim)
-    if (gun === 2 || gun === 1) {
-      this.strap(barrel(0.34), barrel(0.34, 0.107), 0.025, black)
-      this.strap(barrel(0.23, 0.102), barrel(gun === 2 ? 0.512 : 0.395, 0.102), 0.037, dim)
+    if (treating) this.strap(offset(shoulders, -0.13, 0.102, 0.02), barrel(0.4), 0.016, gear)
+    const axis = barrel(0),
+      tip = barrel(1)
+    const direction = this.delta.set(tip[0] - axis[0], tip[2] - axis[2], tip[1] - axis[1]).normalize()
+    const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), direction)
+    const component = (pos: number, h: number, l: number, w: number, d: number, tint: number) => {
+      this.part(this.box, barrel(pos, h), l, w, d, tint, rotation)
     }
-    if (gun === 3)
+    component(0.026, -0.024, 0.047, 0.056, 0.112, black)
+    component(0.084, -0.022, 0.135, 0.052, 0.086, stock)
+    this.strap(barrel(0.077), barrel(0.244), 0.031, stock)
+    component(0.35, 0, 0.287, 0.065, 0.102, black)
+    component(0.36, 0.052, 0.28, 0.069, 0.018, steel)
+    this.strap(barrel(0.27, -0.013), barrel(0.236, -0.151), 0.028, dim)
+    component(0.335, -0.069, 0.079, 0.02, 0.011, steel)
+    component(0.402, -0.08, 0.075, 0.046, 0.13, steel)
+    this.strap(barrel(0.403, -0.115), barrel(0.449, gun === 3 ? -0.258 : -0.195), 0.037, dim)
+    component(0.585, 0.003, 0.214, 0.066, 0.074, stock)
+    this.strap(barrel(0.676), barrel(length), 0.015, black)
+    this.strap(barrel(length - 0.055), barrel(length), 0.023, dim)
+    component(0.741, 0.028, 0.021, 0.027, 0.072, dim)
+    component(0.743, 0.066, 0.037, 0.029, 0.011, black)
+    if (this.detail) {
+      for (let n = 0; n < 9; n++) {
+        component(0.502 + n * 0.021, 0.009, 0.008, 0.069, 0.076, stock === dim ? black : 0x572c19)
+        component(0.245 + n * 0.025, 0.064, 0.011, 0.065, 0.009, dim)
+      }
+      for (let n = 0; n < 3; n++) component(0.38 + n * 0.02, -0.096, 0.008, 0.049, 0.084, 0x50544b)
+      for (const j of [-1, 1]) {
+        this.strap(
+          offset(barrel(0.241, 0.009), 0, j * 0.034, 0),
+          offset(barrel(0.372, 0.009), 0, j * 0.034, 0),
+          0.009,
+          steel,
+        )
+        this.oval(offset(barrel(0.409, 0.009), 0, j * 0.034, 0), 0.014, 0.007, 0.014, dim)
+      }
+    }
+    if (gun === 2 || gun === 1) {
+      component(0.321, 0.083, 0.093, 0.054, 0.05, black)
+      this.strap(barrel(0.227, 0.112), barrel(gun === 2 ? 0.526 : 0.398, 0.112), 0.036, dim)
+      this.strap(barrel(0.224, 0.112), barrel(0.261, 0.112), 0.041, black)
+      if (gun === 2) this.strap(barrel(0.448, 0.112), barrel(0.53, 0.112), 0.049, black)
+    }
+    if (gun === 3 && !treating)
       for (const j of [-1, 1])
         this.strap(barrel(0.89), offset(barrel(0.84), 0, j * 0.128, -0.22), 0.011, dim)
+  }
+  private flush() {
+    for (const m of this.batches) {
+      m.instanceMatrix.needsUpdate = true
+      if (m.instanceColor) m.instanceColor.needsUpdate = true
+    }
+    this.renderer.render(this.scene, this.camera)
+  }
+  inspect(u: Unit, leader: boolean, w: number, h: number, close: boolean, time: number) {
+    if (!w || !h) return
+    const el = this.renderer.domElement
+    const pixel = Math.min(2, devicePixelRatio)
+    if (el.width !== Math.floor(w * pixel) || el.height !== Math.floor(h * pixel))
+      this.renderer.setSize(w * pixel, h * pixel, false)
+    const c = this.camera,
+      cy = close ? 1.36 : 0.91
+    c.top = close ? 0.55 : 1.04
+    c.bottom = -c.top
+    c.right = (c.top * w) / h
+    c.left = -c.right
+    c.position.set(0.04, cy + 0.65, 6.7)
+    c.lookAt(0.04, cy, 0)
+    c.updateProjectionMatrix()
+    this.size = 1
+    this.detail = true
+    this.light(0, 1, 0, 1.4)
+    for (const m of this.batches) m.count = 0
+    this.unit(u, { map: 0, commander: () => (leader ? u : undefined) }, false, time)
+    this.flush()
   }
   render(b: Battle, cam: Camera, w: number, h: number, scale: number, gore: boolean, time: number) {
     const pixel = Math.min(devicePixelRatio, 1.65)
@@ -286,14 +577,13 @@ export class Figures {
     c.position.set(cam.x, 140, 140 + cam.y * Math.SQRT2)
     c.updateProjectionMatrix()
     this.size = figureScale(cam.zoom)
+    this.distant = scale * this.size < 40
+    this.detail = cam.zoom >= 5.5
+    this.light(cam.x, 1, cam.y * Math.SQRT2, Math.max(4.5, c.top * 0.95))
     for (const m of this.batches) m.count = 0
     for (const u of b.units)
       if (!u.reserve && Math.abs(u.x - cam.x) < c.right + 4 && Math.abs(u.y * 0.714 - cam.y) < c.top + 7)
         this.unit(u, b, gore, time)
-    for (const m of this.batches) {
-      m.instanceMatrix.needsUpdate = true
-      if (m.instanceColor) m.instanceColor.needsUpdate = true
-    }
-    this.renderer.render(this.scene, c)
+    this.flush()
   }
 }

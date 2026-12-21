@@ -442,3 +442,42 @@
     font-size: 10px;
   }
 }
+.live .focusCard .avatar {
+  width: 46px;
+}
+.careReadout,
+.aidProgress {
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 9px;
+  max-width: 295px;
+}
+.careReadout span {
+  text-transform: capitalize;
+  color: #ddd;
+}
+.aidProgress .meter {
+  width: 105px;
+}
+.aidProgress .meter i {
+  background: var(--green);
+}
+.aidProgress small {
+  margin: 0;
+}
+@media (max-width: 780px) {
+  .focusCard {
+    max-width: 70vw;
+  }
+  .careReadout,
+  .aidProgress,
+  .focusCard small {
+    font-size: 9px;
+    margin-top: 4px;
+  }
+  .aidProgress .meter {
+    width: 63px;
+  }
+}

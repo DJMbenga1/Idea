@@ -9,6 +9,7 @@ import {
   type Soldier,
   type RecordBattle,
 } from './model'
+import { injuryName } from './care'
 import { Battle, captureTime, type Outcome } from './sim'
 
 export type Page =
@@ -230,8 +231,12 @@ export function settle(c: Company, b: Battle) {
           'Personnel',
         )
       } else if (u.injury) {
-        s.days = u.down ? 3 : 1
-        s.injury = u.injury
+        s.days = (u.down ? 3 : 1) + (u.bleeding > 0.7 || u.blood < 65 ? 1 : 0)
+        const worst = u.wounds.reduce<(typeof u.wounds)[number] | undefined>(
+          (a, w) => (!a || w.severity > a.severity ? w : a),
+          undefined,
+        )
+        s.injury = worst ? injuryName(worst) : u.injury
         cost += u.down ? 225 : 85
       }
     }
@@ -255,7 +260,13 @@ export function settle(c: Company, b: Battle) {
       rating: u.reserve
         ? 0
         : clamp(
-            5.5 + u.hits * 0.61 + u.pins * 0.004 + (win ? 1 : 0) + u.hold * 0.15 - (u.down ? 1 : 0),
+            5.5 +
+              u.helped * 0.9 +
+              u.hits * 0.61 +
+              u.pins * 0.004 +
+              (win ? 1 : 0) +
+              u.hold * 0.15 -
+              (u.down ? 1 : 0),
             1,
             10,
           ),

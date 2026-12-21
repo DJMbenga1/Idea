@@ -338,3 +338,142 @@
     font-size: 11px;
   }
 }
+.playground .dialog:has(.inspection) {
+  width: min(960px, 100%);
+}
+.playground .dialog .flow:has(.inspection) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+}
+.editSettings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.editSettings .text {
+  align-self: flex-end;
+  color: var(--gold);
+}
+.editSettings .stats {
+  margin: 0;
+}
+.inspection {
+  position: relative;
+  min-height: 404px;
+  min-width: 0;
+  background: radial-gradient(ellipse at 50% 35%, #57594d, #343832 49%, #16191a 91%);
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.inspection:before {
+  content: '';
+  position: absolute;
+  background: radial-gradient(ellipse, #080909b8, transparent 68%);
+  width: 68%;
+  height: 12%;
+  left: 14%;
+  bottom: 1%;
+}
+.inspection canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  display: block;
+}
+.inspection canvas:active {
+  cursor: grabbing;
+}
+.inspectActions {
+  position: absolute;
+  top: 12px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  pointer-events: none;
+  font-size: 11px;
+}
+.inspectActions button {
+  pointer-events: auto;
+  background: #151818aa;
+}
+.inspectActions span:first-child,
+.inspection small {
+  background: #141617b8;
+  padding: 6px 9px;
+  border-radius: 4px;
+}
+.inspection small {
+  font-size: 10px;
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  color: #ddd;
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .playground .dialog .flow:has(.inspection) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inspection {
+    min-height: 300px;
+  }
+  .playground .dialog:has(.inspection) {
+    width: min(100%, 490px);
+  }
+  .editSettings .field select {
+    min-width: 0;
+  }
+  .playground .dialog:has(.inspection) .padding {
+    padding: 14px;
+  }
+}
+.reportHint {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--light);
+}
+.reportStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  background: #121516;
+  padding: 17px;
+  border-radius: 6px;
+}
+.reportStats label {
+  margin-bottom: 7px;
+  font-size: 10px;
+}
+.reportRow svg {
+  opacity: 0.6;
+}
+.playground .dialog .moment,
+.playground .dialog .wound {
+  padding-inline: 0;
+}
+.wound b {
+  text-transform: capitalize;
+}
+.reportRow .name:nth-last-child(2) {
+  text-align: right;
+}
+@media (max-width: 780px) {
+  .reportRow .name b,
+  .playground .dialog .moment {
+    font-size: 12px;
+  }
+  .reportStats {
+    font-size: 12px;
+  }
+  .reportStats label {
+    font-size: 9px;
+  }
+}

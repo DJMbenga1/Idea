@@ -26,9 +26,11 @@ import {
 } from './model'
 import { Avatar, Modal, modes } from './ui'
 import { Live } from './live'
+import { Inspection } from './inspection'
 import { Preview } from './view'
 import { arena, elevation, fits, piece, type Placement } from './arena'
-import { hz, type Event, type Battle } from './sim'
+import { condition, injuryName } from './care'
+import { hz, type Event, type Battle, type Unit } from './sim'
 import './playground.css'
 
 const maps = [
@@ -228,82 +230,107 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
       })}
       {selected && operator && editing != null && (
         <Modal title="Edit soldier" close={() => edit(undefined)}>
-          <div className="profile">
-            <Avatar s={operator} />
-            <div>
-              <h3>{operator.name}</h3>
-              <p>
-                {operator.origin} · {operator.ops} deployments
-              </p>
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor="identity">Operator</label>
-            <select
-              id="identity"
-              value={selected.face}
-              onChange={(e) => update(editing, { face: +e.target.value })}
-            >
-              {Array.from({ length: 16 }, (_, i) => (
-                <option
-                  key={i}
-                  value={i}
-                  disabled={roster.some((p, j) => j !== editing && p.face === i)}
-                >
-                  {soldier(i).name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="training">Training</label>
-            <select
-              id="training"
-              value={selected.level}
-              onChange={(e) => update(editing, { level: +e.target.value })}
-            >
-              {levels.map((l, i) => (
-                <option key={l} value={i}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="personality">Personality</label>
-            <select
-              id="personality"
-              value={selected.trait}
-              onChange={(e) => update(editing, { trait: e.target.value as Temperament })}
-            >
-              {traits.map((l) => (
-                <option key={l}>{l}</option>
-              ))}
-            </select>
-          </div>
-          <div className="stats">
-            {attributes.map((k) => (
-              <div key={k}>
-                {k}
-                <b>{operator.stats[k]}</b>
+          <Inspection operator={operator} leader={editing === 0} side={side} />
+          <div className="editSettings">
+            <div className="profile">
+              <Avatar s={operator} />
+              <div>
+                <h3>{operator.name}</h3>
+                <p>
+                  {operator.origin} · {operator.ops} deployments
+                </p>
               </div>
-            ))}
-          </div>
-          {editing !== 0 && (
+            </div>
+            <div className="field">
+              <label htmlFor="identity">Operator</label>
+              <select
+                id="identity"
+                value={selected.face}
+                onChange={(e) => update(editing, { face: +e.target.value })}
+              >
+                {Array.from({ length: 16 }, (_, i) => (
+                  <option
+                    key={i}
+                    value={i}
+                    disabled={roster.some((p, j) => j !== editing && p.face === i)}
+                  >
+                    {soldier(i).name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="training">Training</label>
+              <select
+                id="training"
+                value={selected.level}
+                onChange={(e) => update(editing, { level: +e.target.value })}
+              >
+                {levels.map((l, i) => (
+                  <option key={l} value={i}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="personality">Personality</label>
+              <select
+                id="personality"
+                value={selected.trait}
+                onChange={(e) => update(editing, { trait: e.target.value as Temperament })}
+              >
+                {traits.map((l) => (
+                  <option key={l}>{l}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="inspectWeapon">Weapon</label>
+              <select
+                id="inspectWeapon"
+                value={selected.gun}
+                onChange={(e) => update(editing, { gun: +e.target.value })}
+              >
+                {weapons.map((w, i) => (
+                  <option key={w.name} value={i}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             <button
-              className="secondary"
-              onClick={() => {
-                change({ ...squad, roster: [selected, ...roster.filter((_, i) => i !== editing)] })
-                edit(0)
-              }}
+              className="text"
+              aria-pressed={selected.plates}
+              onClick={() => update(editing, { plates: !selected.plates })}
             >
-              <ChevronUp />
-              Make team leader
+              <Shield size={15} />
+              {selected.plates ? 'Remove vest' : 'Equip vest'}
             </button>
-          )}
-          <button className="primary" onClick={() => edit(undefined)}>
-            Done
-          </button>
+            <div className="stats">
+              {attributes.map((k) => (
+                <div key={k}>
+                  {k}
+                  <b>{operator.stats[k]}</b>
+                </div>
+              ))}
+            </div>
+            {editing !== 0 && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  change({ ...squad, roster: [selected, ...roster.filter((_, i) => i !== editing)] })
+                  edit(0)
+                }}
+              >
+                <ChevronUp />
+                Make team leader
+              </button>
+            )}
+            <button className="primary" onClick={() => edit(undefined)}>
+              Done
+            </button>
+          </div>
         </Modal>
       )}
     </section>
@@ -438,7 +465,89 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
     </div>
   )
 }
+function SoldierReport({
+  u,
+  b,
+  close,
+  review,
+}: {
+  u: Unit
+  b: Battle
+  close: () => void
+  review: (e: Event) => void
+}) {
+  const moments = b.events.filter((e) => e.subject === u.s.id)
+  return (
+    <Modal title="Soldier report" close={close}>
+      <div className="profile">
+        <Avatar s={u.s} />
+        <div>
+          <h3>{u.s.name}</h3>
+          <p>
+            {teamName[u.side]} · {u.trait} · {weapons[u.s.gun].name}
+          </p>
+        </div>
+      </div>
+      <div className="reportStats">
+        <div>
+          <label>Condition</label>
+          <b className={u.dead ? 'red' : u.injury ? 'gold' : 'green'}>{condition(u)}</b>
+        </div>
+        <div>
+          <label>Shots on target</label>
+          <b>
+            {u.hits} / {u.shots}
+          </b>
+        </div>
+        <div>
+          <label>Blood remaining</label>
+          <b>{u.dead ? '—' : Math.round(u.blood) + '%'}</b>
+        </div>
+        <div>
+          <label>Teammates stabilized</label>
+          <b>{u.helped}</b>
+        </div>
+      </div>
+      {!!u.wounds.length && (
+        <section>
+          <label>Injuries</label>
+          {u.wounds.map((w, i) => (
+            <div className="row wound" key={i}>
+              <small>{clock(w.time)}</small>
+              <b>{injuryName(w)}</b>
+              <span className="spacer" />
+              <small className={w.dressed ? 'green' : 'red'}>
+                {w.blunt
+                  ? 'Plate stopped round'
+                  : u.lost && u.lost === w.limb && i === u.wounds.length - 1
+                    ? 'Limb lost'
+                    : w.dressed
+                      ? 'Dressed'
+                      : w.bleed > 1
+                        ? 'Severe bleeding'
+                        : 'Bleeding'}
+              </small>
+            </div>
+          ))}
+        </section>
+      )}
+      {moments.length > 0 && (
+        <section>
+          <label>Replay a moment</label>
+          {moments.map((e, i) => (
+            <button key={i} className="row moment" onClick={() => review(e)}>
+              <Play size={13} />
+              <small>{clock(e.time)}</small>
+              {e.text}
+            </button>
+          ))}
+        </section>
+      )}
+    </Modal>
+  )
+}
 function Results({ battle: b, review }: { battle: Battle; review: (event: Event) => void }) {
+  const [inspected, show] = useState<Unit>()
   const winner = b.outcome === 'Secured' ? 'Gold wins' : b.outcome === 'Defeated' ? 'Red wins' : 'Draw'
   return (
     <div className="flow">
@@ -455,6 +564,10 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
               : 'Opposing force incapacitated'}
         </p>
       </div>
+      <small className="reportHint">
+        Select a soldier for injuries, field care and individual replays.
+      </small>
+      {inspected && <SoldierReport b={b} u={inspected} review={review} close={() => show(undefined)} />}
       <div className="grid">
         {[0, 1].map((side) => {
           const units = b.units.filter((u) => u.side === side)
@@ -470,7 +583,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                 </small>
               </div>
               {units.map((u) => (
-                <div key={u.s.id} className="row">
+                <button onClick={() => show(u)} key={u.s.id} className="row reportRow">
                   <Avatar s={u.s} />
                   <div className="name">
                     <b>{u.s.name}</b>
@@ -481,11 +594,20 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                   <span className="spacer" />
                   <div className="name">
                     <b className={u.down ? 'red' : u.injury ? 'gold' : 'green'}>
-                      {u.dead ? 'Killed' : u.down ? 'Incapacitated' : u.injury ? 'Wounded' : 'Active'}
+                      {u.injury ? condition(u) : 'Active'}
                     </b>
-                    <small>{u.lost ? 'Lost ' + u.lost : u.injury || weapons[u.s.gun].name}</small>
+                    <small>
+                      {u.lost
+                        ? 'Lost ' + u.lost
+                        : u.wounds.length > 1
+                          ? u.wounds.length + ' impacts'
+                          : u.wounds[0]
+                            ? injuryName(u.wounds[0])
+                            : weapons[u.s.gun].name}
+                    </small>
                   </div>
-                </div>
+                  <ChevronDown size={13} />{' '}
+                </button>
               ))}
             </section>
           )
