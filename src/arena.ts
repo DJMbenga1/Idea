@@ -11,7 +11,7 @@ export interface Box extends Point {
   // solver checks its walls individually, including the far wall.
   shell?: Box[]
   // Each strip of a gable roof rests on the two opposing eaves.
-  roof?: { y: number; d: number; released: Set<number> }
+  roof?: { y: number; d: number; released: Set<number>; dropped: Set<number> }
   face?: 'North' | 'South' | 'East' | 'West'
   base?: number
   structure?: CoverState
@@ -71,7 +71,7 @@ export function building(map: number, cx: number, cy: number, w: number, d: numb
     h = 3.15
   const wall = 0.42
   const base = elevation(map, cx, cy)
-  const roof = { y, d, released: new Set<number>() }
+  const roof = { y, d, released: new Set<number>(), dropped: new Set<number>() }
   function side(face: Box['face'], x: number, y: number, w: number, d: number): Box {
     return {
       kind: 'house',

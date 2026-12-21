@@ -21,6 +21,8 @@ const totals = {
   chipped: 0,
   grazes: 0,
   boneContacts: 0,
+  organContacts: 0,
+  fallsWithCollisions: 0,
   wallFailures: 0,
   roofFailures: 0,
   fragments: 0,
@@ -231,6 +233,20 @@ for (let i = 0; i < runs; i++) {
         if (hit.residual) {
           const t = hit.strike.tissue
           assert.ok(t && t.depth > 0 && t.depth < 2, label)
+          assert.ok(t.track && t.track.traveled > 0 && t.track.traveled <= t.depth + 1e-8, label)
+          let depth = 0,
+            balance = hit.residual
+          for (const layer of t.track.layers) {
+            assert.ok(
+              Math.abs(layer.start - depth) < 1e-8 && layer.end > layer.start && layer.absorbed > 0,
+              label,
+            )
+            depth = layer.end
+            balance -= layer.absorbed
+          }
+          assert.equal(depth, t.track.traveled, label)
+          assert.ok(Math.abs(balance - t.track.remainder) < 1e-8 && t.track.remainder >= 0, label)
+          if (t.track.layers.some((l) => l.kind === 'Organ')) totals.organContacts++
           if (t.graze) totals.grazes++
           if (t.bone) totals.boneContacts++
         } else assert.equal(hit.strike.tissue, undefined, label)
@@ -253,6 +269,15 @@ for (let i = 0; i < runs; i++) {
     const c = b.units.find((u) => u.s.id === shooter)!.shotLog[shot].contacts[contact]
     assert.equal(c.tick, tick)
     assert.ok(c.damage && e.tick >= tick)
+    if (e.contacts > 0) totals.fallsWithCollisions++
+    if (e.loads) {
+      const sum = (v: number[]) => v.reduce((a, x) => a + x, 0)
+      assert.ok(Math.abs(sum(e.loads.load) - sum(e.loads.weights)) < 1e-8)
+      if (e.support) {
+        assert.equal(e.loads.capacity[e.section], e.support.before)
+        assert.equal(e.loads.load[e.section], e.support.load)
+      }
+    }
     if (e.cause === 'Impact') assert.equal(c.remaining, 0)
     if (e.cause === 'Support') {
       assert.ok(e.support && e.support.before < e.support.load && e.tick > tick)

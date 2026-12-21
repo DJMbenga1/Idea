@@ -10,6 +10,7 @@ export interface Wound {
   time: number
   severity: number
   bleed: number
+  organs?: string[]
   blunt: boolean
   dressed: boolean
   angle: number
@@ -23,7 +24,7 @@ export interface Aid {
 }
 
 export function injuryName(w: Wound) {
-  return w.blunt ? 'Vest impact' : (w.limb ?? w.part)
+  return w.blunt ? 'Vest impact' : w.organs?.length ? w.organs.join(' + ') : (w.limb ?? w.part)
 }
 export const bloodLossRate = (u: Unit) => (u.dead ? 0 : u.bleeding * (u.moving ? 1.23 : 1))
 export function condition(u: Unit) {

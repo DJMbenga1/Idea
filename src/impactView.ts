@@ -1,3 +1,4 @@
+import { anatomy } from './anatomy'
 import { castBody, type Vec } from './body'
 import type { ImpactReview } from './ballistics'
 
@@ -15,7 +16,7 @@ const normalized = (v: Vec): Vec => {
   return [v[0] / d, v[1] / d, v[2] / d]
 }
 
-export function impactFrame({ strike }: ImpactReview, profile: boolean, size: number) {
+export function impactFrame({ strike }: ImpactReview, profile: boolean, size: number, detail = false) {
   const { direction, body, point } = strike
   const horizon = normalized(cross(Math.abs(direction[2]) < 0.999 ? [0, 0, 1] : [1, 0, 0], direction))
   const vertical = cross(direction, horizon)
@@ -45,6 +46,14 @@ export function impactFrame({ strike }: ImpactReview, profile: boolean, size: nu
     bottom = Math.max(bottom, y1)
     return { x0, x1, y0, y1 }
   })
+  if (detail && profile && strike.tissue) {
+    const width = Math.max(0.49, strike.tissue.depth * 1.6)
+    const center = dot(point, right) + strike.tissue.depth * 0.5
+    left = center - width * 0.5
+    end = center + width * 0.5
+    top = -dot(point, vertical) - width * 0.5
+    bottom = top + width
+  }
   const scale = (size * 0.86) / Math.max(end - left, bottom - top)
   const cx = size / 2 - ((left + end) * scale) / 2
   const cy = size / 2 - ((top + bottom) * scale) / 2
@@ -53,8 +62,17 @@ export function impactFrame({ strike }: ImpactReview, profile: boolean, size: nu
   const tiles = Math.ceil(size / 8)
   const cells = Array.from({ length: tiles * tiles }, () => [] as number[])
   bounds.forEach(({ x0, x1, y0, y1 }, n) => {
-    for (let j = (cy + y0 * scale) >> 3; j <= (cy + y1 * scale) >> 3; j++)
-      for (let i = (cx + x0 * scale) >> 3; i <= (cx + x1 * scale) >> 3; i++) cells[i + j * tiles].push(n)
+    for (
+      let j = Math.max(0, (cy + y0 * scale) >> 3);
+      j <= Math.min(tiles - 1, (cy + y1 * scale) >> 3);
+      j++
+    )
+      for (
+        let i = Math.max(0, (cx + x0 * scale) >> 3);
+        i <= Math.min(tiles - 1, (cx + x1 * scale) >> 3);
+        i++
+      )
+        cells[i + j * tiles].push(n)
   })
   const candidates = (x: number, y: number) => cells[(x >> 3) + (y >> 3) * tiles]
   const origin = (x: number, y: number): Vec => {
@@ -68,23 +86,90 @@ export function impactFrame({ strike }: ImpactReview, profile: boolean, size: nu
   }
   return {
     ray,
+    project: (p: Vec) => ({ x: cx + dot(p, right) * scale, y: cy - dot(p, vertical) * scale }),
     origin,
     candidates,
     x: cx + dot(point, right) * scale,
     y: cy - dot(point, vertical) * scale,
     scale,
-    x0: Math.floor(cx + left * scale),
-    x1: Math.ceil(cx + end * scale),
-    y0: Math.floor(cy + top * scale),
-    y1: Math.ceil(cy + bottom * scale),
+    x0: detail ? 1 : Math.floor(cx + left * scale),
+    x1: detail ? size - 1 : Math.ceil(cx + end * scale),
+    y0: detail ? 1 : Math.floor(cy + top * scale),
+    y1: detail ? size - 1 : Math.ceil(cy + bottom * scale),
   }
 }
 
-export function drawImpact(canvas: HTMLCanvasElement, hit: ImpactReview, profile: boolean) {
+// Project the same articulated bones and organs used for interval tests.
+// For a rotated ellipsoid the two eigenvalues of its projected covariance
+// give the squared radii of its silhouette.
+function drawAnatomy(
+  g: CanvasRenderingContext2D,
+  { strike }: ImpactReview,
+  { project, scale }: ReturnType<typeof impactFrame>,
+) {
+  const contacts = new Set(strike.tissue?.track?.layers.map((l) => l.name))
+  const parts = anatomy(strike.body).map((v) => ({
+    v,
+    hit: v.part === strike.part && v.limb === strike.limb && contacts.has(v.region),
+  }))
+  g.save()
+  g.lineCap = 'round'
+  for (const { v, hit } of parts.sort((a, b) => Number(a.hit) - Number(b.hit))) {
+    const { center, shape, kind } = v
+    const { x, y } = project(center)
+    g.strokeStyle = g.fillStyle = hit
+      ? kind === 'Bone'
+        ? '#ffda79'
+        : '#fd997a'
+      : kind === 'Bone'
+        ? '#d7edef'
+        : '#69cabc'
+    g.globalAlpha = hit ? 0.96 : kind === 'Bone' ? 0.55 : 0.52
+    g.beginPath()
+    if ('end' in shape) {
+      const end = project(shape.end)
+      g.lineWidth = Math.max(1, shape.radius * scale * 2)
+      g.moveTo(x, y)
+      g.lineTo(end.x, end.y)
+      g.stroke()
+    } else {
+      const { front, right, up } = shape.axes ?? strike.body
+      let xx = 0,
+        xy = 0,
+        yy = 0
+      for (const [i, axis] of [front, right, up].entries()) {
+        const p = project(center.map((v, j) => v + axis[j] * shape.radii[i]) as Vec)
+        xx += (p.x - x) ** 2
+        xy += (p.x - x) * (p.y - y)
+        yy += (p.y - y) ** 2
+      }
+      const d = Math.hypot(xx - yy, 2 * xy)
+      g.ellipse(
+        x,
+        y,
+        Math.sqrt((xx + yy + d) / 2),
+        Math.sqrt(Math.max(0, (xx + yy - d) / 2)),
+        Math.atan2(2 * xy, xx - yy) / 2,
+        0,
+        Math.PI * 2,
+      )
+      g.fill()
+    }
+  }
+  g.restore()
+}
+
+export function drawImpact(
+  canvas: HTMLCanvasElement,
+  hit: ImpactReview,
+  profile: boolean,
+  internal = false,
+) {
   const g = canvas.getContext('2d')
   if (!g) return
   const size = canvas.width
-  const { x, y, x0, x1, y0, y1, scale, ray, origin, candidates } = impactFrame(hit, profile, size)
+  const frame = impactFrame(hit, profile, size, internal && profile)
+  const { x, y, x0, x1, y0, y1, scale, ray, origin, candidates } = frame
   const img = g.createImageData(size, size)
   const depth = new Float32Array(size * size)
   const part = new Uint8Array(size * size)
@@ -122,13 +207,14 @@ export function drawImpact(canvas: HTMLCanvasElement, hit: ImpactReview, profile
           ? [255, 192, 89]
           : [160, 182, 189]
       for (let c = 0; c < 3; c++) img.data[4 * k + c] = rgb[c] * light
-      img.data[4 * k + 3] = 255
+      img.data[4 * k + 3] = internal ? 75 : 255
     }
   g.putImageData(img, 0, 0)
+  if (internal) drawAnatomy(g, hit, frame)
   // The side view projects the actual shot direction onto the horizontal.
-  // This bracket measures the connected region, not an exit wound.
+  // The bracket ends where energy runs out or the modeled region ends.
   if (profile && hit.strike.tissue) {
-    const edge = x + hit.strike.tissue.depth * scale
+    const edge = x + (hit.strike.tissue.track?.traveled ?? hit.strike.tissue.depth) * scale
     g.beginPath()
     g.moveTo(x, y)
     g.lineTo(edge, y)

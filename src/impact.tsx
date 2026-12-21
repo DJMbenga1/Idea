@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react'
+import type { Track } from './anatomy'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowRight, Shield } from 'lucide-react'
 import { halfWidth, rowAt, taper, top, width, zoneName, type Armor, type Plate } from './armor'
 import type { ImpactReview } from './ballistics'
@@ -92,11 +93,53 @@ export function PlateStatus({ armor }: { armor: Armor }) {
   )
 }
 
-function Projection({ hit, profile = false }: { hit: ImpactReview; profile?: boolean }) {
+function LayerPath({ track, depth }: { track: Track; depth: number }) {
+  const cm = (v: number) => (v * 100).toFixed(1) + ' cm'
+  return (
+    <div className="tissuePath">
+      <div className="pathScale" aria-hidden="true">
+        {track.layers.map((l, i) => (
+          <span key={i} className={l.kind} style={{ width: percentOf(l.end - l.start, depth) }} />
+        ))}
+      </div>
+      <div className="pathRow">
+        <span>Layer</span>
+        <span>Distance</span>
+        <span>Absorbed</span>
+      </div>
+      {track.layers.map((l, i) => (
+        <div key={i} className="pathRow">
+          <span className={l.kind}>{l.name}</span>
+          <span>{cm(l.end - l.start)}</span>
+          <span>{(l.absorbed * 100).toFixed(1)}%</span>
+        </div>
+      ))}
+      <p>
+        {track.remainder > 0
+          ? 'Region boundary reached · ' +
+            (100 * track.remainder).toFixed(1) +
+            '% left when tracing ended'
+          : 'Energy spent at ' + cm(track.traveled)}
+        . Percentages use launch energy.
+      </p>
+    </div>
+  )
+}
+const percentOf = (n: number, total: number) => (100 * n) / total + '%'
+
+function Projection({
+  hit,
+  profile = false,
+  internal,
+}: {
+  hit: ImpactReview
+  profile?: boolean
+  internal: boolean
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    if (canvas.current) drawImpact(canvas.current, hit, profile)
-  }, [hit, profile])
+    if (canvas.current) drawImpact(canvas.current, hit, profile, internal)
+  }, [hit, profile, internal])
   return (
     <figure>
       <canvas
@@ -108,7 +151,9 @@ function Projection({ hit, profile = false }: { hit: ImpactReview; profile?: boo
           (profile ? 'Side view of ' : 'Incoming path to ') + hit.name + ' · ' + hit.strike.region
         }
       />
-      <figcaption>{profile ? 'Side view' : 'Along flight'}</figcaption>
+      <figcaption>
+        {profile ? (internal ? 'Side view · detail' : 'Side view') : 'Along flight'}
+      </figcaption>
     </figure>
   )
 }
@@ -123,6 +168,9 @@ export function ImpactDetail({
   time: string
 }) {
   const { armor, strike, before, incident, residual } = hit
+  const [showAnatomy, setShowAnatomy] = useState(true)
+  const track = strike.tissue?.track
+  const internal = !!track && showAnatomy
   const contact = armor && strike.contact
   const location = (strike.limb ? strike.limb.split(' ')[0] + ' ' : '') + strike.region
   return (
@@ -134,15 +182,21 @@ export function ImpactDetail({
         </button>
       </div>
       <div className="impactViews">
-        <Projection hit={hit} />
-        <Projection hit={hit} profile />
+        <Projection hit={hit} internal={internal} />
+        <Projection hit={hit} profile internal={internal} />
       </div>
       <div className="mindLine">
         <b>{location}</b>
         <span>
-          {hit.stance} · {armor ? 'Teal marks armor' : 'No plates'}
+          {hit.stance} · {internal ? 'Internal view' : armor ? 'Teal marks armor' : 'No plates'}
         </span>
       </div>
+      {track && (
+        <label className="toggleBones">
+          <input type="checkbox" checked={internal} onChange={(e) => setShowAnatomy(e.target.checked)} />
+          Show anatomy
+        </label>
+      )}
       {strike.tissue && (
         <p>
           Path across region · {(strike.tissue.depth * 100).toFixed(1)} cm ·{' '}
@@ -150,9 +204,12 @@ export function ImpactDetail({
             ? 'Graze'
             : strike.tissue.bone
               ? 'Bone in path · ' + strike.tissue.bone
-              : 'Soft tissue'}
+              : track?.layers.some((l) => l.kind === 'Organ')
+                ? 'Organ contact'
+                : 'Soft tissue'}
         </p>
       )}
+      {track && <LayerPath track={track} depth={strike.tissue!.depth} />}
       {armor && contact && before != null ? (
         <div className="plateImpact">
           <PlateGrid armor={armor} face={contact.face} zone={contact.zone} />

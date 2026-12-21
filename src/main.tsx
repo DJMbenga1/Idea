@@ -193,7 +193,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.6.6</small>
+            Blackridge<small>PMC Manager · v0.6.7</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -468,10 +468,12 @@ function App() {
               separately to see how much energy got through.
             </p>
             <p>
-              The gold bracket in Side view measures the path across the struck region. A shallow clip
-              clear of the modeled bones counts as a graze and causes less trauma. Select the name beside
-              At impact to inspect that soldier. Expand Plate integrity to compare both plates at the
-              current battle time.
+              Show anatomy reveals the bones and organs at impact. The gold bracket in Side view ends
+              where the round spends its energy or reaches the edge of the first body region. The table
+              lists the distance and energy absorbed in each layer. Turn off Show anatomy to see plate
+              coverage. A shallow clip that misses bones and organs counts as a graze. Select the name
+              beside At impact to inspect that soldier. Expand Plate integrity to compare both plates at
+              the current battle time.
             </p>
             <h3>Follow a magazine</h3>
             <p>
@@ -517,9 +519,10 @@ function App() {
               started the failure.
             </p>
             <p>
-              A gap puts extra load on the sections beside it. A weak neighbor may fail after a delay. A
-              house roof spans its north and south walls. Losing either support drops that strip. Debris
-              can interrupt a soldier’s aim and slow movement after landing.
+              The gold bars show how much extra weight each section carries. Teal shows remaining
+              capacity. An overloaded section may buckle after a delay. Losing either end support drops a
+              roof strip and takes its weight off the wall. Falling pieces collide, dislodge earlier
+              debris and can interrupt a soldier’s aim. Rubble slows movement.
             </p>
             <h3>Wounds and first aid</h3>
             <p>

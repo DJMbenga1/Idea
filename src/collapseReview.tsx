@@ -8,6 +8,37 @@ export const fallLabel = (e: Collapse) =>
   e.cause === 'Roof' ? 'Roof strip' : coverLabel(e.area.kind, e.area.face)
 export type ReviewCollapse = (index: number, offset?: number, watch?: boolean) => void
 
+function Loads({ event }: { event: Collapse }) {
+  const { capacity, load } = event.loads!
+  const scale = 100 / Math.max(1, ...load)
+  return (
+    <div className="wallLoads">
+      <div>
+        <span>{event.support ? 'Before failure' : 'After failure'}</span>
+        <span>Load / Capacity</span>
+      </div>
+      {capacity.map((n, i) => (
+        <div key={i} className={load[i] > n ? 'strained' : ''}>
+          <span>#{i + 1}</span>
+          <div aria-hidden="true">
+            <i style={{ width: load[i] * scale + '%' }} />
+            <i style={{ width: n * scale + '%' }} />
+          </div>
+          <span>
+            {n ? (
+              <>
+                {Math.round(load[i] * 100)}% / {Math.round(n * 100)}%
+              </>
+            ) : (
+              'Open'
+            )}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function CollapseReview({
   b,
   index,
@@ -46,6 +77,7 @@ export function CollapseReview({
               (event.source.shot + 1) +
               ' broke this section. The opening is clear for movement and fire.'}
       </p>
+      {event.loads && <Loads event={event} />}
       <div className="fallStats">
         <span>
           <b>{airborne.length}</b>Airborne
@@ -56,6 +88,11 @@ export function CollapseReview({
         <span>
           <b>{highest.toFixed(1)} m</b>Highest
         </span>
+        {b.rules === '0.6.7' && (
+          <span>
+            <b>{event.contacts}</b>Collisions
+          </span>
+        )}
       </div>
       {strikes.map((s) => (
         <p key={s.unit}>

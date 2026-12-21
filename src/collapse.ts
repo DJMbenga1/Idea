@@ -1,4 +1,6 @@
+import { advanceDebris } from './debris'
 import { elevation, foundation, intersect, type Box, type CoverState, type Point } from './arena'
+import { wallLoads, type LoadSnapshot } from './structure'
 import { bodyHit } from './body'
 import { cancelAid } from './care'
 import { includesSection, sectionAt, splitSection } from './destruction'
@@ -7,7 +9,7 @@ import { hz, type Battle, type Unit } from './sim'
 
 type Source = { tick: number; shooter: number; shot: number; contact: number }
 export type Pending = { due: number; section: number; source: Source } & (
-  { roof: Box } | { wall: CoverState; load: number }
+  { roof: Box; span: NonNullable<Box['roof']> } | { wall: CoverState; load: number }
 )
 export type Fragment = Point & {
   z: number
@@ -29,6 +31,8 @@ export type Collapse = {
   section: number
   cause: 'Impact' | 'Support' | 'Roof'
   support?: { before: number; load: number; wall: Point; marks: number }
+  loads?: LoadSnapshot
+  contacts: number
   fragments: Fragment[]
   strikes: { tick: number; unit: number; region: string; speed: number }[]
   settled?: number
@@ -98,11 +102,21 @@ function release(
         resting: false,
       })
     }
-  b.collapses.push({ area, source, tick: b.tick, section, cause, fragments, support, strikes: [] })
+  b.collapses.push({
+    area,
+    source,
+    tick: b.tick,
+    section,
+    cause,
+    fragments,
+    support,
+    strikes: [],
+    contacts: 0,
+  })
 }
 
-// A gap transfers load to the sections beside it. Capacity is the material
-// integrity left in each section. A second missing neighbor doubles demand.
+// A gap transfers load to surviving sections. Capacity is the material
+// integrity left in each section.
 // Only an eave bears roof strips. Either end can release a strip, once.
 export function checkSupport(
   b: Battle,
@@ -123,9 +137,16 @@ export function checkSupport(
         section,
         due: b.tick + Math.round(0.375 * hz),
         roof: { ...fallen, y: roof.y, d: roof.d },
+        span: roof,
       })
     }
   }
+  if (b.rules === '0.6.7') {
+    const loads = redistribute(b, box, source)
+    if (fallen) b.collapses.at(-1)!.loads = loads
+    return
+  }
+  // v0.6.6 replays retain their original neighboring-section rule.
   for (const i of fallen ? [section - 1, section + 1] : [section]) {
     const capacity = wall.health[i]
     if (!capacity) continue
@@ -139,6 +160,28 @@ export function checkSupport(
       queued.load = load
     } else b.unstable.push({ due, wall, section: i, source, load })
   }
+}
+
+// Recompute every support on the same wall after a loss of capacity
+// or weight. A scheduled failure can be relieved before it takes effect.
+function redistribute(b: Battle, box: Box, source: Source) {
+  const wall = box.structure!
+  const snapshot = wallLoads(box, wall)
+  for (const [section, load] of snapshot.load.entries()) {
+    const capacity = wall.health[section]
+    const previous = b.unstable.findIndex((j) => 'wall' in j && j.wall === wall && j.section === section)
+    if (!capacity || capacity >= load) {
+      if (previous >= 0) b.unstable.splice(previous, 1)
+      continue
+    }
+    const due = b.tick + Math.ceil(hz * (0.14 + (0.32 * capacity) / load))
+    const job = b.unstable[previous]
+    if (job && 'wall' in job) {
+      job.due = Math.min(job.due, due)
+      job.load = load
+    } else b.unstable.push({ due, wall, load, source, section })
+  }
+  return snapshot
 }
 
 function stagger(b: Battle, u: Unit, event: Collapse, p: Fragment, region: string) {
@@ -239,13 +282,26 @@ export function settleStructures(b: Battle, dt: number) {
     const { section, source } = job
     if ('roof' in job) {
       release(b, job.roof, section, source, 'Roof')
+      if (b.rules === '0.6.7') {
+        job.span.dropped.add(section)
+        const seen = new Set<CoverState>()
+        for (const o of b.boxes) {
+          if (o.roof !== job.span || !o.structure || seen.has(o.structure)) continue
+          seen.add(o.structure)
+          const loads = redistribute(b, o, source)
+          if (o.face === job.roof.face) b.collapses.at(-1)!.loads = loads
+        }
+      }
       b.log('Roof strip fell · ' + job.roof.face + ' support lost')
       continue
     }
-    const { wall, load } = job
+    const { wall } = job
     const box = b.boxes.find((o) => o.structure === wall && includesSection(o, section))
     if (!box) continue
+    const loads = b.rules === '0.6.7' ? wallLoads(box, wall) : undefined
+    const load = loads?.load[section] ?? job.load
     const before = wall.health[section]
+    if (!before || before >= load) continue
     const { fallen, survivors } = splitSection(box, section)
     removeSection(b, box, survivors)
     checkSupport(b, box, section, source, fallen, {
@@ -254,8 +310,10 @@ export function settleStructures(b: Battle, dt: number) {
       wall: { x: wall.x, y: wall.y },
       marks: wall.marks.length,
     })
+    if (loads) b.collapses.at(-1)!.loads = loads
     b.log((box.face ?? 'Mill') + ' wall collapsed · lost support')
   }
+  if (b.rules === '0.6.7') return advanceDebris(b, dt, move)
   for (const event of b.collapses) {
     if (b.dirty)
       for (const p of event.fragments) {

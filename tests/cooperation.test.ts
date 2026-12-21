@@ -306,7 +306,7 @@ test('a supported move, completion, and reciprocal offer replay in order without
 })
 
 test('in the valley a former guard can accept a return offer and head for shelter', () => {
-  const b = new Battle(pairsReplay(42863, 0))
+  const b = new Battle(pairsReplay(42867, 0))
   while (!b.outcome && b.time < 40) b.step()
   const returned = b.signals.find((c) => c.returnedFor != null && c.recipients[0].result === 'Moving')!
   const prior = b.signals[returned.returnedFor!]

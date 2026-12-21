@@ -1989,13 +1989,14 @@
 }
 .fallStats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(25%, 1fr));
   margin: 12px 0;
   background: #11191d;
   border-radius: 4px;
 }
 .fallStats span {
-  padding: 8px;
+  padding: 8px 2px;
+  text-align: center;
   color: #a9bfc1;
   font-size: 11px;
 }
@@ -2016,4 +2017,100 @@
   color: var(--gold);
   background: #f3bb5420;
   border-color: #f3bb5477;
+}
+
+.impactReview .toggleBones {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  cursor: pointer;
+  color: var(--aqua);
+  font-size: 12px;
+}
+.toggleBones input {
+  accent-color: var(--aqua);
+  margin: 0;
+  width: 14px;
+  height: 14px;
+}
+.tissuePath,
+.wallLoads {
+  margin: 10px 0;
+  padding: 10px;
+  background: #0f171a;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.tissuePath .pathScale {
+  display: flex;
+  height: 7px;
+  overflow: hidden;
+  background: #2b383d;
+  border-radius: 3px;
+  margin-bottom: 8px;
+}
+.pathScale span {
+  background: currentColor;
+}
+.pathRow {
+  display: grid;
+  grid-template-columns: 1fr auto 64px;
+  color: #92aaad;
+  font-size: 11px;
+  text-align: right;
+  padding: 3px 0;
+  gap: 4px;
+}
+.pathRow + .pathRow {
+  font-size: 12px;
+  color: #dde7e8;
+  border-top: 1px solid #ffffff0b;
+}
+.pathRow span:first-child {
+  text-align: left;
+}
+.tissuePath .Tissue {
+  color: #99b6c2;
+}
+.tissuePath .Organ {
+  color: #ff9e80;
+}
+.tissuePath .Bone {
+  color: #ffda79;
+}
+.wallLoads > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  font-size: 11px;
+  color: #aac1c3;
+}
+.wallLoads > div + div {
+  margin-top: 6px;
+}
+.wallLoads > div + div > span:first-child {
+  min-width: 20px;
+}
+.wallLoads > div + div > span:last-child {
+  min-width: 80px;
+  text-align: right;
+}
+.wallLoads > div > div {
+  flex: 1;
+  background: #253237;
+}
+.wallLoads i {
+  display: block;
+  background: var(--gold);
+  height: 3px;
+}
+.wallLoads i + i {
+  margin-top: 2px;
+  background: var(--aqua);
+}
+.wallLoads .strained span {
+  font-weight: 600;
+  color: var(--gold);
 }

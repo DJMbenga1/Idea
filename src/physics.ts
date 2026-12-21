@@ -1,3 +1,4 @@
+import { traceAnatomy } from './anatomy'
 import { damageCover } from './destruction'
 import { removeSection, checkSupport } from './collapse'
 import { strikePlate } from './armor'
@@ -59,7 +60,7 @@ function loseEnergy(r: Round, after: number) {
   r.vy *= scale
   r.vz *= scale
 }
-export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
+export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const { part, limb } = hit
   const plate = u.s.plates && part === 'torso' ? hit.plate : undefined
   const owner = b.name(u)
@@ -78,6 +79,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
     }
   }
   if (!armor) {
+    if (b.rules === '0.6.7' && 'body' in hit) hit.tissue = traceAnatomy(hit, r.energy)
     const region = hit.region ? (limb ? limb.split(' ')[0] + ' ' : '') + hit.region : (limb ?? part)
     const coverage =
       !u.s.plates || part !== 'torso' ? '' : plate ? ' · breached zone' : ' · outside plate'
@@ -100,7 +102,9 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   const graze = hit.tissue?.graze
   const penetrating = armor ? 0 : r.energy
   const transfer = graze ? 0.25 + (0.75 * hit.tissue!.depth) / 0.045 : 1
-  const amount = factor * (penetrating * transfer + (incident - penetrating) * 0.38)
+  const track = hit.tissue?.track
+  const amount =
+    factor * (penetrating * transfer + (track?.trauma ?? 0) + (incident - penetrating) * 0.38)
   u.balance = Math.max(0, u.balance - amount * (part === 'leg' ? 1.3 : 0.75))
   if (r.from.side !== u.side) r.from.hits++
   u.attacker = r.from
@@ -131,13 +135,18 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
   if (limb) u.injuries.push(limb)
   if (sever) u.lost = limb
   u.conscious = clamp(u.conscious - amount * 82 - (sever ? 50 : 0))
-  const bleed = sever ? 2.85 : factor * penetrating * transfer * (limb ? 1.45 : 1.86)
+  const bleed = sever
+    ? 2.85
+    : factor * (penetrating * transfer + (track?.bleeding ?? 0)) * (limb ? 1.45 : 1.86)
   u.wounds.push({
     time: b.time,
     part,
     limb,
     bleed,
     blunt: armor,
+    organs: track
+      ? [...new Set(track.layers.filter((l) => l.kind === 'Organ').map((l) => l.name))]
+      : undefined,
     severity: amount,
     dressed: false,
     angle: u.threatAngle,
@@ -391,7 +400,7 @@ function resolve(b: Battle, s: Segment) {
     const { contact } = strike
     const before = target.s.plates && contact ? target.armor[contact.face][contact.zone] : undefined
     const incident = r.energy
-    if (b.rules !== '0.6.5') strike.tissue = tissuePath(strike)
+    if (b.rules === '0.6.6') strike.tissue = tissuePath(strike)
     wound(b, target, r, strike)
     if (r.shot.contacts.at(-1)?.result === 'Stopped') strike.tissue = undefined
     const impact = r.shot.contacts.at(-1)!

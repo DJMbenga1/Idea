@@ -241,8 +241,8 @@ export interface Command {
   order: Order
   tick: number
 }
-export type Rules = '0.6.5' | '0.6.6'
-export const currentRules: Rules = '0.6.6'
+export type Rules = '0.6.5' | '0.6.6' | '0.6.7'
+export const currentRules: Rules = '0.6.7'
 export interface RecordBattle {
   rules?: Rules
   plan: Plan

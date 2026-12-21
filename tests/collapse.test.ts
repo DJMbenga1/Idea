@@ -171,14 +171,14 @@ test('debris cannot fly through an intact wall or change the combat random strea
   assert.ok(p.resting && p.x < 21.5)
 })
 
-test('a replay before the roof falls keeps the original shot immutable and reproduces the settled roof', () => {
+test('a v0.6.6 replay before the roof falls keeps the original shot immutable and reproduces the settled roof', () => {
   const plan = toPlan({ ...defaults(), map: 0, seed: 42828 })
-  const b = new Battle(plan)
+  const b = new Battle(plan, '0.6.6')
   while (!b.outcome && b.collapses.length < 2) b.step()
   const roof = b.collapses[1]
   assert.equal(roof.cause, 'Roof')
   assert.equal(roof.tick - roof.source.tick, 15)
-  const copy = resume({ plan, tick: roof.tick - 1, commands: [] }, false)
+  const copy = resume({ plan, rules: '0.6.6', tick: roof.tick - 1, commands: [] }, false)
   assert.equal(copy.collapses.length, 1)
   assert.equal(copy.unstable.length, 1)
   copy.step()
@@ -275,7 +275,7 @@ test('an exposed mill section buckles after the triggering shot and the whole se
   while (!b.outcome && !b.collapses.some((e) => e.cause === 'Support')) b.step()
   const failure = b.collapses.at(-1)!
   assert.equal(failure.cause, 'Support')
-  assert.equal(failure.tick / hz, 25.225)
+  assert.equal(failure.tick / hz, 25.25)
   const copy = resume({ plan, commands: [], tick: b.tick - 1 }, false)
   assert.equal(copy.collapses.length, 2)
   assert.ok(copy.unstable.some((j) => j.due === b.tick))
@@ -287,4 +287,35 @@ test('an exposed mill section buckles after the triggering shot and the whole se
   assert.deepEqual(copy.boxes, b.boxes)
   assert.ok(failure.support!.before < failure.support!.load)
   assert.equal(failure.source.shot, 13)
+})
+
+test('a second wall gives way before the first roof drops and both piles settle on replay', () => {
+  const plan = toPlan({ ...defaults(), map: 0, seed: 42830 })
+  const b = new Battle(plan)
+  while (!b.outcome && b.collapses.length < 3) b.step()
+  const roof = b.collapses[2]
+  assert.equal(roof.cause, 'Roof')
+  assert.equal(roof.tick - roof.source.tick, 15)
+  const copy = resume({ plan, tick: roof.tick - 1, commands: [] }, false)
+  assert.equal(copy.collapses.length, 2)
+  assert.equal(copy.unstable.length, 2)
+  copy.step()
+  assert.deepEqual(copy.collapses, b.collapses)
+  for (let i = 0; i < 2 * hz; i++) {
+    b.step()
+    copy.step()
+  }
+  assert.deepEqual(
+    b.collapses.map((e) => [e.cause, e.section]),
+    [
+      ['Impact', 2],
+      ['Support', 3],
+      ['Roof', 2],
+      ['Roof', 3],
+    ],
+  )
+  assert.ok(b.collapses.every((e) => e.settled && e.contacts > 0))
+  assert.deepEqual(copy.collapses, b.collapses)
+  assert.deepEqual(copy.boxes, b.boxes)
+  assert.deepEqual(copy.rubble, b.rubble)
 })

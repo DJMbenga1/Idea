@@ -272,7 +272,7 @@ function rig(u: Unit, time: number, stance: Stance) {
 }
 export type { Plate } from './armor'
 export interface Strike {
-  tissue?: { depth: number; bone?: string; graze: boolean }
+  tissue?: { depth: number; bone?: string; graze: boolean; track?: import('./anatomy').Track }
   part: Part
   limb?: Limb
   region?: string
@@ -328,7 +328,7 @@ const upright: Axes = { front: [1, 0, 0], right: [0, 1, 0], up: [0, 0, 1] }
 
 // Keep the exact collision geometry used by a hit. Only numerical data is
 // stored in a replay, with no references back to live soldiers or weapons.
-interface Volume {
+export interface Volume {
   part: Part
   region: string
   limb?: Limb
@@ -398,6 +398,18 @@ export function collisionBody(u: Unit, time: number) {
 }
 export type CollisionBody = ReturnType<typeof collisionBody>
 
+export function castVolume(body: CollisionBody, volume: Volume, a: Vec, v: Vec) {
+  const { center, shape } = volume
+  if ('radii' in shape) {
+    const { front, right, up } = shape.axes ?? body
+    const [depth, width, height] = shape.radii
+    const scale = (q: Vec): Vec => [dot(q, front) / depth, dot(q, right) / width, dot(q, up) / height]
+    return entry(scale(sub(a, center)), scale(v), 1)
+  } else {
+    return capsule(a, v, center, shape.end, shape.radius, shape.tip)
+  }
+}
+
 export function castBody(body: CollisionBody, a: Vec, v: Vec, maxT: number, candidates?: number[]) {
   const { volumes } = body
   let index = -1,
@@ -405,16 +417,7 @@ export function castBody(body: CollisionBody, a: Vec, v: Vec, maxT: number, cand
   const count = candidates?.length ?? volumes.length
   for (let n = 0; n < count; n++) {
     const i = candidates?.[n] ?? n
-    const { center, shape } = volumes[i]
-    let at: number
-    if ('radii' in shape) {
-      const { front, right, up } = shape.axes ?? body
-      const [depth, width, height] = shape.radii
-      const scale = (q: Vec): Vec => [dot(q, front) / depth, dot(q, right) / width, dot(q, up) / height]
-      at = entry(scale(sub(a, center)), scale(v), 1)
-    } else {
-      at = capsule(a, v, center, shape.end, shape.radius, shape.tip)
-    }
+    const at = castVolume(body, volumes[i], a, v)
     if (at < t || (index < 0 && at === t)) {
       t = at
       index = i
@@ -457,7 +460,7 @@ export function bodyHit(u: Unit, time: number, a: Vec, v: Vec, maxT: number): Bo
 
 // Measure the connected chord in the struck region, merging overlapping
 // joint and limb shapes so a seam between two volumes is never a graze.
-export function tissuePath(hit: BodyStrike) {
+export function regionChord(hit: BodyStrike) {
   const { body, point, direction, part, limb } = hit
   const end = along(point, direction, 2)
   const reverse = direction.map((n) => -n) as Vec
@@ -470,11 +473,22 @@ export function tissuePath(hit: BodyStrike) {
     if (back) spans.push({ enter, exit: 2 - back.t, index })
   }
   let depth = 0
-  const cores: Volume[] = []
+  const indices: number[] = []
   for (const span of spans.sort((a, b) => a.enter - b.enter)) {
     if (span.enter > depth + 1e-6) break
     depth = Math.max(depth, span.exit)
-    const volume = body.volumes[span.index],
+    indices.push(span.index)
+  }
+  return { indices, depth }
+}
+
+// Retain the original coarse internal shapes for recorded v0.6.6 encounters.
+export function tissuePath(hit: BodyStrike) {
+  const { indices, depth } = regionChord(hit)
+  const { body, point, direction, part } = hit
+  const cores: Volume[] = []
+  for (const index of indices) {
+    const volume = body.volumes[index],
       shape = volume.shape
     if ('end' in shape) {
       const radius = part === 'leg' ? 0.021 : 0.014

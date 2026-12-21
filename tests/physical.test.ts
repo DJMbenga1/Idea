@@ -801,12 +801,12 @@ test('wear changes deflection only at the struck section of the same stone wall'
 })
 
 test('rewinding a Karsk house breach preserves the cutaway, its neighbors and the layer history', () => {
-  const plan = toPlan({ ...defaults(), map: 0, seed: 42828 })
+  const plan = toPlan({ ...defaults(), map: 0, seed: 42830 })
   const b = new Battle(plan)
   while (!b.outcome && !b.rubble.some((o) => o.kind === 'house')) b.step()
   const gap = b.rubble.at(-1)!
   assert.equal(gap.face, 'North')
-  assert.equal(gap.tick / hz, 51.7)
+  assert.equal(gap.tick / hz, 91.2)
   const copy = resume({ plan, tick: gap.tick - 1, commands: [] }, false)
   const outside = { x: gap.x + gap.w / 2, y: gap.y - 1 }
   const inside = { x: outside.x, y: gap.y + gap.d + 1 }
@@ -819,6 +819,6 @@ test('rewinding a Karsk house breach preserves the cutaway, its neighbors and th
     battle.units.find((v) => v.s.id === gap.shooter)!.shotLog[gap.shot].contacts[gap.contact]
   assert.deepEqual(hit(copy), hit(b))
   assert.equal(hit(copy).material?.layers.at(-1)?.absorbed, 0)
-  assert.equal(hit(copy).damage?.marks.length, 5)
+  assert.equal(hit(copy).damage?.marks.length, 7)
   assert.equal(hit(copy).result, 'Stopped')
 })
