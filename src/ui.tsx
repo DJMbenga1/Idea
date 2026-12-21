@@ -385,7 +385,10 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
     [start, setStart] = useState<Order>('Balanced'),
     [res, setRes] = useState(0)
   const team = selected.map((id) => c.team.find((s) => s.id === id)!)
-  const plan = { team, route, start, reserve: res, mission: m }
+  const [deputy, setDeputy] = useState<number | null>(null)
+  const choices = team.slice(1, team.length - res)
+  const appointed = choices.some((v) => v.id === deputy) ? deputy : null
+  const plan: Plan = { team, route, start, reserve: res, mission: m, deputies: [appointed, null] }
   const size = team.length
   return (
     <div className="grid planning">
@@ -473,7 +476,15 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                   <Status s={s} />
                 ) : (
                   <small className={i === 0 ? 'gold' : ''}>
-                    {i === 0 ? 'Leader' : i >= size - res ? 'Reserve' : i >= 0 ? 'Field' : 'Base'}
+                    {i === 0
+                      ? 'Leader'
+                      : i >= size - res
+                        ? 'Reserve'
+                        : s.id === appointed
+                          ? 'Deputy'
+                          : i >= 0
+                            ? 'Field'
+                            : 'Base'}
                   </small>
                 )}
               </button>
@@ -498,6 +509,23 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                     ))}
                   </select>
                 </div>
+                {choices.length > 0 && (
+                  <div className="field">
+                    <label htmlFor="deputy">Deputy</label>
+                    <select
+                      id="deputy"
+                      value={appointed ?? ''}
+                      onChange={(e) => setDeputy(e.target.value === '' ? null : +e.target.value)}
+                    >
+                      <option value="">Automatic</option>
+                      {choices.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name} · LDR {v.stats.Leadership}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div className="field">
                   <label>Reserves</label>
                   <select value={res} onChange={(e) => setRes(+e.target.value)}>
@@ -512,7 +540,7 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             )}
             <p>
               {size
-                ? 'Orders are relayed by your field leader. Reserves enter on request or when the field team falls.'
+                ? 'A ready deputy takes command faster if the leader falls. Reserves enter on request or when the field team falls.'
                 : 'Select a fit operator. Rest the company or recruit if nobody is available.'}
             </p>
             <button className="primary wide" disabled={!size} onClick={() => launch(plan)}>

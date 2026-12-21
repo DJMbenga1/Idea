@@ -1,7 +1,7 @@
 {
   "name": "blackridge",
   "private": true,
-  "version": "0.5.1",
+  "version": "0.5.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "standalone": "npm run build && node scripts/standalone.mjs",
     "study": "tsx scripts/study.ts",
     "formations": "tsx scripts/formations.ts",
+    "command": "tsx scripts/command.ts",
     "balance": "tsx scripts/balance.ts"
   },
   "dependencies": {

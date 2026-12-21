@@ -209,6 +209,7 @@ export interface Mission {
 export type RadioMode = 'Full' | 'Reports' | 'Silent'
 export type Coordination = 'Squad' | 'Pairs'
 export interface Plan {
+  deputies?: [number | null, number | null]
   coordination?: [Coordination, Coordination]
   radio?: [RadioMode, RadioMode]
   placements?: Placement[]

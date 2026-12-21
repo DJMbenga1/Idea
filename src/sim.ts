@@ -1,3 +1,4 @@
+import type { Handover } from './command'
 import { formationPoint, inCommand, squadState, succeed, type SquadState } from './squad'
 import { spacedStep } from './spacing'
 import { offerCover, updateTeam, type TeamCall } from './team'
@@ -40,6 +41,7 @@ export const hz = 40,
   captureTime = 12
 type Side = 0 | 1
 export type Event = {
+  handover?: boolean
   decision?: boolean
   signal?: number
   subject?: number
@@ -235,6 +237,7 @@ export class Battle {
   paths
   rng
   units: Unit[] = []
+  handovers: Handover[] = []
   signals: TeamCall[] = []
   rounds: Round[] = []
   traces: Streak[] = []
@@ -469,7 +472,9 @@ export class Battle {
           (u.aid || u.cover || u.mind.team.leg
             ? 1
             : u.squad.status === 'Scattered'
-              ? 0.58
+              ? u.squad.guide?.active
+                ? 0.86
+                : 0.58
               : u.squad.status === 'Unclear'
                 ? 0.74
                 : 1)

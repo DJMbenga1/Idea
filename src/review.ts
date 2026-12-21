@@ -3,6 +3,8 @@ import type { Battle, Unit } from './sim'
 export const stops = [
   'decision',
   'formation',
+  'command',
+  'rally',
   'repeat',
   'sighting',
   'report',
@@ -25,6 +27,12 @@ export type Stop = (typeof stops)[number]
 export function occurred(b: Battle, u: Unit, stop: Stop) {
   const m = u.mind
   switch (stop) {
+    case 'command':
+      return b.handovers.some(
+        (h) => h.side === u.side && (h.at === b.time || h.candidates.some((c) => c.received === b.time)),
+      )
+    case 'rally':
+      return u.squad.lastRally === b.time
     case 'repeat':
       return u.squad.lastRepeat === b.time
     case 'formation':

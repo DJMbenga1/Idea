@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Shuffle,
   Shield,
+  UserCheck,
   Users,
   Plus,
   Minus,
@@ -156,6 +157,32 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
           <option value="Pairs">Pairs only</option>
         </select>
       </div>
+      {squad.coordination !== 'Pairs' && roster.length > 1 && (
+        <div className="radioSetting">
+          <UserCheck size={15} />
+          <span>Deputy</span>
+          <select
+            aria-label={teamName[side] + ' deputy'}
+            value={roster.findIndex((v, i) => i > 0 && v.deputy)}
+            onChange={(e) =>
+              change({
+                ...squad,
+                roster: roster.map((v, i) => ({ ...v, deputy: i === +e.target.value })),
+              })
+            }
+          >
+            <option value={-1}>Automatic</option>
+            {roster.map(
+              (v, i) =>
+                i > 0 && (
+                  <option key={i} value={i}>
+                    {member(v, side).name}
+                  </option>
+                ),
+            )}
+          </select>
+        </div>
+      )}
       <div className="radioSetting">
         <Radio size={15} />
         <span>Team radio</span>
@@ -178,7 +205,7 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
               <div className="name">
                 <b>{s.name}</b>
                 <small>
-                  {i === 0 ? 'Leader · ' : ''}
+                  {i === 0 ? 'Leader · ' : squad.coordination !== 'Pairs' && p.deputy ? 'Deputy · ' : ''}
                   {levels[p.level]}
                   {p.role && p.role !== 'Flexible' ? ' · ' + p.role : ''}
                 </small>
@@ -661,6 +688,33 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
           </span>
         )}
       </div>
+      {b.handovers
+        .filter((h) => h.side === units[0].side)
+        .map((h) => {
+          const text = name(h.fallen) + ' → ' + name(h.next)
+          const time = Math.max(h.at, ...h.candidates.map((c) => c.received ?? 0))
+          return (
+            <button
+              key={h.at}
+              className="radioHighlight"
+              aria-label={'Review ' + team + ' command change to ' + name(h.next)}
+              onClick={() =>
+                review({ subject: h.next, decision: true, handover: true, time, text, tone: 'neutral' })
+              }
+            >
+              <UserCheck size={14} />
+              <time>{timecode(h.at)}</time>
+              <span>
+                {text}
+                <small>
+                  {h.issued == null
+                    ? 'No order issued'
+                    : 'First order after ' + (h.issued - h.at).toFixed(2) + 's'}
+                </small>
+              </span>
+            </button>
+          )
+        })}
       {highlights.map((c, i) => {
         const start = originCall(b, c)
         const r = c.recipients[0]

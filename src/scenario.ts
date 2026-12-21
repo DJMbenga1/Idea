@@ -30,6 +30,7 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  deputy?: boolean
   buddy?: number
   role?: TeamRole
   face: number
@@ -81,7 +82,13 @@ export function member(config: Slot, side: number) {
 export function toPlan(settings: Setup): Plan {
   const { teams, map, objective, seed } = settings
   const [a, b] = teams
+  const deputy = (team: Squad, side: number) => {
+    if (team.coordination === 'Pairs') return null
+    const assigned = team.roster.find((v, i) => i > 0 && v.deputy)
+    return assigned ? member(assigned, side).id : null
+  }
   return {
+    deputies: [deputy(a, 0), deputy(b, 1)],
     coordination: [a.coordination ?? 'Squad', b.coordination ?? 'Squad'],
     radio: [a.radio ?? 'Full', b.radio ?? 'Full'],
     placements: settings.placements,
@@ -121,7 +128,11 @@ export function pair(roster: Slot[], i: number, j: number) {
 }
 export function promote(roster: Slot[], i: number) {
   const order = [i, ...roster.map((_, k) => k).filter((k) => k !== i)]
-  return order.map((k) => ({ ...roster[k], buddy: order.indexOf(teammate(roster, k)) }))
+  return order.map((k) => ({
+    ...roster[k],
+    deputy: k === i ? undefined : roster[k].deputy,
+    buddy: order.indexOf(teammate(roster, k)),
+  }))
 }
 export function resize(roster: Slot[], added?: Slot) {
   const next = added ? [...roster, added] : roster.slice(0, -1)

@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.5.1</small>
+            Blackridge<small>PMC Manager · v0.5.2</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -403,6 +403,13 @@ function App() {
               charge. Use Next repeat to follow a clarification. Open Formation log for replies and
               replay times. Choose Pairs only in the playground to compare the same setup without squad
               coordination.
+            </p>
+            <h3>Changes of command</h3>
+            <p>
+              Choose a deputy before deployment to shorten the handover. If they are unavailable, the
+              squad selects a successor. Next command follows the team through succession, the first
+              order and each soldier’s receipt. Open Why in Team to see the selection. Next rally follows
+              a nearby veteran helping a scattered teammate keep pace.
             </p>
             <h3>Team radio</h3>
             <p>

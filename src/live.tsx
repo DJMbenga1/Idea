@@ -279,15 +279,21 @@ export function Live({
     }
   }
   const [miss, reportMiss] = useState<{ id: number; tick: number; stop: Stop }>()
+  const [teamReview, openTeamReview] = useState(moment?.handover ? 1 : 0)
   function next(stop: Stop) {
-    if (!lab || subject.down || b.outcome) return
+    const teamWide = stop === 'command'
+    if (!lab || (!teamWide && subject.down) || b.outcome) return
     mark(undefined)
     tail.current = 0
     pause(true)
     opening.current = false
     do {
       advance(1)
-    } while (!b.outcome && !subject.down && !occurred(b, subject, stop))
+    } while (!b.outcome && (teamWide || !subject.down) && !occurred(b, subject, stop))
+    if (occurred(b, subject, stop) && (teamWide || stop === 'rally')) {
+      if (teamWide) choose(b.commander(subject.side)!)
+      openTeamReview((n) => n + 1)
+    }
     reportMiss(occurred(b, subject, stop) ? undefined : { id: selected, tick: b.tick, stop })
     if (
       occurred(b, subject, stop) &&
@@ -664,7 +670,7 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.5.1 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.5.2 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
               <button
@@ -700,8 +706,9 @@ export function Live({
           )}
           {inspecting && miss?.id === selected && miss.tick === b.tick && (
             <div className="missedStop" role="status">
-              No later {miss.stop} for {last(subject.s)} ·{' '}
-              {subject.down ? 'Soldier down' : 'Battle ended'}
+              No later {miss.stop} for{' '}
+              {miss.stop === 'command' ? (subject.side ? 'Red' : 'Gold') : last(subject.s)} ·{' '}
+              {subject.down && miss.stop !== 'command' ? 'Soldier down' : 'Battle ended'}
             </div>
           )}
           {focus && !inspecting && (
@@ -857,6 +864,7 @@ export function Live({
           )}
           {inspecting ? (
             <Inspector
+              teamReview={teamReview}
               b={b}
               u={subject}
               choose={choose}

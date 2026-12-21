@@ -376,6 +376,7 @@ function Journal({ u, seek }: { u: Unit; seek: Seek }) {
   )
 }
 export function Inspector({
+  teamReview,
   b,
   u,
   choose,
@@ -389,6 +390,7 @@ export function Inspector({
   plot,
   plotted,
 }: Props & {
+  teamReview: number
   plotted?: number
   plot: (n: number) => void
   signal?: number
@@ -400,7 +402,10 @@ export function Inspector({
   perception: boolean
   showMap: () => void
 }) {
-  const [tab, setTab] = useState('Intent')
+  const [tab, setTab] = useState(teamReview ? 'Team' : 'Intent')
+  useEffect(() => {
+    if (teamReview) setTab('Team')
+  }, [teamReview])
   useEffect(() => {
     if (signal != null) setTab('Team')
   }, [signal])
@@ -491,7 +496,15 @@ export function Inspector({
             }
           />
         ) : tab === 'Team' ? (
-          <TeamRadio seek={seek} u={u} b={b} choose={choose} signal={signal} trace={trace} />
+          <TeamRadio
+            key={teamReview}
+            seek={seek}
+            u={u}
+            b={b}
+            choose={choose}
+            signal={signal}
+            trace={trace}
+          />
         ) : tab === 'Analysis' ? (
           <Analysis u={u} seek={seek} showRoute={showRoute} marked={marked} />
         ) : tab === 'History' ? (
@@ -557,7 +570,7 @@ export function StudyControls({
       </button>
       <div className="studyNext">
         <button
-          disabled={!!b.outcome || u.down}
+          disabled={!!b.outcome || (u.down && stop !== 'command')}
           onClick={() => next(stop)}
           title={'Pause at the next ' + stop + ' for the selected soldier'}
         >

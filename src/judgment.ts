@@ -171,6 +171,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         Confidence: confidence,
         'Squad cohesion': coordinated(b, u) ? Math.round((u.squad.cohesion - 65) * 0.22) : 0,
         'Taking initiative': u.squad.status === 'Initiative' ? 9 : 0,
+        'Veteran guidance': u.squad.guide?.active ? 16 : 0,
         'Lost direction': u.squad.status === 'Scattered' ? -24 : u.squad.status === 'Unclear' ? -13 : 0,
         [u.trait]: bold
           ? 12

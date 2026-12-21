@@ -1,6 +1,7 @@
+import { recordDirection, succession } from './command'
 import { adjustSlot } from './formation'
 export { formationPoint } from './formation'
-import { clear, distance, type Point } from './arena'
+import { clear, distance, sight, type Point } from './arena'
 import { familiarity, knownDown } from './cooperation'
 import { clamp, last, random } from './model'
 import { experience, note, reaction, strain } from './psychology'
@@ -31,6 +32,8 @@ export interface SquadState {
   listeners: Listener[]
   replies: Reply[]
   history: { at: number; title: string; detail: string }[]
+  guide?: { id: number; due: number; active: boolean }
+  lastRally: number
   lastRepeat: number
   repeat?: Direction
   pending?: Direction
@@ -46,6 +49,7 @@ export function squadState(): SquadState {
     listeners: [],
     replies: [],
     history: [],
+    lastRally: -1,
     lastRepeat: -1,
     ready: 0,
     nextCall: 0,
@@ -84,30 +88,27 @@ function change(b: Battle, u: Unit, status: SquadState['status'], title: string,
 }
 
 export function succeed(b: Battle, fallen: Unit) {
-  const candidates = b.units.filter((v) => v.side === fallen.side && !v.down && !v.reserve)
-  const score = (v: Unit) =>
-    v.s.stats.Leadership +
-    (coordinated(b, v) ? experience(v) * 2 - v.stress * 0.04 - (v.panickedUntil > b.time ? 12 : 0) : 0)
-  const next = candidates.sort((a, c) => score(c) - score(a))[0]
+  const next = succession(b, fallen)
   if (!next) return
   b.log(b.name(next) + ' takes command', 'neutral', next)
   if (coordinated(b, next)) {
-    const s = next.squad
-    s.repeat = s.pending = s.order = undefined
-    s.commander = next.s.id
-    const pause = clamp(4.6 - score(next) * 0.15, 1, 6)
-    s.ready = s.nextCall = b.time + pause
+    const pause = next.squad.ready - b.time
+    const prepared = b.plan.deputies?.[next.side] === next.s.id && !b.handovers.at(-1)?.bypassed
     change(
       b,
       next,
       'Taking command',
       'Taking command',
-      last(fallen.s) + ' is down. Allow ' + pause.toFixed(1) + 's to reorganize.',
+      last(fallen.s) +
+        ' is down. ' +
+        (prepared ? 'Named deputy. ' : '') +
+        'Allow ' +
+        pause.toFixed(1) +
+        's to reorganize.',
     )
   }
   return next
 }
-
 // A witness can call for aid. Receipt does not grant sight of the casualty,
 // reveal wound severity or bypass the helper's proximity and route checks.
 export function callForAid(b: Battle, witness: Unit, patient: Unit) {
@@ -274,6 +275,7 @@ function receive(b: Battle, u: Unit, order: Direction) {
     s.status !== 'Linked' || s.order?.formation !== order.formation || s.order?.from !== order.from
   if (order.point) order.adjusted = adjustSlot(b, u, order.point)
   s.order = order
+  recordDirection(b, u, order.from)
   if (order.repeated) s.lastRepeat = b.time
   const detail =
     (order.from === u.s.id
@@ -286,6 +288,48 @@ function receive(b: Battle, u: Unit, order: Direction) {
     (order.adjusted ? ' · Adjusted ' + distance(order.point!, order.adjusted).toFixed(1) + ' m' : '')
   if (changed) change(b, u, 'Linked', order.formation + ' formation', detail)
   else record(b, u, order.formation + ' update', detail)
+}
+
+// A scattered soldier can take a cue from a visible veteran. No radio
+// messages, contacts or formation orders are transferred by this gesture.
+function followVeteran(b: Battle, u: Unit, nearby: Unit[]) {
+  const s = u.squad
+  const previous = s.guide
+  const eligible = s.status === 'Scattered' && !u.aid && !u.pinned && u.panickedUntil <= b.time
+  const guides = eligible
+    ? nearby.filter(
+        (v) =>
+          v.squad.status === 'Initiative' &&
+          !v.pinned &&
+          !v.aid &&
+          v.stunnedUntil <= b.time &&
+          v.panickedUntil <= b.time &&
+          distance(u, v) <= 9 &&
+          sight(b.boxes, b.map, u, v, 1.55, 1.55),
+      )
+    : []
+  const score = (v: Unit) => trust(u, v.s.id) * 0.1 + experience(v) * 3 - distance(u, v)
+  const guide =
+    guides.find((v) => v.s.id === previous?.id) ?? guides.sort((a, c) => score(c) - score(a))[0]
+  if (!guide || previous?.id !== guide.s.id) {
+    if (previous?.active && s.status === 'Scattered')
+      record(b, u, 'Guidance lost', 'Returning to a cautious pace.')
+    s.guide = guide
+      ? {
+          id: guide.s.id,
+          active: false,
+          due: b.time + reaction(u) + distance(u, guide) * 0.035 + (100 - trust(u, guide.s.id)) * 0.006,
+        }
+      : undefined
+  } else if (!previous.active && previous.due <= b.time) {
+    previous.active = true
+    s.lastRally = guide.squad.lastRally = b.time
+    const title = 'Following ' + last(guide.s)
+    const detail = 'Keeping pace by sight while waiting for orders.'
+    record(b, u, title, detail)
+    note(b, u, 'Action', title, detail)
+    record(b, guide, 'Guiding ' + last(u.s), 'A nearby teammate is following by sight.')
+  }
 }
 
 export function updateSquad(b: Battle, u: Unit) {
@@ -335,6 +379,7 @@ export function updateSquad(b: Battle, u: Unit) {
       distance(u, v) < 11 &&
       clear(b.boxes, u, v, 1.55),
   )
+  followVeteran(b, u, nearby)
   const example = nearby.some(
     (v) => v.squad.status === 'Initiative' && !v.pinned && v.panickedUntil <= b.time,
   )

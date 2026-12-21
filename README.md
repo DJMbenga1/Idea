@@ -1,10 +1,25 @@
 # Blackridge
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.5.1 lets soldiers check unclear instructions with their leader and find a clear position when their assigned stop is blocked.
+A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.5.2 adds deputy selection, local guidance from veterans and a replay of each leadership change.
+
+## Changes of command in 0.5.2
+
+Select a **Deputy** in campaign deployment or for either Adaptive squad in the playground. **Automatic** is the default. In the playground, the appointment stays with the roster entry when another soldier becomes leader. Promoting the deputy clears the appointment.
+
+- **Succession.** A ready deputy takes priority and needs 40% less time to reorganize. This is a game setting. The first order can take longer if the soldier is shaken or recovering from an impact. Downed soldiers and reserves cannot take command. The automatic choice favors ready candidates, then ranks leadership plus experience minus pressure. Roster order settles ties. When everyone is shaken or recovering, the highest scorer takes over and must recover before issuing orders.
+- **Next command** follows the selected team through a succession even if the selected soldier falls. It opens **Team** on the successor and stops again at the first order and each teammate’s first clear instruction from that leader. The observer panel separates receipt from acknowledgment. It tracks the soldiers in the field at succession. Expand **Why** for the original scores and select a timestamp to rewind. In **Results**, select a change of command to review the latest recorded milestone for that handover.
+- **Next rally** follows the selected soldier giving or receiving local guidance. A scattered soldier can keep pace with a calm veteran taking initiative within nine meters. Trust, experience and distance affect whom they follow. They need time to react and a clear view. Losing contact or coming under enough pressure to be pinned can interrupt guidance. Each soldier keeps their own objective, orders and contacts.
+
+### Try two replays
+
+Use Belov Mill with the starting four-on-four teams, Adaptive squad and Reports + cover. Set **Gold deputy** to **Evan Hayes**.
+
+1. With seed **42822**, select **Next command**. Voss falls at **00:43.55**. Hayes issues his first order at **00:45.65**. Cole understands an order at **00:49.42**. Compare with Automatic below. A quicker handover can still leave a soldier waiting longer.
+2. With seed **42826**, set **Noah Cole** to **Veteran** and keep Hayes as deputy. Start the match and select **Anja Petric**. Choose **Next rally**. At **00:35.62**, she starts keeping pace with Cole while Hayes reorganizes. Review both sides in the formation log.
 
 ## The functioning squad
 
-Open **Playground** and choose **Reset setup** to restore the four-on-four match at Belov Mill, seed **42822**. Resetting replaces saved playground settings. Leave both teams on **Adaptive squad** and **Reports + cover**.
+Open **Playground** and choose **Reset setup** to restore the four-on-four match at Belov Mill, seed **42822**. Resetting replaces saved playground settings. Leave both teams on **Adaptive squad**, **Automatic** deputy and **Reports + cover**.
 
 1. Start the battle, pause and open **Team**. Select **Next formation** in the menu beside Next decision. Voss starts in a wedge and calls for a column at **00:03.02** as the route narrows. Choose Hayes to see the delay before his formation changes. Use **Perception** to see his current path.
 2. Choose **Evan Hayes** and **Next repeat**. At **00:12.92**, he mishears the call and requests clarification. Select Voss and use **Next repeat** to see him repeat it at **00:13.60**. Return to Hayes and step to the next repeat at **00:14.72**. He understands the instruction and picks a clear stop 2.3 m from his assignment. The game displays time rounded down to hundredths.
@@ -43,7 +58,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 - **Contacts** lists range, bearing, source and certainty. Sounds and delayed radio reports can cue a search but cannot authorize a shot. Open a contact for its threat score and up to ten replayable observations. The map shows the latest five estimates, or three on narrow screens. The colored lines connect each time label to the estimate made then. The circles show uncertainty. **Closed tracks** keeps the last ten closures and their reasons. Contact numbers are personal to each soldier. A casualty’s last observations are frozen. Violet circles mark older areas worth rechecking once nearby tracks have faded.
 - **Team** shows the last 80 calls for the selected soldier, grouping requests with their responses. Expand **Squad** to inspect roles, current activity and the selected soldier’s history with each teammate. Filter reports, requests or offers and choose an entry. The transcript is a spectator view of dispatch, receipt, outcome and any reply. Each soldier acts on information available to them at that step. A rewind to before delivery opens the sender’s view. On the map, purple connects participants, gold traces movement and the red arrow points toward the transmitted estimate. **Watch** plays a short clip from dispatch at half speed. **Map call** jumps to the last recorded part of that exchange.
 - **Analysis** keeps up to ten responses per soldier. An attempt ends at the first shot, a switch, a lost sighting, incapacitation or the end of battle. Times reflect the main delay on each 25 ms simulation step, with recognition shown separately when a sighting took several scans. Cover comparisons show up to three distinct routes from the last evaluation. Selecting a route pauses the battle and marks it in gold. The best route can still lose to another action.
-- **History** records the last 180 changes and samples confidence and stress every quarter-second while active. Select a chart point or a timestamp to pause there. Use the arrow keys and Enter to review the chart from the keyboard. The menu beside **Next decision** can also stop at a sighting, report, shot, cover choice, peek, judgment, wound or aid attempt. A report includes a sound or a radio observation. **Next radio** finds a transmission or receipt, **Next request** finds a request sent or received, **Next support** finds an offer and **Next bound** finds a move accepted by this soldier. **Next assist** finds an acknowledged guard during a reload or treatment. **Next handoff** finds a return offer sent by this soldier. Skipping stops when the soldier goes down or the battle ends. **Latest** returns to the furthest step watched. Rewinding recreates the simulation from the seed and inputs.
+- **History** records the last 180 changes and samples confidence and stress every quarter-second while active. Select a chart point or a timestamp to pause there. Use the arrow keys and Enter to review the chart from the keyboard. The menu beside **Next decision** can also stop at a sighting, report, shot, cover choice, peek, judgment, wound or aid attempt. A report includes a sound or a radio observation. **Next radio** finds a transmission or receipt, **Next request** finds a request sent or received, **Next support** finds an offer and **Next bound** finds a move accepted by this soldier. **Next assist** finds an acknowledged guard during a reload or treatment. **Next handoff** finds a return offer sent by this soldier. Skipping stops when the soldier goes down or the battle ends, except that Next command follows the team. **Latest** returns to the furthest step watched. Rewinding recreates the simulation from the seed and inputs.
 - After the match, open a soldier in **Results** to revisit recent decisions at the corresponding step. Battle log replays still begin three seconds before an event at half speed.
 
 ## What changed in 0.4.4
@@ -81,7 +96,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-The battlefield shows **v0.5.1 · WebGL 3D** or **v0.5.1 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+The battlefield shows **v0.5.2 · WebGL 3D** or **v0.5.2 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -108,7 +123,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.5.1. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.5.2. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -122,6 +137,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Exercise perception, decisions, replay, rendering, campaign progress, field care and large encounters |
+| `npm run command` | Compare first handovers using Automatic and the second soldier as deputy |
 | `npm run formations` | Measure spacing and recovery from unclear directions in 16 repeatable matches |
 | `npm run study` | Compare 24 repeatable four-on-four playground battles across the four maps |
 | `npm run balance` | Run 224 seeded battles for a balance comparison |
@@ -130,6 +146,18 @@ npm run dev
 | `npm run standalone` | Build and inline all assets into dist/Blackridge.html |
 
 ## Simulation checks
+
+### Leadership changes
+
+In the 16 starting setups below, eight matches had a leadership change. The `scripts/command.ts` comparison names the second roster entry on each team and verifies that the first fall of a leader is the same in both runs. It measures the time from that fall to the successor’s first order. Both versions of all eight handovers reached an order.
+
+| Measure | Automatic | Second soldier named |
+| --- | ---: | ---: |
+| Mean wait across the eight handovers | 3.80 s | 3.53 s |
+| Seed 42822 | 3.25 s | 2.10 s |
+| Seed 42827 | 2.85 s | 1.90 s |
+
+The named soldier was ready in only those two matches. The other six handovers had identical timings. Later events can diverge and are excluded from the comparison.
 
 ### Squad coordination
 
@@ -182,7 +210,8 @@ All 224 campaign checks finished before the limit. Difficulty still needs tuning
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
 - `src/arena.ts` defines cover, the mill interior, height on Drava Pass, line of sight and navigation.
 - `src/sim.ts` advances the battle at 40 fixed steps per second. `src/tactics.ts` handles suppression, stance and reactions to incoming fire. `src/posture.ts` checks peeks and firing clearance.
-- `src/squad.ts` handles succession, delayed formation orders, acknowledgments, cohesion, initiative and casualty reports. `src/formation.ts` checks assigned stops and nearby alternatives.
+- `src/command.ts` selects successors and records handovers. `src/handover.tsx` displays the observer timeline.
+- `src/squad.ts` handles veteran guidance, delayed formation orders, acknowledgments, cohesion, initiative and casualty reports. `src/formation.ts` checks assigned stops and nearby alternatives.
 - `src/team.ts` manages radio messages, requests, replies, handoffs and withdrawals. `src/cooperation.ts` evaluates partners, short routes and the memory of exposed ground. `src/spacing.ts` checks teammate clearance. `src/radio.tsx` displays the exchange timeline and replay controls.
 - `src/perception.ts` maintains personal observations, delayed messages, sensory limits and contact priorities. `src/evidence.ts` combines reports, records historical estimates and models hearing loss after loud shots. `src/judgment.ts` evaluates actions and records changes of intent.
 - `src/memory.ts` maintains anonymous areas and estimates movement. `src/cover.ts` compares nearby routes. `src/psychology.ts` handles response timing and judgment errors.

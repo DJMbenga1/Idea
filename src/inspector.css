@@ -1560,3 +1560,88 @@
 .formationLog [aria-current] {
   background: #ffffff08;
 }
+.commandReview {
+  background: #112124;
+  border: 1px solid #34494a;
+  border-radius: 5px;
+  margin-top: 10px;
+  padding: 10px;
+  font-size: 12px;
+}
+.commandReview .mindLine span,
+.commandReview p,
+.candidateScore small {
+  color: #b2c3c6;
+  font-size: 11px;
+  line-height: 1.45;
+  margin: 6px 0;
+}
+.commandReview .succession,
+.commandReview button,
+.receiptCount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.commandReview .succession {
+  margin: 3px 0 6px;
+  color: var(--gold);
+}
+.succession strong {
+  font: 600 19px 'Barlow Condensed';
+}
+.succession span {
+  font-size: 11px;
+}
+.commandReview button {
+  width: 100%;
+  text-align: left;
+  padding: 7px 3px;
+  font-size: 12px;
+  border-bottom: 1px solid #ffffff12;
+}
+.commandReview button span {
+  flex: 1;
+}
+.commandReview time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--aqua);
+}
+.commandReview button[aria-current],
+.commandReview button:hover {
+  background: #ffffff0d;
+}
+.receiptCount {
+  margin: 10px 0 6px;
+}
+.receiptBar {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 4px;
+}
+.receiptBar i {
+  height: 4px;
+  flex: 1;
+  background: #34494a;
+}
+.receiptBar .heard {
+  background: var(--aqua);
+}
+.commandReview summary {
+  color: var(--aqua);
+  cursor: pointer;
+  padding: 7px 0 2px;
+}
+.candidateScore {
+  padding-top: 6px;
+  border-top: 1px solid #ffffff1a;
+}
+.candidateScore strong {
+  float: right;
+  color: var(--gold);
+}
+.candidateScore small {
+  display: block;
+}

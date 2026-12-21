@@ -1,3 +1,4 @@
+import { CommandReview } from './handover'
 import { coordinated, trust } from './squad'
 import { originCall, activeCall, taskName, partnerName } from './cooperation'
 import { useEffect, useRef, useState } from 'react'
@@ -181,6 +182,9 @@ function SquadReadout({ b, u, seek }: Props) {
   const order = s.order
   const label = order ? order.formation : s.status
   const confirmed = s.listeners.filter((v) => v.reply === 'Confirmed').length
+  const followers = b.units.filter(
+    (v) => v.side === u.side && !v.down && v.squad.guide?.active && v.squad.guide.id === u.s.id,
+  )
   const repeated = s.listeners.find((v) => v.reply === 'Repeated')
   return (
     <div className="squadReadout">
@@ -217,11 +221,15 @@ function SquadReadout({ b, u, seek }: Props) {
             : s.status === 'Taking command'
               ? 'Reorganizing · ' + Math.max(0, s.ready - b.time).toFixed(1) + 's'
               : s.status === 'Initiative'
-                ? 'Steadying nearby teammates'
+                ? followers.length
+                  ? 'Guiding ' + followers.map((v) => last(v.s)).join(', ')
+                  : 'Steadying nearby teammates'
                 : s.status === 'Unclear'
                   ? 'Misheard the call · Slowing down'
                   : s.status === 'Scattered'
-                    ? 'Lost contact · Slowing down'
+                    ? s.guide?.active
+                      ? 'Keeping pace with ' + partnerName(b, s.guide.id)
+                      : 'Lost contact · Slowing down'
                     : 'Waiting for direction'}
         {s.errors > 0 &&
           s.status !== 'Unclear' &&
@@ -499,6 +507,24 @@ export function TeamRadio(props: Props) {
   const [filter, setFilter] = useState('All')
   const [pinned, pin] = useState<number>()
   const anchor = useRef<HTMLDivElement>(null)
+  // On a replay jump, keep the selected event visible in the narrow inspector.
+  useEffect(() => {
+    const panel = anchor.current?.closest('.mindScroll')
+    if (!panel || signal != null) return
+    const event =
+      u.squad.lastRally === b.time
+        ? panel.querySelector('.squadReadout')
+        : panel.querySelector('.commandReview [aria-current]')?.closest('.commandReview')
+    if (!event) return
+    const top = event.getBoundingClientRect().top - panel.getBoundingClientRect().top
+    panel.scrollTop += top - 5
+    const current = event.querySelector('[aria-current]')
+    if (current)
+      panel.scrollTop += Math.max(
+        0,
+        current.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom + 5,
+      )
+  }, [])
   useEffect(() => {
     if (signal == null) return
     pin(originCall(b, b.signals[signal]).id)
@@ -549,6 +575,7 @@ export function TeamRadio(props: Props) {
                 : 'Last ' + all.length + ' calls'}
           </span>
         </div>
+        <CommandReview {...props} />
         <SquadReadout {...props} />
         <TeamStatus {...props} />
       </div>
