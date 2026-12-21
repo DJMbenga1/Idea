@@ -80,6 +80,8 @@ export function finishResponse(b: Battle, u: Unit, result: Response['result']) {
   const r = u.mind.responses[0]
   if (!r || r.end != null) return
   sample(b, u)
+  // A casualty in the projectile phase can finish a response on its first tick.
+  if (!r.steps.length) r.steps.push({ at: r.at, phase: r.phase })
   r.end = b.time
   r.result = result
 }

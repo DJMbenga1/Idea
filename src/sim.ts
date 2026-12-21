@@ -1,3 +1,5 @@
+import { spacedStep } from './spacing'
+import { offerCover, updateTeam, type TeamCall } from './team'
 import { muzzle, shotHeight } from './posture'
 import { finishResponse, hesitating, recordResponse } from './psychology'
 import {
@@ -38,6 +40,7 @@ export const hz = 40,
 type Side = 0 | 1
 export type Event = {
   decision?: boolean
+  signal?: number
   subject?: number
   time: number
   text: string
@@ -229,6 +232,7 @@ export class Battle {
   paths
   rng
   units: Unit[] = []
+  signals: TeamCall[] = []
   rounds: Round[] = []
   traces: Streak[] = []
   events: Event[] = []
@@ -418,6 +422,7 @@ export class Battle {
       push &&
       u.panickedUntil <= this.time
     u.moving = false
+    if (!move) u.mind.yieldSince = -1
     if (move) {
       if (!u.path.length || u.path.at(-1) !== destination) {
         u.path = this.paths.find(u, destination)
@@ -448,22 +453,19 @@ export class Battle {
             )) *
           (mode === 'Advance' ? 1.23 : 1)
         const step = Math.min(d, speed * dt)
-        if (d > 0.001) {
-          u.heading = Math.atan2(p.y - u.y, p.x - u.x)
-          const next = { x: u.x + ((p.x - u.x) * step) / d, y: u.y + ((p.y - u.y) * step) / d }
-          // Steer clear of nearby teammates while keeping the next waypoint reachable.
-          const mate = this.units.find(
-            (other) =>
-              other !== u && other.side === u.side && active(other) && distance(other, next) < 2.35,
-          )
-          if (mate && d > 2.5) {
-            const side =
-              (mate.x - u.x) * Math.sin(u.heading) - (mate.y - u.y) * Math.cos(u.heading) > 0 ? 1 : -1
-            const angle = u.heading + side * 0.86
-            const alt = { x: u.x + Math.cos(angle) * step, y: u.y + Math.sin(angle) * step }
-            if (clear(this.boxes, alt, p, 0, 0.37) && clear(this.boxes, u, alt, 0, 0.37))
-              Object.assign(next, alt)
+        const next = d > 0.001 ? spacedStep(this, u, p, d, step) : undefined
+        if (!next && u.path[0] === p && d > 0.001) {
+          if (u.mind.yieldSince < 0) u.mind.yieldSince = this.time
+          if (this.time - u.mind.yieldSince > 1.1 && u.cover && !u.aid) {
+            u.cover = undefined
+            u.mind.shelter = undefined
+            u.mind.coverKind = ''
+            u.path = []
+            u.nextCover = this.time + 0.8
+            u.nextThink = this.time
           }
+        } else u.mind.yieldSince = -1
+        if (next) {
           u.heading = Math.atan2(next.y - u.y, next.x - u.x)
           if (u.bleeding > 0.16 && u.travel - u.lastDrop > 0.58 / Math.min(1, u.bleeding)) {
             this.drops.push({ x: u.x, y: u.y })
@@ -476,7 +478,7 @@ export class Battle {
           u.movingTime += dt
           u.fatigue = clamp(u.fatigue + dt * (2 - Fitness * 0.06))
         }
-        if (d <= step + 0.001) u.path.shift()
+        if (u.path[0] === p && distance(u, p) <= 0.001) u.path.shift()
       }
     }
     if (u.moving && (u.x < 1 || u.x > 99 || u.y < 1 || u.y > 69)) {
@@ -634,6 +636,7 @@ export class Battle {
     u.mag--
     u.lastShot = this.time
     hear(this, u)
+    offerCover(this, u)
   }
   fly(r: Round) {
     return fly(this, r, 1 / hz)
@@ -656,6 +659,7 @@ export class Battle {
     }
     for (const u of this.units) {
       if (u.reserve) continue
+      updateTeam(this, u)
       recordResponse(this, u)
       recordIntent(this, u)
       if (this.plan.adversary && this.tick % (hz / 4) === 0 && !u.down)

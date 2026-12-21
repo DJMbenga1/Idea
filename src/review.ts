@@ -4,6 +4,9 @@ export const stops = [
   'decision',
   'sighting',
   'report',
+  'radio',
+  'support',
+  'bound',
   'shot',
   'cover',
   'peek',
@@ -17,6 +20,12 @@ export type Stop = (typeof stops)[number]
 export function occurred(b: Battle, u: Unit, stop: Stop) {
   const m = u.mind
   switch (stop) {
+    case 'radio':
+      return m.team.lastRadio === b.time
+    case 'support':
+      return m.team.lastOffer === b.time
+    case 'bound':
+      return m.team.lastMove === b.time
     case 'shot':
       return u.lastShot === b.time
     case 'wound':

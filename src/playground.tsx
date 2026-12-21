@@ -1,4 +1,4 @@
-import { judgmentCount } from './analysis'
+import { judgmentCount, timecode } from './analysis'
 import { useEffect, useState, type MouseEvent, type CSSProperties } from 'react'
 import {
   ArrowLeft,
@@ -13,8 +13,18 @@ import {
   Plus,
   Minus,
   RefreshCw,
+  Radio,
 } from 'lucide-react'
-import { attributes, clock, soldier, weapons, type Plan, type Route, type Temperament } from './model'
+import {
+  attributes,
+  last,
+  clock,
+  soldier,
+  weapons,
+  type Plan,
+  type Route,
+  type Temperament,
+} from './model'
 import { Avatar, Modal, modes } from './ui'
 import { Live } from './live'
 import { Inspection } from './inspection'
@@ -128,6 +138,19 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
             ))}
           </select>
         </label>
+      </div>
+      <div className="radioSetting">
+        <Radio size={15} />
+        <span>Team radio</span>
+        <select
+          aria-label={teamName[side] + ' radio'}
+          value={squad.radio ?? 'Full'}
+          onChange={(e) => change({ ...squad, radio: e.target.value as Squad['radio'] })}
+        >
+          <option value="Full">Reports + cover</option>
+          <option value="Reports">Reports only</option>
+          <option value="Silent">Radio silence</option>
+        </select>
       </div>
       {roster.map((p, i) => {
         const s = member(p, side)
@@ -532,6 +555,69 @@ function SoldierReport({
     </Modal>
   )
 }
+function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e: Event) => void }) {
+  const team = teamName[units[0].side]
+  const calls = b.signals.filter((c) => units.some((v) => v.s.id === c.from))
+  const reports = calls.filter((c) => c.kind === 'Contact')
+  const offers = calls.filter((c) => c.kind === 'Cover')
+  const moves = offers
+    .filter((c) => c.recipients[0].result === 'Moving')
+    .sort((a, b) => (b.recipients[0].progress ?? 0) - (a.recipients[0].progress ?? 0))
+  const c =
+    moves[0] ?? reports.find((c) => c.recipients.some((r) => r.result === 'New estimate')) ?? reports[0]
+  const name = (id: number) => last(units.find((v) => v.s.id === id)!.s)
+  const text = c
+    ? c.kind === 'Contact'
+      ? name(c.from) + ' reported a contact'
+      : name(c.from) +
+        ' covered ' +
+        name(c.recipients[0].to) +
+        ' · ' +
+        (c.recipients[0].progress ?? 0).toFixed(1) +
+        ' m'
+    : ''
+  return (
+    <div className="teamRecap">
+      <div>
+        <Radio size={14} />
+        {!calls.length ? (
+          b.plan.radio?.[units[0].side] === 'Silent' ? (
+            'Radio silence'
+          ) : (
+            'No calls'
+          )
+        ) : (
+          <span>
+            {reports.length} {reports.length === 1 ? 'report' : 'reports'} · {offers.length}{' '}
+            {offers.length === 1 ? 'offer' : 'offers'} · {moves.length} covered{' '}
+            {moves.length === 1 ? 'move' : 'moves'}
+          </span>
+        )}
+      </div>
+      {c && (
+        <button
+          className="radioHighlight"
+          aria-label={'Watch ' + team + ' radio highlight'}
+          onClick={() =>
+            review({
+              subject: c.from,
+              signal: c.id,
+              time: c.sent,
+              tone: 'neutral',
+              decision: true,
+              text,
+            })
+          }
+        >
+          <Play size={13} />
+          <time>{timecode(c.sent)}</time>
+          <span>{text}</span>
+        </button>
+      )}
+    </div>
+  )
+}
+
 function Results({ battle: b, review }: { battle: Battle; review: (event: Event) => void }) {
   const [inspected, show] = useState<Unit>()
   const winner = b.outcome === 'Secured' ? 'Gold wins' : b.outcome === 'Defeated' ? 'Red wins' : 'Draw'
@@ -568,6 +654,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                   killed
                 </small>
               </div>
+              <TeamRecap b={b} units={units} review={review} />
               {units.map((u) => (
                 <button onClick={() => show(u)} key={u.s.id} className="row reportRow">
                   <Avatar s={u.s} />

@@ -1,4 +1,4 @@
-import { annotate, field, observable, routeMap, evidenceMap } from './field'
+import { radioMap, annotate, field, observable, routeMap, evidenceMap } from './field'
 import { useRef, useEffect } from 'react'
 import { arena, elevation, objective, radius, type Box, type Point } from './arena'
 import { last, random, type Plan } from './model'
@@ -595,6 +595,7 @@ export function draw(
   observer?: Unit,
   routeIndex?: number,
   plot?: number,
+  signal?: number,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -617,8 +618,9 @@ export function draw(
   const g = prepare(canvas, cam, scale),
     overlay = prepare(hud, cam, scale)
   ground(g, b.map, b.progress, b.center, b.boxes, b.plan.elimination)
-  if (observer) field(g, b, observer, scale, (p) => screenY(b, p))
-  else stains(g, b, gore, time)
+  if (observer) {
+    if (signal == null) field(g, b, observer, scale, (p) => screenY(b, p))
+  } else stains(g, b, gore, time)
   const shown = b.units.filter((u) => observable(u, observer))
   for (const u of shown) {
     const x = u.x,
@@ -634,7 +636,7 @@ export function draw(
   }
   figures?.render(b, cam, width, height, scale, gore, time, observer)
   if (!observer) effects(overlay, b, gore, time)
-  if (plot == null && selected && cam.zoom < 6)
+  if (signal == null && plot == null && selected && cam.zoom < 6)
     annotate(overlay, b, selected, scale, (p) => screenY(b, p), !!observer)
   if (observer && routeIndex != null)
     routeMap(overlay, observer, scale, (p) => screenY(b, p), routeIndex)
@@ -672,7 +674,7 @@ export function draw(
           age * 0.49 + 0.17,
         )
     }
-    if (u.down || (observer && u.side !== observer.side && cam.zoom < 6)) continue
+    if (signal != null || u.down || (observer && u.side !== observer.side && cam.zoom < 6)) continue
     overlay.save()
     overlay.translate(x, y)
     overlay.scale(1 / scale, 1 / scale)
@@ -703,6 +705,8 @@ export function draw(
     }
     overlay.restore()
   }
+  if (observer && signal != null)
+    radioMap(overlay, b, scale, (p) => screenY(b, p), signal, cam, width, height)
   if (observer && plot != null)
     evidenceMap(overlay, observer, scale, (p) => screenY(b, p), plot, cam, width, height)
 }

@@ -1,3 +1,4 @@
+import { station, contactCall, receive, type ReportResult } from './team'
 import {
   certainty,
   closeTrack,
@@ -53,11 +54,20 @@ export type Contact = Point & {
   vx: number
   vy: number
 }
-export type Message = { point: Point; at: number; seen: number; sender: string }
+export type Message = {
+  call?: number
+  notice?: 'Reply' | 'Recall'
+  point: Point
+  at: number
+  seen: number
+  sender: string
+}
 export type Option = { title: string; reason: string; score: number; factors: Record<string, number> }
 export function createMind() {
   return {
     contacts: [] as Contact[],
+    team: station(),
+    yieldSince: -1,
     sequence: 0,
     archive: [] as Closed[],
     noiseUntil: -1,
@@ -216,17 +226,23 @@ function report(
   cue: string,
   radius: number,
   at = b.time,
-) {
+): { result: ReportResult; track?: number } {
+  let track: number
   const m = u.mind
-  if (source === 'Radio' && superseded(u, p, at)) return
+  if (source === 'Radio' && superseded(u, p, at)) return { result: 'Cleared area' }
   const matching = nearest(m.contacts, p, at, radius)
   const strength =
     source === 'Radio' ? 0.73 : cue === 'Footsteps' ? 0.43 : cue === 'Incoming fire' ? 0.63 : 0.55
   const life = retention(u) * (source === 'Radio' ? 0.8 : 0.64)
-  if (at + life <= b.time) return
+  if (at + life <= b.time) return { result: 'Expired' }
   if (matching) {
     const previous = matching.source
-    if (!corroborate(b, matching, p, source, at, cue, radius, strength, life)) return
+    track = matching.number
+    if (!corroborate(b, matching, p, source, at, cue, radius, strength, life))
+      return {
+        track,
+        result: matching.visible ? 'Already visible' : matching.at > at ? 'Older evidence' : 'Duplicate',
+      }
     m.merged++
     if (previous !== source)
       note(
@@ -238,6 +254,7 @@ function report(
       )
   } else {
     const c = makeContact(u, p, source, at, cue, radius, strength)
+    track = c.number
     stamp(b, c, cue)
     note(
       b,
@@ -256,6 +273,7 @@ function report(
   rank(b, u)
   if (m.primary !== old && !u.target) m.orientAt = b.time + reaction(u) * 0.55
   u.nextThink = Math.min(u.nextThink, b.time + reaction(u) * 0.55)
+  return { track, result: matching ? 'Updated estimate' : 'New estimate' }
 }
 function noise(b: Battle, u: Unit, from: Point, cue: string, range: number, muffled: boolean) {
   const error =
@@ -305,29 +323,6 @@ export function incoming(b: Battle, u: Unit, from: Unit, angle?: number) {
 function facingAlong(u: Unit, c: Contact, angle: number) {
   return Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - angle)
 }
-function callContact(b: Battle, u: Unit, c: Contact) {
-  if (u.nextCall > b.time) return
-  u.nextCall = b.time + 3.6
-  const skill = b.commander(u.side)?.s.stats.Leadership ?? 6
-  for (const mate of b.units) {
-    if (mate === u || mate.side !== u.side || mate.down || mate.reserve) continue
-    const d = distance(u, mate)
-    if (d > 14 + skill * 1.8) continue
-    const message = {
-      at: b.time + 0.25 + d * 0.018 + u.stress * 0.008,
-      point: { x: c.x, y: c.y },
-      seen: c.at,
-      sender: last(u.s),
-    }
-    if (!mate.message || mate.message.at > message.at) {
-      if (mate.message) mate.mind.messages.unshift(mate.message)
-      mate.message = message
-    } else {
-      mate.mind.messages.push(message)
-      mate.mind.messages.sort((a, b) => a.at - b.at)
-    }
-  }
-}
 // Distress is only registered when the fall can be seen or heard nearby.
 // An unwitnessed casualty can still be discovered on a subsequent scan.
 export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) {
@@ -356,7 +351,7 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
 function listen(b: Battle, u: Unit) {
   while (u.message && u.message.at <= b.time) {
     const msg = u.message
-    report(b, u, msg.point, 'Radio', 'Radio from ' + msg.sender, 2.2, msg.seen)
+    receive(b, u, msg, () => report(b, u, msg.point, 'Radio', 'Radio from ' + msg.sender, 2.2, msg.seen))
     u.message = u.mind.messages.shift()
   }
   if (b.time < u.mind.nextListen || u.target) return
@@ -492,7 +487,11 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
     Proximity: Math.max(0, 55 - d) * 0.47,
     'Close contact': d < 10 ? 18 : 0,
     'Already focused': u.target === v ? (u.mind.responses[0]?.end == null ? 16 : 11) : 0,
-    'Teammate in the way': blocked(b, u, v) ? -22 : 0,
+    'Teammate in the way': blocked(b, u, v)
+      ? u.target === v && u.mind.laneSince >= 0 && b.time - u.mind.laneSince > 0.78
+        ? -42
+        : -22
+      : 0,
   }
   c.priority = Object.values(c.reasons).reduce((a, v) => a + v, 0)
 }
@@ -594,7 +593,7 @@ export function perceive(b: Battle, u: Unit) {
       b.contact = true
       b.log(b.name(u) + ' · Contact, ' + Math.round(distance(u, primary)) + ' m', 'neutral', u)
     }
-    callContact(b, u, primary)
+    contactCall(b, u, primary)
   }
 }
 // Between scans, keep a visual fix only while line of sight is unbroken.

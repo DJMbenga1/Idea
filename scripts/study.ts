@@ -1,9 +1,20 @@
 // Keep this benchmark portable across releases. A first sighting here is
 // a confirmed focus, and first-shot latency includes lost and changed targets.
+import { distance } from '../src/arena'
 import { defaults, toPlan } from '../src/scenario'
 import { Battle, hz, type Unit } from '../src/sim'
 
 const runs = 24
+let offers = 0,
+  accepted = 0,
+  delivered = 0,
+  advanced = 0,
+  travel = 0,
+  contactCalls = 0
+let activeTicks = 0,
+  crowded = 0,
+  touch = 0,
+  blockedTicks = 0
 let soldiers = 0,
   changes = 0,
   shots = 0,
@@ -38,6 +49,15 @@ for (let i = 0; i < runs; i++) {
       last.set(u, u.mind.current)
       if (u.down) continue
       if (u.cover && u.mind.shelter) cover++
+      activeTicks++
+      if (u.state === 'Checking fire') blockedTicks++
+      let nearest = Infinity
+      for (const v of b.units) {
+        if (v !== u && v.side === u.side && !v.reserve && !v.down)
+          nearest = Math.min(nearest, distance(u, v))
+      }
+      if (nearest < 1.4) crowded++
+      if (nearest < 0.7) touch++
       // Count A → B → A among voluntary plans, ignoring target number
       // and excluding brief involuntary events such as a flinch.
       const plan = u.mind.options[0]?.title.split(' #')[0]
@@ -52,6 +72,20 @@ for (let i = 0; i < runs; i++) {
     }
   }
   timeouts += +(b.outcome === 'Timed out')
+  for (const call of b.signals ?? []) {
+    if (call.kind === 'Contact') {
+      contactCalls++
+      continue
+    }
+    offers++
+    const r = call.recipients[0]
+    if (r.arrived != null) delivered++
+    if (r.result === 'Moving') {
+      accepted++
+      travel += r.progress ?? 0
+      if ((r.progress ?? 0) >= 1) advanced++
+    }
+  }
   seconds += b.time
   soldiers += b.units.length
   shots += b.units.reduce((x, u) => x + u.shots, 0)
@@ -66,6 +100,17 @@ console.log({
   runs,
   soldiers,
   timeouts,
+  percentWithin1_4m: (100 * crowded) / activeTicks,
+  percentWithin0_7m: (100 * touch) / activeTicks,
+  percentCheckingFire: (100 * blockedTicks) / activeTicks,
+  team: {
+    contactCalls,
+    offers,
+    delivered,
+    accepted,
+    movedAtLeastOneMeter: advanced,
+    distanceMoved: travel,
+  },
   quickPlanReversals: reversals,
   quickReversalsPerActiveMinute: (reversals * 60 * hz) / trackedTicks,
   secondsPerMatch: seconds / runs,

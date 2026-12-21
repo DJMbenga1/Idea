@@ -291,7 +291,7 @@ test('a decision history entry reconstructs the exact step, including the pressu
 
 test('seeded playground history explains interrupted aid and recovery without scripting the outcome', () => {
   const setup = defaults()
-  setup.seed = 42823
+  setup.seed = 42821
   const b = new Battle(toPlan(setup))
   while (!b.outcome) b.step()
   const u = b.units[4]

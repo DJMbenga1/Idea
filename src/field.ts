@@ -1,5 +1,5 @@
 import { relevance } from './memory'
-import { elevation, intersect, type Point } from './arena'
+import { elevation, intersect, distance, type Point } from './arena'
 import { eyeHeight } from './body'
 import { certainty, senses, spread, tag } from './perception'
 import type { Battle, Unit } from './sim'
@@ -287,5 +287,125 @@ export function evidenceMap(
     g.textAlign = 'center'
     g.fillText(p.label, x + w / 2, y + 4)
   })
+  g.restore()
+}
+
+// Review positions and paths are recorded at dispatch and receipt. Only the
+// transmitted direction is shown, never a live marker for a hidden opponent.
+export function radioMap(
+  g: Ctx,
+  b: Battle,
+  scale: number,
+  sy: (p: Point) => number,
+  id: number,
+  cam: Point,
+  width: number,
+  height: number,
+) {
+  const c = b.signals[id]
+  if (!c) return
+  const small = width < 600 || height < 375
+  const screen = (p: Point) => ({
+    x: (p.x - cam.x) * scale + width / 2,
+    y: (sy(p) - cam.y) * scale + height / 2,
+  })
+  const find = (id: number) => b.units.find((v) => v.s.id === id)!
+  const name = (id: number) => find(id).s.name.split(' ').at(-1)!
+  const origin = screen(c.origin),
+    target = screen(c.point)
+  g.save()
+  const dpr = Math.min(devicePixelRatio, 2)
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  function line(points: Point[], color: string, w: number, dashed = false) {
+    g.beginPath()
+    for (const p of points) g.lineTo(p.x, p.y)
+    g.lineJoin = 'round'
+    if (dashed) g.setLineDash([5, 5])
+    g.strokeStyle = '#12181c99'
+    g.lineWidth = w + 2
+    g.stroke()
+    g.strokeStyle = color
+    g.lineWidth = w
+    g.stroke()
+    g.setLineDash([])
+  }
+  function ring(p: Point, color: string) {
+    g.beginPath()
+    const r = Math.max(small ? 11 : 17, scale * 0.93)
+    g.ellipse(p.x, p.y, r, r * 0.7, 0, 0, 2 * Math.PI)
+    g.strokeStyle = '#151a1ec9'
+    g.lineWidth = 4
+    g.stroke()
+    g.strokeStyle = color
+    g.lineWidth = 2
+    g.stroke()
+  }
+  const a = Math.atan2(target.y - origin.y, target.x - origin.x)
+  const end = {
+    x: origin.x + Math.cos(a) * Math.min(small ? 62 : 122, distance(origin, target)),
+    y: origin.y + Math.sin(a) * Math.min(small ? 62 : 122, distance(origin, target)),
+  }
+  line([origin, end], coral, 1.4, true)
+  line(
+    [
+      { x: end.x - 10 * Math.cos(a + 0.5), y: end.y - 10 * Math.sin(a + 0.5) },
+      end,
+      { x: end.x - 10 * Math.cos(a - 0.5), y: end.y - 10 * Math.sin(a - 0.5) },
+    ],
+    coral,
+    2,
+  )
+  const pins = [
+    { p: origin, text: name(c.from), role: c.kind === 'Cover' ? 'Cover' : 'Sent', color: cyan },
+  ]
+  ring(origin, cyan)
+  for (const r of c.recipients) {
+    const p = screen(r.position ?? find(r.to))
+    line([origin, p], '#c0afff', 1.6, true)
+    const path = r.trail?.map(screen)
+    if (path?.length) line(path, gold, 3)
+    const tip = path?.at(-1) ?? p
+    ring(tip, gold)
+    pins.push({
+      p: tip,
+      text: name(r.to),
+      role:
+        r.result === 'Moving'
+          ? r.progress!.toFixed(1) + ' m'
+          : r.arrived != null
+            ? '+' + (r.arrived - c.sent).toFixed(3).replace(/0$/, '') + 's'
+            : 'Sent',
+      color: gold,
+    })
+  }
+  const used: number[] = []
+  for (const { p, text, role, color } of pins) {
+    const wide = small ? 98 : 152,
+      h = small ? 22 : 28,
+      offset = small ? 9 : Math.min(88, width * 0.07)
+    const left = p.x < width / 2
+    const x = left ? offset : width - offset - wide
+    let y = Math.max(82, Math.min(height - 72, p.y - (small ? 28 : 54)))
+    const step = h + 6
+    for (let i = 0; i < 14 && used.some((v) => Math.abs(v - y) < step); i++)
+      y = y + step > height - 62 ? 82 : y + step
+    if (used.some((v) => Math.abs(v - y) < step)) continue
+    used.push(y)
+    const edge = left ? x + wide : x
+    line([{ x: edge, y }, { x: edge + (left ? 1 : -1) * (small ? 6 : 16), y }, p], color, 1.2)
+    g.fillStyle = '#10191cf5'
+    g.beginPath()
+    g.roundRect(x, y - h / 2, wide, h, 4)
+    g.fill()
+    g.fillStyle = color
+    g.fillRect(x, y - h / 2 + 2, 2, h - 4)
+    g.textAlign = 'left'
+    g.font = small ? '600 10px Inter' : '600 13px Inter'
+    g.fillText(text, x + (small ? 6 : 11), y + 4, wide * 0.52)
+    g.textAlign = 'right'
+    g.font = small ? '500 9px Inter' : '500 11px Inter'
+    g.fillStyle = '#e3ebeb'
+    g.fillText(role, x + wide - (small ? 5 : 10), y + 4, wide * 0.36)
+  }
   g.restore()
 }

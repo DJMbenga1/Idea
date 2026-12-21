@@ -1,6 +1,7 @@
+import { TeamRadio, type TraceCall } from './radio'
 import { stops, type Stop } from './review'
 import { Compare, ContactBook, Listening } from './observations'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Activity,
   ArrowRight,
@@ -382,12 +383,16 @@ export function Inspector({
   perception,
   showMap,
   showRoute,
+  signal,
+  trace,
   marked,
   plot,
   plotted,
 }: Props & {
   plotted?: number
   plot: (n: number) => void
+  signal?: number
+  trace: TraceCall
   showRoute: (i: number) => void
   marked?: number
   choose: (v: Unit) => void
@@ -396,6 +401,9 @@ export function Inspector({
   showMap: () => void
 }) {
   const [tab, setTab] = useState('Intent')
+  useEffect(() => {
+    if (signal != null) setTab('Team')
+  }, [signal])
   const [partner, setPartner] = useState<number>()
   const other = b.units.find((v) => v.s.id === partner && v !== u)
   const at = b.units.indexOf(u)
@@ -447,17 +455,18 @@ export function Inspector({
         </button>
       </div>
       <div className="mindTabs">
-        {['Intent', 'Contacts', 'Analysis', 'History'].map((t) => (
+        {['Intent', 'Contacts', 'Team', 'Analysis', 'History'].map((t) => (
           <button
             key={t}
             aria-pressed={tab === t}
             onClick={() => {
               if (t !== 'Contacts' && plotted != null) plot(plotted)
+              if (t !== 'Team' && signal != null) trace()
               setTab(t)
             }}
           >
             {t}
-            {t === 'Contacts' && <span>{u.mind.contacts.length}</span>}
+            {t === 'Contacts' && <span aria-hidden="true">{u.mind.contacts.length}</span>}
           </button>
         ))}
       </div>
@@ -481,6 +490,8 @@ export function Inspector({
               />
             }
           />
+        ) : tab === 'Team' ? (
+          <TeamRadio u={u} b={b} choose={choose} signal={signal} trace={trace} />
         ) : tab === 'Analysis' ? (
           <Analysis u={u} seek={seek} showRoute={showRoute} marked={marked} />
         ) : tab === 'History' ? (

@@ -203,7 +203,9 @@ export interface Mission {
   seed: number
   day: number
 }
+export type RadioMode = 'Full' | 'Reports' | 'Silent'
 export interface Plan {
+  radio?: [RadioMode, RadioMode]
   placements?: Placement[]
   adversary?: { team: Soldier[]; start: Order; route: Route }
   elimination?: boolean

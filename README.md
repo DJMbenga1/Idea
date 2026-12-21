@@ -1,23 +1,34 @@
 # Blackridge
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.4.2 lets you follow a clue from a teammate’s radio call to a confirmed sighting, then compare what two soldiers knew at the same moment.
+A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.4.3 adds team radio settings, coordinated movement, individual responses to offers of covering fire and a replayable radio log.
 
 ## Try the inspector
 
-Open **Playground** with the default four-on-four capture match at Belov Mill, seed **42817**. Use **Reset setup** if you want to replace a saved configuration with these defaults. Start the battle and pause before the first contact.
+Open **Playground** with the default four-on-four capture match at Belov Mill, seed **42817**. Use **Reset setup** to restore the defaults if needed. Keep both radios on **Reports + cover**.
 
-1. Select **Anja Petric** from the name menu. Choose **Perception**, then **Contacts**. Open the arrow beside **Next decision**, choose **sighting** and press **Next sighting**. The clock stops at **00:07.70**.
-2. Open **#01** and select **Map evidence**. Hayes’s radio report arrived at **00:06.92**. Anja heard gunfire at **00:07.65** and saw the contact at **00:07.70**. Click any observation to revisit it. **Latest** takes you forward again.
-3. At **00:07.70**, close the evidence map and use **Intent → Compare** to select **Marek Voss**. Petric sees two opponents and Voss sees three. Switch between their views and check their focus, intent and ammunition. Return to Petric and use **Next peek** to see her check over cover at **00:15.07**.
-4. For a different experiment, change only the seed to **42823**, then resolve the match. Inspect **Rafael Costa** on Red. Fire interrupts treatment of Amina Traoré at **00:36.40**. He reaches her again and stabilizes her at **00:44.25**.
+1. Start the battle, press **Resolve** and open **Results**. Select **Petric covered Voss · 2.6 m** under Gold team. The game replays the exchange at half speed, then pauses. Use **Watch** to see it again or select individual times to inspect a decision.
+2. Petric offers cover at **00:16.30**. Voss accepts at **00:17.30**. Petric hears his reply at **00:17.75** and gets hit at **00:18.17**. Voss stops his covered move in response to incoming fire at **00:18.32**. Her recall reaches him at **00:19.92**. The clock displays hundredths rounded down from 25 ms simulation steps.
+3. To find this moment live, pause near the start with **Marek Voss** selected. Use the arrow beside **Next decision** to choose **Next bound**, then press it. Open **Team** to inspect the exchange, or **Intent** for the current priorities. A bound here means a short move supported by a teammate.
+4. For a different perspective, start again and select **Anja Petric**. Use **Next radio** and select **From Hayes** in the call list to see why his report gave her a new estimate while Voss and Cole already had the area in sight. Compare **Contacts** and **Intent** across soldiers at the same time.
+5. Change only Gold’s radio to **Reports only**, then **Radio silence**. Run each setup again. Check individual responses and the two team summaries. Different choices can change the entire fight.
+6. For a treatment example, restore defaults, set seed **42821**, resolve and select **Rafael Costa** on Red. Incoming fire interrupts treatment of Amina Traoré at **00:27.22**. He returns and stabilizes her at **00:43.65**.
 
 - **Inspector** opens on the Gold leader. Pick a soldier from the name menu, use the arrows or select a miniature on the overview. Use **Soldier** for a close-up and **Map** to zoom back out. **Roster** shows the field log, capture progress and both teams.
 - **Intent** explains what the soldier is doing, which observations matter and what can interrupt their plan. Expand a priority for its actual score contributions. Priority is a relative game score. Confidence affects willingness to advance. Treat both values as game scores.
 - **Perception** filters unseen opponents out of the map and shows allies, the route, a reference vision arc and the soldier’s own numbered contacts. Solid coral rings mark visible opponents. Dashed amber areas mark estimates that grow less precise over time. The teal sector approximates sight against a stationary standing figure. Movement, posture, terrain, muzzle flashes and recognition time change actual detection. Battle audio and allies remain available to the spectator. Select **All units** to compare against the whole scene.
 - **Contacts** lists range, bearing, source and certainty. Sounds and delayed radio reports can cue a search but cannot authorize a shot. Open a contact for its threat score and up to ten replayable observations. The map shows the latest five estimates, or three on narrow screens. The colored lines connect each time label to the estimate made then. The circles show uncertainty. **Closed tracks** keeps the last ten closures and their reasons. Contact numbers are personal to each soldier. A casualty’s last observations are frozen. Violet circles mark older areas worth rechecking once nearby tracks have faded.
+- **Team** shows up to 80 recent exchanges for the selected soldier. Filter reports or cover offers and choose an entry. The transcript is a spectator view of dispatch, receipt, outcome and any reply. Each soldier acts on information available to them at that step. A rewind to before delivery opens the sender’s view. On the map, purple connects participants, gold traces movement and the red arrow points toward the transmitted estimate. **Watch** plays a short clip from dispatch at half speed. **Map call** jumps to the last recorded part of that exchange.
 - **Analysis** keeps up to ten responses per soldier. An attempt ends at the first shot, a switch, a lost sighting, incapacitation or the end of battle. Times reflect the main delay on each 25 ms simulation step, with recognition shown separately when a sighting took several scans. Cover comparisons show up to three distinct routes from the last evaluation. Selecting a route pauses the battle and marks it in gold. The best route can still lose to another action.
-- **History** records the last 180 changes and samples confidence and stress every quarter-second while active. Select a chart point or a timestamp to pause there. Use the arrow keys and Enter to review the chart from the keyboard. The menu beside **Next decision** can also stop at a sighting, report, shot, cover choice, peek, judgment, wound or aid attempt. A report includes a sound or a radio observation. Skipping stops when the soldier goes down or the battle ends. **Latest** returns to the furthest step watched. Rewinding recreates the simulation from the seed and inputs.
+- **History** records the last 180 changes and samples confidence and stress every quarter-second while active. Select a chart point or a timestamp to pause there. Use the arrow keys and Enter to review the chart from the keyboard. The menu beside **Next decision** can also stop at a sighting, report, shot, cover choice, peek, judgment, wound or aid attempt. A report includes a sound or a radio observation. **Next radio** finds a transmission or receipt, **Next support** finds an offer and **Next bound** finds a move accepted by this soldier. Skipping stops when the soldier goes down or the battle ends. **Latest** returns to the furthest step watched. Rewinding recreates the simulation from the seed and inputs.
 - After the match, open a soldier in **Results** to revisit recent decisions at the corresponding step. Battle log replays still begin three seconds before an event at half speed.
+
+## What changed in 0.4.3
+
+- **Reports + cover** is the default for both sides and the campaign. **Reports only** disables cover offers. **Radio silence** disables team contact reports and offers. Soldiers can still see and hear the battle, notice casualties and act on their doctrine. The playground saves these settings separately for each team.
+- A stationary shooter can offer a short window of covering fire to one nearby teammate. The recipient checks their own contact, proximity, injury, fatigue, stress, orders and weapon state. The offer can influence a choice to advance or seek cover. A soldier may decline, change course or lose support. Neither a call nor a reply authorizes firing without visual confirmation.
+- Contact reports can establish an estimate, improve it or be set aside when the listener has stronger evidence. Soldiers hold back repeated calls about the same area. Transmission and response delays depend on distance, stress and readiness. Offers can be withdrawn and replies can arrive after the original situation changes.
+- Soldiers leave space near corners and doorways. A blocked soldier can wait, choose a nearby stop or recalculate their own route around a teammate. Persistent firing obstructions encourage a wider sidestep or a different focus.
+- **Results** shows each team’s call counts and replays its longest covered move, with a contact report as the fallback. Response analysis also handles a sighting and incapacitation occurring on the same simulation step.
 
 ## What changed in 0.4.2
 
@@ -37,7 +48,7 @@ Open **Playground** with the default four-on-four capture match at Belov Mill, s
 
 ## Soldiers and field care
 
-The battlefield shows **v0.4.2 · WebGL 3D** or **v0.4.2 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+The battlefield shows **v0.4.3 · WebGL 3D** or **v0.4.3 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -49,7 +60,7 @@ The battlefield shows **v0.4.2 · WebGL 3D** or **v0.4.2 · Software 3D**. Both 
 Select **Playground** in the command sidebar or open `#playground`. The initial scenario is a four-on-four capture match at Belov Mill, seed 42817. The playground saves its settings separately and never settles a campaign contract.
 
 1. Choose one of four maps and an objective. Use **Edit cover** to place up to 16 crates and barricades on the map. Tap a marked object to remove it. Switching terrain removes the extra cover.
-2. Set each team to 1–12 operators. Choose training, approach and doctrine for each side. The first operator leads. Select a name to change identity, individual training, temperament or command. The shield toggles a vest. If both teams use Hold, they may spend the whole match out of sight.
+2. Set each team to 1–12 operators. Choose training, approach, doctrine and radio settings for each side. The first operator leads. Select a name to change identity, individual training, temperament or command. The shield toggles a vest. If both teams use Hold, they may spend the whole match out of sight.
 3. Start the simulation. The playground is spectator-only. Enable **Director** to track the action or select a figure or name from either team. The ring marks the last position known to the selected soldier. Reset the camera for an overview. The speaker enables stereo sound. The droplet toggles graphic blood and limb loss, on by default. It has no effect on the simulation.
 4. In **Results**, select a log entry for a half-speed replay starting up to three seconds earlier. Use **Rematch** to reproduce the original fight, **New seed** to vary it, or **Edit setup** to test a change.
 
@@ -64,7 +75,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.4.2. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.4.3. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -86,23 +97,27 @@ npm run dev
 
 ## Simulation checks
 
-The same 24 starting setups ran in both releases, cycling through the four maps with seeds 42817–42840 and 192 soldiers per release. To reproduce the comparison, run the v0.4.2 study script against both versions.
+The same 24 four-on-four starting setups ran in both releases, cycling through four maps with seeds 42817–42840. Each release had 192 soldiers. To reproduce the comparison, run the v0.4.3 study script against both versions.
 
-| Measure | v0.4.1 | v0.4.2 |
+| Measure | v0.4.2 | v0.4.3 |
 | --- | ---: | ---: |
-| Quick plan reversals | 422 | 318 |
-| Quick reversals per active soldier-minute | 3.23 | 2.18 |
+| Active time within 0.7 m of a teammate | 0.82% | 0.00% |
+| Active time within 1.4 m of a teammate | 2.84% | 2.58% |
+| Active time holding fire for a teammate | 0.65% | 0.97% |
+| Quick reversals per active soldier-minute | 2.18 | 2.14 |
 | Median time to first focus | 6.55 s | 6.55 s |
-| Soldiers who fired | 180 | 175 |
-| Median time from first focus to first shot among shooters | 2.70 s | 2.50 s |
-| Mean shots per soldier | 11.30 | 11.78 |
-| Mean time seeking or using cover per soldier | 10.42 s | 13.43 s |
-| Mean battle length | 48.48 s | 62.97 s |
-| Reached time limit | 0 | 1 |
+| Soldiers who fired | 175 | 180 |
+| Median time from first focus to first shot among shooters | 2.50 s | 2.50 s |
+| Mean shots per soldier | 11.78 | 11.89 |
+| Mean time seeking or using cover per soldier | 13.43 s | 13.72 s |
+| Mean battle length | 62.97 s | 61.98 s |
+| Reached time limit | 1 | 0 |
 
-A quick reversal means picking a different plan and returning to the previous one in fewer than 32 simulation steps (0.8 seconds). The count ignores contact numbers and involuntary responses. Active time counts standing, crouching or prone soldiers with a ranked plan. Some reversals can be appropriate when circumstances change. First-shot timing starts at the first confirmed focus and includes any intervening loss of contact or change of target. Analysis measures individual responses separately.
+Across the v0.4.3 sample, 486 of 500 cover offers reached the intended recipient. Soldiers accepted 85 and moved at least one metre on 45 of those occasions. An acceptance records a choice. A new threat, interruption or obstacle can stop the move. The model does not guarantee a sustained burst or a safe crossing.
 
-All 224 separate campaign checks finished before the limit. Difficulty still needs tuning. The eight-person team using Advance won all 32 runs of its fixture. These samples describe play under specific setups and cannot establish realism.
+Spacing and firing holds count each active soldier on each step. A quick reversal means returning to a previous plan within fewer than 32 steps (0.8 seconds). That measure counts active time with a ranked plan, ignoring target numbers and involuntary responses. First-shot timing includes intervening changes of target.
+
+All 224 campaign checks finished before the limit. Difficulty still needs tuning. The eight-person team using Advance won all 32 runs in its scenario. These samples describe play in selected setups. The timing and cooperation models are gameplay approximations.
 
 ## Implementation
 
@@ -110,6 +125,7 @@ All 224 separate campaign checks finished before the limit. Difficulty still nee
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
 - `src/arena.ts` defines cover, the mill interior, height on Drava Pass, line of sight and navigation.
 - `src/sim.ts` advances the battle at 40 fixed steps per second. `src/tactics.ts` handles suppression, stance and reactions to incoming fire. `src/posture.ts` checks peeks and firing clearance.
+- `src/team.ts` manages radio messages, offers, replies and withdrawals. `src/spacing.ts` checks teammate clearance. `src/radio.tsx` displays the exchange timeline and replay controls.
 - `src/perception.ts` maintains personal observations, delayed messages, sensory limits and contact priorities. `src/evidence.ts` combines reports, records historical estimates and models hearing loss after loud shots. `src/judgment.ts` evaluates actions and records changes of intent.
 - `src/memory.ts` maintains anonymous areas and estimates movement. `src/cover.ts` compares nearby routes. `src/psychology.ts` handles response timing and judgment errors.
 - `src/inspector.tsx` displays decisions and history. `src/observations.tsx` shows comparisons and evidence. `src/review.ts` detects the selected replay event. `src/analysis.tsx` displays timing, cover comparisons and judgment replays. `src/field.ts` renders the perception layer. `src/scenario.ts` converts playground settings into repeatable matches.

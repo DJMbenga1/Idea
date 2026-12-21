@@ -7,6 +7,7 @@ import {
   type Route,
   type Temperament,
   type Plan,
+  type RadioMode,
 } from './model'
 import type { Placement } from './arena'
 import type { modes } from './ui'
@@ -27,7 +28,7 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = { face: number; level: number; gun: number; plates: boolean; trait: Temperament }
-export type Squad = { roster: Slot[]; route: Route; order: (typeof modes)[number] }
+export type Squad = { radio?: RadioMode; roster: Slot[]; route: Route; order: (typeof modes)[number] }
 export interface Setup {
   placements?: Placement[]
   map: number
@@ -63,6 +64,7 @@ export function toPlan(settings: Setup): Plan {
   const { teams, map, objective, seed } = settings
   const [a, b] = teams
   return {
+    radio: [a.radio ?? 'Full', b.radio ?? 'Full'],
     placements: settings.placements,
     mission: {
       ...missions(1, 0, seed)[0],

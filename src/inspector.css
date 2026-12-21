@@ -1118,3 +1118,255 @@
     padding: 5px 8px;
   }
 }
+.radioSummary {
+  background: linear-gradient(100deg, #203431, #182526);
+}
+.radioStats {
+  display: grid;
+  grid-template-columns: 0.8fr 1fr 1.2fr;
+  gap: 8px;
+  color: #b9c7ca;
+  font-size: 11px;
+  margin: 9px 0 10px;
+}
+.radioStats b {
+  font: 600 24px 'Barlow Condensed';
+  margin-right: 5px;
+  color: white;
+}
+.radioStats div:last-child b {
+  color: var(--aqua);
+}
+.radioSummary .mindLine:last-child {
+  font-size: 11px;
+  color: #a9bcbf;
+}
+.transcript .mapClues {
+  margin: 0;
+}
+.callPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 15px 0;
+}
+.callPair > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--aqua);
+  gap: 1px;
+}
+.callPair > span small {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.speaker,
+.receiverGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+  text-align: left;
+  border: 1px solid #ffffff12;
+  background: #11161a;
+  padding: 7px;
+  border-radius: 5px;
+}
+.callPair .speaker:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.callPair .speaker:not(:disabled):hover {
+  border-color: var(--aqua);
+}
+.speaker:first-child b {
+  color: var(--aqua);
+}
+.speaker:last-child b {
+  color: var(--gold);
+}
+.callPair .avatar {
+  width: 33px;
+  height: 35px;
+  flex-shrink: 0;
+}
+.speaker > div:last-child,
+.receiverGroup > div {
+  min-width: 0;
+  overflow: hidden;
+}
+.callPair b {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.speaker small,
+.receiverGroup small,
+.radioEvents small,
+.radioRow small {
+  display: block;
+  color: #afbcc2;
+  font-weight: 400;
+  font-size: 11px;
+  margin-top: 3px;
+  line-height: 1.35;
+}
+.boundRead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #2e2a20;
+  color: var(--gold);
+  font-size: 12px;
+  padding: 9px;
+  border-radius: 4px;
+  margin: 0 0 10px;
+}
+.boundRead small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.radioEvents button,
+.radioRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 58px 14px minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  text-align: left;
+  min-height: 50px;
+  font-size: 12px;
+  border-radius: 3px;
+  padding: 7px;
+}
+.radioEvents button:hover,
+.radioRow:hover,
+.radioRow[aria-pressed='true'],
+.radioEvents .atCall {
+  background: #ffffff0a;
+}
+.radioEvents time,
+.radioRow time {
+  color: #becbd0;
+  font-weight: 400;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.radioEvents button {
+  position: relative;
+}
+.radioEvents button i {
+  width: 8px;
+  height: 8px;
+  position: relative;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--aqua);
+  box-shadow: 0 0 0 3px #171b1f;
+  z-index: 1;
+}
+.radioEvents .moved i,
+.radioEvents .recipient i {
+  background: var(--gold);
+}
+.radioEvents button:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  height: 100%;
+  width: 1px;
+  background: #405453;
+  left: 81px;
+}
+.radioEvents .atCall time {
+  color: var(--aqua);
+}
+.transcript .explain {
+  margin: 8px 0 0;
+}
+.inspector .pendingCall {
+  font-size: 11px;
+  padding: 8px;
+  background: #11161a;
+  color: #c7cfda;
+}
+.callFilters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: 5px;
+  background: #111519;
+  padding: 3px;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+.callFilters button {
+  font-size: 12px;
+  padding: 6px 3px;
+  color: #b2bfc8;
+  justify-content: center;
+  border-radius: 4px;
+}
+.callFilters button[aria-pressed='true'] {
+  color: var(--aqua);
+  background: #223735;
+}
+.radioRow {
+  grid-template-columns: 58px 14px minmax(0, 1fr) 16px;
+  border-bottom: 1px solid var(--line);
+}
+.radioRow svg {
+  color: var(--aqua);
+}
+@media (max-width: 365px), (min-width: 861px) and (max-width: 1300px) {
+  .inspector .mindTabs {
+    padding: 0 9px;
+    gap: 2px;
+  }
+  .mindTabs button {
+    font-size: 11px;
+    gap: 2px;
+  }
+  .speaker,
+  .receiverGroup {
+    gap: 5px;
+    padding: 5px;
+    font-size: 12px;
+  }
+  .callPair .avatar {
+    width: 27px;
+    height: 32px;
+  }
+  .radioStats {
+    font-size: 10px;
+  }
+}
+.callTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.callTools .mapClues {
+  padding: 6px 8px;
+}
+@media (max-width: 369px), (min-width: 861px) and (max-width: 1300px) {
+  .callTools .mapClues {
+    padding: 5px;
+    font-size: 10px;
+  }
+  .callTools {
+    gap: 4px;
+  }
+  .transcript .mindLine label {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+}
+.followCalls {
+  font-size: 11px;
+  color: var(--aqua);
+  padding: 6px 8px;
+}

@@ -204,7 +204,7 @@ test('plan continuity drops immediately with incoming fire', () => {
   assert.ok(u.mind.options.every((o) => !('Continue current plan' in o.factors)))
 })
 test('event stepping finds the first matching tick and inspecting observations leaves replay identical', () => {
-  const plan = toPlan(defaults()),
+  const plan = toPlan({ ...defaults(), seed: 42819 }),
     b = new Battle(plan)
   const seen = new Map<string, number>()
   while (!b.outcome) {
@@ -218,7 +218,18 @@ test('event stepping finds the first matching tick and inspecting observations l
       assert.equal(new Set(m.contacts.map((c) => c.number)).size, m.contacts.length)
     }
   }
-  for (const key of ['report', 'sighting', 'cover', 'peek', 'aid', 'wound', 'shot'] as const) {
+  for (const key of [
+    'radio',
+    'support',
+    'bound',
+    'report',
+    'sighting',
+    'cover',
+    'peek',
+    'aid',
+    'wound',
+    'shot',
+  ] as const) {
     const tick = seen.get(key)!
     assert.ok(tick > 1)
     const r = resume({ plan, tick: tick - 1, commands: [] }, false)

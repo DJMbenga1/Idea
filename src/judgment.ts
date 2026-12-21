@@ -1,3 +1,4 @@
+import { considerSupport, commitSupport } from './team'
 import { reconsider, hesitating } from './psychology'
 import { shelter, type Shelter } from './cover'
 import { searchPoint } from './memory'
@@ -56,9 +57,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const mates = b.units.filter(
     (v) => v !== u && v.side === u.side && !v.down && !v.reserve && distance(u, v) < 18,
   )
-  const support = mates.some(
-    (v) => !!v.target && !v.pinned && !v.aid && v.mag && !v.reload && now - v.lastShot < 2.6,
-  )
+  const support = considerSupport(b, u, contact)
+  const covering = m.team.covering != null && !injured && !u.reload && !u.jam && !u.pinned
+  const partner = support ? b.units.find((v) => v.side === u.side && v.s.id === support.from) : undefined
   const gun = weapons[u.s.gun]
   m.confidence = Math.round(
     clamp(
@@ -140,8 +141,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         : 'Move into position inside zone A.'
     add(
       'Advance',
-      support
-        ? 'A nearby teammate is firing. Use the opening to move.'
+      partner
+        ? last(partner.s) + ' is covering ' + hint + '. Move while the sector is covered.'
         : advance
           ? advanceReason + ' Orders favor movement.'
           : bold && contact
@@ -159,7 +160,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
               : protective && contact && !mates.length
                 ? -6
                 : 0,
-        'Supporting fire': support ? 10 : 0,
+        'Supporting fire': support ? (cautious ? 14 : bold ? 18 : 16) + veteran * 4 : 0,
+        'Covering teammate': covering ? -12 : 0,
         'Outside objective': far ? 3 : 0,
         'Incoming fire': incoming ? -13 : 0,
         Wounded: injured ? -25 : 0,
@@ -186,9 +188,15 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : 'Stop moving to steady the weapon.'
     add(
       'Engage ' + tag(contact),
-      reason + ' ' + Math.round(distance(u, contact)) + ' m ' + bearing(u, contact) + '.',
+      (covering ? 'Cover a teammate while they move.' : reason) +
+        ' ' +
+        Math.round(distance(u, contact)) +
+        ' m ' +
+        bearing(u, contact) +
+        '.',
       {
         'Visible target': 70,
+        'Covering teammate': covering ? 15 : 0,
         'Close range': distance(u, contact) < 12 ? 17 : 0,
         'Firing this way': contact.cue === 'Firing this way' ? 11 : 0,
         'Brace weapon': u.s.gun === 3 ? 8 : 0,
@@ -287,6 +295,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : ' for protection from ' + tag(contact) + '.'),
         {
           Shelter: 69,
+          'Covered route': support && !settled ? 7 : 0,
           [u.trait]: watch ? 9 : bold ? -4 : cautious ? 13 : 0,
           'Incoming fire': incoming ? 15 : 0,
           [injured ? 'Wounded' : 'Out of ammunition']: injured || lowAmmo ? 22 : 0,
@@ -316,6 +325,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       (!!u.target && distance(u, u.target) < 10),
   )
   const choice = weights[0].title
+  commitSupport(b, u, choice)
   if (previous !== choice) {
     m.chosenAt = now
     m.previousPlan = previous ?? ''

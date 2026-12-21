@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.4.2</small>
+            Blackridge<small>PMC Manager · v0.4.3</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -393,6 +393,15 @@ function App() {
               command. The inspector opens with the leader selected. Pick another name, tap a map figure
               or use the arrows to switch soldiers. In Intent, choose a second soldier under Compare to
               see both at the same time. Switch to Roster for the field log and score.
+            </p>
+            <h3>Team radio</h3>
+            <p>
+              Each team can share reports and cover each other, share reports only or stay silent. In the
+              inspector, Team shows who received a call and how they responded. Next radio follows
+              traffic and Next support finds a cover offer. Next bound finds a move the selected soldier
+              chose to make under cover. Watch replays the call at half speed. Purple lines show radio
+              links, gold shows the path taken, and the red arrow shows the reported direction. The
+              transcript shows both sides of each exchange.
             </p>
             <h3>Inside a decision</h3>
             <p>

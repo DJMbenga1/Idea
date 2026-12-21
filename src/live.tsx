@@ -66,7 +66,14 @@ export function Live({
   const [perception, setPerception] = useState(false)
   const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
   const observer = inspecting && perception ? subject : undefined
-  const [reviewPath, mark] = useState<{ tick: number; id: number; index?: number; contact?: number }>()
+  const [reviewPath, mark] = useState<{
+    tick: number
+    id: number
+    index?: number
+    contact?: number
+    signal?: number
+    playThrough?: number
+  }>()
   const marked =
     observer && paused && reviewPath?.id === selected && reviewPath.tick === b.tick
       ? reviewPath.index
@@ -75,6 +82,63 @@ export function Live({
     observer && paused && reviewPath?.id === selected && reviewPath.tick === b.tick
       ? reviewPath.contact
       : undefined
+  const watchUntil = observer && reviewPath?.id === selected ? reviewPath.playThrough : undefined
+  const signal =
+    observer &&
+    reviewPath?.id === selected &&
+    ((paused && reviewPath.tick === b.tick) || watchUntil != null)
+      ? reviewPath.signal
+      : undefined
+  function trace(id?: number, at = b.time, watch = false) {
+    if (id == null) {
+      reset()
+      return
+    }
+    const tick = Math.round(at * hz)
+    const snapshot = seek(tick)
+    if (!snapshot) return
+    const call = snapshot.signals[id]
+    if (!call) return
+    // Rewinding a received call to before delivery opens the sender's view.
+    const view =
+      snapshot.units.find((v) => v.s.id === selected && v.mind.team.log.includes(id)) ??
+      snapshot.units.find((v) => v.s.id === call.from)!
+    if (view.s.id !== selected) selectUnit(view.s.id)
+    showMap()
+    const points = [
+      call.origin,
+      ...call.recipients.flatMap((r) => [
+        r.position ?? snapshot.units.find((v) => v.s.id === r.to)!,
+        ...(r.trail ?? []),
+      ]),
+    ]
+    const x = points.map((p) => p.x),
+      y = points.map((p) => screenY(snapshot, p))
+    const left = Math.min(...x),
+      right = Math.max(...x),
+      top = Math.min(...y),
+      bottom = Math.max(...y)
+    camera.current = {
+      x: (left + right) / 2,
+      y: (top + bottom) / 2,
+      zoom: Math.max(1, Math.min(5, 51 / (right - left + 4), 25 / (bottom - top + 4))),
+    }
+    const playThrough = watch
+      ? Math.round((call.kind === 'Cover' ? call.until + 1.55 : call.sent + 2) * hz)
+      : undefined
+    mark({ tick, id: view.s.id, signal: id, playThrough })
+    if (watch) {
+      setSpeed(0.5)
+      pause(false)
+    }
+  }
+  const initialHighlight = useRef(moment?.signal)
+  useEffect(() => {
+    if (initialHighlight.current == null) return
+    const id = initialHighlight.current
+    initialHighlight.current = undefined
+    trace(id, b.time, true)
+  }, [])
   function plot(number: number) {
     if (plotted === number) {
       reset()
@@ -157,11 +221,12 @@ export function Live({
     opening.current = false
     const cam = camera.current
     auto(false)
-    if (plotted != null) mark(undefined)
+    if (plotted != null || signal != null) mark(undefined)
     cam.zoom = clamp(cam.zoom * f, 1, 30)
     update()
   }
   function reset() {
+    if (watchUntil != null) pause(true)
     opening.current = false
     auto(false)
     follow(undefined)
@@ -184,7 +249,7 @@ export function Live({
   function seek(to: number) {
     if (!lab) return
     reportMiss(undefined)
-    if (plotted != null) reset()
+    if (plotted != null || signal != null) reset()
     mark(undefined)
     pause(true)
     if (opening.current && !focus) reset()
@@ -195,9 +260,11 @@ export function Live({
       const restored = resume({ ...initial.current, tick: at }, false)
       replaceBattle(restored)
       if (focus) follow(restored.units.find((v) => v.s.id === focus.s.id))
+      return restored
     } else {
       advance(at - b.tick)
       update()
+      return b
     }
   }
   const [miss, reportMiss] = useState<{ id: number; tick: number; stop: Stop }>()
@@ -211,6 +278,26 @@ export function Live({
       advance(1)
     } while (!b.outcome && !subject.down && !occurred(b, subject, stop))
     reportMiss(occurred(b, subject, stop) ? undefined : { id: selected, tick: b.tick, stop })
+    if (occurred(b, subject, stop) && (stop === 'support' || stop === 'bound' || stop === 'radio')) {
+      const t = subject.mind.team
+      const id = t.log.find((id) => {
+        const c = b.signals[id]
+        if (stop === 'bound')
+          return c.recipients.some(
+            (r) => r.to === subject.s.id && r.arrived === b.time && r.result === 'Moving',
+          )
+        if (stop === 'support' && c.kind !== 'Cover') return false
+        return (
+          c.sent === b.time ||
+          c.recipients.some((r) => r.to === subject.s.id && r.arrived === b.time) ||
+          (stop === 'radio' && (c.recalled === b.time || c.recipients[0].replyAt === b.time))
+        )
+      })
+      if (id != null) {
+        trace(id)
+        return
+      }
+    }
     if (!focus && camera.current.zoom > 1.01) reset()
     update()
   }
@@ -229,7 +316,7 @@ export function Live({
     furthest.current = Math.max(furthest.current, b.tick)
   }
   function skip() {
-    if (plotted != null) reset()
+    if (plotted != null || signal != null) reset()
     advance(limit * hz)
     checkpoint()
     update()
@@ -289,7 +376,7 @@ export function Live({
         !(e.target instanceof HTMLSelectElement)
       ) {
         e.preventDefault()
-        if (plotted != null) reset()
+        if (plotted != null || (signal != null && watchUntil == null)) reset()
         pause((v) => !v)
       }
     }
@@ -303,7 +390,7 @@ export function Live({
       el.removeEventListener('wheel', wheel)
       window.removeEventListener('keydown', space)
     }
-  }, [confirm, b, observer, inspecting, focus, director, plotted])
+  }, [confirm, b, observer, inspecting, focus, director, plotted, signal, watchUntil])
   useEffect(() => {
     let frame = 0,
       t = performance.now(),
@@ -321,7 +408,11 @@ export function Live({
         const n = Math.floor(acc)
         acc -= n
         const before = b.time
-        advance(n)
+        advance(watchUntil == null ? n : Math.min(n, watchUntil - b.tick))
+        if (watchUntil != null && (b.tick >= watchUntil || b.outcome)) {
+          pause(true)
+          mark({ tick: b.tick, id: selected, signal })
+        }
         if (audio) audio.play(b, camera.current, before)
         if (b.tick - saved > 2 * hz || b.outcome) {
           checkpoint()
@@ -411,6 +502,7 @@ export function Live({
             observer,
             marked,
             plotted,
+            signal,
           )
           lastDraw = id
           refreshAt = now + 650
@@ -440,6 +532,8 @@ export function Live({
     observer,
     marked,
     plotted,
+    signal,
+    watchUntil,
   ])
   useEffect(
     () => () => {
@@ -511,7 +605,7 @@ export function Live({
               aria-label={paused ? 'Play' : 'Pause'}
               onClick={(e) => {
                 e.currentTarget.blur()
-                if (plotted != null) reset()
+                if (plotted != null || (signal != null && watchUntil == null)) reset()
                 pause(!paused)
                 checkpoint()
               }}
@@ -549,13 +643,13 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.4.2 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.4.3 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
               <button
                 aria-pressed={!perception}
                 onClick={() => {
-                  if (plotted != null) reset()
+                  if (plotted != null || signal != null) reset()
                   setPerception(false)
                 }}
               >
@@ -571,6 +665,12 @@ export function Live({
                 Perception
               </button>
             </div>
+          )}
+          {signal != null && (
+            <button className="endPlot" onClick={reset}>
+              <Radio size={13} />
+              {watchUntil != null ? 'End replay' : 'Close radio map'}
+            </button>
           )}
           {plotted != null && (
             <button className="endPlot" onClick={reset}>
@@ -714,7 +814,7 @@ export function Live({
               <button
                 aria-pressed={!inspecting}
                 onClick={() => {
-                  if (plotted != null) reset()
+                  if (plotted != null || signal != null) reset()
                   openInspector(false)
                   setPerception(false)
                 }}
@@ -746,6 +846,8 @@ export function Live({
               plotted={plotted}
               plot={plot}
               showRoute={showRoute}
+              signal={signal}
+              trace={trace}
             />
           ) : (
             <div className="intel">

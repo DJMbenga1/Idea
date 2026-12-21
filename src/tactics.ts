@@ -109,7 +109,10 @@ export function sidestep(b: Battle, u: Unit, v: Unit) {
   if ((u.cover && distance(u.cover, u) > 0.15) || u.nextShift > b.time) return
   u.nextShift = b.time + 1.1
   const left = u.slot % 2 ? -1 : 1
-  for (const d of [1.46, -1.46, 2.95, -2.95]) {
+  const persistent = u.mind.laneSince >= 0 && b.time - u.mind.laneSince > 1.25
+  const distances = [1.46, -1.46, 2.95, -2.95]
+  if (persistent) distances.push(4.4, -4.4)
+  for (const d of distances) {
     const p = { x: u.x - Math.sin(u.face) * left * d, y: u.y + Math.cos(u.face) * left * d }
     if (
       p.x < 1 ||
