@@ -1,3 +1,4 @@
+import { CoverImpact, remaining } from './coverImpact'
 import { ImpactDetail, PlateStatus } from './impact'
 import { useState } from 'react'
 import { Crosshair, Timer, Map as MapIcon } from 'lucide-react'
@@ -106,7 +107,7 @@ export function Shots({
   b: Battle
   u: Unit
   initial?: number
-  reviewHit: (shooter: Unit, index: number) => void
+  reviewHit: (shooter: Unit, index: number, layer?: number) => void
   choose: (soldier: Unit) => void
   seek: (tick: number) => void
   followRound: (shot: Shot) => void
@@ -128,6 +129,10 @@ export function Shots({
   const index = locked != null && locked < list.length ? locked : list.length - 1
   const shot = list[index]
   const finish = shot?.contacts.at(-1)
+  const close =
+    flight?.closeUp && flight.shot === shot && flight.layer != null
+      ? shot.contacts[flight.layer]
+      : undefined
   const cursor =
     flight && flight.shot === shot ? sampleFlight(shot, flight.seconds, flight.layer) : undefined
   const events = shot
@@ -150,27 +155,55 @@ export function Shots({
             {u.hits} {u.hits === 1 ? 'hit' : 'hits'} · {u.shots} fired
           </span>
         </div>
-        {!!received.length && (
-          <select
-            className="received"
-            aria-label="Hits received"
-            value=""
-            onChange={(e) => {
-              const hit = received[+e.target.value]
-              if (hit) reviewHit(hit.shooter, hit.i)
-            }}
-          >
-            <option disabled value="">
-              Hits received · {received.length}
-            </option>
-            {received.map(({ shooter, i, end, hit }, n) => (
-              <option key={n} value={n}>
-                {timecode(end.tick / hz)} · {b.name(shooter)} #{i + 1} ·{' '}
-                {hit.before != null ? hit.strike.plate + ' plate' : hit.strike.region}
+        <div className="reviewLinks">
+          {!!received.length && (
+            <select
+              className="received"
+              aria-label="Hits received"
+              value=""
+              onChange={(e) => {
+                const hit = received[+e.target.value]
+                if (hit) reviewHit(hit.shooter, hit.i)
+              }}
+            >
+              <option disabled value="">
+                Hits received · {received.length}
               </option>
-            ))}
-          </select>
-        )}
+              {received.map(({ shooter, i, end, hit }, n) => (
+                <option key={n} value={n}>
+                  {timecode(end.tick / hz)} · {b.name(shooter)} #{i + 1} ·{' '}
+                  {hit.before != null ? hit.strike.plate + ' plate' : hit.strike.region}
+                </option>
+              ))}
+            </select>
+          )}
+          {!!b.rubble.length && (
+            <select
+              value=""
+              aria-label="Cover breaches"
+              onChange={(e) => {
+                const r = b.rubble[+e.target.value]
+                reviewHit(
+                  b.units.find((v) => v.s.id === r.shooter)!,
+                  r.shot,
+                  r.contact,
+                )
+              }}
+            >
+              <option value="" disabled>
+                Breaches · {b.rubble.length}
+              </option>
+              {b.rubble
+                .map((r, i) => (
+                  <option key={i} value={i}>
+                    {timecode(r.tick / hz)} · {r.kind === 'wood' ? 'Crate' : 'Stone'} ·{' '}
+                    {b.name(b.units.find((v) => v.s.id === r.shooter)!)} #{r.shot + 1}
+                  </option>
+                ))
+                .reverse()}
+            </select>
+          )}
+        </div>
         {!shot ? (
           <p>No rounds fired yet. Choose Next shot in the playback controls to find a launch.</p>
         ) : (
@@ -197,45 +230,61 @@ export function Shots({
                 ))
                 .reverse()}
             </select>
-            <h2>{shot.endTick == null ? 'In flight' : finish?.result + ' · ' + finish?.surface}</h2>
+            <h2>
+              {close
+                ? `Contact ${shot.contacts.indexOf(close) + 1} · ${close.result} · ${close.surface}`
+                : shot.endTick == null
+                  ? 'In flight'
+                  : finish?.result + ' · ' + finish?.surface}
+            </h2>
             <p>
               Aimed at {shot.target} · {shot.range.toFixed(1)} m
             </p>
-            <Profile shot={shot} map={b.map} cursor={cursor} />
-            {cursor ? (
-              <div className="flightScrub">
-                <div className="mindLine">
-                  <b>{(cursor.seconds * 1000).toFixed(1)} ms</b>
-                  <span>
-                    {cursor.meters.toFixed(2)} m · {percent(cursor.energy)} energy
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  aria-label="Flight time"
-                  aria-valuetext={(cursor.seconds * 1000).toFixed(1) + ' milliseconds'}
-                  min="0"
-                  max="1000"
-                  step="1"
-                  value={shot.seconds ? Math.round((cursor.seconds * 1000) / shot.seconds) : 0}
-                  onChange={(e) => mapShot(index, shot.seconds * (+e.target.value / 1000))}
-                />
-                <div className="flightLegend">
-                  <span>Aim point</span>
-                  <span>Flight</span>
-                  <span>Contacts</span>
-                </div>
-                <small>
-                  {flight?.layer != null && current && 'surface' in current
-                    ? 'After contact ' + (flight.layer + 1) + ' · ' + current.surface
-                    : 'Battle paused at ' + timecode(b.time) + ' · Slide to trace the round'}
-                </small>
-              </div>
+            {close?.damage ? (
+              <CoverImpact
+                key={u.s.id + '-' + index + '-' + flight?.layer}
+                contact={close}
+                fullFlight={() => mapShot(index, close.seconds, flight?.layer)}
+              />
             ) : (
-              <div className="mindLine">
-                <span>Flight · {Math.round(shot.seconds * 1000)} ms</span>
-                <span>{gun.speed} m/s at muzzle</span>
-              </div>
+              <>
+                <Profile shot={shot} map={b.map} cursor={cursor} />
+                {cursor ? (
+                  <div className="flightScrub">
+                    <div className="mindLine">
+                      <b>{(cursor.seconds * 1000).toFixed(1)} ms</b>
+                      <span>
+                        {cursor.meters.toFixed(2)} m · {percent(cursor.energy)} energy
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Flight time"
+                      aria-valuetext={(cursor.seconds * 1000).toFixed(1) + ' milliseconds'}
+                      min="0"
+                      max="1000"
+                      step="1"
+                      value={shot.seconds ? Math.round((cursor.seconds * 1000) / shot.seconds) : 0}
+                      onChange={(e) => mapShot(index, shot.seconds * (+e.target.value / 1000))}
+                    />
+                    <div className="flightLegend">
+                      <span>Aim point</span>
+                      <span>Flight</span>
+                      <span>Contacts</span>
+                    </div>
+                    <small>
+                      {flight?.layer != null && current && 'surface' in current
+                        ? 'After contact ' + (flight.layer + 1) + ' · ' + current.surface
+                        : 'Battle paused at ' + timecode(b.time) + ' · Slide to trace the round'}
+                    </small>
+                  </div>
+                ) : (
+                  <div className="mindLine">
+                    <span>Flight · {Math.round(shot.seconds * 1000)} ms</span>
+                    <span>{gun.speed} m/s at muzzle</span>
+                  </div>
+                )}
+              </>
             )}
             {shot.pass && (
               <p>
@@ -264,6 +313,18 @@ export function Shots({
                 {shot.endTick == null ? 'Track to end' : 'End ' + timecode(shot.endTick / hz)}
               </button>
             </div>
+            {shot.contacts.some((c) => c.damage) && (
+              <div className="coverLinks">
+                {shot.contacts.map(
+                  (c, i) =>
+                    c.damage && (
+                      <button key={i} aria-pressed={close === c} onClick={() => reviewHit(u, index, i)}>
+                        Inspect #{i + 1} · {c.surface}
+                      </button>
+                    ),
+                )}
+              </div>
+            )}
           </>
         )}
       </div>
@@ -320,7 +381,7 @@ export function Shots({
                     {c.remaining != null
                       ? ' · ' +
                         (c.remaining > 0
-                          ? percent(c.remaining) +
+                          ? remaining(c.remaining) +
                             (c.thickness == null ? ' zone integrity' : ' integrity')
                           : c.thickness == null
                             ? 'Zone broken'

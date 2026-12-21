@@ -1,5 +1,6 @@
+import { damageCover, sectionAt } from './destruction'
 import { strikePlate } from './armor'
-import { distance, durability, sight, type Point, type Box, elevation } from './arena'
+import { distance, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
 import { clamp, weapons } from './model'
 import { bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
@@ -176,28 +177,37 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike) {
     )
   }
 }
-function breakCover(b: Battle, box: Box, deposited: number) {
-  if (box.integrity == null) return
-  box.integrity = Math.max(0, box.integrity - deposited * (box.kind === 'wood' ? 2 : 1))
-  if (box.integrity > 0) return
-  b.rubble.push({ ...box })
-  b.boxes.splice(b.boxes.indexOf(box), 1)
+function breakCover(b: Battle, r: Round, box: Box, deposited: number) {
+  const result = damageCover(b.map, box, r, deposited)
+  if (!result?.fallen) return result?.damage
+  const { damage, fallen, survivors } = result
+  b.rubble.push({
+    ...fallen,
+    structure: undefined,
+    tick: b.tick,
+    shooter: r.from.s.id,
+    shot: r.from.shotLog.indexOf(r.shot),
+    contact: r.shot.contacts.length,
+  })
+  b.boxes.splice(b.boxes.indexOf(box), 1, ...survivors)
   b.dirty = true
-  b.log(box.kind === 'wood' ? 'Crate shattered' : 'Stone barricade collapsed')
+  b.log(box.kind === 'wood' ? 'Crate shattered' : 'Stone barricade breached', 'neutral', r.from)
   for (const unit of b.units) {
-    if (
-      unit.cover &&
-      distance(unit.cover, { x: box.x + box.w / 2, y: box.y + box.d / 2 }) <
-        Math.max(box.w, box.d) / 2 + 1.5
-    ) {
+    if (unit.mind.shelter !== box) continue
+    // Anchor a shelter to its section, even when the gap is narrower than
+    // two soldiers' stand-off distances from the new ends.
+    const section = unit.cover && sectionAt(box, unit.cover)
+    const survivor = survivors.find((o) => unit.cover && sectionAt(o, unit.cover) === section)
+    unit.mind.shelter = survivor
+    if (!survivor) {
       unit.cover = undefined
-      unit.mind.shelter = undefined
       unit.mind.coverKind = ''
       unit.path = []
       unit.nextCover = 0
-      unit.nextThink = 0
     }
+    unit.nextThink = 0
   }
+  return damage
 }
 // Plan only up to the next impact. No reaction, random draw or change to
 // the world is allowed until this segment reaches the front of the queue.
@@ -405,12 +415,12 @@ function resolve(b: Battle, s: Segment) {
       type: box.kind === 'wood' || box.kind === 'tree' ? 'splinter' : bounce ? 'spark' : 'dust',
       angle: Math.atan2(dy, dx),
     })
-    breakCover(b, box, r.energy - after)
-    const initial = durability(box.kind)
+    const damage = breakCover(b, r, box, r.energy - after)
     record(b, r, box.kind, result, after, {
       thickness: hitSurface.thickness,
       incidence: hitSurface.incidence,
-      remaining: box.integrity == null || !initial ? undefined : box.integrity / initial,
+      damage,
+      remaining: damage?.health[damage.section],
     })
     if (!after) return false
     loseEnergy(r, after)

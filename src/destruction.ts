@@ -1,0 +1,81 @@
+import { durability, foundation, type Box, type CoverState, type Point } from './arena'
+import { clamp } from './model'
+
+// A wall stays one solid collision volume until a section fails. Section
+// boundaries aren't extra faces for penetration, ricochet or pathfinding.
+export interface CoverDamage extends CoverState {
+  section: number
+  before: number
+  height: number
+}
+export const sectionWidth = (s: CoverState) => Math.max(s.w, s.d) / s.health.length
+
+function sectionRange(box: Box, s: CoverState) {
+  const vertical = s.d > s.w
+  const step = sectionWidth(s)
+  const first = Math.round((vertical ? box.y - s.y : box.x - s.x) / step)
+  return { first, last: first + Math.round((vertical ? box.d : box.w) / step) - 1 }
+}
+
+export function sectionAt(box: Box, p: Point) {
+  const s = box.structure!
+  const { first, last } = sectionRange(box, s)
+  return clamp(Math.floor((s.d > s.w ? p.y - s.y : p.x - s.x) / sectionWidth(s)), first, last)
+}
+
+export function integrityAt(box: Box, p: Point) {
+  const s = box.structure
+  return s ? s.health[sectionAt(box, p)] * durability(box.kind)! : box.integrity
+}
+
+export function damageCover(map: number, box: Box, p: Point & { z: number }, deposited: number) {
+  const full = durability(box.kind)
+  if (box.integrity == null || full == null) return
+  const { x, y, w, d, h, kind } = box
+  const count = kind === 'stone' ? Math.max(1, Math.round(Math.max(w, d) / 2)) : 1
+  const s: CoverState = (box.structure ??= {
+    x,
+    y,
+    w,
+    d,
+    base: foundation(map, box),
+    health: Array(count).fill(Math.min(1, box.integrity / full)),
+    marks: [],
+  })
+  const section = sectionAt(box, p)
+  const before = s.health[section]
+  const remaining = before - (deposited * (kind === 'wood' ? 2 : 1)) / full
+  // Three exact thirds can otherwise leave a sliver of floating-point residue.
+  s.health[section] = remaining < 1e-12 ? 0 : remaining
+  s.marks.push({ x: p.x, y: p.y, height: p.z - s.base, section })
+  const damage: CoverDamage = {
+    ...s,
+    health: s.health.slice(),
+    marks: s.marks.slice(),
+    section,
+    before,
+    height: h,
+  }
+  const { first, last } = sectionRange(box, s)
+  box.integrity = Math.min(...s.health.slice(first, last + 1)) * full
+  if (s.health[section] > 0) return { damage }
+  const step = sectionWidth(s)
+  const span = (start: number, end: number): Box => {
+    const length = (end - start + 1) * step
+    const bounds =
+      s.d > s.w
+        ? { x: s.x, y: s.y + step * start, w: s.w, d: length }
+        : { x: s.x + step * start, y: s.y, w: length, d: s.d }
+    return {
+      ...bounds,
+      h,
+      kind,
+      structure: s,
+      integrity: Math.min(...s.health.slice(start, end + 1)) * full,
+    }
+  }
+  const survivors: Box[] = []
+  if (section > first) survivors.push(span(first, section - 1))
+  if (section < last) survivors.push(span(section + 1, last))
+  return { damage, survivors, fallen: span(section, section) }
+}

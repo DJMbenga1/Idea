@@ -1881,3 +1881,66 @@
   margin: 2px 0 8px;
   color: var(--aqua);
 }
+.reviewLinks,
+.coverLinks {
+  display: flex;
+  gap: 6px;
+}
+.shotReview .reviewLinks select {
+  min-width: 0;
+  flex: 1;
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--aqua);
+}
+.coverLinks {
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.coverLinks button,
+.coverImpact button {
+  background: #88d8cc0a;
+  color: var(--aqua);
+  border-radius: 4px;
+  border: 1px solid #88d8cc32;
+  padding: 7px 9px;
+  font-size: 11px;
+}
+.coverLinks button {
+  flex: 1;
+  white-space: nowrap;
+}
+.coverLinks button:hover,
+.coverImpact button:hover,
+.coverLinks button[aria-pressed='true'],
+.coverImpact button[aria-pressed='true'] {
+  background: #88d8cc21;
+  border-color: #88d8cc87;
+  color: #c5fff7;
+}
+.coverImpact {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 12px;
+}
+.coverImpact > svg {
+  display: block;
+  border-radius: 4px;
+  margin: 9px 0;
+  background: #11191d;
+  width: 100%;
+}
+.coverImpact .damageToggle {
+  display: flex;
+  gap: 3px;
+}
+.coverImpact .damageToggle button {
+  padding: 5px 7px;
+}
+.coverImpact > b {
+  color: var(--gold);
+}
+.coverImpact .openFlight {
+  width: 100%;
+}

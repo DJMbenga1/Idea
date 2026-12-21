@@ -405,7 +405,7 @@ export function Inspector({
   mapShot: MapShot
   flight?: FlightReview
   review?: ReviewRequest
-  reviewHit: (shooter: Unit, index: number) => void
+  reviewHit: (shooter: Unit, index: number, layer?: number) => void
   plotted?: number
   plot: (n: number) => void
   signal?: number
@@ -591,9 +591,13 @@ export function StudyControls({
       </button>
       <div className="studyNext">
         <button
-          disabled={!!b.outcome || (u.down && stop !== 'command')}
+          disabled={!!b.outcome || (u.down && stop !== 'command' && stop !== 'breach')}
           onClick={() => next(stop)}
-          title={'Pause at the next ' + stop + ' for the selected soldier'}
+          title={
+            stop === 'breach'
+              ? 'Find the next destroyed crate or wall section anywhere on the field'
+              : 'Pause at the next ' + stop + ' for the selected soldier'
+          }
         >
           <SkipForward size={15} />
           Next {stop}

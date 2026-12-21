@@ -192,7 +192,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.6.2</small>
+            Blackridge<small>PMC Manager · v0.6.3</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -461,6 +461,18 @@ function App() {
               Select the name beside At impact to inspect that soldier. Expand Plate integrity to compare
               both plates at the current battle time. Reloads retain partial magazines. A misfire costs a
               round.
+            </p>
+            <h3>Review a breach</h3>
+            <p>
+              Choose Next breach to find the next crate or stone wall section that breaks anywhere on the
+              map. In Shots, open Breaches to revisit an earlier opening. Teal outlines show the sections
+              still standing. Dashed gold outlines mark gaps that let soldiers and rounds through.
+            </p>
+            <p>
+              Inspect a numbered wood or stone contact to see where the round struck. Before and After
+              switch the diagram between the two states of the same piece of cover. Gold marks the
+              selected strike. The battlefield stays paused at the end of that step. Choose Show full
+              flight to follow the round through other surfaces.
             </p>
             <h3>Wounds and first aid</h3>
             <p>

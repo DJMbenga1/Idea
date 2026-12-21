@@ -22,7 +22,7 @@ import {
   ScanEye,
   Brain,
 } from 'lucide-react'
-import { draw, flightCamera, pick, screenY, type Camera } from './view'
+import { draw, coverCamera, flightCamera, pick, screenY, type Camera } from './view'
 import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
 import { weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
 import { Avatar, Modal, modes, explanation } from './ui'
@@ -91,6 +91,7 @@ export function Live({
     const shot = subject.shotLog[index]
     if (!shot) return
     if (flight?.shot === shot && seconds != null) {
+      if (flight.closeUp) camera.current = flightCamera(shot)
       mark({ tick: b.tick, id: selected, flight: { shot, seconds, layer } })
       return
     }
@@ -315,9 +316,35 @@ export function Live({
   const [review, requestReview] = useState<ReviewRequest | undefined>(
     moment?.handover ? { tab: 'Team', sequence: 1 } : undefined,
   )
+  function reviewHit(shooter: Unit, index: number, layer?: number) {
+    const id = shooter.s.id
+    const c = layer == null ? undefined : shooter.shotLog[index].contacts[layer]
+    if (c?.damage) {
+      // Restore the step at which the piece broke. Later hits on the same
+      // structure must not leak into the close-up or the list of breaches.
+      const snapshot = seek(c.tick)
+      const shot = snapshot?.units.find((u) => u.s.id === id)?.shotLog[index]
+      if (!shot) return
+      reset()
+      setPerception(false)
+      selectUnit(id)
+      inspect(shooter.side)
+      camera.current = coverCamera(c.damage)
+      mark({ tick: c.tick, id, flight: { shot, seconds: c.seconds, layer, closeUp: true } })
+    } else {
+      pause(true)
+      choose(shooter)
+    }
+    requestReview((previous) => ({
+      tab: 'Shots',
+      sequence: (previous?.sequence ?? 0) + 1,
+      shot: { shooter: id, index },
+    }))
+  }
   function next(stop: Stop) {
     const teamWide = stop === 'command'
-    if (!reviewable || (!teamWide && subject.down) || b.outcome) return
+    const global = teamWide || stop === 'breach'
+    if (!reviewable || (!global && subject.down) || b.outcome) return
     if (flight) reset()
     mark(undefined)
     tail.current = 0
@@ -325,8 +352,17 @@ export function Live({
     opening.current = false
     do {
       advance(1)
-    } while (!b.outcome && (teamWide || !subject.down) && !occurred(b, subject, stop))
+    } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
+    if (found && stop === 'breach') {
+      const broken = b.rubble.find((r) => r.tick === b.tick)!
+      reviewHit(
+        b.units.find((u) => u.s.id === broken.shooter)!,
+        broken.shot,
+        broken.contact,
+      )
+      return
+    }
     if (found && (teamWide || stop === 'rally' || stop === 'shot')) {
       if (teamWide) choose(b.commander(subject.side)!)
       requestReview((previous) => ({
@@ -711,7 +747,7 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.6.2 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <small className="renderMode">v0.6.3 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
           {inspecting && (
             <div className="fieldMode">
               <button
@@ -752,9 +788,15 @@ export function Live({
           )}
           {inspecting && miss?.id === selected && miss.tick === b.tick && (
             <div className="missedStop" role="status">
-              No later {miss.stop} for{' '}
-              {miss.stop === 'command' ? (subject.side ? 'Red' : 'Gold') : last(subject.s)} ·{' '}
-              {subject.down && miss.stop !== 'command' ? 'Soldier down' : 'Battle ended'}
+              {miss.stop === 'breach' ? (
+                'No later breach · Battle ended'
+              ) : (
+                <>
+                  No later {miss.stop} for{' '}
+                  {miss.stop === 'command' ? (subject.side ? 'Red' : 'Gold') : last(subject.s)} ·{' '}
+                  {subject.down && miss.stop !== 'command' ? 'Soldier down' : 'Battle ended'}
+                </>
+              )}
             </div>
           )}
           {focus && !inspecting && (
@@ -910,15 +952,7 @@ export function Live({
           )}
           {inspecting ? (
             <Inspector
-              reviewHit={(shooter, index) => {
-                pause(true)
-                choose(shooter)
-                requestReview((previous) => ({
-                  tab: 'Shots',
-                  sequence: (previous?.sequence ?? 0) + 1,
-                  shot: { shooter: shooter.s.id, index },
-                }))
-              }}
+              reviewHit={reviewHit}
               mapShot={mapShot}
               flight={flight}
               followRound={(shot) => {

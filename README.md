@@ -1,8 +1,17 @@
 # Blackridge
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.6.2 models local damage on each armor plate and lets you trace a hit from the soldier who received it back to the shooter.
+A single-player browser game about running a private military company in fictional Vardania, March 2005. In version 0.6.3, concentrated fire can open a gap in a stone barricade while the ends still protect the soldiers behind them. Replay the shot that made the opening and see how much damage earlier strikes did.
 
-## Physical reality in 0.6.2
+## Physical reality in 0.6.3
+
+### Find a breach
+
+1. Open **Playground**, choose **Karsk Valley** with seed **42825** and keep the starting four-on-four teams. Start the battle and pause. Choose **Next breach** from the menu beside **Next decision**, then press the button. It finds the next collapse on either team’s side of the map and selects the shooter.
+2. To find a particular opening, press **Resolve** and go to **Inspector → Shots → Breaches**. Choose **Costa #18** at **00:52.55**. The third section of a seven-meter wall drops from 4% integrity to zero. The gap is 1.75 m wide. The other sections retain 100%, 100% and 68%.
+3. On the map, teal outlines mark standing sections and dashed gold outlines mark openings. In the diagram, read the wall from north to south or west to east. Dots show the location along the wall and height of each strike, with the selected one in gold. **Before** and **After** change the diagram. The battlefield stays paused at the end of the 25 ms step.
+4. Choose **Show full flight** to see the path at the selected contact. **Inspect #** opens the diagram for any wood or stone contact, including one that left the cover standing. **Latest** restores access to later breaches after a rewind.
+
+### Trace a shot
 
 Open **Playground → Start battle → Inspector → Shots**. Choose **Next shot** from the menu beside Next decision, then press the button. **Track to end** follows an airborne round until it stops, leaves the map or the battle ends. You can also **Resolve** the battle, select a soldier and choose a round. Campaign reports offer the same controls under **Replay**.
 
@@ -27,11 +36,11 @@ Use the starting Belov Mill teams with **Resolve** to check these examples.
 
 ### Follow a round through Belov Mill
 
-Use the starting four-on-four setup, seed **42822**, with both teams on Adaptive squad. After **Resolve**, select **Noah Cole**, open **Shots**, select **#8** and press **Map shot**.
+Start with the four-on-four teams at Belov Mill, seed **42822**, with both teams on Adaptive squad. Press **Resolve**, open **Inspector → Shots** and choose **Novak #12** at **00:38.35** from **Breaches**.
 
-- **#8 at 01:16.02** crosses two crates. Select contact 1 to see 94% of the launch energy left at 31.4 ms. Contact 2 leaves 49% at 31.8 ms. Masonry stops the round at 40.8 ms, 28.37 m from the muzzle. All three contacts fall in the same 25 ms battle step.
-- Choose **Latest**, then **#14 at 01:23.15**. The round deflects off stone with 31% energy left. It stops in a crate and breaks it. Rewind to **Launch** to see the intact crate.
-- **#16 at 01:26.30** clips masonry, retains 64% of its energy and leaves the map.
+- The round crosses two crates. The second crate drops from 12% integrity to zero and stops the round. Choose **Inspect #1 · wood** to see the first crate drop from 58% to 16%. The round leaves it with 54% of launch energy.
+- Choose **Show full flight** and select each numbered contact in the log to compare energy at the two crates.
+- Press **Latest** and choose **Novak #13** at **00:38.50** from **Breaches**. This round breaks the first crate, continues through the gap where the second crate stood and hits masonry.
 
 As a separate first-aid example, set both teams to **Pairs only** with seed **42852**. Incoming fire interrupts Cole while treating Voss at **00:49.52**. He resumes care at **00:52.90** and stabilizes her at **00:57.40**.
 
@@ -39,7 +48,8 @@ The profile plots height above the map datum against distance traveled. Its vert
 
 ### What determines the outcome
 
-- **Flight and cover.** Each round leaves the animated barrel with its own velocity. Gravity changes its pitch and drag reduces its speed. Each step checks the swept segment for the first intersection, then spends any remaining time after a penetration or reflection. Material, thickness along the path and weapon determine the energy cost. Incidence is measured from the surface normal, so 0° is square on and 90° is grazing. Shallow strikes can reflect off stone and masonry. Energy deposited in crates and low barricades weakens them. Collapse opens sight lines and rebuilds navigation.
+- **Flight and cover.** Each round leaves the animated barrel with its own velocity. Gravity changes its pitch and drag reduces its speed. Each step checks the swept segment for the first intersection, then spends any remaining time after a penetration or reflection. Material, thickness along the path and weapon determine the energy cost. Incidence is measured from the surface normal, so 0° is square on and 90° is grazing. Shallow strikes can reflect off stone and masonry. A sight line that crosses the top of low cover is blocked in both directions.
+- **Destructible cover.** A crate breaks as a single unit. Each stone barricade has equal sections about two meters wide. A strike weakens its section according to the energy deposited there. Intact sections form one continuous collision volume. When a section fails, the entire height of that section falls. The surviving ends keep their original elevation and damage. Later rounds in the same step can cross the gap. Soldiers reconsider lost shelter and navigation updates at the end of the step. Rubble is decorative.
 - **Timing and near misses.** Within each 25 ms step, the earliest contact takes effect first. A round can break a barricade or weaken a plate before a later round reaches it. Exact ties follow launch order. A close pass triggers stress once per soldier per round, when the round passes the soldier with a clear line between them. Cover can shield the soldier. Height above the soldier’s stance counts toward clearance.
 - **Body and vest.** Ellipsoids follow the head, chest, abdomen and pelvis. Capsules follow the neck, limbs and feet. The first region touched counts, including an arm in front of a vest. Front and back plates follow the chest separately, leaving the sides and lower abdomen exposed.
 - **Plate damage.** Each plate begins a battle with nine intact zones. The angle of the incoming round changes the effective thickness, with a cap at grazing angles. Resistance depends on the struck zone’s integrity. A stop can cause blunt trauma. A penetration breaks the zone and passes residual energy to the body. Zones sharing an edge absorb some damage. A broken zone offers no further resistance. The opposite plate takes no damage.
@@ -144,7 +154,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-The battlefield shows **v0.6.2 · WebGL 3D** or **v0.6.2 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+The battlefield shows **v0.6.3 · WebGL 3D** or **v0.6.3 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -171,7 +181,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.6.2. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.6.3. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -185,7 +195,7 @@ npm run dev
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Exercise perception, decisions, replay, rendering, campaign progress, field care and large encounters |
-| `npm run physics` | Audit ammunition, flight timing, energy, close passes, impact views and armor across 24 seeded matches |
+| `npm run physics` | Audit ammunition, flights, cover damage, breaches, close passes, impact views and armor across 24 seeded matches |
 | `npm run command` | Compare first handovers using Automatic and the second soldier as deputy |
 | `npm run formations` | Measure spacing and recovery from unclear directions in 16 repeatable matches |
 | `npm run study` | Compare 24 repeatable four-on-four playground battles across the four maps |
@@ -196,19 +206,19 @@ npm run dev
 
 ## Simulation checks
 
-### Shot accounting in v0.6.2
+### Shot accounting in v0.6.3
 
-`npm run physics` cycles through all four maps with seeds 42817–42840. The audit checks magazine totals, flight times, distance traveled and energy at each contact. It also traces the incoming view through the hit marker and checks that it reaches the recorded body region and armor zone.
+`npm run physics` cycles through all four maps with seeds 42817–42840. The audit checks magazine totals, flight times, distance traveled and energy at each contact. It traces the incoming view through the hit marker and checks the body region and armor zone. It also checks the integrity history of each damaged structure, matches every opening to its shot and verifies which sections are still solid.
 
-| Outcome across 24 matches | v0.6.0 | v0.6.1 | v0.6.2 |
-| --- | ---: | ---: | ---: |
-| Left the map | 1,107 | 1,171 | 1,156 |
-| Stopped on terrain, cover or armor | 678 | 769 | 760 |
-| Reached a body region | 192 | 208 | 207 |
-| Airborne when the battle ended | 3 | 6 | 6 |
-| **Total rounds** | **1,980** | **2,154** | **2,129** |
+| Outcome across 24 matches | v0.6.0 | v0.6.1 | v0.6.2 | v0.6.3 |
+| --- | ---: | ---: | ---: | ---: |
+| Left the map | 1,107 | 1,171 | 1,156 | 1,147 |
+| Stopped on terrain, cover or armor | 678 | 769 | 760 | 718 |
+| Reached a body region | 192 | 208 | 207 | 192 |
+| Airborne when the battle ended | 3 | 6 | 6 | 2 |
+| **Total rounds** | **1,980** | **2,154** | **2,129** | **2,059** |
 
-The v0.6.2 audit recorded 209 impacts on soldiers, including two armor stops. None of these matches included a plate penetration. The separate seed 42846 replay checks penetration and rewind. Across the 24 matches, the simulation recorded 133 material penetrations, 36 deflections and 2,021 close passes. Cover collapsed 39 times. Seven of 16 malfunctions discarded a dud.
+In v0.6.3, 391 strikes on destructible cover broke 35 stone sections and 19 crates. The audit recorded 194 impacts on soldiers, including two armor stops. None of these matches included a plate penetration. The separate seed 42846 replay checks penetration and rewind. The 24 matches included 139 penetrations, 38 deflections and 2,016 close passes. Six of 15 malfunctions discarded a dud.
 
 ### Leadership changes in v0.5.2
 
@@ -280,6 +290,7 @@ All 224 campaign checks finished before the limit. Difficulty still needs tuning
 - `src/memory.ts` maintains anonymous areas and estimates movement. `src/cover.ts` compares nearby routes. `src/psychology.ts` handles response timing and judgment errors.
 - `src/inspector.tsx` displays decisions and history. `src/observations.tsx` shows comparisons and evidence. `src/review.ts` detects the selected replay event. `src/analysis.tsx` displays timing, cover comparisons and judgment replays. `src/field.ts` renders the perception layer. `src/scenario.ts` converts playground settings into repeatable matches.
 - `src/handling.ts` manages recoil, heat, stoppages and magazine swaps. `src/motion.ts` applies acceleration, weight and exertion. `src/ballistics.ts` resolves material interactions and records contact data for `src/shots.tsx`.
+- `src/destruction.ts` tracks damage by section and splits breached walls into surviving pieces. `src/coverImpact.tsx` shows the structure before and after a contact.
 - `src/body.ts` shares an articulated pose between collision volumes and animated models. `src/physics.ts` handles gravity, penetration, ricochet, damage to cover, injuries and bleeding. `src/care.ts` manages treatment decisions, interruptions and stabilization.
 - `src/figures.ts` and `src/tailoring.ts` use instanced Three.js meshes with an orthographic camera. `src/inspection.tsx` uses the same animated figures for the soldier editor. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. `src/useFigures.ts` switches to the CPU renderer in `src/software.ts` if WebGL 2 is unavailable or the context is lost. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.
 - `src/playground.tsx`, `src/main.tsx`, `src/ui.tsx` and `src/live.tsx` provide the React interface, saves, playback and radio commands.

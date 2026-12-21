@@ -8,9 +8,11 @@ import { bodyHit, castBody, mix, pose } from '../src/body'
 import { exchange, loadKg, malfunction, settleWeapon } from '../src/handling'
 import { moveUnit } from '../src/motion'
 import { advanceRounds, fly } from '../src/physics'
-import { sampleFlight } from '../src/ballistics'
+import { sampleFlight, surface } from '../src/ballistics'
 import { weapons } from '../src/model'
-import { piece } from '../src/arena'
+import { clear, foundation, piece, sight } from '../src/arena'
+import { damageCover, integrityAt } from '../src/destruction'
+import { occurred } from '../src/review'
 
 function lane() {
   const s = defaults()
@@ -90,7 +92,7 @@ test('a round crossing two materials pays for the entire chord once even across 
     assert.ok(Math.abs(first.thickness! - width) < 0.001)
     assert.equal(last.surface, 'stone')
     assert.ok(last.before <= first.after)
-    assert.ok(wall.integrity! < 6)
+    assert.ok(wall.integrity! < 3)
     return first.after
   }
   assert.ok(trace(0.5, 0.025) > trace(2, 0.025))
@@ -237,7 +239,8 @@ test('an intervening round can break cover while the first round slows in wood',
   wall.integrity = 0.5
   b.boxes = [wood, wall]
   const first = Object.assign(launch(), { x: 10, y: 35, z: 1, vx: 700, vy: 0, vz: 0 })
-  const other = Object.assign(launch(), { x: 15, y: 33, z: 1, vx: 700, vy: 0, vz: 0 })
+  // The second round must open the same section as the first.
+  const other = Object.assign(launch(), { x: 16, y: 34.7, z: 1, vx: 700, vy: 0, vz: 0 })
   const live = advanceRounds(b, b.rounds, 1 / hz)
   assert.equal(live.length, 1)
   assert.equal(live[0], first)
@@ -297,7 +300,7 @@ test('a sideways barrier only prevents a stress response while it stands', () =>
     Object.assign(v, { x: 22, y: 36.5 })
     b.boxes = [{ kind: 'stone', x: 19, y: 35.5, w: 6, d: 0.8, h: 2, integrity: 0.5 }]
     const passing = Object.assign(launch(), { x: 10, y: 35, z: 1, vx: 700, vy: 0, vz: 0 })
-    const breaker = Object.assign(launch(), { x: 20, y: early ? 34 : 20, z: 1, vx: 0, vy: 700, vz: 0 })
+    const breaker = Object.assign(launch(), { x: 22, y: early ? 34 : 20, z: 1, vx: 0, vy: 700, vz: 0 })
     advanceRounds(b, b.rounds, 1 / hz)
     assert.equal(breaker.shot.contacts[0].remaining, 0)
     assert.equal(passing.shot.closePasses.length, early ? 1 : 0)
@@ -469,4 +472,146 @@ test('rewinding through a seeded plate penetration hides the future hit and reco
   assert.deepEqual(air, shot)
   assert.deepEqual(replay.units[4].armor, hit.armor)
   assert.notEqual(replay.units[4].armor.front, air.impact?.armor?.front)
+})
+
+test('a descending sight line intersects the top of a low wall from either direction', () => {
+  const { b, launch } = lane()
+  const wall = piece({ shape: 'vertical', x: 20, y: 35 })
+  const high = { x: 18, y: 35 },
+    low = { x: 22, y: 35 }
+  for (const [aim, visible] of [
+    [0.48, false],
+    [0.9, true],
+  ] as const) {
+    assert.equal(sight([wall], b.map, high, low, 1.6, aim), visible)
+    assert.equal(sight([wall], b.map, low, high, aim, 1.6), visible)
+    const r = Object.assign(launch(), high, { z: 1.6 })
+    const hit = surface(b.map, r, [4, 0, aim - 1.6], wall, 1)
+    assert.equal(hit?.normal, visible ? undefined : 2)
+  }
+})
+
+test('a breach admits a later round on the same tick while the next section still stops one', () => {
+  const { b, u, v, launch } = lane()
+  const wall = piece({ shape: 'vertical', x: 20, y: 35 })
+  wall.integrity = 0.5
+  b.boxes = [wall]
+  const fire = (x: number, y: number, energy = 1) =>
+    Object.assign(launch(), { x, y, z: 0.8, vx: 700, vy: 0, vz: 0, energy })
+  const through = fire(7, 35),
+    flank = fire(8, 33, 0.2),
+    breaker = fire(18, 35)
+  u.cover = { x: 18.68, y: 35 }
+  v.cover = { x: 21.32, y: 33 }
+  u.mind.shelter = v.mind.shelter = wall
+  const live = advanceRounds(b, [through, flank, breaker], 1 / hz)
+  assert.equal(live.length, 1)
+  assert.equal(live[0], through)
+  assert.ok(through.x > 21)
+  assert.equal(through.shot.contacts.length, 0)
+  const first = breaker.shot.contacts[0].damage!
+  const second = flank.shot.contacts[0].damage!
+  assert.equal(first.section, 1)
+  assert.equal(first.marks.length, 1)
+  assert.equal(second.marks.length, 2)
+  assert.equal(second.section, 0)
+  assert.equal(flank.shot.contacts[0].result, 'Stopped')
+  assert.ok(first.health[0] > second.health[0] && second.health[0] > 0)
+  assert.deepEqual(first.health, [first.before, 0, first.before])
+  assert.equal(b.boxes.length, 2)
+  assert.equal(b.rubble.length, 1)
+  const gap = b.rubble[0]
+  assert.deepEqual([gap.x, gap.y, gap.w, gap.d, gap.shot, gap.contact], [19.5, 34, 1, 2, 2, 0])
+  assert.equal(u.cover, undefined)
+  assert.equal(u.mind.shelter, undefined)
+  assert.equal(v.mind.shelter, b.boxes[0])
+  assert.ok(v.cover)
+  for (const y of [33, 35, 37]) {
+    const a = { x: 18, y },
+      c = { x: 22, y }
+    assert.equal(clear(b.boxes, a, c, 0, 0.38), y === 35)
+    assert.equal(sight(b.boxes, b.map, a, c, 0.7, 0.7), y === 35)
+  }
+  b.rounds = live
+  b.step()
+  assert.equal(b.paths.boxes, b.boxes)
+  assert.deepEqual(b.paths.find({ x: 18, y: 35 }, { x: 22, y: 35 }), [{ x: 22, y: 35 }])
+})
+
+test('successive gaps keep the original foundation, local wear and contact history on a hillside', () => {
+  const wall = piece({ shape: 'horizontal', x: 34, y: 24 })
+  wall.w = 7
+  const base = foundation(2, wall)
+  const hit = (box: typeof wall, x: number, energy: number) =>
+    damageCover(2, box, { x, y: 24, z: base + 0.5 }, energy)!
+  const initial = hit(wall, 37, 0.75).damage
+  assert.deepEqual(initial.health, [1, 1, 1, 0.75])
+  assert.equal(integrityAt(wall, { x: 31, y: 24 }), 3)
+  const { fallen, survivors } = hit(wall, 33, 3)
+  assert.ok(fallen && survivors)
+  assert.equal(fallen.w, 1.75)
+  assert.deepEqual(
+    survivors.map((o) => [o.x, o.w]),
+    [
+      [31, 1.75],
+      [34.5, 3.5],
+    ],
+  )
+  for (const o of survivors) assert.equal(foundation(2, o), base)
+  const last = hit(survivors[1], 35, 3)
+  assert.deepEqual(last.damage.health, [1, 0, 0, 0.75])
+  assert.equal(last.damage.marks.length, 3)
+  assert.equal(last.survivors?.[0].x, 36.25)
+  assert.equal(integrityAt(last.survivors![0], { x: 37, y: 24 }), 2.25)
+  assert.deepEqual(initial.health, [1, 1, 1, 0.75])
+  assert.equal(initial.marks.length, 1)
+})
+
+test('internal damage boundaries never charge another penetration inside a surviving fragment', () => {
+  const { b, launch } = lane()
+  const wall = piece({ shape: 'horizontal', x: 20, y: 35 })
+  const r = Object.assign(launch(), { x: 16, y: 35, z: 0.6 })
+  damageCover(b.map, wall, { x: 17, y: 35, z: 0.6 }, 0.5)
+  assert.equal(surface(b.map, r, [2, 0, 0], wall, 1)?.thickness, 6)
+  r.pierced.add(wall)
+  r.x = 18
+  const { survivors } = damageCover(b.map, wall, { x: 20, y: 35, z: 0.6 }, 3)!
+  assert.ok(survivors)
+  assert.equal(surface(b.map, r, [6, 0, 0], survivors[0], 1), undefined)
+  assert.equal(surface(b.map, r, [6, 0, 0], survivors[1], 1)?.thickness, 2)
+})
+
+test('rewinding to the step before a breach restores the wall and reproduces the exact contact', () => {
+  const plan = toPlan({ ...defaults(), map: 0, seed: 42825 })
+  const b = new Battle(plan)
+  while (!b.outcome && b.rubble.length < 5) b.step()
+  const gap = b.rubble[4]
+  assert.equal(gap.tick / hz, 52.55)
+  const copy = resume({ plan, tick: gap.tick - 1, commands: [] }, false)
+  assert.equal(occurred(copy, copy.units[0], 'breach'), false)
+  assert.equal(copy.rubble.length, 4)
+  const a = { x: gap.x - 1, y: gap.y + gap.d / 2 },
+    c = { x: gap.x + gap.w + 1, y: a.y }
+  assert.equal(clear(copy.boxes, a, c, 0, 0.38), false)
+  copy.step()
+  assert.ok(occurred(copy, copy.units[0], 'breach'))
+  assert.deepEqual(copy.rubble, b.rubble)
+  assert.deepEqual(copy.boxes, b.boxes)
+  assert.ok(clear(copy.boxes, a, c, 0, 0.38))
+  const contact = (battle: Battle) =>
+    battle.units.find((u) => u.s.id === gap.shooter)!.shotLog[gap.shot].contacts[gap.contact]
+  assert.deepEqual(contact(copy), contact(b))
+  assert.equal(contact(copy).remaining, 0)
+  assert.equal(contact(copy).damage?.section, 2)
+})
+
+test('three equal strikes that exhaust one section open it without a rounding delay', () => {
+  const wall = piece({ shape: 'vertical', x: 20, y: 35 })
+  const strike = () => damageCover(0, wall, { x: 19.5, y: 35, z: 0.8 }, 1)!
+  assert.equal(strike().fallen, undefined)
+  assert.equal(strike().fallen, undefined)
+  const third = strike()
+  assert.deepEqual(third.damage.health, [1, 0, 1])
+  assert.equal(third.fallen?.d, 2)
+  assert.equal(third.survivors?.length, 2)
 })

@@ -274,7 +274,7 @@ export class Battle {
   dirty = false
   drops: Point[] = []
   effects: Impact[] = []
-  rubble: Box[] = []
+  rubble: (Box & { tick: number; shooter: number; shot: number; contact: number })[] = []
   oppositionLeader?: Unit
   get map() {
     return this.plan.mission.map

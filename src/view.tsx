@@ -1,7 +1,8 @@
+import { sectionWidth, type CoverDamage } from './destruction'
 import { sampleFlight, type FlightReview, type Position, type Shot } from './ballistics'
 import { radioMap, annotate, field, observable, routeMap, evidenceMap } from './field'
 import { useRef, useEffect } from 'react'
-import { arena, elevation, objective, radius, type Box, type Point } from './arena'
+import { arena, elevation, foundation, objective, radius, type Box, type Point } from './arena'
 import { last, random, type Plan } from './model'
 import { type Battle, type Unit } from './sim'
 import { clamp, weapons } from './model'
@@ -49,7 +50,7 @@ function tree(g: Ctx, x: number, y: number, r: number, rand: () => number) {
 }
 function structure(g: Ctx, b: Box, rand: () => number, map: number) {
   const x = b.x,
-    y = (b.y - elevation(map, b.x + b.w / 2, b.y + b.d / 2)) * scaleY,
+    y = (b.y - foundation(map, b)) * scaleY,
     w = b.w,
     d = b.d * scaleY,
     h = b.h * 0.71,
@@ -110,17 +111,49 @@ function structure(g: Ctx, b: Box, rand: () => number, map: number) {
   drawFace(w, d, 0.02)
   line(g, '#ffe7c374', 0.043, 0, d, w, d)
   line(g, '#ffe7c347', 0.03, w, 0, w, d)
-  if (b.integrity !== undefined && b.integrity < (wood ? 2 : 5.9)) {
-    const n = wood ? 4 - b.integrity : 8 - b.integrity
-    for (let j = 0; j < n; j++) {
-      const x = rand() * w,
-        y = rand() * d
-      oval(g, '#291e16ce', x, y, 0.096, 0.061)
-      line(g, '#291e169a', 0.021, x, y, x + 0.18, y + 0.17)
+  // The top projection keeps each chip anchored to its actual impact.
+  // Adjacent cover and old scars stay put when another section collapses.
+  if (b.structure) {
+    for (const mark of b.structure.marks) {
+      if (!b.structure.health[mark.section]) continue
+      if (mark.x < x || mark.x > x + w || mark.y < b.y || mark.y > b.y + b.d) continue
+      const px = clamp(mark.x - x, 0.065, w - 0.065),
+        py = clamp((mark.y - b.y) * scaleY, 0.055, d - 0.055)
+      const sx = px > w / 2 ? -1 : 1,
+        sy = py > d / 2 ? -1 : 1
+      line(g, '#251e1abe', 0.036, px, py, px + 0.26 * sx, py + 0.1 * sy)
+      line(g, '#342a20ba', 0.023, px + 0.26 * sx, py + 0.1 * sy, px + 0.34 * sx, py + 0.06 * sy)
+      oval(g, '#e2c5929e', px, py, 0.111, 0.067)
+      oval(g, '#231b16', px, py, 0.086, 0.049)
     }
   }
   g.restore()
 }
+function structureShadow(g: Ctx, b: Box, map: number) {
+  const x = b.x,
+    w = b.w,
+    d = b.d * scaleY,
+    h = b.h,
+    y = (b.y - foundation(map, b)) * scaleY
+  const shadow = b.integrity ? '#211b0e29' : '#211b0e77'
+  poly(
+    g,
+    shadow,
+    x,
+    y + d,
+    x - h * 1.18,
+    y + d - h * 0.68,
+    x - h * 1.18,
+    y - h * 0.68,
+    x + w - h * 1.18,
+    y - h * 0.68,
+    x + w,
+    y,
+    x + w,
+    y + d,
+  )
+}
+
 let cache: { map: number; canvas: HTMLCanvasElement } | undefined
 function landscape(map: number) {
   if (cache?.map === map) return cache.canvas
@@ -180,26 +213,9 @@ function landscape(map: number) {
   }
   for (const b of boxes) {
     const { x, w } = b,
-      y = (b.y - elevation(map, b.x + b.w / 2, b.y + b.d / 2)) * scaleY,
-      d = b.d * scaleY,
-      h = b.h
-    const shadow = b.integrity ? '#211b0e29' : '#211b0e77'
-    poly(
-      g,
-      shadow,
-      x,
-      y + d,
-      x - h * 1.18,
-      y + d - h * 0.68,
-      x - h * 1.18,
-      y - h * 0.68,
-      x + w - h * 1.18,
-      y - h * 0.68,
-      x + w,
-      y,
-      x + w,
-      y + d,
-    )
+      y = (b.y - foundation(map, b)) * scaleY,
+      d = b.d * scaleY
+    if (!b.integrity) structureShadow(g, b, map)
     if (b.kind === 'masonry' || b.kind === 'wood') continue
     const spots = b.kind === 'tree' ? 160 : 85
     for (let i = 0; i < spots; i++) {
@@ -263,6 +279,7 @@ function ground(
   g.drawImage(landscape(map), 0, 0, 100, 50)
   if (g.getTransform().a > 24) grit(g)
   const rng = random(map + 314)
+  for (const o of boxes) if (o.integrity) structureShadow(g, o, map)
   for (const o of boxes) if (o.integrity) structure(g, o, rng, map)
   if (noZone) return
   g.save()
@@ -719,6 +736,14 @@ export function draw(
 
 const flightY = (p: Position) => (p.y - p.z) * scaleY
 
+export function coverCamera(d: CoverDamage): Camera {
+  return {
+    x: d.x + d.w / 2,
+    y: (d.y + d.d / 2 - d.base - d.height / 2) * scaleY,
+    zoom: Math.min(15, 66 / (d.w + 2), 32 / ((d.d + d.height) * scaleY + 1)),
+  }
+}
+
 export function flightCamera(shot: Shot): Camera {
   const points = [...shot.path, shot.aim]
   const xs = points.map((p) => p.x),
@@ -738,7 +763,7 @@ export function flightCamera(shot: Shot): Camera {
 // Keep the labels and reticle the same size at every camera zoom.
 function flightMap(
   g: Ctx,
-  { shot, seconds, layer }: FlightReview,
+  { shot, seconds, layer, closeUp }: FlightReview,
   scale: number,
   cam: Camera,
   width: number,
@@ -753,6 +778,38 @@ function flightMap(
   g.translate(-width / 2, -height / 2)
   g.fillStyle = '#07101762'
   g.fillRect(0, 0, width, height)
+  const damage = layer != null ? shot.contacts[layer].damage : undefined
+  if (closeUp && damage) {
+    const vertical = damage.d > damage.w
+    const step = sectionWidth(damage)
+    for (const [i, hp] of damage.health.entries()) {
+      const pos = {
+        x: damage.x + (vertical ? 0 : i * step),
+        y: damage.y + (vertical ? i * step : 0),
+        z: damage.base + (hp ? damage.height : 0),
+      }
+      const w = (vertical ? damage.w : step) * scale,
+        d = (vertical ? step : damage.d) * scaleY * scale
+      const px = x(pos) - (hp ? damage.height * 0.17 * scale : 0),
+        py = y(pos)
+      g.strokeStyle = hp ? '#94e0d4' : '#ffcf7a'
+      g.lineWidth = i === damage.section ? 2 : 1
+      if (!hp) {
+        g.fillStyle = '#ffcd702b'
+        g.fillRect(px, py, w, d)
+        g.setLineDash([5, 4])
+      }
+      g.strokeRect(px, py, w, d)
+      g.setLineDash([])
+    }
+    // Tie the elevated contact to its footprint even after the cover falls.
+    const base = y({ ...cursor, z: damage.base })
+    const px = x(cursor)
+    g.setLineDash([3, 3])
+    line(g, '#ffcf7a', 1.5, px, y(cursor), px, base)
+    g.setLineDash([])
+    oval(g, '#ffcf7a', px, base, 3.5, 2)
+  }
   const start = shot.muzzle,
     aim = shot.aim
   g.setLineDash([5, 5])
@@ -790,11 +847,16 @@ function flightMap(
   const labels: { x: number; y: number }[] = []
   for (const [i, c] of shot.contacts.entries()) {
     if (x(c) < 0 || x(c) > width || y(c) < 0 || y(c) > height) continue
-    const color = c.seconds <= seconds && (layer == null || i <= layer) ? teal : '#bfcbcb'
+    const selected = closeUp && i === layer
+    const color = selected
+      ? '#ffcf7a'
+      : c.seconds <= seconds && (layer == null || i <= layer)
+        ? teal
+        : '#bfcbcb'
     const px = clamp(x(c), 14, width - 14)
-    let py = y(c) < height / 2 ? y(c) + 32 : y(c) - 32
-    while (labels.some((q) => Math.abs(q.x - px) < 24 && Math.abs(q.y - py) < 24))
-      py += y(c) < height / 2 ? 25 : -25
+    const sign = y(c) < (selected ? 45 : height / 2) ? 1 : -1
+    let py = y(c) + 32 * sign
+    while (labels.some((q) => Math.abs(q.x - px) < 24 && Math.abs(q.y - py) < 24)) py += 25 * sign
     labels.push({ x: px, y: py })
     line(g, color, 1.3, x(c), y(c), px, py)
     marker(c, color, 3.6)

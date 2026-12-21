@@ -1,5 +1,6 @@
 // Same maps and seeds as study.ts. Audit every shot and team inventory.
 import assert from 'node:assert/strict'
+import { sectionWidth, type CoverDamage } from '../src/destruction'
 import { sampleFlight } from '../src/ballistics'
 import { castBody } from '../src/body'
 import { impactFrame } from '../src/impactView'
@@ -12,7 +13,9 @@ const totals = {
   rounds: 0,
   malfunctions: 0,
   duds: 0,
-  collapsed: 0,
+  coverContacts: 0,
+  stoneSections: 0,
+  crates: 0,
   penetrations: 0,
   deflections: 0,
   closePasses: 0,
@@ -26,7 +29,8 @@ for (let i = 0; i < runs; i++) {
   const b = new Battle(toPlan({ ...defaults(), map: i % 4, seed }))
   while (!b.outcome) b.step()
   assert.equal(b.rounds.length, 0)
-  totals.collapsed += b.rubble.length
+  const history = new Map<string, CoverDamage[]>()
+  const openings = new Set(b.rubble)
   const stock = new Map<string, number>()
   for (const u of b.units) {
     const label = seed + ' · ' + b.name(u)
@@ -39,7 +43,7 @@ for (let i = 0; i < runs; i++) {
     totals.malfunctions += u.jams
     totals.duds += u.duds
     assert.equal(u.shots, u.shotLog.length, label)
-    for (const shot of u.shotLog) {
+    for (const [number, shot] of u.shotLog.entries()) {
       let energy = 1,
         meters = 0,
         seconds = 0
@@ -65,6 +69,42 @@ for (let i = 0; i < runs; i++) {
         assert.ok(c.meters >= meters && c.meters <= shot.meters, label)
         energy = c.after
         meters = c.meters
+        if (c.surface === 'wood' || c.surface === 'stone') {
+          const d = c.damage
+          assert.ok(d && d.before > 0 && d.before <= 1, label)
+          const after = d.health[d.section]
+          assert.ok(after >= 0 && after < d.before, label)
+          assert.equal(c.remaining, after, label)
+          assert.deepEqual(
+            d.marks.at(-1),
+            { x: c.x, y: c.y, height: c.z - d.base, section: d.section },
+            label,
+          )
+          const key = d.x + ',' + d.y
+          const contacts = history.get(key) ?? []
+          contacts.push(d)
+          history.set(key, contacts)
+          totals.coverContacts++
+          if (!after) {
+            const gap = b.rubble.find(
+              (r) => r.shooter === u.s.id && r.shot === number && r.contact === index,
+            )
+            assert.ok(gap && openings.delete(gap), label)
+            assert.equal(gap.tick, c.tick, label)
+            assert.equal(gap.kind, c.surface, label)
+            const step = sectionWidth(d)
+            const along = d.w >= d.d
+            assert.deepEqual(
+              [gap.x, gap.y, gap.w, gap.d],
+              along
+                ? [d.x + step * d.section, d.y, step, d.d]
+                : [d.x, d.y + step * d.section, d.w, step],
+              label,
+            )
+            if (c.surface === 'wood') totals.crates++
+            else totals.stoneSections++
+          }
+        }
         if (c.result === 'Penetrated') totals.penetrations++
         if (c.result === 'Deflected') totals.deflections++
       }
@@ -103,6 +143,28 @@ for (let i = 0; i < runs; i++) {
       }
       endings[end.result] = (endings[end.result] ?? 0) + 1
       totals.rounds++
+    }
+  }
+  assert.equal(openings.size, 0)
+  for (const contacts of history.values()) {
+    // Strike order comes from the simulation, independent of roster order.
+    contacts.sort((a, b) => a.marks.length - b.marks.length)
+    const last = contacts.at(-1)!
+    const health = last.health.map(() => 1)
+    for (const [j, d] of contacts.entries()) {
+      assert.equal(d.marks.length, j + 1)
+      assert.deepEqual(d.marks, last.marks.slice(0, j + 1))
+      assert.equal(d.before, health[d.section])
+      health[d.section] = d.health[d.section]
+      assert.deepEqual(d.health, health)
+    }
+    const fragments = b.boxes.filter((o) => o.structure?.x === last.x && o.structure.y === last.y)
+    const step = sectionWidth(last)
+    for (const [j, hp] of health.entries()) {
+      const x = last.x + (last.w >= last.d ? (j + 0.5) * step : last.w / 2)
+      const y = last.y + (last.d > last.w ? (j + 0.5) * step : last.d / 2)
+      const standing = fragments.filter((o) => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.d)
+      assert.equal(standing.length, hp > 0 ? 1 : 0)
     }
   }
   for (const v of b.units) {

@@ -15,6 +15,7 @@ export const stops = [
   'assist',
   'handoff',
   'shot',
+  'breach',
   'cover',
   'peek',
   'judgment',
@@ -49,6 +50,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       return m.team.lastOffer === b.time
     case 'bound':
       return m.team.lastMove === b.time
+    case 'breach':
+      return b.rubble.at(-1)?.tick === b.tick
     case 'shot':
       return u.lastShot === b.time
     case 'wound':

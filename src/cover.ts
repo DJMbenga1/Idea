@@ -1,3 +1,4 @@
+import { integrityAt } from './destruction'
 import { clear, distance, radius, sight, type Box, type Point } from './arena'
 import { certainty, currentContact, experience } from './perception'
 import { projected, relevance } from './memory'
@@ -100,7 +101,7 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
       const hidden = !sight(b.boxes, b.map, p, primary, 1.66, 1.4)
       const weakness =
         (box.kind === 'wood' ? 1.4 : box.kind === 'tree' ? 1.1 : 0) +
-        (box.integrity != null && box.integrity < 1 ? 2 : 0)
+        ((integrityAt(box, p) ?? Infinity) < 1 ? 2 : 0)
       let exposed = 0,
         protectedFrom = 0,
         changing = false

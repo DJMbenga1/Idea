@@ -1,4 +1,5 @@
-import { elevation, type Box, type Point } from './arena'
+import type { CoverDamage } from './destruction'
+import { foundation, type Box, type Point } from './arena'
 import type { BodyStrike, Stance, Vec } from './body'
 import type { Armor } from './armor'
 import { weapons } from './model'
@@ -18,6 +19,7 @@ export interface Contact extends Position {
   thickness?: number
   incidence?: number
   remaining?: number
+  damage?: CoverDamage
 }
 export interface ImpactReview {
   victim: number
@@ -60,7 +62,7 @@ export function record(
   surface: string,
   result: Contact['result'],
   after = 0,
-  detail: Partial<Pick<Contact, 'incidence' | 'remaining' | 'thickness'>> = {},
+  detail: Partial<Pick<Contact, 'incidence' | 'remaining' | 'thickness' | 'damage'>> = {},
 ) {
   const { x, y, z, energy, shot } = r
   shot.contacts.push({
@@ -83,7 +85,7 @@ export function record(
 // Intersect all three slabs. Leave the far side unbounded by this tick so
 // the same material costs the same energy even across a tick boundary.
 export function surface(map: number, r: Round, delta: Vec, box: Box, maxT: number) {
-  const top = box.h + elevation(map, box.x + box.w / 2, box.y + box.d / 2)
+  const top = box.h + foundation(map, box)
   const min = [box.x - r.x, box.y - r.y, -r.z]
   const max = [min[0] + box.w, min[1] + box.d, top - r.z]
   let enter = -Infinity,
@@ -104,7 +106,11 @@ export function surface(map: number, r: Round, delta: Vec, box: Box, maxT: numbe
     exit = Math.min(exit, Math.max(lo, hi))
     if (exit <= 0 || enter >= exit || enter > maxT) return
   }
-  if (enter <= 1e-8 && r.pierced.has(box)) return
+  // A breach may split a wall while this round is inside a surviving end.
+  if (enter <= 1e-8) {
+    if (r.pierced.has(box)) return
+    if (box.structure) for (const old of r.pierced) if (old.structure === box.structure) return
+  }
   const t = Math.max(0, enter)
   const length = Math.hypot(...delta)
   return {
@@ -162,5 +168,5 @@ export function sampleFlight(shot: Shot, seconds: number, layer?: number) {
   }
 }
 
-export type FlightReview = { shot: Shot; seconds: number; layer?: number }
+export type FlightReview = { shot: Shot; seconds: number; layer?: number; closeUp?: boolean }
 export type MapShot = (index?: number, seconds?: number, layer?: number) => void

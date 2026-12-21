@@ -1,5 +1,13 @@
 export type Point = { x: number; y: number }
+export interface CoverState extends Point {
+  w: number
+  d: number
+  base: number
+  health: number[]
+  marks: (Point & { height: number; section: number })[]
+}
 export interface Box extends Point {
+  structure?: CoverState
   integrity?: number
   w: number
   d: number
@@ -11,7 +19,7 @@ export const objective = (defend: boolean) => ({ x: defend ? 27 : 50, y: 35 })
 export const radius = 9
 export type Placement = Point & { shape: 'crate' | 'horizontal' | 'vertical' }
 export function durability(kind: Box['kind']) {
-  return kind === 'wood' ? 2.1 : kind === 'stone' ? 6 : undefined
+  return kind === 'wood' ? 2.1 : kind === 'stone' ? 3 : undefined
 }
 export function piece({ shape, x, y }: Placement): Box {
   const wood = shape === 'crate'
@@ -237,11 +245,21 @@ export function elevation(map: number, x: number, y: number) {
     1.6 * ridge(50, 58, 27, 8)
   )
 }
-export function sight(boxes: Box[], map: number, a: Point, b: Point, eye: number, aim: number) {
+// A surviving fragment keeps the original foundation height on a slope.
+export function foundation(map: number, box: Box) {
+  return box.structure?.base ?? elevation(map, box.x + box.w / 2, box.y + box.d / 2)
+}
+export function sight(boxes: Box[], map: number, from: Point, to: Point, eye: number, aim: number) {
+  // Test each footprint at the lowest point of the line inside it. Tracing
+  // from the lower endpoint handles both faces and descending top strikes.
+  const start = elevation(map, from.x, from.y) + eye
+  const finish = elevation(map, to.x, to.y) + aim
+  const a = start <= finish ? from : to,
+    b = start <= finish ? to : from
+  const origin = Math.min(start, finish),
+    dz = Math.abs(finish - start)
   const dx = b.x - a.x,
     dy = b.y - a.y
-  const origin = elevation(map, a.x, a.y) + eye,
-    dz = elevation(map, b.x, b.y) + aim - origin
   if (map === 2) {
     const samples = Math.ceil(distance(a, b) / 1.5)
     for (let i = 1; i < samples; i++) {
@@ -251,7 +269,7 @@ export function sight(boxes: Box[], map: number, a: Point, b: Point, eye: number
   }
   for (const o of boxes) {
     const t = intersect(a, dx, dy, o)
-    if (t <= 1 && origin + dz * t < elevation(map, o.x + o.w / 2, o.y + o.d / 2) + o.h) return false
+    if (t <= 1 && origin + dz * t < foundation(map, o) + o.h) return false
   }
   return true
 }
