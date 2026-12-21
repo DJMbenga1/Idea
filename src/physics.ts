@@ -1,3 +1,6 @@
+import { roofContact } from './roof'
+import { resolveLayers } from './material'
+import { responseAt } from './deformation'
 import { connectHouse } from './structure'
 import { passages, type Passage } from './passages'
 import { traceAnatomy } from './anatomy'
@@ -81,12 +84,11 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     }
   }
   if (!armor) {
-    if ((b.rules === '0.6.7' || b.rules === '0.6.8') && 'body' in hit)
-      hit.tissue = traceAnatomy(hit, r.energy)
+    if (b.revision >= 7 && 'body' in hit) hit.tissue = traceAnatomy(hit, r.energy)
     const region = hit.region ? (limb ? limb.split(' ')[0] + ' ' : '') + hit.region : (limb ?? part)
     const coverage =
       !u.s.plates || part !== 'torso' ? '' : plate ? ' · breached zone' : ' · outside plate'
-    const carried = b.rules === '0.6.8' ? (hit.tissue?.track?.remainder ?? 0) : 0
+    const carried = b.revision >= 8 ? (hit.tissue?.track?.remainder ?? 0) : 0
     record(b, r, owner + ' · ' + region + coverage, carried ? 'Through' : 'Hit', carried)
   }
   const factor =
@@ -107,7 +109,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const penetrating = armor ? 0 : r.energy
   const transfer = graze ? 0.25 + (0.75 * hit.tissue!.depth) / 0.045 : 1
   const track = hit.tissue?.track
-  const deposited = penetrating - (b.rules === '0.6.8' ? (track?.remainder ?? 0) : 0)
+  const deposited = penetrating - (b.revision >= 8 ? (track?.remainder ?? 0) : 0)
   const amount = factor * (deposited * transfer + (track?.trauma ?? 0) + (incident - penetrating) * 0.38)
   u.balance = Math.max(0, u.balance - amount * (part === 'leg' ? 1.3 : 0.75))
   // Accuracy counts successful shots. A through shot may produce several wounds.
@@ -146,7 +148,10 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const bleed = sever
     ? 2.85
     : factor * (deposited * transfer + (track?.bleeding ?? 0)) * (limb ? 1.45 : 1.86)
+  if (b.revision >= 9 && 'body' in hit) hit.response = responseAt(hit, incident - penetrating, b.time)
   u.wounds.push({
+    region: hit.region,
+    response: 'body' in hit ? hit.response : undefined,
     time: b.time,
     part,
     limb,
@@ -204,7 +209,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
 // Replace the closed footprint atomically. Pending rounds replan against
 // the walls and soldiers using the building keep their nearest shelter.
 function revealWalls(b: Battle, house: Box, walls: Box[]) {
-  if (b.rules === '0.6.8') connectHouse(walls)
+  if (b.revision >= 8) connectHouse(walls)
   b.boxes.splice(b.boxes.indexOf(house), 1, ...walls)
   b.dirty = true
   for (const unit of b.units) {
@@ -276,6 +281,13 @@ function segment(b: Battle, r: Round, dt: number, elapsed: number) {
     end = hit.t
     ground = false
   }
+  const roof = b.revision >= 9 ? roofContact(b.boxes, r, [dx, dy, dz], end, b.unstable) : undefined
+  if (roof) {
+    end = roof.t
+    box = undefined
+    hitSurface = undefined
+    ground = false
+  }
   let target: Unit | undefined, strike: BodyStrike | undefined, transit: Passage | undefined
   const near: { v: Unit; t: number; d: number }[] = []
   for (const v of b.units) {
@@ -310,7 +322,7 @@ function segment(b: Battle, r: Round, dt: number, elapsed: number) {
         [x * c + y * s, y * c - x * s, z],
         [dx * c + dy * s, dy * c - dx * s, dz],
         end,
-        b.rules === '0.6.8',
+        b.revision >= 8,
       )
       if (hit) {
         transit = undefined
@@ -338,6 +350,7 @@ function segment(b: Battle, r: Round, dt: number, elapsed: number) {
     boundary,
     box,
     hitSurface,
+    roof,
     ground,
     target,
     strike,
@@ -421,7 +434,7 @@ function resolve(b: Battle, s: Segment) {
     end: r.z,
     when: b.time,
     side: r.from.side,
-    impact: !!box || ground || !!strike,
+    impact: !!s.roof || !!box || ground || !!strike,
   })
   if (target && strike) {
     if (s.transit) r.passages!.get(target)!.shift()
@@ -475,6 +488,56 @@ function resolve(b: Battle, s: Segment) {
       return true
     }
     return false
+  }
+  if (s.roof) {
+    const {
+      roof,
+      panel,
+      face,
+      normal: [nx, ny, nz],
+      incidence,
+      thickness,
+      path,
+    } = s.roof
+    const { after, result, material } = resolveLayers(
+      r.energy,
+      weapons[r.from.s.gun].penetration,
+      incidence,
+      path,
+      { glance: 0.16, retention: 0.28 },
+    )
+    record(b, r, face + ' roof · strip ' + (1 + Math.floor(panel / 2)), result, after, {
+      material,
+      thickness,
+      incidence,
+      roof: { face, section: Math.floor(panel / 2) },
+    })
+    b.effects.push({
+      time: b.time,
+      x: r.x,
+      y: r.y,
+      z: r.z,
+      type: result === 'Deflected' ? 'spark' : 'splinter',
+      angle: Math.atan2(dy, dx),
+    })
+    if (!after) return false
+    loseEnergy(r, after)
+    if (result === 'Deflected') {
+      r.passages?.clear()
+      const v = 2 * (r.vx * nx + r.vy * ny + r.vz * nz)
+      r.vx -= v * nx
+      r.vy -= v * ny
+      r.vz -= v * nz
+      const outside = -Math.sign(v) * 1e-7
+      r.x += nx * outside
+      r.y += ny * outside
+      r.z += nz * outside
+    } else {
+      const paid = (r.roofPass ??= new Map())
+      if (!paid.has(roof)) paid.set(roof, new Set())
+      paid.get(roof)!.add(panel)
+    }
+    return true
   }
   if (ground) {
     record(b, r, 'Ground', 'Stopped')

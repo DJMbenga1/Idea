@@ -109,6 +109,18 @@ export function resist(
       chipping = Math.max(chipping, 0.22 * (1 - gap / 0.16))
     }
   }
+  return resolveLayers(energy, penetration, incidence, path, m, strength, chipping)
+}
+
+export function resolveLayers(
+  energy: number,
+  penetration: number,
+  incidence: number,
+  path: ReturnType<typeof materialPath>,
+  m: Pick<Profile, 'glance' | 'retention'>,
+  strength = 1,
+  chipping = 0,
+) {
   const threshold = m.glance * strength * (1 - chipping)
   const bounce = incidence < threshold && energy > 0.56
   let after = energy

@@ -1,3 +1,4 @@
+import { angular, stopTurning, solid } from './tumble'
 import { reach, prismContact, thickness, sweepPrism } from './prism'
 import { elevation, foundation, intersect } from './arena'
 import type { Fragment, Collapse } from './collapse'
@@ -8,7 +9,7 @@ export const radiusOf = (p: Fragment) => 0.38 * Math.sqrt(p.width * p.depth)
 // Bound the separation impulse by standing cover. Older recordings check
 // the fragment center. Current pieces sweep the full rotated footprint.
 function separate(b: Battle, p: Fragment, x: number, y: number, z: number) {
-  const test = b.rules === '0.6.8' ? sweepPrism : intersect
+  const test = b.revision >= 8 ? sweepPrism : intersect
   const clear = !b.boxes.some((o) => foundation(b.map, o) + o.h > p.z && test(p, x, y, o) <= 1)
   if (clear) {
     p.x += x
@@ -16,7 +17,7 @@ function separate(b: Battle, p: Fragment, x: number, y: number, z: number) {
   }
   let floor = elevation(b.map, p.x, p.y)
   for (const o of b.boxes)
-    if (test(p, 0, 0, o) === 0 && (b.rules !== '0.6.8' || foundation(b.map, o) + o.h <= p.z + 1e-6))
+    if (test(p, 0, 0, o) === 0 && (b.revision < 8 || foundation(b.map, o) + o.h <= p.z + 1e-6))
       floor = Math.max(floor, foundation(b.map, o) + o.h)
   p.z = Math.max(floor, p.z + z)
 }
@@ -28,7 +29,7 @@ export function collide(b: Battle, a: Fragment, c: Fragment) {
   const dx = c.x - a.x,
     dy = c.y - a.y,
     dz = c.z - a.z
-  const precise = b.rules === '0.6.8'
+  const precise = b.revision >= 8
   const ra = radiusOf(a),
     rc = radiusOf(c)
   const shape = precise ? prismContact(a, c) : undefined
@@ -45,7 +46,10 @@ export function collide(b: Battle, a: Fragment, c: Fragment) {
   const vx = c.vx - a.vx,
     vy = c.vy - a.vy,
     vz = c.vz - a.vz
-  const speed = vx * x + vy * y + vz * z + a.spin * armA - c.spin * armB
+  const turnLeft = shape?.torqueA ? angular(a, shape.torqueA) : undefined
+  const turnRight = shape?.torqueB ? angular(c, shape.torqueB) : undefined
+  const speed =
+    vx * x + vy * y + vz * z + (turnLeft?.speed ?? a.spin * armA) - (turnRight?.speed ?? c.spin * armB)
   if (
     b.boxes.some((o) => foundation(b.map, o) + o.h > Math.min(a.z, c.z) && intersect(a, dx, dy, o) <= 1)
   )
@@ -54,8 +58,8 @@ export function collide(b: Battle, a: Fragment, c: Fragment) {
     ic = 1 / c.mass
   const inertiaA = (12 * ia) / (a.width ** 2 + a.depth ** 2),
     inertiaB = (12 * ic) / (c.width ** 2 + c.depth ** 2)
-  const turnA = armA ** 2 * inertiaA,
-    turnB = armB ** 2 * inertiaB
+  const turnA = turnLeft?.inverse ?? armA ** 2 * inertiaA,
+    turnB = turnRight?.inverse ?? armB ** 2 * inertiaB
   const transfer = Math.max(0, -1.24 * speed)
   const freeImpulse = transfer / (ia + ic + turnA + turnB)
   if (freeImpulse * ia > 0.45) a.resting = false
@@ -83,6 +87,11 @@ export function collide(b: Battle, a: Fragment, c: Fragment) {
   c.vx += jx * mc
   c.vy += jy * mc
   c.vz += jz * mc
+  if (turnLeft && turnRight) {
+    if (ma) turnLeft.apply(impulse)
+    if (mc) turnRight.apply(-impulse)
+    return impulse
+  }
   if (ma) a.spin += armA * impulse * inertiaA
   if (mc) c.spin -= armB * impulse * inertiaB
   const twist = (x * ty - y * tx) * drag
@@ -95,7 +104,7 @@ export function collide(b: Battle, a: Fragment, c: Fragment) {
 // lower bearing surface again after a pile is disturbed or cover disappears.
 function supported(b: Battle, p: Fragment, pieces: { p: Fragment; r: number }[]) {
   if (p.z <= elevation(b.map, p.x, p.y) + 1e-6) return true
-  const precise = b.rules === '0.6.8'
+  const precise = b.revision >= 8
   if (
     b.boxes.some(
       (o) =>
@@ -104,6 +113,14 @@ function supported(b: Battle, p: Fragment, pieces: { p: Fragment; r: number }[])
     )
   )
     return true
+  if (p.rotation)
+    return pieces.some(
+      ({ p: q }) =>
+        q.resting &&
+        q.z < p.z &&
+        solid(q).top + 0.008 >= p.z &&
+        (prismContact(q, p, 0.008)?.z ?? 0) > 0.18,
+    )
   if (precise)
     return pieces.some(
       ({ p: q }) =>
@@ -125,7 +142,7 @@ type Move = (b: Battle, event: Collapse, p: Fragment, dt: number) => void
 export function advanceDebris(b: Battle, dt: number, move: Move) {
   if (!b.dirty && !b.collapses.some((e) => e.settled == null && e.tick < b.tick)) return
   // Include previously settled piles. A subsequent fall can dislodge them.
-  const precise = b.rules === '0.6.8'
+  const precise = b.revision >= 8
   const pieces = b.collapses
     .filter((e) => e.tick < b.tick)
     .flatMap((event) => event.fragments.map((p) => ({ event, p, r: precise ? reach(p) : radiusOf(p) })))
@@ -136,7 +153,12 @@ export function advanceDebris(b: Battle, dt: number, move: Move) {
       steps = Math.max(
         steps,
         Math.ceil(
-          ((Math.hypot(p.vx, p.vy, p.vz) + 9.81 * dt + (precise ? Math.abs(p.spin) * r : 0)) * dt) /
+          ((Math.hypot(p.vx, p.vy, p.vz) +
+            9.81 * dt +
+            (precise
+              ? (p.rotation ? Math.hypot(p.spin, p.pitchRate!, p.rollRate!) : Math.abs(p.spin)) * r
+              : 0)) *
+            dt) /
             (precise ? Math.min(p.width, thickness(p)) * 0.48 : r * 0.55),
         ),
       )
@@ -163,7 +185,13 @@ export function advanceDebris(b: Battle, dt: number, move: Move) {
     // bearing plane instead of counting the same weight as a fresh hit.
     if (precise) start.sort((a, b) => a.p.z - b.p.z)
     for (const { p, x, y, z } of start) {
-      if (precise && !p.resting && Math.hypot(p.vx, p.vy) < 0.18 && Math.abs(p.vz) < 0.45) {
+      if (
+        precise &&
+        !p.rotation &&
+        !p.resting &&
+        Math.hypot(p.vx, p.vy) < 0.18 &&
+        Math.abs(p.vz) < 0.45
+      ) {
         const support = pieces.find(
           ({ p: q }) =>
             q.resting &&
@@ -176,6 +204,11 @@ export function advanceDebris(b: Battle, dt: number, move: Move) {
           p.vx = p.vy = p.vz = p.spin = 0
           p.resting = true
         }
+      }
+      if (p.rotation && !p.resting && Math.hypot(p.vx, p.vy, p.vz) < 0.45 && supported(b, p, pieces)) {
+        stopTurning(p)
+        p.vx = p.vy = p.vz = 0
+        p.resting = true
       }
       if (p.resting) {
         if (!supported(b, p, pieces)) p.resting = p.bounced = false

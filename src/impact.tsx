@@ -1,3 +1,4 @@
+import { TissueResponse } from './responsePlots'
 import type { Track } from './anatomy'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowRight, Shield } from 'lucide-react'
@@ -244,6 +245,7 @@ export function ImpactDetail({
           depth={strike.tissue!.depth}
         />
       )}
+      {strike.response && <TissueResponse key={hit.contactIndex} response={strike.response} />}
       {armor && contact && before != null ? (
         <div className="plateImpact">
           <PlateGrid armor={armor} face={contact.face} zone={contact.zone} />

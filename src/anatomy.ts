@@ -157,8 +157,8 @@ export function anatomy(body: CollisionBody) {
     } else if (part === 'head' || limb) {
       const scaled = (scale: number) => ({ ...shape, radii: shape.radii.map((x) => x * scale) as Vec })
       if (region === 'skull') {
-        parts.push({ ...v, region: 'Skull', kind: 'Bone', shape: scaled(0.9) })
-        parts.push({ ...v, region: 'Brain', kind: 'Organ', shape: scaled(0.8) })
+        parts.push({ ...v, strains: undefined, region: 'Skull', kind: 'Bone', shape: scaled(0.9) })
+        parts.push({ ...v, strains: undefined, region: 'Brain', kind: 'Organ', shape: scaled(0.8) })
       } else if (body.detailed && (region === 'foot' || region === 'hand')) {
         const foot = region === 'foot'
         const origin = (x: number, y: number): Vec => [
@@ -206,6 +206,7 @@ export function anatomy(body: CollisionBody) {
         }
         parts.push({
           ...v,
+          strains: undefined,
           region: names[region],
           kind: 'Bone',
           shape: scaled(region === 'jaw' ? 0.64 : 0.51),

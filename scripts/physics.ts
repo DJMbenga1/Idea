@@ -17,6 +17,7 @@ const totals = {
   reloads: 0,
   retainedShots: 0,
   magazines: 0,
+  roofContacts: 0,
   coverContacts: 0,
   chipped: 0,
   grazes: 0,
@@ -146,6 +147,13 @@ for (let i = 0; i < runs; i++) {
         assert.ok(c.meters >= meters && c.meters <= shot.meters, label)
         energy = c.after
         meters = c.meters
+        if (c.roof) {
+          totals.roofContacts++
+          assert.ok(
+            c.material?.layers.every((l) => ['Tile', 'Timber'].includes(l.name)),
+            label,
+          )
+        }
         if (c.thickness != null) {
           const m = c.material
           assert.ok(m && m.strength > 0 && m.strength <= 1 && m.layers.length, label)
@@ -231,6 +239,11 @@ for (let i = 0; i < runs; i++) {
       if (new Set(hits.map((h) => h.victim)).size > 1) totals.multiplePeople++
       const lastExit = new Map<number, number>()
       for (const hit of hits) {
+        const response = hit.strike.response
+        assert.ok(
+          response && response.peak >= 0 && response.peak <= response.length * 0.22 && response.rise > 0,
+          label,
+        )
         const contact = shot.contacts[hit.contactIndex]
         assert.ok(contact?.outcome && contact.meters + 1e-6 >= (lastExit.get(hit.victim) ?? 0), label)
         if (contact.result === 'Through') {
@@ -304,6 +317,11 @@ for (let i = 0; i < runs; i++) {
     if (e.loads) {
       const sum = (v: number[]) => v.reduce((a, x) => a + x, 0)
       const walls = e.loads.faces ?? [e.loads]
+      for (const { beam, capacity } of walls)
+        if (beam) {
+          for (const data of [beam.sag, beam.slope, beam.moment])
+            assert.ok(data.length === capacity.length && data.every(Number.isFinite))
+        }
       if (walls.length > 1) totals.crossWall++
       assert.ok(
         Math.abs(sum(walls.flatMap((row) => row.load)) - sum(walls.flatMap((row) => row.weights))) <
@@ -324,7 +342,12 @@ for (let i = 0; i < runs; i++) {
       e.settled != null,
       e.fragments.every((p) => p.resting),
     )
-    for (const p of e.fragments) assert.ok(Number.isFinite(p.x + p.y + p.z) && p.mass > 0)
+    for (const p of e.fragments) {
+      assert.ok(Number.isFinite(p.x + p.y + p.z) && p.mass > 0)
+      assert.ok(p.rotation && Math.abs(Math.hypot(...p.rotation) - 1) < 1e-8)
+      assert.ok([p.rollRate, p.pitchRate, p.spin].every(Number.isFinite))
+      if (p.resting) assert.equal(Math.hypot(p.rollRate!, p.pitchRate!, p.spin), 0)
+    }
     totals.fragments += e.fragments.length
     totals.debrisHits += e.strikes.length
   }

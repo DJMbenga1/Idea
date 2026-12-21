@@ -163,6 +163,7 @@ export interface Round extends Point {
   near: Set<Unit>
   pierced: Set<Box>
   credited?: boolean
+  roofPass?: Map<NonNullable<import('./arena').Box['roof']>, Set<number>>
   passages?: Map<Unit, import('./passages').Passage[]>
 }
 export type Streak = {
@@ -295,6 +296,7 @@ export class Battle {
   unstable: Pending[] = []
   rubble: (Box & { tick: number; shooter: number; shot: number; contact: number })[] = []
   oppositionLeader?: Unit
+  readonly revision: number
   get map() {
     return this.plan.mission.map
   }
@@ -324,6 +326,7 @@ export class Battle {
     public plan: Plan,
     public rules: Rules = currentRules,
   ) {
+    this.revision = Number(rules.split('.')[2])
     const { team, mission, reserve, start, route } = plan
     this.center = objective(mission.defend)
     this.duration = mission.defend ? 60 : limit

@@ -1,3 +1,4 @@
+import { orient, rotate, solid, stopTurning } from './tumble'
 import { sweepPrism, corners, thickness } from './prism'
 import { advanceDebris } from './debris'
 import { elevation, foundation, intersect, type Box, type CoverState, type Point } from './arena'
@@ -20,6 +21,9 @@ export type Fragment = Point & {
   vz: number
   angle: number
   spin: number
+  rotation?: [number, number, number, number]
+  rollRate?: number
+  pitchRate?: number
   width: number
   depth: number
   mass: number
@@ -104,6 +108,7 @@ function release(
         resting: false,
       })
     }
+  if (b.revision >= 9) for (const p of fragments) orient(p, (rand() - 0.5) * 8, (rand() - 0.5) * 8)
   b.collapses.push({
     area,
     source,
@@ -144,7 +149,7 @@ export function checkSupport(
       })
     }
   }
-  if (b.rules === '0.6.7' || b.rules === '0.6.8') {
+  if (b.revision >= 7) {
     const loads = redistribute(b, box, source)
     if (fallen) b.collapses.at(-1)!.loads = loads
     return
@@ -168,7 +173,11 @@ export function checkSupport(
 // Recompute every connected support after a loss of capacity
 // or weight. A scheduled failure can be relieved before it takes effect.
 function redistribute(b: Battle, box: Box, source: Source) {
-  const snapshot = loadSnapshot(box)
+  const snapshot = loadSnapshot(box, b.revision >= 9)
+  if (box.frame && snapshot.faces && b.revision >= 9) {
+    for (const { face, beam } of snapshot.faces)
+      if (face === 'North' || face === 'South') box.frame.roof[face] = beam?.sag
+  }
   if (snapshot.faces)
     for (const row of snapshot.faces) schedule(b, box.frame!.walls[row.face], source, row)
   else schedule(b, box.structure!, source, snapshot)
@@ -211,7 +220,7 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   const dx = p.vx * dt,
     dy = p.vy * dt,
     dz = (p.vz - 4.905 * dt) * dt
-  const precise = b.rules === '0.6.8'
+  const precise = b.revision >= 8
   let t = 1
   let floor = elevation(b.map, p.x + dx, p.y + dy)
   // A fragment that encounters a wall falls down its face. Pieces landing
@@ -233,33 +242,49 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   const x = p.x + t * dx,
     y = p.y + t * dy
   if (t < 1) floor = elevation(b.map, x, y)
-  const z = Math.max(floor, p.z + dz)
+  const next = { ...p, x, y }
+  if (p.rotation) {
+    rotate(next, dt)
+    if (b.boxes.some((o) => foundation(b.map, o) + o.h > p.z && sweepPrism(next, 0, 0, o) === 0)) {
+      next.rotation = p.rotation
+      stopTurning(p)
+    }
+  }
+  // Keep the mass center on its ballistic path as the lowest vertex changes.
+  const shift = p.rotation ? solid(p).center.z - solid(next).center.z : 0
+  const z = Math.max(floor, p.z + dz + shift)
+  next.z = z
   p.vz -= 9.81 * dt
   if (!p.bounced)
     for (const u of b.units) {
       if (u.down || u.reserve || Math.hypot(p.x - u.x, p.y - u.y) > 1.6) continue
       const c = Math.cos(u.face),
         s = Math.sin(u.face)
-      const probes = precise ? [p, ...corners(p)] : [p]
+      const probes = p.rotation ? solid(p).points : precise ? [p, ...corners(p)] : [p]
       let hit: ReturnType<typeof bodyHit>
       let contact = p as Point,
         height = p.z
-      for (const start of probes)
-        for (const offset of precise ? [0, thickness(p)] : [0]) {
+      for (const [index, start] of probes.entries())
+        for (const offset of precise && !p.rotation ? [0, thickness(p)] : [0]) {
+          const vertex = p.rotation ? solid(next).points[index] : undefined
+          const sx = vertex ? vertex.x - start.x : t * dx,
+            sy = vertex ? vertex.y - start.y : t * dy
+          const sz = p.rotation ? solid(p).points[index].z : p.z + offset
+          const rise = vertex ? vertex.z - sz : z - p.z
           const a = start.x - u.x,
             d = start.y - u.y
           const strike = bodyHit(
             u,
             b.time,
-            [a * c + d * s, d * c - a * s, p.z + offset - elevation(b.map, u.x, u.y)],
-            [t * (dx * c + dy * s), t * (dy * c - dx * s), z - p.z],
+            [a * c + d * s, d * c - a * s, sz - elevation(b.map, u.x, u.y)],
+            [sx * c + sy * s, sy * c - sx * s, rise],
             hit?.t ?? 1,
             precise,
           )
           if (strike) {
             hit = strike
-            contact = { x: start.x + t * dx * hit.t, y: start.y + t * dy * hit.t }
-            height = p.z + offset + (z - p.z) * hit.t
+            contact = { x: start.x + sx * hit.t, y: start.y + sy * hit.t }
+            height = sz + rise * hit.t
           }
         }
       if (!hit) continue
@@ -284,8 +309,13 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   p.y = y
   p.z = z
   const previous = p.angle
-  p.angle += p.spin * dt
-  if (precise && b.boxes.some((o) => foundation(b.map, o) + o.h > z && sweepPrism(p, 0, 0, o) === 0)) {
+  if (p.rotation) p.rotation = next.rotation
+  else p.angle += p.spin * dt
+  if (
+    precise &&
+    !p.rotation &&
+    b.boxes.some((o) => foundation(b.map, o) + o.h > z && sweepPrism(p, 0, 0, o) === 0)
+  ) {
     p.angle = previous
     p.spin = 0
   }
@@ -294,10 +324,17 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
     p.vz *= -0.18
     p.vx *= 0.38
     p.vy *= 0.38
+    if (p.rotation) {
+      const g = solid(p),
+        foot = g.points.find((v) => v.z <= p.z + 1e-7)!
+      p.rollRate = 0.4 * p.rollRate! + (foot.y - p.y) * p.vz * 6
+      p.pitchRate = 0.4 * p.pitchRate! - (foot.x - p.x) * p.vz * 6
+    }
     p.spin *= 0.4
     p.bounced = true
   } else {
-    p.vx = p.vy = p.vz = p.spin = 0
+    p.vx = p.vy = p.vz = 0
+    stopTurning(p)
     p.resting = true
   }
 }
@@ -311,7 +348,7 @@ export function settleStructures(b: Battle, dt: number) {
     const { section, source } = job
     if ('roof' in job) {
       release(b, job.roof, section, source, 'Roof')
-      if (b.rules === '0.6.7' || b.rules === '0.6.8') {
+      if (b.revision >= 7) {
         job.span.dropped.add(section)
         if (job.frame) {
           b.collapses.at(-1)!.loads = redistribute(b, { ...job.roof, frame: job.frame }, source)
@@ -331,7 +368,7 @@ export function settleStructures(b: Battle, dt: number) {
     const { wall } = job
     const box = b.boxes.find((o) => o.structure === wall && includesSection(o, section))
     if (!box) continue
-    const loads = b.rules === '0.6.7' || b.rules === '0.6.8' ? loadSnapshot(box) : undefined
+    const loads = b.revision >= 7 ? loadSnapshot(box, b.revision >= 9) : undefined
     const load = loads?.load[section] ?? job.load
     const before = wall.health[section]
     if (!before || before >= load) continue
@@ -346,7 +383,7 @@ export function settleStructures(b: Battle, dt: number) {
     if (loads) b.collapses.at(-1)!.loads = loads
     b.log((box.face ?? 'Mill') + ' wall collapsed · lost support')
   }
-  if (b.rules === '0.6.7' || b.rules === '0.6.8') return advanceDebris(b, dt, move)
+  if (b.revision >= 7) return advanceDebris(b, dt, move)
   for (const event of b.collapses) {
     if (b.dirty)
       for (const p of event.fragments) {

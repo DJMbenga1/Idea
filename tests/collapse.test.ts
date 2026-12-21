@@ -1,3 +1,4 @@
+import { solid } from '../src/tumble'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { building, clear, foundation, type Box } from '../src/arena'
@@ -115,9 +116,10 @@ test('losing both eaves releases one roof strip and leaves adjacent roof support
   assert.equal(roof.section, 1)
   assert.equal(roof.area.w, 2)
   const piece = roof.fragments[5]
-  const { z, vz } = piece
+  const { vz } = piece
+  const z = solid(piece).center.z
   advance(1)
-  assert.ok(Math.abs(piece.z - (z + vz / hz - 4.905 / hz ** 2)) < 1e-8)
+  assert.ok(Math.abs(solid(piece).center.z - (z + vz / hz - 4.905 / hz ** 2)) < 1e-8)
   assert.ok(Math.abs(piece.vz - (vz - 9.81 / hz)) < 1e-8)
   advance(2 * hz)
   assert.ok(roof.fragments.every((p) => p.resting && p.z >= 0))

@@ -11,7 +11,14 @@ export interface Box extends Point {
   // solver checks its walls individually, including the far wall.
   shell?: Box[]
   // Each strip of a gable roof rests on the two opposing eaves.
-  roof?: { y: number; d: number; released: Set<number>; dropped: Set<number> }
+  roof?: {
+    North?: number[]
+    South?: number[]
+    y: number
+    d: number
+    released: Set<number>
+    dropped: Set<number>
+  }
   face?: 'North' | 'South' | 'East' | 'West'
   base?: number
   structure?: CoverState

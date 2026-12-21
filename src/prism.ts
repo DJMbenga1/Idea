@@ -1,18 +1,13 @@
 import type { Box, Point } from './arena'
 import type { Fragment } from './collapse'
 
-// Local plan of a chipped tile or brick. Geometry, rotation and scale are
-// shared by rendering and the collision tests. z is the lower face.
-export const outline = [
-  [0, 0.08],
-  [0.92, 0],
-  [1, 0.68],
-  [0.83, 1],
-  [0, 0.9],
-]
-export const thickness = (p: Fragment) => Math.min(0.24, 0.65 * p.depth)
-export const reach = (p: Fragment) => Math.hypot(p.width, p.depth) / 2
+import { outline, thickness, solid, solidContact } from './tumble'
+export { outline, thickness }
+// The broad phase encloses the prism at every orientation. Fragment z tracks its lowest vertex.
+export const reach = (p: Fragment) =>
+  (p.rotation ? Math.hypot(p.width, p.depth, thickness(p)) : Math.hypot(p.width, p.depth)) / 2
 export function corners(p: Fragment) {
+  if (p.rotation) return solid(p).hull
   const c = Math.cos(p.angle),
     s = Math.sin(p.angle)
   return outline.map(([u, v]) => {
@@ -43,6 +38,7 @@ function interval(points: Point[], x: number, y: number) {
 
 // Vertical extrusion adds one shared face normal to the polygon axes.
 export function prismContact(a: Fragment, b: Fragment, tolerance = 0) {
+  if (a.rotation || b.rotation) return solidContact(a, b, tolerance)
   const up = a.z + thickness(a) - b.z,
     down = b.z + thickness(b) - a.z
   let depth = Math.min(up, down)
@@ -68,7 +64,14 @@ export function prismContact(a: Fragment, b: Fragment, tolerance = 0) {
   const u = interval(left, -y, x),
     v = interval(right, -y, x)
   const tangent = (Math.max(u.min, v.min) + Math.min(u.max, v.max)) / 2
-  return { ...normal, depth, armA: tangent + a.x * y - a.y * x, armB: tangent + b.x * y - b.y * x }
+  return {
+    ...normal,
+    depth,
+    torqueA: undefined,
+    torqueB: undefined,
+    armA: tangent + a.x * y - a.y * x,
+    armB: tangent + b.x * y - b.y * x,
+  }
 }
 
 // Time interval during which a translating polygon overlaps standing cover.

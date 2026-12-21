@@ -1,3 +1,4 @@
+import { deform } from './deformation'
 import { vertices } from './contours'
 import { anatomy } from './anatomy'
 import { castBody, type Vec } from './body'
@@ -27,16 +28,18 @@ export function impactFrame({ strike }: ImpactReview, profile: boolean, size: nu
     top = Infinity,
     bottom = -Infinity,
     end = -Infinity
-  const bounds = body.volumes.map(({ center, shape }) => {
+  const bounds = body.volumes.map(({ center, shape, strains }) => {
     let x0 = Infinity,
       x1 = -Infinity,
       y0 = Infinity,
       y1 = -Infinity
-    const radius =
+    let radius =
       'radii' in shape
         ? Math.max(...shape.radii) * (shape.contour ? 1.25 : 1)
         : Math.max(shape.radius, shape.tip)
-    for (const p of 'end' in shape ? [center, shape.end] : [center]) {
+    for (const strain of strains ?? []) radius /= Math.sqrt(strain.ratio)
+    for (const rest of 'end' in shape ? [center, shape.end] : [center]) {
+      const p = strains?.reduce((v, s) => deform(v, s), rest) ?? rest
       const x = dot(p, right),
         y = -dot(p, vertical)
       x0 = Math.min(x0, x - radius)

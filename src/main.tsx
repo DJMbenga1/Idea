@@ -193,7 +193,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.6.8</small>
+            Blackridge<small>PMC Manager · v0.6.9</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -474,7 +474,8 @@ function App() {
               open, the cursor follows your selection. The table lists distance and energy absorbed in
               each layer. Turn off Show anatomy to see plate coverage. A shallow clip that misses bones
               and organs counts as a graze. Select the name beside At impact to inspect that soldier.
-              Expand Plate integrity to compare both plates at the current battle time.
+              Expand Tissue response and drag the slider to see how quickly the region compresses and
+              recovers. Expand Plate integrity to compare both plates at the current battle time.
             </p>
             <h3>Follow a magazine</h3>
             <p>
@@ -508,9 +509,10 @@ function App() {
             <p>
               Resistance shows how much of the original material strength remained before impact. The
               table lists the layers along the shot line and the energy each absorbed. A glancing strike
-              can deflect off stone or brick. A hit on a house lifts the roof for a cutaway. A round can
-              cross the room and strike a second wall. Soldiers need a gap to enter. A hit close to a
-              previous chip can pass deeper into the same material.
+              can deflect off stone, brick or roof tile. A wall hit opens a cutaway view. The roof still
+              intercepts rounds until its supports fail and the strip drops. A round can cross the room
+              and strike a second wall. Soldiers need a gap to enter. A hit close to a previous chip can
+              pass deeper into the same material.
             </p>
             <h3>Follow a collapse</h3>
             <p>
@@ -522,9 +524,10 @@ function App() {
             <p>
               Select a wall under Share of transferred load to see how much weight reached it through
               corners and roof supports. The gold bars show extra weight on each section. Teal shows
-              remaining capacity. An overloaded section may buckle after a delay. Losing either end
-              support drops a roof strip and takes its weight off the wall. Falling pieces collide,
-              dislodge earlier debris and can interrupt a soldier’s aim. Rubble slows movement.
+              remaining capacity. Header bend magnifies the sag at each section. An overloaded section
+              may buckle after a delay. Losing either end support drops a roof strip and takes its weight
+              off the wall. Falling pieces tumble, collide, dislodge earlier debris and can interrupt a
+              soldier’s aim. Rubble slows movement.
             </p>
             <h3>Wounds and first aid</h3>
             <p>

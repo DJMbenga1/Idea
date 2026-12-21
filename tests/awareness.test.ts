@@ -205,12 +205,12 @@ test('plan continuity drops immediately with incoming fire', () => {
   assert.ok(u.mind.options.every((o) => !('Continue current plan' in o.factors)))
 })
 test('event stepping finds the first matching tick and inspecting observations leaves replay identical', () => {
-  const plan = pairsReplay(42840),
+  const plan = pairsReplay(42846),
     b = new Battle(plan)
   const seen = new Map<string, number>()
   while (!b.outcome) {
     b.step()
-    const u = b.units[4]
+    const u = b.units[0]
     for (const s of stops) if (occurred(b, u, s) && !seen.has(s)) seen.set(s, b.tick)
     for (const v of b.units) {
       const m = v.mind
@@ -234,11 +234,11 @@ test('event stepping finds the first matching tick and inspecting observations l
     'shot',
   ] as const) {
     const tick = seen.get(key)!
-    assert.ok(tick > 1)
+    assert.ok(tick > 1, key)
     const r = resume({ plan, tick: tick - 1, commands: [] }, false)
-    assert.ok(!occurred(r, r.units[4], key))
+    assert.ok(!occurred(r, r.units[0], key))
     r.step()
-    assert.ok(occurred(r, r.units[4], key))
+    assert.ok(occurred(r, r.units[0], key))
   }
   const r = resume({ plan, tick: seen.get('report')!, commands: [] }, false)
   while (!r.outcome) r.step()

@@ -1,3 +1,4 @@
+import { applyResponses, deform, type Strain } from './deformation'
 import { contourEntry, contourFor, type Contour } from './contours'
 import { swapProgress } from './feed'
 import { plateAt, type Plate, type PlateContact } from './armor'
@@ -330,6 +331,7 @@ const upright: Axes = { front: [1, 0, 0], right: [0, 1, 0], up: [0, 0, 1] }
 // Keep the exact collision geometry used by a hit. Only numerical data is
 // stored in a replay, with no references back to live soldiers or weapons.
 export interface Volume {
+  strains?: Strain[]
   part: Part
   region: string
   limb?: Limb
@@ -401,12 +403,19 @@ export function collisionBody(u: Unit, time: number, detailed = false) {
       joint('leg', 'foot', offset(l.boot, 0.05, 0, -0.012), [0.15, 0.071, 0.077])
     }
   }
-  return { hip: p.hip, front, right, up, length, volumes, detailed }
+  const body = { hip: p.hip, front, right, up, length, volumes, detailed }
+  if (detailed && u.wounds.length) applyResponses(u, time, body)
+  return body
 }
 export type CollisionBody = ReturnType<typeof collisionBody>
 
 export function castVolume(body: CollisionBody, volume: Volume, a: Vec, v: Vec) {
   const { center, shape } = volume
+  if (volume.strains)
+    for (let i = volume.strains.length - 1; i >= 0; i--) {
+      a = deform(a, volume.strains[i], true)
+      v = deform(v, volume.strains[i], true, true)
+    }
   if ('radii' in shape) {
     const { front, right, up } = shape.axes ?? body
     const [depth, width, height] = shape.radii
@@ -450,6 +459,7 @@ export function castBody(body: CollisionBody, a: Vec, v: Vec, maxT: number, cand
 }
 
 export interface BodyStrike extends Strike {
+  response?: import('./deformation').Response
   body: CollisionBody
   index: number
   point: Vec

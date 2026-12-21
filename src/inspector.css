@@ -2176,3 +2176,39 @@
 .frameLoads button b {
   font-size: 14px;
 }
+.responsePlot {
+  margin: 10px 0;
+  padding: 9px;
+  border-radius: 5px;
+  background: #11191d;
+  color: #b3c6c9;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.responsePlot summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--aqua);
+}
+.responsePlot > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px;
+}
+.responsePlot svg {
+  width: 100%;
+  display: block;
+  margin: 5px 0;
+  fill: currentColor;
+}
+.responsePlot input[type='range'] {
+  width: 100%;
+  margin: 6px 0 10px;
+  accent-color: var(--gold);
+}
+.responsePlot b {
+  text-transform: none;
+  color: var(--gold);
+}

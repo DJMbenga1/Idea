@@ -1,3 +1,4 @@
+import { HeaderBend } from './responsePlots'
 import { useState } from 'react'
 import { timecode } from './analysis'
 import { coverLabel } from './coverImpact'
@@ -12,7 +13,7 @@ export type ReviewCollapse = (index: number, offset?: number, watch?: boolean) =
 function Loads({ event }: { event: Collapse }) {
   const [face, setFace] = useState(event.area.face)
   const faces = event.loads!.faces
-  const { capacity, load } = faces?.find((f) => f.face === face) ?? event.loads!
+  const { capacity, load, beam } = faces?.find((f) => f.face === face) ?? event.loads!
   const sum = (arr: number[]) => arr.reduce((a, n) => a + n, 0)
   const total = faces ? sum(faces.flatMap((f) => f.load)) : 0
   const scale = 100 / Math.max(1, ...load)
@@ -31,6 +32,7 @@ function Loads({ event }: { event: Collapse }) {
           </div>
         </div>
       )}
+      {beam && <HeaderBend beam={beam} />}
       <div className="wallLoads">
         <div>
           <span>{event.support ? 'Before failure' : 'After failure'}</span>
@@ -108,7 +110,7 @@ export function CollapseReview({
         <span>
           <b>{highest.toFixed(1)} m</b>Highest
         </span>
-        {(b.rules === '0.6.7' || b.rules === '0.6.8') && (
+        {b.revision >= 7 && (
           <span>
             <b>{event.contacts}</b>Collisions
           </span>

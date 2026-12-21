@@ -543,6 +543,13 @@ export function Shots({
                       {Math.round(c.material.strength * 100)}% resistance
                     </small>
                   )}
+                  {c.roof &&
+                    c.material?.layers.map((l) => (
+                      <small key={l.name}>
+                        {l.name} · {(100 * l.traveled).toFixed(1)} cm traveled · {percent(l.absorbed)}{' '}
+                        absorbed
+                      </small>
+                    ))}
                   {c.incidence != null && (
                     <small>
                       {c.thickness?.toFixed(2)} m in line of fire ·{' '}

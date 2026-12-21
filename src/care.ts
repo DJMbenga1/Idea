@@ -5,6 +5,8 @@ import type { Limb, Part, Stance } from './body'
 import type { Unit, Battle } from './sim'
 
 export interface Wound {
+  region?: string
+  response?: import('./deformation').Response
   part: Part
   limb?: Limb
   time: number

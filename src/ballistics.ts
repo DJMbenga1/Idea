@@ -21,6 +21,7 @@ export interface Contact extends Position {
   thickness?: number
   incidence?: number
   remaining?: number
+  roof?: { face: 'North' | 'South'; section: number }
   damage?: CoverDamage
   material?: MaterialTrace
 }
@@ -68,7 +69,9 @@ export function record(
   surface: string,
   result: Contact['result'],
   after = 0,
-  detail: Partial<Pick<Contact, 'incidence' | 'remaining' | 'thickness' | 'damage' | 'material'>> = {},
+  detail: Partial<
+    Pick<Contact, 'incidence' | 'remaining' | 'thickness' | 'damage' | 'material' | 'roof'>
+  > = {},
 ) {
   const { x, y, z, energy, shot } = r
   shot.contacts.push({

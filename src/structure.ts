@@ -1,10 +1,15 @@
+import { bend, system, type Matrix, type Bending } from './bending'
 import type { Box, CoverState } from './arena'
 import { sectionWidth } from './destruction'
 
 // Relative game loads. Treat the surviving wall as vertical springs
 // connected by a continuous header. The unsupported weight of each bay
 // travels through the header, including across more than one missing bay.
-export function wallLoads(box: Box, wall: CoverState) {
+export function wallLoads(
+  box: Box,
+  wall: CoverState,
+  flex = false,
+): { capacity: number[]; load: number[]; weights: number[]; beam?: Bending } {
   const capacity = wall.health.slice()
   const n = capacity.length,
     step = sectionWidth(wall)
@@ -25,6 +30,22 @@ export function wallLoads(box: Box, wall: CoverState) {
   })
   const load = Array<number>(n).fill(0)
   if (first < 0 || !weights.some(Boolean)) return { capacity, load, weights }
+  if (flex) {
+    const matrix = system(2 * n)
+    const beam = bend(matrix, 0, capacity, step, Math.min(wall.w, wall.d))
+    for (let i = 0; i < n; i++) {
+      matrix[i][2 * n] = weights[i]
+      matrix[i][i] += stiffness[i]
+      if (i) {
+        matrix[i][i] += coupling
+        matrix[i - 1][i - 1] += coupling
+        matrix[i][i - 1] -= coupling
+        matrix[i - 1][i] -= coupling
+      }
+    }
+    const u = solve(matrix)
+    return { capacity, weights, load: stiffness.map((k, i) => k * u[i]), beam: beam(u) }
+  }
   // Solve (vertical stiffness + header coupling) * deflection = weight.
   // The banded matrix has only two off-diagonals, both -coupling.
   const rhs = weights.slice()
@@ -76,18 +97,19 @@ export function connectHouse(walls: Box[]) {
 // Solve the coupled spring network for a small house. Headers meet at the
 // four corners. Each roof strip ties the two eaves until it actually drops.
 // Only the added weight over openings is included in the demand.
-export function houseLoads(frame: HouseFrame): FaceLoads[] {
+export function houseLoads(frame: HouseFrame, flex = false): FaceLoads[] {
   const { walls, roof, height } = frame
   let n = 0
   const offsets = {} as Record<Face, number>
-  const output = faces.map((face) => {
+  const output: FaceLoads[] = faces.map((face) => {
     offsets[face] = n
     const capacity = walls[face].health.slice()
     n += capacity.length
     return { face, capacity, load: capacity.map(() => 0), weights: capacity.map(() => 0) }
   })
   if (!output.some((row) => row.capacity.some(Boolean))) return output
-  const matrix = Array.from({ length: n }, () => new Float64Array(n + 1))
+  const matrix = system(flex ? 2 * n : n)
+  const beams = new Map<Face, ReturnType<typeof bend>>()
   function tie(a: number, b: number, k: number) {
     matrix[a][a] += k
     matrix[b][b] += k
@@ -99,13 +121,16 @@ export function houseLoads(frame: HouseFrame): FaceLoads[] {
     const start = offsets[face],
       w = walls[face],
       step = sectionWidth(w)
+    if (flex) beams.set(face, bend(matrix, start, capacity, step, Math.min(w.w, w.d)))
     const header = (step * 0.14 * height) / (7.5 * Math.min(w.w, w.d))
     for (const [j, h] of capacity.entries()) {
       const i = start + j
       if (j) tie(i - 1, i, 0.21 * (2 / step) ** 2)
       const eave = face === 'North' || face === 'South'
       if (h > 0) matrix[i][i] += 0.45 + 0.55 * h
-      else weights[j] = matrix[i][n] = header + (eave && !roof.dropped.has(j) ? 0.03 * step * roof.d : 0)
+      else
+        weights[j] = matrix[i][matrix.length] =
+          header + (eave && !roof.dropped.has(j) ? 0.03 * step * roof.d : 0)
       if (face === 'North' && !roof.dropped.has(j)) tie(i, offsets.South + j, (0.12 * step) / roof.d)
     }
   }
@@ -113,6 +138,22 @@ export function houseLoads(frame: HouseFrame): FaceLoads[] {
   tie(last('North'), offsets.East, 0.13)
   tie(offsets.South, last('West'), 0.13)
   tie(last('South'), last('East'), 0.13)
+  const displacement = solve(matrix)
+  for (const row of output) row.beam = beams.get(row.face)?.(displacement)
+  for (const { face, capacity, load } of output)
+    for (const [j, h] of capacity.entries()) {
+      if (h) load[j] = displacement[offsets[face] + j] * (0.45 + 0.55 * h)
+    }
+  return output
+}
+
+export function loadSnapshot(box: Box, flex = false): LoadSnapshot {
+  if (!box.frame) return wallLoads(box, box.structure!, flex)
+  const faces = houseLoads(box.frame, flex)
+  return { ...faces.find((f) => f.face === box.face)!, faces }
+}
+function solve(matrix: Matrix) {
+  const n = matrix.length
   // The connected frame is positive definite while any support survives.
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
@@ -126,15 +167,5 @@ export function houseLoads(frame: HouseFrame): FaceLoads[] {
     for (let j = i + 1; j < n; j++) x -= matrix[i][j] * displacement[j]
     displacement[i] = x / matrix[i][i]
   }
-  for (const { face, capacity, load } of output)
-    for (const [j, h] of capacity.entries()) {
-      if (h) load[j] = displacement[offsets[face] + j] * (0.45 + 0.55 * h)
-    }
-  return output
-}
-
-export function loadSnapshot(box: Box): LoadSnapshot {
-  if (!box.frame) return wallLoads(box, box.structure!)
-  const faces = houseLoads(box.frame)
-  return { ...faces.find((f) => f.face === box.face)!, faces }
+  return displacement
 }

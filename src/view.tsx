@@ -1,3 +1,4 @@
+import { solid } from './tumble'
 import { outline } from './prism'
 import type { Collapse } from './collapse'
 import { sectionWidth, type CoverDamage } from './destruction'
@@ -476,15 +477,41 @@ function debris(g: Ctx, b: Battle) {
     }
     for (const [i, p] of event.fragments.entries()) {
       const w = p.width,
-        h =
-          b.rules === '0.6.8'
-            ? p.depth
-            : p.depth * (p.resting ? 0.71 : 0.8 + 0.27 * Math.sin(p.angle * 2))
+        h = b.revision >= 8 ? p.depth : p.depth * (p.resting ? 0.71 : 0.8 + 0.27 * Math.sin(p.angle * 2))
       const tint = roof
         ? ['#ae5734', '#c3734c', '#87452e']
         : brick
           ? ['#ab7359', '#9c6247', '#b98970']
           : ['#cac0a0', '#ad9173', '#c7ab8a']
+      if (p.rotation) {
+        const { points, normals } = solid(p)
+        const face = (indices: number[], color: string) => {
+          const xy = indices.flatMap((j) => [points[j].x, (points[j].y - points[j].z) * scaleY])
+          poly(g, color, ...xy)
+          for (let k = 0; k < xy.length; k += 2)
+            line(
+              g,
+              '#35211988',
+              0.016,
+              xy[k],
+              xy[k + 1],
+              xy[(k + 2) % xy.length],
+              xy[(k + 3) % xy.length],
+            )
+        }
+        const n = outline.length
+        for (let j = 0; j < n; j++) {
+          const normal = normals[j + 1],
+            k = (j + 1) % n
+          if (normal.y + normal.z > 0) face([j, k, k + n, j + n], normal.z > 0 ? tint[2] : '#563e30')
+        }
+        const front = normals[0].y + normals[0].z > 0
+        face(
+          outline.map((_, j) => (front ? j + n : j)),
+          tint[i % 3],
+        )
+        continue
+      }
       g.save()
       g.translate(p.x, (p.y - p.z) * scaleY)
       g.rotate(p.angle)
@@ -505,7 +532,7 @@ function debris(g: Ctx, b: Battle) {
         0,
         h * 1.18,
       )
-      if (b.rules === '0.6.8') poly(g, tint[i % 3], ...outline.flatMap(([x, y]) => [x * w, y * h]))
+      if (b.revision >= 8) poly(g, tint[i % 3], ...outline.flatMap(([x, y]) => [x * w, y * h]))
       else poly(g, tint[i % 3], 0, 0.035, w * 0.92, 0, w, h * 0.68, w * 0.83, h, 0, h * 0.9)
       line(g, '#ffe6bb99', 0.018, 0, 0.035, w * 0.92, 0)
       line(g, '#35211988', 0.019, 0, h * 0.89, w * 0.8, h * 0.97)
