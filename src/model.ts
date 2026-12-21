@@ -21,7 +21,7 @@ export const weapons = [
     weight: 3.5,
   },
   {
-    name: 'M4A1',
+    name: 'CAR-15',
     type: 'Carbine',
     price: 1100,
     speed: 830,
@@ -93,12 +93,12 @@ const people = [
   ['Lukas Berg', 'Norway', 36, 14, 16, 14, 14, 16, 12],
   ['Rafael Costa', 'Portugal', 25, 11, 10, 13, 17, 7, 13],
   ['Amina Traoré', 'Mali', 29, 13, 15, 16, 15, 10, 14],
-  ['Pavel Novak', 'Czechia', 41, 14, 16, 11, 16, 12, 11],
+  ['Pavel Novak', 'Czechoslovakia', 41, 14, 16, 11, 16, 12, 11],
   ['Karim Nasser', 'Lebanon', 32, 16, 13, 11, 15, 10, 14],
   ['Jack Reid', 'Australia', 48, 15, 17, 15, 10, 18, 16],
   ['Devin Reed', 'United States', 25, 12, 10, 14, 18, 9, 11],
   ['Nora Ryan', 'Ireland', 30, 15, 13, 17, 11, 13, 15],
-  ['Filip Kral', 'Slovakia', 35, 15, 16, 12, 16, 10, 12],
+  ['Filip Kral', 'Czechoslovakia', 35, 15, 16, 12, 16, 10, 12],
 ] as const
 const surnames = [
   'Kowal',
@@ -178,7 +178,7 @@ export const cash = (n: number) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLo
 export const clock = (seconds: number) =>
   [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((n) => String(n).padStart(2, '0')).join(':')
 export const date = (day: number) =>
-  new Date(Date.UTC(2005, 2, 13 + day)).toLocaleDateString('en-GB', {
+  new Date(Date.UTC(1986, 2, 13 + day)).toLocaleDateString('en-GB', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -197,7 +197,9 @@ export interface Mission {
   defend: boolean
   name: string
   location: string
-  client: string
+  client: Faction
+  enemy: Faction
+  adjustment: number
   story: string
   count: number
   pay: number
@@ -230,71 +232,94 @@ export interface RecordBattle {
   commands: Command[]
   tick: number
 }
-export const places = ['Karsk Valley', 'Lesna Outskirts', 'Drava Pass']
+export type Faction = 'USA' | 'USSR'
+export type Standing = Record<Faction, number>
+export const armies = { USA: 'U.S. Army', USSR: 'Soviet Army' }
+export const places = ['Karsk Valley', 'Lesna Depot', 'Drava Pass', 'Belov Mill']
 const jobs = [
   [
-    'Dustfall',
-    'Karsk Cooperative',
-    'Militia have closed the only road into the valley. Take the crossroads to reopen the supply route.',
+    [
+      'Dustfall',
+      'Armor is massing beyond the valley. Take the crossroads before the first tanks reach the river.',
+    ],
+    [
+      'Hollow Pine',
+      'A field hospital is cut off east of Karsk. Clear the junction for the ambulance column.',
+    ],
+    ['Crosswind', 'A transport went down in the orchards. Hold the crossroads for the recovery crew.'],
   ],
   [
-    'Iron Gate',
-    'Civil Transit Authority',
-    'A patrol is closing in on the rail depot. Hold the western approach until the morning convoy gets through.',
+    [
+      'Iron Gate',
+      'The last fuel train is still loading. Defend the west entrance until it clears the yard.',
+    ],
+    [
+      'Red Signal',
+      'A radio crew is changing frequencies in the signal box. Hold the depot until the new link is up.',
+    ],
+    [
+      'Static Line',
+      'Our engineers are pulling the switches on the main line. Keep the depot in our hands.',
+    ],
   ],
   [
-    'Cold Front',
-    'Ministry of Works',
-    'Survey crews are stranded beyond the pass. Secure the approach so their vehicles can get through.',
+    [
+      'Cold Front',
+      'A patrol controls the road to the radar station. Take the fork before our relief column arrives.',
+    ],
+    [
+      'Last Light',
+      'The high road is the last way out for our wounded. Secure the junction before nightfall.',
+    ],
+    [
+      'Nightjar',
+      'Fog has grounded the helicopters. Seize the mountain junction to open a resupply route.',
+    ],
   ],
   [
-    'Hollow Pine',
-    'Karsk Forestry',
-    'Armed looters have moved into the logging district. Regain control of the access road.',
-  ],
-  [
-    'Red Signal',
-    'Eastern Telecom',
-    'A service team is repairing the relay behind the depot. Protect the western approach until the work is done.',
-  ],
-  [
-    'Last Light',
-    'Drava Municipal Council',
-    'The last bus out of the hills is due shortly. Retake the junction for the evacuation.',
-  ],
-  [
-    'Crosswind',
-    'Mountain Energy',
-    'A field crew is waiting to repair a power line. Secure the crossroads before they arrive.',
-  ],
-  [
-    'Broken Arrow',
-    'Vardan Freight',
-    'An armed group is moving on the rail yard. Keep control of the western approach while freight crews pull out.',
-  ],
-  [
-    'Nightjar',
-    'Frontier Logistics',
-    'With the eastern road flooded, the old pass is the only route left. Reclaim the junction.',
+    [
+      'Sawmill',
+      'Enemy scouts are using the mill to watch the river. Take the crossing inside the main hall.',
+    ],
+    [
+      'Paper Trail',
+      'Our courier left a cipher case in the turbine hall. Hold the central aisle for the pickup.',
+    ],
+    [
+      'Black Water',
+      'The dam controls are inside the mill. Secure the main floor before the river crossing floods.',
+    ],
   ],
 ]
 export const rank = (rep: number) => Math.min(5, 1 + Math.floor(rep / 30))
-export function missions(day: number, rep: number, seed: number) {
-  return [0, 1, 2].map((level) => {
-    const index = ((day - 1) * 2 + level) % jobs.length
-    const [name, client, story] = jobs[index]
+export const rate = (standing: number) => standing * 5
+export function missions(
+  day: number,
+  rep: number,
+  seed: number,
+  standing: Standing = { USA: 0, USSR: 0 },
+): Mission[] {
+  // A small contract on each side keeps switching viable even after casualties.
+  return [0, 1, 2, 0].map<Mission>((level, slot) => {
+    const map = (day - 1 + slot) % places.length
+    const [name, story] = jobs[map][(day - 1) % jobs[map].length]
+    const client = (Math.ceil(day / 2) + slot) % 2 ? 'USA' : 'USSR'
     const count = [2, 3 + rank(rep), 4 + 2 * rank(rep)][level]
+    const base = 600 + 900 * count + level * 400
+    const adjustment = Math.round((base * rate(standing[client])) / 100)
     return {
-      defend: index % 3 === 1,
+      defend: map === 1,
       name,
-      location: places[index % 3],
+      location: places[map],
       client,
+      enemy: client === 'USA' ? 'USSR' : 'USA',
       story,
       count,
-      pay: 600 + 900 * count + level * 400,
+      adjustment,
+      pay: base + adjustment,
       level,
-      map: index % 3,
-      seed: (seed + day * 317 + level * 79) >>> 0,
+      map,
+      seed: (seed + day * 317 + slot * 79) >>> 0,
       day,
     }
   })

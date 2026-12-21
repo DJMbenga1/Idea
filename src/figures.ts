@@ -8,6 +8,7 @@ import { elevation } from './arena'
 import { clamp } from './model'
 import { fabric, panel } from './tailoring'
 
+export const cameraScale = (width: number, height: number) => Math.min(0.75, 512 / width, 384 / height)
 export const figureScale = (zoom: number) => clamp(2.1 - zoom * 0.075, 1.35, 1.98)
 const up = new THREE.Vector3(0, 1, 0)
 const color = new THREE.Color()
@@ -18,13 +19,13 @@ const olive = 0x54573e,
 const dim = 0x272a24,
   steel = 0x484b46
 const flesh = [
-  0xb47e5c, 0xc99b79, 0x714733, 0xc68d6c, 0xc6a180, 0xc6a389, 0xb78a61, 0xcc9567, 0x91603f, 0x71462e,
+  0xb47e5c, 0xc99b79, 0xbf906f, 0xc68d6c, 0xc6a180, 0xc6a389, 0xb78a61, 0xcc9567, 0x91603f, 0x71462e,
   0xd2a778, 0xaa7951, 0xc99674, 0x75442b, 0xc98a64, 0xc5967b,
 ]
 
 const faceIndex = (id: number) =>
   [0, 4, 5, 10, 12].includes(id) ? 0 : [3, 14].includes(id) ? 1 : id === 9 ? 3 : 2
-const complexion = (id: number) => (id === 2 || id === 13 ? 0x805846 : 0xfff7e9)
+const complexion = (id: number) => (id === 13 ? 0x805846 : 0xfff7e9)
 // Geometry and materials are instanced across every visible character.
 export class Figures {
   private renderer: THREE.WebGLRenderer | SoftwareRenderer
@@ -186,7 +187,7 @@ export class Figures {
     this.base.set(u.x, (elevation(b.map, u.x, u.y) * Math.SQRT2 * 5) / 7, (u.y * Math.SQRT2 * 5) / 7)
     const skin = flesh[u.s.face],
       id = u.s.face
-    const cloth = u.side ? 0x7d6048 : olive
+    const cloth = u.side ? (u.s.origin === 'United States' ? 0x465146 : 0x7d6048) : olive
     const tape = u.side ? 0xb44029 : 0xc99d3c
     const vest = u.s.plates ? 0x838783 : u.side ? 0xd1b59a : 0xc4c695
     const trim = u.side ? 0x89684b : 0x686744
@@ -591,7 +592,7 @@ export class Figures {
     time: number,
     observer?: Unit,
   ) {
-    const pixel = this.renderer instanceof SoftwareRenderer ? 1 : Math.min(devicePixelRatio, 1.65)
+    const pixel = cameraScale(w, h)
     if (
       this.renderer.domElement.width !== Math.floor(w * pixel) ||
       this.renderer.domElement.height !== Math.floor(h * pixel)

@@ -1,5 +1,5 @@
 .playground {
-  background: radial-gradient(ellipse at top, #202528, #101214 72%);
+  background: radial-gradient(ellipse at top, #202528, #0c110f 72%);
   min-height: 100vh;
 }
 .playground header {
@@ -31,10 +31,9 @@
 .seed input {
   width: 104px;
   padding: 9px;
-  background: #101214;
+  background: #0c110f;
   border: 1px solid var(--line);
   color: #eee;
-  border-radius: 4px;
   font: 13px monospace;
 }
 .labTitle {
@@ -78,7 +77,6 @@
   background: var(--gold);
   height: 17px;
   width: 6px;
-  border-radius: 2px;
 }
 .team1 .flag {
   background: var(--red);
@@ -92,7 +90,7 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   padding: 16px 20px;
-  background: #15181b;
+  background: #101612;
 }
 .forceSettings label {
   font-size: 9px;
@@ -313,7 +311,7 @@
   min-width: 18px;
   min-height: 18px;
   color: #fff;
-  font: 16px Inter;
+  font: 16px Terminal;
   z-index: 2;
 }
 .placing .mark:hover {
@@ -365,7 +363,6 @@
   min-width: 0;
   background: radial-gradient(ellipse at 50% 35%, #57594d, #343832 49%, #16191a 91%);
   overflow: hidden;
-  border-radius: 6px;
   border: 1px solid var(--line);
 }
 .inspection:before {
@@ -408,7 +405,6 @@
 .inspection small {
   background: #141617b8;
   padding: 6px 9px;
-  border-radius: 4px;
 }
 .inspection small {
   font-size: 10px;
@@ -446,7 +442,6 @@
   gap: 16px;
   background: #121516;
   padding: 17px;
-  border-radius: 6px;
 }
 .reportStats label {
   margin-bottom: 7px;
@@ -483,7 +478,7 @@
   gap: 8px;
   color: #c9d0d4;
   padding: 0 20px 12px;
-  background: #15181b;
+  background: #101612;
   font-size: 12px;
 }
 .radioSetting svg {
@@ -521,7 +516,6 @@
   width: 100%;
   border: 1px solid #344642;
   background: #192927;
-  border-radius: 5px;
   margin-top: 10px;
   padding: 9px 11px;
   font-weight: 500;
@@ -549,7 +543,6 @@
   background: #162628;
   padding: 12px;
   border: 1px solid #34504e;
-  border-radius: 6px;
   display: grid;
   gap: 10px;
 }

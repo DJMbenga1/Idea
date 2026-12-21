@@ -1,6 +1,14 @@
-# Blackridge
+# Blackridge · Vardania 1986
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. Version 0.5.2 adds deputy selection, local guidance from veterans and a replay of each leadership change.
+A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
+
+## Cold War campaign proposal
+
+- **Pick a client each morning.** Each army offers two contracts, including one against a two-person patrol. On day one, choose Dustfall for the U.S. Army or Sawmill for the Soviet Army. You can switch clients the next day. The four sectors rotate through the risk levels, with 12 named operations in total.
+- **Watch the front.** Victory puts the sector under the client's control. Defeat or withdrawal gives it to the opposing army. A timeout leaves it contested. The overview reports the latest outcome and the board tracks sector control. Control records the front line and leaves all contracts available.
+- **Manage both rates.** Winning adds two standing points with the client and subtracts one with the enemy. Every other result costs one point with the client. Each point changes that army’s payout by 5% of base pay, capped at ±20%. Resting leaves both rates unchanged. The briefing previews a win and each report preserves its own rates.
+- **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
+- **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
 ## Changes of command in 0.5.2
 
@@ -96,7 +104,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-The battlefield shows **v0.5.2 · WebGL 3D** or **v0.5.2 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+Terrain and figures share a camera feed of up to 512 × 384 pixels with a green tint, scanlines and a separate full-resolution annotation layer. WebGL and software mode render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -123,7 +131,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Older checkpoints and replays can play out differently under v0.5.2. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. Replay uses those inputs with the current simulation code. Changes to the simulation can affect replays between versions. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -202,7 +210,7 @@ The total distance with a guard watching increased by about 50%. Its share of ac
 
 Spacing and firing holds count each active soldier on each step. A quick reversal means returning to a previous plan within fewer than 32 steps (0.8 seconds). That measure counts active time with a ranked plan, ignoring target numbers and involuntary responses. First-shot timing includes intervening changes of target.
 
-All 224 campaign checks finished before the limit. Difficulty still needs tuning. The eight-person team using Advance won all 32 runs in its scenario. These samples describe play in selected setups. The timing and cooperation models are gameplay approximations.
+In the earlier campaign, all 224 checks finished before the limit. Difficulty still needs tuning. The eight-person team using Advance won all 32 runs in its scenario. These samples describe play in selected setups. The timing and cooperation models are gameplay approximations.
 
 ## Implementation
 
@@ -222,6 +230,6 @@ All 224 campaign checks finished before the limit. Difficulty still needs tuning
 
 ## Scope
 
-Campaign contracts use the three original maps and two objectives, with up to 12 company operators and 14 opponents. Belov Mill and elimination are playground options. The mill has a playable interior. Other buildings are solid. Crates and low stone barricades can break. Vegetation at the edges is decorative. Figures are enlarged for readability. The 16 roster identities use four shared facial textures with variation in skin tone, equipment and camouflage. Injury, ballistics and behavior are game approximations.
+Campaign contracts use four maps and two objectives, with up to 12 company operators and 14 opponents. Elimination is a playground option. The mill has a playable interior. Other buildings are solid. Crates and low stone barricades can break. Vegetation at the edges is decorative. Figures are enlarged for readability. The 16 roster identities use four shared facial textures with variation in skin tone, equipment and camouflage. Injury, ballistics and behavior are game approximations.
 
 Generated artwork is under `public/art`. Third-party font, icon and runtime notices are in `public/notices.txt` and included in the standalone build.

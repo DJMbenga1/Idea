@@ -26,7 +26,7 @@
   min-height: 35px;
 }
 .timer {
-  font: 600 24px Barlow;
+  font: 600 24px Display;
   margin-left: 18px;
   font-variant-numeric: tabular-nums;
 }
@@ -363,7 +363,6 @@
   top: 15px;
   left: 15px;
   padding: 14px;
-  border-radius: 6px;
   border: 1px solid #ffffff1c;
   font-size: 13px;
 }
@@ -392,7 +391,6 @@
   flex-direction: row;
   padding: 10px 15px;
   background: #15181af0;
-  border-radius: 6px;
 }
 .outcome h2 {
   font-size: 24px;
@@ -489,7 +487,6 @@
   letter-spacing: 0.03em;
   color: #dfddd4;
   background: #13171bc9;
-  border-radius: 4px;
   padding: 6px 9px;
 }
 @media (max-width: 610px) {

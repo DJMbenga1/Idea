@@ -39,6 +39,40 @@ import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
   limit = 135,
   captureTime = 12
+const patrolNames = {
+  USA: [
+    'Mills',
+    'Davis',
+    'Hicks',
+    'Dean',
+    'Brooks',
+    'Hart',
+    'Wells',
+    'Holt',
+    'Lucas',
+    'Grant',
+    'Frost',
+    'Cruz',
+    'Long',
+    'Jones',
+  ],
+  USSR: [
+    'Volkov',
+    'Zorin',
+    'Popov',
+    'Pavlov',
+    'Antonov',
+    'Gusev',
+    'Fomin',
+    'Lebedev',
+    'Smirnov',
+    'Zhukov',
+    'Sorokin',
+    'Volin',
+    'Bely',
+    'Morozov',
+  ],
+}
 type Side = 0 | 1
 export type Event = {
   handover?: boolean
@@ -255,7 +289,8 @@ export class Battle {
     return side ? this.oppositionLeader : this.leader
   }
   name(u: Unit) {
-    return (u.side ? 'Red · ' : this.plan.adversary ? 'Gold · ' : '') + last(u.s)
+    if (this.plan.adversary) return (u.side ? 'Red · ' : 'Gold · ') + last(u.s)
+    return (u.side ? this.plan.mission.enemy + ' · ' : '') + last(u.s)
   }
   order: Order
   pending?: { order: Order; due: number }
@@ -303,10 +338,14 @@ export class Battle {
         continue
       }
       const s = soldier(100 + i)
-      s.name = 'Patrol R' + (i + 1)
+      const american = mission.enemy === 'USA'
+      s.origin = american ? 'United States' : 'Soviet Union'
+      s.name = (american ? 'Pvt. ' : 'Rfn. ') + patrolNames[mission.enemy][i]
       for (const k of Object.keys(s.stats) as (keyof Soldier['stats'])[])
         s.stats[k] = Math.round(7 + mission.level * 1.6 + this.rng() * 4)
-      s.gun = mission.level > 0 && i % 4 === 2 ? 3 : 0
+      const specialist = mission.level > 0 && i % 4 === 2
+      s.gun = american ? (specialist ? 2 : 1) : specialist ? 3 : 0
+      s.guns = [s.gun]
       s.plates = mission.level === 2 && i % 3 === 1
       this.units.push(makeUnit(s, 1, i, mission.count, 0))
     }
@@ -707,7 +746,7 @@ export class Battle {
       if (present.some((u) => u.side === side) && !present.some((u) => u.side !== side)) {
         if (this.progress[side] === 0)
           this.log(
-            (this.plan.adversary ? (side ? 'Red' : 'Gold') : side ? 'Hostiles' : 'Allies') +
+            (this.plan.adversary ? (side ? 'Red' : 'Gold') : side ? this.plan.mission.enemy : 'PMC') +
               ' securing zone A',
             side ? 'bad' : 'good',
             present.find((u) => u.side === side),

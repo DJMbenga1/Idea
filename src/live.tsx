@@ -24,6 +24,7 @@ import {
 import { draw, pick, screenY, type Camera } from './view'
 import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
 import { weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
+import { Flag } from './terminal'
 import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
@@ -575,6 +576,8 @@ export function Live({
     }
   }, [audio, paused, confirm, b.outcome])
   const treatment = focus && (focus.aid ?? b.units.find((v) => v.aid?.patient === focus)?.aid)
+  const portrait = (u: Unit) =>
+    !lab && u.side ? <Flag country={b.plan.mission.enemy} /> : <Avatar s={u.s} />
   const done = b.outcome
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
@@ -597,7 +600,10 @@ export function Live({
                     ? 'Playground'
                     : 'Live operation'}
           </label>
-          <h3>{b.plan.mission.name}</h3>
+          <h3>
+            {b.plan.mission.name}
+            {!lab && <span className="sponsor"> / {b.plan.mission.client}</span>}
+          </h3>
         </div>
         <div className="timer">
           {clock(b.time)} <small>/ {clock(b.duration)}</small>
@@ -670,7 +676,17 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">v0.5.2 · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+          <div className="viewfinder" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <small className="renderMode">
+            <i />
+            {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
+            {focus ? '02' : director ? '03' : '01'}
+          </small>
           {inspecting && (
             <div className="fieldMode">
               <button
@@ -714,7 +730,7 @@ export function Live({
           {focus && !inspecting && (
             <div className="focusCard">
               <div className="profile">
-                <Avatar s={focus.s} />
+                {portrait(focus)}
                 <div>
                   <b className={focus.side ? 'red' : 'gold'}>{focus.s.name}</b>
                   <small>
@@ -886,7 +902,7 @@ export function Live({
                     ? 'Elimination · active'
                     : b.plan.mission.defend
                       ? 'Defend A · 60s'
-                      : 'Junction A · Hold ' + captureTime + 's'}
+                      : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') + captureTime + 's'}
                 </label>
                 {b.progress.map((n, i) =>
                   b.plan.elimination ? (
@@ -911,7 +927,7 @@ export function Live({
                     </div>
                   ) : (
                     <div key={i} className={i ? 'red' : 'gold'}>
-                      <span>{lab ? (i ? 'Red' : 'Gold') : i ? 'Enemy' : 'Allies'}</span>
+                      <span>{lab ? (i ? 'Red' : 'Gold') : i ? b.plan.mission.enemy : 'PMC'}</span>
                       <span className="meter">
                         <i style={{ width: (100 * n) / captureTime + '%' }} />
                       </span>
@@ -923,10 +939,10 @@ export function Live({
               <section className="squad">
                 <div className="teamTabs">
                   <button onClick={() => inspect(0)} className={side === 0 ? 'gold' : ''}>
-                    {lab ? 'Gold' : 'Allies'} · {active(0)}
+                    {lab ? 'Gold' : 'PMC'} · {active(0)}
                   </button>
                   <button onClick={() => inspect(1)} className={side === 1 ? 'red' : ''}>
-                    {lab ? 'Red' : 'Enemy'} · {active(1)}
+                    {lab ? 'Red' : b.plan.mission.enemy} · {active(1)}
                   </button>
                 </div>
                 <label className="followLabel">
@@ -944,7 +960,7 @@ export function Live({
                       }}
                       className={'row ' + (u === focus ? 'watch' : '')}
                     >
-                      <Avatar s={u.s} />
+                      {portrait(u)}
                       <div className="name">
                         <b>{last(u.s)}</b>
                         <small className={u.down ? 'red' : ''}>

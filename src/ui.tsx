@@ -2,7 +2,7 @@ import { type ReactNode, useState, useEffect } from 'react'
 import {
   ArrowRight,
   ChevronRight,
-  ChevronLeft,
+  Radio,
   Plus,
   Crosshair,
   MapPin,
@@ -32,7 +32,10 @@ import {
   cash,
   date,
   role,
-  missions,
+  type Standing,
+  armies,
+  rate,
+  places,
   rank,
   clock,
   weapons,
@@ -47,8 +50,12 @@ import {
   available,
   equip,
   hire,
+  offers,
+  afterContract,
+  bulletin,
 } from './campaign'
 import { captureTime, hz } from './sim'
+import { Flag } from './terminal'
 import { Preview } from './view'
 
 export type UI = {
@@ -61,9 +68,6 @@ export type UI = {
   report: (r: Report) => void
 }
 export const risk = ['Low', 'Moderate', 'High']
-export function Art({ m }: { m: Mission }) {
-  return <div className={'art scene' + m.map} />
-}
 export function Avatar({ s }: { s: { face: number } }) {
   return (
     <span
@@ -237,58 +241,100 @@ function SoldierRow({ s, ui, full = false }: { s: Soldier; ui: UI; full?: boolea
     </button>
   )
 }
+function Rates({ standing }: { standing: Standing }) {
+  return (
+    <div className="rates">
+      {(['USA', 'USSR'] as const).map((country) => {
+        const pct = rate(standing[country])
+        return (
+          <div key={country}>
+            <Flag country={country} />
+            <span>{armies[country]}</span>
+            <b className={pct > 0 ? 'green' : pct < 0 ? 'red' : ''}>
+              {pct === 0 ? 'Neutral' : (pct > 0 ? '+' : '') + pct + '% pay'}
+            </b>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+function Location({ c, m }: { c: Company; m: Mission }) {
+  const army = c.control[m.map]
+  return (
+    <label className="gold">
+      {m.location} · {m.defend ? 'Defense' : 'Capture'} · {army ? army + ' control' : 'Contested'}
+    </label>
+  )
+}
+function Parties({ m }: { m: Mission }) {
+  return (
+    <div className="parties">
+      <Flag country={m.client} />
+      <b>{armies[m.client]}</b>
+      <small>vs</small>
+      <span>{armies[m.enemy]}</span>
+    </div>
+  )
+}
 export function Overview({ ui }: { ui: UI }) {
   const { c, go } = ui
-  const list = missions(c.day, c.rep, c.seed)
-  const [i, set] = useState(0),
-    m = list[i]
+  const list = offers(c)
+  const last = c.reports[0]
+  const control = Object.values(c.control)
+  const us = control.filter((army) => army === 'USA').length
+  const dispatch = c.inbox.findIndex((msg) => !msg.read)
+  const selected = Math.max(dispatch, 0)
   return (
     <div className="flow home">
       <section className="hero">
-        <Art m={m} />
+        <div className="art" />
         <div className="heroInfo">
           <label className="eyebrow gold">
-            <Crosshair />
-            Featured contract
+            <span className="stripes" /> Northern sector
           </label>
-          <h1>Operation {m.name}</h1>
-          <div className="location">
-            <MapPin size={15} />
-            {m.location}, Vardania
-            <span className="divider" />
-            {m.defend ? 'Depot defense' : m.count <= 4 ? 'Skirmish' : 'Small engagement'}
-          </div>
-          <Details m={m} />
-          <div className="actions">
-            <button className="primary" onClick={() => ui.brief(m)}>
-              Review contract <ArrowRight />
-            </button>
-            <button className="secondary" onClick={() => go('Contracts')}>
-              All contracts
-            </button>
-          </div>
-        </div>
-        <div className="carousel">
-          <div className="dots">
-            {list.map((a, j) => (
-              <button
-                key={j}
-                className={i === j ? 'on' : ''}
-                aria-label={a.name}
-                onClick={() => set(j)}
-              />
-            ))}
-          </div>
-          <button className="icon" aria-label="Previous contract" onClick={() => set((i + 2) % 3)}>
-            <ChevronLeft />
-          </button>
-          <button className="icon" aria-label="Next contract" onClick={() => set((i + 1) % 3)}>
-            <ChevronRight />
+          <h1>Vardania</h1>
+          <p>
+            {last
+              ? `${bulletin(last.record.plan.mission, last.outcome)} U.S. forces hold ${us} of ${places.length} sectors. Soviet forces hold ${control.length - us}.`
+              : 'American and Soviet forces are at war. Both sides want Blackridge on the payroll.'}
+          </p>
+          <button className="primary" onClick={() => go('Contracts')}>
+            View contracts <ArrowRight />
           </button>
         </div>
+        <span className="coordinates">
+          <MapPin size={14} /> Karsk Valley &nbsp; // &nbsp; 47°12′N 26°34′E
+        </span>
       </section>
       <div className="grid homeGrid">
         <section className="panel">
+          <PanelTitle
+            title="Open contracts"
+            link="View all"
+            click={() => go('Contracts')}
+            count={list.length}
+          />
+          {list.map((m) => (
+            <button className="row offer" key={m.name} onClick={() => ui.brief(m)}>
+              <Flag country={m.client} />
+              <div className="name">
+                <b>{m.name}</b>
+                <small>
+                  {armies[m.client]} · {m.location}
+                </small>
+              </div>
+              <span className="spacer" />
+              <span className={'threat level' + m.level}>
+                <i />
+                {risk[m.level]}
+              </span>
+              <b className="fee">{cash(m.pay)}</b>
+              <ChevronRight className="dim" size={16} />
+            </button>
+          ))}
+        </section>
+        <section className="panel roster">
           <PanelTitle
             title="Active roster"
             count={c.team.length}
@@ -301,24 +347,19 @@ export function Overview({ ui }: { ui: UI }) {
           {c.team.length < 3 && (
             <div className="recruit">
               <button onClick={() => go('Recruitment')}>
-                <Plus size={17} />
+                <Plus size={16} />
                 Recruit operator
               </button>
             </div>
           )}
         </section>
-        <section className="panel">
-          <PanelTitle
-            title="Inbox"
-            count={c.inbox.filter((m) => !m.read).length}
-            link="View all"
-            click={() => go('Inbox')}
-          />
-          {c.inbox.slice(0, 3).map((m, j) => (
-            <InboxRow key={j} m={m} click={() => ui.read(j)} />
-          ))}
-        </section>
       </div>
+      <button className="wire" onClick={() => ui.read(selected)}>
+        <Radio size={18} />
+        <b>{dispatch < 0 ? 'Last transmission' : 'New transmission'}</b>
+        <span>{c.inbox[selected].title}</span>
+        <ChevronRight size={16} />
+      </button>
     </div>
   )
 }
@@ -339,29 +380,31 @@ export function Inbox({ ui }: { ui: UI }) {
 export function Board({ ui }: { ui: UI }) {
   return (
     <div className="flow">
-      <p>Choose one operation for today. Unaccepted offers expire at the end of the day.</p>
-      {missions(ui.c.day, ui.c.rep, ui.c.seed).map((m) => (
-        <section key={m.name} className="panel job">
-          <div className="poster">
-            <Art m={m} />
-          </div>
-          <div className="padding flow">
-            <div>
-              <label className="gold">
-                {m.location} · {m.client}
-              </label>
-              <h2>Operation {m.name}</h2>
+      <Rates standing={ui.c.standing} />
+      <p>
+        Choose one contract today. A win raises your client’s rates by 10% of base pay and cuts the
+        enemy’s by 5%. Failure costs 5% with your client. Rates stay within 20% of base pay.
+      </p>
+      <div className="grid">
+        {offers(ui.c).map((m) => (
+          <section key={m.name} className="panel job">
+            <div className="panelTitle">
+              <Parties m={m} />
             </div>
-            <p>{m.story}</p>
-            <div className="actions">
+            <div className="padding flow">
+              <div>
+                <Location m={m} c={ui.c} />
+                <h2>Operation {m.name}</h2>
+              </div>
+              <p>{m.story}</p>
               <Details m={m} />
-              <button className="primary" onClick={() => ui.brief(m)}>
+              <button className="secondary wide" onClick={() => ui.brief(m)}>
                 Review contract <ArrowRight />
               </button>
             </div>
-          </div>
-        </section>
-      ))}
+          </section>
+        ))}
+      </div>
     </div>
   )
 }
@@ -396,11 +439,17 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
         <section className="panel">
           <PanelTitle title="Mission briefing" />
           <div className="padding flow">
-            <label className="gold">
-              {m.client} · {m.location}, Vardania
-            </label>
+            <Parties m={m} />
+            <Location m={m} c={c} />
             <p>{m.story}</p>
             <Details m={m} />
+            <small>
+              {m.adjustment === 0
+                ? 'Base pay.'
+                : `Payout includes a ${cash(Math.abs(m.adjustment))} ${m.adjustment > 0 ? 'bonus' : 'deduction'}.`}{' '}
+              Rates if {m.client} wins
+            </small>
+            <Rates standing={afterContract(c.standing, m, true)} />
             <div className="mapPreview">
               <Preview plan={plan} />
             </div>
@@ -412,8 +461,9 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                 </>
               ) : (
                 <>
-                  <b>Secure the junction.</b> Hold the marked zone uncontested for {captureTime} seconds
-                  or take all hostiles out of action. If neither side wins by 02:15 the contract expires.
+                  <b>Secure the {m.map === 3 ? 'mill' : 'junction'}.</b> Hold the marked zone uncontested
+                  for {captureTime} seconds or take all hostiles out of action. If neither side wins by
+                  02:15 the contract expires.
                 </>
               )}
             </p>
@@ -908,7 +958,9 @@ export function Reports({ ui }: { ui: UI }) {
         {c.reports.map((r, i) => (
           <button className="row" key={i} onClick={() => ui.report(r)}>
             <small>{date(r.day)}</small>
-            <b>{r.record.plan.mission.name}</b>
+            <b>
+              {r.record.plan.mission.client} · {r.record.plan.mission.name}
+            </b>
             <span className="spacer" />
             <span className={r.income ? 'green' : 'red'}>{r.outcome}</span>
             <ChevronRight size={16} />
@@ -923,13 +975,15 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
   return (
     <div className="flow">
       <section className="panel hero debrief">
-        <Art m={m} />
+        <div className="art" />
         <div className="heroInfo">
           <label className="eyebrow">
-            {date(r.day)} · {clock(r.record.tick / hz)} · {m.name}
+            {date(r.day)} · {clock(r.record.tick / hz)} · {m.name} · {m.client}
           </label>
           <h1>{r.outcome}</h1>
-          <div className="location">{r.reason}</div>
+          <div className="location">
+            {r.reason} {bulletin(m, r.outcome)}
+          </div>
           <div className="details">
             <Metric title="Payout">{cash(r.income)}</Metric>
             <Metric title="Field costs">{cash(r.cost)}</Metric>
@@ -949,6 +1003,8 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
           </div>
         </div>
       </section>
+      <label>Updated contract rates</label>
+      <Rates standing={r.standing} />
       <section className="panel">
         <PanelTitle title="Operator performance" />
         {r.results.map((s) => (
@@ -968,8 +1024,9 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
         ))}
       </section>
       <p>
-        Rating out of 10 reflects hits, suppression, field care, time securing the junction and survival.
-        Field costs include ammunition and treatment. Daily pay is recorded separately in Finances.
+        Rating out of 10 reflects hits, suppression, field care, time securing the objective and
+        survival. Field costs include ammunition and treatment. Daily pay is recorded separately in
+        Finances.
       </p>
     </div>
   )

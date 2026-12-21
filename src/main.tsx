@@ -1,33 +1,13 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  LayoutDashboard,
-  Mail,
-  Users,
-  UserPlus,
-  Package,
-  ClipboardList,
-  Wallet,
-  Settings,
-  CalendarDays,
-  ChevronsRight,
-  GraduationCap,
-  Menu,
-  X,
-  ArrowLeft,
-  MapPin,
-  BookOpen,
-  ArrowRight,
-  Medal,
-  Crosshair,
-  Swords,
-} from 'lucide-react'
+import { Settings, ChevronsRight, Menu, X, ArrowLeft, BookOpen, ArrowRight } from 'lucide-react'
 import { cash, date, rank, type Mission, type RecordBattle } from './model'
 import {
   createCompany,
   advance,
   key,
   payroll,
+  offers,
   bankrupt,
   settle,
   type Report,
@@ -55,31 +35,12 @@ import { Live } from './live'
 import './style.css'
 import { Playground } from './playground'
 
-const groups: [string, [Page, typeof Mail][]][] = [
-  [
-    'Command',
-    [
-      ['Overview', LayoutDashboard],
-      ['Inbox', Mail],
-      ['Contracts', Crosshair],
-    ],
-  ],
-  [
-    'Company',
-    [
-      ['Personnel', Users],
-      ['Recruitment', UserPlus],
-      ['Armory', Package],
-      ['Training', GraduationCap],
-    ],
-  ],
-  [
-    'Records',
-    [
-      ['Finances', Wallet],
-      ['Reports', ClipboardList],
-    ],
-  ],
+import { Glyph } from './terminal'
+import './terminal.css'
+const groups: [string, Page[]][] = [
+  ['Command', ['Overview', 'Inbox', 'Contracts']],
+  ['Company', ['Personnel', 'Recruitment', 'Armory', 'Training']],
+  ['Records', ['Finances', 'Reports']],
 ]
 const pages = {
   Overview,
@@ -192,7 +153,7 @@ function App() {
         <button className="brand" onClick={() => go('Overview')}>
           <img src="/crest.svg" alt="" />
           <span>
-            Blackridge<small>PMC Manager · v0.5.2</small>
+            Blackridge<small>Private military co.</small>
           </span>
         </button>
         <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
@@ -202,23 +163,23 @@ function App() {
           {groups.map(([name, links]) => (
             <div key={name}>
               <label>{name}</label>
-              {links.map(([p, Icon]) => (
+              {links.map((p) => (
                 <button
                   key={p}
                   className={(r ? 'Reports' : job ? 'Contracts' : page) === p ? 'selected' : ''}
                   onClick={() => go(p)}
                 >
-                  <Icon />
+                  <Glyph name={p} />
                   {p}
                   {p === 'Inbox' && unread > 0 && <span className="badge">{unread}</span>}
-                  {p === 'Contracts' && <span className="navcount">3</span>}
+                  {p === 'Contracts' && <span className="navcount">{offers(c).length}</span>}
                 </button>
               ))}
             </div>
           ))}
           <div className="sandboxNav">
             <button className="gold" onClick={() => (location.hash = 'playground')}>
-              <Swords />
+              <Glyph name="Playground" />
               Playground
             </button>
           </div>
@@ -242,6 +203,10 @@ function App() {
             <Settings />
             Settings
           </button>
+          <div className="systemStatus">
+            <i />
+            {saved ? 'System online' : 'Session only'} <span>BR-86</span>
+          </div>
         </div>
       </aside>
       <div className="body">
@@ -250,7 +215,7 @@ function App() {
             <Menu />
           </button>
           <div className="day">
-            <CalendarDays />
+            <Glyph name="Calendar" />
             <div>
               <label>Day {String(c.day).padStart(2, '0')}</label>
               <b>{date(c.day)}</b>
@@ -258,7 +223,7 @@ function App() {
           </div>
           <span className="spacer" />
           <button className="topMetric" onClick={() => go('Finances')}>
-            <Wallet />
+            <Glyph name="Finances" />
             <div>
               <label>Balance</label>
               <b>{cash(c.funds)}</b>
@@ -269,7 +234,7 @@ function App() {
             onClick={() => go('Reports')}
             title={c.rep + ' reputation points'}
           >
-            <Medal />
+            <Glyph name="Rank" />
             <div>
               <label>Reputation</label>
               <Stars rep={c.rep} />
@@ -281,38 +246,25 @@ function App() {
           </button>
         </header>
         <main>
-          <div className="heading">
-            {(job || r) && (
-              <button
-                aria-label="Back"
-                className="icon"
-                onClick={() => {
-                  brief(undefined)
-                  report(undefined)
-                }}
-              >
-                <ArrowLeft />
-              </button>
-            )}
-            <h2>
-              {job
-                ? 'Operation ' + job.name
-                : r
-                  ? 'After-action report'
-                  : page === 'Overview'
-                    ? 'Command overview'
-                    : page}
-            </h2>
-            <span className="spacer" />
-            {page === 'Overview' && !job && !r ? (
-              <div className="sector">
-                <MapPin size={16} />
-                Vardania <span>/</span> Northern Sector
-              </div>
-            ) : (
+          {(job || r || page !== 'Overview' || end) && (
+            <div className="heading">
+              {(job || r) && (
+                <button
+                  aria-label="Back"
+                  className="icon"
+                  onClick={() => {
+                    brief(undefined)
+                    report(undefined)
+                  }}
+                >
+                  <ArrowLeft />
+                </button>
+              )}
+              <h2>{job ? 'Operation ' + job.name : r ? 'After-action report' : page}</h2>
+              <span className="spacer" />
               <small className="tablet">{saved ? 'Autosaved' : 'Session only'}</small>
-            )}
-          </div>
+            </div>
+          )}
           {!saved && (
             <p className="red">Storage is unavailable. Keep this tab open to retain progress.</p>
           )}
@@ -366,6 +318,22 @@ function App() {
         dialog(
           'Field manual',
           <>
+            <h3>Vardania, March 1986</h3>
+            <p>
+              War broke out when the Soviet Army crossed the Orna. U.S. troops are fighting back.
+              Blackridge is an independent private military company. Each day each army offers two jobs,
+              including one small patrol. Pick one client per day. You can switch sides tomorrow.
+            </p>
+            <p>
+              A win adds two points of standing with your client and costs one with the enemy. Failure or
+              withdrawal costs one with the client. Each point changes that army’s offers by 5%, up to
+              20% in either direction. Rest leaves standing unchanged.
+            </p>
+            <p>
+              Victory puts the sector under your client’s control. Defeat or withdrawal gives it to the
+              enemy. A timeout leaves the sector contested. Check the contract board to see who holds
+              each sector.
+            </p>
             <h3>Build Blackridge</h3>
             <p>
               Start with a pair of founders. Open a contract, choose your field team and deploy. The goal
