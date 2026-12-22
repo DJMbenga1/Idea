@@ -1,3 +1,4 @@
+import { warningTone } from './siren'
 import { rescueMarks } from './rescue'
 import { releases } from './trauma'
 import { altitude, type Point } from './arena'
@@ -169,6 +170,14 @@ export class BattleAudio {
   play(b: Battle, since: number, observer?: Unit, hearing = false, gore = false) {
     const env = b.environment
     const listener = this.focus
+    const order = b.plan.mission.blackout
+    if (env && order && since < order.siren && b.time >= order.siren) {
+      const src = warningTone(this.ctx)
+      src.connect(this.bus)
+      this.effects.add(src)
+      src.onended = () => this.effects.delete(src)
+      src.start()
+    }
     const c = env?.conditions
     if (b.revision >= 18 && env && (c?.weather === 'Rain' || c?.front?.weather === 'Rain')) {
       const rain = env.rain(listener ?? this.ear)

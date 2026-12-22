@@ -262,6 +262,7 @@ export type Order = 'Balanced' | 'Advance' | 'Hold' | 'Withdraw' | 'Reinforce'
 export type Route = 'North' | 'Center' | 'South'
 export interface Mission {
   // Absent in previous saves and in fixed scenarios.
+  blackout?: { siren: number; cut: number; circuit: 'Off' | 'Yard' | 'Hall' }
   patrol?: Route
   estimate?: number
   rescue?: boolean

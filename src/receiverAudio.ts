@@ -1,4 +1,4 @@
-import { reception, type Station, type headline } from './shortwave'
+import { reception, type Station, type broadcast } from './shortwave'
 
 const audio = import.meta.glob<string>('./shortwave/*.mp3', {
   eager: true,
@@ -61,7 +61,11 @@ export class ReceiverAudio {
   volume(n: number) {
     this.out.gain.setTargetAtTime(n / 100, this.ctx.currentTime, 0.03)
   }
-  tune(khz: number, key: ReturnType<typeof headline>) {
+  tune(
+    khz: number,
+    key: ReturnType<typeof broadcast>['key'],
+    notice: ReturnType<typeof broadcast>['notice'],
+  ) {
     const { station, strength, offset } = reception(khz)
     const ctx = this.ctx,
       t = ctx.currentTime
@@ -75,7 +79,9 @@ export class ReceiverAudio {
     const bus = (this.voice = ctx.createGain())
     bus.gain.value = 1.7
     bus.connect(this.out)
-    void Promise.all([this.decode(station + '-id'), this.decode(station + '-' + key)])
+    const reels = [station + '-id', station + '-' + key]
+    if (notice) reels.push('Orna-' + notice)
+    void Promise.all(reels.map((name) => this.decode(name)))
       .then((clips) => {
         const air = () => {
           if (this.closed || this.voice !== bus || this.locked !== station) return

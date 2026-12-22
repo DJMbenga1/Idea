@@ -1,3 +1,4 @@
+import { generatorOptions, notice, requisition, warning } from './civilDefence'
 import type { Station } from './shortwave'
 import {
   arrivals,
@@ -77,6 +78,7 @@ export type Management = {
   fuelSold?: number
 }
 export type Kind =
+  | 'blackout'
   | 'weather'
   | 'customs'
   | 'exclusive'
@@ -167,7 +169,17 @@ export function dispatch(
   person?: number,
 ) {
   if (openCase(c, kind, person)) return
-  mail(c, title, body, link, { serial: c.management.nextSerial++, kind, due: c.day + days, person })
+  mail(c, title, body, link, {
+    serial: c.management.nextSerial++,
+    kind,
+    due: c.day + days,
+    ...(person == null ? {} : { person }),
+  })
+}
+export function civilCall(c: Company) {
+  const w = warning(c)
+  if (!w || c.battle || requisition(c)) return
+  dispatch(c, 'blackout', 'Blackout order — ' + w.location, notice(w), 'HQ', 1)
 }
 export const peers = (c: Company, s: Soldier) =>
   c.team.filter(
@@ -377,6 +389,9 @@ export function options(c: Company, m: Mail) {
   const s = c.team.find((v) => v.id === d.person)
   if (d.person != null && !s) return list
   switch (d.kind) {
+    case 'blackout':
+      if (m.day === c.day) return generatorOptions(c)
+      return []
     case 'weather': {
       const radio = spareSet(c)
       add(

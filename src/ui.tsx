@@ -1,3 +1,5 @@
+import { PowerNote } from './civilDesk'
+import { warning } from './civilDefence'
 import { openFreight } from './freight'
 import { Agencies, FinanceDesk, Rota } from './headquarters'
 import { Deadline } from './telex'
@@ -82,6 +84,7 @@ export type UI = {
   watchLesson: (r: Report, id: number, e: import('./drills').Lesson) => void
   student?: { id: number; drill?: import('./drills').Drill }
   train: (id: number, drill?: import('./drills').Drill) => void
+  civil: () => void
   rest: () => void
   barracks: (id?: number) => void
   offDuty: (a?: number, b?: number) => void
@@ -331,12 +334,22 @@ function Register({ ui }: { ui: UI }) {
           onFocus={() => select(j)}
           onClick={() => ui.brief(m)}
           aria-label={
-            armies[m.client] + ', ' + m.location + ', ' + risk[m.level] + ' risk, ' + cash(m.pay)
+            armies[m.client] +
+            ', ' +
+            m.location +
+            ', ' +
+            risk[m.level] +
+            ' risk, ' +
+            cash(m.pay) +
+            (m.blackout ? ', blackout' : '')
           }
         >
           <span>{j === index ? '>' : ''}</span>
           <span>{m.client}</span>
-          <span>{m.location}</span>
+          <span>
+            {m.location}
+            {m.blackout && <b className="cdMark"> · Blackout</b>}
+          </span>
           <span>{risk[m.level]}</span>
           <span>{cash(m.pay)}</span>
         </button>
@@ -360,6 +373,7 @@ function Register({ ui }: { ui: UI }) {
 export function Overview({ ui }: { ui: UI }) {
   const { c, go } = ui
   const last = c.reports[0]
+  const sector = warning(c)
   const station = onAir(c)
   const radio = stations[station ?? 'Orna']
   const held = Object.values(c.control)
@@ -415,6 +429,11 @@ export function Overview({ ui }: { ui: UI }) {
             src="/art/valley.webp"
             alt="Four trucks approaching the Orna River crossing in Karsk Valley"
           />
+          {sector && (
+            <button aria-keyshortcuts="C" className="cdFlag" onClick={ui.civil}>
+              [C] Blackout · {sector.location} ↗
+            </button>
+          )}
           <figcaption>
             <span>Orna bridge</span>
             <span>14 MAR 86 &nbsp; 0540Z</span>
@@ -523,6 +542,7 @@ export function Board({ ui }: { ui: UI }) {
                 <h2>Operation {m.name}</h2>
               </div>
               <p>{m.story}</p>
+              <PowerNote ui={ui} m={m} />
               <ReceptionNote ui={ui} m={m} />
               <Details m={m} source={sourceFor(ui.c, m)} />
               <button className="secondary wide" onClick={() => ui.brief(m)}>
@@ -605,6 +625,7 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             <Parties m={m} />
             <Location m={m} c={c} />
             <p>{m.story}</p>
+            <PowerNote ui={ui} m={m} />
             <ReceptionNote ui={ui} m={m} />
             {conditions.light !== 'Day' && (
               <small>One illumination flare available · Press L during battle</small>
