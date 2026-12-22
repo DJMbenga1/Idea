@@ -257,6 +257,36 @@ export class Figures {
     entry.cloth.bend(start, pivot, end)
     this.part(entry.mesh, pivot, 1, 1, 1, tint)
   }
+  // The sleeve badge sits on the outside of the upper arm. Project the
+  // shoulder line onto its cross-section so it rolls with a prone soldier.
+  private badge(a: Vec, b: Vec, side: number, lateral: THREE.Vector3, kit: Kit) {
+    const axis = new THREE.Vector3(a[0] - b[0], a[2] - b[2], a[1] - b[1]).normalize()
+    const across = new THREE.Vector3().crossVectors(axis, lateral)
+    if (across.lengthSq() < 0.01) return
+    across.normalize()
+    const out = new THREE.Vector3().crossVectors(across, axis)
+    const rot = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(across, axis, out),
+    )
+    const center = mix(a, b, 0.315)
+    const radius = kit.rolled ? 0.088 * kit.frame : 0.086
+    const at = (x: number, y: number, z: number) => {
+      const v = this.delta.set(x, z, side * (radius + y)).applyQuaternion(rot)
+      return offset(center, v.x, v.z, v.y)
+    }
+    this.part(this.ball, at(0, -0.006, 0), 0.056, 0.017, 0.061, 0x24291e, rot)
+    this.part(
+      this.ball,
+      at(0, 0, 0),
+      0.049,
+      0.014,
+      0.053,
+      kit.force === 'USSR' ? 0x763b29 : 0x656636,
+      rot,
+    )
+    const thread = kit.force === 'PMC' ? 0xdab374 : 0xbcb893
+    for (const j of [-1, 1]) this.strap(at(0, 0.014, 0.021), at(j * 0.031, 0.01, -0.012), 0.0075, thread)
+  }
   private headgear(kit: Kit, head: Vec, face: THREE.InstancedMesh, open?: Wound) {
     const crown = (x: number, y: number, z: number) => offset(head, x, y, z)
     const { hat, cover, skin, hair, width, height, helmetTrim } = kit
@@ -676,6 +706,11 @@ export class Figures {
       const cargo = printed(trousers) ? 0x98956b : trousers
       this.fitted(this.bags, outer(0.31), outer(0.675), 0.076, 0.029, cargo)
       this.fitted(this.bags, outer(0.301), outer(0.41), 0.08, 0.036, cargo)
+      if (this.detail) {
+        const flap = mix(outer(0.372), outer(0.41), 0.6)
+        this.oval(offset(flap, 0, j * 0.036, 0), 0.012, 0.006, 0.011, 0x917b50)
+        this.strap(offset(flap, 0.046, j * 0.031, 0), offset(flap, -0.046, j * 0.031, 0), 0.004, harness)
+      }
       if (!skinLeg) this.joint(knee, 0.089, 0.087, 0.092, trousers)
       const lower = (kind: 'arm' | 'leg', start: Vec, end: Vec) => {
         const name = limb(j, kind)
@@ -818,6 +853,7 @@ export class Figures {
         )
         this.strap(mix(shoulder, elbow, 0.695), mix(shoulder, elbow, 0.728), 0.096 * build, collar)
       }
+      if (this.detail && u.convoyIndex == null) this.badge(shoulder, elbow, j, lateral, kit)
       if (rolled) this.oval(elbow, 0.061, 0.06, 0.061, skin)
       else if (!skinArm) this.joint(elbow, 0.074, 0.073, 0.074, shirt)
       lower('arm', elbow, hand)

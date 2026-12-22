@@ -68,10 +68,43 @@ function gravelTile() {
       g.fill()
     }
   }
-  return { gravel: tile, dust }
+  // Broad patches of weathered leaves and twigs in the mountain pass.
+  // Both ground projections sample them in the same world coordinates.
+  const litter = document.createElement('canvas')
+  litter.width = 1024
+  litter.height = 768
+  const floor = litter.getContext('2d')!
+  for (let i = 0; i < 80; i++) {
+    const cx = rng() * 1024,
+      cy = rng() * 768
+    for (let k = 0; k < 23; k++) {
+      const a = rng() * Math.PI * 2
+      const d = 12 + rng() ** 2 * 101
+      const x = cx + Math.cos(a) * d,
+        y = cy + Math.sin(a) * d
+      const len = 4 + 9 * rng()
+      const tilt = rng() * Math.PI
+      floor.fillStyle = '#180e04b0'
+      floor.beginPath()
+      floor.ellipse(x - 1.4, y - 1, len, 0.46 * len, tilt, 0, Math.PI * 2)
+      floor.fill()
+      floor.fillStyle = ['#ae8042', '#e0b771', '#784229', '#965228', '#a99358'][k % 5]
+      floor.beginPath()
+      floor.ellipse(x, y, len, 0.38 * len, tilt, 0, Math.PI * 2)
+      floor.fill()
+      floor.strokeStyle = '#3d220ccc'
+      floor.lineWidth = k === 0 ? 4 : 1.6
+      floor.beginPath()
+      floor.moveTo(x, y)
+      const branch = k === 0 ? 7 : 1.3
+      floor.lineTo(x + branch * len * Math.cos(tilt), y + branch * len * Math.sin(tilt))
+      floor.stroke()
+    }
+  }
+  return { gravel: tile, dust, litter }
 }
 export function surfaceDetail(g: Context, map: number, env?: Environment) {
-  const { gravel, dust } = (tiles ??= gravelTile())
+  const { gravel, dust, litter } = (tiles ??= gravelTile())
   const pattern = g.createPattern(gravel, 'repeat')!
   pattern.setTransform(new DOMMatrix().scale(0.0057, 0.0057))
   g.save()
@@ -95,6 +128,15 @@ export function surfaceDetail(g: Context, map: number, env?: Environment) {
     } else exclude(40, 26.5, 20, 17)
   }
   for (const h of env?.homes ?? []) exclude(h.x, h.y - (h.base ?? 0), h.w, h.d)
+  if (map === 2) {
+    const leaves = g.createPattern(litter, 'repeat')!
+    leaves.setTransform(new DOMMatrix().scale(0.009, 0.0064))
+    g.fillStyle = leaves
+    g.save()
+    g.globalAlpha = Math.min(0.78, (g.getTransform().a - 24) / 42)
+    g.fillRect(0, 0, 100, 50)
+    g.restore()
+  }
   g.fillStyle = pattern
   g.globalAlpha *= 0.75
   g.fillRect(0, 0, 100, 50)

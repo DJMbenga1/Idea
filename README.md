@@ -4,6 +4,15 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## v0.9.8 · Battlefield detail
+
+Reset the Playground setup before trying these shots. Press **C** in battle, choose a soldier and press **O** for Orbit. Use the wheel for a closer look at sleeve badges, pack flaps and the folds in the uniform.
+
+- In **Belov Mill**, follow **Evan Hayes** from 18 to 21 seconds. The paint on the loading lanes runs under the dirt and standing water. The doorway has striped steel guards, exposed pipework and worn brickwork. Lowering the wall for the camera crops the brick courses. Losing a section leaves the surviving paint in place.
+- In **Drava Pass**, follow **Marek Voss** from eight to eleven seconds. Ferns lean with the wind and bend underfoot. Boots turn over dry leaves along the trail. The personal recording uses only friendly footprints to animate this movement.
+
+This pass keeps the v0.9.8 rules, save format and camera resolution.
+
 ## v0.9.8 · Field lighting
 
 - **Follow a soldier through the mill yard.** Press **P → Reset setup**, choose **Belov Mill → Night → Rain** and start the battle. Press **C**, select **Evan Hayes**, then **O** for Orbit and **H** for a clean frame. At **0.5×**, watch the yard lights catch on his helmet and rifle just before he opens fire around 13.7 seconds. Turn with **Q / E** and zoom with the wheel to see the reflections shift in the puddles.

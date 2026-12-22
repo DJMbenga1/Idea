@@ -1,13 +1,14 @@
+import { CoverFaces } from './coverFaces'
 import { lampHeight } from './fieldLight'
 import { impactFragments } from './impactArt'
 import { boughs } from './canopy'
 import { paved } from './millYard'
 import { rainField, cellSeed } from './precipitation'
-import { kickup, strikes, trample } from './groundMotion'
+import { kickup, leafLift, strikes, trample } from './groundMotion'
 import { droplets, surfaceMark } from './spatter'
 import { sprays, pools, poolSize, seepage, releases } from './trauma'
 import * as THREE from 'three'
-import { grassClump, foliageCluster, trunkGeometry } from './foliage'
+import { bracken, grassClump, foliageCluster, trunkGeometry } from './foliage'
 import { risers } from './animation'
 import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
 import type { FloorView } from './floors'
@@ -79,11 +80,14 @@ export class OrbitScene {
   private drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 6, 4), this.matte, 2304)
   private tinted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
   private stains = new THREE.InstancedMesh(stainGeometry(), this.tinted, 384)
+  private ferns = new THREE.InstancedMesh(bracken(), this.tinted, 180)
   private grass = new THREE.InstancedMesh(grassClump(), this.tinted, 2048)
   private leaves = new THREE.InstancedMesh(foliageCluster(), this.tinted, 1024)
   private trunk = new THREE.InstancedMesh(trunkGeometry(), this.tinted, 64)
   private bark = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.5, 1, 9), this.matte, 1024)
+  private faces = new CoverFaces()
   readonly meshes = [
+    this.faces.mesh,
     this.ground,
     this.wood,
     this.rock,
@@ -97,6 +101,7 @@ export class OrbitScene {
     this.shingle,
     this.stains,
     this.grass,
+    this.ferns,
     this.leaves,
     this.trunk,
     this.bark,
@@ -120,10 +125,12 @@ export class OrbitScene {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       scene.add(mesh)
     }
+    this.faces.mesh.castShadow = false
     this.ground.setMatrixAt(0, new THREE.Matrix4())
     this.ground.setColorAt(0, this.color.setHex(0xffffff))
   }
   dispose() {
+    this.faces.dispose()
     for (const m of [this.texture, this.matte, this.tinted, this.atlas, this.base, this.surface])
       m.dispose()
   }
@@ -271,6 +278,25 @@ export class OrbitScene {
           h,
           tint,
         )
+    if (!deck && !door) this.faces.add(o, view, base, h)
+    if (o.kind === 'masonry') {
+      // Rusted corner guards and seam pipes on the exposed mill entrances.
+      // Key the fittings to their original attachment so detached panels take
+      // the fixtures with them.
+      const alongX = w > d
+      const original = o.structure ?? o
+      const axis = original.w > original.d
+      if (alongX === axis) {
+        const px = axis ? original.x + 0.43 : x + w / 2 + 0.036
+        const py = axis ? y + d / 2 + 0.036 : original.y + 0.43
+        if (inside(o, { x: px, y: py }, -0.055)) {
+          this.part(this.bark, px, py, z, 0.096, 0.096, h, 0x62432a)
+          for (let k = 0.14; k + 0.05 < h; k += 0.71) {
+            this.part(this.bark, px, py, base + k, 0.133, 0.133, 0.06, 0x443a31)
+          }
+        }
+      }
+    }
     if (wood && !door) {
       for (const t of [-1, 1]) {
         // Raised metal straps, nail heads and recessed lifting handles.
@@ -427,6 +453,7 @@ export class OrbitScene {
       )
         this.cover(b, view, box, time)
     }
+    this.faces.flush(this.brightness)
     // Do not reveal off-camera engagements in the personal feed.
     if (!observer)
       impactFragments(b, time, floors, near, (p) => {
@@ -585,6 +612,24 @@ export class OrbitScene {
       near(p.x, p.y, elevation(b.terrain, p.x, p.y), 1),
     )
     for (const p of steps) {
+      if (b.map === 2)
+        for (let i = 0; i < 3; i++) {
+          const leaf = leafLift(p, time, wind, i)
+          if (!leaf) continue
+          const { x, y, z, angle, tilt, length } = leaf
+          this.part(
+            this.shingle,
+            x,
+            y,
+            elevation(b.terrain, x, y) + 0.018 + z,
+            length,
+            length * 0.49,
+            0.012,
+            [0x96743d, 0xc09450, 0x9b562f][i],
+            angle,
+            tilt,
+          )
+        }
       kickup(b, p, time, (x, y, z, r, wet) =>
         this.part(
           this.spray,
@@ -650,6 +695,27 @@ export class OrbitScene {
             env.homes.some((h) => inside(h, { x, y }, -0.4))
           )
             continue
+          if (b.map === 2) {
+            const f = random(cellSeed(i, j) ^ 0x75ac29)
+            if (f() < 0.48) {
+              const press = trample(steps, x, y, time)
+              const size = 0.38 + 0.29 * f()
+              const gust = 0.09 * Math.sin(time * 2.6 + x * 1.7 + y * 1.1)
+              this.part(
+                this.ferns,
+                x,
+                y,
+                elevation(env, x, y),
+                size,
+                size,
+                size * (1 - 0.82 * press),
+                f() < 0.6 ? 0x7e893c : 0x556a37,
+                0.41 * f(),
+                gust * wind.x,
+                -gust * wind.y,
+              )
+            }
+          }
           const concrete = b.map === 3 && paved(x, y)
           const seam =
             concrete &&

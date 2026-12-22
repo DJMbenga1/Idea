@@ -1,3 +1,5 @@
+import { loadingBays } from './millYard'
+import { paintFace } from './coverFaces'
 import { wetness } from './precipitation'
 import { treeShadows } from './canopy'
 import { bloodGround, bloodAir } from './blood'
@@ -141,11 +143,20 @@ function structure(g: Ctx, b: Box, rand: () => number, map: number) {
   }
   g.save()
   g.transform(1, 0, k / h, 1, -k, d - h)
-  drawFace(w, h, 0.26)
+  paintFace(g, b, w, h)
+  g.fillStyle = '#18130a42'
+  g.fillRect(0, 0, w, h)
   g.restore()
   g.save()
-  g.transform(k / h, 1, 0, 1, -k, -h)
-  drawFace(h, d, 0.5)
+  if (wood) {
+    g.transform(k / h, 1, 0, 1, -k, -h)
+    drawFace(h, d, 0.5)
+  } else {
+    g.transform(0, 1, k / h, 1, -k, -h)
+    paintFace(g, b, d, h, false)
+    g.fillStyle = '#18130a80'
+    g.fillRect(0, 0, d, h)
+  }
   g.restore()
   g.translate(-k, -h)
   drawFace(w, d, 0.02)
@@ -250,6 +261,7 @@ function landscape(map: number, env?: Environment) {
     if (material.naturalWidth) g.drawImage(material, 2, 2, 622, 622, 0, 0, 20, 17)
     g.restore()
   }
+  if (map === 3 && env) loadingBays(g)
   for (let i = 0; i < 800; i++) {
     const x = rand() * 100,
       y = rand() * 50
@@ -273,12 +285,24 @@ function landscape(map: number, env?: Environment) {
       // The floor stays on the map when the roof is lifted for the cutaway.
       g.fillStyle = '#59432e'
       g.fillRect(x, y, w, d)
-      for (let row = 0; row < Math.floor(d / 0.32); row++) {
-        const top = y + row * 0.32
-        g.fillStyle = ['#876848', '#775c40', '#816246'][row % 3]
-        g.fillRect(x, top, w, 0.29)
-        for (let seam = 1 + (row % 3); seam < w; seam += 3.8)
-          line(g, '#352719aa', 0.03, x + seam, top, x + seam, top + 0.29)
+      const grain = random(Math.floor(x * 415 + y * 832))
+      const rows = Math.ceil(d / 0.19)
+      const board = d / rows
+      for (let row = 0; row < rows; row++) {
+        const top = y + row * board
+        for (let dx = 0; dx < w - 0.001;) {
+          const length = Math.min(w - dx, dx ? 2.91 : 0.6 + grain() * 2.5)
+          g.fillStyle = 'hsl(31 28% ' + (31 + grain() * 13) + '%)'
+          g.fillRect(x + dx, top, length - 0.02, board - 0.019)
+          g.fillStyle = '#ffe1ad55'
+          g.fillRect(x + dx, top, length - 0.02, 0.021)
+          for (let k = 0; k < 10; k++) {
+            g.fillStyle = k % 3 ? '#2c190e43' : '#ffdfaf28'
+            const t = grain() * 0.8
+            g.fillRect(x + dx + t * length, top + board * grain(), length * grain() * (1 - t), 0.019)
+          }
+          dx += length
+        }
       }
     } else if (!b.integrity) structureShadow(g, b, map)
     if (b.kind === 'masonry' || b.kind === 'wood') continue

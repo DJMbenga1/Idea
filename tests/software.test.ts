@@ -148,3 +148,18 @@ test('a warm lamp and a second light contribute independently to the same surfac
   renderer.render(scene, camera)
   assert.ok(pixel(8, 8)[0] < lit[0])
 })
+
+test('changing a mesh draw range does not leave old panels in the depth buffer', () => {
+  const { renderer, mesh, camera, scene, pixel } = fixture()
+  mesh.count = 1
+  mesh.setMatrixAt(0, new Matrix4())
+  mesh.geometry.setDrawRange(0, 3)
+  renderer.render(scene, camera)
+  const first = pixel(5, 5)[3]
+  mesh.geometry.setDrawRange(3, 3)
+  renderer.render(scene, camera)
+  assert.notEqual(first, pixel(5, 5)[3])
+  mesh.geometry.setDrawRange(0, 0)
+  renderer.render(scene, camera)
+  assert.equal(pixel(8, 8)[3], 0)
+})
