@@ -1,3 +1,4 @@
+import { portraitPosition } from './wardrobe'
 import { dimensions, dispositionText, type ExchangeKind } from './social'
 import { armies, timecode, clock, date, places, weapons, last, type Soldier } from './model'
 import { biography, disciplines, labelOf, rating } from './attributes'
@@ -472,7 +473,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
  time{color:#395641;text-transform:uppercase}article p{font-size:15px}
  @media print{body{margin:0;padding:0;background:white}nav{display:none}header,footer{letter-spacing:0}}
  </style><header id="top"><span>Blackridge / Service record</span>${code} · ${date(c.day)}</header>
- ${portraitData ? `<figure style="background-image:url(${portraitData});background-position:${((s.face % 4) * 100) / 3}% ${(Math.floor(s.face / 4) * 100) / 3}%"></figure>` : ''}
+ ${portraitData ? `<figure style="background-image:url(${portraitData});background-position:${portraitPosition(s)}"></figure>` : ''}
  <h1>${name}</h1><h3>${ranks[f.grade]} · ${status} · ${escapeText(s.origin)} · Age ${s.age} · ${escapeText(personality(s))}</h3>
  <p>${bg.posting} · ${f.serviceYears} years of prior service. ${bg.bio}</p>
  <p>${intro}</p>${miss}

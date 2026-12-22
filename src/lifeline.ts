@@ -81,6 +81,8 @@ export function rescueTitle(b: Battle) {
 export function rescueReport(b: Battle) {
   return b.crew.map((p) => ({
     name: p.s.name,
+    id: p.s.id,
+    appearance: p.s.appearance,
     face: p.s.face,
     status:
       p.evacuatedAt != null

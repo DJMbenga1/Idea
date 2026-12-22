@@ -91,7 +91,10 @@ export interface ServiceHistory {
   shift?: { from: Temperament; day: number; reason: string }
   resentment: Record<number, number>
 }
+export type Force = 'PMC' | Faction
+export type Appearance = { force: Force; seed: number; portrait: number }
 export interface Soldier {
+  appearance?: Appearance
   prepared?: import('./drills').Prepared[]
   setback?: import('./drills').Setback
   course?: import('./school').Course

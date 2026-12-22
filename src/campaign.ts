@@ -41,6 +41,7 @@ import { saveSector, type Sector } from './sector'
 import { rescueReport, rescued } from './lifeline'
 import { careHistory } from './triage'
 import { recoverHistory, recordService } from './history'
+import { dressApplicants } from './wardrobe'
 import { injuryName } from './care'
 import { Battle, captureTime, type Unit, type Outcome } from './sim'
 
@@ -56,6 +57,7 @@ export type Page =
   | 'Reports'
 export type Mail = { day: number; title: string; body: string; link: Page; read: boolean }
 export type Result = {
+  appearance?: Soldier['appearance']
   id: number
   name: string
   face: number
@@ -185,6 +187,7 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
     ],
   }
   for (const s of c.team) enlist(c, s)
+  dressApplicants(c.pool, founders, seed)
   for (const s of c.pool) register(c, s)
   return c
 }
@@ -383,6 +386,7 @@ export function advance(c: Company, deployed: number[] = [], social = true) {
         register(c, s)
       }
     }
+    dressApplicants(c.pool, [...c.team, ...(c.captives ?? []).map((v) => v.soldier)], c.seed ^ c.day)
     mail(
       c,
       'New candidates available',
@@ -600,6 +604,7 @@ export function settle(c: Company, b: Battle) {
       id: s.id,
       name: s.name,
       face: s.face,
+      appearance: s.appearance,
       shots: u.shots,
       hits: u.hits,
       kills: u.kills,

@@ -6,6 +6,7 @@ import { forecastText } from './weather'
 import { changeFocus, ranks, suspended, trainingLimit } from './career'
 import { disciplines, labelOf, rating, type Attribute } from './attributes'
 import { forecast } from './environment'
+import { portraitPosition, type Portrait } from './wardrobe'
 import { type ReactNode, useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
@@ -81,12 +82,12 @@ export type UI = {
   report: (r: Report) => void
 }
 export const risk = ['Low', 'Moderate', 'High']
-export function Avatar({ s }: { s: { face: number } }) {
+export function Avatar({ s }: { s: Portrait }) {
   return (
     <span
       className="avatar"
       style={{
-        backgroundPosition: ((s.face % 4) * 100) / 3 + '% ' + (Math.floor(s.face / 4) * 100) / 3 + '%',
+        backgroundPosition: portraitPosition(s),
       }}
     />
   )

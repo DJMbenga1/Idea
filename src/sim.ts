@@ -68,6 +68,7 @@ import { createMind, maintain, type Message, type Source } from './perception'
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
 import { assess, impairment, treat, type Aid, type Wound } from './care'
+import { generateLooks } from './wardrobe'
 import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
   limit = 135,
@@ -500,6 +501,13 @@ export class Battle {
       s.plates = mission.level === 2 && i % 3 === 1
       this.units.push(makeUnit(s, 1, i, mission.count, 0))
     }
+    if (!plan.adversary)
+      generateLooks(
+        this.units.slice(team.length).map((u) => u.s),
+        mission.enemy,
+        mission.seed,
+        team,
+      )
     this.oppositionLeader = this.units[team.length]
     if (mission.rescue && this.revision >= 15) {
       this.duration = rescueLimit
@@ -513,6 +521,12 @@ export class Battle {
         this.crew.push(p)
         this.units.push(p)
       }
+      generateLooks(
+        this.crew.map((p) => p.s),
+        'USA',
+        mission.seed,
+        this.units.filter((u) => u.convoyIndex == null).map((u) => u.s),
+      )
       for (const v of this.allies)
         if (v.convoyIndex == null) for (const p of this.crew) v.squad.casualties.set(p.s.id, 0)
       this.log('Convoy distress call · Both positions confirmed. Pickup at ' + this.pickup + '.')

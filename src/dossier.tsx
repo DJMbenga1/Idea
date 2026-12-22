@@ -19,6 +19,7 @@ import { ambition, assignPair, coaching, lessons } from './growth'
 import { chapters, downloadBook } from './serviceBook'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, X, Star, ChevronUp, Search, ArrowUpRight } from 'lucide-react'
+import { Inspection } from './inspection'
 import { Avatar, Focus, type UI } from './ui'
 import {
   available,
@@ -66,6 +67,7 @@ import {
 
 const sections = [
   'Profile',
+  'Kit',
   'Personality',
   'Debrief',
   'Career',
@@ -1467,6 +1469,8 @@ export function Dossier({
         <div className="fileBody" ref={body}>
           {tab === 'Profile' ? (
             <Overview {...p} />
+          ) : tab === 'Kit' ? (
+            <Inspection operator={s} leader={s.id === c.leader} side={0} />
           ) : tab === 'Personality' ? (
             <Temperament {...p} />
           ) : tab === 'Debrief' ? (
