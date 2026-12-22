@@ -27,8 +27,8 @@ export class OrbitScene {
   private surface = new THREE.CanvasTexture(this.canvas)
   private base = new THREE.MeshBasicMaterial({ map: this.surface })
   private ground = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, steps, steps), this.base, 1)
-  private atlas = new THREE.TextureLoader().load('/art/materials.webp')
-  private texture = new THREE.MeshStandardMaterial({ map: this.atlas, roughness: 0.92 })
+  private atlas: THREE.Texture
+  private texture = new THREE.MeshStandardMaterial({ roughness: 0.92 })
   private matte = new THREE.MeshStandardMaterial({ roughness: 0.82 })
   private wood = new THREE.InstancedMesh(tile(0, 0), this.texture, 512)
   private rock = new THREE.InstancedMesh(tile(1, 1), this.texture, 512)
@@ -39,7 +39,9 @@ export class OrbitScene {
   private object = new THREE.Object3D()
   private color = new THREE.Color()
   private brightness = 1
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, images: THREE.LoadingManager) {
+    this.atlas = new THREE.TextureLoader(images).load('/art/materials.webp')
+    this.texture.map = this.atlas
     this.canvas.width = this.canvas.height = raster
     this.surface.colorSpace = this.atlas.colorSpace = THREE.SRGBColorSpace
     this.surface.minFilter = THREE.LinearFilter

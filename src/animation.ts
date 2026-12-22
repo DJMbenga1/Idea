@@ -1,3 +1,5 @@
+import { actionWeight, workingHand } from './weaponMotion'
+import { loadKg } from './handling'
 import { startlePose } from './experience'
 import { altitude, elevation, type Terrain } from './arena'
 import { blendPose, joint, mix, offset, pose, stanceProgress, type Vec } from './body'
@@ -61,7 +63,7 @@ export function gait(u: Unit, stance = u.stance) {
 export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton {
   if (u.down && !u.draggedBy?.drag?.linked && !u.human.surrendered)
     return falls.get(u)?.(time) ?? pose(u, time)
-  const p = pose(u, time)
+  const p = pose(u, time, actionWeight(u))
   if (u.down) return p
   const ground = localFloor(terrain, u)
   const current = gait(u),
@@ -132,12 +134,25 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const settle = reflex ? clamp((time - u.lastShot) * 9, 0, 1) : 0
   const duck = reflex ? reflex.bend * settle : 0
   const lean = reflex ? reflex.lean * settle : 0
+  // Carry load into the direction of travel. An exhausted soldier breathes
+  // through the shoulders, with the motion damped when acquiring a target.
+  const free =
+    !u.aid?.started && !u.drag?.linked && u.human.response?.kind !== 'Frozen' && !u.human.surrendered
+  const weight = free ? clamp((time - u.lastShot) * 5, 0, 1) * (u.target ? 0.18 : 1) : 0
+  const carry = walking * weight * clamp(speed / 3, 0, 1) * (0.032 + 0.0022 * loadKg(u))
+  const breath = weight * clamp(u.fatigue / 100, 0, 1) * 0.023 * Math.sin(time * 3.9 + u.slot)
   const react = (v: Vec, strength = 1) =>
     offset(
       shift(v),
-      arc[0] + duck * 0.042 * strength + Math.cos(dir) * impulse * 0.14 * strength,
-      arc[1] + lean * 0.086 * strength + Math.sin(dir) * impulse * 0.12 * strength,
-      arc[2] - duck * 0.084 * strength - Math.abs(impulse) * 0.05,
+      arc[0] +
+        carry * Math.cos(angle) +
+        duck * 0.042 * strength +
+        Math.cos(dir) * impulse * 0.14 * strength,
+      arc[1] +
+        carry * Math.sin(angle) +
+        lean * 0.086 * strength +
+        Math.sin(dir) * impulse * 0.12 * strength,
+      arc[2] + breath - duck * 0.084 * strength - Math.abs(impulse) * 0.05,
     )
   p.shoulders = react(p.shoulders)
   p.head = react(p.head, 1.4)
@@ -145,8 +160,6 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   // Pivot the rifle at the stock. Apply less sway while sighting, and lock
   // the procedural offset out at discharge to meet the recorded muzzle.
   const barrel = p.barrel
-  const free = !u.aid?.started && !u.drag?.linked && u.human.response?.kind !== 'Frozen'
-  const weight = free ? clamp((time - u.lastShot) * 5, 0, 1) * (u.target ? 0.18 : 1) : 0
   const pitch = weight * (Math.sin(time * 2.6 + u.s.id) * 0.009 - Math.abs(sway) * 0.079)
   p.barrel = (length, z = 0) =>
     offset(react(barrel(length, z)), 0, weight * length * sway * 0.045, pitch * length)
@@ -190,8 +203,10 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
     l.shoulder = react(l.shoulder)
     const grip = l.j < 0 ? 0.46 : 0.256
     const delta = barrel(grip, -0.057)
-    const held = free && Math.hypot(...l.hand.map((x, i) => x - delta[i])) < 0.001
+    const working = free && l.j < 0 && (u.swap || u.jam)
+    const held = free && !working && Math.hypot(...l.hand.map((x, i) => x - delta[i])) < 0.001
     l.hand = held ? p.barrel(grip, -0.057) : shift(l.hand)
+    if (working) l.hand = workingHand(u, p.barrel, p.hip, 1 - upright - crouched)
     if (partner && casualty) {
       const point = u.drag?.linked
         ? casualty.limbs[l.j < 0 ? 0 : 1].shoulder

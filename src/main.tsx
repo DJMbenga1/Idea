@@ -34,6 +34,7 @@ import './style.css'
 import { Playground } from './playground'
 
 import './terminal.css'
+import type { Bookmark, Playback } from './tapes'
 import { Dossier } from './dossier'
 import { memberById } from './career'
 import './dossier.css'
@@ -69,6 +70,8 @@ function App() {
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog | undefined>(example ? 'profile' : undefined),
     [index, setIndex] = useState(0)
+  const [tape, project] = useState<Playback>()
+  const [bookmark, mark] = useState<Bookmark>()
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
     [replay, setReplay] = useState<RecordBattle>()
@@ -109,6 +112,7 @@ function App() {
       show('read')
     },
     profile: (id) => {
+      mark(undefined)
       setIndex(id)
       show('profile')
     },
@@ -139,14 +143,20 @@ function App() {
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
   }, [c.battle, replay, modal, end])
-  const record = replay ?? c.battle
+  const record = tape?.record ?? replay ?? c.battle
   if (record)
     return (
       <Live
         record={{ ...record, rules: record.rules ?? '0.6.5' }}
-        replay={!!replay}
+        replay={!!replay || !!tape}
+        tape={tape}
         save={(record) => change((d) => (d.battle = record))}
         finish={(b) => {
+          if (tape) {
+            mark(tape.marker)
+            project(undefined)
+            return
+          }
           if (replay) {
             setReplay(undefined)
             return
@@ -176,7 +186,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.3</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.4</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -277,7 +287,9 @@ function App() {
           </button>
         </footer>
       </div>
-      {modal === 'profile' && s && <Dossier key={s.id} ui={ui} s={s} close={close} />}
+      {modal === 'profile' && s && (
+        <Dossier key={s.id} ui={ui} s={s} close={close} play={project} bookmark={bookmark} />
+      )}
       {modal === 'read' &&
         msg &&
         dialog(
@@ -354,7 +366,13 @@ function App() {
               mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
               The droplet button hides blood and limb loss without changing injuries.
             </p>
-            <h3>Cinema · v0.9.3</h3>
+            <h3>Cinema · v0.9.4</h3>
+            <p>
+              Open a personnel file and choose Field tapes. Select a deployment and a recorded moment.
+              Play moment rolls back one second and follows the operator at half speed. From deployment
+              starts with their arrival in the field. Back to tapes returns to the same moment. The
+              company keeps the last 30 battle recordings. Older entries remain in Career.
+            </p>
             <p>
               Press C in battle and choose a name at the upper left. Follow keeps the soldier in frame
               during movement and field care. Close shows weapon handling. Contact widens the view to
@@ -374,7 +392,8 @@ function App() {
             <p>
               In the Playground or a recording, press R to replay your selected soldier from deployment.
               Auto keeps them in frame and moves in for firing, reloading and near misses. From start
-              restarts with the current camera settings. Live campaign battles cannot rewind.
+              restarts with the current camera settings. Use comma and period to pause and move one frame
+              back or forward. Live campaign battles cannot rewind.
             </p>
             <p>
               Click a point on the personal track to rewind to that spot. With the map focused, use the

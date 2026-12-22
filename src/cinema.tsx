@@ -1,3 +1,4 @@
+import { weaponStatus } from './weaponMotion'
 import { bearing, type Angles } from './orbit'
 import { flybys } from './experience'
 import { burn, burnout, flareEvent, ignition } from './flare'
@@ -6,7 +7,7 @@ import { intention } from './judgment'
 import { journal } from './psychology'
 import { upstairs } from './floors'
 import { useState } from 'react'
-import { RotateCcw, StepForward, Undo2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RotateCcw, StepForward, Undo2 } from 'lucide-react'
 import type { ShotStyle } from './camera'
 import { timecode, weapons } from './model'
 import { hz, type Unit, type Battle } from './sim'
@@ -199,7 +200,7 @@ export function PersonalReport({ b, u }: { b: Battle; u: Unit }) {
     <aside className="personalReport" aria-label="Soldier report">
       <div className="readouts">
         <span>{u.stair ? 'Stairs' : upstairs(u) ? '2F' : 'Ground'}</span>
-        <span>{u.jam ? 'Jammed' : u.reload ? 'Reloading' : u.mag + ' rounds'}</span>
+        <span>{weaponStatus(u)}</span>
         <span>
           {u.dead
             ? 'KIA'
@@ -286,8 +287,7 @@ export function highlights(b: Battle, id: number, personal = false) {
     }
   for (const w of u.wounds) add(w.time, w.blunt ? 'Armor impact' : 'Hit · ' + (w.limb ?? w.part))
   for (const v of b.weaponEvents)
-    if (v.soldier === id && ['Reload', 'Feed jam', 'Misfire'].includes(v.kind))
-      events.push({ tick: v.tick, label: v.kind })
+    if (v.soldier === id && v.kind !== 'Passed') events.push({ tick: v.tick, label: v.kind })
   if (u.down) add(u.fell, u.human.surrendered ? 'Surrender' : 'Down')
   add(u.treatedAt, 'Stabilized')
   add(u.evacuatedAt, 'Evacuated')
@@ -368,7 +368,35 @@ export function CinemaTimeline({
       >
         <Undo2 size={15} />
       </button>
+      <button
+        className="icon singleFrame"
+        title="Previous frame (,)"
+        aria-label="Previous frame"
+        aria-keyshortcuts=","
+        disabled={!b.tick}
+        onClick={(e) => {
+          e.currentTarget.blur()
+          commit(b.tick - 1)
+        }}
+      >
+        <ChevronLeft size={14} />
+        <kbd>,</kbd>
+      </button>
       <time>{timecode((preview ?? b.tick) / hz)}</time>
+      <button
+        className="icon singleFrame"
+        title="Next frame (.)"
+        aria-label="Next frame"
+        aria-keyshortcuts="."
+        disabled={!!b.outcome}
+        onClick={(e) => {
+          e.currentTarget.blur()
+          commit(b.tick + 1)
+        }}
+      >
+        <kbd>.</kbd>
+        <ChevronRight size={14} />
+      </button>
       <div className="filmStrip">
         <div aria-hidden className="filmMarks">
           {events.map(({ tick, label }, i) => (

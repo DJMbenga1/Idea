@@ -1037,12 +1037,15 @@ export function tick(b: Battle, r: RecordBattle) {
   }
   b.step()
 }
+// Include orders issued on the paused frame, before the next step runs.
+export function restoreOrders(b: Battle, record: RecordBattle) {
+  for (const cmd of record.commands.slice(b.orders.length)) if (cmd.tick === b.tick) b.applyCommand(cmd)
+}
 export function resume(record: RecordBattle, replay: boolean) {
   const b = new Battle(record.plan, record.rules)
   if (!replay) {
     while (!b.outcome && b.tick < record.tick) tick(b, record)
-    for (const cmd of record.commands.slice(b.orders.length))
-      if (cmd.tick === b.tick) b.applyCommand(cmd)
+    restoreOrders(b, record)
   }
   return b
 }

@@ -6,7 +6,8 @@ import { altitude } from './arena'
 import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
 import { animatedPose, localFloor } from './animation'
-import { swapProgress, limb, mix, offset, headPose, faceIndex, type Vec } from './body'
+import { boltTravel, carriedMagazine, charging } from './weaponMotion'
+import { limb, mix, offset, headPose, faceIndex, type Vec } from './body'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './camera'
 import { clamp, weapons } from './model'
@@ -41,13 +42,14 @@ export class Figures {
   private batches: THREE.InstancedMesh[] = [this.box, this.ball, this.tube]
   private uniform = new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true })
   private skinMaterial = new THREE.MeshStandardMaterial({ roughness: 0.82, vertexColors: true })
-  private textiles = new THREE.TextureLoader().load('/art/fabric.webp', (texture) => {
+  readonly images = new THREE.LoadingManager()
+  private textiles = new THREE.TextureLoader(this.images).load('/art/fabric.webp', (texture) => {
     this.uniform.map = texture
     this.uniform.bumpMap = texture
     this.uniform.bumpScale = 0.008
     this.uniform.needsUpdate = true
   })
-  private portraits = new THREE.TextureLoader().load('/art/faces.webp', (texture) => {
+  private portraits = new THREE.TextureLoader(this.images).load('/art/faces.webp', (texture) => {
     this.skinMaterial.map = texture
     this.skinMaterial.needsUpdate = true
   })
@@ -623,7 +625,7 @@ export class Figures {
       this.strap(offset(shoulders, -0.13, 0.102, 0.02), barrel(0.4), 0.016, harness)
     const axis = barrel(0),
       tip = barrel(1)
-    const direction = this.delta.set(tip[0] - axis[0], tip[2] - axis[2], tip[1] - axis[1]).normalize()
+    const direction = new THREE.Vector3(tip[0] - axis[0], tip[2] - axis[2], tip[1] - axis[1]).normalize()
     const stockUp = barrel(0, 1)
     const vertical = new THREE.Vector3(stockUp[0] - axis[0], stockUp[2] - axis[2], stockUp[1] - axis[1])
     const side = new THREE.Vector3().crossVectors(direction, vertical).normalize()
@@ -636,8 +638,8 @@ export class Figures {
     }
     if (this.detail) {
       // Ejection port, bolt and moving charging handle.
-      const slide = clamp(1 - (time - u.lastShot) / 0.095, 0, 1)
-      const bolt = 0.4 - 0.079 * Math.sin(Math.PI * slide)
+      const bolt = 0.4 - boltTravel(u, time)
+      if (gun === 1) component(0.21 - 0.079 * charging(u).pull, 0.045, 0.023, 0.106, 0.018, steel)
       this.part(this.box, offset(barrel(0.37, 0.014), 0, 0.034, 0), 0.13, 0.006, 0.031, black, rotation)
       this.part(
         this.box,
@@ -663,19 +665,27 @@ export class Figures {
     component(0.36, 0.052, 0.28, 0.069, 0.018, steel)
     this.strap(barrel(0.27, -0.013), barrel(0.236, -0.151), 0.028, dim)
     component(0.335, -0.069, 0.079, 0.02, 0.011, steel)
-    if (u.inserted) {
-      component(0.402, -0.08, 0.075, 0.046, 0.13, steel)
-      this.strap(barrel(0.403, -0.115), barrel(0.449, gun === 3 ? -0.258 : -0.195), 0.037, dim)
+    const carrying =
+      !u.down &&
+      !treating &&
+      !u.drag?.linked &&
+      u.human.response?.kind !== 'Frozen' &&
+      carriedMagazine(u)
+    if (u.inserted || carrying) {
+      // Keep the same ribbed box and curved toe as it leaves the receiver.
+      const center = carrying ? offset(limbs[0].hand, 0, 0.038, 0) : barrel(0.402, -0.113)
+      const point = (x: number, z: number) =>
+        offset(
+          center,
+          direction.x * x + vertical.x * z,
+          direction.z * x + vertical.z * z,
+          direction.y * x + vertical.y * z,
+        )
+      this.part(this.box, point(0, 0.033), 0.075, 0.046, 0.13, steel, rotation)
+      this.strap(point(0, -0.002), point(0.047, gun === 3 ? -0.145 : -0.082), 0.037, dim)
       if (this.detail)
-        for (let n = 0; n < 3; n++) component(0.38 + n * 0.02, -0.096, 0.008, 0.049, 0.084, 0x50544b)
-    } else if (u.swap && !u.down && !treating && (swapProgress(u) > 0.5 || u.swap.stow)) {
-      const hand = limbs[0].hand
-      this.strap(
-        offset(hand, 0, 0.035, 0.081),
-        offset(hand, 0.03, 0.035, gun === 3 ? -0.14 : -0.09),
-        0.035,
-        steel,
-      )
+        for (let n = 0; n < 3; n++)
+          this.part(this.box, point(-0.02 + n * 0.02, 0.017), 0.008, 0.049, 0.084, 0x50544b, rotation)
     }
     component(0.585, 0.003, 0.214, 0.066, 0.074, stock)
     this.strap(barrel(0.676), barrel(length), 0.015, black)
@@ -791,7 +801,7 @@ export class Figures {
     const view = cam.orbit
     if (view && orbit) {
       if (!this.orbit) {
-        this.orbit = new OrbitScene(this.scene)
+        this.orbit = new OrbitScene(this.scene, this.images)
         this.batches.push(...this.orbit.meshes)
       }
       c.position.set(

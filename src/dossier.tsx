@@ -1,3 +1,5 @@
+import { FieldTapes } from './fieldTapes'
+import { tapesFor, type Playback, type Bookmark } from './tapes'
 import { chapters, downloadBook } from './serviceBook'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, X, Star, ChevronUp, Search, ArrowUpRight } from 'lucide-react'
@@ -49,6 +51,7 @@ import {
 const sections = [
   'Profile',
   'Career',
+  'Field tapes',
   'Statistics',
   'Relationships',
   'Medical',
@@ -276,6 +279,7 @@ function Operation({ t, p }: { t: Tour; p: Props }) {
   const r = [...c.reports, ...(c.lifeline ? [c.lifeline] : [])].find(
     (r) => r.day === t.day && r.results.some((v) => v.id === s.id),
   )
+  const recorded = r && tapesFor(c, s.id).some((tape) => tape.report === r)
   const peers = everyone(c).filter((v) => t.peers.includes(v.id))
   const field = t.field
   return (
@@ -324,6 +328,11 @@ function Operation({ t, p }: { t: Tour; p: Props }) {
             </button>
           ))}
         </div>
+      )}
+      {recorded && (
+        <button className="fileButton playTour" onClick={() => p.open('Field tapes', t.day)}>
+          View field tape
+        </button>
       )}
       {r ? (
         <button
@@ -1017,11 +1026,24 @@ function Contract({ s, f, ui, active, candidate }: Props) {
     </div>
   )
 }
-export function Dossier({ ui, s, close }: { ui: UI; s: Soldier; close: () => void }) {
+export function Dossier({
+  ui,
+  s,
+  close,
+  play,
+  bookmark,
+}: {
+  ui: UI
+  s: Soldier
+  close: () => void
+  play: (t: Playback) => void
+  bookmark?: Bookmark
+}) {
   const c = ui.c,
     f = c.files[s.id]
-  const [tab, view] = useState<Section>('Profile')
-  const [day, jump] = useState<number>()
+  const [tab, view] = useState<Section>(bookmark ? 'Field tapes' : 'Profile')
+  const [day, jump] = useState<number | undefined>(bookmark?.day)
+  const tapes = tapesFor(c, s.id)
   const ref = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const pool = everyone(c)
@@ -1082,6 +1104,9 @@ export function Dossier({ ui, s, close }: { ui: UI; s: Soldier; close: () => voi
           {sections.map((name) => (
             <button key={name} aria-pressed={tab === name} onClick={() => open(name)}>
               {name}
+              {name === 'Field tapes' && !!tapes.length && (
+                <span className="tapeCount"> {tapes.length}</span>
+              )}
             </button>
           ))}
         </nav>
@@ -1090,6 +1115,15 @@ export function Dossier({ ui, s, close }: { ui: UI; s: Soldier; close: () => voi
             <Overview {...p} />
           ) : tab === 'Career' ? (
             <Career {...p} day={day} />
+          ) : tab === 'Field tapes' ? (
+            <FieldTapes
+              tapes={tapes}
+              day={day}
+              bookmark={bookmark}
+              jump={jump}
+              play={play}
+              total={f.tours.length}
+            />
           ) : tab === 'Statistics' ? (
             <Statistics {...p} />
           ) : tab === 'Relationships' ? (

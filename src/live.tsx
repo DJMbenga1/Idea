@@ -1,3 +1,4 @@
+import type { Playback } from './tapes'
 import { initialAngles, turn, sweep } from './orbit'
 import { RouteMonitor } from './routeMonitor'
 import { FlareControl, FlareAim } from './flareControl'
@@ -110,7 +111,9 @@ export function Live({
   save,
   leave,
   moment,
+  tape,
 }: {
+  tape?: Playback
   moment?: Event
   leave?: () => void
   record: RecordBattle
@@ -118,25 +121,27 @@ export function Live({
   finish: (b: Battle) => void
   save: (r: RecordBattle) => void
 }) {
-  const [b, replaceBattle] = useState(() => resume(record, replay && !moment))
+  const [b, replaceBattle] = useState(() =>
+    tape ? resume({ ...record, tick: tape.start }, false) : resume(record, replay && !moment),
+  )
   const drill = !!b.plan.triageDrill
   const rescue = !!b.crew.length
   const exercise = drill || rescue
   const medical = b.revision >= 14
   const [triage, showTriage] = useState(exercise && !replay)
   const [autoPause, setAutoPause] = useState(false)
-  const [speed, setSpeed] = useState(moment ? 0.5 : 1),
+  const [speed, setSpeed] = useState(moment || tape?.angles ? 0.5 : 1),
     [stopped, pause] = useState(!!moment?.decision || (!replay && (exercise || record.tick > 0)))
   const [aiming, aim] = useState(false)
   const paused = stopped || aiming
   const [confirm, ask] = useState(false),
-    [focus, follow] = useState(() => b.units.find((u) => u.s.id === moment?.subject))
+    [focus, follow] = useState(() => b.units.find((u) => u.s.id === (tape?.subject ?? moment?.subject)))
   const [audio, sound] = useState<BattleAudio>()
-  const [cinema, film] = useState(false)
-  const [personal, setPersonal] = useState(false)
-  const [style, setStyle] = useState<ShotStyle>('Follow')
-  const lens = useRef(1)
-  const angles = useRef(initialAngles())
+  const [cinema, film] = useState(!!tape)
+  const [personal, setPersonal] = useState(!!tape)
+  const [style, setStyle] = useState<ShotStyle>(tape?.angles ? 'Orbit' : tape ? 'Auto' : 'Follow')
+  const lens = useRef(tape?.angles ? 1.18 : 1)
+  const angles = useRef(tape?.angles ?? initialAngles())
   const [clean, hideControls] = useState(false)
   function chooseCamera(v: ShotStyle) {
     lens.current = 1
@@ -355,10 +360,10 @@ export function Live({
     mark({ tick, id: subject.s.id, index })
   }
   // Keep the known end and personal event list available while rewound.
-  const furthest = useRef(b)
+  const furthest = useRef(tape?.end ?? b)
   const { canvas: actors, figures, software } = useFigures()
   const tail = useRef(0)
-  const opening = useRef(!exercise && !moment && b.tick === 0)
+  const opening = useRef(!tape && !exercise && !moment && b.tick === 0)
   const particles = useRef<HTMLCanvasElement>(null)
   const hud = useRef<HTMLCanvasElement>(null)
   const [, refresh] = useState(0)
@@ -771,7 +776,7 @@ export function Live({
         confirm ||
         aiming ||
         (b.outcome &&
-          !['c', 'v', 'r', '0', 'escape', 'h', 'o', 'q', 'e', '+', '=', '-'].includes(
+          !['c', 'v', 'r', '0', 'escape', 'h', 'o', 'q', 'e', '+', '=', '-', ',', '.'].includes(
             e.key.toLowerCase(),
           )) ||
         e.defaultPrevented ||
@@ -782,7 +787,9 @@ export function Live({
       )
         return
       const key = e.key.toLowerCase()
-      if (cinema && (key === 'h' || (key === 'escape' && clean))) {
+      if (cinema && reviewable && (key === ',' || key === '.')) {
+        if (!e.repeat) seek(b.tick + (key === '.' ? 1 : -1))
+      } else if (cinema && (key === 'h' || (key === 'escape' && clean))) {
         if (!e.repeat) hideControls((v) => !v)
       } else if (cinema && (key === 'q' || key === 'e')) {
         rotate(key === 'q' ? -15 : 15, 0)
@@ -1180,7 +1187,15 @@ export function Live({
         )}
         {(done || replay) && (
           <button className="primary" onClick={() => finish(b)}>
-            {moment ? 'Back to results' : replay ? 'Exit replay' : lab ? 'Results' : 'View report'}{' '}
+            {tape
+              ? 'Back to tapes'
+              : moment
+                ? 'Back to results'
+                : replay
+                  ? 'Exit replay'
+                  : lab
+                    ? 'Results'
+                    : 'View report'}{' '}
             <ArrowRight />
           </button>
         )}

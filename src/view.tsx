@@ -929,6 +929,10 @@ function prepare(canvas: HTMLCanvasElement, cam: Camera, scale: number, feed = f
   g.lineCap = 'round'
   return g
 }
+export async function fieldArtReady() {
+  await Promise.allSettled([earth.decode(), scenery.decode(), material.decode()])
+}
+
 export function draw(
   canvas: HTMLCanvasElement,
   particles: HTMLCanvasElement,

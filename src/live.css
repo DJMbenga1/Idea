@@ -542,6 +542,14 @@
   flex: 2 0 55%;
   font: 20px/1 var(--crt);
 }
+.filmControls .singleFrame {
+  width: 44px;
+  gap: 0;
+}
+.filmControls .singleFrame kbd {
+  font: 22px/1 var(--crt);
+  padding: 0 3px 5px;
+}
 .filmControls input {
   flex: 1;
   cursor: ew-resize;

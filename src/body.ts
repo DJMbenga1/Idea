@@ -54,11 +54,12 @@ export function headPose(u: Unit, time: number) {
 }
 
 // Collision, muzzle location, shadows and rendering use the same interpolated skeleton.
-export function pose(u: Unit, time: number) {
-  const p = rig(u, time, u.stance)
+// The display can ease the pitch during reloads without changing hit volumes.
+export function pose(u: Unit, time: number, actionWeight = 1) {
+  const p = rig(u, time, u.stance, actionWeight)
   const t = stanceProgress(u, time)
   if (t === 1 || !u.previousStance) return p
-  return blendPose(rig(u, time, u.previousStance), p, t)
+  return blendPose(rig(u, time, u.previousStance, actionWeight), p, t)
 }
 export function blendPose(a: ReturnType<typeof rig>, p: ReturnType<typeof rig>, t: number) {
   const blend = (x: Vec, y: Vec) => mix(x, y, t)
@@ -94,7 +95,7 @@ export function joint(root: Vec, end: Vec, pole: Vec, upper: number, lower: numb
     Math.sqrt(Math.max(0.00025, upper * upper - along * along)) / Math.max(0.001, Math.hypot(...side))
   return offset(mix(root, end, along / len), side[0] * bend, side[1] * bend, side[2] * bend)
 }
-function rig(u: Unit, time: number, stance: Stance) {
+function rig(u: Unit, time: number, stance: Stance, actionWeight: number) {
   const prone = stance === 'Prone',
     low = stance === 'Crouching'
   const hit = u.wounds.at(-1)
@@ -163,16 +164,15 @@ function rig(u: Unit, time: number, stance: Stance) {
   )
   const handsDown = frozen || u.reload > 0 || u.jam > 0
   const actionPitch = prone ? 0.07 : -0.42
+  const readyPitch = u.target?.down || !u.target ? -0.205 : 0.018
   const pitch =
     (u.down
       ? 0
       : caring
         ? -0.78
         : handsDown
-          ? actionPitch
-          : u.target?.down || !u.target
-            ? -0.205
-            : 0.018) +
+          ? actionPitch + (readyPitch - actionPitch) * (1 - actionWeight)
+          : readyPitch) +
     u.rise -
     guard * (prone ? 0.095 : 0.53) -
     flinch * 0.23
