@@ -1,3 +1,4 @@
+import { nerveCost, casualtyRecall } from './outlook'
 import { strength } from './impressions'
 import { rememberDuring, affinity } from './social'
 import { edge } from './attributes'
@@ -36,7 +37,8 @@ export function circulation(u: Unit, dt: number) {
 
 export function breakingPoint(u: Unit) {
   return clamp(
-    45 +
+    45 -
+      nerveCost(u) +
       edge(u.s, 'Courage') * 0.75 +
       edge(u.s, 'Resilience') * 0.45 +
       u.s.stats.Composure * 1.35 +
@@ -124,6 +126,7 @@ function loseComposure(b: Battle, u: Unit, frozen: boolean, reason: string, mate
 }
 
 export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
+  casualtyRecall(b, u, mate, seen)
   const attachment = bond(b, u, mate)
   alarm(u, (seen ? 14 : 9) + attachment * 0.38)
   const loss = seen ? u.impressions?.memories.find((m) => m.kind === 'Witnessed loss') : undefined

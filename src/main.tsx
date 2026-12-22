@@ -1,3 +1,6 @@
+import { Barracks } from './barracks'
+import { tired } from './nights'
+import { priority } from './outlookFile'
 import { hz, type Event as BattleEvent } from './sim'
 import { useState, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -52,10 +55,10 @@ const pages = {
   Reports,
 }
 const programs = Object.keys(pages) as Page[]
-type Dialog = 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
+type Dialog = 'barracks' | 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
 // The optional veteran edition opens a simulated squad in its own save slot.
 const example = document.getElementById('example-company')?.textContent
-const storageKey = example ? key + '.veteran' : key
+const storageKey = example ? key + '.combined.veteran' : key + '.combined'
 function initialCompany() {
   return example ? loadCompany(example) : createCompany()
 }
@@ -72,14 +75,18 @@ function App() {
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog | undefined>(example ? 'profile' : undefined),
     [index, setIndex] = useState(0)
-  const [initialTab, showTab] = useState<'Debrief' | 'Relationships' | 'Development'>()
+  const [initialTab, showTab] = useState<'Debrief' | 'Relationships' | 'Development' | 'Outlook'>()
+  const [reminder, chooseReminder] = useState<UI['reminder']>()
   const [other, showOther] = useState<number>()
   const [pair, choosePair] = useState<number[]>()
   const [quartermaster, selectOperator] = useState<number>()
   const [student, chooseStudent] = useState<UI['student']>()
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
-    [replay, setReplay] = useState<{ record: RecordBattle; moment?: BattleEvent & { lesson: true } }>()
+    [replay, setReplay] = useState<{
+      record: RecordBattle
+      moment?: BattleEvent & { lesson?: true; outlook?: true; barracks?: boolean }
+    }>()
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(c))
@@ -116,6 +123,23 @@ function App() {
       setIndex(i)
       show('read')
     },
+    reminder,
+    watchOutlook: (r, id, e) => {
+      chooseReminder(e)
+      showTab('Outlook')
+      setIndex(id)
+      const moment = {
+        time: e.time,
+        subject: id,
+        decision: true,
+        text: 'Outlook · ' + e.kind,
+        tone: 'neutral' as const,
+        outlook: true as const,
+        barracks: modal === 'barracks',
+      }
+      setReplay({ record: { ...r.record, tick: Math.round(e.time * hz) }, moment })
+      window.scrollTo(0, 0)
+    },
     watchLesson: (r, id, e) => {
       chooseStudent({ id, drill: e.drill })
       const moment = {
@@ -140,12 +164,19 @@ function App() {
       go('Training')
     },
     rest: () => show('advance'),
+    barracks: (id) => {
+      if (!c.team.length) return
+      chooseReminder(undefined)
+      setIndex(id ?? -1)
+      show('barracks')
+    },
     offDuty: (a, b) => {
       if (c.team.length < 2 && !c.encounters?.length) return
       choosePair(a != null && b != null ? [a, b] : undefined)
       show('offDuty')
     },
     profile: (id, tab, withId) => {
+      chooseReminder(undefined)
       showOther(withId)
       showTab(tab)
       setIndex(id)
@@ -170,6 +201,8 @@ function App() {
         report(undefined)
       } else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
       else if (key === '+' && !end) go('Recruitment')
+      else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
+      else if (key === 'b') ui.barracks()
       else if (key === 'o') ui.offDuty()
       else if (key === 'm') show('manual')
       else if (key === 's') show('settings')
@@ -178,7 +211,7 @@ function App() {
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [c.battle, replay, modal, end])
+  }, [c, replay, modal, end])
   const record = replay?.record ?? c.battle
   if (record)
     return (
@@ -217,7 +250,8 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.10.0</span>
+            Blackridge
+            <span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.10.0+barracks</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -282,6 +316,10 @@ function App() {
           ) : job ? (
             <Planning
               ui={ui}
+              key={c.team
+                .filter((s) => s.restDay)
+                .map((s) => s.id)
+                .join(',')}
               m={job}
               launch={(plan) => {
                 brief(undefined)
@@ -312,12 +350,17 @@ function App() {
           <button onClick={() => show('settings')}>
             <kbd>S</kbd>Settings
           </button>
+          <button disabled={!c.team.length} onClick={() => ui.barracks()}>
+            <kbd>B</kbd>Barracks{' '}
+            {c.team.some(tired) ? ' · ' + c.team.filter(tired).length + ' tired' : ''}
+          </button>
           <span className="spacer" />
           <button disabled={end} onClick={() => show('advance')}>
             <kbd>N</kbd>Advance day
           </button>
         </footer>
       </div>
+      {modal === 'barracks' && c.team.length > 0 && <Barracks ui={ui} initial={index} close={close} />}
       {modal === 'offDuty' && <OffDuty ui={ui} initial={pair} close={close} />}
       {modal === 'profile' && s && (
         <Dossier peer={other} initial={initialTab} key={s.id} ui={ui} s={s} close={close} />
@@ -388,6 +431,42 @@ function App() {
               weapon. Lost gear and spent supplies need replacing. See the return sheet after each
               contract. Dealers restock daily. Standing affects prices and stock on foreign supply lines.
             </p>
+            <h3>Barracks · v0.9.6</h3>
+            <p>
+              Press B at base. Use the up and down arrows to compare soldiers. Pick a night to see what
+              kept someone awake. Sleep debt can build over several deployments. Two hours owed slows the
+              first response to a new sighting. Five hours can cause a second lapse after 25 seconds.
+              Prior warning halves the delay.
+            </p>
+            <p>
+              A trusted teammate may volunteer for the morning watch. Accepting uses today’s off-duty
+              meeting. The soldier gets two hours back and the volunteer owes one more. If both spot the
+              same contact nearby, the volunteer can call out to help. Protected rest stands a soldier
+              down until morning. Wages continue.
+            </p>
+            <p>
+              In the Playground, edit Sleep debt and Morning watch, then follow Next reminder in the
+              inspector. These settings represent the balance after any relief.
+            </p>
+            <h3>Combat psychology · v0.9.5</h3>
+            <p>
+              Press W at base to check the most strained soldier. Open Outlook in any file and use [ and
+              ] to compare people. Select a memory for the originating operation, or a chart bar for that
+              deployment’s record. Watch replays an incident from the soldier’s point of view. In the
+              Playground, set Outlook in Edit soldier and choose Next reminder in the inspector.
+            </p>
+            <p>
+              Strain lowers the pressure a soldier can withstand. A familiar location, a casualty, a
+              particular voice or an unexpected burst can bring back an experience. Trust is specific to
+              the people involved. Holding together and coming through a similar situation safely can
+              build confidence.
+            </p>
+            <p>
+              Choose protected rest to skip tomorrow’s duties and pause training fees for one day. At
+              base, counselling helps ease distress. A conversation with a trusted peer uses the off-duty
+              meeting for today. Someone may decline, particularly during a dispute. These are game
+              abstractions.
+            </p>
             <h3>Field school · v0.9.4</h3>
             <p>
               Open Training with 7. Choose a soldier and a drill. Specific field experiences earn
@@ -428,7 +507,7 @@ function App() {
               a familiar voice speeds up radio exchanges even without rehearsal. Friendly fire or lost
               cover costs a step. In a replay use Inspector → People and Next bond to see these effects.
             </p>
-            <h3>Personnel files · v0.9.4</h3>
+            <h3>Personnel files · v0.9.6</h3>
             <p>
               Open a name in Personnel or a field report. Career keeps each operation and major event.
               Search for a name or operation and select an entry to read it. Read in order groups the

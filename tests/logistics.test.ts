@@ -307,3 +307,21 @@ test('a limited surplus lot has a repair bill and a worn weapon cannot be issued
   for (const m of issued(c, 1)) loadRounds(c, m.id, true)
   assert.equal(kitProblem(issued(c, 1)), 'No loaded magazine')
 })
+
+test('converting an existing Barracks roster preserves the morning watch through issue and deployment', () => {
+  const c = createCompany(156)
+  const [s, v] = c.team
+  s.sleep = { day: 1, debt: 3, cover: v.id }
+  v.sleep = { day: 1, debt: 1 }
+  const copy = loadCompany(JSON.stringify({ ...c, stores: undefined }))
+  assert.deepEqual(copy.team[0].sleep, s.sleep)
+  const b = deploy(copy)
+  assert.equal(b.allies[0].s.sleep?.cover, v.id)
+  assert.ok(b.allies[0].s.equipment?.magazines.length)
+  b.finish('Secured')
+  settle(copy, b)
+  assert.equal(copy.files[0].nights?.at(-1)?.before, 3)
+  assert.equal(copy.team[0].sleep?.cover, undefined)
+  assert.equal(copy.reports[0].record.plan.team[0].sleep?.cover, v.id)
+  assert.deepEqual(copy.reports[0].record.plan.team[0].equipment, b.plan.team[0].equipment)
+})
