@@ -1,4 +1,5 @@
 import { DeploymentBoard, FieldBrief } from './deploymentBoard'
+import { sites, type Site } from './sites'
 import { canBuild, fieldSpec, playable, terrainFor } from './terrain'
 import { FieldReview } from './fieldReview'
 import { fieldReport } from './warfare'
@@ -780,7 +781,7 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
   const placed = plan.placements ?? []
   const map = plan.mission.map
   const { boxes, banks } = terrainFor(plan, !!plan.conditions)
-  const terrain = plan.conditions ? { map, banks } : map
+  const terrain = plan.conditions ? { map, banks, site: plan.mission.site } : map
   const bounds = playable(plan)
   const accepts = (p: Placement) =>
     plan.field ? canBuild(boxes, piece(p), plan) : fits(boxes, piece(p))
@@ -906,7 +907,7 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
             {placed.length
               ? placed.length +
                 (plan.field
-                  ? ' placed · Changing seed, size or terrain resets cover'
+                  ? ' placed · Changing seed, size or site resets cover'
                   : ' placed · Changing terrain resets cover')
               : plan.conditions
                 ? 'Wind ' +
@@ -1373,7 +1374,12 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           : nights,
   )
   const tier = setup.fieldTier ?? 4
-  if (warfareRules(version) && tier) plan.field = fieldSpec(plan.mission.seed, setup.map, tier)
+  if (warfareRules(version) && tier) {
+    plan.mission.site = setup.site ?? 0
+    plan.mission.location = maps[setup.map][0]
+    plan.mission.name = sites[setup.map][plan.mission.site][0]
+    plan.field = fieldSpec(plan.mission.seed, setup.map, tier, false, setup.site)
+  }
   function prepare(order: Plan) {
     if (order.field) deploy(order)
     else run(order)
@@ -1447,7 +1453,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               prepare({
                 ...plan,
                 placements: plan.field ? [] : plan.placements,
-                field: plan.field && fieldSpec(n, setup.map, tier),
+                field: plan.field && fieldSpec(n, setup.map, tier, false, setup.site),
                 mission: { ...plan.mission, seed: n },
               })
             }}
@@ -1556,10 +1562,26 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   {maps.map(([name, text], i) => (
                     <option key={i} value={i}>
                       {name}
-                      {plan.conditions && ' — ' + text}
+                      {plan.conditions && !plan.field && ' — ' + text}
                     </option>
                   ))}
                 </select>
+                {plan.field && (
+                  <>
+                    <label htmlFor="site">Site</label>
+                    <select
+                      id="site"
+                      value={setup.site ?? 0}
+                      onChange={(e) => update({ site: +e.target.value as Site, placements: [] })}
+                    >
+                      {sites[setup.map].map(([name, description], i) => (
+                        <option key={name} value={i}>
+                          {name} — {description}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
                 {plan.conditions && (
                   <>
                     <label>Light</label>

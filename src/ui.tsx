@@ -1,3 +1,4 @@
+import { sites } from './sites'
 import { DeploymentBoard, FieldBrief } from './deploymentBoard'
 import { clearancePay, roadReport } from './frontline'
 import { FieldReview } from './fieldReview'
@@ -367,6 +368,8 @@ function Register({
             ', ' +
             m.location +
             ', ' +
+            sites[m.map][m.site ?? 0][0] +
+            ', ' +
             (m.task ?? 'Capture') +
             ', ' +
             risk[m.level] +
@@ -474,7 +477,7 @@ export function Overview({ ui }: { ui: UI }) {
           )}
           <figcaption>
             <span>
-              {places[map]} · Grid {gridRef(map)}
+              {places[map]} · {sites[map][list[index].site ?? 0][0]} · Grid {gridRef(map)}
             </span>
             <button
               onClick={() => {
@@ -625,6 +628,7 @@ export function Board({ ui }: { ui: UI }) {
               <div>
                 <Location m={m} c={ui.c} />
                 <h2>Operation {m.name}</h2>
+                <small>{sites[m.map][m.site ?? 0].join(' · ')}</small>
               </div>
               <p>{m.story}</p>
               <ContractTerms c={ui.c} m={m} />
@@ -1545,7 +1549,10 @@ export function Debrief({
       {(r.aftermath || follow || r.field?.forces.some((f) => f.prisoners)) && (
         <section className="panel sectorReturn">
           <div>
-            <label>{m.location} · Field return</label>
+            <label>
+              {m.location}
+              {m.site != null && ' · ' + sites[m.map][m.site][0]} · Field return
+            </label>
             {r.aftermath && <p>{roadReport(r.aftermath)}</p>}
             {follow && (
               <small>

@@ -1,3 +1,4 @@
+import { missionSite, type Site } from './sites'
 import { nightOrder } from './civilDefence'
 import { briefFront } from './frontline'
 import { patrol } from './shortwave'
@@ -67,7 +68,7 @@ export interface World {
   until: number
   rivals: { name: string; client: Faction; wins: number; losses: number; map: number }[]
   dispatches: { day: number; map?: number; text: string; from?: string }[]
-  commitment?: { due: number; map: number; client: Faction; task: Task; name: string }
+  commitment?: { site?: Site; due: number; map: number; client: Faction; task: Task; name: string }
 }
 const garrisonPressure = 78
 const withdrawalPressure = 23
@@ -220,7 +221,10 @@ export function assignments(c: Company) {
   }
   // Quotes use budgeted manpower. Resolve the lane and sentry count once
   // for both receivers, the signed plan and the deployment preview.
-  return list.map((m) => briefFront(c, patrol(m, c.world.regions[m.map].intel > 0)))
+  return list.map((m) => {
+    const order = briefFront(c, patrol(m, c.world.regions[m.map].intel > 0))
+    return { ...order, site: missionSite(c, order) }
+  })
 }
 
 // Keep a single morning-to-morning comparison. Include both the company's
@@ -280,7 +284,7 @@ export function fieldImpact(c: Company, m: Mission, outcome: Outcome, destructio
   if (r.intel > before.intel) note += ' · Sources active for ' + (r.intel - 1) + 'd after return'
   if (win && m.stage === 1) {
     const task = m.task === 'Convoy escort' ? 'Facility protection' : 'Convoy escort'
-    w.commitment = { due: c.day + 1, client: m.client, map: m.map, name: m.name, task }
+    w.commitment = { site: m.site, due: c.day + 1, client: m.client, map: m.map, name: m.name, task }
     note += ' · Due tomorrow — ' + task
   } else if (m.stage === 2) delete w.commitment
   dispatch(c, m.name + ' · ' + note, m.map, cable(m))

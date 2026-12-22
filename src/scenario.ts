@@ -75,6 +75,7 @@ export type Squad = {
   order: (typeof modes)[number]
 }
 export interface Setup {
+  site?: import('./sites').Site
   fieldTier?: number
   relief?: boolean
   conditions?: Conditions

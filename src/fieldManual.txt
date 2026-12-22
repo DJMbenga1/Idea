@@ -108,7 +108,7 @@ hostile on larger jobs.
 
 Check the dimensions above the contract map. Karsk has open fields and orchards, Lesna has freight
 yards, Drava has wooded ridges and Belov has brickworks. Higher company ranks open wider fronts
-for complex operations. Return visits keep the district’s landmarks and battle damage.
+for complex operations. Return visits keep each site’s landmarks and battle damage.
 
 Deploy squad opens the starting map. Pick an operator by name or number, then click inside the
 gold strip. Use the wheel to zoom. Arrow keys move the cursor and Enter places the operator.
@@ -122,6 +122,32 @@ squad must spot the patrol. Drag to pan and press 0 to see the whole field.
 
 In Playground, choose Major operation to try a larger battle. Original layout restores the fixed
 terrain and starting positions used by the earlier exercises.
+
+# Regional battlefields
+
+Each district has four sites. Point to a contract on Overview to see its site under the air photo.
+Review the contract for the current survey. Roads, buildings, slopes and vegetation vary between
+companies. A larger mission can reveal more of the same ground.
+
+In Karsk Valley, Grain Road runs between fields and stone walls. Parish Green puts the fight
+among farmhouses. Orna Orchards has long lines of trees between the lanes.
+
+Lesna Depot has four tracks at Freight Junction, cottages in Station Quarter and a single track
+behind blast walls at Fuel Siding.
+
+Drava Pass has a road between two ridges at High Saddle. Miners’ Camp has cabins and spoil banks.
+Pine Hollow has forest trails with high ground on both sides.
+
+In Belov Mill, Timber Road runs between stacks of wood. Workers’ Court has housing and brick
+walls. The Old Kilns have open brick enclosures.
+
+Convoys favor transport routes. Village defense often takes place in a settlement. Search and
+rescue and reconnaissance favor outlying sites. A fresh posting usually moves you elsewhere.
+Two-day contracts, road clearance and immediate recovery work return to the previous site.
+Control and sources cover the district. Damage and open doors stay at the site where you fought.
+
+Choose Terrain, Site and Battlefield in Playground to compare the maps. Change the seed for a
+different layout. Changing the seed, site, district or field size clears cover you added.
 
 # Build Blackridge
 

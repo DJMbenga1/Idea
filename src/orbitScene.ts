@@ -896,7 +896,7 @@ export class OrbitScene {
               )
             }
           }
-          const concrete = b.map === 3 && paved(x, y)
+          const concrete = b.map === 3 && !env.site && paved(x, y)
           const seam =
             concrete &&
             Math.min(Math.abs(x - 5 * Math.round(x / 5)), Math.abs(y - 5 * Math.round(y / 5))) < 0.085

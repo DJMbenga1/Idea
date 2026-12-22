@@ -386,11 +386,11 @@ export function weather(
 
 // Worn concrete, drainage channels, rail sleepers and faded loading marks.
 // Keep these in the static landscape cache and off the combat RNG stream.
-export function yard(g: Ctx, map: number, grid = original) {
+export function yard(g: Ctx, map: number, grid = original, rails?: number[]) {
   const rand = random(1384 + map)
   g.save()
   g.scale(1, sy)
-  if (map === 3) {
+  if (map === 3 && !rails) {
     for (let i = 0; i < 12; i++)
       for (let j = 0; j < 6; j++) {
         const x = 20 + 5 * i,
@@ -428,7 +428,7 @@ export function yard(g: Ctx, map: number, grid = original) {
       }
     }
   }
-  for (const y of map === 1 ? [9, 28, 42, 61] : [6, 64]) {
+  for (const y of rails ?? (map === 1 ? [9, 28, 42, 61] : [6, 64])) {
     g.fillStyle = '#28251990'
     g.fillRect(grid.left, y - 1.45, grid.width, 2.9)
     for (let i = grid.left; i < grid.right; i++) {
