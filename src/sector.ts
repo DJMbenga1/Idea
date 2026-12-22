@@ -1,3 +1,4 @@
+import { remains, type Remnant, type Stain } from './trauma'
 import { settled, type Spent } from './spent'
 import type { Box, CoverState } from './arena'
 import type { Channel } from './channels'
@@ -28,6 +29,8 @@ export type Divot = [x: number, y: number, angle: number]
 export interface Sector {
   divots?: Divot[]
   spent?: Spent[]
+  remains?: Remnant[]
+  blood?: Stain[]
   doors: string[]
   walls: Wall[]
   scars: Record<string, Scar>
@@ -101,6 +104,7 @@ export function saveSector(b: Battle): Sector {
     piles,
     divots: divots.slice(-160),
     spent: settled(b),
+    ...remains(b),
   })
 }
 

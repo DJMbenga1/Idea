@@ -1,3 +1,4 @@
+import { bloodGround, bloodAir } from './blood'
 import { orbitWeather, gunSmoke } from './orbitEffects'
 import type { OrbitView } from './orbit'
 import { printLayer } from './footfalls'
@@ -35,7 +36,7 @@ import type { Battle, Unit } from './sim'
 import { items, flight as debrisFlight } from './spent'
 import { clamp, weapons } from './model'
 import { cameraScale, figureScale, type Figures } from './figures'
-import { limb, offset, mix } from './body'
+import { missing, limb, offset, mix } from './body'
 import { animatedPose, gait } from './animation'
 import { framing, type Camera } from './camera'
 export type { Camera } from './camera'
@@ -572,12 +573,12 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
     stroke(offset(p.shoulders, -0.19, 0.14, -0.17), offset(p.shoulders, -0.25, 0.14, 0.34), 0.008)
   for (const l of p.limbs) {
     stroke(l.thigh, l.knee, 0.119)
-    if (!gore || u.lost !== limb(l.j, 'leg')) {
+    if (!gore || !missing(u, limb(l.j, 'leg'))) {
       stroke(l.knee, l.boot, 0.082)
       stroke(l.boot, offset(l.boot, 0.13, 0, -0.032), 0.068)
     }
     stroke(l.shoulder, l.elbow, 0.102)
-    if (!gore || u.lost !== limb(l.j, 'arm')) stroke(l.elbow, l.hand, 0.076)
+    if (!gore || !missing(u, limb(l.j, 'arm'))) stroke(l.elbow, l.hand, 0.076)
   }
   g.fillStyle = 'rgba(23,15,9,' + (0.14 + light * 0.31) + ')'
   if (g.getTransform().a > 45) {
@@ -597,7 +598,7 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
     g.getTransform().a > 20 &&
     !env.homes.some((room) => inside(room, u))
   for (const l of p.limbs) {
-    if (gore && u.lost === limb(l.j, 'leg')) continue
+    if (gore && missing(u, limb(l.j, 'leg'))) continue
     g.globalAlpha = 1
     const [x, y] = project([l.boot[0], l.boot[1], 0])
     if (dust) {
@@ -716,7 +717,7 @@ export function collapseCamera(e: Collapse): Camera {
   }
 }
 
-function stains(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorView, orbit = false) {
+function stains(g: Ctx, b: Battle, floors: FloorView, orbit = false) {
   for (const box of b.rubble) {
     if (!floors.onFloor(box, !!box.upper)) continue
     if (b.rules !== '0.6.5' && (box.kind === 'house' || box.kind === 'masonry')) continue
@@ -737,69 +738,6 @@ function stains(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorVie
     }
   }
   if (!orbit) debris(g, b, floors)
-  if (!gore) return
-  const drip = random(92)
-  for (const p of b.drops) {
-    if (!floors.onFloor(p)) continue
-    const r = 0.038 + drip() * 0.068
-    oval(g, '#540c08c8', p.x + 0.19 * drip(), screenY(b, p) + 0.12 * drip(), r * 1.16, r * 0.78)
-    oval(g, '#480b09c8', p.x - 0.13, screenY(b, p) - 0.12 * drip(), r * 0.43, r * 0.38)
-  }
-  for (const [i, e] of b.effects.entries()) {
-    if (e.type !== 'blood' || !floors.onFloor(e, e.z - elevation(b.terrain, e.x, e.y) >= storey))
-      continue
-    const rand = random(892 + i * 71)
-    const age = time - e.time
-    const spread = clamp(age * 2, 0, 1)
-    const y = screenY(b, e, e.z - elevation(b.terrain, e.x, e.y) >= storey ? storey : 0)
-    for (let j = 0; j < 36; j++) {
-      const a = e.angle + (rand() - 0.5) * 1.76
-      const length = rand() ** 2 * (e.limb ? 2.85 : 1.87) * spread
-      const r = 0.018 + rand() * 0.08
-      oval(
-        g,
-        j % 2 ? '#61150edb' : '#4a0f0ce6',
-        e.x + Math.cos(a) * length,
-        y + Math.sin(a) * length * scaleY,
-        r * 1.22,
-        r * 0.78,
-      )
-    }
-  }
-  for (const u of floors.shown)
-    if (u.down && (u.bleeding > 0.08 || (u.treatedAt != null && u.treatedAt >= u.fell))) {
-      const age = Math.min(
-        7,
-        Math.max(0, (u.treatedAt && u.treatedAt > u.fell ? u.treatedAt : time) - u.fell),
-      )
-      const rand = random(393 + u.s.face)
-      const r = 0.16 + Math.sqrt(age) * 0.235
-      g.save()
-      g.translate(u.x, screenY(b, u))
-      g.scale(r, r * scaleY)
-      const pool = g.createRadialGradient(0, 0, 0, 0, 0, 1.1)
-      pool.addColorStop(0, '#2b0405f5')
-      pool.addColorStop(0.64, '#47080bed')
-      pool.addColorStop(1, '#6c190ecb')
-      g.beginPath()
-      for (let i = 0; i < 48; i++) {
-        const t = (i * Math.PI) / 24
-        const extent = 0.88 + 0.14 * Math.cos(t * 4 + u.s.face) + 0.07 * Math.sin(9 * t) + rand() * 0.1
-        g.lineTo(extent * Math.cos(t), extent * Math.sin(t))
-      }
-      g.closePath()
-      g.fillStyle = pool
-      g.fill()
-      for (let i = 0; i < 42; i++) {
-        const t = rand() * Math.PI * 2,
-          d = 0.8 + rand() * 0.59
-        const x = Math.cos(t) * d,
-          y = Math.sin(t) * d,
-          k = 0.018 + rand() ** 3 * 0.103
-        oval(g, '#55090bcc', x, y, k, k * 0.88)
-      }
-      g.restore()
-    }
 }
 function flash(g: Ctx, x: number, y: number, r: number) {
   const glow = g.createRadialGradient(x, y, 0, x, y, r)
@@ -851,7 +789,7 @@ function spentAmmo(g: Ctx, fx: Ctx, b: Battle, time: number, floors: FloorView, 
   }
 }
 
-function effects(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorView, view?: OrbitView) {
+function effects(g: Ctx, b: Battle, time: number, floors: FloorView, view?: OrbitView) {
   const project = view?.project ?? ((x: number, y: number, z: number) => ({ x, y: (y - z) * scaleY }))
   // Keep tracers visible on the field monitor even at map scale.
   const tracerWidth = Math.max(0.017, 0.85 / g.getTransform().a)
@@ -868,19 +806,19 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorVi
     const e = b.effects[i],
       age = time - e.time
     if (age > 1.35) break
+    if (e.type === 'blood') continue
     if (!floors.onFloor(e, e.z - elevation(b.terrain, e.x, e.y) >= storey)) continue
     const rand = random(i + 470)
     const source = project(e.x, e.y, e.z)
-    const blood = gore && e.type === 'blood',
-      spark = e.type === 'spark' || e.type === 'armor'
+    const spark = e.type === 'spark' || e.type === 'armor'
     if (spark && age < 0.11) flash(g, source.x, source.y, 0.75)
-    g.globalAlpha = clamp(1 - age / (blood ? 0.59 : spark ? 0.32 : 1.34), 0, 1)
-    for (let j = 0; j < (blood ? 25 : 10); j++) {
-      const angle = e.angle + (rand() - 0.5) * (blood ? 1.78 : 5)
+    g.globalAlpha = clamp(1 - age / (spark ? 0.32 : 1.34), 0, 1)
+    for (let j = 0; j < 10; j++) {
+      const angle = e.angle + (rand() - 0.5) * 5
       const s = age * (1 + rand() * 4)
       const dx = Math.cos(angle),
         dy = Math.sin(angle)
-      if (blood || spark || e.type === 'splinter') {
+      if (spark || e.type === 'splinter') {
         const vz = 1 + rand() * 3.7
         const z = e.z + age * (vz - 4.905 * age)
         const x = e.x + dx * s,
@@ -888,15 +826,7 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorVi
         if (z < elevation(b.terrain, x, y)) continue
         const a = project(x, y, z),
           end = project(x - 0.14 * dx, y - 0.14 * dy, z - 0.034 * (vz - 9.81 * age))
-        line(
-          g,
-          blood ? '#931810' : spark ? '#ffdc87' : '#664025',
-          blood ? 0.065 : 0.035,
-          a.x,
-          a.y,
-          end.x,
-          end.y,
-        )
+        line(g, spark ? '#ffdc87' : '#664025', 0.035, a.x, a.y, end.x, end.y)
       } else {
         const wind = winds[b.environment?.wind ?? 'Calm']
         const p = project(
@@ -982,11 +912,13 @@ export function draw(
         if (b.environment) lighting(g, b.environment, time, shown, floors)
         groundDamage(g, b, !observer, floors)
         printLayer(g, b, time, observer)
-        if (!observer || b.environment) stains(g, b, gore && !observer, time, floors, true)
+        if (!observer || b.environment) stains(g, b, floors, true)
+        if (gore) bloodGround(g, b, time, floors, observer)
         for (const u of shown) if (!u.lift) shadow(g, u, b, 1, time, gore)
       },
     })
-    if (!observer) effects(fx, b, gore, time, floors, view)
+    if (!observer) effects(fx, b, time, floors, view)
+    if (gore) bloodAir(fx, b, time, floors, observer, view)
     gunSmoke(fx, b, shown, time, view)
     orbitWeather(fx, b, view, focus, floors, time, width / scale, height / scale)
     return
@@ -1021,7 +953,8 @@ export function draw(
   groundDamage(g, b, !observer, floors)
   if (g.getTransform().a > 20) printLayer(g, b, time, observer)
   if (scale > 42) spentAmmo(g, fx, b, time, floors, observer)
-  if (!observer || b.environment) stains(g, b, gore && !observer, time, floors)
+  if (!observer || b.environment) stains(g, b, floors)
+  if (gore) bloodGround(g, b, time, floors, observer)
   if (b.environment) {
     weather(
       fx,
@@ -1050,7 +983,7 @@ export function draw(
     }
     shadow(g, u, b, u.drag?.linked || u.draggedBy?.drag?.linked ? 1 : size, time, gore)
   }
-  figures?.render(b, cam, width, height, scale, gore, time, shown)
+  figures?.render(b, cam, width, height, scale, gore, time, shown, { floors, observer })
   if (flight) {
     flightMap(overlay, flight, scale, cam, width, height)
     return
@@ -1064,7 +997,8 @@ export function draw(
     overlay.strokeRect(x, (y - base) * scaleY, w, d * scaleY)
     overlay.restore()
   }
-  if (!observer) effects(fx, b, gore, time, floors)
+  if (!observer) effects(fx, b, time, floors)
+  if (gore) bloodAir(fx, b, time, floors, observer)
   const detailedSmoke = cinema && cam.zoom >= 10
   if (detailedSmoke) gunSmoke(fx, b, shown, time)
   if (!cinema)

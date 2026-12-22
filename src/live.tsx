@@ -1,3 +1,4 @@
+import { graphicEffects, type TraumaCue } from './trauma'
 import { Channel, PartnerCamera, type SecondFeed } from './paired'
 import { pairedAngles, partnerFor, teammates } from './partners'
 import type { Playback } from './tapes'
@@ -164,13 +165,7 @@ export function Live({
   const shot = useRef(new TrackingShot())
   const [director, auto] = useState(false)
   const [floor, setFloor] = useState<Floor>('Auto')
-  const [gore, violence] = useState(() => {
-    try {
-      return localStorage.getItem('blackridge.gore') !== 'off'
-    } catch {
-      return true
-    }
-  })
+  const [gore, violence] = useState(graphicEffects)
   const [side, inspect] = useState<number>(focus?.side ?? 0)
   const lab = !!b.plan.adversary
   const reviewable = lab || replay
@@ -432,6 +427,24 @@ export function Live({
     shot.current = new TrackingShot()
     track(focus ?? subject)
     film(true)
+  }
+  function replayTrauma(cue: TraumaCue) {
+    if (!reviewable || paired || !gore) return
+    const start = seek(Math.round((cue.time - 0.5) * hz))
+    const unit = start?.units.find((u) => u.s.id === cue.id)
+    if (!unit) return
+    track(unit)
+    setPerception(false)
+    setPersonal(false)
+    setAutoPause(false)
+    setSpeed(0.25)
+    setStyle('Orbit')
+    lens.current = cue.limb ? 0.97 : cue.effect === 'Open skull' ? 1.41 : 1.29
+    angles.current = {
+      yaw: 270 - (cue.angle * 180) / Math.PI + (cue.limb ? 48 : 24),
+      tilt: cue.effect === 'Open skull' ? 43 : 26,
+    }
+    shot.current = new TrackingShot()
   }
   function replaySoldier() {
     if (!reviewable) return
@@ -1233,7 +1246,10 @@ export function Live({
           className={'icon ' + (gore ? 'red' : '')}
           aria-pressed={gore}
           aria-label="Blood and limb loss"
-          title={'Blood and limb loss · ' + (gore ? 'On' : 'Off')}
+          title={
+            'Graphic injuries · blood, dismemberment, exposed organs and burns · ' +
+            (gore ? 'On' : 'Off')
+          }
           onClick={() => {
             violence(!gore)
             try {
@@ -1971,6 +1987,7 @@ export function Live({
           <CinemaTimeline
             b={b}
             end={furthest.current}
+            reviewTrauma={gore && !paired && !personal ? replayTrauma : undefined}
             personal={personal}
             focus={subject}
             partner={paired}

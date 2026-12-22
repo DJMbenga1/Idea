@@ -1,5 +1,6 @@
 import { sampleContacts } from './fallContacts'
 import { recordFix } from './experience'
+import { recordPool } from './trauma'
 import { eject } from './spent'
 import { socialState, type Social } from './social'
 import { flareEvent } from './flare'
@@ -382,7 +383,7 @@ export class Battle {
   orders: Command[] = []
   priority: number | null = null
   dirty = false
-  drops: Point[] = []
+  drops: (Point & { side: number })[] = []
   effects: Impact[] = []
   collapses: Collapse[] = []
   piles: Collapse[] = []
@@ -435,14 +436,16 @@ export class Battle {
     const humanCost = rules.startsWith('0.7.')
     this.revision =
       rules === campaignRules
-        ? 22
-        : rules === '0.9.0'
-          ? 21
-          : livingRules(rules)
-            ? 16 + patch
-            : humanCost
-              ? 12 + patch
-              : Math.min(patch, 11)
+        ? 23
+        : rules === '0.9.1'
+          ? 22
+          : rules === '0.9.0'
+            ? 21
+            : livingRules(rules)
+              ? 16 + patch
+              : humanCost
+                ? 12 + patch
+                : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
@@ -980,6 +983,7 @@ export class Battle {
       updateTeam(this, u)
       recordResponse(this, u)
       recordIntent(this, u)
+      if (u.down && (this.tick % 4 === 0 || u.fell === this.time)) recordPool(this, u)
       if (this.tick % (hz / 4) === 0 || u.evacuatedAt === this.time || u.fell === this.time)
         recordFix(u, this.tick)
       if (this.tick % (hz / 4) === 0 && !u.down)

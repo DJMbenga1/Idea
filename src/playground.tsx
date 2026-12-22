@@ -1082,7 +1082,7 @@ export function Playground() {
         ? fieldConditions(setup.conditions ?? daylight, version)
         : undefined,
     },
-    version === campaignRules,
+    version === campaignRules || version === '0.9.1',
   )
   function exercise(drill: Plan) {
     if (livingRules(version)) run({ ...drill, conditions: plan.conditions })
@@ -1213,7 +1213,8 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Personalities</option>
+                  <option value={campaignRules}>v{campaignRules} — Battlefield trauma</option>
+                  <option value="0.9.1">v0.9.1 — Personalities</option>
                   <option value={currentRules}>v{currentRules} — Illumination flares</option>
                   <option value="0.8.3">v0.8.3 — Shifting weather</option>
                   <option value="0.8.2">v0.8.2 — Battlefield acoustics</option>
@@ -1288,7 +1289,10 @@ export function Playground() {
                     </div>
                   </>
                 )}
-                {(version === campaignRules || version === currentRules || version === '0.8.3') &&
+                {(version === campaignRules ||
+                  version === '0.9.1' ||
+                  version === currentRules ||
+                  version === '0.8.3') &&
                   plan.conditions && (
                     <div className="weatherSetup">
                       <label>
@@ -1388,7 +1392,7 @@ export function Playground() {
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team
-                  personal={version === campaignRules}
+                  personal={version === campaignRules || version === '0.9.1'}
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

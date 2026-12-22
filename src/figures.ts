@@ -1,3 +1,6 @@
+import type { Wound } from './care'
+import { skull, stump, torsoWounds } from './injuryArt'
+import { flightAt, injuryEffect, releases, type Remnant } from './trauma'
 import { gesture } from './signals'
 import { OrbitScene } from './orbitScene'
 import type { FloorView } from './floors'
@@ -8,7 +11,7 @@ import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
 import { animatedPose, localFloor } from './animation'
 import { boltTravel, carriedMagazine, charging } from './weaponMotion'
-import { limb, mix, offset, headPose, faceIndex, type Vec } from './body'
+import { missing, limb, mix, offset, headPose, faceIndex, type Vec } from './body'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './camera'
 import { clamp, weapons } from './model'
@@ -37,9 +40,9 @@ export class Figures {
   private camera = new THREE.OrthographicCamera(-50, 50, 25, -25, 0.1, 500)
   private scene = new THREE.Scene()
   private material = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.05 })
-  private ball = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), this.material, 4200)
-  private box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.material, 4200)
-  private tube = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.91, 1, 1, 10), this.material, 4200)
+  private ball = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), this.material, 7200)
+  private box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.material, 7200)
+  private tube = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.91, 1, 1, 10), this.material, 7200)
   private batches: THREE.InstancedMesh[] = [this.box, this.ball, this.tube]
   private uniform = new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true })
   private skinMaterial = new THREE.MeshStandardMaterial({ roughness: 0.82, vertexColors: true })
@@ -231,8 +234,24 @@ export class Figures {
     entry.cloth.bend(start, pivot, end)
     this.part(entry.mesh, pivot, 1, 1, 1, tint)
   }
-  private headgear(kit: Kit, head: Vec, id: number) {
+  private headgear(kit: Kit, head: Vec, id: number, open?: Wound) {
     const crown = (x: number, y: number, z: number) => offset(head, x, y, z)
+    if (open) {
+      this.part(
+        this.faces[id === 3 ? 0 : faceIndex(id)],
+        crown(0, 0, -0.043),
+        0.109,
+        0.093,
+        0.171,
+        complexion(id),
+      )
+      this.oval(crown(-0.053, 0, -0.036), 0.069, 0.088, 0.071, flesh[id])
+      if (open.dressed) {
+        this.oval(crown(-0.015, 0, 0.045), 0.134, 0.107, 0.083, 0xc4ae87)
+        this.strap(crown(-0.012, 0, 0.022), crown(-0.012, 0, 0.052), 0.137, 0x96795f, false, 0.112)
+      } else skull(head, this.oval.bind(this), this.strap.bind(this), this.distant)
+      return
+    }
     const { hat, cover } = kit
     this.part(this.faces[id === 3 ? 0 : faceIndex(id)], head, 0.11, 0.091, 0.256, complexion(id))
     const hair = [1, 7, 10, 14].includes(id) ? 0x76563b : 0x30251c
@@ -308,6 +327,9 @@ export class Figures {
     const id = u.s.face
     const skin = flesh[id]
     const kit = fieldKit(u.s, u.side)
+    const open = gore
+      ? u.wounds.findLast((w) => time >= w.time && injuryEffect(w) === 'Open skull')
+      : undefined
     const { shirt, trousers, harness, canvas, rolled } = kit
     const tunic = this.tunics[Number(printed(shirt))]
     const jacket = this.arms[Number(printed(shirt))]
@@ -367,17 +389,17 @@ export class Figures {
     this.strap(body(0.065, 0), body(0.192, 0), 0.165, harness, false, 0.203)
     if (this.distant) {
       // Keep the same headwear, sleeve length and low belt line at map scale.
-      this.headgear(kit, head, id)
+      this.headgear(kit, head, id, open)
       this.fitted(this.bags, body(0.34, -0.18), body(-0.04, -0.18), 0.078, 0.14, canvas)
       for (const l of limbs) {
         this.strap(body(1.055, 0, l.j * 0.124), body(0.18, front, l.j * 0.089), 0.033, harness)
         this.fitted(pants, l.thigh, l.knee, 0.105, 0.099, trousers)
         this.fitted(jacket, l.shoulder, l.elbow, 0.091, 0.087, shirt)
-        if (!gore || u.lost !== limb(l.j, 'leg')) {
+        if (!gore || !missing(u, limb(l.j, 'leg'))) {
           this.fitted(pants, l.knee, l.boot, 0.082, 0.082, trousers)
           this.oval(offset(l.boot, 0.05, 0, -0.016), 0.142, 0.082, 0.081, leather)
         }
-        if (!gore || u.lost !== limb(l.j, 'arm'))
+        if (!gore || !missing(u, limb(l.j, 'arm')))
           this.strap(l.elbow, l.hand, 0.066, rolled ? skin : printed(shirt) ? 0x52523a : shirt)
       }
       this.strap(barrel(0), barrel(0.67), 0.06, black)
@@ -487,7 +509,7 @@ export class Figures {
       }
     }
     const signal = gesture(u, time)
-    const radio = this.detail && u.convoyIndex == null && b.plan?.radio?.[u.side] !== 'Silent'
+    const radio = !open && this.detail && u.convoyIndex == null && b.plan?.radio?.[u.side] !== 'Silent'
     if (radio) {
       const jack = offset(head, -0.049, -0.117, -0.012)
       const coil = body(1.02, 0.026, -0.142)
@@ -509,7 +531,7 @@ export class Figures {
     )
     if (fall > 0)
       this.neck.slerp(frame.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, 0.55)), fall)
-    this.headgear(kit, head, id)
+    this.headgear(kit, head, id, open)
     if (radio) {
       this.oval(offset(head, -0.009, -0.112, 0.01), 0.049, 0.025, 0.061, black)
       this.oval(offset(head, -0.009, -0.13, 0.01), 0.039, 0.017, 0.049, 0x424733)
@@ -519,25 +541,20 @@ export class Figures {
       this.oval(mic, 0.015, 0.025, 0.016, black)
     }
     this.headActive = false
-    if (gore) {
-      for (const w of u.wounds) {
-        if (w.blunt || w.limb) continue
-        const h = w.part === 'abdomen' ? 0.22 : 0.704
-        const c = w.dressed ? 0xbca591 : 0x65150c
-        if (w.part === 'head') this.oval(offset(head, 0.069, 0.052, 0.037), 0.067, 0.071, 0.065, c)
-        else {
-          const side = Math.cos(w.angle - angle) > 0 ? -1 : 1
-          this.oval(body(h, side * (side > 0 ? 0.177 : 0.236)), 0.067, 0.086, 0.084, c)
-          for (let n = 1; n < 9; n++) {
-            const p = body(h - 0.025 * n, side * (side > 0 ? 0.189 : 0.239), Math.sin(n * 19) * 0.074)
-            this.oval(p, 0.04, 0.026, 0.056, c)
-          }
-        }
-      }
-    }
+    if (gore && u.wounds.length)
+      torsoWounds(
+        u.wounds,
+        time,
+        angle,
+        head,
+        body,
+        localFloor(b.environment ?? b.map, u),
+        this.oval.bind(this),
+        this.strap.bind(this),
+      )
     for (const { j, thigh, knee, boot, shoulder, elbow, hand } of limbs) {
-      const skinLeg = this.detail && !(gore && u.lost === limb(j, 'leg'))
-      const skinArm = this.detail && !rolled && !(gore && u.lost === limb(j, 'arm'))
+      const skinLeg = this.detail && !(gore && missing(u, limb(j, 'leg')))
+      const skinArm = this.detail && !rolled && !(gore && missing(u, limb(j, 'arm')))
       if (skinLeg) this.skin(true, thigh, knee, boot, trousers)
       else this.fitted(pants, thigh, knee, 0.105, 0.099, trousers)
       const outer = (t: number) => offset(mix(thigh, knee, t), 0, j * 0.089, 0)
@@ -547,14 +564,17 @@ export class Figures {
       if (!skinLeg) this.joint(knee, 0.089, 0.087, 0.092, trousers)
       const lower = (kind: 'arm' | 'leg', start: Vec, end: Vec) => {
         const name = limb(j, kind)
-        const lost = u.lost === name && gore
-        if (lost) {
-          this.oval(start, 0.088, 0.084, 0.075, 0x771e16)
-          const t = clamp((time - u.woundTime) / 0.62, 0, 1)
-          start = mix(start, [-0.67, j * 1.13, 0.085], t)
-          start[2] += 1.54 * t * (1 - t)
-          end = offset(start, Math.cos(t * 7) * 0.39, Math.sin(t * 7) * 0.33, 0)
-          this.oval(start, 0.091, 0.092, 0.078, 0x65140f)
+        if (gore && missing(u, name)) {
+          const bandage = u.wounds.some((w) => w.limb === name && w.severed && w.dressed)
+          stump(
+            start,
+            kind === 'leg' ? thigh : shoulder,
+            kind === 'leg',
+            bandage,
+            this.oval.bind(this),
+            this.strap.bind(this),
+          )
+          return
         }
         if (kind === 'leg') {
           if (!skinLeg) this.fitted(pants, start, mix(start, end, 0.765), 0.086, 0.081, trousers)
@@ -619,12 +639,19 @@ export class Figures {
         const w = u.wounds.find((w) => w.limb === name)
         if (w && (gore || w.dressed)) {
           const leg = kind === 'leg'
-          const a = mix(start, end, 0.16),
-            z = mix(start, end, 0.45)
-          this.strap(a, z, leg ? 0.097 : 0.076, w.dressed ? 0xc4ae87 : 0x5e1912)
+          const upper = w.region === 'upper arm' || w.region === 'shoulder' || w.region === 'thigh'
+          const joint = w.region === 'elbow' || w.region === 'knee'
+          const distal = w.region === 'hand' || w.region === 'foot'
+          const from = upper ? (leg ? thigh : shoulder) : start
+          const to = upper ? start : end
+          const at = joint ? 0.01 : distal ? 0.8 : upper ? 0.34 : 0.16
+          const a = mix(from, to, at),
+            z = mix(from, to, Math.min(1, at + 0.29))
+          const radius = (leg ? 0.097 : 0.076) + (upper ? 0.014 : 0)
+          this.strap(a, z, radius, w.dressed ? 0xc4ae87 : 0x5e1912)
           if (w.dressed)
             for (let n = 1; n < 5; n++)
-              this.strap(mix(a, z, n / 5), mix(a, z, n / 5 + 0.038), leg ? 0.098 : 0.078, 0x87765d)
+              this.strap(mix(a, z, n / 5), mix(a, z, n / 5 + 0.038), radius + 0.001, 0x87765d)
         }
       }
       lower('leg', knee, boot)
@@ -818,6 +845,50 @@ export class Figures {
     this.unit(u, { map: 0, commander: () => (leader ? u : undefined) }, false, time)
     this.flush()
   }
+  private scattered(b: Battle, time: number, orbit: boolean, floors: FloorView, observer?: Unit) {
+    this.turn.identity()
+    this.base.set(0, 0, 0)
+    this.size = 1
+    const k = orbit ? 1 : (Math.SQRT2 * 5) / 7
+    const convert = ([x, y, z]: Vec): Vec => [x, y * k, z * k]
+    const draw = (piece: Remnant, { start, end }: Pick<Remnant, 'start' | 'end'>) => {
+      const { kind, rolled, skin, tint, lift } = piece
+      const p = { x: start[0], y: start[1], lift }
+      if (!floors.onFloor(p)) return
+      this.brightness = 0.38 + 0.79 * (b.environment?.illumination(p, time, floors.shown) ?? 1)
+      const a = convert(start),
+        z = convert(end)
+      if (kind === 'helmet') {
+        this.oval(a, 0.143, 0.128, 0.098, printed(tint) ? fatigueBand : tint)
+        this.oval(mix(a, z, -0.62), 0.155, 0.144, 0.022, dim)
+        return
+      }
+      const leg = kind.endsWith('leg')
+      if (leg) {
+        this.fitted(this.legs[Number(printed(tint))], a, mix(a, z, 0.78), 0.086, 0.081, tint)
+        this.strap(mix(a, z, 0.63), z, 0.077, leather)
+        this.strap(mix(a, z, 0.62), mix(a, z, 0.69), 0.081, dim)
+        const toe = offset(z, (a[1] - z[1]) * 0.31, (z[0] - a[0]) * 0.31, 0.008)
+        this.strap(z, toe, 0.083, leather, true)
+        this.strap(offset(z, 0, 0, -0.056), offset(toe, 0, 0, -0.055), 0.039, black)
+      } else {
+        if (rolled) this.fitted(this.forearm, a, z, 0.057, 0.055, flesh[skin])
+        else this.fitted(this.arms[Number(printed(tint))], a, mix(a, z, 0.89), 0.068, 0.067, tint)
+        this.oval(z, 0.061, 0.049, 0.052, flesh[skin])
+        if (this.detail)
+          for (let i = 0; i < 4; i++) {
+            const p = offset(z, 0, (i - 1.5) * 0.016, 0.012)
+            this.strap(p, offset(mix(a, p, 1.22), 0, 0, -0.027), 0.011, flesh[skin])
+          }
+      }
+      stump(a, z, leg, false, this.oval.bind(this), this.strap.bind(this))
+    }
+    for (const p of b.plan.sector?.remains ?? []) draw(p, p)
+    for (const p of releases(b)) {
+      if (p.time > time || (observer && p.side !== observer.side)) continue
+      draw(p, flightAt(p, time))
+    }
+  }
   render(
     b: Battle,
     cam: Camera,
@@ -827,7 +898,7 @@ export class Figures {
     gore: boolean,
     time: number,
     shown: Unit[],
-    orbit?: { floors: FloorView; observer?: Unit; paint: (g: CanvasRenderingContext2D) => void },
+    orbit: { floors: FloorView; observer?: Unit; paint?: (g: CanvasRenderingContext2D) => void },
   ) {
     this.sizeFeed(w, h)
     const c = this.camera
@@ -836,7 +907,7 @@ export class Figures {
     c.top = h / (2 * scale)
     c.bottom = -c.top
     const view = cam.orbit
-    if (view && orbit) {
+    if (view && orbit.paint) {
       if (!this.orbit) {
         this.orbit = new OrbitScene(this.scene, this.images)
         this.batches.push(...this.orbit.meshes)
@@ -869,7 +940,7 @@ export class Figures {
       Math.max(2.4, c.right * 1.1),
     )
     for (const m of this.batches) m.count = 0
-    if (view && orbit && this.orbit) {
+    if (view && orbit.paint && this.orbit) {
       orbit.paint(this.orbit.paint(b, view, c.right * 2, c.top * 2))
       this.orbit.build(b, view, orbit.floors, time, c.right * 2, c.top * 2, orbit.observer)
     }
@@ -899,6 +970,7 @@ export class Figures {
         this.size = normal
       }
     }
+    if (gore) this.scattered(b, time, !!view, orbit.floors, orbit.observer)
     this.flush()
   }
 }

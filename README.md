@@ -10,6 +10,29 @@ The overview combines the morning report, a dithered aerial photograph of the Or
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
+## v0.9.5 · Battlefield trauma
+
+**Graphic violence is on by default.** Use the droplet button above the battlefield to hide the effects. That setting also applies to the two personal monitors and Field tapes. It has no effect on the simulation.
+
+To review a hit, open **Playground → Reset setup → Start battle**, press **C** and choose **Resolve**. In **Events**, pick an entry under **Battlefield trauma**. The camera follows the casualty and pauses half a second before impact. Press **Space** for quarter speed, **H** for a clean picture, or **,** and **.** to step through the recording. The list covers both sides, so it appears only in the single observer view with graphic effects enabled. It uses events already simulated in the Playground or a recording.
+
+For these examples, use Belov Mill in clear daylight with the default squads. Change the seed after resetting the setup.
+
+| Seed | Time | What to watch |
+| --- | --- | --- |
+| 42822 | 00:08.55 | Petric loses his left lower leg. Follow the fall and wait for evacuation. The boot and leg remain on the road. |
+| 42822 | 00:24.32 | Traoré loses his left forearm. |
+| 42822 | 00:28.82 | Voss takes a plate hit. The flash subsides and leaves scorched equipment. |
+| 42826 | 00:15.10 | Traoré takes an abdominal wound. The exposed tissue moves with his body as he falls. |
+| 42830 | 00:16.25 | A head impact dislodges Traoré’s headgear and fractures his skull. |
+| 42830 | 00:30.97 | Hayes suffers a chest wound. Turn the camera to inspect the torn vest and exposed ribs. |
+
+The simulation uses the hit region, deposited energy, bone and organ tracks, and previous injuries. Severe joint damage can take off a lower arm or leg. Major chest and abdominal wounds can cause a delayed collapse. A strong plate impact can cause a brief flash burn, pain and lasting scorch marks. These are local burns. There is no spreading fire.
+
+Detached parts start at the animated joints, tumble and settle independently of the casualty. Blood follows the impact, leaves droplets along the route and pools around downed casualties. Moving the casualty leaves a trail. Treatment stops further pooling. On a return to the same campaign sector, the most recent 32 detached parts and pieces of headgear and 96 dried pools can still be found. Individual droplets last for the engagement.
+
+New deployments use v0.9.5. Each existing recording retains its original simulation rules. The example veteran company keeps its v0.9.1 history so the field tape numbers below remain reproducible.
+
 ## v0.9.5 · Paired cameras
 
 In the veteran edition open **Marek Voss → Field tapes → 045 Nightjar**. Select **00:22.40 · Report confirmed · Park** and choose **Paired view**. Watch Park make contact and Voss confirm the report. Each monitor shows that soldier’s own observations, weapon state, stress and trust in the other person.
@@ -18,7 +41,7 @@ In the veteran edition open **Marek Voss → Field tapes → 045 Nightjar**. Sel
 - Turn on battle sound. Click either picture or press **X** to switch the audio between soldiers. The amber header marks the selected listener. Each ear position follows its soldier, and stereo orientation follows that camera.
 - Drag either picture to orbit independently. **Q / E** turn the monitored camera, the wheel zooms both, **O** resets the angles and **H** hides the controls. One timeline drives both cameras. Events above the timeline belong to A, those below to B. Comma and period move both views by one frame.
 - Watch formation orders travel. When their hands are free, soldiers touch the earpiece or make a visual signal during radio silence. Acknowledgments and radio clicks follow the recipient’s actual delivery time. The animation skips routine repeats. Close views now show bent grass blades and irregular tree crowns.
-- The two cameras share a battle and render separate pictures at up to 352 × 288 each. The single view remains available on slower machines. New campaign and Playground battles use the v0.9.1 personality and partnership rules from main. Older recordings keep their original rules.
+- The two cameras share a battle and render separate pictures at up to 352 × 288 each. The single view remains available on slower machines. Both views share the same injuries and elapsed time.
 
 ## v0.9.4 · Field tapes
 
@@ -52,7 +75,7 @@ Open **Personnel** and select a soldier. In **Personality**, the gold tick on ea
 
 ### Try the same fight twice
 
-Open **Playground → Reset setup**. Keep Belov Mill, clear daylight, seed **42822** and the default squads. Select Gold's Marek Voss. Set **Partner trust** to 5 and play the battle. Reset the setup and change only that value to 95. Leave Hayes's opinion of Voss alone.
+Open **Playground → Reset setup** and select **Simulation → v0.9.1 — Personalities**. Keep Belov Mill, clear daylight, seed **42822** and the default squads. Select Gold's Marek Voss. Set **Partner trust** to 5 and play the battle. Repeat with the same v0.9.1 setup and change only that value to 95. Leave Hayes's opinion of Voss alone.
 
 At 7.325 seconds, Voss checks a contact in the first run and advances in the second. With high trust, he chooses Hayes for cover at 10.775 seconds. Gold loses the first fight and secures the mill in the second. This is one reproducible encounter. Trusting a poor report can also send a soldier in the wrong direction.
 
@@ -265,7 +288,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.1.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.5.
 
 ## Physical reality in 0.6.12
 
@@ -517,7 +540,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.1. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.5 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.5. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

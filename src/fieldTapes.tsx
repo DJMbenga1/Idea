@@ -1,3 +1,4 @@
+import { graphicEffects } from './trauma'
 import { partnerFor } from './partners'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Clapperboard, Play, Rewind, Columns2 } from 'lucide-react'
@@ -56,7 +57,7 @@ function Monitor({ frame }: { frame?: Frame }) {
         renderer,
         b,
         cam,
-        false,
+        graphicEffects(),
         u,
         b.time,
         u,

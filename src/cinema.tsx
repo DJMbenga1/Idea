@@ -1,3 +1,4 @@
+import { traumaCues, type TraumaCue } from './trauma'
 import { signalLabel, signals } from './signals'
 import { weaponStatus } from './weaponMotion'
 import { bearing, type Angles } from './orbit'
@@ -356,6 +357,7 @@ export function CinemaTimeline({
   focus,
   partner,
   recordedEnd,
+  reviewTrauma,
   seek,
   restart,
 }: {
@@ -365,12 +367,14 @@ export function CinemaTimeline({
   focus: Unit
   partner?: Unit
   recordedEnd?: number
+  reviewTrauma?: (cue: TraumaCue) => void
   seek: (tick: number) => void
   restart: () => void
 }) {
   // Rebuild only on release. Seeking on every mousemove would replay many
   // thousands of AI steps while dragging across a completed operation.
   const events = filmEvents(end, focus, personal, partner)
+  const injuries = reviewTrauma ? traumaCues(end) : []
   const limit = end.outcome ? end.tick : recordedEnd || b.duration * hz
   const [preview, setPreview] = useState<number>()
   const commit = (at: number) => {
@@ -394,15 +398,27 @@ export function CinemaTimeline({
         aria-label="Soldier events"
         title="Pause half a second before an event"
         value=""
-        disabled={!events.length}
+        disabled={!events.length && !injuries.length}
         onChange={(e) => {
-          commit(Number(e.target.value) - hz / 2)
+          const choice = e.target.value
+          if (choice.startsWith('trauma-')) reviewTrauma?.(injuries[Number(choice.slice(7))])
+          else commit(Number(choice) - hz / 2)
           e.currentTarget.blur()
         }}
       >
         <option value="" disabled>
-          Events · {events.length}
+          Events · {events.length + injuries.length}
         </option>
+        {injuries.length > 0 && (
+          <optgroup label="Battlefield trauma · ¼× orbit">
+            {injuries.map((cue, i) => (
+              <option key={i} value={'trauma-' + i}>
+                {timecode(cue.time)} · {cue.effect}
+                {cue.limb ? ' · ' + cue.limb : ''} · {cue.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
         {events.map(({ tick, label, channel }, i) => (
           <option key={i} value={tick}>
             {timecode(tick / hz)} · {channel}

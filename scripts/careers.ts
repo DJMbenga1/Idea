@@ -12,13 +12,15 @@ import {
   bankrupt,
   counsel,
 } from '../src/campaign'
-import { campaignRules, ready, type Plan } from '../src/model'
+import { ready, type Plan } from '../src/model'
 import { Battle } from '../src/sim'
 import { forecast } from '../src/environment'
 import { nominate, asking, promote, negotiate, trainAs } from '../src/career'
 import { specialties } from '../src/attributes'
 // A reproducible management run. Save and reload every deployment, including
 // all mission damage and casualties. Stdout is the resulting company save.
+// Keep the example career and its documented field tape sequence reproducible.
+const campaignRules = '0.9.1' as const
 const seed = Number(process.argv[2] ?? 1988)
 let c = createCompany(seed)
 assignPair(c, 0, 1)

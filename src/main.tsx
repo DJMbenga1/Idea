@@ -381,7 +381,10 @@ function App() {
               Choose Soldier for a close-up, Director to follow the action or Map for the whole
               battlefield. Select a figure or roster name to follow that soldier. Drag to pan. Use the
               mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
-              The droplet button hides blood and limb loss without changing injuries.
+              The droplet button hides blood, exposed organs, skull damage, severed limbs and burns
+              without changing injuries. In Playground or a replay, choose Cinema and turn off the
+              personal feed. Resolve the fight, then choose a Battlefield trauma entry under Events to
+              pause half a second before impact. Press Play for a quarter-speed orbit.
             </p>
             <h3>Cinema · v0.9.5</h3>
             <p>

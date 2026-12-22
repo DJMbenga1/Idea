@@ -13,6 +13,8 @@ export const mix = (a: Vec, b: Vec, t: number): Vec => [
   a[2] + t * (b[2] - a[2]),
 ]
 export const offset = (a: Vec, x: number, y: number, z: number): Vec => [a[0] + x, a[1] + y, a[2] + z]
+export const missing = (u: Unit, part: Limb) =>
+  u.lost === part || u.wounds.some((w) => w.severed && w.limb === part)
 export const limb = (j: number, part: 'arm' | 'leg'): Limb =>
   j < 0 ? (('left ' + part) as Limb) : (('right ' + part) as Limb)
 const eye = { Standing: 1.64, Crouching: 1.15, Prone: 0.42 }
@@ -410,13 +412,13 @@ export function collisionBody(u: Unit, time: number, detailed = false) {
     joint('arm', 'shoulder', l.shoulder, [0.091, 0.085, 0.092])
     bone('arm', 'upper arm', l.shoulder, l.elbow, 0.086, 0.071, arm)
     joint('arm', 'elbow', l.elbow, [0.077, 0.074, 0.077])
-    if (u.lost !== arm) {
+    if (!missing(u, arm)) {
       bone('arm', 'forearm', l.elbow, l.hand, 0.072, 0.048, arm)
       joint('arm', 'hand', l.hand, [0.068, 0.052, 0.059])
     }
     bone('leg', 'thigh', l.thigh, l.knee, 0.11, 0.083, leg)
     joint('leg', 'knee', l.knee, [0.098, 0.089, 0.1])
-    if (u.lost !== leg) {
+    if (!missing(u, leg)) {
       bone('leg', 'shin', l.knee, l.boot, 0.086, 0.065, leg)
       joint('leg', 'foot', offset(l.boot, 0.05, 0, -0.012), [0.15, 0.071, 0.077])
     }
