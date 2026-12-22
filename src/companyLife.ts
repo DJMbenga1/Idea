@@ -716,10 +716,10 @@ function approach(
   if (roll < 0.28 && bond < 100 && previous?.title !== 'At the mess table')
     return [10 + (a.partner === b.id ? 5 : 0) + Math.max(0, 1 - gap / 55) * 8, meal(a, b, c.day)]
 }
-export function offDuty(c: Company, deployed: number[]) {
+export function offDuty(c: Company, deployed: number[], studying?: Set<number>) {
   if (c.funds < 0 || c.battle) return
   const free = c.team
-    .filter((s) => !deployed.includes(s.id) && !s.training && s.character)
+    .filter((s) => !deployed.includes(s.id) && !(studying?.has(s.id) ?? s.training) && s.character)
     .sort((a, b) => a.id - b.id)
   let best: { score: number; a: Soldier; b: Soldier; scene: Scene } | undefined
   for (const a of free)

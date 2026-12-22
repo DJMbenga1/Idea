@@ -1,3 +1,4 @@
+import { fits } from './management'
 import { useState } from 'react'
 import {
   Backpack,
@@ -368,7 +369,7 @@ export function Armory({ ui }: { ui: UI }) {
                       </small>
                       <div className="stockActions">
                         <button
-                          disabled={!o.left || o.price > c.funds}
+                          disabled={!fits(c, o.slot) || !o.left || o.price > c.funds}
                           onClick={() => {
                             change((d) => {
                               purchase(d, n, o.key)
@@ -376,7 +377,7 @@ export function Armory({ ui }: { ui: UI }) {
                             notify({ name: product.name, slot: o.slot })
                           }}
                         >
-                          {o.left ? 'Buy' : 'Sold out'} {cash(o.price)}
+                          {!fits(c, o.slot) ? 'Depot full' : o.left ? 'Buy' : 'Sold out'} {cash(o.price)}
                         </button>
                         {o.slot !== 'Ammo' && <span>{product.kg} kg</span>}
                       </div>

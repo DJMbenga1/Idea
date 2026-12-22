@@ -1,3 +1,6 @@
+import { Agencies, FinanceDesk, Rota } from './headquarters'
+import { Deadline } from './telex'
+import { active, bunks, supplements } from './management'
 import { issued, kitProblem, outfitted, roundCount } from './logistics'
 import { tired, debt } from './nights'
 import { priority } from './outlookFile'
@@ -14,18 +17,13 @@ import { type ReactNode, useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
   ChevronRight,
-  Crosshair,
   Users,
-  Mail,
   UserPlus,
-  Wallet,
   ChartNoAxesColumn,
-  ScanLine,
   Check,
   X,
   HeartPulse,
   ShieldCheck,
-  ChevronsUp,
   Play,
 } from 'lucide-react'
 import {
@@ -49,10 +47,8 @@ import {
 } from './model'
 import {
   type Company,
-  type Mail as Message,
   type Page,
   type Report,
-  maxTeam,
   strength,
   bankrupt,
   secureReturn,
@@ -70,6 +66,7 @@ import { captureTime, hz } from './sim'
 import { Preview } from './view'
 
 export type UI = {
+  message?: number
   quartermaster?: number
   armory: (id?: number) => void
   c: Company
@@ -213,35 +210,6 @@ export function Details({ m }: { m: Mission }) {
         </span>
       </Metric>
     </div>
-  )
-}
-function InboxRow({ m, click }: { m: Message; click: () => void }) {
-  const Icon =
-    (
-      {
-        Recruitment: UserPlus,
-        Contracts: Crosshair,
-        Personnel: HeartPulse,
-        Finances: Wallet,
-        Training: ChevronsUp,
-        Reports: ScanLine,
-      } as Partial<Record<Page, typeof Mail>>
-    )[m.link] ?? Mail
-  return (
-    <button className="row inboxrow" onClick={click}>
-      <span className={'mailIcon ' + (m.read ? '' : m.link)}>
-        <Icon size={19} />
-      </span>
-      <div className="name">
-        <b>{m.title}</b>
-        <small>
-          {m.link} <span>·</span> {date(m.day)}
-        </small>
-      </div>
-      <span className="spacer" />
-      {!m.read && <i />}
-      <ChevronRight className="dim" size={16} />
-    </button>
   )
 }
 function SoldierRow({ s, ui, full = false }: { s: Soldier; ui: UI; full?: boolean }) {
@@ -390,10 +358,14 @@ export function Overview({ ui }: { ui: UI }) {
   const held = Object.values(c.control)
   const us = held.filter((side) => side === 'USA').length
   const unread = c.inbox.filter((m) => !m.read).length
-  const selected = Math.max(
-    0,
-    c.inbox.findIndex((m) => !m.read),
-  )
+  const pending = c.inbox.findIndex(active)
+  const selected =
+    pending >= 0
+      ? pending
+      : Math.max(
+          0,
+          c.inbox.findIndex((m) => !m.read),
+        )
   return (
     <div className="home">
       <section className="file sitrep">
@@ -454,7 +426,7 @@ export function Overview({ ui }: { ui: UI }) {
             ))}
           {c.team.length === 0 && <p>No personnel assigned.</p>}
           <div className="fileEnd">
-            {strength(c) < maxTeam && <button onClick={() => go('Recruitment')}>[+] Recruit</button>}
+            {strength(c) < bunks(c) && <button onClick={() => go('Recruitment')}>[+] Recruit</button>}
             {(c.team.length >= 2 || !!c.encounters?.length) && (
               <button onClick={() => ui.offDuty()}>
                 [O] Off duty{c.encounters?.at(-1)?.day === c.day ? ' •' : ''}
@@ -465,25 +437,17 @@ export function Overview({ ui }: { ui: UI }) {
         </section>
       </div>
       <button className="wire" onClick={() => ui.read(selected)}>
-        <b>{unread ? 'Mail (' + unread + ')' : 'Last mail'}</b>
+        <b>
+          {pending >= 0
+            ? 'Action (' + c.inbox.filter(active).length + ')'
+            : unread
+              ? 'Mail (' + unread + ')'
+              : 'Last mail'}
+        </b>
         <span>{c.inbox[selected].title}</span>
         <i aria-hidden="true" />
       </button>
     </div>
-  )
-}
-export function Inbox({ ui }: { ui: UI }) {
-  return (
-    <section className="panel">
-      <PanelTitle
-        title="Messages"
-        link="Mark all read"
-        click={() => ui.change((c) => c.inbox.forEach((m) => (m.read = true)))}
-      />
-      {ui.c.inbox.map((m, i) => (
-        <InboxRow m={m} key={i} click={() => ui.read(i)} />
-      ))}
-    </section>
   )
 }
 export function Board({ ui }: { ui: UI }) {
@@ -492,6 +456,16 @@ export function Board({ ui }: { ui: UI }) {
   return (
     <div className="flow">
       <Rates standing={ui.c.standing} />
+      {ui.c.management.retainer && (
+        <p className="red">
+          {ui.c.management.retainer.client} retainer until {date(ui.c.management.retainer.until)} ·
+          $1,200 penalty for opposing work.
+        </p>
+      )}
+      <small>
+        Paid operations · USA {ui.c.management.work.USA} / USSR {ui.c.management.work.USSR} · The top bar
+        counts paid work. Standing above sets rates separately.
+      </small>
       <section className="panel rescueOffer">
         <HeartPulse size={30} />
         {archive ? (
@@ -568,7 +542,9 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
     [start, setStart] = useState<Order>('Balanced'),
     [res, setRes] = useState(0)
   const team = selected.map((id) => c.team.find((s) => s.id === id)!)
-  const [deputy, setDeputy] = useState<number | null>(null)
+  const [deputy, setDeputy] = useState<number | null>(
+    team.slice(1).find((s) => c.management.terms[s.id]?.billet)?.id ?? null,
+  )
   const choices = team.slice(1, team.length - res)
   const appointed = choices.some((v) => v.id === deputy) ? deputy : null
   const conditions = forecast(m)
@@ -621,6 +597,18 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
               <small>One illumination flare available · Press L during battle</small>
             )}
             <Details m={m} />
+            <Deadline c={c} />
+            {c.management.retainer && m.client !== c.management.retainer.client && (
+              <p className="red">
+                Deploying breaks the {c.management.retainer.client} retainer. $1,200 will be withheld
+                even on withdrawal.
+              </p>
+            )}
+            <small>
+              Active detail · {cash(active.reduce((n, s) => n + supplements(c, s, m, true), 0))}{' '}
+              allowances on victory, {cash(active.reduce((n, s) => n + supplements(c, s, m, false), 0))}{' '}
+              on failure. Reserves earn allowances only if called.
+            </small>
             <small>
               {m.adjustment === 0
                 ? 'Base pay.'
@@ -891,7 +879,7 @@ export function Personnel({ ui }: { ui: UI }) {
     <div className="flow">
       <div className="summary panel">
         <Metric title="Personnel">
-          {strength(c)} / {maxTeam}
+          {strength(c)} / {bunks(c)}
         </Metric>
         <Metric title="Ready">{c.team.filter((s) => deployable(c, s)).length}</Metric>
         <Metric title="Daily cost">{cash(payroll(c))}</Metric>
@@ -1037,6 +1025,7 @@ export function Recruit({ ui }: { ui: UI }) {
       <p>
         Signing fees are due immediately. Shortlist refreshes on {date(c.day + 4 - ((c.day - 1) % 4))}.
       </p>
+      <Agencies ui={ui} />
       <div className="grid">
         {c.pool.map((s) => {
           const locked = !available(c).includes(s)
@@ -1046,8 +1035,8 @@ export function Recruit({ ui }: { ui: UI }) {
               ? 'Requires rank 2'
               : c.funds < s.fee
                 ? 'Insufficient funds'
-                : strength(c) >= maxTeam
-                  ? 'Roster full'
+                : strength(c) >= bunks(c)
+                  ? 'No bunk · HQ'
                   : ''
           return (
             <div key={s.id} className="panel padding flow">
@@ -1141,7 +1130,12 @@ export function Focus({ s, ui }: { s: Soldier; ui: UI }) {
 }
 export function Training({ ui }: { ui: UI }) {
   const [attributes, toggle] = useState(false)
-  const nav = <SchoolNav ui={ui} attributes={attributes} toggle={toggle} />
+  const nav = (
+    <>
+      <Rota ui={ui} />
+      <SchoolNav ui={ui} attributes={attributes} toggle={toggle} />
+    </>
+  )
   if (!attributes)
     return (
       <>
@@ -1155,7 +1149,7 @@ export function Training({ ui }: { ui: UI }) {
       <p>
         Base progress is 50 points for a win, 30 for other deployments and 25 per healthy training day at
         base. Age, aptitude and specialty affect learning. Each skill keeps its own progress. Training
-        slows recovery and stays on the payroll until stopped or the skill reaches its limit.
+        slows recovery. Only attended sessions are charged. Set active days in the weekly schedule.
       </p>
       <div className="grid">
         {ui.c.team.map((s) => (
@@ -1187,6 +1181,7 @@ export function Finance({ ui }: { ui: UI }) {
         <Metric title="Daily cost">{cash(cost)}</Metric>
         <Metric title="Runway">{cost ? Math.floor(c.funds / cost) + ' days' : '—'}</Metric>
       </section>
+      <FinanceDesk ui={ui} />
       <section className="panel">
         <PanelTitle title="Company ledger" />
         {c.ledger.map((e, i) => (
@@ -1371,8 +1366,8 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
         Rating out of 10 reflects hits, suppression, field care, time securing the objective and
         survival.{' '}
         {r.supplies
-          ? 'Field costs cover treatment. Replenish supplies in the Armory.'
-          : 'Field costs include ammunition and treatment.'}{' '}
+          ? 'Field costs include net treatment, allowances and any retainer penalty. Replenish supplies in the Armory.'
+          : 'Field costs include net treatment, allowances, any retainer penalty and ammunition.'}{' '}
         Daily pay is recorded separately in Finances.
       </p>
     </div>

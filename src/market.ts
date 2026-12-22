@@ -1,3 +1,4 @@
+import { fits } from './management'
 import type { Company } from './campaign'
 import { post } from './ledger'
 import { addAsset, caliber, slots, spec, type Product, type Asset, loadRounds } from './logistics'
@@ -64,7 +65,7 @@ export function listings(c: Company, network: number) {
 }
 export function purchase(c: Company, network: number, key: string) {
   const offer = listings(c, network).find((o) => o.key === key)
-  if (c.battle || !offer || offer.left <= 0 || c.funds < offer.price) return
+  if (c.battle || !offer || !fits(c, offer.slot) || offer.left <= 0 || c.funds < offer.price) return
   const { slot, model, price, condition } = offer
   const source = dealers[network].name
   c.stores.sold[key] = (c.stores.sold[key] ?? 0) + 1

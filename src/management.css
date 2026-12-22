@@ -1,0 +1,448 @@
+/* 1986 command terminal */
+.systemLine .alignment {
+  font-size: 19px;
+  background: #081710;
+  color: var(--screen);
+  padding: 3px 12px;
+  gap: 10px;
+  white-space: nowrap;
+}
+.systemLine .alignment:hover {
+  color: #fff;
+  text-decoration: none;
+}
+.alignment span:first-child {
+  color: #90caff;
+}
+.alignment span:last-child {
+  color: #ff9a85;
+}
+.alignment i {
+  width: clamp(116px, 14vw, 212px);
+  height: 9px;
+  position: relative;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, #091610 5px 7px),
+    linear-gradient(90deg, #6292bf 0 49%, #b4c9b8 49% 51%, #c57265 51%);
+}
+.alignment b {
+  position: absolute;
+  top: -4px;
+  height: 17px;
+  width: 4px;
+  background: white;
+  transform: translateX(-50%);
+  box-shadow: 0 0 0 1px #06150a;
+  transition: left 0.35s;
+}
+.programs button {
+  padding-inline: 6px;
+}
+.dispatchCount {
+  font-style: normal;
+  background: #f4c276;
+  color: #1c1408;
+  min-width: 18px;
+  text-align: center;
+}
+@media (max-width: 1150px) {
+  .systemLine {
+    font-size: 19px;
+    gap: 5px;
+  }
+  .systemLine .alignment {
+    font-size: 17px;
+  }
+  .alignment i {
+    width: 110px;
+  }
+  .programs button {
+    padding-inline: 2px;
+  }
+}
+.telex,
+.commandOffice,
+.rota,
+.financeDesk {
+  --amber: #ffd18c;
+}
+.telex {
+  display: grid;
+  grid-template-columns: 31% minmax(0, 1fr);
+  min-height: 468px;
+  height: calc(100dvh - 310px);
+  max-height: 840px;
+  border: 1px solid var(--trace);
+  background: var(--panel);
+}
+.telex button,
+.deskMenu button,
+.weekDays button {
+  transition: none;
+}
+.telexRegister {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--trace);
+}
+.telexTabs,
+.deskMenu,
+.weekDays {
+  display: flex;
+  gap: 5px;
+}
+.telexTabs,
+.deskMenu {
+  padding: 7px;
+  border-bottom: 1px solid var(--line);
+  background: #0d2017;
+}
+.telexTabs button,
+.deskMenu button,
+.weekDays button {
+  padding: 6px 10px;
+  text-transform: uppercase;
+  font: 19px/1 var(--crt);
+}
+.telexTabs button {
+  flex: 1;
+  padding: 6px;
+}
+.telex button:hover,
+.deskMenu button:hover,
+.weekDays button:hover {
+  color: #edfff3;
+  background: #203929;
+}
+.telex button[aria-pressed='true'],
+.deskMenu button[aria-pressed='true'],
+.weekDays button[aria-pressed='true'] {
+  color: var(--bg);
+  background: var(--screen);
+}
+.telexFind {
+  display: flex;
+  align-items: center;
+  padding: 9px 14px;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.telexFind input {
+  color: var(--screen);
+  font: 12px Terminal;
+  flex: 1;
+  min-width: 60px;
+  background: none;
+  border: 0;
+}
+.telexFind input::placeholder {
+  color: var(--muted);
+}
+.telexFind button {
+  font-size: 11px;
+  color: var(--light);
+}
+.telexQueue,
+.telexPaper {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.telexQueue > p {
+  padding: 16px;
+}
+.telexQueue button {
+  display: block;
+  width: 100%;
+  padding: 13px 17px;
+  border-bottom: 1px solid #334e3d;
+}
+.telexQueue small {
+  display: flex;
+  justify-content: space-between;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.telexQueue b {
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.telexQueue button[aria-current='true'] {
+  background: #1d3829;
+  color: var(--bright);
+  box-shadow: inset 4px 0 var(--amber);
+}
+.telexQueue button[aria-current='true'] small,
+.telexSubject label,
+.hqNote button {
+  color: var(--amber);
+}
+.telexPaper {
+  padding: 18px 30px 24px;
+  background: linear-gradient(130deg, #102319, #091610 75%);
+}
+.telexHead,
+.telexSubject,
+.telexFacts,
+.hqNumbers,
+.hqSelects,
+.hqNote,
+.ledgerLine,
+.caseRow,
+.payDial {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.telexHead {
+  border-bottom: 1px dashed var(--trace);
+  padding-bottom: 12px;
+  letter-spacing: 0.1em;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+.telexSubject {
+  margin: 18px 0;
+  gap: 20px;
+}
+.telexSubject .avatar {
+  width: 85px;
+  image-rendering: pixelated;
+  border: 1px solid var(--trace);
+}
+.telexSubject h2 {
+  font-size: 32px;
+  color: var(--bright);
+  line-height: 1.1;
+  margin-top: 4px;
+}
+.telexSubject .text {
+  min-height: auto;
+  margin-top: 7px;
+}
+.telexPaper p {
+  line-height: 1.55;
+}
+.telexFacts {
+  border-block: 1px solid var(--line);
+  margin: 18px 0;
+  gap: 0;
+  padding: 12px 0;
+}
+.telexFacts > div {
+  flex: 1;
+  font-size: 15px;
+  padding: 0 18px;
+  border-left: 1px solid var(--line);
+}
+.telexFacts > div:first-child {
+  border: 0;
+  padding-left: 0;
+}
+.telexFacts > div:last-child {
+  flex: 1.5;
+}
+.telexFacts button {
+  margin-right: 5px;
+  font-size: 13px;
+}
+.telexFacts label,
+.hqNumbers label {
+  margin-bottom: 4px;
+}
+.telexOptions {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  margin: 18px 0 4px;
+}
+.telexOptions button {
+  border: 1px solid #54785c;
+  background: #12281b;
+  min-height: 50px;
+  padding: 8px 13px;
+  font-size: 13px;
+}
+.telexOptions button span {
+  font: 20px var(--crt);
+  color: var(--amber);
+}
+.telexOptions button small {
+  margin-left: auto;
+}
+.telexPaper > .text {
+  margin-top: 14px;
+}
+.reply,
+.answer {
+  background: #132a1d;
+  padding: 14px 16px;
+  border-left: 3px solid var(--amber);
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.reply h3,
+.answer {
+  color: var(--amber);
+}
+.reply p {
+  font-size: 13px;
+}
+.reply .actions {
+  justify-content: flex-end;
+  gap: 12px;
+}
+.payDial {
+  font: 22px var(--crt);
+  gap: 16px;
+}
+.payDial button {
+  height: 30px;
+  width: 33px;
+  color: var(--bright);
+  border: 1px solid var(--line);
+}
+.deskMenu {
+  border: 1px solid var(--line);
+}
+.deskMenu button {
+  font-size: 21px;
+  padding: 9px 16px;
+}
+.hqPerson {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto auto;
+  gap: 18px;
+  align-items: center;
+  padding: 18px 22px;
+  border-top: 1px solid var(--line);
+}
+.hqIdentity {
+  justify-content: flex-start;
+  font: 21px var(--crt);
+  text-transform: uppercase;
+  gap: 13px;
+}
+.hqIdentity small,
+.caseRow small {
+  display: block;
+  font: 12px Terminal;
+  text-transform: none;
+  margin-top: 5px;
+}
+.hqIdentity .avatar {
+  width: 54px;
+  image-rendering: pixelated;
+}
+.hqIntro,
+.rota p {
+  padding: 14px 22px;
+  font-size: 13px;
+}
+.hqNumbers {
+  justify-content: space-around;
+}
+.hqSelects select {
+  display: block;
+  margin-top: 5px;
+  min-height: 32px;
+  font-weight: 400;
+  font-size: 13px;
+  padding-inline: 8px;
+}
+.hqNote {
+  grid-column: 1/-1;
+  font-size: 12px;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.caseRow {
+  display: grid;
+  grid-template-columns: 26% 1fr auto;
+  padding: 13px 22px;
+  border-top: 1px solid var(--line);
+}
+.weekDays button {
+  border: 1px solid var(--line);
+  width: 52px;
+}
+.rota {
+  margin-bottom: 14px;
+}
+.rota summary {
+  font: 21px var(--crt);
+  text-transform: uppercase;
+  padding: 12px 18px;
+  cursor: pointer;
+  background: #10251a;
+}
+.ledgerLine {
+  justify-content: space-between;
+}
+.forecastRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  text-align: right;
+  border-top: 1px dashed var(--line);
+  padding-top: 9px;
+}
+.forecastRow > :first-child {
+  text-align: left;
+}
+.financeDesk > section {
+  gap: 12px;
+}
+.financeDesk h3 {
+  color: var(--bright);
+}
+@media (max-height: 850px) {
+  .telex {
+    height: calc(100dvh - 224px);
+    min-height: 466px;
+  }
+  .telexPaper {
+    padding: 14px 22px;
+  }
+  .telexSubject,
+  .telexFacts,
+  .telexOptions {
+    margin-block: 13px;
+  }
+  .telexPaper p {
+    font-size: 13px;
+  }
+  .telexOptions button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 1150px) {
+  .hqPerson {
+    padding: 14px;
+    gap: 12px;
+  }
+  .hqNumbers,
+  .hqSelects {
+    gap: 8px;
+  }
+  .hqIdentity {
+    font-size: 18px;
+  }
+  .hqIdentity .avatar {
+    width: 42px;
+  }
+  .telexTabs button {
+    font-size: 17px;
+  }
+  .telexOptions button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .telexPaper {
+    padding: 16px;
+  }
+}

@@ -1,3 +1,4 @@
+import { openCase, reply, bunks } from './management'
 import { OutlookFile } from './outlookFile'
 import { hasBurden } from './aftercare'
 import { FieldTapes } from './fieldTapes'
@@ -25,16 +26,7 @@ import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, X, Star, ChevronUp, Search, ArrowUpRight } from 'lucide-react'
 import { Inspection } from './inspection'
 import { Avatar, Focus, type UI } from './ui'
-import {
-  available,
-  bankrupt,
-  counsel,
-  counsellingCost,
-  hire,
-  maxTeam,
-  payroll,
-  strength,
-} from './campaign'
+import { available, bankrupt, counsel, counsellingCost, hire, payroll, strength } from './campaign'
 import { armies, cash, clock, date, last, places, role, weapons, type Soldier } from './model'
 import {
   biography,
@@ -1288,7 +1280,10 @@ function Development({ s, f, ui, active }: Props) {
 function Contract({ s, f, ui, active, candidate }: Props) {
   const c = ui.c,
     terms = f.contract
-  const due = candidate || s.ops >= terms.due
+  const wire = openCase(c, 'pay', s.id) ?? openCase(c, 'review', s.id)
+  const submit = (d: typeof c, amount: number) =>
+    wire?.dispatch ? reply(d, wire.dispatch.serial, 'offer', amount) : negotiate(d, s.id, amount)
+  const due = candidate || !!wire || s.ops >= terms.due
   const locked = candidate && !available(c).includes(s)
   const wanted = asking(s, f, candidate)
   const [amount, setAmount] = useState(String(wanted))
@@ -1311,6 +1306,11 @@ function Contract({ s, f, ui, active, candidate }: Props) {
           <Stat name="Signing fee" value={cash(s.id < 2 ? 0 : s.fee)} />
           {(candidate || active) && <Stat name="Company funds" value={cash(c.funds)} />}
         </div>
+        {active && (
+          <button className="secondary" onClick={() => ui.go('HQ')}>
+            Service papers · HQ ↗
+          </button>
+        )}
         {(active || candidate) && (
           <>
             {terms.message && (
@@ -1336,7 +1336,7 @@ function Contract({ s, f, ui, active, candidate }: Props) {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault()
-                    if (valid) ui.change((d) => negotiate(d, s.id, +amount))
+                    if (valid) ui.change((d) => submit(d, +amount))
                   }}
                 >
                   <label htmlFor="newWage">Daily offer ($)</label>
@@ -1361,10 +1361,7 @@ function Contract({ s, f, ui, active, candidate }: Props) {
                   </p>
                 )}
                 {terms.counter != null && (
-                  <button
-                    className="fileLink"
-                    onClick={() => ui.change((d) => negotiate(d, s.id, wanted))}
-                  >
+                  <button className="fileLink" onClick={() => ui.change((d) => submit(d, wanted))}>
                     Accept counteroffer · {cash(wanted)} / day
                   </button>
                 )}
@@ -1373,12 +1370,12 @@ function Contract({ s, f, ui, active, candidate }: Props) {
             {candidate && (
               <button
                 className="fileButton"
-                disabled={locked || suspended(f, c.day) || c.funds < s.fee || strength(c) >= maxTeam}
+                disabled={locked || suspended(f, c.day) || c.funds < s.fee || strength(c) >= bunks(c)}
                 onClick={() => ui.change((d) => hire(d, s.id))}
               >
                 {suspended(f, c.day)
                   ? 'Talks suspended'
-                  : strength(c) >= maxTeam
+                  : strength(c) >= bunks(c)
                     ? 'Roster full'
                     : c.funds < s.fee
                       ? 'Insufficient funds'
