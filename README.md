@@ -4,6 +4,23 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## v0.11.3 · Blackout at Belov Mill
+
+**14 March 1986, 0615Z.** The mill has moved its crèche into the cellar. The company ward, the shelter wardens and the night detail all want the same trailer generator.
+
+Press **C** at headquarters or open *Blackout order* in the **Inbox**. Select a destination to preview it, then file the order before deploying or resting. The two screens share one decision. Fuel is paid for immediately, even if you accept a different contract.
+
+| Generator assignment | Fuel | Result |
+| --- | ---: | --- |
+| Public shelter | $180 | The wardens keep the shelter lit. Company reputation rises by 3 at dawn. |
+| Company ward | $120 | A second treatment shift cuts an extra day of medical leave for each patient at HQ who needs it. |
+| Night detail | $90 | Both sides can still see by the yard lamps at Belov Mill or Lesna Depot. Elsewhere the set powers one building near the objective, subject to damage. |
+| Keep in reserve or leave unanswered | $0 | The wardens use hand lamps. All mains lighting in the marked sector fails. |
+
+For the first night, review **Operation Sawmill**. During planning you can press **C** without losing your squad selection. The siren sounds at **00:06** with battle sound enabled. A visible countdown runs until the mains fail at **00:14**. Both squads lose sight range in the dark. Muzzle flashes and the **L** flare still provide light. Cinema records the warning and power cut for review.
+
+**Radio Orna** on **6115 kHz** announces the district and reports on the shelter the next morning. Listening is optional. Later alerts recur every three to five days across the four sectors. Only the marked contract changes. Operation Lifeline, Playground scenarios, battles already in progress and earlier recordings retain their original lighting.
+
 ## v0.11.2 · The morning watch
 
 **14 March 1986, 0600Z.** Press **R** at headquarters, then **Play audio**. Compare the accounts of the Orna crossing on all three presets. Tune with the arrow keys, the mouse wheel or a horizontal drag on the knob. Hold Shift with the keys or wheel for 5 kHz steps. A printed bulletin is always available at a tuned station.
@@ -20,7 +37,7 @@ Listen to any broadcast. The duty desk has time to follow up **one source per ca
 - **In the Inbox**, look for *The line to Orna Hill* after assigning Radio Orna. Give the observatory a spare field radio for the next fourteen days of forecasts, pay $120 for four days of telephone service, or keep the equipment and money. An active line supplies weather reports even during a military watch.
 - **After a deployment**, compare your field return with the following morning’s news. The broadcasters respond to sector changes, rescue outcomes, detentions and stalled freight. Each service has its own account of events.
 
-The stations, frequencies, dispatches and wartime events are fictional. All three broadcast in English. The 45 station IDs and news clips were synthesized locally from original scripts using FFmpeg and CMU Flite. The clips ship with the game, including the offline HTML. To rebuild them after changing `src/shortwave/bulletins.json`, run `node scripts/shortwave.mjs` with a Flite-enabled FFmpeg installation.
+The stations, frequencies, dispatches and wartime events are fictional. All three broadcast in English. The 51 station IDs and news clips were synthesized locally from original scripts using FFmpeg and CMU Flite. The clips ship with the game, including the offline HTML. To rebuild them after changing `src/shortwave/bulletins.json`, run `node scripts/shortwave.mjs` with a Flite-enabled FFmpeg installation.
 
 Existing saves can continue. New contracts carry the patrol’s starting lane in the recorded mission. Older plans, the Playground and Operation Lifeline retain their original starting positions.
 

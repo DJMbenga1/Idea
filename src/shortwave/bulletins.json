@@ -31,7 +31,13 @@
     "prisoners": "Soldiers were seen surrendering on the northern road. The district doctor has asked to see the prisoners before they are moved.",
     "freight": "Lorries are standing nose to tail at the barrier. Drivers have been told to stay with their loads and wait for clearance.",
     "westAgain": "The soldiers at the barrier are Americans again. The interpreter from the school has been on duty since midnight.",
-    "eastAgain": "The road signs beyond the village are now in Russian. The Soviet commandant has issued new passes for the night shift."
+    "eastAgain": "The road signs beyond the village are now in Russian. The Soviet commandant has issued new passes for the night shift.",
+    "warning0": "Karsk Valley is under blackout orders tonight. Wardens will open the school at dusk.",
+    "warning1": "Blackout tonight at Lesna Depot. The shelter entrance is below the station clock.",
+    "warning2": "Blackout tonight in Drava Pass. The tram sheds will take families from the upper road.",
+    "warning3": "Belov Mill goes dark tonight. Parents can collect their children at the cellar door.",
+    "thanks": "The shelter had electric light all night. The wardens thank the men who brought the generator.",
+    "lamps": "The shelter used up the last of the lamp oil. Empty tins can be collected at the district office."
   },
   "USSR": {
     "id": "This is Moscow. You are listening to our English language service.",

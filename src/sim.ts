@@ -10,7 +10,7 @@ import { flareEvent } from './flare'
 import { edge } from './attributes'
 import { restorePiles } from './sector'
 import { fieldConditions, weatherEvent } from './weather'
-import { daylight, Environment } from './environment'
+import { daylight, Environment, forecast } from './environment'
 import { overwatch, checkPost } from './buildings'
 import { beginDrill, drillResult, needsAid } from './triage'
 import { convoy, crewMember, handoff, rescueLimit, rescued, rescueTitle, strand } from './lifeline'
@@ -483,7 +483,7 @@ export class Battle {
     if (livingRules(rules))
       this.environment = new Environment(
         plan,
-        fieldConditions(plan.conditions ?? daylight, rules),
+        fieldConditions(plan.conditions ?? (mission.blackout ? forecast(mission) : daylight), rules),
         rules === '0.8.0',
       )
     if (this.environment && plan.sector) this.piles = restorePiles(plan.sector)
@@ -1023,6 +1023,16 @@ export class Battle {
     this.tick++
     if (this.environment) {
       this.environment.time = this.time
+      const order = this.plan.mission.blackout
+      if (order && this.time === order.siren)
+        this.log('Air warning · Blackout in ' + (order.cut - order.siren) + ' seconds')
+      if (order && this.time === order.cut) {
+        this.environment.cutPower(order.circuit)
+        this.log(
+          'Blackout · Mains off' +
+            (this.environment.lights.length ? ' · ' + order.circuit + ' on generator' : ''),
+        )
+      }
       const change = weatherEvent(this.environment.conditions, this.time)
       if (change) this.log(change)
       const flare = this.environment.flare
