@@ -518,3 +518,35 @@
   line-height: 1.4;
   font-size: 12px;
 }
+.historyEditor {
+  display: grid;
+  padding: 8px 0;
+  gap: 7px;
+  border-block: 1px solid var(--line);
+}
+.historyEditor small {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.editSettings:has(.historyEditor) {
+  row-gap: 7px;
+}
+.editSettings:has(.historyEditor) .field select {
+  max-width: 208px;
+}
+.editSettings:has(.historyEditor) .editTeam {
+  grid-row: 1 / span 9;
+  gap: 9px;
+}
+
+.editSettings:has(.historyEditor) .stats div {
+  padding: 6px 0;
+}
+.editSettings:has(.historyEditor) .personalityEdit {
+  padding: 6px 0;
+  gap: 4px;
+}
+.editSettings:has(.historyEditor) .pairEditor {
+  padding: 9px;
+  gap: 6px;
+}

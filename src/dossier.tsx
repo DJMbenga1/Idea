@@ -1,5 +1,11 @@
 import { FieldTapes } from './fieldTapes'
 import { tapesFor, type Playback, type Bookmark } from './tapes'
+import { SchoolSummary } from './fieldSchool'
+import { timecode } from './model'
+import { perspective, together } from './companyLife'
+import { PairRoutine, Transcript } from './offDuty'
+import { AfterAction, MemoryCard } from './afterAction'
+import { canReview } from './debrief'
 import { answer } from './conversations'
 import {
   affinity,
@@ -63,6 +69,7 @@ import {
 const sections = [
   'Profile',
   'Personality',
+  'Debrief',
   'Career',
   'Field tapes',
   'Statistics',
@@ -249,6 +256,11 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
               : (ambition(s, f)?.name ?? 'All lessons learned')}{' '}
             ↗
           </button>
+          {active && (
+            <button className="fileLink" onClick={() => open('Debrief')}>
+              Debrief · {canReview(s, f) ? 'Feedback available' : (s.habit ?? 'Field habits')} ↗
+            </button>
+          )}
           <div className="ribbonRow">
             {f.ribbons.map((m) => (
               <Ribbon key={m} medal={m} />
@@ -295,7 +307,7 @@ function chronicle(f: File) {
   f.events.forEach((e, i) => list.push({ e, day: e.day, title: e.title, kind: e.kind, key: 'e' + i }))
   return list.sort((a, b) => b.day - a.day)
 }
-function Operation({ t, p }: { t: Tour; p: Props }) {
+function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) => void }) {
   const { s, ui } = p
   const c = ui.c
   const r = [...c.reports, ...(c.lifeline ? [c.lifeline] : [])].find(
@@ -336,6 +348,21 @@ function Operation({ t, p }: { t: Tour; p: Props }) {
           {field.support} completed support exchanges
         </small>
       )}
+      {!!t.review?.practice.length && <p>Practised · {t.review.practice.join(' / ')}</p>}
+      {t.review?.feedback && (
+        <p>
+          Feedback · {t.review.feedback} {t.review.reply}
+        </p>
+      )}
+      {t.lessons?.map((e, i) => (
+        <p className="fileNote" key={'lesson' + i}>
+          <b>
+            {timecode(e.time)} · {e.kind} · {e.drill}
+          </b>
+          <br />
+          {e.detail}
+        </p>
+      ))}
       {t.exchanges?.map((e, i) => (
         <p className="fileNote" key={i}>
           <b>
@@ -343,6 +370,11 @@ function Operation({ t, p }: { t: Tour; p: Props }) {
           </b>
           <br />
           {e.text}
+          {e.sourceDay != null && e.sourceDay > 0 && (
+            <button className="fileLink" onClick={() => visit(e.sourceDay!)}>
+              Original incident ↗
+            </button>
+          )}
         </p>
       ))}
       {t.notes
@@ -404,6 +436,8 @@ function Career(p: Props & { day?: number }) {
       t?.outcome,
       t ? places[t.map] : '',
       t?.notes.join(' '),
+      t?.review?.practice.join(' '),
+      t?.review?.feedback,
       t?.exchanges?.map((e) => e.kind + ' ' + e.text).join(' '),
       t?.peers.map((v) => names.get(v)).join(' '),
     ].join(' ')
@@ -523,7 +557,7 @@ function Career(p: Props & { day?: number }) {
         )}
         {current?.t && (
           <>
-            <Operation t={current.t} p={p} />
+            <Operation t={current.t} p={p} visit={(day) => pick('t' + day)} />
             {(earlier || later) && (
               <div className="fileCount">
                 {earlier && (
@@ -823,7 +857,7 @@ function Temperament({ s, f, open, ui, active }: Props) {
     </div>
   )
 }
-function Relations({ s, f, ui, active, open }: Props) {
+function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) {
   const c = ui.c
   const peers = everyone(c)
     .filter((v) => v.id !== s.id && !c.pool.includes(v))
@@ -857,10 +891,11 @@ function Relations({ s, f, ui, active, open }: Props) {
         b.shared.length - a.shared.length ||
         b.bond - a.bond,
     )
-  const [id, choose] = useState<number>()
+  const [id, choose] = useState<number | undefined>(peer)
   const focus = peers.find((p) => p.v.id === id) ?? peers[0]
   const v = focus?.v
   const linked = !!v && s.partner === v.id
+  const visits = v ? (c.encounters?.filter((e) => together(e, s.id, v.id)) ?? []) : []
   const lessonsGiven = v ? (c.files[v.id]?.growth?.sessions[s.id] ?? 0) : 0
   const lessonsTaken = v ? (f.growth?.sessions[v.id] ?? 0) : 0
   return (
@@ -959,6 +994,11 @@ function Relations({ s, f, ui, active, open }: Props) {
                 </div>
               ))}
             </div>
+            {((active && c.team.includes(v)) || !!visits.length) && (
+              <button className="fileLink messArchive" onClick={() => ui.offDuty(s.id, v.id)}>
+                Off duty · {visits.length} talks · {perspective(s, v)} ↗
+              </button>
+            )}
             {active && c.team.includes(v) && (
               <>
                 <div className="pairDecision">
@@ -996,6 +1036,18 @@ function Relations({ s, f, ui, active, open }: Props) {
                 End partnership
               </button>
             )}
+            {active && c.team.includes(v) && (
+              <>
+                <PairRoutine s={s} v={v} />
+                <PairRoutine s={v} v={s} />
+              </>
+            )}
+            {visits.length > 0 && <Transcript ui={ui} e={visits.at(-1)!} />}
+            {s.recollections
+              ?.filter((m) => m.peer === v.id)
+              .map((m) => (
+                <MemoryCard key={m.kind} ui={ui} m={m} visit={(day) => open('Career', day)} />
+              ))}
             <h3 className="recentTitle">
               In the field<span>{focus.memories.length} interactions</span>
             </h3>
@@ -1111,6 +1163,7 @@ function Development({ s, f, ui, active }: Props) {
   return (
     <div className="fileColumns development">
       <section>
+        <SchoolSummary ui={ui} s={s} />
         <h3>
           Qualification board<span>{f.qualifications.length} earned</span>
         </h3>
@@ -1174,7 +1227,7 @@ function Development({ s, f, ui, active }: Props) {
         )}
         <p>Promotion improves morale and opens a pay review. Field command is a separate appointment.</p>
         <h3>
-          Individual training<span>{s.training ? 'Enrolled' : 'Off duty'}</span>
+          Attribute training<span>{s.training ? 'Enrolled' : 'Inactive'}</span>
         </h3>
         {active ? (
           <Focus s={s} ui={ui} />
@@ -1344,9 +1397,13 @@ export function Dossier({
   ui,
   s,
   close,
+  initial,
+  peer,
   play,
   bookmark,
 }: {
+  peer?: number
+  initial?: 'Debrief' | 'Relationships' | 'Development'
   ui: UI
   s: Soldier
   close: () => void
@@ -1355,7 +1412,7 @@ export function Dossier({
 }) {
   const c = ui.c,
     f = c.files[s.id]
-  const [tab, view] = useState<Section>(bookmark ? 'Field tapes' : 'Profile')
+  const [tab, view] = useState<Section>(bookmark ? 'Field tapes' : (initial ?? 'Profile'))
   const [day, jump] = useState<number | undefined>(bookmark?.day)
   const tapes = tapesFor(c, s.id)
   const ref = useRef<HTMLDialogElement>(null)
@@ -1429,6 +1486,8 @@ export function Dossier({
             <Overview {...p} />
           ) : tab === 'Personality' ? (
             <Temperament {...p} />
+          ) : tab === 'Debrief' ? (
+            <AfterAction {...p} />
           ) : tab === 'Career' ? (
             <Career {...p} day={day} />
           ) : tab === 'Field tapes' ? (
@@ -1443,7 +1502,7 @@ export function Dossier({
           ) : tab === 'Statistics' ? (
             <Statistics {...p} />
           ) : tab === 'Relationships' ? (
-            <Relations {...p} />
+            <Relations {...p} peer={peer} />
           ) : tab === 'Medical' ? (
             <Medical {...p} />
           ) : tab === 'Development' ? (

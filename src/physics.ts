@@ -84,7 +84,7 @@ export function vitals(b: Battle, u: Unit, dt: number) {
   u.conscious = clamp(u.conscious + dt * ((u.down ? 0 : 0.86) - shock), 0, u.blood)
   if (u.blood < criticalBlood) casualty(b, u, true, 'Blood loss')
   else if (
-    b.revision >= 23 &&
+    b.battlefieldTrauma &&
     !u.down &&
     u.wounds.some((w) => {
       if (w.dressed || b.time - w.time < 0.85) return false
@@ -193,15 +193,14 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const joint = hit.region === 'knee' || hit.region === 'elbow'
   const shattered =
     (hit.region === 'forearm' || hit.region === 'shin') && track?.layers.some((l) => l.kind === 'Bone')
-  const sever =
-    b.revision < 23
-      ? legacySever
-      : limb &&
-        !missing(u, limb) &&
-        !graze &&
-        (legacySever || (deposited > 0.73 && (joint || shattered || u.injuries.includes(limb))))
+  const sever = !b.battlefieldTrauma
+    ? legacySever
+    : limb &&
+      !missing(u, limb) &&
+      !graze &&
+      (legacySever || (deposited > 0.73 && (joint || shattered || u.injuries.includes(limb))))
   const absorbed = incident - penetrating
-  const burn = b.revision >= 23 && plate && absorbed >= 0.32 ? Math.min(1, absorbed) : 0
+  const burn = b.battlefieldTrauma && plate && absorbed >= 0.32 ? Math.min(1, absorbed) : 0
   if (burn) u.pain = clamp(u.pain + burn * 19)
   if (limb) u.injuries.push(limb)
   if (sever) u.lost = limb
@@ -257,7 +256,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   if (
     killed ||
     sever ||
-    (b.revision >= 23 && injuryEffect(injury) === 'Open skull') ||
+    (b.battlefieldTrauma && injuryEffect(injury) === 'Open skull') ||
     u.conscious <= 12 ||
     u.trauma >= 1.05
   )

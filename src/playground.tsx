@@ -1,3 +1,6 @@
+import { drillNames, stages } from './drills'
+import { routines, linkText } from './links'
+import { habits, habitNames, memories, memoryNames } from './impressions'
 import { disposition, dimensions, qualities } from './social'
 import { fieldConditions, windNames, windTo, winds, weathers, crossing } from './weather'
 import type { Wind, Weather } from './model'
@@ -96,7 +99,13 @@ function Team({
   change,
   medical,
   personal,
+  lived,
+  relations,
+  school,
 }: {
+  school: boolean
+  relations: boolean
+  lived: boolean
   personal: boolean
   medical: boolean
   squad: Squad
@@ -107,6 +116,11 @@ function Team({
   const [editing, edit] = useState<number>()
   const selected = editing == null ? undefined : roster[editing]
   const operator = selected && member(selected, side)
+  const others = roster.filter((v) => v !== selected)
+  const remembered =
+    others.find((v) => v.face === selected?.rememberFace) ??
+    roster[teammate(roster, editing ?? 0)] ??
+    others[0]
   function update(index: number, values: Partial<Slot>) {
     change({ ...squad, roster: roster.map((p, i) => (i === index ? { ...p, ...values } : p)) })
   }
@@ -373,14 +387,101 @@ function Team({
               {selected.plates ? 'Remove vest' : 'Equip vest'}
             </button>
             <p className="personalityNote">{personalities[selected.trait]}</p>
-            <div className="stats">
-              {attributes.map((k) => (
-                <div key={k}>
-                  {k}
-                  <b>{operator.stats[k]}</b>
+            {lived && (
+              <div className="historyEditor">
+                <div className="field">
+                  <label htmlFor="habit">Field habit</label>
+                  <select
+                    id="habit"
+                    value={selected.habit ?? ''}
+                    onChange={(e) =>
+                      update(editing, { habit: (e.target.value || undefined) as Slot['habit'] })
+                    }
+                  >
+                    <option value="">None</option>
+                    {habitNames.map((h) => (
+                      <option key={h}>{h}</option>
+                    ))}
+                  </select>
                 </div>
-              ))}
-            </div>
+                {selected.habit && <small>{habits[selected.habit].effect}</small>}
+                {remembered && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="memoryPeer">{relations ? 'Teammate' : 'Memory of'}</label>
+                      <select
+                        id="memoryPeer"
+                        value={remembered.face}
+                        onChange={(e) => update(editing, { rememberFace: +e.target.value })}
+                      >
+                        {others.map((v) => (
+                          <option key={v.face} value={v.face}>
+                            {member(v, side).name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="incident">Past incident</label>
+                      <select
+                        id="incident"
+                        value={
+                          selected.rememberFace == null || selected.rememberFace === remembered.face
+                            ? (selected.memory ?? '')
+                            : ''
+                        }
+                        onChange={(e) =>
+                          update(editing, {
+                            memory: (e.target.value || undefined) as Slot['memory'],
+                            rememberFace: remembered.face,
+                          })
+                        }
+                      >
+                        <option value="">None</option>
+                        {memoryNames
+                          .filter((k) => k !== 'Witnessed loss')
+                          .map((k) => (
+                            <option key={k}>{k}</option>
+                          ))}
+                      </select>
+                    </div>
+                    {relations && (
+                      <div className="field">
+                        <label htmlFor="routine">Off duty</label>
+                        <select
+                          id="routine"
+                          title={
+                            selected.routine
+                              ? linkText[selected.routine]
+                              : 'Choose a relationship with this teammate'
+                          }
+                          value={
+                            selected.rememberFace == null || selected.rememberFace === remembered.face
+                              ? (selected.routine ?? '')
+                              : ''
+                          }
+                          onChange={(e) =>
+                            update(editing, {
+                              routine: (e.target.value || undefined) as Slot['routine'],
+                              rememberFace: remembered.face,
+                            })
+                          }
+                        >
+                          <option value="">None</option>
+                          {routines.map((r) => (
+                            <option key={r}>{r}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    {selected.memory &&
+                      (selected.rememberFace == null || selected.rememberFace === remembered.face) && (
+                        <small>{memories[selected.memory].effect}</small>
+                      )}
+                  </>
+                )}
+              </div>
+            )}
             {editing !== 0 && (
               <button
                 className="secondary"
@@ -394,7 +495,6 @@ function Team({
               </button>
             )}
             <div className="editTeam">
-              {' '}
               {personal && (
                 <section className="personalityEdit">
                   <div>
@@ -405,6 +505,12 @@ function Team({
                           character: undefined,
                           confidence: undefined,
                           attachment: undefined,
+                          habit: undefined,
+                          memory: undefined,
+                          routine: undefined,
+                          rememberFace: undefined,
+                          drill: undefined,
+                          proficiency: undefined,
                         })
                       }
                     >
@@ -496,11 +602,56 @@ function Team({
                     <option>Guard</option>
                   </select>
                 </div>
-                <p>
-                  {squad.radio && squad.radio !== 'Full'
-                    ? 'Choose Reports + cover to enable support.'
-                    : 'Partners favor each other. Changing pairs also pairs their former partners. Movers ask for cover more often. Guards offer it more often.'}
-                </p>
+                {school ? (
+                  <>
+                    <div className="field">
+                      <label htmlFor="drill">Prepared drill</label>
+                      <select
+                        id="drill"
+                        value={selected.drill ?? ''}
+                        onChange={(e) =>
+                          update(editing, { drill: (e.target.value || undefined) as Slot['drill'] })
+                        }
+                      >
+                        <option value="">None</option>
+                        {drillNames.map((d) => (
+                          <option key={d}>{d}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="proficiency">Drill level</label>
+                      <select
+                        disabled={!selected.drill}
+                        id="proficiency"
+                        value={selected.proficiency ?? 1}
+                        onChange={(e) =>
+                          update(editing, { proficiency: +e.target.value as Slot['proficiency'] })
+                        }
+                      >
+                        {stages.slice(1).map((s, i) => (
+                          <option key={s} value={i + 1}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                ) : (
+                  <p>
+                    {squad.radio && squad.radio !== 'Full'
+                      ? 'Choose Reports + cover to enable support.'
+                      : 'Partners favor each other. Changing pairs also pairs their former partners. Movers ask for cover more often. Guards offer it more often.'}
+                  </p>
+                )}
+              </div>
+              <div className="stats">
+                {attributes.map((k) => (
+                  <div key={k}>
+                    {k}
+                    <b>{operator.stats[k]}</b>
+                  </div>
+                ))}
               </div>
               <button className="primary" onClick={() => edit(undefined)}>
                 Done
@@ -1075,6 +1226,7 @@ export function Playground() {
         }}
       />
     )
+  const school = version === campaignRules || version === '0.9.4'
   const plan = toPlan(
     {
       ...setup,
@@ -1082,7 +1234,11 @@ export function Playground() {
         ? fieldConditions(setup.conditions ?? daylight, version)
         : undefined,
     },
-    version === campaignRules || version === '0.9.1',
+    version === '0.9.5'
+      ? '0.9.1'
+      : version === '0.9.1' || version === '0.9.2' || version === '0.9.3'
+        ? version
+        : version === campaignRules || version === '0.9.4',
   )
   function exercise(drill: Plan) {
     if (livingRules(version)) run({ ...drill, conditions: plan.conditions })
@@ -1213,7 +1369,11 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Battlefield trauma</option>
+                  <option value={campaignRules}>v{campaignRules} — Field rescue</option>
+                  <option value="0.9.5">v0.9.5 — Battlefield trauma</option>
+                  <option value="0.9.4">v0.9.4 — Field school</option>
+                  <option value="0.9.3">v0.9.3 — Relationships</option>
+                  <option value="0.9.2">v0.9.2 — Field memories</option>
                   <option value="0.9.1">v0.9.1 — Personalities</option>
                   <option value={currentRules}>v{currentRules} — Illumination flares</option>
                   <option value="0.8.3">v0.8.3 — Shifting weather</option>
@@ -1291,6 +1451,10 @@ export function Playground() {
                 )}
                 {(version === campaignRules ||
                   version === '0.9.1' ||
+                  version === '0.9.2' ||
+                  version === '0.9.3' ||
+                  version === '0.9.4' ||
+                  version === '0.9.5' ||
                   version === currentRules ||
                   version === '0.8.3') &&
                   plan.conditions && (
@@ -1392,7 +1556,10 @@ export function Playground() {
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team
-                  personal={version === campaignRules || version === '0.9.1'}
+                  lived={school || version === '0.9.3' || version === '0.9.2'}
+                  school={school}
+                  relations={school || version === '0.9.3'}
+                  personal={version.startsWith('0.9.') && version !== '0.9.0'}
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

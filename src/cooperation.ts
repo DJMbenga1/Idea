@@ -1,4 +1,5 @@
-import { rapport, exchange, signed } from './social'
+import { coverMemory, strength } from './impressions'
+import { favour, rememberDuring, rapport, exchange, signed } from './social'
 import { sameLevel } from './evidence'
 import { clear, distance, sight, type Point } from './arena'
 import { clamp, last } from './model'
@@ -96,17 +97,24 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
     const role = v.s.role === 'Guard' ? 1 : v.s.role === 'Mover' ? -1 : 0
     const previous = familiarity(u, id)
     const link = rapport(u, id)
+    const memory = coverMemory(u, id, asking)
+    const history = strength(memory)
+    const owed = asking ? 0 : favour(u, id)
     const score =
       (v === pair ? 5 : 0) +
       role * (asking ? 5 : -5) +
       (shared ? 7 : 0) +
       suitable +
       previous +
-      link -
+      owed +
+      link +
+      history -
       d * 0.31
     const reason = [
       v === pair && 'Partner',
       link !== 0 && 'Relationship ' + signed(link),
+      memory && memory.kind + ' ' + signed(history),
+      owed > 0 && 'Returning a favour ' + signed(owed),
       role !== 0 && v.s.role,
       shared && 'Reported this area',
       nearby && (v.moving ? 'Moving' : 'Stationary'),
@@ -134,6 +142,20 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
   // these scores against a teammate's future movements or condition.
   ranking.sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity))
   if (u.social) {
+    // Only claim a changed partner when removing the remembered scores
+    // would change the ranking of available teammates.
+    const selected = mate
+    const base = (v: Candidate) =>
+      v.score == null ? -Infinity : v.score - strength(coverMemory(u, v.id, asking))
+    const alternative = ranking.reduce((a, d) => (base(a) >= base(d) ? a : d))
+    if (alternative.id !== selected.s.id) {
+      const old = coverMemory(u, alternative.id, asking),
+        current = coverMemory(u, selected.s.id, asking)
+      const detail =
+        'Chose ' + last(selected.s) + ' over ' + partnerName(b, alternative.id) + ' for cover.'
+      if (strength(old) < 0) rememberDuring(b, u, old, detail)
+      if (strength(current) > 0) rememberDuring(b, u, current, detail)
+    }
     const other = ranking.find(
       (v) =>
         v.id !== mate!.s.id &&

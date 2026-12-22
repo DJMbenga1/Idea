@@ -38,7 +38,7 @@ Follow-up pulses move with the wound and weaken under compression. Droplets stop
 
 Each campaign sector retains up to 32 detached parts and pieces of headgear and 96 dried pools. Individual droplets and footprints last at most one engagement.
 
-New deployments use v0.9.5. Each existing recording retains its original simulation rules. The example veteran company keeps its v0.9.1 history so the field tape numbers below remain reproducible.
+Each existing recording retains its original simulation rules. The example veteran company keeps its v0.9.1 history so the field tape numbers below remain reproducible.
 
 ## v0.9.5 · Paired cameras
 
@@ -59,6 +59,69 @@ Open a soldier’s file and choose **Field tapes**. In the veteran edition, try 
 - **Play moment** begins up to one second before the selected event in Orbit at half speed. **From deployment** uses Auto at normal speed from the soldier’s arrival, including reinforcements. **Back to tapes** restores the selected recording and moment. Watching leaves the campaign and orders untouched.
 - **Inspect the motion.** In Cinema during a recording or Playground battle, press **,** or **.** to pause and move one simulation frame (25 ms) backward or forward. Reloads show the support hand stowing a partial magazine, drawing its replacement and cycling the action when the chamber is empty. Jam clearance moves the bolt with the hand. Load, direction of travel and fatigue change how soldiers carry the rifle.
 - **Compatibility.** The camera keeps the miniature isometric view and muted 352 × 288 maximum color signal. Each recording retains its original rules.
+
+## v0.9.4 · Field school
+
+Press **7** at base. Select **Marek Voss → Contact check** and choose **Evan Hayes** as mentor. Compare the next class with independent study, then start the course. Press **N** to review the bill and advance a day. The roster shows who is teaching, who is learning and why a class has paused. **Attribute training** still offers individual skill development and partner coaching.
+
+### How a soldier develops
+
+- **Practice.** Each soldier keeps a separate record for each drill. A relevant experience can earn progress once per drill per deployment, even without a class. Studying the same drill helps him recognise the lesson. Learning rates depend on aptitude, age, adaptability, professionalism and current skill.
+- **Workload.** Light classes cost $25 and leave more time to recover. Standard costs $50. Intensive costs $85 and trades fitness for progress. The forecast shows the next change in fitness and the estimated number of classes. Paused classes cost nothing. Changing courses keeps earned credit.
+- **Mentoring.** A teacher needs grade 14 in the relevant skill and a two-grade lead, or instructor status in that drill. A soldier can study or teach one pupil at a time. Both must be available at base. A serious dispute can stop instruction. Patient mentors help shaken or sensitive pupils. Demanding mentors get more out of fit, confident pupils. Methodical mentors give consistent guidance. Trust and teaching experience matter. A class fulfils a pupil's matching study promise and uses the day for both people.
+- **Deployment.** At 100 points a soldier learns a drill. Two prepared drills travel with him. The first two fill empty slots automatically. Select another learned drill to replace either one. Progress and qualifications stay on file. Two independent applications on separate operations make the drill **Proven**. Four make the soldier an **Instructor**.
+- **Pressure.** Pain, shock, stress and fatigue can interrupt a drill. A nearby mentor with a clear view can offer one reminder in a battle. Even a graduate may recover a faltering drill with a former teacher's help. Both remember the exchange. Guided actions earn no independent use credit.
+- **Setbacks.** A wound can make a soldier more reluctant to leave shelter. A breakdown can slow his first response to surprise. These effects last up to two personal deployments. Applying the matching drill, receiving a prompt or taking a class in that drill can clear the effect sooner. A repeat incident can start a new setback.
+
+| Drill | One way to learn in the field | What to watch for |
+| --- | --- | --- |
+| Contact check | Verify a radio report by sight | Gives checking a fresh sound or report more weight before advancing. |
+| Cover selection | Reach cover under fire | Favours reachable shelter on contact. |
+| Fire discipline | Fire at a distant target | Shortens bursts at range. With an M14, may spend 0.16 seconds longer aiming to reduce dispersion. |
+| Magazine change | Complete a reload | Shortens the swap while keeping the same magazines and ammunition. |
+| First aid | Complete treatment | Starts pressure earlier and spends less time dressing a wound. |
+| Regain focus | Hesitate on contact | Recovers faster from hesitation, surprise and competing threats. |
+
+**Follow a decision.** In **Training → Learning record**, choose **Watch** to open a saved battle paused at the exact lesson with the soldier selected. In **Inspector → People**, use **Next lesson** or click an event time. Once an operation leaves the replay archive, the soldier's career still records the incident. **Teaching record** links each pupil to their progress.
+
+**Compare the same fight.** In **Playground**, reset setup and keep Belov Mill, daylight and seed **42822**. Give Gold's Marek Voss **Initiative 50**. At 7.325 seconds he chooses **Advance**. Repeat with **Prepared drill → Contact check** at **Trained**. Use **Next lesson** to see him choose **Check contact** after Petric's radio call. The drill adds nine priority points without revealing the enemy.
+
+## v0.9.3 · Off duty
+
+Press **O** at base or choose **Off duty** on the duty roster. **Company** lists conversations in date order. **Pairs** puts the most strained relationships first. Select any two people to compare trust, bond and tension in each direction. Use **File ↗** to open that soldier's view of the relationship.
+
+### At base
+
+- Soldiers can seek each other out while off deployment and away from training. A medic recovering in the infirmary might get a visit, or two old hands might talk about a friend they lost. Who approaches whom depends on temperament, shared events and recent conversations. They may argue, apologise or put in a good word for a third colleague. A recommendation can raise trust a little. Only direct experience earns credit for reliability.
+- You can arrange **one meeting per company per day**. Wait three days between appointments with the same pair. The soldiers’ own conversations leave this slot available. Sharing a meal helps morale and friendship. Clearing the air eases tension. A serious rivalry can take several talks to resolve.
+- **Rehearse calls** or **Watch each other** to set a pair's routine for their next three shared deployments. Choosing one replaces their previous routine. Both must be fit and willing. The arrangement is independent of their assigned field partners. Keep one at base or in reserve to preserve the remaining uses.
+- Each conversation stays in both service files. Look below a conversation for the time the pair first used their agreement. **Open report** leads to the original battle while its replay is available. The written record survives after that.
+
+### In combat
+
+| Relationship | What changes |
+| --- | --- |
+| Short calls | The listener recognises the other soldier’s radio messages 35% faster. The original sighting still ages in transit. |
+| Buddy check | A soldier looks for signs of distress earlier, even a little farther away. He must be able to see the other man nearby on the same level. He pauses fire for 0.45 seconds when he checks in. |
+| Friction | A dispute, lost cover or friendly fire can add 0.35 seconds to the listener’s radio delay for two shared operations. Mediation or reliable support can end it sooner. |
+| Familiar voice | Verified calls, kept cover, reassurance and rescue can earn one step per deployment. Three steps reduce radio delay by 12% without rehearsal. Losing cover or suffering friendly fire costs a step. |
+| Returning a favour | A soldier who received help gives his benefactor more weight when choosing whom to cover. Empathy affects the choice. A pinned or unavailable teammate can still be ruled out. |
+
+**Try this in Playground.** Reset setup, choose **Simulation → v0.9.3 — Relationships**, keep Belov Mill in clear daylight with seed **42822**, edit Gold's Marek Voss and select **Teammate → Andrej Petric**. Set **Off duty → Buddy check**, start the battle and choose **Next bond**. At 9.60 seconds Voss checks on Petric. Compare the same setup with **Off duty → None**. Petric has yet to receive that check at ten seconds. **Inspector → People** shows each soldier’s perspective. The Playground editor changes the selected soldier’s side of a relationship. A campaign meeting can affect both people.
+
+## v0.9.2 · Field memories and coaching
+
+Open **Personnel → Debrief** after a battle. A soldier can trust Petric's radio calls and still hesitate to cross a street under his cover. Select a card under **What he remembers** to read the original incident. **Decisions in the field** shows when a memory or habit influenced a later choice. During playback, select the soldier and open **Inspector → People**. **Next memory** and **Next habit** stop at those decisions.
+
+- Each soldier remembers who kept or lost cover, hit him with friendly fire, made a call he verified, saved him, steadied him or spread panic. These memories fade over three to six deployments together. Time apart preserves them. Witnessing the death of a close teammate can affect his reaction to another casualty over his next three deployments.
+- Field experience builds five habits. A soldier learns one after three credits, earning at most one practice credit per habit per deployment. Only one habit is active. A soldier who **Moves in bounds** advances more readily with covering fire and waits longer without it. One who **Checks reports** may pass up a chance to advance while he verifies a contact.
+- Choose one topic from the soldier's most recent deployment before he goes out again. **Give feedback** adds a credit toward a habit he practised, or makes an already learned one active. A conversation about a bad experience halves its remaining effect and eases tension by up to eight points. His reply stays in **Career**.
+
+### Watch one memory change a decision
+
+Open **Playground → Reset setup** and choose **Simulation → v0.9.2 — Field memories**. Leave Belov Mill, daylight, seed **42822** and both squads unchanged. Set Marek Voss's **Initiative** to **50**. At 7.325 seconds he rates **Advance** at 71 and **Check contact** at 68.
+
+Run again with **Memory of → Andrej Petric** and **Past incident → Verified call**. Use **Next memory** with Voss selected. He rates **Check contact** at 75 and turns to verify Petric's report. He still needs his own sighting. If the same memory belongs to Evan Hayes, Voss advances as before.
 
 ## v0.9.1 · Personalities and partnerships
 
@@ -103,7 +166,10 @@ Select a name in **Personnel**, a debrief or the duty roster. Applicants have a 
 
 The regular standalone edition starts a new company when there is no saved game. The optional veteran edition opens Marek Voss's file after 50 simulated deployments. It uses its own browser save slot. **Settings → Restore veteran campaign** resets only that example.
 
-In the v0.9.1 example, open **Career → Read in order** for the five chapters of Voss’s career. To try a meeting, open **Relationships → Ivan Orlov → Open file → Personality** before advancing the day. Orlov asks to work with Park. Choose **Make a promise**, pair them under **Relationships**, rest the company for a day with **N**, then deploy both on the next contract. Check Orlov’s file again after they return.
+In the v0.9.4 veteran edition, open Voss’s **Development → Open field school**. Hayes taught Voss **Contact check**. Voss used it independently on 33 deployments and became an instructor. He also taught Petric first aid.
+
+- Choose **Andrej Petric → First aid → Watch**. The replay opens on Hollow Pine as Petric starts treating his own wound. He applies pressure after 0.28 seconds and trims 0.22 seconds from the dressing. This was his second independent application.
+- Select **Back to training → Evan Hayes**. Hayes is still shaken by Last Light. Choose **Regain focus** with Voss as mentor. One Standard class clears the setback and completes the drill. Both slots are occupied, so choose which drill to replace before deploying.
 
 To build both editions from source after installing dependencies, run the following commands.
 
@@ -113,7 +179,7 @@ npx tsx scripts/careers.ts > dist/company.json
 node scripts/standalone.mjs dist/company.json
 ```
 
-The script uses seed 1988, pairs Voss and Hayes, hires a five-person detail, chooses low-risk contracts, rests the squad, buys equipment, negotiates pay and reloads the campaign after each result. Combat is resolved by the normal simulation. Other seeds may end a career early. The example run illustrates the record system and does not estimate survival odds.
+The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring, hires a five-person detail, chooses low-risk contracts, rests the squad, buys equipment, negotiates pay and reloads the campaign after each result. Combat is resolved by the normal simulation. Other seeds may end a career early. The example run illustrates the record system and does not estimate survival odds.
 
 ## Cold War campaign
 
@@ -295,7 +361,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.5.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.6.
 
 ## Physical reality in 0.6.12
 
@@ -547,7 +613,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.5 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.5. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.5 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.6. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -654,9 +720,12 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 
 ## Implementation
 
+- `src/school.ts` handles teaching eligibility, daily forecasts, field experience, setbacks and instructor records. `src/drills.ts` evaluates prepared drills and local coaching during combat. `src/fieldSchool.tsx` connects the training plan and both service files to recorded decisions.
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
 - `src/social.ts` tracks individual tendencies, trust, reports and nearby interactions. `src/growth.ts` connects those events to friendships, coaching and learning. `src/conversations.ts` handles meetings and checks promises against actual assignments.
+- `src/companyLife.ts` selects off-duty conversations, handles appointments and records how an agreement played out. `src/links.ts` holds the small amount of relationship history needed during combat. `src/offDuty.tsx` presents both perspectives and links them to field reports.
+- `src/impressions.ts` defines personal memories and field habits. `src/debrief.ts` turns recorded incidents into memories, tracks practice and applies feedback. `src/afterAction.tsx` connects conversations to the service file.
 - `src/career.ts` maintains service files. `src/dossier.tsx` displays them and `src/serviceBook.ts` writes the chapters and printable records.
 - `src/arena.ts` defines map layouts, elevation, line of sight and routes on both floors. `src/buildings.ts` constructs the rooms and handles doors, stairs and window assignments.
 - `src/acoustics.ts` computes how far sound carries. The simulation and the Hearing map use the same sound paths and listener thresholds.

@@ -1,4 +1,5 @@
-import { affinity } from './social'
+import { strength } from './impressions'
+import { rememberDuring, affinity } from './social'
 import { edge } from './attributes'
 import { speak } from './voice'
 import { distance } from './arena'
@@ -125,6 +126,12 @@ function loseComposure(b: Battle, u: Unit, frozen: boolean, reason: string, mate
 export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
   const attachment = bond(b, u, mate)
   alarm(u, (seen ? 14 : 9) + attachment * 0.38)
+  const loss = seen ? u.impressions?.memories.find((m) => m.kind === 'Witnessed loss') : undefined
+  if (loss && !u.impressions!.recalled.has(loss)) {
+    const fear = Math.round(strength(loss) * (0.5 + u.social!.values.Sensitivity / 100))
+    u.human.fear = clamp(u.human.fear + fear)
+    rememberDuring(b, u, loss, 'Seeing ' + last(mate.s) + ' fall brought it back. Fear +' + fear + '.')
+  }
   if (attachment < 50 || u.panickedUntil > b.time || u.human.surrendered) return
   if (mate.dead) speak(b, u, 'loss')
   const detail = (seen ? 'Saw ' : 'Heard ') + last(mate.s) + ' go down. Bond ' + attachment + '%. '

@@ -1,3 +1,4 @@
+import { hz, type Event as BattleEvent } from './sim'
 import { useState, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ChevronsRight, ArrowLeft, ArrowRight } from 'lucide-react'
@@ -35,6 +36,8 @@ import { Playground } from './playground'
 
 import './terminal.css'
 import type { Bookmark, Playback } from './tapes'
+import { OffDuty } from './offDuty'
+import { timetable } from './school'
 import { Dossier } from './dossier'
 import { memberById } from './career'
 import './dossier.css'
@@ -50,7 +53,7 @@ const pages = {
   Reports,
 }
 const programs = Object.keys(pages) as Page[]
-type Dialog = 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
+type Dialog = 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
 // The optional veteran edition opens a simulated squad in its own save slot.
 const example = document.getElementById('example-company')?.textContent
 const storageKey = example ? key + '.veteran' : key
@@ -72,9 +75,13 @@ function App() {
     [index, setIndex] = useState(0)
   const [tape, project] = useState<Playback>()
   const [bookmark, mark] = useState<Bookmark>()
+  const [initialTab, showTab] = useState<'Debrief' | 'Relationships' | 'Development'>()
+  const [other, showOther] = useState<number>()
+  const [pair, choosePair] = useState<number[]>()
+  const [student, chooseStudent] = useState<UI['student']>()
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
-    [replay, setReplay] = useState<RecordBattle>()
+    [replay, setReplay] = useState<{ record: RecordBattle; moment?: BattleEvent & { lesson: true } }>()
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(c))
@@ -111,7 +118,33 @@ function App() {
       setIndex(i)
       show('read')
     },
-    profile: (id) => {
+    watchLesson: (r, id, e) => {
+      chooseStudent({ id, drill: e.drill })
+      const moment = {
+        time: e.time,
+        subject: id,
+        decision: true,
+        text: e.kind + ' · ' + e.drill,
+        tone: 'neutral' as const,
+        lesson: true as const,
+      }
+      setReplay({ record: { ...r.record, tick: Math.round(e.time * hz) }, moment })
+      window.scrollTo(0, 0)
+    },
+    student,
+    train: (id, drill) => {
+      chooseStudent({ id, drill })
+      go('Training')
+    },
+    rest: () => show('advance'),
+    offDuty: (a, b) => {
+      if (c.team.length < 2 && !c.encounters?.length) return
+      choosePair(a != null && b != null ? [a, b] : undefined)
+      show('offDuty')
+    },
+    profile: (id, tab, withId) => {
+      showOther(withId)
+      showTab(tab)
       mark(undefined)
       setIndex(id)
       show('profile')
@@ -135,6 +168,7 @@ function App() {
         report(undefined)
       } else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
       else if (key === '+' && !end) go('Recruitment')
+      else if (key === 'o') ui.offDuty()
       else if (key === 'm') show('manual')
       else if (key === 's') show('settings')
       else if (key === 'n' && !end) show('advance')
@@ -143,13 +177,14 @@ function App() {
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
   }, [c.battle, replay, modal, end])
-  const record = tape?.record ?? replay ?? c.battle
+  const record = tape?.record ?? replay?.record ?? c.battle
   if (record)
     return (
       <Live
         record={{ ...record, rules: record.rules ?? '0.6.5' }}
         replay={!!replay || !!tape}
         tape={tape}
+        moment={replay?.moment}
         save={(record) => change((d) => (d.battle = record))}
         finish={(b) => {
           if (tape) {
@@ -186,7 +221,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.5</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.6</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -266,9 +301,9 @@ function App() {
               }}
             />
           ) : r ? (
-            <Debrief ui={ui} r={r} replay={() => setReplay(r.record)} />
+            <Debrief ui={ui} r={r} replay={() => setReplay({ record: r.record })} />
           ) : (
-            <Screen key={c.day} ui={ui} />
+            <Screen key={page === 'Training' ? page : c.day} ui={ui} />
           )}
         </main>
         <footer className="shortcuts">
@@ -287,8 +322,18 @@ function App() {
           </button>
         </footer>
       </div>
+      {modal === 'offDuty' && <OffDuty ui={ui} initial={pair} close={close} />}
       {modal === 'profile' && s && (
-        <Dossier key={s.id} ui={ui} s={s} close={close} play={project} bookmark={bookmark} />
+        <Dossier
+          play={project}
+          bookmark={bookmark}
+          peer={other}
+          initial={initialTab}
+          key={s.id}
+          ui={ui}
+          s={s}
+          close={close}
+        />
       )}
       {modal === 'read' &&
         msg &&
@@ -337,7 +382,47 @@ function App() {
               select a contract and Enter to review it. Escape closes a file. M opens this manual, P
               opens the playground, S opens settings and N opens the next-day confirmation.
             </p>
-            <h3>Personnel files · v0.9.1</h3>
+            <h3>Field school · v0.9.4</h3>
+            <p>
+              Open Training with 7. Choose a soldier and a drill. Specific field experiences earn
+              practice without a course. Study alone or choose a mentor and a workload. A mentor must
+              have grade 14 and a two-grade lead, or instructor status in that drill. They each need a
+              free day at base. A paused class is free. Light practice leaves more time for recovery.
+              Intensive classes cost fitness.
+            </p>
+            <p>
+              At 100 points a drill is learned. Two prepared drills travel with each soldier. The first
+              two fill automatically. Select another learned drill to replace either one. Two independent
+              uses on separate operations make a drill more reliable under pressure. Four qualify the
+              soldier to teach it. A nearby mentor can prompt a pupil once during a battle. Even after
+              graduation, a reminder can help when the pupil struggles under pressure. Guided actions do
+              not count toward independent use.
+            </p>
+            <p>
+              A wound can make a soldier favour shelter. A breakdown can bring hesitation on the next
+              unexpected sighting. These effects last two deployments at most. Matching practice or
+              applying the drill can clear them sooner. Review Inspector → People → Next lesson and the
+              Learning record in Training. Choose Watch to open the original replay at a recorded lesson.
+            </p>
+            <h3>Off duty · v0.9.3</h3>
+            <p>
+              Press O at base or open Off duty in Personnel. Pairs compares both sides of every
+              relationship. Company keeps their conversations. Soldiers at base can make their own plans,
+              visit a wounded friend or confront a colleague. You can arrange one meeting a day. Allow
+              three days between appointments for the same pair.
+            </p>
+            <p>
+              Rehearse calls to recognise each other's messages sooner. Watch each other lets a nearby
+              soldier spot distress earlier, briefly holding fire. Either replaces the pair’s earlier
+              routine for three shared deployments. A dispute delays calls for two shared deployments.
+              Clear the air to ease it, or share a meal to build a bond without changing a routine.
+            </p>
+            <p>
+              Real help, verified reports and reliable cover earn one step per operation. At three steps
+              a familiar voice speeds up radio exchanges even without rehearsal. Friendly fire or lost
+              cover costs a step. In a replay use Inspector → People and Next bond to see these effects.
+            </p>
+            <h3>Personnel files · v0.9.4</h3>
             <p>
               Open a name in Personnel or a field report. Career keeps each operation and major event.
               Search for a name or operation and select an entry to read it. Read in order groups the
@@ -350,6 +435,20 @@ function App() {
               skills at 14. Promote eligible soldiers here. Use Contract to review pay every five
               deployments or after a promotion. Two refused offers suspend talks for three days. Medical
               lists lasting injuries and counselling. Use [ and ] to switch files and Esc to close.
+            </p>
+            <h3>Memories and habits · v0.9.2</h3>
+            <p>
+              Open Debrief in a personnel file or select a soldier under After-action talks on the field
+              report. Give feedback once before his next deployment. Reinforce something he practised or
+              talk through a difficult incident to halve its remaining effect. A habit takes three
+              deployments of practice, or two with coaching. An active habit changes how he weighs
+              decisions in battle.
+            </p>
+            <p>
+              A soldier can trust a colleague’s reports while avoiding his cover. Shared memories fade as
+              the pair deploy together. A witnessed loss fades over three personal deployments. Open a
+              memory to revisit its source. In Playground or a replay choose Next memory or Next habit
+              and look in Inspector → People. Intent shows the scores behind each choice.
             </p>
             <h3>Personalities and partners</h3>
             <p>
@@ -387,7 +486,7 @@ function App() {
               again for the next one. To step through a specific hit, resolve the fight and choose a
               Battlefield trauma entry under Events. Press Play for a quarter-speed orbit.
             </p>
-            <h3>Cinema · v0.9.5</h3>
+            <h3>Cinema · v0.9.6</h3>
             <p>
               Open a personnel file and choose Field tapes. Select a deployment and a recorded moment.
               Play moment rolls back one second and follows the operator at half speed. From deployment
@@ -787,6 +886,12 @@ function App() {
               {!c.lifeline && ' Operation Lifeline will remain available.'} Wounded operators recover a
               day and healthy trainees progress toward their next improvement.
             </p>
+            {timetable(c).map(({ s, v, course, cost, points }) => (
+              <small key={s.id}>
+                {s.name} · {course.drill}
+                {v ? ' with ' + v.name : ''} · +{points} · {cash(cost)}
+              </small>
+            ))}
             <div className="row">
               Pay & training <span className="spacer" />
               {cash(-cost)}
@@ -807,7 +912,7 @@ function App() {
                 className="primary"
                 onClick={() => {
                   change((d) => advance(d))
-                  go('Overview')
+                  go(page === 'Training' && !job && !r ? 'Training' : 'Overview')
                 }}
               >
                 Confirm <ChevronsRight />

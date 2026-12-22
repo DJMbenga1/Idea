@@ -1,3 +1,5 @@
+import { radioLink, originOf, type Routine } from './links'
+import { memoryOf, origin, strength, type Recollection } from './impressions'
 // All persistent relationships use service numbers. Only the local, transient
 // state below changes during a battle. Plans are also replay checkpoints.
 import { clamp, last, random, temperaments, type Soldier } from './model'
@@ -98,15 +100,23 @@ export type ExchangeKind =
   | 'Received aid'
   | 'Partner chosen'
   | 'Discretion'
+  | 'Remembered'
+  | 'Field habit'
+  | Routine
+  | 'Familiar voice'
+  | 'Returned favour'
 export interface Exchange {
+  sourceDay?: number
   time: number
   kind: ExchangeKind
   peer: number
   text: string
   delta: number
 }
-export function socialState(s: Soldier) {
+export function socialState(s: Soldier, relationships = false) {
   return {
+    links: relationships ? (s.links ?? {}) : undefined,
+    owed: new Set<number>(),
     values: s.character ? { ...s.character } : disposition(s),
     trust: { ...s.trust } as Record<number, number>,
     events: [] as Exchange[],
@@ -128,6 +138,8 @@ export function rapport(u: Unit, id: number) {
 export function exchange(b: Battle, u: Unit, id: number, kind: ExchangeKind, text: string, delta = 0) {
   const state = u.social
   if (!state || id === u.s.id) return
+  if (state.links && (kind === 'Reassured' || kind === 'Received aid' || kind === 'Cover held'))
+    state.owed.add(id)
   const before = confidenceIn(u, id)
   const value = clamp(before + delta, 5, 95)
   if (delta) state.trust[id] = value
@@ -135,6 +147,31 @@ export function exchange(b: Battle, u: Unit, id: number, kind: ExchangeKind, tex
   const detail = text + (change ? ' Trust ' + signed(change) + '.' : '')
   state.events.push({ time: b.time, kind, peer: id, text: detail, delta: change })
   note(b, u, 'Judgment', kind, detail)
+}
+// Record an influence once, at the first point it is used. Looking at a
+// roster or replay never creates memories or advances a random stream.
+export function rememberDuring(b: Battle, u: Unit, m: Recollection | undefined, effect: string) {
+  const state = u.impressions
+  if (!m || !state || !u.social || state.recalled.has(m)) return
+  state.recalled.add(m)
+  const text = m.name + ' · ' + m.kind + ' · ' + origin(m) + '. ' + effect
+  u.social.events.push({
+    kind: 'Remembered',
+    text,
+    peer: m.peer,
+    time: b.time,
+    delta: 0,
+    sourceDay: m.day,
+  })
+  note(b, u, 'Judgment', 'Remembered', text)
+}
+export function applyHabit(b: Battle, u: Unit, choice: string, value: number) {
+  const state = u.impressions
+  if (!state?.habit || state.applied || !u.social) return
+  state.applied = true
+  const text = state.habit + ' · ' + choice + ' priority ' + signed(value) + '.'
+  u.social.events.push({ kind: 'Field habit', text, peer: u.s.id, time: b.time, delta: 0 })
+  note(b, u, 'Judgment', 'Field habit', text)
 }
 function ally(b: Battle, u: Unit, id: number) {
   return b.units.find((v) => v.side === u.side && v.s.id === id)
@@ -203,6 +240,45 @@ export function confirmReport(b: Battle, u: Unit, tracks: number[]) {
     break
   }
 }
+// Change the listener's response time, never the sender's knowledge or
+// the age of the sighting. A call must arrive before it appears in his file.
+export function callDelay(listener: Unit, sender: number, delay: number) {
+  const kind = radioLink(listener.social?.links?.[sender])
+  return kind === 'Friction'
+    ? delay + 0.35
+    : kind === 'Short calls'
+      ? delay * 0.65
+      : kind === 'Familiar voice'
+        ? delay * 0.88
+        : delay
+}
+export function heardCall(b: Battle, u: Unit, id: number, name: string, difference: number) {
+  const link = u.social?.links?.[id],
+    kind = radioLink(link)
+  if (!link || !kind || u.social?.events.some((e) => e.kind === kind && e.peer === id)) return
+  const context = kind === 'Familiar voice' ? 'Earned in the field' : originOf(link)
+  const text =
+    name +
+    ' · ' +
+    context +
+    '. ' +
+    (difference > 0 ? 'Hesitated over his call.' : 'Recognised his voice.') +
+    ' Radio delay ' +
+    (difference > 0 ? '+' : '') +
+    difference.toFixed(2) +
+    ' s.'
+  exchange(b, u, id, kind, text)
+}
+export function favour(u: Unit, id: number) {
+  if (!u.social?.owed.has(id)) return 0
+  return u.social.values.Empathy >= 60 ? 10 : 6
+}
+export function returnFavour(b: Battle, u: Unit, v: Unit) {
+  if (!u.social?.owed.delete(v.s.id)) return
+  const text = last(u.s) + ' to ' + last(v.s) + ' · “My turn. I’ve got you covered.”'
+  exchange(b, u, v.s.id, 'Returned favour', text)
+  b.log(text, u.side ? 'neutral' : 'good', u)
+}
 export function supportResult(b: Battle, u: Unit, id: number, held: boolean) {
   const sender = ally(b, u, id)
   if (!sender || !u.social) return
@@ -224,7 +300,10 @@ export function careExchange(b: Battle, u: Unit, mate: Unit) {
 }
 export function aidReach(u: Unit, mate: Unit) {
   if (!u.social || !mate.social) return 0
-  return clamp((u.social.values.Empathy - 50) * 0.048 + affinity(u.s, mate.s.id) * 0.016, -1.2, 3)
+  return (
+    strength(memoryOf(u, mate.s.id, 'Rescue')) / 4 +
+    clamp((u.social.values.Empathy - 50) * 0.048 + affinity(u.s, mate.s.id) * 0.016, -1.2, 3)
+  )
 }
 export function supportBias(u: Unit, id: number) {
   if (!u.social) return 0
@@ -265,7 +344,10 @@ export function nearbySupport(b: Battle, u: Unit) {
     if (v.panickedUntil > now) {
       if (state.panic.get(v.s.id) === v.panickedUntil) continue
       state.panic.set(v.s.id, v.panickedUntil)
-      const fear = Math.round(2 + sensitive * 0.1 + affinity(u.s, v.s.id) * 0.045)
+      const m = memoryOf(u, v.s.id, 'Nerves')
+      const shock = m?.kind === 'Shared panic' ? strength(m) : 0
+      if (shock) rememberDuring(b, u, m, 'Fear +' + shock + ' on seeing him panic again.')
+      const fear = shock + Math.round(2 + sensitive * 0.1 + affinity(u.s, v.s.id) * 0.045)
       const prior = u.human.fear
       u.human.fear = clamp(prior + fear)
       exchange(
@@ -290,29 +372,40 @@ export function nearbySupport(b: Battle, u: Unit) {
     )
       continue
     const trust = confidenceIn(u, v.s.id)
-    const attention = other.values.Empathy
+    const watching = other.links?.[u.s.id]?.plan?.kind === 'Buddy check'
+    const attention = Math.min(
+      100,
+      other.values.Empathy + (v.impressions?.habit === 'Looks after others' ? 14 : 0),
+    )
     if (
-      d > 4.2 + attention * 0.048 ||
+      d > 4.2 + attention * 0.048 + (watching ? 1.4 : 0) ||
       trust < 25 ||
-      (u.stress < 42 - attention * 0.23 && u.human.fear < 48 - attention * 0.23)
+      (u.stress < 42 - attention * 0.23 - (watching ? 10 : 0) &&
+        u.human.fear < 48 - attention * 0.23 - (watching ? 10 : 0))
     )
       continue
-    const strength =
+    const influence =
+      (watching ? 9 : 0) +
       trust * 0.28 +
       affinity(u.s, v.s.id) * 0.12 +
       attention * 0.25 +
       v.s.stats.Leadership +
       (u.s.partner === v.s.id ? 7 : 0) -
       d * 1.7
-    if (strength > score) {
-      score = strength
+    if (influence > score) {
+      score = influence
       helper = v
     }
   }
   if (!helper || score < 27) return
   state.nextCalm = now + 9
   helper.social!.nextCall = now + 6
-  const relief = Math.round(clamp(score * 0.15 + sensitive * 0.05, 4, 15))
+  const memory = memoryOf(u, helper.s.id, 'Nerves')
+  const bonus = memory?.kind === 'Steady voice' ? strength(memory) : 0
+  if (bonus) rememberDuring(b, u, memory, 'A familiar voice adds ' + bonus + ' to relief.')
+  const link = helper.social!.links?.[u.s.id]
+  const checking = link?.plan?.kind === 'Buddy check'
+  const relief = (checking ? 3 : 0) + bonus + Math.round(clamp(score * 0.15 + sensitive * 0.05, 4, 15))
   const stress = Math.min(u.stress, relief)
   const fear = Math.min(u.human.fear, relief * 1.25)
   u.stress -= stress
@@ -327,7 +420,19 @@ export function nearbySupport(b: Battle, u: Unit) {
           : helper.trait === 'Watchful'
             ? 'I’ve got eyes on you.'
             : 'One breath at a time.'
-  const words = last(helper.s) + ' to ' + last(u.s) + ' · “' + line + '”'
+  const words =
+    last(helper.s) +
+    ' to ' +
+    last(u.s) +
+    ' · “' +
+    (checking ? last(u.s) + ', look at me. Breathe.' : line) +
+    '”'
+  if (checking) {
+    helper.cool = Math.max(0.45, helper.cool)
+    const text = words + ' · ' + originOf(link) + '. Checked in. Held fire for 0.45 s.'
+    exchange(b, helper, u.s.id, 'Buddy check', text)
+    exchange(b, u, helper.s.id, 'Buddy check', text)
+  }
   exchange(
     b,
     u,

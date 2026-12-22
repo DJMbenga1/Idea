@@ -1,0 +1,409 @@
+/* The training board uses the same desktop terminal as the personnel file. */
+.schoolLayout,
+.schoolNav,
+.schoolSummary {
+  --brass: #edce8b;
+  --mint: #d0ffda;
+  --muted: #97c1a3;
+  --tint: #153624;
+  --rule: #325d44;
+}
+.schoolLayout {
+  font:
+    13px/1.42 Terminal,
+    monospace;
+  color: var(--light);
+}
+.schoolLayout small,
+.schoolSummary small {
+  display: block;
+  color: var(--muted);
+  font:
+    12px/1.45 Terminal,
+    monospace;
+}
+.schoolLayout b,
+.schoolSummary b {
+  color: var(--mint);
+}
+.schoolLayout .schoolGold,
+.schoolSummary .schoolGold {
+  color: var(--brass);
+}
+.schoolNav,
+.schoolNav button,
+.schoolIdentity,
+.readyDrills,
+.schoolTeacher,
+.schoolSteps,
+.schoolPace,
+.schoolOrigin,
+.schoolField,
+.schoolForecast > div {
+  display: flex;
+  align-items: center;
+}
+.schoolNav {
+  margin: 0 0 12px;
+  gap: 0;
+}
+.schoolNav button,
+.schoolIdentity button,
+.schoolStudent,
+.schoolMore,
+.schoolLog button {
+  font: 20px/1 var(--crt);
+  text-transform: uppercase;
+  color: var(--bright);
+  padding: 10px 15px;
+}
+.schoolNav button {
+  border-right: 1px solid var(--line);
+}
+.schoolNav button:last-child {
+  border-left: 1px solid var(--line);
+  border-right: 0;
+  margin-left: 18px;
+  color: var(--brass);
+}
+.schoolNav > span {
+  font-size: 12px;
+}
+.schoolNav button[aria-pressed='true'],
+.schoolPace button[aria-pressed='true'] {
+  color: var(--bg);
+  background: var(--gold);
+}
+.schoolNav button:hover,
+.schoolPace button:hover {
+  color: var(--bg);
+  background: var(--bright);
+}
+.schoolDesk {
+  display: grid;
+  grid-template-columns: 22fr 42fr 36fr;
+}
+.schoolDesk > section {
+  padding: 16px 18px;
+  min-width: 0;
+}
+.schoolLayout h3 {
+  font: 23px/1 var(--crt);
+  margin: 0 0 10px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--bright);
+  border-bottom: 1px solid var(--line);
+  padding: 0 0 8px;
+}
+.schoolLayout h3 span {
+  font-size: 18px;
+  color: var(--muted);
+}
+.schoolRoster {
+  border-right: 1px solid var(--line);
+  background: #08130e;
+}
+.schoolRoster h3 {
+  padding: 16px 15px 8px;
+  margin: 0;
+}
+.schoolRoster button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  justify-content: flex-start;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.schoolRoster .avatar,
+.schoolTeacher .avatar,
+.schoolStudent .avatar {
+  width: 43px;
+  height: 43px;
+  flex: none;
+}
+.schoolRoster strong {
+  font: 21px/1 var(--crt);
+  color: var(--mint);
+}
+.schoolRoster small {
+  margin-top: 3px;
+}
+.schoolRoster button[aria-pressed='true'],
+.schoolRows button[aria-pressed='true'] {
+  background: #163e25;
+  box-shadow: inset 3px 0 var(--gold);
+}
+.schoolRoster button:hover,
+.schoolRows button:hover,
+.readyDrills button:hover,
+.schoolLayout .schoolStudent:hover,
+.schoolMore:hover,
+.schoolLog button:hover,
+.schoolIdentity button:hover {
+  background: #204c2d;
+}
+.schoolIdentity {
+  gap: 13px;
+  margin-bottom: 18px;
+}
+.schoolIdentity .avatar {
+  width: 62px;
+  height: 62px;
+  flex: none;
+}
+.schoolIdentity h2 {
+  font: 28px/1 var(--crt);
+  color: var(--mint);
+  margin: 0 0 5px;
+}
+.schoolIdentity button {
+  margin-left: auto;
+  flex: none;
+  padding: 5px;
+}
+.schoolWarning {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  color: var(--brass);
+  font: 12px/1.4 Terminal;
+  background: #332e17;
+  border-left: 2px solid var(--brass);
+  margin-bottom: 12px;
+}
+.schoolRows button {
+  display: grid;
+  grid-template-columns: minmax(148px, 1.7fr) 1fr 80px;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--rule);
+  width: 100%;
+  font-size: 13px;
+}
+.schoolRows button small {
+  font-size: 11px;
+}
+.schoolRows button > div:last-child {
+  text-align: right;
+  color: var(--brass);
+}
+.schoolMeter {
+  background: #2a4535;
+  height: 6px;
+}
+.schoolMeter i {
+  height: 100%;
+  background: var(--gold);
+  display: block;
+}
+.readyDrills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin-top: 12px;
+}
+.readyDrills small {
+  grid-column: span 2;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.readyDrills button {
+  padding: 7px 4px;
+  font-size: 12px;
+  border: 1px solid var(--rule);
+}
+.schoolLesson {
+  border-left: 1px solid var(--line);
+  background: #0a1e13;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.schoolLesson h3 {
+  margin: 0;
+}
+.schoolLesson p,
+.schoolBelow p {
+  font: 13px/1.5 Terminal;
+  margin: 0;
+  color: var(--light);
+}
+.schoolLesson .primary,
+.schoolLesson .secondary {
+  min-height: 34px;
+}
+.schoolField {
+  justify-content: space-between;
+  gap: 8px;
+}
+.schoolField select {
+  min-width: 0;
+  max-width: 79%;
+  flex: 1;
+  min-height: 34px;
+  background: #102619;
+}
+.schoolTeacher {
+  gap: 11px;
+}
+.schoolOrigin {
+  background: #112f1c;
+  padding: 12px 14px;
+  align-items: baseline;
+  flex-flow: column;
+  gap: 6px;
+  border-left: 2px solid var(--brass);
+}
+.schoolOrigin button {
+  color: var(--brass);
+  font-size: 13px;
+}
+.schoolPace,
+.schoolSteps {
+  border: 1px solid var(--line);
+}
+.schoolPace button,
+.schoolSteps span {
+  flex: 1;
+  border-right: 1px solid var(--line);
+  display: block;
+  padding: 6px 3px;
+  text-align: center;
+  font: 19px/1 var(--crt);
+  color: var(--muted);
+}
+.schoolPace button small {
+  color: inherit;
+  font-size: 11px;
+}
+.schoolPace button:last-child,
+.schoolSteps span:last-child {
+  border: 0;
+}
+.schoolSteps span.achieved {
+  color: var(--mint);
+  background: #1e442a;
+}
+.schoolForecast {
+  padding: 10px;
+  background: #07150e;
+  border-block: 1px solid var(--rule);
+}
+.schoolForecast > div {
+  justify-content: space-between;
+  line-height: 1.6;
+}
+.schoolForecast small {
+  color: var(--brass);
+  margin-top: 3px;
+}
+.schoolBelow {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: 64fr 36fr;
+  gap: 14px;
+  align-items: start;
+}
+.schoolBelow > section {
+  padding: 16px 18px;
+}
+.schoolBelow p {
+  margin: 6px 0;
+}
+.schoolLog {
+  display: grid;
+  grid-template-columns: 100px 1fr auto;
+  align-items: baseline;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.schoolLog time {
+  font-size: 12px;
+  color: var(--brass);
+}
+.schoolLog button {
+  font-size: 17px;
+  padding: 3px 2px;
+}
+.schoolStudent {
+  padding: 9px 2px;
+  border-top: 1px solid var(--rule);
+  width: 100%;
+  margin-top: 9px;
+  justify-content: flex-start;
+}
+.schoolSummary {
+  margin: 10px 0;
+  padding: 10px 12px;
+  background: #112f1c;
+  border-left: 2px solid var(--brass);
+}
+.schoolSummary .fileLink {
+  margin-top: 6px;
+}
+@media (max-height: 800px) {
+  .schoolDesk > section {
+    padding: 12px 16px;
+  }
+  .schoolIdentity {
+    margin-bottom: 12px;
+  }
+  .schoolRoster button {
+    padding-block: 10px;
+  }
+  .schoolRows button {
+    padding-block: 6px;
+  }
+  .schoolLesson {
+    gap: 8px;
+  }
+  .schoolLesson .schoolForecast {
+    padding: 6px 10px;
+  }
+  .schoolTeacher .avatar {
+    width: 38px;
+    height: 38px;
+  }
+  .schoolNav {
+    margin-bottom: 9px;
+  }
+  .schoolNav button {
+    padding-block: 8px;
+  }
+}
+.briefDrill {
+  display: block;
+  padding: 4px 15px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.editSettings:has(.historyEditor) .pairEditor:has(#drill) {
+  padding: 6px;
+  gap: 4px;
+}
+.schoolLast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.schoolLast button {
+  font: 17px/1.2 var(--crt);
+  color: var(--brass);
+  flex: none;
+}
+.schoolLast button:hover {
+  text-decoration: underline;
+}
+.schoolStudent {
+  text-align: left;
+  gap: 12px;
+}
+.schoolStudent small {
+  text-transform: none;
+}

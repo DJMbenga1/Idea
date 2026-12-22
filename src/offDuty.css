@@ -1,0 +1,280 @@
+.offDuty {
+  width: min(1220px, 96vw);
+}
+.messDesk {
+  display: grid;
+  grid-template-columns: 244px 1fr 330px;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+.messFeed {
+  grid-row: 1/3;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--rule);
+  background: #07150e;
+}
+.messFeed nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--rule);
+}
+.messFeed nav button {
+  padding: 12px 3px;
+  font: 20px/1 var(--crt);
+  text-transform: uppercase;
+}
+.messFeed [aria-pressed='true'] {
+  background: #1c422a;
+  color: var(--ink);
+  box-shadow: inset 3px 0 var(--lit);
+}
+.messFeed nav [aria-pressed='true'] {
+  background: var(--lit);
+  color: var(--bg);
+}
+.messFeed > div,
+.messHistory,
+.messPlans {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.messFeed > div button,
+.messPlans > button {
+  display: block;
+  width: 100%;
+  padding: 13px 15px;
+  border-bottom: 1px solid #2d5039;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.messFeed > div button:hover,
+.messPlans > button:hover:not(:disabled),
+.messFeed nav button[aria-pressed='false']:hover {
+  background: #193822;
+  color: var(--ink);
+}
+.messFeed b,
+.messPlans button b,
+.messTalk > b {
+  display: block;
+  color: var(--ink);
+  font: 22px/1.1 var(--crt);
+}
+.messFeed b {
+  margin: 2px 0;
+}
+.messFeed p {
+  padding: 14px;
+}
+.messDesk small,
+.messTalk small,
+.messRoutine small {
+  color: var(--dim);
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.messPeople {
+  grid-column: 2/4;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 36px 1fr;
+  gap: 12px;
+  background: #0d2517;
+  padding: 16px 20px 19px;
+  border-bottom: 1px solid var(--rule);
+}
+.messPeople > button {
+  color: var(--amber);
+  padding: 9px 0;
+  border: 1px solid var(--rule);
+}
+.messPeople > button:hover {
+  color: var(--ink);
+  border-color: var(--lit);
+}
+.messMember {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.messMember > div {
+  flex: 1;
+}
+.messMember .avatar {
+  width: 74px;
+  height: 74px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.messMember select {
+  width: calc(100% - 77px);
+  background-color: #0b1b10;
+  color: var(--ink);
+  font: 23px var(--crt);
+  padding: 3px 7px;
+  border: 1px solid var(--rule);
+  height: 34px;
+}
+.messMember .fileLink {
+  margin-left: 8px;
+}
+.messMember small {
+  margin: 5px 0;
+}
+.messMeters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 13px;
+  font-size: 12px;
+}
+.messMeters b {
+  color: var(--ink);
+}
+.messMeters i,
+.messMeters em {
+  display: block;
+  height: 4px;
+  background: #35513d;
+  margin-top: 3px;
+}
+.messMeters em {
+  background: var(--lit);
+}
+.messMeters span:last-child em {
+  background: var(--amber);
+}
+.messHistory,
+.messPlans {
+  padding: 16px 19px 24px;
+}
+.messPlans {
+  border-left: 1px solid var(--rule);
+  background: #0b1e13;
+}
+.messPlans > button {
+  padding: 9px 7px;
+  border: 1px solid #3d6549;
+  margin-top: 6px;
+  background: #102b1b;
+}
+.messPlans > button b {
+  font: 600 13px Terminal;
+  margin-bottom: 3px;
+}
+.messPlans h3:not(:first-child) {
+  margin-top: 18px;
+}
+.messIntro {
+  padding: 22px 15px;
+  background: #102519;
+}
+.messTalk {
+  background: #102519;
+  border: 1px solid #34563d;
+  padding: 14px 17px;
+  margin: 12px 0;
+}
+.messTalk:first-of-type {
+  border-left: 3px solid var(--lit);
+}
+.messWhen {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--amber);
+  margin-bottom: 6px;
+}
+.messTalk > b {
+  font-size: 24px;
+  margin-bottom: 4px;
+}
+.messLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.messLine strong,
+.messRoutine strong {
+  font-weight: 600;
+  color: var(--lit);
+}
+.messLine small {
+  color: var(--dim);
+  margin-top: 3px;
+}
+.messLine .avatar {
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+}
+.messResult {
+  color: var(--amber);
+  padding-top: 10px;
+  margin-top: 13px;
+  border-top: 1px solid var(--rule);
+}
+.messRoutine {
+  padding: 6px 0;
+  border-bottom: 1px solid #36553d;
+  margin-bottom: 5px;
+}
+.messRoutine > div {
+  display: flex;
+  justify-content: space-between;
+}
+.messRoutine span,
+.messArchive {
+  color: var(--amber);
+}
+.relations .messArchive {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  border-block: 1px solid #536842;
+  padding: 9px 0;
+  margin: 10px 0;
+}
+.relations .messArchive:hover {
+  background: #1e3420;
+}
+@media (max-height: 790px) {
+  .messPeople {
+    padding-block: 11px 14px;
+  }
+  .messPlans > button {
+    padding: 6px 8px;
+  }
+  .messPlans > button b {
+    margin-bottom: 1px;
+  }
+}
+.messTrace {
+  background: #091b0e;
+  border-left: 2px solid var(--dim);
+  padding: 9px 12px;
+  margin-top: 10px;
+}
+.messTrace .fileLink {
+  margin-top: 6px;
+  padding-left: 0;
+}
+.briefLinks {
+  padding: 6px 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: #0a1e12;
+}
+.briefPair {
+  padding: 4px 0;
+  color: #d7cd8c;
+  font-size: 12px;
+}

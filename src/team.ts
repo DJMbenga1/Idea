@@ -1,4 +1,13 @@
-import { exchange, signed, supportBias, supportResult, weighReport } from './social'
+import {
+  callDelay,
+  heardCall,
+  returnFavour,
+  exchange,
+  signed,
+  supportBias,
+  supportResult,
+  weighReport,
+} from './social'
 import { edge } from './attributes'
 import {
   recall,
@@ -34,6 +43,7 @@ export type ReportResult =
 export type Receipt = {
   to: number
   expected: number
+  adjustment?: number
   arrived?: number
   position?: Point
   result?: ReportResult | 'Moving' | 'Staying' | 'Interrupted' | 'Agreed' | 'Declined' | 'Assisted'
@@ -144,8 +154,14 @@ export function transmit(
   b.signals.push(call)
   record(b, u, call)
   for (const v of listeners) {
-    const expected = b.time + delay(u, v) + (kind === 'Cover' ? reaction(v) * 0.55 : 0)
-    call.recipients.push({ to: v.s.id, expected })
+    const normal = delay(u, v)
+    const lag = callDelay(v, u.s.id, normal)
+    const expected = b.time + lag + (kind === 'Cover' ? reaction(v) * 0.55 : 0)
+    call.recipients.push({
+      to: v.s.id,
+      expected,
+      ...(lag !== normal ? { adjustment: lag - normal } : {}),
+    })
     enqueue(v, { at: expected, seen: b.time, sender: last(u.s), point: fix(b, c), call: call.id })
   }
   return call
@@ -233,6 +249,7 @@ export function offerCover(b: Battle, u: Unit) {
   if (!mate) return
   const call = transmit(b, u, c, 'Cover', [mate], 'Move')!
   call.candidates = pick?.ranking
+  returnFavour(b, u, mate)
   if (recipient && relief) {
     call.returnedFor = relief.call
     t.lastReturn = now
@@ -330,6 +347,7 @@ export function receive(
   }
   const r = call.recipients.find((r) => r.to === u.s.id)!
   r.arrived = b.time
+  if (r.adjustment) heardCall(b, u, call.from, msg.sender, r.adjustment)
   r.position = fix(b, u)
   record(b, u, call)
   if (call.kind === 'Request') {

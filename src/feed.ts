@@ -1,4 +1,5 @@
 import { eject } from './spent'
+import { recallDrill, applied, witnessed } from './drills'
 import { weapons } from './model'
 import type { Battle, Unit } from './sim'
 
@@ -92,6 +93,12 @@ export function beginReload(b: Battle, u: Unit, duration: number) {
   if (u.reload || u.jam || u.down || u.reserve || !u.inserted) return false
   const next = fullest(u)
   if (!next || next.rounds <= u.inserted.rounds) return false
+  const use = recallDrill(b, u, 'Magazine change')
+  if (use) {
+    const saved = duration * (0.065 + use.level * 0.045)
+    duration -= saved
+    applied(b, u, use, 'Swap time reduced by ' + saved.toFixed(2) + ' s.')
+  }
   u.swap = { next: next.id, stow: u.inserted.rounds > 0, duration, phase: 'Removing' }
   u.reload = duration
   u.burst = 0
@@ -136,6 +143,7 @@ export function advanceReload(b: Battle, u: Unit, dt: number) {
   }
   if (!u.reload) {
     if (!u.chamber) cycle(u)
+    witnessed(u, 'Magazine change')
     u.swap = undefined
     u.aimed = u.mind.carryAim = 0
     b.weaponEvents.push({ ...stamp, kind: 'Ready', chamber: u.chamber })

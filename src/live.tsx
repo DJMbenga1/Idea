@@ -118,7 +118,7 @@ export function Live({
   tape,
 }: {
   tape?: Playback
-  moment?: Event
+  moment?: Event & { lesson?: boolean }
   leave?: () => void
   record: RecordBattle
   replay: boolean
@@ -611,7 +611,11 @@ export function Live({
   }
   const [miss, reportMiss] = useState<{ id: number; tick: number; stop: Stop }>()
   const [review, requestReview] = useState<ReviewRequest | undefined>(
-    moment?.handover ? { tab: 'Team', sequence: 1 } : undefined,
+    moment?.lesson
+      ? { tab: 'People', sequence: 1 }
+      : moment?.handover
+        ? { tab: 'Team', sequence: 1 }
+        : undefined,
   )
   function reviewCollapse(index: number, offset = 0, watch = false) {
     const event = b.collapses[index]
@@ -691,7 +695,14 @@ export function Live({
       advance(1)
     } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
-    if (found && stop === 'interaction') {
+    if (
+      found &&
+      (stop === 'lesson' ||
+        stop === 'bond' ||
+        stop === 'interaction' ||
+        stop === 'memory' ||
+        stop === 'habit')
+    ) {
       mark(undefined)
       requestReview((previous) => ({ tab: 'People', sequence: (previous?.sequence ?? 0) + 1 }))
     }
@@ -1354,13 +1365,15 @@ export function Live({
           <button className="primary" onClick={() => finish(b)}>
             {tape
               ? 'Back to tapes'
-              : moment
-                ? 'Back to results'
-                : replay
-                  ? 'Exit replay'
-                  : lab
-                    ? 'Results'
-                    : 'View report'}{' '}
+              : moment?.lesson
+                ? 'Back to training'
+                : moment
+                  ? 'Back to results'
+                  : replay
+                    ? 'Exit replay'
+                    : lab
+                      ? 'Results'
+                      : 'View report'}{' '}
             <ArrowRight />
           </button>
         )}
@@ -1779,13 +1792,15 @@ export function Live({
               </h2>
               {reviewable && !cinema && <ReplaySoldier start={replaySoldier} />}
               <button className="primary" onClick={() => finish(b)}>
-                {moment
-                  ? 'Back to results'
-                  : replay
-                    ? 'Exit replay'
-                    : lab
-                      ? 'Battle summary'
-                      : 'After-action report'}{' '}
+                {moment?.lesson
+                  ? 'Back to training'
+                  : moment
+                    ? 'Back to results'
+                    : replay
+                      ? 'Exit replay'
+                      : lab
+                        ? 'Battle summary'
+                        : 'After-action report'}{' '}
                 <ArrowRight />
               </button>
             </div>

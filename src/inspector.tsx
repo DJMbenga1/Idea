@@ -1,7 +1,10 @@
+import { linkLabel, linkText } from './links'
+import { habits, memories, origin } from './impressions'
 import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
 import { flareAge, burnout, radius as flareRadius, flareAt } from './flare'
 import { crossing } from './weather'
 import { sameLevel, levelLabel } from './evidence'
+import { stages, concernText } from './drills'
 import { bond, breakingPoint, pressure, tunnelVision } from './human'
 import type { ReviewCollapse } from './collapseReview'
 import type { ReviewWeapon } from './weaponReview'
@@ -738,9 +741,61 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
             </span>
           ))}
         </div>
-        <p>{dispositionText(state.values)}</p>
+        {u.impressions?.habit ? (
+          <p>
+            <b>Habit · {u.impressions.habit}</b>
+            <br />
+            {habits[u.impressions.habit].effect}
+          </p>
+        ) : (
+          <p>{dispositionText(state.values)}</p>
+        )}
         {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}
       </div>
+      {u.study && (
+        <div className="mindSection">
+          <div className="mindLine">
+            <label>Field school</label>
+            <span>{u.study.events.length} recorded</span>
+          </div>
+          {u.s.prepared?.map((p) => (
+            <p key={p.drill}>
+              <b>
+                {p.drill} · {stages[p.level]}
+              </b>
+              <br />
+              {p.source}
+            </p>
+          ))}
+          {u.s.setback && <p>{concernText(u.s.setback)}</p>}
+          {u.s.course && (
+            <p>
+              Studying {u.s.course.drill} ·{' '}
+              {allies.find((v) => v.s.id === u.s.course?.mentor)?.s.name ??
+                (u.s.course.mentor == null ? 'Independent' : 'Mentor absent')}
+            </p>
+          )}
+          {!u.study.events.length && (
+            <p>
+              {u.s.prepared?.length || u.s.course || u.s.setback
+                ? 'Choose Next lesson to follow this soldier.'
+                : 'No prepared drills. Field experience can still build progress.'}
+            </p>
+          )}
+          {u.study.events
+            .slice()
+            .reverse()
+            .map((e, i) => (
+              <button key={i} className="interactionRow" onClick={() => seek(Math.round(e.time * hz))}>
+                <time>{timecode(e.time)}</time>
+                <b>
+                  {e.kind} · {e.drill}
+                </b>
+                <span>{e.detail}</span>
+              </button>
+            ))}
+        </div>
+      )}
       <div className="mindSection">
         <div className="mindLine">
           <label>Interactions</label>
@@ -758,6 +813,48 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
             </button>
           ))}
       </div>
+      {state.links && allies.some((v) => linkLabel(state.links?.[v.s.id])) && (
+        <div className="mindSection">
+          <div className="mindLine">
+            <label>Working relationships</label>
+            <span>At deployment</span>
+          </div>
+          {allies.map((v) => {
+            const link = state.links?.[v.s.id]
+            const kind = linkLabel(link)
+            return (
+              kind && (
+                <p key={v.s.id}>
+                  <b>
+                    {last(v.s)} · {kind}
+                  </b>
+                  {link?.plan && ' · ' + link.plan.left + ' left'}
+                  <br />
+                  {linkText[kind]}
+                </p>
+              )
+            )
+          })}
+        </div>
+      )}
+      {!!u.impressions?.memories.length && (
+        <div className="mindSection">
+          <div className="mindLine">
+            <label>Prior experience</label>
+            <span>At deployment</span>
+          </div>
+          {u.impressions.memories.map((m) => (
+            <p key={m.kind + m.peer}>
+              <b>
+                {m.name} · {m.kind}
+              </b>{' '}
+              · {origin(m)}
+              <br />
+              {memories[m.kind].effect} {m.discussed && 'Discussed · Half strength.'}
+            </p>
+          ))}
+        </div>
+      )}
       <div className="mindSection">
         <div className="mindLine">
           <label>{last(u.s)}’s perspective</label>
@@ -854,7 +951,11 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter((s) => s !== 'lesson' || !!u.study)
+              .filter((s) => s !== 'bond' || !!u.social?.links)
               .filter((s) => s !== 'interaction' || !!u.social)
+              .filter((s) => s !== 'memory' || !!u.impressions)
+              .filter((s) => s !== 'habit' || !!u.impressions)
               .filter((s) => s !== 'flare' || hasFlare)
               .filter((s) => s !== 'weather change' || b.environment?.conditions.front)
               .filter((s) => s !== 'sound' || b.revision >= 18)

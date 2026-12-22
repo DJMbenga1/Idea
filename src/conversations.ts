@@ -127,7 +127,11 @@ export function answer(c: Company, id: number, promise: boolean) {
     delete f.request
   }
 }
-export function checkPromises(c: Company, deployed: number[]) {
+export function checkPromises(
+  c: Company,
+  deployed: number[],
+  classroom = new Map<number, Attribute | undefined>(),
+) {
   const closed: string[] = []
   for (const s of [
     ...c.team,
@@ -145,13 +149,12 @@ export function checkPromises(c: Company, deployed: number[]) {
       r.promised &&
       !voided &&
       (r.kind === 'Rest'
-        ? !field && !s.training
+        ? !field && !s.training && !classroom.has(s.id)
         : r.kind === 'Study'
           ? !field &&
-            s.training &&
             !s.days &&
-            s.focus === r.skill &&
-            rating(s, s.focus) < trainingLimit(f, s.focus)
+            ((s.training && s.focus === r.skill && rating(s, s.focus) < trainingLimit(f, s.focus)) ||
+              (r.skill != null && classroom.get(s.id) === r.skill))
           : r.kind === 'Lead'
             ? deployed[0] === s.id
             : r.kind === 'Partner'

@@ -1,5 +1,5 @@
 import { dimensions, dispositionText, type ExchangeKind } from './social'
-import { armies, clock, date, places, weapons, last, type Soldier } from './model'
+import { armies, timecode, clock, date, places, weapons, last, type Soldier } from './model'
 import { biography, disciplines, labelOf, rating } from './attributes'
 import { everyone, historyText, personality, ranks, type File, type Tour } from './career'
 import type { Company } from './campaign'
@@ -97,6 +97,15 @@ export function chapters(f: File, s: Soldier, peers?: ReadonlyMap<number, string
             4,
           )
       }
+      if (e.title.startsWith('Learned · '))
+        note(e.day, name + ' learned ' + e.title.slice(10) + '. ' + e.detail.split('. ')[0] + '.', 3)
+      if (e.title.startsWith('Pupil in action · ')) note(e.day, e.detail, 4)
+      if (e.title.startsWith('Instructor · '))
+        note(
+          e.day,
+          name + ' became an instructor in ' + e.title.slice(13) + ' after four field applications.',
+          4,
+        )
       if (e.kind === 'Promotion')
         note(
           e.day,
@@ -177,6 +186,29 @@ export function chapters(f: File, s: Soldier, peers?: ReadonlyMap<number, string
             3,
           )
         }
+        if (e.title.startsWith('An empty chair · ')) {
+          const words = e.detail.match(/“[^”]+”/g)
+          if (words)
+            note(
+              e.day,
+              name +
+                ' and ' +
+                e.title.slice('An empty chair · '.length) +
+                ' remembered a friend at base. ' +
+                words.join(' '),
+              5,
+            )
+        }
+        if (e.title.startsWith('A second chance · '))
+          note(
+            e.day,
+            'After a disagreement, ' +
+              name +
+              ' and ' +
+              e.title.slice('A second chance · '.length) +
+              ' began to trust each other again.',
+            3,
+          )
         if (e.title.startsWith('Reconciled'))
           note(e.day, 'He made peace with ' + e.title.slice('Reconciled with '.length) + where + '.', 4)
       }
@@ -374,6 +406,24 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
               '</p>'
             : '') +
           (buddies.length ? '<p>Alongside ' + escapeText(buddies.join(', ')) + '</p>' : '') +
+          (tour.review?.practice.length
+            ? '<p>Practised · ' + escapeText(tour.review.practice.join(' / ')) + '</p>'
+            : '') +
+          (tour.review?.feedback ? '<p>Feedback · ' + escapeText(tour.review.feedback) + '</p>' : '') +
+          (tour.lessons ?? [])
+            .map(
+              (e) =>
+                '<p><strong>' +
+                timecode(e.time) +
+                ' · ' +
+                escapeText(e.kind) +
+                ' · ' +
+                escapeText(e.drill) +
+                '</strong> · ' +
+                escapeText(e.detail) +
+                '</p>',
+            )
+            .join('') +
           (tour.exchanges ?? [])
             .map(
               (e) =>
@@ -383,6 +433,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
                 escapeText(e.kind) +
                 '</strong> · ' +
                 escapeText(e.text) +
+                (e.sourceDay ? ' <a href="#d' + Number(e.sourceDay) + '">Original incident</a>' : '') +
                 '</p>',
             )
             .join('') +
@@ -426,6 +477,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
  <p>${bg.posting} · ${f.serviceYears} years of prior service. ${bg.bio}</p>
  <p>${intro}</p>${miss}
  ${s.character ? '<h3>Personality</h3><p>' + escapeText(dispositionText(s.character)) + '</p><p>' + dimensions.map((k) => k + ' ' + s.character![k]).join(' · ') + '</p>' : ''}
+ ${s.habit ? '<p><strong>Field habit</strong> · ' + escapeText(s.habit) + '</p>' : ''}
  <main>${table}</main>
  <h3>${counted(s.ops, 'deployment')} · ${counted(s.kills, 'career kill')} · ${counted(f.scars.length, 'scar')}</h3>
  ${f.qualifications.length ? '<p><strong>Qualifications</strong> · ' + escapeText(f.qualifications.join(', ')) + '</p>' : ''}

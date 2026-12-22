@@ -1,3 +1,5 @@
+import { recallDrill, applied, aftereffect, witnessed } from './drills'
+import { memoryOf, strength, preference } from './impressions'
 import { beginReload } from './feed'
 import { coordinated, formationPoint } from './squad'
 import { caution, familiarity } from './cooperation'
@@ -8,7 +10,7 @@ import { searchPoint } from './memory'
 import { clear, distance, radius, sight } from './arena'
 import { clamp, last, weapons, type Temperament } from './model'
 import { condition } from './care'
-import { rapport } from './social'
+import { rememberDuring, applyHabit, signed, rapport } from './social'
 import { bearing, certainty, currentContact, experience, note, tag, type Option } from './perception'
 import type { Battle, Unit } from './sim'
 
@@ -146,17 +148,50 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       const initiative = (u.social.values.Initiative - 50) * 0.25
       if (title === 'Advance' && !injured && !lowAmmo && !u.pinned) {
         factors['Personal initiative'] = initiative
-        if (support) factors['Trust in cover'] = rapport(u, support.from)
+        if (support) {
+          factors['Trust in cover'] = rapport(u, support.from)
+          const memory = memoryOf(u, support.from, 'Cover')
+          if (memory) {
+            factors[memory.kind] = strength(memory)
+            rememberDuring(b, u, memory, 'Advance under his cover ' + signed(strength(memory)) + '.')
+          }
+        }
       }
       if ((title === 'Seek cover' || title === 'Use cover') && !injured && !incoming)
         factors['Personal caution'] = -initiative * 0.76
-      if (title === 'Check contact' && contact.source === 'Radio')
-        factors['Trust in report'] = u.social.reports.get(contact.number)?.weight ?? 0
+      if (title === 'Check contact' && contact.source === 'Radio') {
+        const report = u.social.reports.get(contact.number)
+        factors['Trust in report'] = report?.weight ?? 0
+        const memory = report && memoryOf(u, report.from, 'Radio')
+        if (memory) {
+          factors[memory.kind] = strength(memory)
+          rememberDuring(b, u, memory, 'Check his report ' + signed(strength(memory)) + '.')
+        }
+      }
+      const habit = u.impressions?.habit
+      if (
+        habit &&
+        !danger &&
+        !u.pinned &&
+        !u.aid &&
+        !u.jam &&
+        (!u.target || distance(u, u.target) >= 10)
+      ) {
+        const bonus = preference(
+          habit,
+          title,
+          contact.source === 'Radio' && !u.target,
+          !!support,
+          !!t.requests.length,
+        )
+        if (bonus) factors[habit] = bonus
+      }
     }
     const sum = Object.values(factors).reduce((a, b) => a + b, 0)
     weights.push({ title, reason, factors, score: Math.round(clamp(sum, 1, 100)) })
   }
   const hint = contact ? tag(contact) + ' to the ' + bearing(u, contact) : ''
+  let scan: ReturnType<typeof recallDrill>, shelterDrill: ReturnType<typeof recallDrill>
   const fresh =
     contact && !contact.visible && now - contact.at < (watch ? 2.85 : bold ? 0.8 : cautious ? 2.2 : 1.65)
   if (!u.target && t.requests.length && !danger && !covering) {
@@ -264,6 +299,16 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     )
   }
   if (!u.target && contact) {
+    if (
+      fresh &&
+      !danger &&
+      !covering &&
+      !u.aid &&
+      !u.jam &&
+      !u.pinned &&
+      (contact.source === 'Radio' || contact.source === 'Sound')
+    )
+      scan = recallDrill(b, u, 'Contact check')
     add(
       'Check contact',
       (contact.source === 'Sight'
@@ -274,6 +319,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         hint +
         '. Wait for visual confirmation.',
       {
+        ...(scan ? { 'Contact check': 6 + scan.level * 3 } : {}),
         [fresh ? 'Recent evidence' : 'Old evidence']: fresh ? 65 : 27,
         [u.trait]: watch ? 10 : bold ? -7 : cautious ? 6 : 0,
         'Incoming fire': incoming ? 7 : 0,
@@ -320,6 +366,15 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const point = u.cover ?? candidate?.point
   if (point && contact) {
     const settled = distance(u, point) < 0.2
+    if (
+      u.study &&
+      (incoming || injured || u.stress > 38 || contact.visible || u.reload > 0) &&
+      !u.pinned &&
+      !u.aid
+    ) {
+      if (settled && (incoming || injured || u.stress > 38)) witnessed(u, 'Cover selection')
+      shelterDrill = recallDrill(b, u, 'Cover selection')
+    }
     const kind = candidate?.kind ?? m.coverKind
     const count =
       candidate?.protectedFrom ??
@@ -355,6 +410,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : ' for protection from ' + tag(contact) + '.'),
         {
           Shelter: 69,
+          ...(shelterDrill ? { 'Cover selection': 5 + 4 * shelterDrill.level } : {}),
+          ...(u.study &&
+          u.s.setback?.drill === 'Cover selection' &&
+          !injured &&
+          (fresh || contact.visible)
+            ? { 'Wary of exposure': 10 }
+            : {}),
           'Covered route': support && !settled ? 8 : 0,
           'Finish short move': committed && !settled && u.cover ? 10 : 0,
           'Earlier incoming fire': settled ? 0 : -caution(u, now, point) * 0.45,
@@ -387,6 +449,24 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       (!!u.target && distance(u, u.target) < 10),
   )
   const choice = weights[0].title
+  const factors = weights[0].factors
+  if (scan && factors['Contact check'])
+    applied(
+      b,
+      u,
+      scan,
+      'Checked a fresh ' +
+        contact!.source.toLowerCase() +
+        ' cue. Priority +' +
+        factors['Contact check'] +
+        '.',
+    )
+  if (shelterDrill && factors['Cover selection'])
+    applied(b, u, shelterDrill, choice + ' on contact. Priority +' + factors['Cover selection'] + '.')
+  if (factors['Wary of exposure'])
+    aftereffect(b, u, 'Cover selection', 'Shelter priority +10 on contact.')
+  const habit = u.impressions?.habit
+  if (habit && weights[0].factors[habit]) applyHabit(b, u, choice, weights[0].factors[habit])
   commitSupport(b, u, choice, point)
   if (previous !== choice) {
     m.chosenAt = now
