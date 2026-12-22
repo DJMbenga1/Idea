@@ -323,7 +323,7 @@ needs to see a target before firing.
 # Command by radio
 
 Gold markers are yours. Red markers are hostiles. The observer sees both sides, but soldiers need
-line of sight to fire. On a junction contract, hold the zone alone for 12 seconds or neutralize the
+line of sight to start firing. On a junction contract, hold the zone alone for 12 seconds or neutralize the
 enemy. During depot defense, deny the enemy a capture for one minute.
 
 Issue squad orders from the radio bar. Stress and low leadership delay responses. A withdrawal gives
@@ -336,6 +336,21 @@ injuries. In Playground or a replay, choose Cinema and turn off the personal fee
 impact to follow a major injury at half speed. Press J again for the next one. To step through a
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
+
+# Combat roles · v0.10.1
+
+The weapon you issue changes how each soldier fights. Try Balanced orders in Playground. Open
+Inspector and select Intent to see why a soldier moves, holds position or engages.
+
+RPK gunners can fire seven-round bursts to pin a moving or firing enemy or cover a teammate.
+If the enemy slips from view, up to three rounds can finish the burst at the last confirmed
+position. A blocked lane stops that fire. A report alone never starts a burst.
+
+M14 marksmen hang back as the squad advances, watch from windows and favor visible machine
+gunners and active shooters. They follow when the gap opens. Mover skips this pause.
+
+CAR-15 assault troops take the lead and push under covering fire. Guard cancels that preference.
+Hold orders still apply. AKM riflemen follow the usual squad tactics.
 
 # Emergent warfare · v0.10
 

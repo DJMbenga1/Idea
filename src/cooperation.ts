@@ -1,3 +1,4 @@
+import { combatRole } from './combatRoles'
 import { coverMemory, strength } from './impressions'
 import { favour, rememberDuring, rapport, exchange, signed } from './social'
 import { sameLevel } from './evidence'
@@ -102,6 +103,8 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
         : (v.moving ? 4 : 0) - (v.s.gun === 3 ? 4 : 0) - (firing ? 4 : 0)
       : 0
     const role = v.s.role === 'Guard' ? 1 : v.s.role === 'Mover' ? -1 : 0
+    const specialty = nearby && !role ? combatRole(b, v) : undefined
+    const preference = specialty === 'Assault' ? -4 : specialty === 'Marksman' ? 3 : 0
     const previous = familiarity(u, id)
     const link = rapport(u, id)
     const memory = coverMemory(u, id, asking)
@@ -110,6 +113,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
     const score =
       (v === pair ? 5 : 0) +
       role * (asking ? 5 : -5) +
+      (asking ? preference : -preference) +
       (shared ? 7 : 0) +
       suitable +
       previous +
@@ -123,6 +127,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       memory && memory.kind + ' ' + signed(history),
       owed > 0 && 'Returning a favour ' + signed(owed),
       role !== 0 && v.s.role,
+      preference !== 0 && specialty,
       shared && 'Reported this area',
       nearby && (v.moving ? 'Moving' : 'Stationary'),
       nearby && v.s.gun === 3 && 'Heavy weapon',

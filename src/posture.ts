@@ -1,3 +1,4 @@
+import type { Suppression } from './combatRoles'
 import { altitude, elevation, distance, sight, type Point } from './arena'
 import { weapons } from './model'
 import { aimHeight, eyeHeight, pose } from './body'
@@ -5,7 +6,7 @@ import { currentContact, note, tag } from './perception'
 import type { Battle, Unit } from './sim'
 
 // Clamp the barrel at very short range so the launch cannot skip the target.
-export function launchPoint(b: Battle, u: Unit, v: Unit) {
+export function launchPoint(b: Battle, u: Unit, v: Point) {
   const length = weapons[u.s.gun].length
   const p = pose(u, b.time).barrel(length)
   const scale = Math.min(1, (distance(u, v) * 0.45) / Math.hypot(p[0], p[1]))
@@ -17,7 +18,7 @@ export function launchPoint(b: Battle, u: Unit, v: Unit) {
     z: altitude(b.terrain, u) + p[2],
   }
 }
-export function shotHeight(b: Battle, u: Unit, v: Unit, z?: number, origin: Point = u) {
+export function shotHeight(b: Battle, u: Unit, v: Unit | Suppression, z?: number, origin: Point = u) {
   if (z == null) {
     const p = launchPoint(b, u, v)
     // Leave room for the bottom of the barrel and breathing above the lip.
@@ -25,6 +26,7 @@ export function shotHeight(b: Battle, u: Unit, v: Unit, z?: number, origin: Poin
     if (!sight(b.boxes, b.terrain, u, p, p.z - altitude(b.terrain, u) - 0.04, z)) return
     origin = p
   }
+  if ('height' in v) return sight(b.boxes, b.terrain, origin, v, z, v.height) ? v.height : undefined
   const center = aimHeight(v, b.time)
   if (sight(b.boxes, b.terrain, origin, v, z, center)) return center
   const exposed = center + (eyeHeight(v, b.time) - center) * 0.78

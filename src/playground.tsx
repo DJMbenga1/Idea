@@ -39,6 +39,7 @@ import {
 import {
   currentRules,
   campaignRules,
+  warfareRules,
   livingRules,
   type Rules,
   armies,
@@ -1296,10 +1297,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
   const [draft, type] = useState(String(setup.seed))
   const update = (patch: Partial<Setup>) => {
     const reroll =
-      version === campaignRules &&
-      setup.fieldTier !== 0 &&
-      patch.seed != null &&
-      patch.seed !== setup.seed
+      warfareRules(version) && setup.fieldTier !== 0 && patch.seed != null && patch.seed !== setup.seed
     set({ ...setup, ...(reroll ? { placements: [] } : {}), ...patch })
   }
   function seed(n: number) {
@@ -1349,7 +1347,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
       />
     )
   const nights =
-    version === campaignRules ||
+    warfareRules(version) ||
     version === '0.9.9' ||
     version === '0.9.8' ||
     version === '0.9.7' ||
@@ -1376,7 +1374,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           : nights,
   )
   const tier = setup.fieldTier ?? 4
-  if (version === campaignRules && tier) {
+  if (warfareRules(version) && tier) {
     plan.mission.site = setup.site ?? 0
     plan.mission.location = maps[setup.map][0]
     plan.mission.name = sites[setup.map][plan.mission.site][0]
@@ -1530,7 +1528,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Emergent warfare</option>
+                  <option value={campaignRules}>v{campaignRules} — Combat roles</option>
+                  <option value="0.10.0">v0.10.0 — Emergent warfare</option>
                   <option value="0.9.9">v0.9.9 — Magazine compatibility</option>
                   <option value="0.9.8">v0.9.8 — Field lighting</option>
                   <option value="0.9.7">v0.9.7 — Field camera</option>
@@ -1632,7 +1631,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     </div>
                   </>
                 )}
-                {(version === campaignRules ||
+                {(warfareRules(version) ||
                   (version.startsWith('0.9.') && version !== '0.9.0') ||
                   version === currentRules ||
                   version === '0.8.3') &&
@@ -1712,7 +1711,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                       </label>
                     </div>
                   )}
-                {version === campaignRules && (
+                {warfareRules(version) && (
                   <>
                     <label htmlFor="fieldSize">Battlefield</label>
                     <select
@@ -1742,9 +1741,9 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                 </div>
                 <p>
                   {rules[setup.objective]}{' '}
-                  {version === campaignRules && !setup.objective && 'A stalemate moves the fight to B.'}
+                  {warfareRules(version) && !setup.objective && 'A stalemate moves the fight to B.'}
                 </p>
-                {version === campaignRules && (
+                {warfareRules(version) && (
                   <label>
                     <input
                       type="checkbox"
@@ -1769,9 +1768,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   lived={school || version === '0.9.3' || version === '0.9.2'}
                   school={school}
                   relations={school || version === '0.9.3'}
-                  personal={
-                    version === campaignRules || (version.startsWith('0.9.') && version !== '0.9.0')
-                  }
+                  personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

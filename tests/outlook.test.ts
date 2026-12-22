@@ -381,7 +381,7 @@ test('declining to talk gives no free trust or relief and a battle locks recover
   assert.equal(s.restDay, undefined)
   assert.equal(s.outlook!.strain, 30)
 })
-function mill(doubt: boolean, rules: Rules = campaignRules) {
+function mill(doubt: boolean, rules: Rules = '0.10.0') {
   const setup = defaults(daylight)
   Object.assign(setup.teams[0].roster[0], { outlook: doubt ? 'Doubt' : undefined, rememberFace: 3 })
   const b = new Battle(toPlan(setup, true), rules)

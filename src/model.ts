@@ -232,10 +232,11 @@ export function soldier(id: number): Soldier {
     training: false,
   }
 }
+export const weaponRoles = ['Rifleman', 'Assault', 'Marksman', 'Gunner'] as const
 export function role(s: Soldier, leader: number) {
   if (!s.guns.length) return 'Unarmed'
   if (s.medic) return s.id === leader ? 'Leader · Medic' : 'Field medic'
-  return s.id === leader ? 'Squad leader' : ['Rifleman', 'Assault', 'Marksman', 'Gunner'][s.gun]
+  return s.id === leader ? 'Squad leader' : weaponRoles[s.gun]
 }
 export const ready = (s: Soldier) => !s.restDay && !s.days && s.fitness >= 35
 export const last = (s: Soldier) => s.name.split(' ').slice(1).join(' ')
@@ -362,7 +363,9 @@ export type Rules =
   | '0.9.8'
   | '0.9.9'
   | '0.10.0'
-export const campaignRules: Rules = '0.10.0'
+  | '0.10.1'
+export const campaignRules: Rules = '0.10.1'
+export const warfareRules = (rules?: Rules) => rules === '0.10.0' || rules === '0.10.1'
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||
@@ -382,7 +385,7 @@ export const livingRules = (rules: Rules) =>
   rules === '0.9.7' ||
   rules === '0.9.8' ||
   rules === '0.9.9' ||
-  rules === campaignRules
+  warfareRules(rules)
 export interface RecordBattle {
   rules?: Rules
   plan: Plan

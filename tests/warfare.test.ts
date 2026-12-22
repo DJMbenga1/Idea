@@ -254,7 +254,7 @@ test('director holds shots, fits a pair and avoids reserves and evacuated subjec
   assert.equal(direct(b, shot)!.subject, v)
 })
 test('v0.10 mill response adds a third aid case, with identical care and camera after JSON replay', () => {
-  const b = lab()
+  const b = new Battle(toPlan(defaults(daylight), true), '0.10.0')
   until(b, 40)
   assert.deepEqual(
     rescueCases(b).map((c) => c.patient),

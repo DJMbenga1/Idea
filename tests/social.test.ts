@@ -67,7 +67,7 @@ test('changing only initiative on the same mill encounter changes the first move
   function first(initiative: number) {
     const p = structuredClone(plan)
     p.team[0].character = { ...disposition(p.team[0]), Initiative: initiative }
-    const b = new Battle(p, campaignRules)
+    const b = new Battle(p, '0.10.0')
     while (!b.outcome && b.tick < 293) b.step()
     const u = b.allies[0]
     return { action: u.mind.options[0].title, x: u.x, shots: u.shots }
@@ -104,7 +104,7 @@ test('replaying a real engagement restores the same exchanges, decisions and con
   setup.teams[0].roster[0].confidence = 95
   const plan = toPlan(setup, true)
   const snapshot = structuredClone(plan)
-  const b = new Battle(plan, campaignRules)
+  const b = new Battle(plan, '0.10.0')
   while (!b.outcome && b.tick < 500) b.step()
   const rewind = resume({ plan, commands: [], tick: b.tick, rules: b.rules }, false)
   const states = (fight: Battle) => fight.units.map((u) => [u.x, u.stress, u.social, u.mind.options])

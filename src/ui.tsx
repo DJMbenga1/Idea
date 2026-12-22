@@ -21,7 +21,7 @@ import { priority } from './outlookFile'
 import { FieldSchool, SchoolNav } from './fieldSchool'
 import { teaching } from './school'
 import { canReview } from './debrief'
-import { last, campaignRules } from './model'
+import { last, warfareRules } from './model'
 import { ReceptionNote } from './receiver'
 import {
   fieldNote,
@@ -1615,7 +1615,7 @@ export function Debrief({
         r.record.rules === '0.9.7' ||
         r.record.rules === '0.9.8' ||
         r.record.rules === '0.9.9' ||
-        r.record.rules === campaignRules) && (
+        warfareRules(r.record.rules)) && (
         <section className="panel talkQueue">
           <label>Combat strain</label>
           {r.day === ui.c.day - 1 &&
@@ -1624,7 +1624,7 @@ export function Debrief({
               r.record.rules === '0.9.7' ||
               r.record.rules === '0.9.8' ||
               r.record.rules === '0.9.9' ||
-              r.record.rules === campaignRules) && (
+              warfareRules(r.record.rules)) && (
               <button className="secondary" onClick={() => ui.barracks()}>
                 [B] Barracks · {ui.c.team.filter(tired).length} tired
               </button>

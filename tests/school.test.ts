@@ -353,7 +353,7 @@ test('a trained responder applies pressure earlier, and must finish the dressing
   assert.equal(v.bleeding, 0)
   assert.ok(u.study!.evidence.has('First aid'))
 })
-function mill(drill?: Drill, rules: Rules = campaignRules) {
+function mill(drill?: Drill, rules: Rules = '0.10.0') {
   const setup = defaults(daylight),
     s = setup.teams[0].roster[0]
   s.character = { ...disposition(member(s, 0)), Initiative: 50 }

@@ -244,11 +244,11 @@ test('v0.9.5 Playground retains previous experiences but neither sleep nor a vol
 test('first contact at Belov Mill is delayed 0.22 s and replays from the original immutable plan', () => {
   const setup = defaults(daylight)
   setup.seed = 42825
-  const plain = new Battle(toPlan(setup, true), campaignRules)
+  const plain = new Battle(toPlan(setup, true), '0.10.0')
   setup.teams[0].roster[0].debt = 6
   const plan = toPlan(setup, true)
   const before = structuredClone(plan)
-  const b = new Battle(plan, campaignRules)
+  const b = new Battle(plan, '0.10.0')
   while (!b.outcome && b.time < 16.125) {
     b.step()
     plain.step()
@@ -258,7 +258,7 @@ test('first contact at Belov Mill is delayed 0.22 s and replays from the origina
   assert.ok(Math.abs(voss.mind.readyAt - plain.allies[0].mind.readyAt - 0.22) < 1e-8)
   assert.deepEqual(plan, before)
   const replay = resume(
-    { rules: campaignRules, plan: JSON.parse(JSON.stringify(plan)), tick: b.tick, commands: [] },
+    { rules: '0.10.0', plan: JSON.parse(JSON.stringify(plan)), tick: b.tick, commands: [] },
     false,
   )
   assert.deepEqual(replay.allies[0].reflection, voss.reflection)

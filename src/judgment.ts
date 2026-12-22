@@ -1,3 +1,4 @@
+import { combatRole, watchFromRear, suppressing } from './combatRoles'
 import { recallDrill, applied, aftereffect, witnessed } from './drills'
 import { memoryOf, strength, preference } from './impressions'
 import { beginReload } from './feed'
@@ -202,6 +203,33 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       [u.trait]: watch || protective ? 8 : 0,
     })
   }
+  const role = combatRole(b, u)
+  const free =
+    !danger &&
+    !u.pinned &&
+    !u.jam &&
+    !u.aid &&
+    !u.drag &&
+    !covering &&
+    !duty &&
+    !lowAmmo &&
+    b.war?.retreat?.side !== u.side
+  const push =
+    role === 'Assault' &&
+    free &&
+    u.s.role !== 'Guard' &&
+    !u.post &&
+    u.fatigue < 70 &&
+    t.requesting == null &&
+    (contact
+      ? distance(u, contact) >= 12
+      : far && mates.some((v) => distance(v, u.goal) < distance(u, u.goal) + 4)) &&
+    (seen < 2 || !!support)
+  const marksman = role === 'Marksman' && u.s.role !== 'Mover' && !advance && !committed
+  if (marksman && free && !support && !u.target && !fresh && !u.cover && watchFromRear(b, u, mates))
+    add('Overwatch', 'Let the squad move ahead and watch the approach from here.', {
+      'Marksman spacing': 87,
+    })
   if (mode !== 'Hold' && !arrived && !lowAmmo) {
     const go = advance ? 83 : 61
     const advanceReason = b.plan.elimination
@@ -213,17 +241,23 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       'Advance',
       partner
         ? last(partner.s) + ' is covering ' + hint + '. Move while the sector is covered.'
-        : formation
-          ? 'Move into the ' +
-            u.squad.order!.formation.toLowerCase() +
-            ' while closing on the objective.'
-          : advance
-            ? advanceReason + ' Orders favor movement.'
-            : bold && contact
-              ? 'Press forward despite the contact.'
-              : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
+        : push
+          ? contact
+            ? 'Close the distance while the approach is clear.'
+            : 'Take the lead on the approach.'
+          : formation
+            ? 'Move into the ' +
+              u.squad.order!.formation.toLowerCase() +
+              ' while closing on the objective.'
+            : advance
+              ? advanceReason + ' Orders favor movement.'
+              : bold && contact
+                ? 'Press forward despite the contact.'
+                : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
       {
         [mode + ' orders']: go,
+        ...(push && contact ? { 'Assault push': support ? 26 : 21 } : {}),
+        ...(marksman && u.target ? { 'Keep firing distance': -25 } : {}),
         ...(b.war && far && !danger && !u.pinned && !covering && !u.aid && !b.war.retreat
           ? b.progress[1 - u.side] >= 2
             ? { 'Deny capture': 22 }
@@ -276,14 +310,18 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     )
   }
   if (u.target && contact && !lowAmmo) {
-    const reason =
-      contact.cue === 'Firing this way'
-        ? 'Incoming fire makes this the most urgent threat.'
-        : u.s.gun === 3
-          ? 'Brace the support weapon for a steadier burst.'
-          : distance(u, contact) < 12
-            ? 'The contact is close. Stop for a clear shot.'
-            : 'Stop moving to steady the weapon.'
+    const suppress = suppressing(b, u, u.target)
+    const reason = suppress
+      ? 'Pin the contact with a sustained burst.'
+      : marksman && distance(u, contact) >= 12
+        ? 'Stay back for a precise shot.'
+        : contact.cue === 'Firing this way'
+          ? 'Incoming fire makes this the most urgent threat.'
+          : u.s.gun === 3
+            ? 'Brace the support weapon for a steadier burst.'
+            : distance(u, contact) < 12
+              ? 'The contact is close. Stop for a clear shot.'
+              : 'Stop moving to steady the weapon.'
     add(
       'Engage ' + tag(contact),
       (covering
@@ -300,6 +338,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         '.',
       {
         'Visible target': 70,
+        ...(marksman && distance(u, contact) >= 12 ? { 'Marksman aim': 14 } : {}),
+        ...(suppress ? { 'Suppress contact': 12 } : {}),
         'Covering teammate': covering ? 21 : 0,
         'Close range': distance(u, contact) < 12 ? 17 : 0,
         'Firing this way': contact.cue === 'Firing this way' ? 11 : 0,
@@ -503,6 +543,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     u.nextCover = now + 1.3
   }
   u.advancing = choice === 'Advance'
+  if (role === 'Assault') u.assaulting = u.advancing && push && mode === 'Balanced'
   requestCover(b, u, contact)
   if (now >= m.nextSweep) {
     m.nextSweep = now + 0.8 + b.rng() * 0.65
@@ -593,6 +634,8 @@ export function intention(b: Battle, u: Unit) {
       title: 'Clear the obstacle',
       reason: 'The contact is visible but cover blocks the weapon. Hold fire and adjust stance.',
     }
+  if (u.state === 'Suppressing')
+    return { title: 'Suppress sector', reason: 'Finish a short burst at the last confirmed position.' }
   if (!u.target && u.mind.peekUntil > b.time && u.cover)
     return {
       title: 'Look over cover',
