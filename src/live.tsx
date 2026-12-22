@@ -23,7 +23,7 @@ import {
   terrainStop,
   type Stop,
 } from './review'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
 import {
   Pause,
   Play,
@@ -120,19 +120,23 @@ export function Live({
   replay,
   finish,
   save,
+  controls,
   leave,
   moment,
   startSound,
+  startPaused,
   tape,
 }: {
   tape?: Playback
   startSound?: boolean
+  startPaused?: boolean
   moment?: Event & { field?: boolean; lesson?: boolean; outlook?: boolean; barracks?: boolean }
   leave?: () => void
   record: RecordBattle
   replay: boolean
   finish: (b: Battle) => void
-  save: (r: RecordBattle) => void
+  save: (r: RecordBattle, closing?: boolean) => void
+  controls?: (snapshot: () => RecordBattle, canExit: boolean) => ReactNode
 }) {
   const [b, replaceBattle] = useState(() =>
     tape ? resume({ ...record, tick: tape.start }, false) : resume(record, replay && !moment),
@@ -145,7 +149,9 @@ export function Live({
   const [triage, showTriage] = useState(exercise && !replay)
   const [autoPause, setAutoPause] = useState(false)
   const [speed, setSpeed] = useState(moment || tape?.angles ? 0.5 : 1),
-    [stopped, pause] = useState(!!moment?.decision || (!replay && (exercise || record.tick > 0)))
+    [stopped, pause] = useState(
+      !!startPaused || !!moment?.decision || (!replay && (exercise || record.tick > 0)),
+    )
   const [aiming, aim] = useState(false)
   const paused = stopped || aiming
   const [confirm, ask] = useState(false),
@@ -406,9 +412,14 @@ export function Live({
     camera = useRef<Camera>(focus ? { x: 50, y: 25, zoom: 10.5 } : overview())
   const initial = useRef(record)
   const update = () => refresh((t) => t + 1)
-  const checkpoint = () => {
-    if (!replay && !lab)
-      save({ rules: b.rules, plan: b.plan, commands: b.orders.map((o) => ({ ...o })), tick: b.tick })
+  const snapshot = () => ({
+    rules: b.rules,
+    plan: b.plan,
+    commands: b.orders.map((o) => ({ ...o })),
+    tick: b.tick,
+  })
+  const checkpoint = (closing = false) => {
+    if (!replay && !lab) save(snapshot(), closing)
   }
   function closeZoom() {
     const width = canvas.current?.clientWidth ?? 1100
@@ -1296,7 +1307,7 @@ export function Live({
       frame = requestAnimationFrame(loop)
     }
     frame = requestAnimationFrame(loop)
-    const store = () => checkpoint()
+    const store = () => checkpoint(true)
     window.addEventListener('pagehide', store)
     return () => {
       cancelAnimationFrame(frame)
@@ -1472,6 +1483,7 @@ export function Live({
             </button>
           </>
         )}
+        {controls?.(snapshot, !cinema && !aiming && !confirm)}
         {(done || replay) && (
           <button className="primary" onClick={() => finish(b)}>
             {tape

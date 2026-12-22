@@ -1272,7 +1272,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
     </div>
   )
 }
-export function Playground() {
+export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
   const [version, setVersion] = useState<Rules>(campaignRules)
   const [setup, set] = useState(restore),
     [live, run] = useState<Plan>(),
@@ -1366,7 +1366,7 @@ export function Playground() {
           }}
         >
           <ArrowLeft />
-          {result ? 'Edit setup' : 'Back to command'}
+          {result ? 'Edit setup' : fromMenu ? 'Main menu' : 'Back to command'}
         </button>
         <span className="spacer" />
         {!drill && (

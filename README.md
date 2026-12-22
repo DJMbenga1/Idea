@@ -17,6 +17,16 @@ Each successful desktop build on `main` refreshes both links. At launch, the app
 
 [Desktop build instructions](desktop/README.md)
 
+## Main menu and saves
+
+Select **New game** to form a company. Use the mouse or **↑ / ↓** and **Enter** on the title screen. **M** opens the searchable field manual. At base, press **D** for the command directory. You can still use each section’s shortcut directly.
+
+- **Continue game** resumes the latest autosave. **Menu** returns to the title screen. **Esc** closes an open file or camera mode first.
+- **Save game** or **Ctrl+S** (**⌘S** on Mac) updates one separate manual save, at base or on deployment. **Load game** restores that copy. Starting over and loading a save replace the autosave after confirmation.
+- An operation resumes paused, with orders restored through the saved frame. Press **Space** to run. Camera position and unconfirmed briefing selections are temporary. Playground exercises and replays leave both saves alone.
+
+Keep using the same app or browser profile. Browser saves belong to the site or local file, so moving or renaming a standalone HTML file may change which saves are available. The regular and Veteran editions each have their own autosave and manual save.
+
 ## Phase 5 · A living Vardania
 
 **On the morning watch**, point to a contract or use **↑ / ↓** on Overview to bring up the corresponding reconnaissance photograph. These are four archived frames from 14 March. The morning report and sector file track current conditions. Signed figures include yesterday’s deployment and the night that followed. A hollow marker on the pressure bar shows yesterday’s front.
@@ -430,7 +440,7 @@ Select a name in **Personnel**, a debrief or the duty roster. Applicants have a 
 
 ### Try a veteran squad
 
-The regular standalone edition starts a new company when there is no saved game. The optional veteran edition opens Marek Voss's file after 50 simulated deployments. It uses its own browser save slot. **Settings → Restore veteran campaign** resets only that example.
+Select **New game** in the regular standalone edition. In the optional veteran edition, choose **Veteran campaign** to open Marek Voss's file after 50 simulated deployments. **Settings → Restore veteran campaign** resets only that example.
 
 In a company with a Barracks history, press **B** from Voss’s file. Pick a soldier and use the list below the morning log to replay a sighting. Press **Esc**, then **6** to inspect the same roster in the Armory. Sleep debt and kit readiness are tracked independently. Before accepting a contract, check that the people you want to deploy are rested, fit and equipped.
 

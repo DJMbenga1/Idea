@@ -1,0 +1,660 @@
+/* CRT title and company terminal */
+:root {
+  --terminalAmber: #ffcb80;
+  --phosphor: #b7f5c1;
+  --terminalLine: #385e49;
+}
+.commandMenu {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100dvh;
+  min-height: 590px;
+  overflow: hidden;
+  background: #06100f;
+  font: clamp(19px, 1.5vw, 29px)/1 var(--crt);
+  text-transform: uppercase;
+  color: var(--screen);
+  padding: 0 4.3vw;
+  letter-spacing: 1.6px;
+}
+.commandMenu .watch,
+.commandMenu::before,
+.commandMenu::after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.commandMenu::before,
+.commandMenu::after {
+  content: '';
+  z-index: -1;
+}
+.commandMenu::before {
+  background:
+    linear-gradient(
+      90deg,
+      #06100f 0%,
+      #071310fa 16%,
+      #06130ff2 26%,
+      #051611c9 36%,
+      #06150f44 49%,
+      transparent 62%
+    ),
+    linear-gradient(0deg, #030c0c 0%, #04110f66 15%, transparent 31%, transparent 73%, #061310aa 100%);
+}
+.commandMenu::after {
+  background:
+    radial-gradient(ellipse at 55% 49%, transparent 40%, #03100dac 107%),
+    repeating-linear-gradient(0deg, #030a0719 0 1px, transparent 1px 4px);
+}
+.commandMenu header,
+.commandMenu footer {
+  display: flex;
+  align-items: center;
+  height: clamp(56px, 9.2vh, 112px);
+  gap: 12px;
+  text-shadow: 1px 1px 3px #03110b;
+}
+.commandMenu header {
+  padding: 0;
+  background: none;
+  border-bottom: 1px solid #88b99861;
+  color: var(--bright);
+}
+.commandMenu header svg {
+  width: 1.8em;
+  height: 1.5em;
+}
+.unitID,
+.commandMenu footer span {
+  color: #7da78d;
+}
+.linkSignal {
+  background: repeating-linear-gradient(90deg, var(--phosphor) 0 13%, transparent 13% 22%);
+  width: 1.3em;
+  height: 0.76em;
+  clip-path: polygon(
+    0 75%,
+    22% 75%,
+    22% 55%,
+    44% 55%,
+    44% 37%,
+    66% 37%,
+    66% 18%,
+    88% 18%,
+    88% 0,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+}
+.commandMenu footer {
+  border-top: 1px solid #88b99861;
+  gap: 0.48em;
+}
+.commandMenu footer kbd {
+  display: inline-flex;
+  height: 1.25em;
+  align-items: center;
+  padding: 0 0.36em;
+  border: 1px solid #81a68d9c;
+  font: inherit;
+  color: var(--bright);
+}
+.commandMenu footer kbd:nth-child(2) {
+  margin-left: -0.28em;
+}
+.commandMenu footer kbd:nth-child(3) {
+  margin-left: 1em;
+}
+.commandMenu main {
+  padding: 0;
+  margin-left: 3.2vw;
+  align-self: center;
+  width: max-content;
+}
+.commandMenu h1 {
+  font: 400 min(9.9vw, 18vh)/0.78 var(--crt);
+  letter-spacing: -0.018em;
+  margin-left: -0.02em;
+  color: var(--phosphor);
+  text-shadow:
+    0 0.038em #416f52,
+    0 0 0.2em #9aff933d;
+}
+.theatreName {
+  font-size: clamp(23px, 2.05vw, 42px);
+  color: var(--terminalAmber);
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  letter-spacing: 0.16em;
+  margin-top: 1.9vh;
+}
+.theatreName i {
+  height: 2px;
+  background: currentColor;
+  flex: 1;
+}
+.commandMenu nav {
+  display: grid;
+  margin: clamp(28px, 6.8vh, 90px) 0 0;
+  width: 84%;
+  gap: 0.38vh;
+}
+.commandMenu nav button {
+  font: 400 clamp(25px, min(2.44vw, 4.25vh), 52px)/1 var(--crt);
+  letter-spacing: 0.05em;
+  color: var(--phosphor);
+  text-transform: uppercase;
+  height: clamp(44px, 6.86vh, 88px);
+  gap: 0.65em;
+  justify-content: flex-start;
+  padding: 0 0.65em;
+  transition: none;
+}
+.commandMenu nav button small {
+  color: inherit;
+  font: 400 0.69em var(--crt);
+  margin-left: auto;
+  letter-spacing: 0.02em;
+}
+.commandMenu nav button:disabled {
+  opacity: 0.5;
+}
+.commandMenu nav button i {
+  width: 0.42em;
+  height: 0.62em;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.commandMenu nav button.chosen {
+  color: #0a1c13;
+  background: var(--phosphor);
+  text-shadow: none;
+  box-shadow: 0 0 25px #68ff841f;
+}
+.chosen i {
+  background: currentColor;
+}
+.commandHint {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 2.5vh;
+  color: #a0c7ad;
+  letter-spacing: 0.04em;
+}
+.commandHint::before {
+  content: '>';
+  color: var(--terminalAmber);
+}
+.commandHint::after {
+  content: '';
+  width: 0.47em;
+  height: 0.82em;
+  background: var(--terminalAmber);
+  animation: cursor 1.5s steps(1) infinite;
+}
+.commandMenu p[role='alert'] {
+  color: var(--terminalAmber);
+  letter-spacing: 0.02em;
+  margin-top: 0.6em;
+  font: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  .commandHint::after {
+    animation: none;
+  }
+}
+/* Persistent command strip. Keep the primary routes one press away. */
+.body {
+  max-width: 1460px;
+}
+.systemLine {
+  background: none;
+  color: var(--phosphor);
+  height: 44px;
+  padding: 0;
+  border-bottom: 1px solid var(--terminalLine);
+  gap: 20px;
+}
+.systemLine .brand {
+  gap: 10px;
+  font-size: 26px;
+  letter-spacing: 1.5px;
+}
+.brand::before {
+  display: none;
+}
+.brand span {
+  font-size: 18px;
+  color: var(--trace);
+}
+.systemLine button:hover {
+  color: var(--bright);
+}
+.systemLine .alignment {
+  background: none;
+  padding: 0;
+}
+.systemLine .tuneIn {
+  border: none;
+  color: var(--screen);
+  padding-inline: 0;
+}
+.systemLine .today {
+  color: var(--muted);
+  font-size: 19px;
+}
+.today span {
+  color: var(--terminalAmber);
+}
+.saveControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--phosphor);
+  padding-left: 18px;
+  border-left: 1px solid var(--terminalLine);
+}
+.saveControls button,
+.systemLine .saveControls button {
+  white-space: nowrap;
+  font: 20px/1 var(--crt);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  gap: 7px;
+  min-height: 31px;
+  padding-inline: 5px;
+}
+.saveControls button:first-child {
+  min-width: 108px;
+}
+.saveControls button.saved {
+  color: #07110d;
+  background: var(--phosphor);
+}
+.saveControls button:hover,
+.systemLine .saveControls button:hover {
+  background: #213d2e;
+  text-decoration: none;
+}
+.saveControls kbd,
+.shortcuts kbd,
+.programs button span,
+.directory button span {
+  font: 18px/1 var(--crt);
+  padding: 1px 5px;
+  color: var(--screen);
+  border: 1px solid var(--terminalLine);
+  background: none;
+}
+.saveControls [role='alert'] {
+  position: fixed;
+  top: 53px;
+  right: 22px;
+  z-index: 15;
+  background: #281b11;
+  color: var(--terminalAmber);
+  border: 1px solid;
+  padding: 10px;
+  font: 19px/1.1 var(--crt);
+  text-transform: uppercase;
+}
+.programs {
+  gap: clamp(12px, 2.3vw, 38px);
+  justify-content: flex-start;
+  border-color: var(--terminalLine);
+}
+.programs button {
+  padding: 5px 9px;
+  min-height: 34px;
+  gap: 9px;
+}
+.programs button[aria-current] span {
+  border-color: #326843;
+}
+.directoryKey {
+  color: var(--terminalAmber);
+}
+.dialog:has(.directory) {
+  width: 650px;
+}
+.directory {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.directory h3 {
+  margin: 6px 0;
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--terminalLine);
+  padding-block: 6px;
+  color: var(--terminalAmber);
+}
+.directory button {
+  font: 20px var(--crt);
+  padding: 7px;
+  justify-content: flex-start;
+  text-transform: uppercase;
+}
+.directory button:hover,
+.directory button[aria-current] {
+  background: #20412e;
+}
+.shortcuts {
+  border-color: var(--terminalLine);
+  gap: 26px;
+}
+.shortcuts .nextDay {
+  color: var(--terminalAmber);
+}
+.nextDay kbd {
+  border-color: currentColor;
+  color: inherit;
+}
+.home .file {
+  border-color: var(--terminalLine);
+  background: #0b1912;
+}
+.home .file h2 {
+  color: var(--terminalAmber);
+  background: linear-gradient(var(--bg) 52%, #0b1912 52%);
+  font-size: 21px;
+}
+.summaryText p {
+  max-width: 56ch;
+  font-family: Terminal, monospace;
+  font-size: 15px;
+  line-height: 1.5;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.home .accounts b {
+  font-size: 28px;
+}
+.register div.columns {
+  font-size: 18px;
+  letter-spacing: 1px;
+}
+.register .columns {
+  grid-template-columns: 1.5ch 76px 21% minmax(0, 1fr) 15% 11%;
+}
+.home .fileEnd button {
+  font-size: 18px;
+}
+.home .wire {
+  font-size: 20px;
+}
+.fileEnd button:first-child {
+  color: var(--screen);
+}
+.liveHead,
+.live .orders,
+.playground header {
+  background: #0c1c15;
+  border-color: var(--terminalLine);
+}
+.liveHead {
+  padding: 9px 16px;
+  gap: 9px;
+}
+.liveHead h3 {
+  white-space: nowrap;
+}
+.live .railTabs {
+  background: #0c1c15;
+  border-bottom: 1px solid var(--terminalLine);
+  padding: 8px 12px;
+}
+.live .railTabs button,
+.live .teamTabs button,
+.live .fieldLogSwitch button,
+.live .intel label,
+.live .squad .name b {
+  font: 19px/1 var(--crt);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.live .railTabs button {
+  color: var(--screen);
+}
+.live .railTabs button[aria-pressed='true'] {
+  color: var(--bg);
+  background: var(--screen);
+}
+.live .railTabs button.alert {
+  color: #ffab84;
+}
+.live .railTabs button.alert[aria-pressed='true'] {
+  color: var(--bg);
+  background: #ffab84;
+}
+.live .railTabs button[aria-pressed='true'] svg {
+  color: inherit;
+}
+.live .intel section {
+  padding: 15px;
+}
+.live .intel label {
+  font-size: 17px;
+  margin-bottom: 9px;
+}
+.live .intel .capture label {
+  color: var(--terminalAmber);
+  font-size: 19px;
+}
+.live .squad .row {
+  padding: 7px 2px;
+}
+.live .squad small {
+  font-size: 11.5px;
+}
+.live .squad .ammo {
+  font: 19px var(--crt);
+}
+.live .squad .ammo small {
+  font:
+    11.5px Terminal,
+    monospace;
+  margin-top: 1px;
+}
+.live .teamTabs {
+  margin-bottom: 10px;
+}
+.live .teamTabs button {
+  padding: 1px 0 6px;
+}
+.live .fieldLogSwitch button {
+  line-height: 23px;
+}
+.live .events time {
+  font: 17px var(--crt);
+  color: var(--trace);
+}
+.live .events div {
+  color: #c1dace;
+  font-size: 12px;
+}
+.live .orders {
+  padding: 9px 16px;
+}
+.live .orders .current {
+  color: var(--terminalAmber);
+}
+.liveHead .segments button.on {
+  color: var(--bg);
+  background: var(--screen);
+}
+.live:not(.labLive) .zoom .director {
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  gap: 6px;
+  padding: 0 9px;
+}
+
+.liveHead .segments button {
+  font: 18px var(--crt);
+  min-width: 43px;
+}
+.liveHead .timer {
+  font: 28px var(--crt);
+  color: var(--terminalAmber);
+  white-space: nowrap;
+}
+.liveHead .timer small {
+  font-size: 20px;
+  color: var(--trace);
+}
+.liveHead .gold {
+  font: 17px/1 var(--crt);
+  color: var(--terminalAmber);
+  letter-spacing: 1.2px;
+}
+.liveHead .sponsor {
+  font-size: 18px;
+}
+.live .orders .secondary {
+  font: 19px/1 var(--crt);
+  text-transform: uppercase;
+}
+@media (max-height: 790px) {
+  .systemLine {
+    height: 38px;
+  }
+  .home {
+    gap: 18px;
+    padding-top: 20px;
+  }
+  .summaryText p {
+    font-size: 14px;
+  }
+  .summaryText {
+    gap: 9px;
+  }
+  .home .fileEnd {
+    min-height: 29px;
+    padding-top: 3px;
+  }
+  .home .accounts b {
+    font-size: 25px;
+  }
+  .shortcuts {
+    margin-top: 9px;
+    padding-top: 4px;
+  }
+}
+@media (max-width: 1240px) {
+  .programs {
+    gap: 10px;
+  }
+  .systemLine {
+    gap: 12px;
+  }
+  .systemLine .brand {
+    font-size: 22px;
+  }
+  .alignment i {
+    width: 92px;
+  }
+  .liveHead,
+  .saveControls {
+    gap: 6px;
+  }
+  .saveControls {
+    padding-left: 7px;
+  }
+  .liveHead .segments button {
+    min-width: 36px;
+  }
+  .liveHead .timer {
+    margin-left: 4px;
+  }
+  .liveHead .sponsor {
+    display: none;
+  }
+}
+
+.dialog:has(.manualIndex) {
+  width: min(100%, 970px);
+}
+.dialog:has(.manualIndex) > .padding {
+  padding: 0;
+}
+.manualIndex {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(73vh, 670px);
+}
+.manualIndex label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--terminalLine);
+  grid-column: 1/-1;
+  color: var(--terminalAmber);
+  font: 21px var(--crt);
+}
+.manualIndex input {
+  color: var(--bright);
+  min-width: 0;
+  flex: 1;
+  background: #07110d;
+  border: 1px solid var(--terminalLine);
+  padding: 7px 10px;
+  font:
+    14px Terminal,
+    monospace;
+}
+.manualIndex input::placeholder {
+  color: var(--muted);
+}
+.manualIndex input:focus-visible {
+  outline: 1px solid var(--screen);
+}
+.manualIndex nav,
+.manualIndex article {
+  overflow: auto;
+  padding: 14px;
+  scrollbar-color: var(--terminalLine) var(--bg);
+}
+.manualIndex nav {
+  border-right: 1px solid var(--terminalLine);
+}
+.manualIndex button {
+  display: block;
+  transition: none;
+  text-transform: uppercase;
+  font: 19px/1.04 var(--crt);
+  color: var(--screen);
+  padding: 8px 10px;
+  width: 100%;
+}
+.manualIndex button:hover {
+  background: #213d2e;
+}
+.manualIndex button[aria-current] {
+  background: var(--phosphor);
+  color: var(--bg);
+}
+.manualIndex article,
+.manualIndex > p {
+  padding: 22px 26px;
+}
+.manualIndex h3 {
+  font: 28px var(--crt);
+  color: var(--terminalAmber);
+}
+.manualIndex p {
+  margin-top: 16px;
+  color: var(--light);
+  line-height: 1.55;
+}
