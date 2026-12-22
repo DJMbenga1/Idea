@@ -27,7 +27,7 @@ Select **New game** to form a company. Use the mouse or **↑ / ↓** and **Ente
 
 Keep using the same app or browser profile. Browser saves belong to the site or local file, so moving or renaming a standalone HTML file may change which saves are available. The regular and Veteran editions each have their own autosave and manual save.
 
-## Battlefield expansion
+## Campaign v0.11.5 · Battlefield expansion
 
 **Choose your ground.** Review a contract to see the field dimensions. **Deploy squad** opens a survey before the clock starts. Pick an operator from the roster or press their number, then click in the gold strip. Select an operator again to move them. Keep two metres between positions and leave a route to the objective. The wheel zooms the map. Use the arrows and Enter to place by keyboard, Delete to remove one position and Esc to return to the briefing. **Auto-fill** places the remaining operators along your chosen approach. Reserves wait behind the line. **Start battle** confirms the formation.
 
