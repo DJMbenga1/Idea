@@ -5,6 +5,7 @@ import { daylight } from '../src/environment'
 import { campaignRules, type Rules } from '../src/model'
 import { defaults, toPlan, type Squad } from '../src/scenario'
 import { Battle, hz, resume } from '../src/sim'
+import { fieldSpec } from '../src/terrain'
 import { think, react } from '../src/tactics'
 import { currentContact, perceive } from '../src/perception'
 import { decide } from '../src/judgment'
@@ -209,6 +210,24 @@ test('a withdrawal cancels a bound and never plans another on the way back', () 
   }
   assert(u.x < 12)
   assert.equal(u.goal.x, 3)
+})
+
+test('a manually deployed squad and a patrol can both use cover beyond the original field', () => {
+  const plan = lane().b.plan
+  plan.field = fieldSpec(342, plan.mission.map, 6)
+  plan.field.positions = [{ x: -22, y: 35 }]
+  const b = new Battle(plan)
+  const [u, v] = b.units
+  assert.equal(u.x, -22)
+  Object.assign(v, { x: 122, y: 35 })
+  b.environment!.boxes = b.boxes = [wall(-14), wall(114)]
+  b.paths = new Paths(b.boxes)
+  for (const unit of b.units) {
+    decide(b, unit, true)
+    assert(unit.cover && b.bounds.contains(unit.cover))
+    assert(unit.side ? unit.cover.x > 100 : unit.cover.x < 0)
+    assert.equal(unit.mind.contacts.length, 0)
+  }
 })
 
 test('recorded 0.10 approaches keep their original behavior and new tactical decisions replay', () => {

@@ -93,7 +93,7 @@ After a battle, choose **Review return contract** in the after-action report whe
 
 Existing recordings keep their original plans. New deployments record the sector briefing, standing order and any Engineers eligible for clearance. Replaying a fight never pays the company again.
 
-Run `npm run campaign-warfare` for 13 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 26 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
+Run `npm run campaign-warfare` for 14 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 28 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
 
 ## Combat v0.11.0 · Cover and movement
 
@@ -105,7 +105,7 @@ In **Playground**, choose **Reset setup** and Belov Mill. Select **Deploy squad 
 
 New deployments and Playground battles use these rules. Select **Simulation → v0.10.0** to compare the same seed or reproduce the earlier Belov Mill examples. Saved battles and replays keep their original rules.
 
-Run `npm run cover-study` to compare both versions across 16 matching capture scenarios on the original layouts. It samples each soldier four times a second. Protection means terrain blocks a line to the lower torso from every contact seen or reported within two seconds. The study also counts movement without a cover destination while an opponent is visible, soldiers reaching the zone, battle duration and timeouts.
+Run `npm run cover-study` to compare both versions across 16 matching capture scenarios on the original layouts. Use `npm run cover-study -- 4` for district operations on seeded terrain, `1` for local patrols or `6` for major operations. The study samples each soldier four times a second. Protection means terrain blocks a line to the lower torso from every contact seen or reported within two seconds. The study also counts movement without a cover destination while an opponent is visible, soldiers reaching the zone, battle duration and timeouts.
 
 ## Combat v0.10.0 · Emergent warfare
 

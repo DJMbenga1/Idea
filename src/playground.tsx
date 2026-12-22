@@ -1296,10 +1296,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
   const [draft, type] = useState(String(setup.seed))
   const update = (patch: Partial<Setup>) => {
     const reroll =
-      warfareRules(version) &&
-      setup.fieldTier !== 0 &&
-      patch.seed != null &&
-      patch.seed !== setup.seed
+      warfareRules(version) && setup.fieldTier !== 0 && patch.seed != null && patch.seed !== setup.seed
     set({ ...setup, ...(reroll ? { placements: [] } : {}), ...patch })
   }
   function seed(n: number) {

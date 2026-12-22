@@ -2,7 +2,11 @@ import { distance, radius, sight } from '../src/arena'
 import { daylight } from '../src/environment'
 import { campaignRules, type Rules } from '../src/model'
 import { defaults, maps, toPlan } from '../src/scenario'
-import { Battle, hz } from '../src/sim'
+import { Battle, hz, type Unit } from '../src/sim'
+import { fieldSpec } from '../src/terrain'
+
+const tier = Number(process.argv[2] ?? 0)
+if (![0, 1, 4, 6].includes(tier)) throw new Error('Choose a Playground field size (0, 1, 4 or 6).')
 
 // Compare the same capture scenarios. Sample only the soldier's own observations.
 // Protection means terrain interrupts a ray to the lower torso from every recent
@@ -25,8 +29,10 @@ function study(rules: Rules) {
       for (const order of ['Balanced', 'Advance'] as const) {
         const setup = defaults(daylight)
         for (const team of setup.teams) team.order = order
-        const b = new Battle(toPlan({ ...setup, seed, map }, true), rules)
-        const entered = new Set()
+        const plan = toPlan({ ...setup, seed, map }, true)
+        if (tier) plan.field = fieldSpec(seed, map, tier)
+        const b = new Battle(plan, rules)
+        const entered = new Set<Unit>()
         while (!b.outcome) {
           b.step()
           if (b.tick % (hz / 4)) continue
@@ -54,7 +60,7 @@ function study(rules: Rules) {
       }
     }
   }
-  console.log(rules, { battles, timeouts, meanSeconds: seconds / battles })
+  console.log(rules, { tier, battles, timeouts, meanSeconds: +(seconds / battles).toFixed(2) })
   const percent = (n: number, d: number) => (d ? ((100 * n) / d).toFixed(1) + '%' : '—')
   console.table(
     sides.map((s) => ({

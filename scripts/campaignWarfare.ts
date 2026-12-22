@@ -48,6 +48,8 @@ for (const [map, row] of totals.entries()) {
   // Include a rank-five deployment across the pass, with a manual starting
   // position outside the old map. Retain the original twelve campaigns.
   if (map === 2) cases.push({ variant: 1, trigger: 'Casualty', seed: 2002, rep: 120 })
+  // At the mill, a zone shift closes the road. The returning squad must clear it.
+  if (map === 3) cases.push({ variant: 1, trigger: 'Casualty', seed: 2001, rep: 0 })
   for (const { variant, trigger, seed, rep } of cases) {
     let c = createCompany(seed)
     c.rep = rep
