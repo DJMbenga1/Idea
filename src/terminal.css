@@ -26,6 +26,17 @@
   font: 19px/1 var(--crt);
   letter-spacing: 1px;
 }
+.planning .missionOrder {
+  border-left: 2px solid #e3c789;
+  background: #212919;
+  padding: 9px 12px;
+  color: #d2cbab;
+  font: 19px/1.12 var(--crt);
+}
+.planning .missionOrder b {
+  color: #ffe29b;
+  font-weight: 400;
+}
 .planning .rates strong {
   display: none;
 }
@@ -387,17 +398,93 @@ body::after {
   align-self: stretch;
   min-height: 235px;
 }
-.sitrep img,
 .avatar {
   image-rendering: pixelated;
   filter: sepia(1) hue-rotate(87deg) saturate(0.75) contrast(0.95) brightness(0.89);
 }
-.sitrep img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.systemLine .tuneIn {
+  font-size: 19px;
+  padding: 2px 14px;
+  border-inline: 1px solid #427657;
+}
+.tuneIn i {
+  width: 23px;
+  height: 16px;
+  background: currentColor;
+  clip-path: polygon(
+    0 45%,
+    12% 45%,
+    20% 12%,
+    33% 80%,
+    44% 0,
+    57% 76%,
+    69% 27%,
+    78% 45%,
+    100% 45%,
+    100% 58%,
+    74% 58%,
+    69% 51%,
+    55% 100%,
+    44% 31%,
+    34% 100%,
+    20% 39%,
+    16% 58%,
+    0 58%
+  );
+}
+.exposure {
+  image-rendering: pixelated;
   position: absolute;
-  display: block;
+  inset: 0;
+  background-image: url('/art/orna.webp');
+  background-size: auto 404%;
+  background-repeat: no-repeat;
+  filter: sepia(1) hue-rotate(85deg) saturate(0.78) contrast(1.16) brightness(0.88);
+}
+.filmTarget {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 76px;
+  height: 48px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #ecffdc;
+  filter: drop-shadow(1px 1px #09140f);
+  clip-path: polygon(
+    0 0,
+    14% 0,
+    14% 38%,
+    86% 38%,
+    86% 0,
+    100% 0,
+    100% 22%,
+    85% 22%,
+    85% 78%,
+    100% 78%,
+    100% 100%,
+    86% 100%,
+    86% 70%,
+    14% 70%,
+    14% 100%,
+    0 100%,
+    0 78%,
+    15% 78%,
+    15% 22%,
+    0 22%
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exposure {
+    animation: receiveFrame 0.25s ease-out;
+  }
+  @keyframes receiveFrame {
+    from {
+      opacity: 0.64;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 }
 .photoRef {
   position: absolute;
@@ -459,14 +546,9 @@ body::after {
   width: 23px;
   height: 18px;
 }
-.offer.cursor .clientCode,
-.register .offer:hover .clientCode {
+.offer.cursor .clientCode {
   color: inherit;
   --inset: var(--screen);
-}
-.register:has(.offer:hover) .cursor:not(:hover) .clientCode {
-  color: var(--client);
-  --inset: #102129;
 }
 .columns span:nth-child(4) {
   font-size: 18px;
@@ -486,11 +568,7 @@ body::after {
   color: var(--bg);
   text-shadow: none;
 }
-.register:has(.offer:hover) .cursor:not(:hover) {
-  background: none;
-  color: inherit;
-}
-.register .offer:hover {
+.register .offer.cursor:hover {
   background: var(--bright);
   color: var(--bg);
 }

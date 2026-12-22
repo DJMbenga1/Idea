@@ -1,3 +1,4 @@
+import { Receiver } from './receiver'
 import { CampaignMap } from './campaignMap'
 import { Barracks } from './barracks'
 import { tired } from './nights'
@@ -59,7 +60,8 @@ const pages = {
   Map: CampaignMap,
 }
 const programs = Object.keys(pages) as Page[]
-type Dialog = 'barracks' | 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
+type Dialog =
+  'radio' | 'barracks' | 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
 // The optional veteran edition opens a simulated squad in its own save slot.
 const example = document.getElementById('example-company')?.textContent
 const storageKey = example ? key + '.combined.veteran' : key + '.combined'
@@ -178,6 +180,7 @@ function App() {
       chooseStudent({ id, drill })
       go('Training')
     },
+    radio: () => show('radio'),
     rest: () => show('advance'),
     barracks: (id) => {
       if (!c.team.length) return
@@ -215,11 +218,15 @@ function App() {
       if (key === 'escape') {
         brief(undefined)
         report(undefined)
-      } else if (/^[0-9]$/.test(key)) go(programs[(Number(key) || 10) - 1])
+      } else if (key === '0') {
+        selectSector(job?.map ?? r?.record.plan.mission.map ?? c.world.commitment?.map ?? sector)
+        go('Map')
+      } else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
       else if (key === '+' && !end) go('Recruitment')
       else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
       else if (key === 'b') ui.barracks()
       else if (key === 'o') ui.offDuty()
+      else if (key === 'r' && !end) show('radio')
       else if (key === 'm') show('manual')
       else if (key === 's') show('settings')
       else if (key === 'n' && !end) show('advance')
@@ -227,7 +234,7 @@ function App() {
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [c, replay, tape, modal, end])
+  }, [c, replay, tape, modal, end, job, r, sector])
   const record = tape?.record ?? replay?.record ?? c.battle
   if (record)
     return (
@@ -275,6 +282,16 @@ function App() {
             Blackridge<span> / Vardania · {example ? 'Veteran company' : 'Field terminal'} 01</span>
           </button>
           <span className="spacer" />
+          {!end && (
+            <button
+              className="tuneIn"
+              aria-keyshortcuts="R"
+              onClick={ui.radio}
+              title="Open field radio · Spoken bulletins with captions"
+            >
+              <i aria-hidden="true" /> [R] Field radio
+            </button>
+          )}
           <span className="today">
             {date(c.day)} <span> &nbsp; Day {String(c.day).padStart(3, '0')}</span>
           </span>
@@ -337,10 +354,13 @@ function App() {
           ) : job ? (
             <Planning
               ui={ui}
-              key={c.team
-                .filter((s) => s.restDay)
-                .map((s) => s.id)
-                .join(',')}
+              key={
+                job.name +
+                c.team
+                  .filter((s) => s.restDay)
+                  .map((s) => s.id)
+                  .join(',')
+              }
               m={job}
               launch={(plan) => {
                 brief(undefined)
@@ -381,6 +401,14 @@ function App() {
           </button>
         </footer>
       </div>
+      {modal === 'radio' && (
+        <Receiver
+          ui={ui}
+          close={close}
+          job={job}
+          map={!job && !r && page === 'Map' ? sector : undefined}
+        />
+      )}
       {modal === 'barracks' && c.team.length > 0 && <Barracks ui={ui} initial={index} close={close} />}
       {modal === 'offDuty' && <OffDuty ui={ui} initial={pair} close={close} />}
       {modal === 'profile' && s && (
@@ -432,11 +460,30 @@ function App() {
               sector to your client. Defeat or withdrawal gives it to the other army. Timeouts leave
               contested ground. Other jobs affect local conditions while leaving the flag in place.
             </p>
+            <h3>Field radio · R</h3>
+            <p>
+              At base, press R or click Field radio to switch on the receiver. Tune with the wheel or
+              left and right arrows. Use the up and down arrows to step through the calls on a channel.
+              Space replays a call. M mutes the receiver and keeps the transcript. Escape switches it
+              off.
+            </p>
+            <p>
+              Preset 1 carries Radio Vardania. Presets 2 and 3 carry CEDAR and VOLNA orders. Review a
+              contract directly from its call. Preset 4 connects the district offices. When a source is
+              active, you hear its patrol report instead. Opening the radio in a briefing tunes to the
+              client. Opening it on the map tunes to the selected sector.
+            </p>
+            <p>
+              On Overview, point to a contract or use the up and down arrows to see the sector’s
+              reconnaissance photograph. Photographs are from the opening morning of the war.
+            </p>
             <h3>Campaign map · 0</h3>
             <p>
               Click a sector or use the arrow keys. Turn the wheel to zoom. On the Front sheet, crossed
               rectangles mark garrisons and diamonds mark contested ground. Blue arrows show American
-              pressure and red arrows show Soviet pressure. Longer arrows mean a stronger push.
+              pressure and red arrows show Soviet pressure. Longer arrows mean a stronger push. The
+              hollow mark on the pressure bar shows yesterday’s position. Signed figures in the sector
+              file include both the last deployment and the night that followed.
             </p>
             <p>
               Press F for the Contracts sheet. Each envelope shows who is paying and the fee on offer.

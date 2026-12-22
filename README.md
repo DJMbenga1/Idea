@@ -6,6 +6,19 @@ A single-player browser game about running an independent private military compa
 
 ## Phase 5 · A living Vardania
 
+**On the morning watch**, point to a contract or use **↑ / ↓** on Overview to bring up the corresponding reconnaissance photograph. These are four archived frames from 14 March. The morning report and sector file track current conditions. Signed figures include yesterday’s deployment and the night that followed. A hollow marker on the pressure bar shows yesterday’s front.
+
+**Press R** at base to switch on the field radio. Click a preset, turn the wheel or use **← / →** to tune. **↑ / ↓** steps through the calls on that channel. **Space** plays a transmission again. **M** toggles receiver sound and remembers the setting. **Esc** closes the set. The 40 synthetic voice clips and their transcripts are included in the offline game. Listening costs no time or money.
+
+| Preset | What comes over the air |
+| --- | --- |
+| 1 · Radio Vardania | The morning news, changes of control and Parliament’s latest measures. |
+| 2 · CEDAR | American contracts and the one-time Lifeline rescue while available. |
+| 3 · VOLNA | Soviet contracts. Both liaison channels respect two-day agreements. |
+| 4 · District net | Local shelter and supply reports. An active source calls in rival movements for that sector. |
+
+Opening the set from a briefing tunes to its order. Opening it on the map tunes to local traffic. Use **Review contract** to inspect an offer before deployment or **Open sector map** to follow a report.
+
 Press **0** at base for the Orna district map. Click a sector or use the arrow keys, turn the wheel to zoom and click the zoom readout to reset. The **Front** sheet marks garrisons with crossed rectangles and contested ground with diamonds. Longer arrows show greater pressure from the U.S. Army in blue or the Soviet Army in red.
 
 Press **F** to switch to the **Contracts** sheet. The envelopes show who will pay Blackridge to operate in each sector, even behind enemy lines. Major Harlan uses **CEDAR** for U.S. orders. Major Sokolov uses **VOLNA** for Soviet orders. Follow a telex from briefing to field monitor and debrief by its call sign, day and map grid. For example, **VOLNA 001/3473** is the first day’s Soviet order at Belov Mill.
@@ -848,6 +861,7 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 - `src/nights.ts` tracks sleep, the morning watch and relationship changes at base. `src/alertness.ts` applies response delays to new sightings. `src/barracks.tsx` connects the duty roster and morning log to replay evidence.
 - `src/outlook.ts` handles reminders in combat. `src/aftercare.ts` turns each soldier’s experiences into memories, changes in personality and recovery between operations. `src/outlookFile.tsx` links those records to replays and support choices.
 - `src/school.ts` handles teaching eligibility, daily forecasts, field experience, setbacks and instructor records. `src/drills.ts` evaluates prepared drills and local coaching during combat. `src/fieldSchool.tsx` connects the training plan and both service files to recorded decisions.
+- `src/broadcast.ts` selects calls and morning headlines from campaign state. `src/receiver.tsx` and `src/receiverAudio.ts` handle the receiver and metering. The optional command `node --import tsx scripts/receiver.ts` regenerates `src/airwaves` with FFmpeg and CMU Flite. The normal build uses the checked-in MP3 files.
 - `src/world.ts` advances regional conditions, handles intelligence and generates campaign contracts. `src/campaignMap.tsx` displays the front. `src/operations.ts` resolves the new objectives.
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.

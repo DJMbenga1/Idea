@@ -55,7 +55,9 @@ export type Region = {
   pressure: number
   lastAction: number
 }
+type Yesterday = Pick<Region, 'supply' | 'displaced' | 'trust' | 'pressure'> & { held?: Faction }
 export interface World {
+  previous?: Yesterday[]
   regions: Region[]
   guard: number
   policy: Policy
@@ -204,11 +206,23 @@ export function contracts(c: Company) {
   return list
 }
 
+// Keep a single morning-to-morning comparison. Include both the company's
+// field result and the subsequent night, even if the player goes straight to bed.
+function rememberFront(c: Company) {
+  c.world.previous = c.world.regions.map(({ supply, displaced, trust, pressure }, map) => ({
+    supply,
+    displaced,
+    trust,
+    pressure,
+    ...(c.control[map] ? { held: c.control[map] } : {}),
+  }))
+}
 function moveFamilies(r: Region, map: number, delta: number) {
   r.displaced = clamp(r.displaced + delta, 0, districts[map].population)
 }
 const signed = (n: number) => (n > 0 ? '+' : '') + n
 export function fieldImpact(c: Company, m: Mission, outcome: Outcome, destruction: number, leg = 0) {
+  rememberFront(c)
   const w = c.world
   const r = w.regions[m.map]
   const before = { ...r }
@@ -284,6 +298,7 @@ function parliament(c: Company) {
 // with ground it has only just taken, and a fresh field result gets a respite.
 export function nextMorning(c: Company) {
   const w = c.world
+  if (!w.regions.some((r) => r.lastAction === c.day - 1)) rememberFront(c)
   const rng = random(c.seed ^ Math.imul(c.day, 0x9e3779b1))
   if (c.day >= w.until) parliament(c)
   const front = { ...c.control }

@@ -268,12 +268,26 @@ function Chart({
     </div>
   )
 }
+function Shift({ now, before, lower = false }: { now: number; before?: number; lower?: boolean }) {
+  if (before == null || now === before) return null
+  const delta = now - before
+  const label = (delta > 0 ? '+' : '') + delta
+  return (
+    <span
+      className={'dailyShift ' + (delta > 0 !== lower ? 'green' : 'red')}
+      title={'Since yesterday · ' + label}
+    >
+      {label}
+    </span>
+  )
+}
 export function CampaignMap({ ui }: { ui: UI }) {
   const { c } = ui
   const w = c.world
   const { sector: map, selectSector: select } = ui
   const r = w.regions[map]
   const d = districts[map]
+  const prior = w.previous?.[map]
   const network = supplyRoute.indexOf(map)
   const [traffic, showTraffic] = useState(false)
   const jobs = offers(c)
@@ -333,6 +347,13 @@ export function CampaignMap({ ui }: { ui: UI }) {
           >
             <span>USSR</span>
             <div>
+              {prior && r.pressure !== prior.pressure && (
+                <span
+                  className="lastPressure"
+                  title="Yesterday’s front"
+                  style={{ left: (prior.pressure + 100) / 2 + '%' }}
+                />
+              )}
               <i style={{ left: (r.pressure + 100) / 2 + '%' }} />
             </div>
             <span>USA</span>
@@ -342,13 +363,23 @@ export function CampaignMap({ ui }: { ui: UI }) {
               Population<b>{d.population.toLocaleString('en-US')}</b>
             </div>
             <div>
-              Displaced<b>{r.displaced.toLocaleString('en-US')}</b>
+              Displaced
+              <b>
+                {r.displaced.toLocaleString('en-US')}
+                <Shift now={r.displaced} before={prior?.displaced} lower />
+              </b>
             </div>
             <div>
-              Local trust<b>{r.trust}%</b>
+              Local trust
+              <b>
+                {r.trust}%<Shift now={r.trust} before={prior?.trust} />
+              </b>
             </div>
             <div>
-              {d.trade} supply<b>{r.supply}%</b>
+              {d.trade} supply
+              <b>
+                {r.supply}%<Shift now={r.supply} before={prior?.supply} />
+              </b>
             </div>
           </div>
           <button className="routeQuote" onClick={() => ui.go('Armory', network)}>

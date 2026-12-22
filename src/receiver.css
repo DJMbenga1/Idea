@@ -1,0 +1,327 @@
+.receiver {
+  width: min(912px, 94vw);
+  max-height: 95vh;
+  padding: 0;
+  border: 0;
+  box-shadow: 0 28px 65px #000a;
+  background: none;
+  color: #dfdec9;
+  overscroll-behavior: contain;
+  font: 20px/1.1 var(--crt);
+}
+.receiver::backdrop {
+  background: #030907cd;
+  backdrop-filter: blur(3px);
+}
+body:has(.receiver[open]) {
+  overflow: hidden;
+}
+.receiverCase {
+  padding: 15px 30px 12px;
+  border: 3px solid #485141;
+  box-shadow:
+    inset 1px 2px #878b70,
+    inset -3px -4px #141a17;
+  background:
+    repeating-linear-gradient(110deg, #0001 0px, transparent 1px, transparent 4px),
+    linear-gradient(160deg, #525945, #353d31 44%, #2c3229);
+}
+.receiver header,
+.receiver footer,
+.receiverButtons,
+.presets,
+.instrument {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.mounts i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #141914;
+  box-shadow:
+    inset 1px 1px #919786,
+    1px 1px 2px #080e0b,
+    0 0 0 2px #2d3126;
+  border-radius: 50%;
+  background: linear-gradient(44deg, #656a5b 39%, #171d16 42% 55%, #5b6052 60%);
+}
+.mounts i:first-child {
+  top: 10px;
+  left: 10px;
+}
+.mounts i:nth-child(2) {
+  top: 10px;
+  right: 10px;
+  transform: rotate(62deg);
+}
+.mounts i:nth-child(3) {
+  bottom: 10px;
+  left: 10px;
+  transform: rotate(10deg);
+}
+.mounts i:last-child {
+  bottom: 10px;
+  right: 10px;
+  transform: rotate(83deg);
+}
+.receiver header {
+  height: auto;
+  background: none;
+  padding: 0;
+}
+.receiver header,
+.receiver footer {
+  text-transform: uppercase;
+  letter-spacing: 0.65px;
+}
+.receiverCase > header {
+  padding-bottom: 11px;
+  border-bottom: 1px solid #1e241c;
+  box-shadow: 0 1px #67725c;
+}
+.receiverCase > header b {
+  text-shadow: 1px 1px #151811;
+  font-weight: 400;
+  font-size: 23px;
+  letter-spacing: 1.4px;
+}
+.receiverCase > header span {
+  margin-right: auto;
+  color: #c8cbb9;
+  font-size: 17px;
+}
+.receiver button {
+  font: inherit;
+  text-transform: uppercase;
+  gap: 6px;
+}
+.receiverCase > header button {
+  font-size: 17px;
+  padding: 5px;
+}
+.instrument {
+  gap: 26px;
+  padding: 22px 4px;
+}
+.tuningScale,
+.vuMeter {
+  border: 6px solid #171c17;
+  outline: 1px solid #636957;
+  border-radius: 4px;
+  height: 94px;
+  background: radial-gradient(ellipse at 57% 85%, #ffdd94, #dfa860 75%, #c7914a);
+  box-shadow:
+    0 3px 2px #0007,
+    inset 2px 3px 8px #44270abb;
+  color: #462e1d;
+}
+.vuMeter {
+  width: 151px;
+  background: linear-gradient(#d59b59, #ffe3a2 66%, #e7b973);
+  fill: #462e1d;
+  font-size: 16px;
+}
+.vuMeter line {
+  transform-origin: 74px 108px;
+  transform: rotate(-38deg);
+  transition: transform 0.07s linear;
+}
+.tuningScale {
+  flex: 1;
+  padding: 0 22px;
+}
+.ruler {
+  height: 100%;
+  position: relative;
+}
+.ruler i {
+  position: absolute;
+  bottom: 24px;
+  width: 1px;
+  height: 8px;
+  background: currentColor;
+}
+.ruler i:nth-child(5n + 1) {
+  height: 15px;
+  width: 2px;
+}
+.ruler b {
+  position: absolute;
+  bottom: 20px;
+  font: 22px/1 var(--crt);
+  transform: translateX(-50%);
+}
+.ruler button {
+  position: absolute;
+  bottom: 0;
+  font: 17px/1 var(--crt);
+  width: 37px;
+  height: 27px;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.ruler button:hover {
+  color: #a32613;
+  font-weight: bold;
+}
+.dialPointer {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-left: 3px solid #be3917;
+  box-shadow: 2px 1px 2px #4e1c0b88;
+  transition: left 0.27s cubic-bezier(0.16, 0.93, 0.43, 1.12);
+}
+.tuningKnob {
+  width: 88px;
+  height: 88px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid #0a0e0b;
+  background: repeating-conic-gradient(#141813 0deg 3deg, #31372a 3deg 6deg);
+  box-shadow:
+    0 0 0 3px #747b63,
+    0 0 0 6px #252a20,
+    1px 7px 6px 3px #0009;
+}
+.tuningKnob span {
+  width: 72px;
+  height: 72px;
+  background: radial-gradient(circle, #2d332a, #181e18);
+  border: 2px solid #44493d;
+  border-radius: 50%;
+  transition: transform 0.26s ease-out;
+}
+.tuningKnob span:before {
+  content: '';
+  display: block;
+  width: 5px;
+  height: 20px;
+  margin: auto;
+  background: #eddbac;
+}
+.presets {
+  gap: 10px;
+}
+.presets button {
+  flex: 1;
+  border: 1px solid #12190f;
+  border-radius: 3px;
+  height: 40px;
+  border-bottom: 4px solid #151910;
+  box-shadow:
+    0 2px 4px #141914,
+    inset 1px 1px 1px #70735f;
+  background: linear-gradient(#424a3b, #272d24);
+}
+.presets i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #131a0e;
+  box-shadow: 0 1px #666b58;
+  margin-right: 4px;
+}
+.presets button[aria-pressed='true'] {
+  color: #ffe3a2;
+  box-shadow: inset 2px 2px 6px #101912;
+  border-bottom-width: 1px;
+  background: #242a1f;
+}
+.presets button[aria-pressed='true'] i {
+  background: #ffcb67;
+  box-shadow: 0 0 7px #ff8500;
+}
+.reception {
+  margin: 20px 0 13px;
+  border: 4px solid #181d16;
+  outline: 1px solid #666d55;
+  box-shadow: inset 0 0 23px #0006;
+  background: repeating-linear-gradient(#05120d 0 2px, #091a10 2px 3px);
+  color: var(--screen);
+  padding: 13px 18px;
+}
+.reception header {
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line);
+}
+.reception .status {
+  color: #ffe29b;
+}
+.copy {
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  gap: 20px;
+  padding: 15px 0;
+  align-items: stretch;
+}
+.copy figure {
+  margin: 0;
+  position: relative;
+  min-height: 154px;
+}
+.copy .photoRef {
+  left: 7px;
+  top: 6px;
+  font-size: 15px;
+}
+.copy figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  background: #05100bcc;
+  text-transform: uppercase;
+  font-size: 17px;
+  padding: 3px 7px;
+}
+.copy h3 {
+  color: #ffe29b;
+  font-size: 22px;
+  font-weight: 400;
+}
+.copy p {
+  margin: 6px 0 9px;
+  font: 22px/1.05 var(--crt);
+  color: var(--bright);
+}
+.copy > div > div {
+  font-size: 18px;
+  color: var(--muted);
+}
+.receiverButtons {
+  gap: 10px;
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+}
+.receiverButtons button {
+  padding: 6px 12px;
+  border: 1px solid var(--trace);
+}
+.receiverButtons button:last-child {
+  margin-left: auto;
+  background: var(--screen);
+  color: var(--bg);
+}
+.receiverButtons button:hover {
+  background: var(--bright);
+  color: var(--bg);
+}
+.receiver footer {
+  justify-content: space-between;
+  color: #c5c8b8;
+  font-size: 17px;
+}
+.receiver footer span {
+  color: #acb198;
+  font: 600 12px Terminal;
+  letter-spacing: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialPointer,
+  .tuningKnob span,
+  .vuMeter line {
+    transition: none;
+  }
+}

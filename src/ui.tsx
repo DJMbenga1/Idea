@@ -1,6 +1,8 @@
-import { stations, gridSquare, ornaBridge } from './liaison'
+import { stations, gridRef } from './liaison'
+import { morning } from './broadcast'
+import { Recon } from './recon'
 import { Insignia, Telex } from './telex'
-import { orders, duration } from './operations'
+import { orders, duration, timedDefense } from './operations'
 import { issued, kitProblem, outfitted, roundCount } from './logistics'
 import { tired, debt } from './nights'
 import { priority } from './outlookFile'
@@ -68,7 +70,7 @@ import {
   afterContract,
   bulletin,
 } from './campaign'
-import { lifeline } from './lifeline'
+import { lifeline, rescueLimit } from './lifeline'
 import { captureTime, hz } from './sim'
 import { Preview } from './view'
 
@@ -86,6 +88,7 @@ export type UI = {
   watchLesson: (r: Report, id: number, e: import('./drills').Lesson) => void
   student?: { id: number; drill?: import('./drills').Drill }
   train: (id: number, drill?: import('./drills').Drill) => void
+  radio: () => void
   rest: () => void
   barracks: (id?: number) => void
   offDuty: (a?: number, b?: number) => void
@@ -320,9 +323,17 @@ function Location({ c, m }: { c: Company; m: Mission }) {
     </label>
   )
 }
-function Register({ ui }: { ui: UI }) {
-  const list = offers(ui.c)
-  const [index, select] = useState(0)
+function Register({
+  ui,
+  list,
+  index,
+  select,
+}: {
+  ui: UI
+  list: Mission[]
+  index: number
+  select: (i: number) => void
+}) {
   const register = useRef<HTMLElement>(null)
   useEffect(() => {
     function choose(e: KeyboardEvent) {
@@ -355,6 +366,10 @@ function Register({ ui }: { ui: UI }) {
         <button
           className={'offer columns' + (j === index ? ' cursor' : '')}
           key={m.name}
+          onMouseEnter={(e) => {
+            if (document.activeElement?.matches('.offer')) e.currentTarget.focus({ preventScroll: true })
+            else select(j)
+          }}
           onFocus={() => select(j)}
           onClick={() => ui.brief(m)}
           aria-label={
@@ -401,9 +416,13 @@ function Register({ ui }: { ui: UI }) {
 
 export function Overview({ ui }: { ui: UI }) {
   const { c, go } = ui
-  const world = c.world
-  const held = Object.values(c.control)
-  const us = held.filter((side) => side === 'USA').length
+  const list = offers(c)
+  const index = Math.max(
+    0,
+    list.findIndex((m) => m.map === ui.sector),
+  )
+  const select = (i: number) => ui.selectSector(list[i].map)
+  const map = list[index].map
   const unread = c.inbox.filter((m) => !m.read).length
   const selected = Math.max(
     0,
@@ -417,30 +436,7 @@ export function Overview({ ui }: { ui: UI }) {
           <h1>
             Vardania <span>/</span> Northern district
           </h1>
-          <p>
-            {world.commitment
-              ? 'Return to ' +
-                world.commitment.name +
-                ' today. ' +
-                world.commitment.client +
-                ' requires ' +
-                world.commitment.task.toLowerCase() +
-                ' at ' +
-                places[world.commitment.map] +
-                '.'
-              : c.day === 1
-                ? 'Soviet armour crossed the Orna overnight. U.S. forces report contact east of Karsk. Both liaison officers want Blackridge on the ground today.'
-                : world.policy +
-                  ' · ' +
-                  (places.length - held.length) +
-                  ' contested, ' +
-                  us +
-                  ' U.S., ' +
-                  (held.length - us) +
-                  ' Soviet. ' +
-                  world.regions.reduce((a, r) => a + r.displaced, 0).toLocaleString('en-US') +
-                  ' displaced. See the district wire on the map.'}
-          </p>
+          <p>{morning(c)}</p>
           <div className="accounts">
             <button onClick={() => go('Finances')}>
               Funds<b>{cash(c.funds)}</b>
@@ -457,19 +453,24 @@ export function Overview({ ui }: { ui: UI }) {
           </div>
         </div>
         <figure>
-          <img
-            src="/art/valley.webp"
-            alt="Four trucks approaching the Orna River crossing in Karsk Valley"
-          />
-          <div className="photoRef">AIR PHOTO / 14 MAR 86 &nbsp; 0540Z</div>
+          <Recon map={map} />
           <figcaption>
-            <span>Orna bridge · Grid {gridSquare(...ornaBridge)}</span>
-            <button onClick={() => go('Map')}>[0] Campaign map &gt;</button>
+            <span>
+              {places[map]} · Grid {gridRef(map)}
+            </span>
+            <button
+              onClick={() => {
+                ui.selectSector(map)
+                go('Map')
+              }}
+            >
+              [0] Campaign map &gt;
+            </button>
           </figcaption>
         </figure>
       </section>
       <div className="homeGrid">
-        <Register ui={ui} />
+        <Register ui={ui} index={index} select={select} list={list} />
         <section className="file roster">
           <h2>Duty roster</h2>
           {[...c.team]
@@ -665,6 +666,34 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
           <div className="padding flow">
             <Location m={m} c={c} />
             <p>{m.story}</p>
+            <p className="missionOrder">
+              {m.rescue ? (
+                <>
+                  <b>Stabilize the crew and get both to the green cross within {rescueLimit}s.</b> Each
+                  handoff earns {cash(m.pay / 2)}. One rescue keeps standing and reputation unchanged.
+                  Sector control is unaffected.
+                </>
+              ) : m.task ? (
+                <>
+                  <b>{orders[m.task].goal}</b>{' '}
+                  {!timedDefense(m.task) && (
+                    <>Time limit {duration(m.task)}s. The patrol wins after 12s alone in A. </>
+                  )}
+                  {orders[m.task].territorial ? 'Sector control at stake.' : 'Sector control unchanged.'}
+                </>
+              ) : m.defend ? (
+                <>
+                  <b>Defend the depot.</b> Keep the patrol from controlling the marked zone alone for{' '}
+                  {captureTime} seconds. Hold out until 01:00 or neutralize the patrol to win.
+                </>
+              ) : (
+                <>
+                  <b>Secure the {m.map === 3 ? 'mill' : 'junction'}.</b> Hold the marked zone uncontested
+                  for {captureTime} seconds or take all hostiles out of action. If neither side wins by
+                  02:15 the contract expires.
+                </>
+              )}
+            </p>
             <ContractTerms c={ui.c} m={m} />
             <small>Field conditions · {forecastText(conditions, m.seed)}</small>
             {conditions.light !== 'Day' && (
@@ -687,33 +716,6 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             <div className="mapPreview">
               <Preview plan={plan} />
             </div>
-            <p>
-              {m.rescue ? (
-                <>
-                  {' '}
-                  <b>A patrol is closing in. Stabilize the crew and get them to the green cross.</b> Each
-                  handoff earns {cash(m.pay / 2)}. Bring both back to win. One rescue keeps standing and
-                  reputation unchanged. Sector control is unaffected.
-                </>
-              ) : m.task ? (
-                <>
-                  <b>{orders[m.task].goal}</b> Time limit {duration(m.task)}s. The patrol wins after 12s
-                  alone in A.{' '}
-                  {orders[m.task].territorial ? 'Sector control at stake.' : 'Sector control unchanged.'}
-                </>
-              ) : m.defend ? (
-                <>
-                  <b>Defend the depot.</b> Keep the patrol from controlling the marked zone alone for{' '}
-                  {captureTime} seconds. Hold out until 01:00 or neutralize the patrol to win.
-                </>
-              ) : (
-                <>
-                  <b>Secure the {m.map === 3 ? 'mill' : 'junction'}.</b> Hold the marked zone uncontested
-                  for {captureTime} seconds or take all hostiles out of action. If neither side wins by
-                  02:15 the contract expires.
-                </>
-              )}
-            </p>
           </div>
         </section>
         <section className="panel">

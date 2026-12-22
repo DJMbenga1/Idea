@@ -241,3 +241,18 @@
   height: 21px;
   width: 29px;
 }
+
+.dailyShift {
+  font: 19px/1 var(--crt);
+  margin-left: 9px;
+  vertical-align: 2px;
+}
+
+.lastPressure {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 10px;
+  border: 1px solid #ffdb8c;
+}
