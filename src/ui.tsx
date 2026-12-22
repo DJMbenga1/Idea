@@ -1,3 +1,4 @@
+import { DeploymentBoard, FieldBrief } from './deploymentBoard'
 import { clearancePay, roadReport } from './frontline'
 import { FieldReview } from './fieldReview'
 import { openingZone, reliefSize } from './warfare'
@@ -678,6 +679,7 @@ export function Planning({
   m: Mission
   launch: (p: Plan, audio: boolean) => void
 }) {
+  const [deploying, deploy] = useState(false)
   const [audio, enableAudio] = useState(false)
   const { c } = ui
   const [selected, set] = useState(
@@ -730,6 +732,15 @@ export function Planning({
   )
   return (
     <div className="grid planning">
+      {deploying && (
+        <DeploymentBoard
+          plan={plan}
+          local={c.world.regions[m.map].intel > 0}
+          watch={!!sourceFor(c, m)}
+          close={() => deploy(false)}
+          start={(order) => launch(order, audio)}
+        />
+      )}
       <div className="flow">
         <section className="panel">
           <Telex m={m} />
@@ -829,6 +840,7 @@ export function Planning({
                   : 'Larger patrols can call reserves.'}
               </small>
             )}
+            <FieldBrief plan={plan} />
             <div className="mapPreview">
               <Preview plan={plan} identified={!!sourceFor(c, m)} />
             </div>
@@ -1071,8 +1083,11 @@ export function Planning({
                   ? 'Issue a functioning weapon and loaded magazine before deployment.'
                   : 'Select a fit operator. Rest the company or recruit if nobody is available.'}
             </p>
+            <small>
+              Place each operator on the field before combat. Auto-fill follows the chosen approach.
+            </small>
             <div className="deployRow">
-              <button className="primary" disabled={!size} onClick={() => launch(plan, audio)}>
+              <button className="primary" disabled={!size} onClick={() => deploy(true)}>
                 Deploy squad <ArrowRight />
               </button>
               <button

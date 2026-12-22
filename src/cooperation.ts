@@ -211,10 +211,7 @@ export function planLeg(b: Battle, u: Unit, call: TeamCall): Leg | undefined {
       y: u.y + reach * Math.sin(heading + turn),
     }
     if (
-      point.x < 1 ||
-      point.x > 99 ||
-      point.y < 1 ||
-      point.y > 69 ||
+      !b.bounds.contains(point) ||
       !clear(b.boxes, u, point, 0, 0.38) ||
       !clear(b.boxes, point, next, 0, 0.38)
     )

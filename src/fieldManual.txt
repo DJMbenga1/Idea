@@ -6,8 +6,9 @@ funds. Reach rank five while keeping the company solvent.
 Choose New game. On Overview, point to a contract or use the up and down arrows to see the district.
 Press Enter to review the operation. Pick a low-risk patrol for your first deployment.
 
-Check your team and orders, then choose Deploy squad. Click an operator to follow him. Use the wheel
-to zoom, Space to pause and 0 to see the whole battlefield.
+Check your team and orders, then choose Deploy squad. Place your operators in the gold strip or
+choose Auto-fill, then Start battle. Click an operator to follow him. Use the wheel to zoom, Space
+to pause and 0 to see the whole battlefield.
 
 At base, press D for the command directory. Use the numbered shortcuts to change sections. Press M
 to reopen this manual.
@@ -102,6 +103,25 @@ Shortages and displacement raise larger contracts’ fees. Supply and trust cut 
 Shelter civilians to earn trust and contacts. Structural damage drives families out and harms trust.
 Recruit sources on the map or complete reconnaissance to reveal rival moves and face one fewer
 hostile on larger jobs.
+
+# Field deployment
+
+Check the dimensions above the contract map. Karsk has open fields and orchards, Lesna has freight
+yards, Drava has wooded ridges and Belov has brickworks. Higher company ranks open wider fronts
+for complex operations. Return visits keep the district’s landmarks and battle damage.
+
+Deploy squad opens the starting map. Pick an operator by name or number, then click inside the
+gold strip. Use the wheel to zoom. Arrow keys move the cursor and Enter places the operator.
+Leave two metres between positions. Select an operator again to move them or press Delete to
+clear their position. Auto-fill follows your chosen approach for anyone still waiting. Reserves
+wait behind the line until called. Esc returns to the briefing.
+
+A local source or a matching shortwave watch marks occupied 20 m squares in red. Combine both
+reports for precise enemy starts. Red diamonds exclude reserves. Once the fight begins, your
+squad must spot the patrol. Drag to pan and press 0 to see the whole field.
+
+In Playground, choose Major operation to try a larger battle. Original layout restores the fixed
+terrain and starting positions used by the earlier exercises.
 
 # Build Blackridge
 

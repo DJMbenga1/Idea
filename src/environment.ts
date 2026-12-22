@@ -1,6 +1,6 @@
 import {
   altitude,
-  arena,
+  type Bank,
   distance,
   elevation,
   foundation,
@@ -12,6 +12,8 @@ import {
   type Point,
   type Stair,
 } from './arena'
+import { playable, terrainFor } from './terrain'
+import { fieldBounds, original, type Bounds } from './bounds'
 import { windTo, winds, windNames, weathers, intensity, frontMix } from './weather'
 import { flareAt, flareLight, type Flare } from './flare'
 import { damageCover } from './destruction'
@@ -43,38 +45,43 @@ type Brush = Point & { radius: number }
 type Light = Point & { radius: number; strength: number; home?: Box }
 
 const ranges = { Clear: 1, Rain: 0.76, Fog: 0.43 }
-const cell = (x: number, y: number) => Math.floor(x) + 100 * Math.floor(y)
+const cell = (x: number, y: number, grid: Bounds) =>
+  Math.floor(x) - grid.left + grid.width * (Math.floor(y) - grid.top)
 // Six air layers, three per storey. The lowest sample represents the whole
 // breathing zone, including prone soldiers. Keep integer keys for replay order.
-const layer = 7000
 const step = storey / 3
-const neighbors = [1, -1, 100, -100, layer, -layer]
 // Keep the top sample below the slab. Previously it sat exactly at the
 // foot of the next storey, permitting lateral flow over an intact ceiling.
 const sampleOffsets = [0, 0.95, 1.6]
-export function smokePosition(key: number, legacy = false) {
+export function smokePosition(key: number, legacy = false, grid = original) {
+  const layer = grid.area
   const height = Math.floor(key / layer)
   return {
-    x: (key % 100) + 0.5,
-    y: Math.floor((key % layer) / 100) + 0.5,
+    x: grid.left + (key % grid.width) + 0.5,
+    y: grid.top + Math.floor((key % layer) / grid.width) + 0.5,
     lift: legacy ? height * step : Math.floor(height / 3) * storey + sampleOffsets[height % 3],
   }
 }
-function airCell(x: number, y: number, z: number, legacy: boolean) {
-  if (legacy) return cell(x, y) + layer * Math.max(0, Math.round(z / step) - 1)
+function airCell(x: number, y: number, z: number, legacy: boolean, grid: Bounds) {
+  const layer = grid.area
+  if (legacy) return cell(x, y, grid) + layer * Math.max(0, Math.round(z / step) - 1)
   const floor = Math.max(0, Math.floor(z / storey))
   const local = z - floor * storey
-  return cell(x, y) + layer * (floor * 3 + (local < 1.8 ? 0 : local < 2.35 ? 1 : 2))
+  return cell(x, y, grid) + layer * (floor * 3 + (local < 1.8 ? 0 : local < 2.35 ? 1 : 2))
 }
 
 export class Environment {
   boxes: Box[]
   stairs: Stair[]
+  landmarks: Box[]
   homes: Box[]
   open: Box[] = []
   ruins: Ruin[]
   brush: Brush[] = []
-  foliage = new Float32Array(7000)
+  foliage: Float32Array
+  readonly bounds: Bounds
+  readonly banks?: Bank[]
+  readonly field?: Plan['field']
   smoke = new Map<number, number>()
   private flow = new Map<number, { exits: number[]; indoor: boolean }>()
   private shadows = new Map<Light, Point[]>()
@@ -95,7 +102,17 @@ export class Environment {
     public readonly legacyAir = false,
   ) {
     const map = (this.map = plan.mission.map)
-    const envelopes = arena(map, plan.placements, true)
+    const { boxes: envelopes, banks } = terrainFor(plan)
+    this.banks = banks
+    this.field = plan.field
+    const grid = (this.bounds = playable(plan))
+    this.foliage = new Float32Array(grid.area)
+    if (banks)
+      for (const o of envelopes) {
+        o.base = elevation(this, o.x + o.w / 2, o.y + o.d / 2)
+        for (const wall of o.shell ?? []) wall.base = o.base
+      }
+    this.landmarks = envelopes
     this.homes = envelopes.filter((o) => o.shell)
     const { boxes, stairs } = interiors(envelopes)
     this.boxes = boxes
@@ -121,23 +138,34 @@ export class Environment {
     this.stairs = stairs
     this.wind = windTo(conditions, plan.mission.seed)
     const { x, y } = winds[this.wind]
-    this.windStep = x + y * 100
+    this.windStep = x + y * grid.width
     // Vegetation belongs to the terrain, independent of team and combat RNG.
-    const rand = random(map + 51439)
-    for (let i = 0; i < [45, 21, 258, 12][map]; i++) {
-      const x = 2 + rand() * 96,
-        y = 2 + rand() * 66,
+    const rand = random(plan.field?.seed ?? map + 51439)
+    const extent = plan.field ? fieldBounds(map, 6) : grid
+    for (let i = 0; i < [45, 21, 258, 12][map] * (plan.field ? 2.55 : 1); i++) {
+      const x = extent.left + 2 + rand() * (extent.width - 4),
+        y = extent.top + 2 + rand() * (extent.height - 4),
         radius = 1.3 + rand() * 2
       if (
+        !grid.contains({ x, y }, 0) ||
         this.homes.some((h) => inside(h, { x, y }, -radius)) ||
         (map === 3 && x > 19 && x < 81 && y > 20 && y < 50)
       )
         continue
       this.brush.push({ x, y, radius })
-      for (let j = Math.max(0, Math.floor(y - radius)); j < Math.min(70, y + radius); j++)
-        for (let k = Math.max(0, Math.floor(x - radius)); k < Math.min(100, x + radius); k++) {
+      for (
+        let j = Math.max(grid.top, Math.floor(y - radius));
+        j < Math.min(grid.bottom, y + radius);
+        j++
+      )
+        for (
+          let k = Math.max(grid.left, Math.floor(x - radius));
+          k < Math.min(grid.right, x + radius);
+          k++
+        ) {
           const r = Math.hypot(k + 0.5 - x, j + 0.5 - y) / radius
-          if (r < 1) this.foliage[cell(k, j)] = Math.min(1, this.foliage[cell(k, j)] + 1 - r * r)
+          if (r < 1)
+            this.foliage[cell(k, j, grid)] = Math.min(1, this.foliage[cell(k, j, grid)] + 1 - r * r)
         }
     }
     for (const home of this.homes) {
@@ -244,13 +272,16 @@ export class Environment {
     return light
   }
   smokeAt(p: Point) {
-    return Math.min(1, this.smoke.get(airCell(p.x, p.y, (p.lift ?? 0) + step, this.legacyAir)) ?? 0)
+    return Math.min(
+      1,
+      this.smoke.get(airCell(p.x, p.y, (p.lift ?? 0) + step, this.legacyAir, this.bounds)) ?? 0,
+    )
   }
   density(p: Point) {
-    return p.lift ? 0 : (this.foliage[cell(p.x, p.y)] ?? 0)
+    return p.lift ? 0 : (this.foliage[cell(p.x, p.y, this.bounds)] ?? 0)
   }
   rain(p: Point) {
-    return intensity(this.conditions, this.wind, p, this.time, 'Rain')
+    return intensity(this.conditions, this.wind, p, this.time, 'Rain', this.bounds)
   }
   exposedRain(p: Point) {
     const rain = this.rain(p)
@@ -259,7 +290,7 @@ export class Environment {
   localWeather(p: Point) {
     const { weather, front } = this.conditions
     if (!front) return weather
-    const mix = frontMix(this.wind, p, this.time - front.start)
+    const mix = frontMix(this.wind, p, this.time - front.start, this.bounds)
     if (mix <= 0) return weather
     if (mix >= 1) return front.weather
     return weather + ' → ' + front.weather + ' ' + Math.round(mix * 100) + '%'
@@ -283,14 +314,16 @@ export class Environment {
       const t = (i + 0.5) / n
       const x = from.x + (to.x - from.x) * t,
         y = from.y + (to.y - from.y) * t
-      const index = cell(x, y)
+      const index = cell(x, y, this.bounds)
       const leaves = this.foliage[index]
       if (!leaves && !this.smoke.size && !traceWeather) continue
       const z = start + (end - start) * t - elevation(this, x, y)
       if (traceWeather && this.sheltered({ x, y, lift: z })) covered++
-      else if (front) changed += frontMix(this.wind, { x, y }, time - front.start)
+      else if (front) changed += frontMix(this.wind, { x, y }, time - front.start, this.bounds)
       const smoke =
-        this.smoke.get(airCell(x, y, this.legacyAir ? Math.max(step, z - 0.22) : z, this.legacyAir)) ?? 0
+        this.smoke.get(
+          airCell(x, y, this.legacyAir ? Math.max(step, z - 0.22) : z, this.legacyAir, this.bounds),
+        ) ?? 0
       depth += leaves * clamp(2.22 - z, 0, 1.3) * 0.126 + Math.min(1, smoke) * 0.94
     }
     const outside = ranges[this.conditions.weather]
@@ -305,7 +338,7 @@ export class Environment {
     return Math.max(0.02, (0.19 + 0.81 * light) * haze * Math.exp(-depth))
   }
   emit(p: Point, amount: number) {
-    const key = airCell(p.x, p.y, (p.lift ?? 0) + step, this.legacyAir)
+    const key = airCell(p.x, p.y, (p.lift ?? 0) + step, this.legacyAir, this.bounds)
     this.smoke.set(key, (this.smoke.get(key) ?? 0) + amount)
   }
   // Advect and diffuse four times per second. A stairwell or breach connects
@@ -313,11 +346,13 @@ export class Environment {
   private airflow(key: number) {
     const cached = this.flow.get(key)
     if (cached) return cached
-    const p = smokePosition(key, this.legacyAir)
+    const { width, area: layer } = this.bounds
+    const neighbors = [1, -1, width, -width, layer, -layer]
+    const p = smokePosition(key, this.legacyAir, this.bounds)
     const home = this.homes.find((h) => inside(h, p))
     const exits = neighbors.filter((delta) => {
       if (key + delta < 0 || key + delta >= 6 * layer) return false
-      const q = smokePosition(key + delta, this.legacyAir)
+      const q = smokePosition(key + delta, this.legacyAir, this.bounds)
       if (distance(p, q) > 1) return false
       if (!this.legacyAir && home && Math.abs(delta) === layer && p.lift < storey !== q.lift < storey) {
         // Roofs and slabs seal both directions. Only a hole or stairwell
@@ -340,6 +375,7 @@ export class Environment {
     return flow
   }
   spread() {
+    const layer = this.bounds.area
     const next = new Map<number, number>()
     const add = (k: number, v: number) => next.set(k, (next.get(k) ?? 0) + v)
     for (const [key, mass] of this.smoke) {
@@ -347,7 +383,7 @@ export class Environment {
       const wet = indoor
         ? 0
         : this.conditions.front
-          ? this.rain(smokePosition(key))
+          ? this.rain(smokePosition(key, false, this.bounds))
           : Number(this.conditions.weather === 'Rain')
       const remaining = mass * (wet === 1 ? 0.88 : 0.95 - 0.07 * wet)
       let held = remaining
@@ -387,10 +423,10 @@ export class Environment {
         continue
       const p = { x: u.x + 3 * Math.cos(u.face), y: u.y + 3 * Math.sin(u.face), lift: u.lift }
       if (
-        p.x < 1 ||
-        p.x >= 99 ||
-        p.y < 1 ||
-        p.y >= 69 ||
+        p.x < this.bounds.left + 1 ||
+        p.x >= this.bounds.right - 1 ||
+        p.y < this.bounds.top + 1 ||
+        p.y >= this.bounds.bottom - 1 ||
         this.boxes.some(
           (o) =>
             !!o.upper === !!u.lift &&

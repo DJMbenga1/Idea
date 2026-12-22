@@ -1,3 +1,4 @@
+import { original } from './bounds'
 import type { Point } from './arena'
 import { clamp, type Conditions, type Weather, type Wind, type Rules } from './model'
 
@@ -27,18 +28,18 @@ export function fieldConditions(c: Conditions, rules: Rules): Conditions {
 
 // The leading edge enters at start. Every point changes over four seconds
 // as the front passes it. Without wind the whole map changes together.
-export function frontMix(wind: Wind, p: Point, elapsed: number) {
+export function frontMix(wind: Wind, p: Point, elapsed: number, bounds = original) {
   if (elapsed <= 0) return 0
   if (elapsed >= crossing) return 1
   if (wind === 'Calm') return elapsed / crossing
   const along =
     wind === 'East'
-      ? p.x / 100
+      ? (p.x - bounds.left) / bounds.width
       : wind === 'West'
-        ? 1 - p.x / 100
+        ? 1 - (p.x - bounds.left) / bounds.width
         : wind === 'South'
-          ? p.y / 70
-          : 1 - p.y / 70
+          ? (p.y - bounds.top) / bounds.height
+          : 1 - (p.y - bounds.top) / bounds.height
   return clamp((elapsed - clamp(along, 0, 1) * (crossing - transition)) / transition, 0, 1)
 }
 
@@ -49,10 +50,17 @@ export function frontPosition(wind: Wind, elapsed: number) {
   return wind === 'West' || wind === 'North' ? 1 - q : q
 }
 
-export function intensity(c: Conditions, wind: Wind, p: Point, time: number, kind: Weather) {
+export function intensity(
+  c: Conditions,
+  wind: Wind,
+  p: Point,
+  time: number,
+  kind: Weather,
+  bounds = original,
+) {
   const initial = Number(c.weather === kind)
   if (!c.front) return initial
-  const mix = frontMix(wind, p, time - c.front.start)
+  const mix = frontMix(wind, p, time - c.front.start, bounds)
   return initial + (Number(c.front.weather === kind) - initial) * mix
 }
 

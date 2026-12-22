@@ -128,15 +128,7 @@ export function sidestep(b: Battle, u: Unit, v: Unit) {
   if (persistent) distances.push(4.4, -4.4)
   for (const d of distances) {
     const p = { x: u.x - Math.sin(u.face) * left * d, y: u.y + Math.cos(u.face) * left * d }
-    if (
-      p.x < 1 ||
-      p.x > 99 ||
-      p.y < 1 ||
-      p.y > 69 ||
-      !clear(b.boxes, u, p, 0, 0.39) ||
-      blocked(b, u, v, p)
-    )
-      continue
+    if (!b.bounds.contains(p) || !clear(b.boxes, u, p, 0, 0.39) || blocked(b, u, v, p)) continue
     if (
       b.units.some(
         (m) =>

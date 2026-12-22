@@ -1,0 +1,387 @@
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { ArrowLeft, ArrowRight, Check, Crosshair, Radio, Users, ZoomIn, ZoomOut } from 'lucide-react'
+import { distance, type Point } from './arena'
+import {
+  deploymentStrip,
+  fillPositions,
+  patrolSurvey,
+  placementError,
+  type Intelligence,
+} from './deployment'
+import { groundPoint } from './flareView'
+import { campaignRules, clamp, last, places, weapons, type Plan } from './model'
+import { Battle } from './sim'
+import { terrainLabels, playable } from './terrain'
+import { Preview, screenY } from './view'
+import './deploymentBoard.css'
+
+export function FieldBrief({ plan }: { plan: Plan }) {
+  const { width, height } = playable(plan)
+  return (
+    <div className="fieldBrief">
+      <strong>
+        {width} × {height} m
+      </strong>
+      {terrainLabels[plan.mission.map]}
+    </div>
+  )
+}
+
+export function DeploymentBoard({
+  plan,
+  local,
+  watch,
+  close,
+  start,
+}: {
+  plan: Plan
+  local?: boolean
+  watch?: boolean
+  close: () => void
+  start: (plan: Plan) => void
+}) {
+  // Build the same signed operation the simulation will use, without
+  // advancing its clock, consuming stores or recording a deployment.
+  const [b] = useState(() => new Battle(plan, campaignRules))
+  const dialog = useRef<HTMLDialogElement>(null)
+  const map = useRef<HTMLDivElement>(null)
+  const { bounds, terrain } = b
+  const zone = deploymentStrip(b)
+  const squad = b.units.filter((u) => !u.side && !u.reserve && u.convoyIndex == null)
+  const waiting = plan.team.length - squad.length
+  const [selected, select] = useState(0)
+  const [placed, place] = useState<(Point | undefined)[]>(() =>
+    squad.map((_, i) => plan.field?.positions?.[i]),
+  )
+  const [error, report] = useState('')
+  const [cursor, point] = useState<Point>()
+  const [lens, zoom] = useState({ factor: 1, left: 0, top: 0 })
+  const count = placed.filter(Boolean).length
+  const ready = count === squad.length
+  const intel: Intelligence = plan.adversary ? 2 : watch && local ? 2 : watch || local ? 1 : 0
+  const reports = patrolSurvey(b, intel)
+  const project = (p: Point) => ({
+    left: ((p.x - bounds.left) / bounds.width) * 100 + '%',
+    top: ((screenY(b, p) * 1.4 - bounds.top) / bounds.height) * 100 + '%',
+  })
+  const others = placed.filter((p, i): p is Point => !!p && i !== selected)
+  const issue = cursor && placementError(b, cursor, others)
+  const current = squad[selected]
+  const advice = ready
+    ? 'All positions set. Select an operator to move them.'
+    : 'Place ' + last(current.s) + ' on open ground in the gold strip.'
+  useEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+  function magnify(multiplier: number, x = 0.15, y = 0.5) {
+    zoom((old) => {
+      const factor = clamp(old.factor * multiplier, 1, 4)
+      const anchor = (v: number, origin: number) =>
+        clamp(v - ((v - origin) * factor) / old.factor, 1 - factor, 0)
+      return { factor, left: anchor(x, old.left), top: anchor(y, old.top) }
+    })
+  }
+  function choose(i: number) {
+    select(i)
+    report('')
+    point(undefined)
+  }
+  function position(e: MouseEvent) {
+    const rect = map.current!.getBoundingClientRect()
+    const x = bounds.left + ((e.clientX - rect.left) * bounds.width) / rect.width
+    const y = bounds.top + ((e.clientY - rect.top) * bounds.height) / rect.height
+    const p = groundPoint(terrain, x, y)
+    return { x: Math.round(x * 2) / 2, y: Math.round(p.y * 2) / 2 }
+  }
+  function assign(p: Point) {
+    const problem = placementError(b, p, others)
+    if (problem) {
+      report(problem)
+      return
+    }
+    const next = placed.slice()
+    next[selected] = p
+    place(next)
+    const free = next.findIndex((v) => !v)
+    choose(free < 0 ? selected : free)
+  }
+  function key(e: React.KeyboardEvent) {
+    e.stopPropagation()
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    const k = e.key
+    if (/^[1-9]$/.test(k) && +k <= squad.length) choose(+k - 1)
+    else if (k === '+' || k === '=') magnify(1.35)
+    else if (k === '-') magnify(1 / 1.35)
+    else if (k === '0') magnify(0)
+    else if (k === 'Delete' || k === 'Backspace') {
+      place(placed.map((p, i) => (i === selected ? undefined : p)))
+      choose(selected)
+    } else if (k.startsWith('Arrow')) {
+      const d = e.shiftKey ? 4 : 1
+      const p = cursor ?? placed[selected] ?? current
+      point({
+        x: clamp(p.x + (k === 'ArrowLeft' ? -d : k === 'ArrowRight' ? d : 0), zone.left, zone.right),
+        y: clamp(p.y + (k === 'ArrowUp' ? -d : k === 'ArrowDown' ? d : 0), zone.top, zone.bottom),
+      })
+      report('')
+    } else if (k === 'Enter' && cursor && !(e.target instanceof HTMLButtonElement)) assign(cursor)
+    else return
+    e.preventDefault()
+    dialog.current!.focus()
+  }
+  return createPortal(
+    <dialog
+      ref={dialog}
+      className="deploymentBoard"
+      aria-label="Squad deployment"
+      onKeyDown={key}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+    >
+      <div className="deploymentHead">
+        <button onClick={close}>
+          <ArrowLeft size={16} /> Back <kbd>Esc</kbd>
+        </button>
+        <h2>
+          {places[b.map]} <span>/</span>{' '}
+          {plan.adversary
+            ? 'Playground'
+            : (plan.mission.task ?? (plan.mission.defend ? 'Defense' : 'Capture'))}
+        </h2>
+        <FieldBrief plan={plan} />
+      </div>
+      <div className="deploymentMap">
+        <div className="surveyBar">
+          <b>
+            <Crosshair size={15} /> Starting positions
+          </b>
+          <span>Wheel to zoom</span>
+          <button title="Zoom out [−]" onClick={() => magnify(1 / 1.35)}>
+            <ZoomOut size={16} />
+          </button>
+          <button title="Fit field [0]" onClick={() => magnify(0)}>
+            {Math.round(lens.factor * 100)}%
+          </button>
+          <button title="Zoom in [+]" onClick={() => magnify(1.35)}>
+            <ZoomIn size={16} />
+          </button>
+        </div>
+        <div className="surveyFrame">
+          <div
+            className="surveyWindow"
+            onWheel={(e) => {
+              const r = e.currentTarget.getBoundingClientRect()
+              magnify(
+                Math.exp(-e.deltaY * 0.0015),
+                (e.clientX - r.left) / r.width,
+                (e.clientY - r.top) / r.height,
+              )
+            }}
+          >
+            <div
+              className="surveyMap"
+              ref={map}
+              role="application"
+              tabIndex={0}
+              aria-label="Deployment map"
+              style={{
+                width: lens.factor * 100 + '%',
+                height: lens.factor * 100 + '%',
+                left: lens.left * 100 + '%',
+                top: lens.top * 100 + '%',
+              }}
+              onMouseMove={(e) => {
+                point(position(e))
+                report('')
+              }}
+              onMouseLeave={() => point(undefined)}
+              onClick={(e) => {
+                const p = position(e)
+                const i = placed.findIndex((v) => v && distance(v, p) < 1.6)
+                if (i >= 0 && i !== selected) choose(i)
+                else assign(p)
+              }}
+            >
+              <Preview plan={b.plan} survey />
+              <svg
+                className="surveyGrid"
+                viewBox={[bounds.left, bounds.top, bounds.width, bounds.height].join(' ')}
+                preserveAspectRatio="none"
+                aria-hidden
+              >
+                <defs>
+                  <pattern
+                    id="surveyLines"
+                    patternUnits="userSpaceOnUse"
+                    width="10"
+                    height="10"
+                    x={bounds.left}
+                    y={bounds.top}
+                  >
+                    <path d="M10 0H0V10" fill="none" stroke="#eaecd4" opacity=".32" strokeWidth=".13" />
+                  </pattern>
+                  <pattern id="surveyHatch" patternUnits="userSpaceOnUse" width="2" height="2">
+                    <path d="M0 2L2 0" stroke="#ffd267" strokeWidth=".24" opacity=".35" />
+                  </pattern>
+                </defs>
+                <rect
+                  x={bounds.left}
+                  y={bounds.top}
+                  width={bounds.width}
+                  height={bounds.height}
+                  fill="url(#surveyLines)"
+                />
+                <path
+                  d={`M${bounds.left} ${bounds.top}h${bounds.width}v${bounds.height}h${-bounds.width}Z M${zone.left} ${zone.top}H${zone.right}V${zone.bottom}H${zone.left}Z`}
+                  fillRule="evenodd"
+                  fill="#001c19"
+                  opacity=".22"
+                />
+                <rect
+                  x={zone.left}
+                  y={zone.top}
+                  width={zone.right - zone.left}
+                  height={zone.bottom - zone.top}
+                  fill="url(#surveyHatch)"
+                  stroke="#ffdc81"
+                  strokeWidth=".32"
+                  strokeDasharray="1.5 .6"
+                />
+                {intel === 1 &&
+                  reports.map((p, i) => (
+                    <rect
+                      key={i}
+                      x={p.x - 10}
+                      y={p.y - 10}
+                      width={20}
+                      height={20}
+                      fill="#ff513c42"
+                      stroke="#ff9982"
+                      strokeWidth=".3"
+                      strokeDasharray="1 1"
+                    />
+                  ))}
+              </svg>
+              {intel === 2 &&
+                reports.map((p, i) => (
+                  <i key={i} className="patrolFix" style={project(p)} aria-label="Patrol position" />
+                ))}
+              {!b.crew.length && !plan.elimination && (
+                <span className="surveyGoal" style={project(b.center)}>
+                  {b.war?.current.zone ?? 'A'}
+                </span>
+              )}
+              {placed.map(
+                (p, i) =>
+                  p && (
+                    <button
+                      key={i}
+                      className={'operatorFix' + (i === selected ? ' chosen' : '')}
+                      style={project(p)}
+                      aria-label={'Move ' + squad[i].s.name}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        choose(i)
+                      }}
+                    >
+                      {i + 1}
+                    </button>
+                  ),
+              )}
+              {cursor && (
+                <i className={'surveyCursor' + (issue ? ' invalid' : '')} style={project(cursor)} />
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="surveyStatus" role="status">
+          <span className={error ? 'warning' : ''}>{error || advice}</span>
+          <span>Arrows + Enter · Del removes</span>
+        </div>
+      </div>
+      <div className="deploymentPanel">
+        <div className="surveyBar">
+          <b>
+            <Users size={16} /> {plan.adversary ? 'Gold' : 'PMC'} squad
+          </b>
+          {count} / {squad.length} set
+        </div>
+        <div className="deploymentRoster">
+          {squad.map(({ s }, i) => (
+            <button key={s.id} aria-pressed={selected === i} onClick={() => choose(i)}>
+              <kbd>{i + 1}</kbd>
+              <span>
+                {s.name}
+                <small>
+                  {weapons[s.gun].name} ·{' '}
+                  {i === 0 ? 'Leader' : s.medic ? 'Medic' : (s.role ?? 'Rifleman')}
+                </small>
+              </span>
+              {placed[i] ? <Check size={18} /> : <i />}
+            </button>
+          ))}
+          {waiting > 0 && <small>{waiting} held in reserve</small>}
+        </div>
+        <div className="deployActions">
+          <button
+            onClick={() => {
+              place(fillPositions(b, placed))
+              choose(selected)
+            }}
+            disabled={ready}
+          >
+            Auto-fill
+          </button>
+          <button
+            onClick={() => {
+              place(squad.map(() => undefined))
+              choose(0)
+            }}
+            disabled={!count}
+          >
+            Clear all
+          </button>
+        </div>
+        <div className="surveyIntel">
+          <b>
+            <Radio size={16} /> {['No patrol fixes', 'Reported areas', 'Confirmed positions'][intel]}
+          </b>
+          <p>
+            {plan.adversary
+              ? 'Playground survey'
+              : (local ? 'Local sources' : 'No local source') +
+                ' · ' +
+                (watch ? 'Watch matched' : 'No matching watch')}
+          </p>
+          <small>
+            {
+              [
+                'Recruit a local source or match the shortwave watch to locate patrol areas.',
+                'Red squares show 20 m patrol areas. Combine both sources for exact positions.',
+                'Red diamonds mark enemy starts. Reserves are excluded.',
+              ][intel]
+            }
+          </small>
+        </div>
+        <button
+          className="deployStart"
+          disabled={!ready}
+          onClick={() =>
+            start({
+              ...plan,
+              field: { ...plan.field!, positions: placed.filter((p): p is Point => !!p) },
+            })
+          }
+        >
+          Start battle <ArrowRight size={19} />
+        </button>
+      </div>
+    </dialog>,
+    document.body,
+  )
+}

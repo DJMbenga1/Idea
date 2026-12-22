@@ -1,3 +1,4 @@
+import { original } from './bounds'
 import { visibleFraction } from './environment'
 import { sameLevel } from './evidence'
 import { clear, distance, inside, sight, type Point } from './arena'
@@ -16,7 +17,11 @@ export function relevance(c: Sector, now: number) {
 export function projected(c: Contact, seconds: number, b?: Battle): Point {
   // Extend *observed* motion briefly. Never read a hidden actor's heading.
   const t = clamp(seconds, 0, 1.25)
-  const p: Point = { x: clamp(c.x + c.vx * t, 1, 99), y: clamp(c.y + c.vy * t, 1, 69) }
+  const bounds = b?.bounds ?? original
+  const p: Point = {
+    x: clamp(c.x + c.vx * t, bounds.left + 1, bounds.right - 1),
+    y: clamp(c.y + c.vy * t, bounds.top + 1, bounds.bottom - 1),
+  }
   if (b && b.revision >= 18 && c.lift != null) {
     p.lift = c.lift
     if (c.lift && !b.paths.stairs.some((s) => inside(s.home, c) && inside(s.home, p)))
@@ -42,8 +47,16 @@ export function rememberArea(b: Battle, u: Unit, c: Contact) {
     const room = p.lift && b.paths.stairs.find((s) => inside(s.home, p))?.home
     m.sectors.push({
       ...(p.lift != null ? { lift: p.lift } : {}),
-      x: clamp(Math.round(p.x / 5) * 5, room ? room.x + 0.5 : 2, room ? room.x + room.w - 0.5 : 98),
-      y: clamp(Math.round(p.y / 5) * 5, room ? room.y + 0.5 : 2, room ? room.y + room.d - 0.5 : 68),
+      x: clamp(
+        Math.round(p.x / 5) * 5,
+        room ? room.x + 0.5 : b.bounds.left + 2,
+        room ? room.x + room.w - 0.5 : b.bounds.right - 2,
+      ),
+      y: clamp(
+        Math.round(p.y / 5) * 5,
+        room ? room.y + 0.5 : b.bounds.top + 2,
+        room ? room.y + room.d - 0.5 : b.bounds.bottom - 2,
+      ),
       at: b.time,
       until: b.time + duration,
       reports: 1,

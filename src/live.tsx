@@ -219,6 +219,7 @@ export function Live({
   const [side, inspect] = useState<number>(focus?.side ?? 0)
   const lab = !!b.plan.adversary
   const reviewable = lab || replay
+  const squadView = !reviewable && !!b.plan.field
   const [inspecting, openInspector] = useState(!moment?.field && reviewable && (!exercise || replay))
   const paired =
     cinema && focus && reviewable && companion != null
@@ -422,16 +423,16 @@ export function Live({
   const furthest = useRef(tape?.end ?? b)
   const { canvas: actors, figures, software } = useFigures()
   const tail = useRef(0)
-  const opening = useRef(!tape && !exercise && !moment && b.tick === 0)
+  const opening = useRef(!b.plan.field && !tape && !exercise && !moment && b.tick === 0)
   const particles = useRef<HTMLCanvasElement>(null)
   const hud = useRef<HTMLCanvasElement>(null)
   const [, refresh] = useState(0)
   const overview = () =>
-    rescue
+    rescue && !b.plan.field
       ? { x: 21, y: 25, zoom: 2.35 }
       : drill
         ? { x: 16, y: 24.5, zoom: 4.5 }
-        : { x: 50, y: 25, zoom: 1 }
+        : { x: 50, y: 25, zoom: b.bounds.zoom }
   const canvas = useRef<HTMLCanvasElement>(null),
     camera = useRef<Camera>(focus ? { x: 50, y: 25, zoom: 10.5 } : overview())
   const initial = useRef(record)
@@ -610,6 +611,7 @@ export function Live({
     pause(false)
   }
   function track(unit: Unit) {
+    if (squadView && unit.side) return
     scan(undefined)
     patient.current = undefined
     impact.current = undefined
@@ -629,7 +631,7 @@ export function Live({
     auto(false)
     if (plotted != null || signal != null) mark(undefined)
     if (cinema) lens.current = clamp(lens.current * f, 0.33, 2.2)
-    else cam.zoom = clamp(cam.zoom * f, 1, 44)
+    else cam.zoom = clamp(cam.zoom * f, b.bounds.zoom, 44)
     update()
   }
   function reset() {
@@ -651,7 +653,7 @@ export function Live({
     selectUnit(unit.s.id)
     inspect(unit.side)
     if (focus) track(unit)
-    else if (opening.current || camera.current.zoom > 1.01 || director) reset()
+    else if (opening.current || camera.current.zoom > b.bounds.zoom + 0.01 || director) reset()
   }
   function showMap() {
     reset()
@@ -821,7 +823,7 @@ export function Live({
     }
     if (found && stop === 'flare') {
       reset()
-      camera.current = { x: 50, y: 25, zoom: 1 }
+      camera.current = { x: 50, y: 25, zoom: b.bounds.zoom }
       reportMiss(undefined)
       return
     }
@@ -908,7 +910,8 @@ export function Live({
         return
       }
     }
-    if (!(found && medicalStops.includes(stop)) && !focus && camera.current.zoom > 1.01) reset()
+    if (!(found && medicalStops.includes(stop)) && !focus && camera.current.zoom > b.bounds.zoom + 0.01)
+      reset()
     update()
   }
   function command(order: Order) {
@@ -991,6 +994,7 @@ export function Live({
           observer,
           displayedFloor,
           focus ?? (inspecting ? subject : undefined),
+          squadView,
         )
         if (unit) {
           if (inspecting && !focus && camera.current.zoom < 4) choose(unit)
@@ -1216,7 +1220,7 @@ export function Live({
           cam.zoom = 1
         }
       }
-      if (director && !aiming && b.cut) {
+      if (director && !aiming && b.cut && (!squadView || !b.cut.subject.side)) {
         const frame = composition(b, b.cut)
         const mix = previousCut !== b.cut ? 1 : 1 - Math.exp(-12 * Math.max(0, b.time - lastFrame))
         cam.x += (frame.x - cam.x) * mix
@@ -1269,7 +1273,7 @@ export function Live({
             hud.current,
             figures.current,
             b,
-            aiming ? { x: 50, y: 25, zoom: 1 } : cam,
+            aiming ? { x: 50, y: 25, zoom: b.bounds.zoom } : cam,
             gore,
             aiming ? undefined : focus,
             renderTime,
@@ -1285,6 +1289,7 @@ export function Live({
             displayedFloor,
             hearing,
             displayFront,
+            squadView,
           )
           if (paired)
             second.current?.paint(
@@ -1510,7 +1515,7 @@ export function Live({
                 if (p && b.launchFlare(p.x, p.y)) {
                   if (!cinema) {
                     reset()
-                    camera.current = { x: 50, y: 25, zoom: 1 }
+                    camera.current = { x: 50, y: 25, zoom: b.bounds.zoom }
                   }
                   recordChange()
                 }
@@ -1580,7 +1585,7 @@ export function Live({
             className="renderMode"
             title={'Simulation v' + b.rules + (software ? ' · Software 3D' : ' · WebGL 3D')}
           >
-            {director && b.cut && (
+            {director && b.cut && (!squadView || !b.cut.subject.side) && (
               <b className="gold">
                 {b.cut.label} · {last(b.cut.subject.s)}
               </b>
@@ -2107,7 +2112,7 @@ export function Live({
                   <button onClick={() => inspect(0)} className={side === 0 ? 'gold' : ''}>
                     {lab ? 'Gold' : 'PMC'} · {active(0)}
                   </button>
-                  {!drill && (
+                  {!drill && !squadView && (
                     <button onClick={() => inspect(1)} className={side === 1 ? 'red' : ''}>
                       {lab ? 'Red' : b.plan.mission.enemy} · {active(1)}
                     </button>

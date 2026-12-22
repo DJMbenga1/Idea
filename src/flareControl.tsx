@@ -46,6 +46,7 @@ export function FlareAim({
   close: (p?: Point) => void
 }) {
   const env = b.environment!
+  const { bounds } = b
   const [point, setPoint] = useState<Point>(b.center)
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
@@ -72,7 +73,10 @@ export function FlareAim({
     }
   }, [canvas])
   const move = (x: number, y: number) => {
-    const target = { x: clamp(Math.round(x), 0, 100), y: clamp(Math.round(y), 0, 70) }
+    const target = {
+      x: clamp(Math.round(x), bounds.left, bounds.right),
+      y: clamp(Math.round(y), bounds.top, bounds.bottom),
+    }
     setPoint(target)
     return target
   }
@@ -80,7 +84,7 @@ export function FlareAim({
     const ctm = e.currentTarget.getScreenCTM()
     if (!ctm) return
     const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
-    if (x < 0 || x > 100 || y < 0 || y > 50) return
+    if (!bounds.contains({ x, y: (y * 7) / 5 }, 0)) return
     return move(x, groundPoint(env, x, (y * 7) / 5).y)
   }
   const end = drift(point, env.wind, burn)
@@ -110,7 +114,12 @@ export function FlareAim({
       }}
     >
       <svg
-        viewBox="0 0 100 50"
+        viewBox={[
+          50 - 50 / bounds.zoom,
+          25 - 25 / bounds.zoom,
+          100 / bounds.zoom,
+          50 / bounds.zoom,
+        ].join(' ')}
         aria-label="Flare target map"
         onMouseMove={(e) => pointer(e)}
         onClick={(e) => {

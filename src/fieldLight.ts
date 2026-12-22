@@ -22,8 +22,8 @@ export type FieldLight = {
 
 export function airAt(env: Environment, focus: Point, time: number) {
   if (env.sheltered(focus)) return
-  const fog = intensity(env.conditions, env.wind, focus, time, 'Fog')
-  const rain = intensity(env.conditions, env.wind, focus, time, 'Rain')
+  const fog = intensity(env.conditions, env.wind, focus, time, 'Fog', env.bounds)
+  const rain = intensity(env.conditions, env.wind, focus, time, 'Rain', env.bounds)
   return {
     fog,
     rain,

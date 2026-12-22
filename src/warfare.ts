@@ -89,7 +89,10 @@ export class Warfare {
     b.pending = undefined
     for (const u of b.units) {
       if (u.side !== side || u.down || u.reserve) continue
-      u.goal = { x: side ? 97 : 3, y: Math.max(4, Math.min(66, u.y)) }
+      u.goal = {
+        x: side ? b.bounds.right - 3 : b.bounds.left + 3,
+        y: Math.max(b.bounds.top + 4, Math.min(b.bounds.bottom - 4, u.y)),
+      }
       u.path = []
       u.post = u.cover = undefined
       u.nextThink = b.time
@@ -109,7 +112,11 @@ export class Warfare {
     if (!this.retreat) return false
     const { side, until } = this.retreat
     const clear = b.units.every(
-      (u) => u.down || u.reserve || u.side !== side || (side ? u.x >= 91 : u.x <= 9),
+      (u) =>
+        u.down ||
+        u.reserve ||
+        u.side !== side ||
+        (side ? u.x >= b.bounds.right - 9 : u.x <= b.bounds.left + 9),
     )
     const opposition = b.units.some((u) => u.side !== side && !u.down)
     if (!opposition || clear || b.time >= until || b.time >= b.duration) {
@@ -215,8 +222,8 @@ export class Warfare {
         const p = { x, y: 35 + sign * offset }
         if (
           clear(b.boxes, p, p, 0, 1) &&
-          b.paths.find({ x: 5, y: 35 }, p).length &&
-          b.paths.find({ x: 95, y: 35 }, p).length
+          b.paths.find({ x: b.bounds.left + 4, y: 35 }, p).length &&
+          b.paths.find({ x: b.bounds.right - 4, y: 35 }, p).length
         )
           return p
       }

@@ -56,7 +56,7 @@ export type FieldTape = {
 }
 
 // Preserve one fix each second, the nearest preceding fix for each call,
-// and the last fix on the original 100 x 70 grid. No enemy movements or unseen positions are filed.
+// and the last fix on the recorded field grid. No enemy movements or unseen positions are filed.
 export function archiveNet(b: Battle, hz: number): FieldTape {
   const tracks = b.units
     .filter((u) => !u.side && u.convoyIndex == null && !u.reserve)

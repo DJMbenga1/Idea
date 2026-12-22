@@ -74,10 +74,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   if (p && d <= 0.001 && u.path[0] === p) u.path.shift()
   if (
     Math.hypot(x, y) < 0.001 ||
-    q.x < 1 ||
-    q.x > 99 ||
-    q.y < 1 ||
-    q.y > 69 ||
+    !b.bounds.contains(q) ||
     !clear(b.boxes, u, q, 0, 0.38) ||
     (p && !clear(b.boxes, q, p, 0, 0.38)) ||
     b.units.some(

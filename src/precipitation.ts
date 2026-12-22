@@ -4,7 +4,7 @@ import { random } from './model'
 import type { OrbitView } from './orbit'
 import { intensity, winds } from './weather'
 
-type Sky = Pick<Environment, 'conditions' | 'wind'>
+type Sky = Partial<Pick<Environment, 'bounds'>> & Pick<Environment, 'conditions' | 'wind'>
 export function rainy({ conditions: c }: Sky) {
   return c.weather === 'Rain' || c.front?.weather === 'Rain'
 }
@@ -12,7 +12,7 @@ export function rainy({ conditions: c }: Sky) {
 // Sample the recent front analytically. There is no wetness buffer to clear
 // or rebuild on a seek. A passing shower leaves water behind for 18 seconds.
 export function wetness(env: Sky, p: Point, time: number) {
-  const rain = (t: number) => intensity(env.conditions, env.wind, p, t, 'Rain')
+  const rain = (t: number) => intensity(env.conditions, env.wind, p, t, 'Rain', env.bounds)
   if (!env.conditions.front) return rain(time)
   return 0.32 * rain(time) + 0.28 * rain(time - 3) + 0.23 * rain(time - 9) + 0.17 * rain(time - 18)
 }
@@ -51,7 +51,7 @@ export function rainField(
         const rng = random(seed ^ Math.imul(i, 0x13579bd))
         const age = (phase - i) / 4
         const site = { x: x + rng(), y: y + rng() }
-        if (rng() >= intensity(env.conditions, env.wind, site, time - age, 'Rain')) continue
+        if (rng() >= intensity(env.conditions, env.wind, site, time - age, 'Rain', env.bounds)) continue
         if (env.sheltered(site)) continue
         const speed = 6.5 + 2 * rng()
         const height = Math.max(0, -speed * age)

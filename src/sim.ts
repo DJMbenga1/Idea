@@ -1,3 +1,5 @@
+import { deployField } from './deployment'
+import { original } from './bounds'
 import { recordStride } from './locomotion'
 import { duration, updateObjective } from './operations'
 import { direct, type Cut } from './director'
@@ -452,6 +454,9 @@ export class Battle {
   }
   readonly revision: number
   readonly physicsRevision: number
+  get bounds() {
+    return this.environment?.bounds ?? original
+  }
   get terrain() {
     return this.environment ?? this.map
   }
@@ -489,7 +494,7 @@ export class Battle {
     public plan: Plan,
     // Old presets and unlabelled Human Cost checkpoints predate weather.
     // New deployments always include conditions or an explicit rules version.
-    public rules: Rules = plan.conditions ? currentRules : '0.7.3',
+    public rules: Rules = plan.field ? campaignRules : plan.conditions ? currentRules : '0.7.3',
   ) {
     // v0.6.12 and the Human Cost series branched from v0.6.11 independently.
     // The two sets of rules first run together in v0.7.3.
@@ -633,6 +638,7 @@ export class Battle {
       )
     }
     if (this.revision >= 30 && !mission.rescue && !plan.triageDrill) this.war = new Warfare(this)
+    if (plan.field) deployField(this)
     for (const u of this.units) {
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s, this.revision >= 24)
@@ -734,7 +740,7 @@ export class Battle {
       !this.canFlare ||
       !Number.isFinite(x) ||
       !Number.isFinite(y) ||
-      !(x >= 0 && x <= 100 && y >= 0 && y <= 70)
+      !this.bounds.contains({ x, y }, 0)
     )
       return false
     this.environment!.flare = { x, y, start: this.time }

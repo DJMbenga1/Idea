@@ -9,8 +9,14 @@ export const upstairs = (p: Point) => (p.lift ?? 0) > storey / 2
 
 // Resolve each house separately, after applying the observer's knowledge.
 // Rendering and picking must agree, even during a climb or a rewind.
-export function floorView(b: Battle, mode: Floor, observer?: Unit, priority?: Unit) {
-  const seen = b.units.filter((u) => observable(u, observer))
+export function floorView(b: Battle, mode: Floor, observer?: Unit, priority?: Unit, squadView = false) {
+  const seen = b.units.filter(
+    (u) =>
+      observable(u, observer) &&
+      (!squadView ||
+        !u.side ||
+        b.units.some((v) => !v.side && !v.down && !v.reserve && observable(u, v))),
+  )
   const above = new Set<Box>()
   const hidden = new Map<Box, number>()
   const twoStorey = b.paths.stairs

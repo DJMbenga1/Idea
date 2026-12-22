@@ -3,7 +3,8 @@ export const storey = 3.15
 export type Stair = { lower: Point; upper: Point; home: Box }
 // Classic recordings pass their original map number. The living battlefield
 // supplies the environment so old maps keep their exact height functions.
-export type Terrain = number | { map: number }
+export type Bank = [number, number, number, number, number]
+export type Terrain = number | { map: number; banks?: Bank[] }
 export const altitude = (map: Terrain, p: Point) => elevation(map, p.x, p.y) + (p.lift ?? 0)
 export function inside(o: Pick<Box, 'x' | 'y' | 'w' | 'd'>, p: Point, inset = 0) {
   return p.x >= o.x + inset && p.x <= o.x + o.w - inset && p.y >= o.y + inset && p.y <= o.y + o.d - inset
@@ -349,10 +350,32 @@ export class Paths {
           if (clear(boxes, p, p, 0, 0.4)) this.nodes.push(p)
         }
     if (interior) {
+      // The walking list already contains one floor and no doors. Reject
+      // distant boxes before running the slab test for each pair of corners.
+      const barriers = boxes
+        .filter((o) => o.h > 0)
+        .map((o) => ({
+          o,
+          left: o.x - 0.4,
+          right: o.x + o.w + 0.4,
+          top: o.y - 0.4,
+          bottom: o.y + o.d + 0.4,
+        }))
+      const linked = (a: Point, b: Point) => {
+        const left = Math.min(a.x, b.x),
+          right = Math.max(a.x, b.x)
+        const top = Math.min(a.y, b.y),
+          bottom = Math.max(a.y, b.y)
+        for (const wall of barriers) {
+          if (wall.left > right || wall.right < left || wall.top > bottom || wall.bottom < top) continue
+          if (intersect(a, b.x - a.x, b.y - a.y, wall.o, 0.4) <= 1) return false
+        }
+        return true
+      }
       this.links = this.nodes.map(() => [])
       for (let i = 0; i < this.nodes.length; i++)
         for (let j = 0; j < i; j++)
-          if (clear(boxes, this.nodes[i], this.nodes[j], 0, 0.4)) {
+          if (linked(this.nodes[i], this.nodes[j])) {
             this.links[i].push(j)
             this.links[j].push(i)
           }
@@ -445,17 +468,22 @@ const banks = [
   ]),
 )
 
-export function elevation(map: Terrain, x: number, y: number) {
+function bankHeight(slopes: number[][], x: number, y: number) {
+  let height = 0
+  for (const bank of slopes) {
+    const dx = (x - bank[0]) / bank[2]
+    if (Math.abs(dx) >= 1) continue
+    const dy = (y - bank[1]) / bank[3]
+    const t = 1 - dx * dx - dy * dy
+    if (t > 0) height += bank[4] * t * t
+  }
+  return height
+}
+
+export function elevation(map: Terrain, x: number, y: number): number {
+  const extra = typeof map !== 'number' && map.banks ? bankHeight(map.banks, x, y) : 0
   if (typeof map !== 'number' && map.map !== 2) {
-    let height = 0
-    for (const bank of banks[map.map]) {
-      const dx = (x - bank[0]) / bank[2]
-      if (Math.abs(dx) >= 1) continue
-      const dy = (y - bank[1]) / bank[3]
-      const t = 1 - dx * dx - dy * dy
-      if (t > 0) height += bank[4] * t * t
-    }
-    return height
+    return extra + bankHeight(banks[map.map], x, y)
   }
   if (typeof map === 'number' && map !== 2) return 0
   const ridge = (cx: number, cy: number, width: number, depth: number) =>
@@ -464,7 +492,8 @@ export function elevation(map: Terrain, x: number, y: number) {
     3.5 * ridge(39, 24, 10, 10) +
     3.5 * ridge(61, 46, 10, 10) +
     1.6 * ridge(50, 12, 27, 8) +
-    1.6 * ridge(50, 58, 27, 8)
+    1.6 * ridge(50, 58, 27, 8) +
+    extra
   )
 }
 // A surviving fragment keeps the original foundation height on a slope.
