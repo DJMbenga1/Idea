@@ -1,4 +1,5 @@
 import { footfall } from './footfalls'
+import { edge } from './attributes'
 import { climb as takeStairs, openDoor } from './buildings'
 import { onRubble } from './collapse'
 import { clear, distance, elevation, type Point } from './arena'
@@ -23,7 +24,7 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
           : 1
   return (
     (u.drag?.linked ? 0.64 : 1) *
-    (2.34 + u.s.stats.Fitness * 0.081 - load * 0.061) *
+    (2.34 + u.s.stats.Fitness * 0.081 - load * 0.061 * (1 - edge(u.s, 'Strength') * 0.024)) *
     (1 - u.fatigue * 0.004) *
     (1 - u.human.shock * 0.005 - u.human.exhaustion * 0.002) *
     (1 - impairment(u, 'leg') * 0.77) *
@@ -44,7 +45,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   if ((u.stair || u.lift || p?.lift) && takeStairs(b, u, p, dt)) return
   const load = loadKg(u)
   const acceleration =
-    ((14 + u.s.stats.Fitness * 0.25) / (1 + load * 0.042)) *
+    ((14 + u.s.stats.Fitness * 0.25 + edge(u.s, 'Agility') * 0.38) / (1 + load * 0.042)) *
     (0.65 + 0.35 * u.balance) *
     (1 - impairment(u, 'leg') * 0.4)
   const d = p ? distance(u, p) : 0
@@ -98,10 +99,17 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   const effort =
     (step * 0.45 + climb * 1.9 + change * fraction * 0.056) *
     (1 + load * 0.045) *
+    (1 - edge(u.s, 'Stamina') * 0.024) *
     (1.25 - u.s.stats.Fitness * 0.033) *
     (u.stance === 'Standing' ? 1 : 1.45)
   u.fatigue = clamp(u.fatigue + effort)
-  u.balance = clamp(u.balance - change * fraction * (0.045 + load * 0.0015) - climb * 0.15, 0, 1)
+  u.balance = clamp(
+    u.balance -
+      change * fraction * (0.045 + load * 0.0015) * (1 - edge(u.s, 'Coordination') * 0.03) -
+      climb * 0.15,
+    0,
+    1,
+  )
   if (u.bleeding > 0.16 && u.travel - u.lastDrop > 0.58 / Math.min(1, u.bleeding)) {
     b.drops.push({ x: u.x, y: u.y, lift: u.lift })
     u.lastDrop = u.travel

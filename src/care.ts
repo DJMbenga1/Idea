@@ -1,4 +1,5 @@
 import { changingStance } from './animation'
+import { edge } from './attributes'
 import { triageScore, waiting } from './triage'
 import { collect } from './evacuation'
 import { speak } from './voice'
@@ -188,7 +189,8 @@ export function assess(b: Battle, u: Unit) {
         u.s.stats.Fieldcraft * 0.1 +
         impairment(u, 'arm') * 2 +
         u.human.shock * 0.025) *
-      (u.medic ? 0.65 : 1),
+      (u.medic ? 0.65 : 1) *
+      (1 - edge(u.s, 'Medical') * 0.025),
     started: false,
   }
   u.burst = u.aimed = 0

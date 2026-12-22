@@ -116,7 +116,8 @@ export interface Soldier {
   days: number
   ops: number
   kills: number
-  focus: Skill
+  skills?: Record<import('./attributes').Additional, number>
+  focus: import('./attributes').Attribute
   progress: number
   training: boolean
 }
@@ -302,9 +303,16 @@ export type Rules =
   | '0.8.2'
   | '0.8.3'
   | '0.8.4'
+  | '0.9.0'
+export const campaignRules: Rules = '0.9.0'
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
-  rules === '0.8.0' || rules === '0.8.1' || rules === '0.8.2' || rules === '0.8.3' || rules === '0.8.4'
+  rules === '0.8.0' ||
+  rules === '0.8.1' ||
+  rules === '0.8.2' ||
+  rules === '0.8.3' ||
+  rules === '0.8.4' ||
+  rules === campaignRules
 export interface RecordBattle {
   rules?: Rules
   plan: Plan

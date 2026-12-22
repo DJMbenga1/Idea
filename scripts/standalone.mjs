@@ -20,3 +20,18 @@ const html = read('index.html')
       '<script type="text/plain" id="third-party-notices">' + read('notices.txt') + '</script></body>',
   )
 writeFileSync('dist/Blackridge.html', embed(html))
+
+// Optionally package the output of scripts/careers.ts as a second, independent game.
+if (process.argv[2]) {
+  const company = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+  if (company.files?.[0]?.tours?.length !== 50 || company.battle)
+    throw new Error('Expected a completed 50-deployment career')
+  const data = JSON.stringify(company).replaceAll('<', '\\u003c')
+  const veteran = html
+    .replace(
+      '</head>',
+      () => '<script id="example-company" type="application/json">' + data + '</script></head>',
+    )
+    .replace('<title>Blackridge', '<title>Blackridge · Veteran campaign')
+  writeFileSync('dist/Blackridge-veteran.html', embed(veteran))
+}

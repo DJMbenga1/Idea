@@ -1,3 +1,4 @@
+import { edge } from './attributes'
 import { speak } from './voice'
 import { distance } from './arena'
 import { clamp, last } from './model'
@@ -34,6 +35,8 @@ export function circulation(u: Unit, dt: number) {
 export function breakingPoint(u: Unit) {
   return clamp(
     45 +
+      edge(u.s, 'Courage') * 0.75 +
+      edge(u.s, 'Resilience') * 0.45 +
       u.s.stats.Composure * 1.35 +
       u.s.morale * 0.14 +
       experience(u) * 14 +
