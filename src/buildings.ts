@@ -135,7 +135,12 @@ export function overwatch(b: Battle, side: 0 | 1) {
     (combatRole(b, u) === 'Marksman' ? 10 : combatRole(b, u) === 'Assault' ? -10 : 0)
   const u = team
     .filter(
-      (u) => u !== b.commander(side) && !u.medic && u.s.role !== 'Mover' && b.mode(u) === 'Balanced',
+      (u) =>
+        u !== b.commander(side) &&
+        !u.medic &&
+        combatRole(b, u) !== 'Demolition' &&
+        u.s.role !== 'Mover' &&
+        b.mode(u) === 'Balanced',
     )
     .sort((a, b) => skill(b) - skill(a))[0]
   if (!u) return

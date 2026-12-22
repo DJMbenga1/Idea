@@ -256,6 +256,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
                 : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
       {
         [mode + ' orders']: go,
+        ...(role === 'Medic' && u.target && !advance && !committed
+          ? { 'Stay available for aid': -14 }
+          : {}),
         ...(push && contact ? { 'Assault push': support ? 26 : 21 } : {}),
         ...(marksman && u.target ? { 'Keep firing distance': -25 } : {}),
         ...(b.war && far && !danger && !u.pinned && !covering && !u.aid && !b.war.retreat
@@ -610,6 +613,11 @@ export function intention(b: Battle, u: Unit) {
     return {
       title: 'Withdraw',
       reason: 'Fall back to the deployment line. ' + b.war.retreat.reason + '.',
+    }
+  if (u.breach)
+    return {
+      title: 'Breach obstacle',
+      reason: 'Open a route through the obstacle. Stop if a teammate enters the area.',
     }
   if (u.stair) return { title: u.state, reason: 'Changing floors through the stairwell.' }
   if (u.pinned)

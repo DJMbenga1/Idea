@@ -855,11 +855,9 @@ export function Live({
     }
     if (found && stop === 'breach') {
       const broken = b.rubble.find((r) => r.tick === b.tick)!
-      reviewHit(
-        b.units.find((u) => u.s.id === broken.shooter)!,
-        broken.shot,
-        broken.contact,
-      )
+      const actor = b.units.find((u) => u.s.id === broken.shooter)!
+      if (broken.charge) track(actor)
+      else reviewHit(actor, broken.shot, broken.contact)
       return
     }
     if (found && medicalStops.includes(stop)) {
@@ -1719,7 +1717,12 @@ export function Live({
                 <div>
                   <b className={focus.side ? 'red' : 'gold'}>{focus.s.name}</b>
                   <small>
-                    {weapons[focus.s.gun].name} · {focus.trait} · {focus.medic ? 'Medic · ' : ''}
+                    {weapons[focus.s.gun].name} · {focus.trait} ·{' '}
+                    {focus.medic
+                      ? 'Medic · '
+                      : focus.s.demolition && b.revision >= 32
+                        ? 'Demolition · '
+                        : ''}
                     {focus.down ? focus.state : focus.stance}
                   </small>
                 </div>
@@ -2137,7 +2140,11 @@ export function Live({
                       <div className="name">
                         <b>
                           {last(u.s)}
-                          {u.medic ? ' · Medic' : ''}
+                          {u.medic
+                            ? ' · Medic'
+                            : u.s.demolition && b.revision >= 32
+                              ? ' · Demolition'
+                              : ''}
                         </b>
                         <small className={u.down ? 'red' : ''}>
                           {u.state}

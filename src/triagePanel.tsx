@@ -168,6 +168,7 @@ export function TriagePanel({
                       <i style={{ width: (100 * aid.elapsed) / aid.duration + '%' }} />
                     </div>
                   )}
+                  {helper?.traumaBag && helper.medic && aid && <small>Trauma bag in use</small>}
                   {aid?.usePatientKit && <small>Using casualty’s dressing</small>}
                 </div>
               )}

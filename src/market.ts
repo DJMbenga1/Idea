@@ -21,6 +21,8 @@ const catalogs: Product[][] = [
     ...line('Dressing', 0),
     ...line('Pack', 0),
     ...line('Radio', 0),
+    ...line('Trauma bag', 0),
+    ...line('Charge', 0),
   ],
   [
     ...line('Weapon', 1, 2),
@@ -57,7 +59,7 @@ export function listings(c: Company, network: number) {
     const price = opening
       ? base
       : Math.max(1, Math.round(base * factor * (1 + freight(c, network) / 100)))
-    const common = ['Ammo', 'Magazine', 'Dressing'].includes(slot)
+    const common = ['Ammo', 'Magazine', 'Dressing', 'Charge'].includes(slot)
     const unavailable = !opening && network !== 0 && rng() < (surplus ? 0.48 : 0.23 - standing * 0.04)
     const quantity = unavailable
       ? 0

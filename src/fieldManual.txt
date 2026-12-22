@@ -337,6 +337,23 @@ impact to follow a major injury at half speed. Press J again for the next one. T
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
 
+# Medics and demolition · v0.10.2
+
+In Personnel, open a soldier’s file and assign one specialist duty. Changing duty leaves equipment
+in place. Buy specialist supplies from Orna Supply under Stores → Dealers. Choose Stores on the
+receipt and issue each item to the selected soldier.
+
+A field medic can take a dressing from a casualty if his own run out. A reusable trauma bag lets
+him reach more distant casualties and cuts his treatment time for teammates by a quarter. He still
+uses one dressing per completed treatment. Open Triage with T to prioritize a casualty.
+
+A demolition specialist carries up to two breach charges. On the way to the objective he can clear
+a crate or open a gap in a stone barricade. Charges affect terrain only. Hold, nearby teammates,
+a visible threat or incoming fire can interrupt the action without spending a charge.
+
+Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
+Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
+
 # Combat roles · v0.10.1
 
 The weapon you issue changes how each soldier fights. Try Balanced orders in Playground. Open

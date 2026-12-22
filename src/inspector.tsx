@@ -1,3 +1,4 @@
+import { fieldKit } from './combatRoles'
 import { linkLabel, linkText } from './links'
 import { habits, memories, origin } from './impressions'
 import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
@@ -122,8 +123,7 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         <p>{action.reason}</p>
         {b.revision >= 13 && (
           <small>
-            {u.medic ? 'Field medic' : 'Field kit'} · Dressings {Number(u.kit) + u.sparesMedical} ·
-            Evacuations {u.evacuations}
+            {fieldKit(b, u)} · Dressings {Number(u.kit) + u.sparesMedical} · Evacuations {u.evacuations}
           </small>
         )}
         {u.drag && (

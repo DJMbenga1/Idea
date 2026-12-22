@@ -118,6 +118,7 @@ export interface Soldier {
   promiseEffect?: { nerve: number; deployments: number }
   history?: ServiceHistory
   medic?: boolean
+  demolition?: boolean
   bonds?: Record<number, number>
   recovery?: Recovery[]
   buddy?: number
@@ -236,6 +237,7 @@ export const weaponRoles = ['Rifleman', 'Assault', 'Marksman', 'Gunner'] as cons
 export function role(s: Soldier, leader: number) {
   if (!s.guns.length) return 'Unarmed'
   if (s.medic) return s.id === leader ? 'Leader · Medic' : 'Field medic'
+  if (s.demolition) return s.id === leader ? 'Leader · Demolition' : 'Demolition'
   return s.id === leader ? 'Squad leader' : weaponRoles[s.gun]
 }
 export const ready = (s: Soldier) => !s.restDay && !s.days && s.fitness >= 35
@@ -364,8 +366,10 @@ export type Rules =
   | '0.9.9'
   | '0.10.0'
   | '0.10.1'
-export const campaignRules: Rules = '0.10.1'
-export const warfareRules = (rules?: Rules) => rules === '0.10.0' || rules === '0.10.1'
+  | '0.10.2'
+export const campaignRules: Rules = '0.10.2'
+export const warfareRules = (rules?: Rules) =>
+  rules === '0.10.0' || rules === '0.10.1' || rules === '0.10.2'
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||

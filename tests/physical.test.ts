@@ -598,6 +598,7 @@ test('rewinding to the step before a breach restores the wall and reproduces the
   const b = new Battle(plan, '0.6.11')
   while (!b.outcome && b.rubble.length < 4) b.step()
   const gap = b.rubble[3]
+  assert.ok(!gap.charge)
   assert.equal(gap.tick / hz, 44.1)
   const copy = resume({ plan, rules: b.rules, tick: gap.tick - 1, commands: [] }, false)
   assert.equal(occurred(copy, copy.units[0], 'breach'), false)
@@ -808,6 +809,7 @@ test('rewinding a Karsk house breach preserves the cutaway, its neighbors and th
   const b = new Battle(plan, '0.6.11')
   while (!b.outcome && !b.rubble.some((o) => o.kind === 'house')) b.step()
   const gap = b.rubble.at(-1)!
+  assert.ok(!gap.charge)
   assert.equal(gap.face, 'South')
   assert.equal(gap.tick / hz, 47.825)
   const copy = resume({ plan, rules: b.rules, tick: gap.tick - 1, commands: [] }, false)

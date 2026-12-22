@@ -963,7 +963,7 @@ export function Planning({
                 <div className="name">
                   <b>{s.name}</b>
                   <small>
-                    {s.medic && 'Medic · '}
+                    {s.medic ? 'Medic · ' : s.demolition ? 'Demolition · ' : ''}
                     {problem ? (
                       <span className="red">{problem} · Armory [6]</span>
                     ) : (
@@ -1585,6 +1585,7 @@ export function Debrief({
           <div className="padding flow">
             <b>
               {r.supplies.spent} rounds expended · {r.supplies.used} dressings used
+              {r.supplies.chargesUsed ? ' · ' + r.supplies.chargesUsed + ' charges used' : ''}
             </b>
             {!!r.supplies.recovered.length && <p>Recovered · {r.supplies.recovered.join(' / ')}</p>}
             {!!r.supplies.lost.length && <p className="red">Lost · {r.supplies.lost.join(' / ')}</p>}

@@ -1,3 +1,4 @@
+import { breach, type Breach } from './demolition'
 import { suppressing, type Suppression } from './combatRoles'
 import { deployField } from './deployment'
 import { original } from './bounds'
@@ -225,6 +226,9 @@ export interface Unit extends Point, Feed {
   kit: boolean
   medic: boolean
   sparesMedical: number
+  traumaBag: boolean
+  charges: number
+  breach?: Breach
   drag?: Drag
   draggedBy?: Unit
   evacuatedAt?: number
@@ -367,6 +371,8 @@ export function makeUnit(
     ),
     kit: (s.equipment?.dressings ?? 1) > 0,
     medic: false,
+    traumaBag: false,
+    charges: 0,
     sparesMedical: Math.max(0, (s.equipment?.dressings ?? 0) - 1),
     evacuations: 0,
     spokeAt: -10,
@@ -450,7 +456,9 @@ export class Battle {
     return this.piles.length ? this.collapses.concat(this.piles) : this.collapses
   }
   unstable: Pending[] = []
-  rubble: (Box & { tick: number; shooter: number; shot: number; contact: number })[] = []
+  rubble: (Box & { tick: number; shooter: number } & (
+      { charge: true; shot?: never; contact?: never } | { charge?: false; shot: number; contact: number }
+    ))[] = []
   oppositionLeader?: Unit
   // The v0.9.5 visual branch added trauma to v0.9.1 personalities.
   // Memories, routines and field school were developed independently.
@@ -659,6 +667,12 @@ export class Battle {
       }
       if (this.revision >= 13) {
         u.medic = !!u.s.medic
+        if (this.revision >= 32) {
+          const kit = u.s.equipment
+          // Playground issues practice supplies. Campaign inventory is authoritative.
+          u.traumaBag = kit ? !!kit.traumaBag : !!plan.adversary && u.medic
+          u.charges = kit ? (kit.charges ?? 0) : plan.adversary && u.s.demolition ? 2 : 0
+        }
         if (!u.s.equipment) u.sparesMedical = u.medic ? 2 : 0
         const history = u.s.history
         if (history) {
@@ -891,13 +905,15 @@ export class Battle {
       maintain(this, u)
       if (advanceDrag(this, u, dt)) return
     }
-    if (u.nextThink <= this.time && u.stunnedUntil <= this.time) {
+    const scanning = u.nextThink <= this.time && u.stunnedUntil <= this.time
+    if (scanning) {
       if (u.post) checkPost(this, u)
       think(this, u)
       if (u.down) return
       assess(this, u)
       if (u.drag && advanceDrag(this, u, dt)) return
     } else maintain(this, u)
+    if (u.charges && breach(this, u, scanning)) return
     if (u.stunnedUntil > this.time) {
       u.moving = false
       u.velocity.x = u.velocity.y = 0

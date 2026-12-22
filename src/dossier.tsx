@@ -276,8 +276,17 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
       <div className="fileActions">
         {active ? (
           <>
-            <button onClick={() => ui.change((d) => nominate(d, s.id, true))} aria-pressed={!!s.medic}>
+            <button
+              onClick={() => ui.change((d) => nominate(d, s.id, 'medic'))}
+              aria-pressed={!!s.medic}
+            >
               {s.medic ? 'Stand down as medic' : 'Assign as medic'}
+            </button>
+            <button
+              onClick={() => ui.change((d) => nominate(d, s.id, 'demolition'))}
+              aria-pressed={!!s.demolition}
+            >
+              {s.demolition ? 'Stand down from demolition' : 'Assign demolition'}
             </button>
             {s.id !== ui.c.leader && (
               <button onClick={() => ui.change((d) => nominate(d, s.id))}>Appoint squad leader</button>

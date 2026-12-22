@@ -7,7 +7,17 @@ import type { Battle, Unit } from './sim'
 // mover/guard assignment and urgent tasks still take precedence.
 export function combatRole(b: Battle, u: Unit) {
   if (b.revision < 31 || u.convoyIndex != null) return
+  if (b.revision >= 32) {
+    if (u.medic) return 'Medic'
+    if (u.s.demolition) return 'Demolition'
+  }
   return weaponRoles[u.s.gun]
+}
+
+export function fieldKit(b: Battle, u: Unit) {
+  if (u.medic) return u.traumaBag ? 'Medic · Trauma bag' : 'Field medic'
+  if (combatRole(b, u) === 'Demolition') return 'Demolition · Charges ' + u.charges
+  return 'Field kit'
 }
 
 export function watchFromRear(b: Battle, u: Unit, mates: Unit[]) {
