@@ -488,6 +488,13 @@ function App() {
             </p>
             <h3>Cinema · v0.9.6</h3>
             <p>
+              Press K for Next rescue in the Playground or a recording. Use the single observer view.
+              Press K during the search to cancel it, or after playback starts to follow another patient.
+              Use Rescue chapters to pause at an injury, treatment, lift or handoff. The field care
+              monitor follows the responder, blood remaining and treatment time. Try Operation Lifeline
+              to see an interrupted evacuation. Rescue review also works with graphic effects off.
+            </p>
+            <p>
               Open a personnel file and choose Field tapes. Select a deployment and a recorded moment.
               Play moment rolls back one second and follows the operator at half speed. From deployment
               starts with their arrival in the field. Back to tapes returns to the same moment. The

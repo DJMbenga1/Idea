@@ -1,3 +1,5 @@
+import { kneel, selfAid } from './aidMotion'
+import { smooth } from './rescue'
 import { gesture, signalHand } from './signals'
 import { actionWeight, workingHand } from './weaponMotion'
 import { loadKg } from './handling'
@@ -14,7 +16,24 @@ export type Skeleton = ReturnType<typeof pose>
 // Keep presentation state out of the battle and save file. Replaying the
 // casualty tick captures the same initial conditions, even on a long seek.
 const falls = new WeakMap<Unit, ReturnType<typeof collapse>>()
-export const releaseFall = (u: Unit) => falls.delete(u)
+const transfers = new WeakMap<Unit, { from: Skeleton; time: number }>()
+
+// The solved fall may be facing the opposite way from the pickup. Raise the
+// torso from the recorded position and turn along the short arc into the grip.
+export function transferPose(b: Battle, u: Unit) {
+  transfers.set(u, { from: animatedPose(b.terrain, u, b.time), time: b.time })
+  falls.delete(u)
+}
+function carryPose(u: Unit, time: number, p: Skeleton) {
+  const transfer = transfers.get(u)
+  if (!transfer || time >= transfer.time + 0.6) return p
+  const { from } = transfer
+  const t = smooth((time - transfer.time) / 0.6)
+  const turn = p.angle - from.angle
+  const result = blendPose(from, p, t)
+  result.angle = from.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * t
+  return result
+}
 
 export function beginFall(b: Battle, u: Unit) {
   const { terrain, time } = b
@@ -63,9 +82,9 @@ export function gait(u: Unit, stance = u.stance) {
 // the visible chains after blending targets, so limbs don't shrink mid-stride.
 export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton {
   if (u.down && !u.draggedBy?.drag?.linked && !u.human.surrendered)
-    return falls.get(u)?.(time) ?? pose(u, time)
+    return falls.get(u)?.(time) ?? carryPose(u, time, pose(u, time))
   const p = pose(u, time, actionWeight(u))
-  if (u.down) return p
+  if (u.down) return carryPose(u, time, p)
   const ground = localFloor(terrain, u)
   const current = gait(u),
     before = gait(u, u.previousStance)
@@ -235,6 +254,8 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
     l.elbow = joint(l.shoulder, l.hand, [-0.31, l.j * 0.6, -1], 0.306, 0.334)
     l.elbow[2] = Math.max(ground(l.elbow) + 0.085, l.elbow[2])
   }
+  if (patient === u) selfAid(u, p)
+  else if (casualty && u.aid?.started) kneel(terrain, u, p, casualty)
   const interruptedAt = interrupted.get(u)
   if (interruptedAt && progress < 1 && interruptedAt.time === u.stanceAt) {
     return blendPose(interruptedAt.from, p, progress)

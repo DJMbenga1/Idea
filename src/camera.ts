@@ -1,5 +1,5 @@
 import type { TraumaCue } from './trauma'
-import { impactFrame, orbitCenter, orbitView, type Angles, type OrbitView } from './orbit'
+import { rescueFrame, impactFrame, orbitCenter, orbitView, type Angles, type OrbitView } from './orbit'
 import { flybys } from './experience'
 import { animatedPose } from './animation'
 import { observable } from './field'
@@ -68,15 +68,21 @@ export class TrackingShot {
     lens: number,
     style: ShotStyle = 'Follow',
     personal = false,
-    orbit?: { angles: Angles; lens: number; cue?: TraumaCue },
+    orbit?: { angles: Angles; lens: number; cue?: TraumaCue; rescue?: boolean },
   ) {
     if (style === 'Orbit' && orbit) {
       const center = orbitCenter(b, u, time, orbit.lens)
       const cue = personal ? undefined : orbit.cue
-      const zoom = cue ? impactFrame(b, u, time, cue, center) : 1
+      const care = !personal && orbit.rescue
+      const zoom = care
+        ? rescueFrame(b, u, time, center)
+        : cue
+          ? impactFrame(b, u, time, cue, center)
+          : 1
       const age = this.last?.unit === u && this.last.style === style ? time - this.last.time : Infinity
       const prev = cam.orbit
       if (
+        !care &&
         (!cue || time > cue.time + 3.5 || time < cue.time - 0.85) &&
         prev &&
         age >= 0 &&

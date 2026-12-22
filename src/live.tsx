@@ -1,3 +1,4 @@
+import { rescueCases, nextCase } from './rescue'
 import { graphicEffects, traumaCues, injuryEffect, type TraumaCue } from './trauma'
 import { Channel, PartnerCamera, type SecondFeed } from './paired'
 import { pairedAngles, partnerFor, teammates } from './partners'
@@ -58,7 +59,7 @@ import { rescueTitle } from './lifeline'
 import { TriagePanel } from './triagePanel'
 import { needsAid, drillResult } from './triage'
 import { TrackingShot, type ShotStyle, closeZoom as shotZoom } from './camera'
-import { CinemaSlate, CinemaTimeline, PersonalReport, ReplaySoldier } from './cinema'
+import { CinemaSlate, CinemaTimeline, PersonalReport, ReplaySoldier, RescueMonitor } from './cinema'
 import { BattleAudio } from './sound'
 
 function FrontTracker({ b, enabled, toggle }: { b: Battle; enabled: boolean; toggle: () => void }) {
@@ -144,6 +145,9 @@ export function Live({
   const [cinema, film] = useState(!!tape)
   const [personal, setPersonal] = useState(!!tape)
   const [style, setStyle] = useState<ShotStyle>(tape?.angles ? 'Orbit' : tape ? 'Auto' : 'Follow')
+  const [scanTime, scan] = useState<number>()
+  const scanning = scanTime != null
+  const patient = useRef<number | undefined>(undefined)
   const impact = useRef<TraumaCue | undefined>(undefined)
   const lens = useRef(tape?.angles ? 1.18 : 1)
   const angles = useRef(tape?.angles ?? initialAngles())
@@ -153,6 +157,8 @@ export function Live({
   const [companion, pairWith] = useState<number | undefined>(tape?.paired?.id)
   const [listenRight, monitor] = useState(false)
   function chooseCamera(v: ShotStyle) {
+    scan(undefined)
+    if (v !== 'Orbit') patient.current = undefined
     impact.current = undefined
     lens.current = 1
     setStyle(v)
@@ -402,6 +408,8 @@ export function Live({
     pairWith(v.s.id)
   }
   function togglePair() {
+    scan(undefined)
+    patient.current = undefined
     if (paired) {
       pairWith(undefined)
       monitor(false)
@@ -432,8 +440,60 @@ export function Live({
   }
   // Only a recording or the sandbox can scan ahead. Never fork a live
   // campaign or reveal the other squad on either personal monitor.
+  function nextRescue() {
+    if (!reviewable || paired || personal || !cinema) return
+    if (scanning) return scan(undefined)
+    if (furthest.current.outcome) return showCase()
+    pause(true)
+    scan(0)
+  }
+  // Build chapters on a separate replay in short batches. Canceling,
+  // changing feeds or finding no aid leaves the current frame untouched.
+  useEffect(() => {
+    if (!scanning) return
+    if (!cinema || !reviewable || paired || personal || !paused) {
+      scan(undefined)
+      return
+    }
+    const record = initial.current
+    const end = resume(record, true)
+    let timer = 0
+    function index() {
+      const deadline = performance.now() + 14
+      while (!end.outcome && performance.now() < deadline) tick(end, record)
+      if (!end.outcome) {
+        scan(Math.floor(end.time))
+        timer = window.setTimeout(index, 0)
+        return
+      }
+      furthest.current = end
+      scan(undefined)
+      showCase()
+    }
+    timer = window.setTimeout(index, 0)
+    return () => window.clearTimeout(timer)
+  }, [scanning, cinema, reviewable, paired, personal, paused, b])
+  function showCase() {
+    const cue = nextCase(furthest.current, b.time, patient.current)
+    if (!cue) return
+    const start = seek(Math.round((cue.time - 0.75) * hz))
+    const unit = start?.units.find((v) => v.s.id === cue.patient)
+    if (!unit) return
+    track(unit)
+    patient.current = cue.patient
+    setPerception(false)
+    setAutoPause(false)
+    showTriage(false)
+    setStyle('Orbit')
+    angles.current = { yaw: 12 - (cue.heading * 180) / Math.PI, tilt: 42 }
+    lens.current = 1
+    shot.current = new TrackingShot()
+    setSpeed(0.5)
+    pause(false)
+  }
   function nextImpact() {
     if (!reviewable || paired || personal || !cinema || !gore) return
+    scan(undefined)
     const before = b.tick
     const end = furthest.current
     const last = impact.current
@@ -503,6 +563,8 @@ export function Live({
     pause(false)
   }
   function track(unit: Unit) {
+    scan(undefined)
+    patient.current = undefined
     impact.current = undefined
     setFloor('Auto')
     mark(undefined)
@@ -577,6 +639,8 @@ export function Live({
     recordChange()
   }
   function recordChange() {
+    scan(undefined)
+    patient.current = undefined
     // An edited playground run forks here. Discard later decisions on the old timeline.
     if (lab) {
       initial.current = { ...initial.current, commands: b.orders.slice() }
@@ -588,6 +652,7 @@ export function Live({
   // Backward jumps reconstruct the exact
   // simulation step, including each soldier's evidence and choices.
   function seek(to: number) {
+    scan(undefined)
     if (!reviewable) return
     audio?.silence()
     reportMiss(undefined)
@@ -813,6 +878,7 @@ export function Live({
     if (b.tick >= furthest.current.tick) furthest.current = b
   }
   function skip() {
+    scan(undefined)
     if (flight || collapse != null || plotted != null || signal != null) reset()
     advance(limit * hz)
     checkpoint()
@@ -904,6 +970,7 @@ export function Live({
             'b',
             'x',
             'j',
+            'k',
           ].includes(e.key.toLowerCase())) ||
         e.defaultPrevented ||
         e.ctrlKey ||
@@ -913,7 +980,9 @@ export function Live({
       )
         return
       const key = e.key.toLowerCase()
-      if (cinema && reviewable && key === 'j' && gore && !personal && !paired) {
+      if (cinema && reviewable && key === 'k' && !personal && !paired) {
+        if (!e.repeat) nextRescue()
+      } else if (cinema && reviewable && key === 'j' && gore && !personal && !paired) {
         if (!e.repeat) nextImpact()
       } else if (cinema && reviewable && key === 'b') {
         if (!e.repeat) togglePair()
@@ -1001,6 +1070,7 @@ export function Live({
     paired,
     listenRight,
     available,
+    scanning,
     clean,
     gore,
     personal,
@@ -1139,6 +1209,7 @@ export function Live({
           {
             angles: angles.current,
             lens: lens.current,
+            rescue: !paired && patient.current === focus.s.id,
             cue: gore && !paired ? impact.current : undefined,
           },
         )
@@ -1438,6 +1509,9 @@ export function Live({
               focus={focus}
               track={track}
               replay={reviewable ? replaySoldier : undefined}
+              rescue={reviewable && !personal ? nextRescue : undefined}
+              scanTime={scanTime}
+              noRescues={!!furthest.current.outcome && !rescueCases(furthest.current).length}
               impact={reviewable && !personal && gore ? nextImpact : undefined}
               empty={!!furthest.current.outcome && !traumaCues(furthest.current).length}
               style={style}
@@ -1471,6 +1545,9 @@ export function Live({
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
             {cinema ? (style === 'Orbit' ? '05' : '04') : focus ? '02' : director ? '03' : '01'}
           </small>
+          {cinema && focus && !paired && !personal && reviewable && patient.current === focus.s.id && (
+            <RescueMonitor b={b} end={furthest.current} u={focus} seek={seek} />
+          )}
           {cinema && focus && !paired && personal && <PersonalReport b={b} u={focus} />}
           {showTracker && !terrainMoment && (
             <FrontTracker b={b} enabled={displayFront} toggle={() => setMarkFront((v) => !v)} />

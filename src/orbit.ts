@@ -1,3 +1,5 @@
+import { rescueMarks, smooth } from './rescue'
+import { socket } from './aidMotion'
 import { flightAt, releases, type TraumaCue } from './trauma'
 import { mix } from './body'
 import { animatedPose } from './animation'
@@ -121,4 +123,46 @@ export function cutHeight(o: Box, terrain: Terrain, view: OrbitView) {
   if (base > view.z + (range * far * view.rise) / view.run + 0.66) return o.h
   const margin = o.part === 'deck' ? 0.46 : o.part ? 1.14 : 0.58
   return Math.min(o.h, Math.max(0, top - base - margin))
+}
+
+// Hold both actors during the approach, drift down to the hands while the
+// dressing is being secured, then widen along the actual evacuation route.
+// Use only this snapshot for framing, even when the complete tape is indexed.
+export function rescueFrame(b: Battle, u: Unit, time: number, center: Position) {
+  const mark = rescueMarks(b).findLast((m) => m.patient === u.s.id)
+  const helper =
+    u.compression ??
+    u.draggedBy ??
+    b.units.find((v) => v.aid?.patient === u) ??
+    (mark && b.units.find((v) => v.s.id === mark.helper))
+  if (!helper) return 1
+  if (helper === u) {
+    if (!u.aid?.started) return 1
+    const rig = animatedPose(b.terrain, u, time)
+    const mid = socket(b.terrain, u, rig.angle, mix(rig.limbs[0].hand, rig.limbs[1].hand, 0.5))
+    const t = smooth(u.aid.elapsed / 0.55) * smooth((u.aid.duration - u.aid.elapsed) / 0.45)
+    for (const axis of ['x', 'y', 'z'] as const) center[axis] += (mid[axis] - center[axis]) * 0.72 * t
+    return 1 + 0.26 * t
+  }
+  const aid = helper.aid?.patient === u ? helper.aid : undefined
+  const drag = helper.drag?.patient === u ? helper.drag : undefined
+  const handed = u.evacuatedAt != null
+  const d = Math.hypot(helper.x - u.x, helper.y - u.y)
+  const weight = handed
+    ? 1
+    : smooth((3.7 - d) / 1.7) * (aid || drag ? 1 : smooth(1 - (time - (mark?.time ?? 0)) / 1.4))
+  if (!weight) return 1
+  const rig = animatedPose(b.terrain, helper, time)
+  const torso = socket(b.terrain, helper, rig.angle, mix(rig.hip, rig.shoulders, 0.55))
+  const working = aid?.started
+    ? smooth((aid.elapsed - 0.12) / 0.88) * smooth((aid.duration - aid.elapsed) / 0.72)
+    : 0
+  const hands = socket(b.terrain, helper, rig.angle, mix(rig.limbs[0].hand, rig.limbs[1].hand, 0.5))
+  const frame = handed ? 0.5 + 0.5 * smooth((time - u.evacuatedAt!) / 0.65) : 0.47
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const pair = center[axis] + (torso[axis] - center[axis]) * frame
+    const detail = hands[axis] * 0.59 + torso[axis] * 0.25 + center[axis] * 0.16
+    center[axis] += (pair + (detail - pair) * working - center[axis]) * weight
+  }
+  return 1 + weight * (-0.18 + working * 0.37 - 0.11 * clamp(d - 1.5, 0, 1))
 }

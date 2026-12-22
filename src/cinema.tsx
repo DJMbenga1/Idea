@@ -1,3 +1,5 @@
+import { rescueChapters, rescueCases, rescueMarks, mainWound } from './rescue'
+import { condition } from './care'
 import { traumaCues, type TraumaCue } from './trauma'
 import { signalLabel, signals } from './signals'
 import { weaponStatus } from './weaponMotion'
@@ -11,7 +13,7 @@ import { upstairs } from './floors'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, RotateCcw, StepForward, Undo2 } from 'lucide-react'
 import type { ShotStyle } from './camera'
-import { last, timecode, weapons } from './model'
+import { clock, last, timecode, weapons } from './model'
 import { hz, type Unit, type Battle } from './sim'
 
 export function ReplaySoldier({ start }: { start: () => void }) {
@@ -45,6 +47,9 @@ export function CinemaSlate({
   replay,
   impact,
   empty,
+  rescue,
+  noRescues,
+  scanTime,
 }: {
   b: Battle
   focus: Unit
@@ -52,6 +57,9 @@ export function CinemaSlate({
   personal: boolean
   toggle: () => void
   replay?: () => void
+  rescue?: () => void
+  scanTime?: number
+  noRescues?: boolean
   impact?: () => void
   empty?: boolean
   angles: Angles
@@ -177,6 +185,27 @@ export function CinemaSlate({
         <kbd>V</kbd>
       </button>
       {replay && <ReplaySoldier start={replay} />}
+      {rescue && (
+        <button
+          type="button"
+          className="replaySoldier rescueReplay"
+          disabled={noRescues}
+          aria-label={scanTime == null ? 'Next rescue' : 'Cancel rescue search'}
+          aria-keyshortcuts="K"
+          title="Follow a casualty from first aid to evacuation [K]"
+          onClick={(e) => {
+            e.currentTarget.blur()
+            rescue()
+          }}
+        >
+          {scanTime != null
+            ? 'Scanning ' + clock(scanTime) + ' · Cancel'
+            : noRescues
+              ? 'No rescues'
+              : 'Next rescue'}{' '}
+          <kbd>K</kbd>
+        </button>
+      )}
       {impact && (
         <button
           type="button"
@@ -526,6 +555,110 @@ export function CinemaTimeline({
       >
         <StepForward size={15} />
       </button>
+    </div>
+  )
+}
+
+export function RescueMonitor({
+  b,
+  end,
+  u,
+  seek,
+}: {
+  b: Battle
+  end: Battle
+  u: Unit
+  seek: (tick: number) => void
+}) {
+  const cases = rescueCases(end)
+  const index = cases.findIndex((c) => c.patient === u.s.id)
+  if (index < 0) return null
+  const marks = rescueChapters(end, u.s.id)
+  const latest = rescueMarks(b).findLast((m) => m.patient === u.s.id)
+  const helper =
+    u.compression ??
+    u.draggedBy ??
+    b.units.find((v) => v.aid?.patient === u) ??
+    b.units.find((v) => v.s.id === latest?.helper)
+  const aid = helper?.aid?.patient === u ? helper.aid : undefined
+  const drag = helper?.drag?.patient === u ? helper.drag : undefined
+  const injury = mainWound(u) ?? u.wounds.findLast((w) => w.dressed)
+  const title = u.dead
+    ? 'Deceased'
+    : u.evacuatedAt != null
+      ? 'Evacuated'
+      : drag?.linked
+        ? 'Evacuating'
+        : aid?.started
+          ? u.compression
+            ? aid.elapsed / aid.duration > 0.32
+              ? 'Dressing wound'
+              : 'Applying pressure'
+            : 'First aid'
+          : aid
+            ? 'Approaching'
+            : drag
+              ? 'Moving to lift'
+              : (latest?.stage ?? condition(u))
+  const phase = aid?.started ? Math.min(100, Math.round((100 * aid.elapsed) / aid.duration)) : undefined
+  return (
+    <div className="rescueMonitor" aria-label="Rescue monitor" role="region">
+      <div className="caseHead">
+        <span>Field care</span>
+        <span>
+          Case {index + 1} / {cases.length}
+        </span>
+      </div>
+      <strong>{title}</strong>
+      <div>
+        {last(u.s)} · {injury?.limb ?? injury?.part ?? u.state}
+      </div>
+      <div className="careLine">
+        <span>Responder</span>
+        <span>{helper === u ? 'Self' : helper ? last(helper.s) : '—'}</span>
+      </div>
+      <div className="careLine">
+        <span>Blood</span>
+        <span>{Math.round(u.blood)}%</span>
+      </div>
+      <div className="careMeter bloodMeter">
+        <i style={{ width: u.blood + '%' }} />
+      </div>
+      {phase != null && aid && (
+        <>
+          <div className="careLine">
+            <span>Treatment</span>
+            <span>{(aid.duration - aid.elapsed).toFixed(1)} s left</span>
+          </div>
+          <div className="careMeter">
+            <i style={{ width: phase + '%' }} />
+          </div>
+        </>
+      )}
+      {drag?.linked && (
+        <div className="careLine">
+          <span>To handoff</span>
+          <span>{Math.ceil(Math.hypot(helper!.x - drag.exit.x, helper!.y - drag.exit.y))} m</span>
+        </div>
+      )}
+      <select
+        aria-label="Rescue chapters"
+        value=""
+        onChange={(e) => {
+          const mark = marks[Number(e.target.value)]
+          e.currentTarget.blur()
+          seek(Math.round(mark.time * hz))
+        }}
+      >
+        <option value="" disabled>
+          Rescue chapters · {marks.length}
+        </option>
+        {marks.map((m, i) => (
+          <option key={i} value={i}>
+            {timecode(m.time)} · {m.stage}
+          </option>
+        ))}
+      </select>
     </div>
   )
 }

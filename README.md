@@ -10,6 +10,17 @@ The overview combines the morning report, a dithered aerial photograph of the Or
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
+## v0.9.6 · Field rescue
+
+Press **P → Reset setup → Start battle**, then **C** for Cinema and **K** for **Next rescue**. The first search runs on a separate replay. Press **K** during the scan to cancel it. Once a case opens, playback starts three quarters of a second before care at half speed. Press **K** again to switch patients. Each casualty has one case even when several soldiers help.
+
+- **Follow the whole rescue.** In the default Belov Mill battle, choose **Rescue chapters → 00:08.55 · Wounded**, then press **Space**. Watch Cole reach Petric at 00:12.10, secure the dressing at 00:16.60 and get him to the collection line at 00:20.05. The chapter menu pauses on the exact frame. The field care monitor shows the responder, blood remaining, treatment time and distance to handoff as they change.
+- **Follow an interrupted evacuation.** Choose **Operation Lifeline**, then **C** and **K**. Hayes reaches Park first. Press **K** again for Voss and Ortega. Choose **00:12.05 · Grip lost** and watch for the next lift at 00:15.90. The chapter list includes changes of rescuer, self-aid and interrupted treatment.
+- **Watch the medic work.** The camera moves in as the responder kneels beside the wound, then pulls back for the lift. One hand steadies the dressing as the other unrolls it. A First aid drill changes how soon pressure begins and how long the animation takes. Listen for cloth, equipment and the drag behind the rescuer. Press **H** for a clean picture or drag the mouse to adjust the view.
+- **Where it works.** Rescue review is available in the Playground or a recording in the single observer view, even with graphic effects off. Leave paired view with **B** and switch off Personal feed with **V**. Live campaign orders cannot be rewound. Only treatment that actually started or a successful pickup opens a case. The camera and hand placement leave the simulation’s positions and hit volumes unchanged.
+
+New deployments combine battlefield injuries with field memories, off-duty relationships and field school. Press **7** at base to train a responder. **Simulation** in Playground retains the earlier presets. The original v0.9.5 branch used v0.9.1 social rules with battlefield trauma. Its recordings still do.
+
 ## v0.9.5 · Battlefield trauma
 
 **Graphic violence is on by default.** Use the droplet button above the battlefield to hide the effects. That setting also applies to the two personal monitors and Field tapes. It has no effect on the simulation.
@@ -166,7 +177,7 @@ Select a name in **Personnel**, a debrief or the duty roster. Applicants have a 
 
 The regular standalone edition starts a new company when there is no saved game. The optional veteran edition opens Marek Voss's file after 50 simulated deployments. It uses its own browser save slot. **Settings → Restore veteran campaign** resets only that example.
 
-In the v0.9.4 veteran edition, open Voss’s **Development → Open field school**. Hayes taught Voss **Contact check**. Voss used it independently on 33 deployments and became an instructor. He also taught Petric first aid.
+The standard veteran example keeps the original field tapes. For a separate field school example, use the optional `--school` switch with the career script below. In this example, open Voss’s **Development → Open field school**. Hayes taught Voss **Contact check**. Voss used it independently on 33 deployments and became an instructor. He also taught Petric first aid.
 
 - Choose **Andrej Petric → First aid → Watch**. The replay opens on Hollow Pine as Petric starts treating his own wound. He applies pressure after 0.28 seconds and trims 0.22 seconds from the dressing. This was his second independent application.
 - Select **Back to training → Evan Hayes**. Hayes is still shaken by Last Light. Choose **Regain focus** with Voss as mentor. One Standard class clears the setback and completes the drill. Both slots are occupied, so choose which drill to replace before deploying.
@@ -178,6 +189,8 @@ npm run build
 npx tsx scripts/careers.ts > dist/company.json
 node scripts/standalone.mjs dist/company.json
 ```
+
+To generate the v0.9.4 field school example instead, use `npx tsx scripts/careers.ts --school > dist/company.json` in the second step. Both veteran examples use the same save slot. Open them in separate browser profiles to compare them.
 
 The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring, hires a five-person detail, chooses low-risk contracts, rests the squad, buys equipment, negotiates pay and reloads the campaign after each result. Combat is resolved by the normal simulation. Other seeds may end a career early. The example run illustrates the record system and does not estimate survival odds.
 

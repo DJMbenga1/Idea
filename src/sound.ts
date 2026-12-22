@@ -1,3 +1,4 @@
+import { rescueMarks } from './rescue'
 import { releases } from './trauma'
 import { altitude, type Point } from './arena'
 import { soundPath } from './acoustics'
@@ -208,6 +209,23 @@ export class BattleAudio {
       }
     }
     const muffled = (u: Unit) => env && listener && u !== listener && soundPath(env, listener, u).muffled
+    // Canvas, torn dressing packets and buckle clicks originate at the
+    // responder. Follow the same visibility and occlusion rules as boots.
+    const marks = rescueMarks(b)
+    for (let i = marks.length - 1; i >= 0 && marks[i].time > since; i--) {
+      const m = marks[i]
+      const u = b.units.find((v) => v.s.id === m.helper)
+      if (!u || !observable(u, observer) || Math.hypot(u.x - this.ear.x, u.y - this.ear.y) > 14) continue
+      const z = altitude(b.terrain, u) + 0.52
+      const gain = muffled(u) ? 0.25 : 1
+      if (m.stage === 'Pressure') {
+        this.noise(u, z, 3700, 0.12 * gain, 0.22)
+        this.noise(u, z, 2100, 0.19 * gain, 0.32, 0.085)
+      } else if (m.stage === 'Lift' || m.stage === 'Dressing secured') {
+        this.noise(u, z, 720, 0.26 * gain, 0.36)
+        this.noise(u, z, 2600, 0.11 * gain, 0.09, 0.09)
+      }
+    }
     for (let i = b.events.length - 1; i >= 0 && b.events[i].time > since; i--) {
       const e = b.events[i]
       if (e.terrain !== 'door') continue
@@ -234,6 +252,15 @@ export class BattleAudio {
       ) {
         const z = altitude(b.terrain, u)
         const weight = (u.stance === 'Crouching' ? 0.53 : 1) * (muffled(u) ? 0.24 : 1)
+        if (u.drag?.linked && observable(u.drag.patient, observer))
+          this.noise(
+            u.drag.patient,
+            altitude(b.terrain, u.drag.patient) + 0.1,
+            u.lift ? 500 : 970,
+            weight * 0.42,
+            0.38,
+            0.04,
+          )
         this.noise(u, z, 380, 0.35 * weight, 0.17)
         this.noise(u, z, u.lift ? 1650 : 2600, 0.066 * weight, 0.12, 0.016)
       }

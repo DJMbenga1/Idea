@@ -1148,3 +1148,69 @@ button.frontTracker:hover {
 .paired .viewport .battleCaption {
   bottom: 150px;
 }
+
+.slate .rescueReplay {
+  background: #10251c;
+  border-color: #5e9c7c;
+  color: #a0e3be;
+}
+.slate .rescueReplay:hover {
+  background: #214332;
+}
+.rescueMonitor {
+  position: absolute;
+  top: 56px;
+  right: 22px;
+  width: 244px;
+  display: grid;
+  gap: 6px;
+  border: 1px solid #51856b;
+  background: #07110df2;
+  color: #bfcebb;
+  padding: 10px 12px;
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+}
+.caseHead,
+.careLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.caseHead {
+  color: #96dfb0;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #395343;
+}
+.rescueMonitor strong {
+  font: 23px/1 var(--crt);
+  color: #ffda91;
+}
+.careLine span:first-child {
+  color: #89ad98;
+}
+.careMeter {
+  height: 6px;
+  margin-bottom: 3px;
+  background: #26382e;
+}
+.careMeter i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, #8bc799 0 6px, transparent 6px 8px);
+}
+.careMeter.bloodMeter i {
+  background: repeating-linear-gradient(90deg, #dfab77 0 6px, transparent 6px 8px);
+}
+.rescueMonitor select {
+  color: #bde5c6;
+  background: #10251c;
+  border: 1px solid #426952;
+  width: 100%;
+  min-width: 0;
+  font: 17px/1 var(--crt);
+  min-height: 29px;
+  padding: 2px;
+  margin-top: 3px;
+  cursor: pointer;
+}

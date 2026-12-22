@@ -1,3 +1,5 @@
+import { dressingSite, rollHand } from './aidMotion'
+import { mainWound, wrapping } from './rescue'
 import type { Wound } from './care'
 import { skull, stump, torsoWounds } from './injuryArt'
 import { flightAt, injuryEffect, releases, type Remnant } from './trauma'
@@ -316,11 +318,8 @@ export class Figures {
     time: number,
     orbit = false,
   ) {
-    const { hip, head, shoulders, limbs, barrel, angle, fall } = animatedPose(
-      b.environment ?? b.map,
-      u,
-      time,
-    )
+    const skeleton = animatedPose(b.environment ?? b.map, u, time)
+    const { hip, head, shoulders, limbs, barrel, angle, fall } = skeleton
     this.turn.setFromAxisAngle(up, -angle)
     const factor = orbit ? 1 : (Math.SQRT2 * 5) / 7
     this.base.set(u.x, altitude(b.environment ?? b.map, u) * factor, u.y * factor)
@@ -682,6 +681,51 @@ export class Figures {
       else if (!skinArm) this.joint(elbow, 0.074, 0.073, 0.074, shirt)
       lower('arm', elbow, hand)
     }
+    // A pad appears when pressure starts. Build up overlapping linen turns
+    // around the animated bone. Finished wraps survive movement and pickup.
+    const active = u.compression?.aid
+    const site = active && mainWound(u)
+    for (const w of u.wounds) {
+      if (!w.dressed && w !== site) continue
+      const { start, finish, center, radius } = dressingSite(skeleton, w)
+      const amount = w.dressed ? 1 : wrapping(active!)
+      const pad = offset(center, 0, 0, radius * 0.84)
+      if (w.limb) {
+        this.oval(pad, 0.089, 0.073, 0.042, 0xc3b495)
+        for (let i = 0; i < 5 && i < amount * 5; i++) {
+          const a = mix(start, finish, i / 5)
+          const z = mix(start, finish, Math.min(1, amount + 0.02, (i + 1.1) / 5))
+          this.strap(a, z, radius + 0.004 + i * 0.001, i % 2 ? 0xa29479 : 0xc3b799)
+        }
+      } else {
+        const patch = w.part === 'head' ? pad : body(w.part === 'abdomen' ? 0.34 : 0.75, front + 0.02)
+        this.oval(patch, 0.056, 0.073 + 0.068 * amount, 0.064, 0xd6caab)
+      }
+      if (gore && w.limb && amount > 0.35)
+        this.oval(offset(pad, 0, 0, 0.036), 0.036, 0.03, 0.014, 0x763829)
+    }
+    if (u.aid?.started && this.detail) {
+      const remaining = 1 - wrapping(u.aid)
+      const hand = rollHand(u)
+      const grip = limbs[hand].hand
+      if (remaining > 0) {
+        const roll = offset(grip, 0.013, 0.024, 0.041)
+        const r = 0.025 + 0.03 * remaining
+        this.strap(offset(roll, 0, -0.058, 0), offset(roll, 0, 0.058, 0), r, 0xcabd9d)
+        this.strap(offset(roll, 0, 0.057, 0), offset(roll, 0, 0.061, 0), 0.014, 0x544832)
+        if (u.aid.patient.compression === u && !missing(u, 'left arm') && !missing(u, 'right arm'))
+          this.strap(
+            roll,
+            u.aid.patient === u && site?.part === 'arm'
+              ? dressingSite(skeleton, site).center
+              : limbs[1 - hand].hand,
+            0.023,
+            0xd7caaa,
+            false,
+            0.006,
+          )
+      }
+    }
     const gun = u.s.gun
     const stock = gun === 1 ? dim : gun === 2 ? 0x704023 : 0xa35e2c
     const length = weapons[gun].length
@@ -990,7 +1034,7 @@ export class Figures {
       ) {
         // The grip and casualty must stay in contact even at map zoom.
         const normal = this.size
-        if (u.drag?.linked || u.draggedBy?.drag?.linked) this.size = 1
+        if (u.drag?.linked || u.draggedBy?.drag?.linked || u.aid?.started || u.compression) this.size = 1
         const light = b.environment?.illumination(u, time, shown) ?? 1
         const flash = 1 - (time - u.lastShot) / 0.12
         if (this.detail && flash > 0 && !u.down && flash * 4 > this.flare.intensity) {

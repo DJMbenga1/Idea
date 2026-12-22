@@ -21,13 +21,14 @@ import { specialties } from '../src/attributes'
 // A reproducible management run. Save and reload every deployment, including
 // all mission damage and casualties. Stdout is the resulting company save.
 // Keep the example career and its documented field tape sequence reproducible.
-const campaignRules = '0.9.1' as const
-const seed = Number(process.argv[2] ?? 1988)
+const school = process.argv.includes('--school')
+const campaignRules = school ? '0.9.4' : '0.9.1'
+const seed = Number(process.argv.slice(2).find((v) => v !== '--school') ?? 1988)
 let c = createCompany(seed)
 assignPair(c, 0, 1)
 // Hayes tutors Voss. Later, Voss takes on a pupil of his own.
 // Their progress and decisions come from the same systems as regular play.
-schedule(c, 0, { drill: 'Contact check', mentor: 1, pace: 'Standard' })
+if (school) schedule(c, 0, { drill: 'Contact check', mentor: 1, pace: 'Standard' })
 let last = 0
 // Hand control back on the first morning after deployment 50, before
 // another rest day can expire the squad’s pending requests.
@@ -36,7 +37,7 @@ while (last < 50 && c.day < 230 && !bankrupt(c)) {
   const s = c.team.find((s) => s.id === 0)
   if (!s) break
   if (!ready(s) || s.fitness < 63 || s.recovery) {
-    advance(c)
+    advance(c, [], school)
     continue
   }
   for (const p of available(c)) {
@@ -56,13 +57,13 @@ while (last < 50 && c.day < 230 && !bankrupt(c)) {
     }
     if (p.history?.trauma && p.history.trauma > 35) counsel(c, p.id)
   }
-  if (last === 10) schedule(c, 1, { drill: 'Cover selection', mentor: 0, pace: 'Light' })
-  if (last === 15) schedule(c, 4, { drill: 'Regain focus', mentor: 0, pace: 'Standard' })
-  if (last >= 5 && c.files[3] && !c.files[3].school?.book['First aid']?.sessions)
+  if (school && last === 10) schedule(c, 1, { drill: 'Cover selection', mentor: 0, pace: 'Light' })
+  if (school && last === 15) schedule(c, 4, { drill: 'Regain focus', mentor: 0, pace: 'Standard' })
+  if (school && last >= 5 && c.files[3] && !c.files[3].school?.book['First aid']?.sessions)
     schedule(c, 3, { drill: 'First aid', mentor: 0, pace: 'Standard' })
   const team = c.team.filter(ready).sort((a, b) => Number(b.id === 0) - Number(a.id === 0))
   if (team.length < 4 && c.team.length >= 4) {
-    advance(c)
+    advance(c, [], school)
     continue
   }
   const ms = offers(c).filter((m) => m.level === 0)

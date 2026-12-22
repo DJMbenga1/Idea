@@ -1,3 +1,4 @@
+import { recordRescue } from './rescue'
 import { changingStance } from './animation'
 import { recallDrill, applied, witnessed } from './drills'
 import { memoryOf, strength } from './impressions'
@@ -80,6 +81,7 @@ export function cancelAid(b: Battle, u: Unit) {
   if (!u.aid) return
   if (u.aid.patient.compression === u) u.aid.patient.compression = undefined
   if (u.aid.started) {
+    recordRescue(b, u, u.aid.patient, 'Treatment interrupted')
     b.log(b.name(u) + ' · Treatment interrupted', 'neutral', u)
     const reason = u.aid.patient.dead
       ? 'The casualty died.'
@@ -265,6 +267,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
           ' s.',
       )
     }
+    recordRescue(b, u, patient, self ? 'Self-aid' : 'First aid')
     if (!self) speak(b, u, 'aid')
     b.log(b.name(u) + (self ? ' · Applying dressing' : ' · Treating ' + last(patient.s)), 'neutral', u)
   }
@@ -276,6 +279,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
   if (b.revision >= 14 && aid.elapsed >= (aid.pressureDelay ?? 0.4) && !patient.compression) {
     patient.compression = u
     patient.pressureAt = b.time
+    recordRescue(b, u, patient, 'Pressure')
     b.log(b.name(patient) + ' · Pressure applied', 'neutral', patient)
   }
   if (aid.elapsed >= aid.duration) {
@@ -285,6 +289,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
     patient.bleeding = 0
     patient.treatedAt = b.time
     patient.treatedBy = u.s.id
+    recordRescue(b, u, patient, 'Dressing secured')
     if (!self) {
       u.helped++
       careExchange(b, u, patient)
