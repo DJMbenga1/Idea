@@ -514,6 +514,24 @@ function App() {
               operators enter captivity. Personnel shows return dates and lets you release prisoners, pay
               for a return or exchange prisoners with the same army.
             </p>
+            <h3>Triage · v0.7.2</h3>
+            <p>
+              Press T to review downed teammates. Select a name to follow the casualty. Enable automatic
+              pause to catch the next teammate who falls and needs help. Time estimates assume no care.
+              Immediate means 12 seconds or less, urgent means up to 30 seconds, and delayed means more
+              than 30.
+            </p>
+            <p>
+              Prioritize a casualty to move them to the front of the queue. Helpers still need a report
+              or a sighting, supplies and a safe approach. They finish care already in progress. Pressure
+              reduces blood loss while a dressing is applied. If the helper runs out, they can use the
+              casualty’s dressing.
+            </p>
+            <p>
+              Playground → Triage drill starts paused. Evacuate two men with one medic. Choose Next
+              pressure, Next stabilization or Next evacuation to follow each stage. A rematch clears
+              priority orders.
+            </p>
             <h3>Keep the company running</h3>
             <p>
               Each deployment or rest advances one day. Wages and training are due daily. Spending more

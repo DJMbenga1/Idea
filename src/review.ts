@@ -25,12 +25,27 @@ export const stops = [
   'reaction',
   'wound',
   'aid',
+  'casualty',
+  'pressure',
+  'stabilization',
   'evacuation',
 ] as const
 export type Stop = (typeof stops)[number]
+export const medicalStops: Stop[] = ['casualty', 'pressure', 'stabilization', 'evacuation']
+export function careEvent(b: Battle, stop: Stop) {
+  return b.units.find((v) =>
+    stop === 'casualty'
+      ? v.fell === b.time && v.down && !v.human.surrendered
+      : stop === 'pressure'
+        ? v.pressureAt === b.time
+        : stop === 'stabilization'
+          ? v.treatedAt === b.time
+          : v.drag?.linkedAt === b.time || v.evacuatedAt === b.time,
+  )
+}
 export function fieldEvent(stop: Stop) {
   return (
-    stop === 'evacuation' ||
+    medicalStops.includes(stop) ||
     stop === 'collapse' ||
     stop === 'breach' ||
     stop === 'malfunction' ||
@@ -52,8 +67,11 @@ export function weaponStop(b: Battle, stop: 'reload' | 'malfunction') {
 export function occurred(b: Battle, u: Unit, stop: Stop) {
   const m = u.mind
   switch (stop) {
+    case 'casualty':
+    case 'pressure':
+    case 'stabilization':
     case 'evacuation':
-      return b.units.some((v) => v.drag?.linkedAt === b.time || v.evacuatedAt === b.time)
+      return !!careEvent(b, stop)
     case 'command':
       return b.handovers.some(
         (h) => h.side === u.side && (h.at === b.time || h.candidates.some((c) => c.received === b.time)),

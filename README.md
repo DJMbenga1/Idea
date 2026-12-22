@@ -18,6 +18,24 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
+## v0.7.2 — Triage
+
+### One medic, two casualties
+
+Open **Playground → Triage drill**. The exercise starts paused with one medic, no opposing force and a 60-second evacuation window. Cole is farther away, with about seven seconds left without care. Hayes is closer and has about 30 seconds.
+
+1. Press **Play** to let Voss choose. **Next pressure** stops as he slows Cole’s bleeding at 00:03.30. **Next stabilization** stops when the dressing is secure. Voss treats Hayes before he starts moving either man. Both reach field care by 00:23.
+2. Choose **Results → Rematch** and **Prioritize Hayes** before pressing Play. This time Voss reaches Cole too late. The casualty board shows when Cole died and when Hayes reached field care. Select an event in the results to replay the same decisions.
+3. **T** switches between the roster and triage. Select a name on the casualty board to follow that soldier. Press **0** to return to the overview. Use the mouse wheel to zoom.
+
+### On deployment
+
+- **The casualty board** lists downed soldiers in order of urgency. It shows blood remaining, current loss per second, shock, helper, treatment progress and evacuation status. Enable **Pause on new friendly casualty** to stop playback as a teammate falls with uncontrolled bleeding. Resolve and event jumps run through that pause.
+- **Time without care** is estimated from current blood volume and the untreated loss rate. Immediate covers up to 12 seconds, Urgent up to 30, and Delayed anything longer. These thresholds and treatment effects are fictional game mechanics.
+- **Priority** directs the next available helper toward a particular friendly casualty. It works for the PMC in campaign and Gold in Playground. A helper still needs to know about the casualty, have a safe approach and find a dressing. Existing treatment continues. **Clear priority** returns control to the team. Replays preserve your choices. Changing a choice after a Playground rewind replaces later orders in that run.
+- **Pressure and supplies.** After 0.4 seconds of hands-on care, pressure slows blood loss by 65%. An interruption removes that benefit and leaves the dressing available. A helper with an empty kit can use a dressing from the casualty. Stabilizing another reachable casualty takes precedence over dragging a stable teammate.
+- **Debrief.** Treatment, evacuation and death times appear with the casualty. Rescuers earn trust from the teammate they bring out, including when somebody else applied the dressing. Old campaign records keep their original rules. The **Medic drill** button selects v0.7.1 to reproduce the sequence below.
+
 ## v0.7.1 — After combat
 
 ### Follow a rescue
@@ -55,7 +73,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.11 examples below, choose **Simulation → v0.6.11 — Legacy replays** in Playground. Resetting the setup restores v0.7.1.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.11 examples below, choose **Simulation → v0.6.11 — Legacy replays** in Playground. Resetting the setup restores v0.7.2.
 
 ## Physical reality in 0.6.11
 
@@ -282,7 +300,7 @@ Terrain and figures share a camera feed of up to 352 × 288 pixels with a monoch
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
-- Each soldier starts with one dressing, or three for a designated medic in v0.7.1. When the danger subsides, soldiers may tend to themselves or move to a nearby casualty. Threats can interrupt treatment. Completing it stops current bleeding and consumes the dressing. Incapacitated soldiers remain out of action. Serious untreated injuries can add a day of campaign recovery. Helping a teammate contributes to the helper's rating.
+- Each soldier starts with one dressing, or three for a designated medic from v0.7.1 onward. When the danger subsides, soldiers may tend to themselves or move to a nearby casualty. Threats can interrupt treatment. Completing it stops current bleeding and consumes the dressing. Incapacitated soldiers remain out of action. Serious untreated injuries can add a day of campaign recovery. Helping a teammate contributes to the helper's rating.
 - In the playground, click a name to inspect equipment. Drag or use the arrow keys to turn the model. Use the magnifier to see the upper body. After a match, individual reports show injury sites, treatment and replays.
 
 ## Battlefield playground
@@ -305,7 +323,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy physics**. Versioned v0.6.6 through v0.6.10 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.7.1. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy physics**. Versioned v0.6.6 through v0.6.10 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.7.2. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

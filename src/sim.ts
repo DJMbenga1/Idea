@@ -1,3 +1,4 @@
+import { beginDrill, drillResult, needsAid } from './triage'
 import { type VoiceCue } from './voice'
 import { advanceDrag, releasePatient, type Drag } from './evacuation'
 import { humanState, recover, type Human } from './human'
@@ -164,6 +165,10 @@ export interface Unit extends Point, Feed {
   wounds: Wound[]
   stunnedUntil: number
   pain: number
+  deathAt?: number
+  pressureAt?: number
+  compression?: Unit
+  evacuatedBy?: number
   kit: boolean
   medic: boolean
   sparesMedical: number
@@ -352,6 +357,7 @@ export class Battle {
   voices: VoiceCue[] = []
   weaponEvents: WeaponEvent[] = []
   orders: Command[] = []
+  priority: number | null = null
   dirty = false
   drops: Point[] = []
   effects: Impact[] = []
@@ -453,7 +459,8 @@ export class Battle {
       u.cool = this.rng() * 0.2
     }
     this.log(this.name(this.leader) + ' in command', 'neutral', this.leader)
-    if (plan.adversary)
+    if (this.revision >= 14 && plan.triageDrill) beginDrill(this)
+    if (plan.adversary && this.oppositionLeader)
       this.log(this.name(this.oppositionLeader) + ' in command', 'neutral', this.oppositionLeader)
   }
   log(text: string, tone: Event['tone'] = 'neutral', subject?: Unit) {
@@ -464,6 +471,18 @@ export class Battle {
   }
   get leaderSkill() {
     return this.leader && inCommand(this, this.leader) ? this.leader.s.stats.Leadership : 5
+  }
+  prioritize(id: number | null) {
+    if (this.revision < 14 || this.outcome || this.priority === id) return false
+    const p = this.allies.find((v) => v.s.id === id)
+    if (id !== null && (!p || !needsAid(p) || this.units.some((v) => v.aid?.patient === p))) return false
+    this.priority = id
+    this.orders.push({ order: 'Triage', patient: id, tick: this.tick })
+    this.log(p ? 'Triage priority · ' + last(p.s) : 'Triage · automatic', 'neutral', p)
+    return true
+  }
+  applyCommand(cmd: Command) {
+    return cmd.order === 'Triage' ? this.prioritize(cmd.patient) : this.command(cmd.order)
   }
   command(order: Order) {
     if (
@@ -519,13 +538,15 @@ export class Battle {
     this.rounds = []
     for (const u of this.units) finishResponse(this, u, 'Battle ended')
     this.log(
-      this.plan.adversary
-        ? o === 'Secured'
-          ? 'Gold wins'
-          : o === 'Defeated'
-            ? 'Red wins'
-            : 'Draw'
-        : 'Operation ended · ' + o,
+      this.plan.triageDrill
+        ? drillResult(this)
+        : this.plan.adversary
+          ? o === 'Secured'
+            ? 'Gold wins'
+            : o === 'Defeated'
+              ? 'Red wins'
+              : 'Draw'
+          : 'Operation ended · ' + o,
       o === 'Secured' ? 'good' : 'bad',
     )
   }
@@ -803,6 +824,18 @@ export class Battle {
       if (this.tick % (hz / 4) === 0 && !u.down)
         u.mind.samples.push({ tick: this.tick, confidence: u.mind.confidence, stress: u.stress })
     }
+    if (
+      this.priority !== null &&
+      !this.units.some((v) => !v.side && v.s.id === this.priority && needsAid(v))
+    )
+      this.priority = null
+    if (this.revision >= 14 && this.plan.triageDrill) {
+      const patients = this.units.slice(1)
+      if (patients.every((v) => v.dead || v.evacuatedAt != null))
+        this.finish(patients.some((v) => v.dead) ? 'Defeated' : 'Secured')
+      else if (this.time >= this.duration) this.finish('Timed out')
+      return
+    }
     const alive = this.units.filter(active)
     const present = alive.filter((u) => distance(u, this.center) <= radius)
     for (const side of [0, 1] as const) {
@@ -841,7 +874,7 @@ export class Battle {
 // Checkpoints store the seed and command history. The same loop powers playback and resumption.
 export function tick(b: Battle, r: RecordBattle) {
   while (r.commands[b.orders.length]?.tick === b.tick) {
-    if (!b.command(r.commands[b.orders.length].order)) break
+    if (!b.applyCommand(r.commands[b.orders.length])) break
   }
   b.step()
 }
@@ -850,7 +883,7 @@ export function resume(record: RecordBattle, replay: boolean) {
   if (!replay) {
     while (!b.outcome && b.tick < record.tick) tick(b, record)
     for (const cmd of record.commands.slice(b.orders.length))
-      if (cmd.tick === b.tick) b.command(cmd.order)
+      if (cmd.tick === b.tick) b.applyCommand(cmd)
   }
   return b
 }

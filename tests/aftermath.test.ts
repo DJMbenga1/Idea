@@ -37,9 +37,9 @@ function mission(c: Company) {
   return b
 }
 
-test('medic drill replays a rescue, interruption and second pickup with identical timing and voices', () => {
+test('v0.7.1 medic drill replays a rescue, interruption and second pickup with identical timing and voices', () => {
   const plan = toPlan(medicDrill())
-  const b = new Battle(plan)
+  const b = new Battle(plan, '0.7.1')
   const medic = b.units[5]
   assert.ok(medic.medic)
   assert.equal(medic.sparesMedical, 2)

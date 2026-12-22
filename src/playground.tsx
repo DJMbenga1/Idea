@@ -34,6 +34,7 @@ import { Live } from './live'
 import { Inspection } from './inspection'
 import { Preview } from './view'
 import { arena, elevation, fits, piece, type Placement } from './arena'
+import { drillResult, careHistory } from './triage'
 import { condition, injuryName } from './care'
 import { hz, type Event, type Battle, type Unit } from './sim'
 import './playground.css'
@@ -56,6 +57,7 @@ import {
   slot,
   defaults,
   medicDrill,
+  triageDrill,
   member,
   toPlan,
 } from './scenario'
@@ -602,6 +604,7 @@ function SoldierReport({
           {Math.round(u.human.adrenaline)}% · Exhaustion {Math.round(u.human.exhaustion)}%
         </p>
       )}
+      {b.revision >= 14 && careHistory(u, b.units).map((item) => <small key={item}>{item}</small>)}
       {!!u.wounds.length && (
         <section>
           <label>Injuries</label>
@@ -807,7 +810,13 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
 
 function Results({ battle: b, review }: { battle: Battle; review: (event: Event) => void }) {
   const [inspected, show] = useState<Unit>()
-  const winner = b.outcome === 'Secured' ? 'Gold wins' : b.outcome === 'Defeated' ? 'Red wins' : 'Draw'
+  const winner = b.plan.triageDrill
+    ? drillResult(b)
+    : b.outcome === 'Secured'
+      ? 'Gold wins'
+      : b.outcome === 'Defeated'
+        ? 'Red wins'
+        : 'Draw'
   return (
     <div className="flow">
       <div className="labTitle">
@@ -816,11 +825,13 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
           <h2>{winner}</h2>
         </div>
         <p>
-          {b.progress.some((p) => p >= 11.999)
-            ? 'Zone captured'
-            : b.time >= b.duration
-              ? 'Time expired'
-              : 'Opposing force incapacitated'}
+          {b.plan.triageDrill
+            ? 'Triage drill · 60 second limit'
+            : b.progress.some((p) => p >= 11.999)
+              ? 'Zone captured'
+              : b.time >= b.duration
+                ? 'Time expired'
+                : 'Opposing force incapacitated'}
         </p>
       </div>
       <small className="reportHint">
@@ -828,7 +839,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
       </small>
       {inspected && <SoldierReport b={b} u={inspected} review={review} close={() => show(undefined)} />}
       <div className="grid">
-        {[0, 1].map((side) => {
+        {(b.plan.triageDrill ? [0] : [0, 1]).map((side) => {
           const units = b.units.filter((u) => u.side === side)
           return (
             <section key={side} className={'panel force team' + side}>
@@ -918,7 +929,7 @@ export function Playground() {
           rules: result.rules,
           plan: result.plan,
           tick: Math.max(0, Math.round((moment.time - (moment.decision ? 0 : 3)) * hz)),
-          commands: [],
+          commands: result.orders,
         }}
         replay
         save={() => {}}
@@ -942,6 +953,7 @@ export function Playground() {
       />
     )
   const plan = toPlan(setup)
+  const drill = !!result?.plan.triageDrill
   return (
     <div className="playground">
       <header>
@@ -956,32 +968,34 @@ export function Playground() {
           {result ? 'Edit setup' : 'Back to command'}
         </button>
         <span className="spacer" />
-        <div className="seed">
-          <label htmlFor="seed">Seed</label>
-          <input
-            id="seed"
-            value={draft}
-            inputMode="numeric"
-            disabled={!!result}
-            onBlur={() => type(String(setup.seed))}
-            onChange={(e) => {
-              const text = e.target.value.replace(/\D/g, '').slice(0, 9)
-              type(text)
-              if (text) update({ seed: +text })
-            }}
-          />
-          {!result && (
-            <button
-              className="icon"
-              aria-label="Random seed"
-              title="Random seed"
-              onClick={() => seed(randomSeed())}
-            >
-              <Dices />
-            </button>
-          )}
-        </div>
-        {result && (
+        {!drill && (
+          <div className="seed">
+            <label htmlFor="seed">Seed</label>
+            <input
+              id="seed"
+              value={draft}
+              inputMode="numeric"
+              disabled={!!result}
+              onBlur={() => type(String(setup.seed))}
+              onChange={(e) => {
+                const text = e.target.value.replace(/\D/g, '').slice(0, 9)
+                type(text)
+                if (text) update({ seed: +text })
+              }}
+            />
+            {!result && (
+              <button
+                className="icon"
+                aria-label="Random seed"
+                title="Random seed"
+                onClick={() => seed(randomSeed())}
+              >
+                <Dices />
+              </button>
+            )}
+          </div>
+        )}
+        {result && !drill && (
           <button
             className="secondary"
             onClick={() => {
@@ -994,7 +1008,7 @@ export function Playground() {
             New seed
           </button>
         )}
-        <button className="primary" onClick={() => run(plan)}>
+        <button className="primary" onClick={() => run(drill ? triageDrill() : plan)}>
           {result ? <RotateCcw /> : <Play />}
           {result ? 'Rematch' : 'Start battle'}
         </button>
@@ -1007,16 +1021,22 @@ export function Playground() {
             <div className="labTitle">
               <div>
                 <h2>Battlefield playground</h2>
-                <p>
-                  Inspect a soldier’s decisions, response times and cover choices during battle. Repeat a
-                  seed to compare changes.
-                </p>
+                <p>Repeat a seed to compare decisions, or try a rescue drill.</p>
               </div>
               <button
                 className="secondary"
                 onClick={() => {
-                  const drill = medicDrill()
                   setVersion(currentRules)
+                  run(triageDrill())
+                }}
+              >
+                Triage drill
+              </button>
+              <button
+                className="secondary"
+                onClick={() => {
+                  const drill = medicDrill()
+                  setVersion('0.7.1')
                   set(drill)
                   type(String(drill.seed))
                 }}
@@ -1044,7 +1064,8 @@ export function Playground() {
                   value={version}
                   onChange={(e) => setVersion(e.target.value as Rules)}
                 >
-                  <option value={currentRules}>v{currentRules} — After combat</option>
+                  <option value={currentRules}>v{currentRules} — Triage</option>
+                  <option value="0.7.1">v0.7.1 — After combat</option>
                   <option value="0.7.0">v0.7.0 — The human cost</option>
                   <option value="0.6.11">v0.6.11 — Legacy replays</option>
                 </select>
@@ -1083,7 +1104,7 @@ export function Playground() {
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team
-                  medical={version === currentRules}
+                  medical={version === currentRules || version === '0.7.1'}
                   key={i}
                   squad={s}
                   side={i}

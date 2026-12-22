@@ -1,3 +1,4 @@
+import { needsAid, urgency, untreatedSeconds } from './triage'
 import { solid } from './tumble'
 import { outline } from './prism'
 import type { Collapse } from './collapse'
@@ -741,6 +742,7 @@ export function draw(
   signal?: number,
   flight?: FlightReview,
   collapse?: Collapse,
+  triageSide?: number,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -890,6 +892,34 @@ export function draw(
       overlay.fillText(name, 0, -13)
     }
     overlay.restore()
+  }
+  if (triageSide != null && !observer && !flight && !collapse) {
+    for (const p of shown) {
+      if (p.side !== triageSide || !p.down || p.dead || p.human.surrendered || p.draggedBy?.drag?.linked)
+        continue
+      const bleeding = needsAid(p)
+      const color = bleeding ? (urgency(p) === 'Immediate' ? '#ff8b7a' : '#ffcd69') : '#94e9d1'
+      const title =
+        (!p.side && b.priority === p.s.id ? '★ ' : '') +
+        last(p.s).toUpperCase() +
+        ' · ' +
+        (bleeding ? '~' + Math.ceil(untreatedSeconds(p)) + 's' : 'STABLE')
+      overlay.save()
+      overlay.translate(p.x, screenY(b, p))
+      overlay.scale(1 / scale, 1 / scale)
+      overlay.font = '600 12px Terminal, monospace'
+      const w = overlay.measureText(title).width + 16
+      const y = Math.min(78, 18 + scale * 0.6)
+      overlay.fillStyle = color
+      overlay.fillRect(-0.7, 5, 1.4, y - 5)
+      overlay.fillStyle = '#0b1414ed'
+      overlay.fillRect(-w / 2, y, w, 22)
+      overlay.fillStyle = color
+      overlay.fillRect(-w / 2, y, w, 1.5)
+      overlay.textAlign = 'center'
+      overlay.fillText(title, 0, y + 15)
+      overlay.restore()
+    }
   }
   if (observer && signal != null)
     radioMap(overlay, b, scale, (p) => screenY(b, p), signal, cam, width, height)

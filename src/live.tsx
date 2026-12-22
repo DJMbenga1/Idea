@@ -1,6 +1,6 @@
 import type { FlightReview, MapShot } from './ballistics'
 import { originCall, activeCall } from './cooperation'
-import { fieldEvent, occurred, weaponStop, type Stop } from './review'
+import { medicalStops, careEvent, fieldEvent, occurred, weaponStop, type Stop } from './review'
 import { useEffect, useState, useRef } from 'react'
 import {
   Pause,
@@ -33,6 +33,8 @@ import { condition, injuryName } from './care'
 import { useFigures } from './useFigures'
 import { Inspector, StudyControls, type ReviewRequest } from './inspector'
 import { lines } from './voice'
+import { TriagePanel } from './triagePanel'
+import { needsAid, drillResult } from './triage'
 import { BattleAudio } from './sound'
 
 const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
@@ -53,8 +55,12 @@ export function Live({
   save: (r: RecordBattle) => void
 }) {
   const [b, replaceBattle] = useState(() => resume(record, replay && !moment))
+  const drill = !!b.plan.triageDrill
+  const medical = b.revision >= 14
+  const [triage, showTriage] = useState(drill && !replay)
+  const [autoPause, setAutoPause] = useState(false)
   const [speed, setSpeed] = useState(moment ? 0.5 : 1),
-    [paused, pause] = useState(!!moment?.decision || (!replay && record.tick > 0))
+    [paused, pause] = useState(!!moment?.decision || (!replay && (drill || record.tick > 0)))
   const [confirm, ask] = useState(false),
     [focus, follow] = useState(() => b.units.find((u) => u.s.id === moment?.subject))
   const [audio, sound] = useState<BattleAudio>()
@@ -69,7 +75,7 @@ export function Live({
   const [side, inspect] = useState<number>(focus?.side ?? 0)
   const lab = !!b.plan.adversary
   const reviewable = lab || replay
-  const [inspecting, openInspector] = useState(reviewable)
+  const [inspecting, openInspector] = useState(reviewable && (!drill || replay))
   const [selected, selectUnit] = useState(focus?.s.id ?? b.units[0].s.id)
   const [perception, setPerception] = useState(false)
   const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
@@ -243,11 +249,12 @@ export function Live({
   const furthest = useRef(b.tick)
   const { canvas: actors, figures, software } = useFigures()
   const tail = useRef(0)
-  const opening = useRef(!moment && b.tick === 0)
+  const opening = useRef(!drill && !moment && b.tick === 0)
   const hud = useRef<HTMLCanvasElement>(null)
   const [, refresh] = useState(0)
+  const overview = () => (drill ? { x: 16, y: 24.5, zoom: 4.5 } : { x: 50, y: 25, zoom: 1 })
   const canvas = useRef<HTMLCanvasElement>(null),
-    camera = useRef<Camera>({ x: 50, y: 25, zoom: focus ? 10.5 : 1 })
+    camera = useRef<Camera>(focus ? { x: 50, y: 25, zoom: 10.5 } : overview())
   const initial = useRef(record)
   const update = () => refresh((t) => t + 1)
   const checkpoint = () => {
@@ -284,7 +291,7 @@ export function Live({
     auto(false)
     follow(undefined)
     mark(undefined)
-    camera.current = { x: 50, y: 25, zoom: 1 }
+    camera.current = overview()
     update()
   }
   function choose(unit: Unit) {
@@ -298,7 +305,24 @@ export function Live({
     reset()
     setPerception(true)
   }
-  // Playground and replay inputs are immutable. Backward jumps reconstruct the exact
+  function openCare() {
+    if (flight || collapse != null || plotted != null || signal != null) reset()
+    openInspector(false)
+    setPerception(false)
+    if (!lab || drill) inspect(0)
+    showTriage(true)
+  }
+  function prioritize(id: number | null) {
+    if (replay || !b.prioritize(id)) return
+    // An edited playground run forks here. Discard later decisions on the old timeline.
+    if (lab) {
+      initial.current = { ...initial.current, commands: b.orders.slice() }
+      furthest.current = b.tick
+    }
+    checkpoint()
+    update()
+  }
+  // Backward jumps reconstruct the exact
   // simulation step, including each soldier's evidence and choices.
   function seek(to: number) {
     if (!reviewable) return
@@ -421,17 +445,17 @@ export function Live({
       )
       return
     }
-    if (found && stop === 'evacuation') {
-      const v = b.units.find((v) => v.drag?.linkedAt === b.time || v.evacuatedAt === b.time)!
+    if (found && medicalStops.includes(stop)) {
+      const v = careEvent(b, stop)!
       setPerception(false)
-      if (v.drag) track(v)
+      if (v.evacuatedAt == null) track(v.compression ?? v)
       else {
         reset()
         selectUnit(v.s.id)
         inspect(v.side)
       }
     }
-    if (found && (stop === 'reaction' || stop === 'evacuation')) {
+    if (found && !triage && (stop === 'reaction' || medicalStops.includes(stop))) {
       requestReview((previous) => ({ tab: 'Intent', sequence: (previous?.sequence ?? 0) + 1 }))
     }
     if (found && (teamWide || stop === 'rally' || stop === 'shot')) {
@@ -469,7 +493,7 @@ export function Live({
         return
       }
     }
-    if (!(found && stop === 'evacuation') && !focus && camera.current.zoom > 1.01) reset()
+    if (!(found && medicalStops.includes(stop)) && !focus && camera.current.zoom > 1.01) reset()
     update()
   }
   function command(order: Order) {
@@ -543,7 +567,12 @@ export function Live({
         (e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]'))
       )
         return
-      if (e.key === '+' || e.key === '=') zoom(1.55)
+      if (medical && e.key.toLowerCase() === 't') {
+        if (!e.repeat) {
+          if (triage) showTriage(false)
+          else openCare()
+        }
+      } else if (e.key === '+' || e.key === '=') zoom(1.55)
       else if (e.key === '-') zoom(1 / 1.55)
       else if (e.key === '0') reset()
       else if (/^[1-5]$/.test(e.key)) setSpeed(playbackSpeeds[Number(e.key) - 1])
@@ -566,7 +595,20 @@ export function Live({
       el.removeEventListener('wheel', wheel)
       window.removeEventListener('keydown', keydown)
     }
-  }, [confirm, b, observer, inspecting, focus, director, plotted, signal, watchUntil, flight])
+  }, [
+    confirm,
+    b,
+    observer,
+    inspecting,
+    focus,
+    director,
+    plotted,
+    signal,
+    watchUntil,
+    flight,
+    triage,
+    collapse,
+  ])
   useEffect(() => {
     let frame = 0,
       t = performance.now(),
@@ -584,7 +626,20 @@ export function Live({
         const n = Math.floor(acc)
         acc -= n
         const before = b.time
-        advance(watchUntil == null ? n : Math.min(n, watchUntil - b.tick))
+        const steps = watchUntil == null ? n : Math.min(n, watchUntil - b.tick)
+        if (autoPause && !flight && watchUntil == null) {
+          for (let i = 0; i < steps && !b.outcome; i++) {
+            advance(1)
+            if (b.units.some((u) => !u.side && u.fell === b.time && needsAid(u))) {
+              pause(true)
+              inspect(0)
+              openCare()
+              checkpoint()
+              update()
+              break
+            }
+          }
+        } else advance(steps)
         if (watchUntil != null && (b.tick >= watchUntil || b.outcome)) {
           pause(true)
           mark({ tick: b.tick, id: selected, signal, collapse })
@@ -687,6 +742,7 @@ export function Live({
             signal,
             flight,
             collapse == null ? undefined : b.collapses[collapse],
+            triage ? (lab && !drill ? side : 0) : undefined,
           )
           lastDraw = id
           refreshAt = now + 650
@@ -713,6 +769,9 @@ export function Live({
     b,
     subject,
     inspecting,
+    triage,
+    autoPause,
+    side,
     observer,
     marked,
     plotted,
@@ -917,7 +976,7 @@ export function Live({
               )}
             </div>
           )}
-          {focus && !inspecting && (
+          {focus && !inspecting && !triage && (
             <div className="focusCard">
               <div className="profile">
                 {portrait(focus)}
@@ -1044,13 +1103,15 @@ export function Live({
           {done && !flight && (
             <div className="outcome">
               <h2>
-                {lab
-                  ? done === 'Secured'
-                    ? 'Gold wins'
-                    : done === 'Defeated'
-                      ? 'Red wins'
-                      : 'Draw'
-                  : done}
+                {drill
+                  ? drillResult(b)
+                  : lab
+                    ? done === 'Secured'
+                      ? 'Gold wins'
+                      : done === 'Defeated'
+                        ? 'Red wins'
+                        : 'Draw'
+                    : done}
               </h2>
               <button className="primary" onClick={() => finish(b)}>
                 {moment
@@ -1065,13 +1126,14 @@ export function Live({
             </div>
           )}
         </div>
-        <div className={reviewable ? 'labRail' : 'campaignRail'}>
-          {reviewable && (
-            <div className="railTabs">
+        <div className={reviewable || medical ? 'labRail' : 'campaignRail'}>
+          {(reviewable || medical) && (
+            <div className={medical ? 'railTabs withCare' : 'railTabs'}>
               <button
-                aria-pressed={!inspecting}
+                aria-pressed={!inspecting && !triage}
                 onClick={() => {
                   if (flight || collapse != null || plotted != null || signal != null) reset()
+                  showTriage(false)
                   openInspector(false)
                   setPerception(false)
                 }}
@@ -1079,19 +1141,46 @@ export function Live({
                 <Users size={15} />
                 Roster
               </button>
-              <button
-                aria-pressed={inspecting}
-                onClick={() => {
-                  openInspector(true)
-                  if (focus) selectUnit(focus.s.id)
-                }}
-              >
-                <Brain size={16} />
-                Inspector
-              </button>
+              {medical && (
+                <button
+                  aria-pressed={triage}
+                  aria-keyshortcuts="T"
+                  className={b.allies.some(needsAid) ? 'alert' : ''}
+                  title="Triage [T]"
+                  onClick={(e) => {
+                    e.currentTarget.blur()
+                    openCare()
+                  }}
+                >
+                  Triage {b.allies.filter(needsAid).length || '[T]'}
+                </button>
+              )}
+              {reviewable && (
+                <button
+                  aria-pressed={inspecting}
+                  onClick={() => {
+                    showTriage(false)
+                    openInspector(true)
+                    if (focus) selectUnit(focus.s.id)
+                  }}
+                >
+                  <Brain size={16} />
+                  Inspector
+                </button>
+              )}
             </div>
           )}
-          {inspecting ? (
+          {triage ? (
+            <TriagePanel
+              b={b}
+              side={lab && !drill ? side : 0}
+              switchTeam={inspect}
+              prioritize={replay ? undefined : prioritize}
+              track={track}
+              autoPause={autoPause}
+              setAutoPause={setAutoPause}
+            />
+          ) : inspecting ? (
             <Inspector
               reviewCollapse={reviewCollapse}
               collapse={collapse}
@@ -1121,52 +1210,58 @@ export function Live({
             <div className="intel">
               <section className="capture">
                 <label>
-                  {b.plan.elimination
-                    ? 'Elimination · active'
-                    : b.plan.mission.defend
-                      ? 'Defend A · 60s'
-                      : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') + captureTime + 's'}
+                  {drill
+                    ? drillResult(b)
+                    : b.plan.elimination
+                      ? 'Elimination · active'
+                      : b.plan.mission.defend
+                        ? 'Defend A · 60s'
+                        : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') + captureTime + 's'}
                 </label>
-                {b.progress.map((n, i) =>
-                  b.plan.elimination ? (
-                    <div key={i} className={i ? 'red' : 'gold'}>
-                      <span>{i ? 'Red' : 'Gold'}</span>
-                      <span className="meter">
-                        <i
-                          style={{
-                            width: (active(i) * 100) / b.units.filter((u) => u.side === i).length + '%',
-                          }}
-                        />
-                      </span>
-                      {active(i)}
-                    </div>
-                  ) : b.plan.mission.defend && !i ? (
-                    <div key={0} className="gold">
-                      <span>Hold</span>
-                      <span className="meter">
-                        <i style={{ width: (100 * b.time) / b.duration + '%' }} />
-                      </span>
-                      {Math.ceil(b.duration - b.time)}s
-                    </div>
-                  ) : (
-                    <div key={i} className={i ? 'red' : 'gold'}>
-                      <span>{lab ? (i ? 'Red' : 'Gold') : i ? b.plan.mission.enemy : 'PMC'}</span>
-                      <span className="meter">
-                        <i style={{ width: (100 * n) / captureTime + '%' }} />
-                      </span>
-                      {Math.min(captureTime, n).toFixed(1)}s
-                    </div>
-                  ),
-                )}
+                {!drill &&
+                  b.progress.map((n, i) =>
+                    b.plan.elimination ? (
+                      <div key={i} className={i ? 'red' : 'gold'}>
+                        <span>{i ? 'Red' : 'Gold'}</span>
+                        <span className="meter">
+                          <i
+                            style={{
+                              width:
+                                (active(i) * 100) / b.units.filter((u) => u.side === i).length + '%',
+                            }}
+                          />
+                        </span>
+                        {active(i)}
+                      </div>
+                    ) : b.plan.mission.defend && !i ? (
+                      <div key={0} className="gold">
+                        <span>Hold</span>
+                        <span className="meter">
+                          <i style={{ width: (100 * b.time) / b.duration + '%' }} />
+                        </span>
+                        {Math.ceil(b.duration - b.time)}s
+                      </div>
+                    ) : (
+                      <div key={i} className={i ? 'red' : 'gold'}>
+                        <span>{lab ? (i ? 'Red' : 'Gold') : i ? b.plan.mission.enemy : 'PMC'}</span>
+                        <span className="meter">
+                          <i style={{ width: (100 * n) / captureTime + '%' }} />
+                        </span>
+                        {Math.min(captureTime, n).toFixed(1)}s
+                      </div>
+                    ),
+                  )}
               </section>
               <section className="squad">
                 <div className="teamTabs">
                   <button onClick={() => inspect(0)} className={side === 0 ? 'gold' : ''}>
                     {lab ? 'Gold' : 'PMC'} · {active(0)}
                   </button>
-                  <button onClick={() => inspect(1)} className={side === 1 ? 'red' : ''}>
-                    {lab ? 'Red' : b.plan.mission.enemy} · {active(1)}
-                  </button>
+                  {!drill && (
+                    <button onClick={() => inspect(1)} className={side === 1 ? 'red' : ''}>
+                      {lab ? 'Red' : b.plan.mission.enemy} · {active(1)}
+                    </button>
+                  )}
                 </div>
                 <label className="followLabel">
                   <Eye size={12} /> Select to follow
@@ -1236,9 +1331,15 @@ export function Live({
         ) : lab ? (
           <div className="radio">
             <CrosshairIcon size={18} />
-            <span>Seed {b.plan.mission.seed}</span>
-            <span className="gold">Gold · {b.order}</span>
-            <span className="red">Red · {b.plan.adversary?.start}</span>
+            {drill ? (
+              <span>Evacuate both casualties · 60s</span>
+            ) : (
+              <>
+                <span>Seed {b.plan.mission.seed}</span>
+                <span className="gold">Gold · {b.order}</span>
+                <span className="red">Red · {b.plan.adversary?.start}</span>
+              </>
+            )}
           </div>
         ) : (
           <div className="radio">
@@ -1251,8 +1352,16 @@ export function Live({
           </div>
         )}
         <span className="spacer" />
-        {inspecting && (
-          <StudyControls b={b} u={subject} seek={seek} next={next} furthest={furthest.current} />
+        {(inspecting || (triage && reviewable)) && (
+          <StudyControls
+            key={triage ? 'triage' : 'inspector'}
+            medical={triage}
+            b={b}
+            u={subject}
+            seek={seek}
+            next={next}
+            furthest={furthest.current}
+          />
         )}
         {!done && !replay && !lab && (
           <>

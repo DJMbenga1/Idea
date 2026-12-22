@@ -325,3 +325,151 @@
   margin-right: 8px;
   text-transform: uppercase;
 }
+.railTabs.withCare button {
+  padding: 0 5px;
+  gap: 5px;
+  white-space: nowrap;
+}
+.railTabs.withCare button.alert {
+  color: #ff9789;
+}
+.triagePanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: #101712;
+  font-size: 12px;
+}
+.triageRow,
+.triageTotals,
+.triageTrack,
+.triageFoot b,
+.triageFoot label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.triageRow {
+  justify-content: space-between;
+}
+.triageHead,
+.triageFoot {
+  background: #16211d;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.triageHead h3 {
+  color: var(--aqua);
+  font-size: 20px;
+}
+.triageHead select {
+  width: 80px;
+  font-size: 12px;
+  padding: 5px;
+}
+.triageHead p,
+.triageEmpty {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.triageTotals {
+  margin-top: 12px;
+  text-align: center;
+  gap: 0;
+}
+.triageTotals > div {
+  flex: 1;
+  border-left: 1px solid var(--line);
+}
+.triageTotals > div:first-child {
+  border-left: none;
+}
+.triageTotals b {
+  font: 24px Display;
+}
+.triagePanel label {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  margin: 0;
+}
+.triageList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 0 0 0 8px;
+}
+.triageEmpty {
+  padding: 22px;
+}
+.triageCase {
+  padding: 12px 10px;
+  display: grid;
+  gap: 7px;
+  border-bottom: 1px solid var(--line);
+  border-left: 2px solid transparent;
+}
+.triageCase.designated {
+  border-left-color: var(--aqua);
+  background: #17322b;
+}
+.triageTrack {
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  font-size: 13px;
+  justify-content: start;
+}
+.triageTrack small,
+.triageFoot small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.triageTrack svg {
+  color: var(--aqua);
+}
+.triageTrack .avatar {
+  width: 34px;
+}
+.triageCase .secondary {
+  min-height: 28px;
+  font-size: 15px;
+}
+.triageBar {
+  height: 4px;
+  background: #29362e;
+  overflow: hidden;
+}
+.triageBar i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+.triageWork {
+  color: var(--aqua);
+  padding: 7px 8px;
+  background: #20312d;
+}
+.triageWork .triageBar {
+  margin-top: 5px;
+  background: #111b18;
+}
+.triageFoot {
+  border-top: 1px solid var(--line);
+  color: var(--aqua);
+}
+.triageFoot label {
+  margin-top: 9px;
+  cursor: pointer;
+  text-transform: none;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.triageFoot input {
+  width: auto;
+  accent-color: var(--aqua);
+}

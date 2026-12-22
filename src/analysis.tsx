@@ -2,10 +2,8 @@ import { useState } from 'react'
 import { Timer, Shield, TriangleAlert, CornerUpLeft, ChevronRight, MapPin } from 'lucide-react'
 import { hz, type Unit } from './sim'
 import { bearing } from './perception'
-import { clock } from './model'
-
-export const timecode = (s: number) =>
-  clock(s) + '.' + (Math.floor(s * 100 + 0.00001) % 100).toString().padStart(2, '0')
+import { timecode } from './model'
+export { timecode } from './model'
 
 const colors: Record<string, string> = {
   Recognition: '#b6a8e8',

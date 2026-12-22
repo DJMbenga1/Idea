@@ -145,6 +145,7 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
   u.face = p.face = Math.atan2(p.y - u.y, p.x - u.x)
   if (distance(u, drag.exit) < 0.18) {
     p.evacuatedAt = b.time
+    if (b.revision >= 14) p.evacuatedBy = u.s.id
     p.state = 'Evacuated'
     u.evacuations++
     b.log(b.name(p) + ' · Evacuated by ' + last(u.s), u.side ? 'neutral' : 'good', p)

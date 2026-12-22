@@ -216,6 +216,8 @@ export const last = (s: Soldier) => s.name.split(' ').slice(1).join(' ')
 export const cash = (n: number) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US')
 export const clock = (seconds: number) =>
   [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((n) => String(n).padStart(2, '0')).join(':')
+export const timecode = (s: number) =>
+  clock(s) + '.' + (Math.floor(s * 100 + 0.00001) % 100).toString().padStart(2, '0')
 export const date = (day: number) =>
   new Date(Date.UTC(1986, 2, 13 + day)).toLocaleDateString('en-GB', {
     day: '2-digit',
@@ -250,6 +252,7 @@ export interface Mission {
 export type RadioMode = 'Full' | 'Reports' | 'Silent'
 export type Coordination = 'Squad' | 'Pairs'
 export interface Plan {
+  triageDrill?: boolean
   deputies?: [number | null, number | null]
   coordination?: [Coordination, Coordination]
   radio?: [RadioMode, RadioMode]
@@ -262,13 +265,11 @@ export interface Plan {
   route: Route
   start: Order
 }
-export interface Command {
-  order: Order
-  tick: number
-}
+export type Command =
+  { order: Order; tick: number } | { order: 'Triage'; patient: number | null; tick: number }
 export type Rules =
-  '0.6.5' | '0.6.6' | '0.6.7' | '0.6.8' | '0.6.9' | '0.6.10' | '0.6.11' | '0.7.0' | '0.7.1'
-export const currentRules: Rules = '0.7.1'
+  '0.6.5' | '0.6.6' | '0.6.7' | '0.6.8' | '0.6.9' | '0.6.10' | '0.6.11' | '0.7.0' | '0.7.1' | '0.7.2'
+export const currentRules: Rules = '0.7.2'
 export interface RecordBattle {
   rules?: Rules
   plan: Plan

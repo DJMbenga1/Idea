@@ -45,7 +45,8 @@ export function recordService(s: Soldier, u: Unit, team: Unit[], day: number, ca
     const support = u.mind.team.mates.get(id)
     const missed = support?.missed ?? 0
     const helped = support?.helped ?? 0
-    const rescued = u.treatedBy === id || mate.treatedBy === s.id
+    const rescued =
+      u.treatedBy === id || mate.treatedBy === s.id || u.evacuatedBy === id || mate.evacuatedBy === s.id
     const prior = h.resentment[id] ?? 0
     const hit = u.friendlyHits.includes(id)
     const tension = clamp(prior + (hit ? 40 : 0) + missed * 13 - helped * 9 - (rescued ? 28 : 0))

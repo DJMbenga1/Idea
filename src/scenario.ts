@@ -67,6 +67,17 @@ export function defaults(): Setup {
   })
   return { map: 3, objective: 0, seed: 42822, teams: [squad(0), squad(1)] }
 }
+export function triageDrill(): Plan {
+  const setup = defaults()
+  setup.teams[0].roster.length = 3
+  setup.teams[0].roster[0].medic = true
+  setup.teams[0].order = 'Hold'
+  setup.teams[1].roster = []
+  const plan = toPlan(setup)
+  plan.triageDrill = true
+  plan.mission.name = 'Triage drill'
+  return plan
+}
 export function medicDrill() {
   const setup = defaults()
   setup.seed = 42826

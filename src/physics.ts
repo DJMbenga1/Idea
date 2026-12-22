@@ -1,3 +1,4 @@
+import { criticalBlood } from './triage'
 import { speak } from './voice'
 import { releasePatient } from './evacuation'
 import { circulation } from './human'
@@ -37,6 +38,10 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   if (u.draggedBy) releasePatient(b, u.draggedBy)
   if (killed && !u.dead) {
     u.dead = true
+    if (b.revision >= 14) {
+      u.deathAt = b.time
+      if (u.compression) cancelAid(b, u.compression)
+    }
     u.conscious = 0
     u.human.surrendered = false
     if (u.attacker && u.attacker.side !== u.side) u.attacker.kills++
@@ -68,7 +73,7 @@ export function vitals(b: Battle, u: Unit, dt: number) {
   const shock =
     b.revision >= 12 ? circulation(u, dt) : u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
   u.conscious = clamp(u.conscious + dt * ((u.down ? 0 : 0.86) - shock), 0, u.blood)
-  if (u.blood < 35) casualty(b, u, true, 'Blood loss')
+  if (u.blood < criticalBlood) casualty(b, u, true, 'Blood loss')
   else if (!u.down && (u.conscious <= 12 || u.blood < 60)) casualty(b, u, false, 'Lost consciousness')
 }
 function loseEnergy(r: Round, after: number) {

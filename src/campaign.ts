@@ -14,6 +14,7 @@ import {
   type Soldier,
   type RecordBattle,
 } from './model'
+import { careHistory } from './triage'
 import { recoverHistory, recordService } from './history'
 import { injuryName } from './care'
 import { Battle, captureTime, type Unit, type Outcome } from './sim'
@@ -334,7 +335,11 @@ function updateBonds(c: Company, deployed: Unit[]) {
         if (s.history) delete s.history.resentment[id]
       } else if (u) {
         const supported = u.mind.team.mates.get(id)?.helped ?? 0
-        const aid = u.treatedBy === id || mate.treatedBy === u.s.id
+        const aid =
+          u.treatedBy === id ||
+          mate.treatedBy === u.s.id ||
+          u.evacuatedBy === id ||
+          mate.evacuatedBy === u.s.id
         s.bonds ??= {}
         s.bonds[id] = clamp(
           attachment +
@@ -389,7 +394,7 @@ export function settle(c: Company, b: Battle) {
   for (const u of roster) {
     const s = c.team.find((p) => p.id === u.s.id)!
     const captured = b.revision >= 13 && !win && u.human.surrendered && !u.dead && !u.lost
-    const notes: string[] = []
+    const notes: string[] = b.revision >= 14 ? careHistory(u, field) : []
     if (!u.reserve) {
       deployed.push(s.id)
       s.ops++

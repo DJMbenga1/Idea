@@ -4,7 +4,7 @@ import type { ReviewWeapon } from './weaponReview'
 import { Shots } from './shots'
 import type { Shot, MapShot, FlightReview } from './ballistics'
 import { TeamRadio, type TraceCall } from './radio'
-import { fieldEvent, stops, type Stop } from './review'
+import { medicalStops, fieldEvent, stops, type Stop } from './review'
 import { Compare, ContactBook, Listening } from './observations'
 import { useState, useEffect } from 'react'
 import {
@@ -197,6 +197,7 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
               ].join(' · ')}
             </p>
           )}
+        {u.compression && <p className="injuryDetail">Pressure applied · Blood loss reduced 65%</p>}
         {aid?.started && (
           <Meter name="First aid" value={(100 * aid.elapsed) / aid.duration} color="var(--green)" />
         )}
@@ -663,14 +664,16 @@ export function StudyControls({
   seek,
   next,
   furthest,
+  medical,
 }: {
+  medical?: boolean
   b: Battle
   u: Unit
   seek: Seek
   next: (stop: Stop) => void
   furthest: number
 }) {
-  const [stop, setStop] = useState<Stop>('decision')
+  const [stop, setStop] = useState<Stop>(medical ? 'pressure' : 'decision')
   return (
     <div className="studyControls">
       <span className="fineTime">
@@ -715,8 +718,12 @@ export function StudyControls({
             value={stop}
             onChange={(e) => setStop(e.target.value as Stop)}
           >
-            {stops
-              .filter((s) => s !== 'evacuation' || b.revision >= 13)
+            {(medical ? medicalStops : stops)
+              .filter(
+                (s) =>
+                  !medicalStops.includes(s) ||
+                  (s === 'evacuation' ? b.revision >= 13 : b.revision >= 14),
+              )
               .map((s) => (
                 <option key={s} value={s}>
                   Next {s}
