@@ -78,11 +78,13 @@ function Receiver({
   tune,
   headline,
   muted,
+  notice,
 }: {
   muted?: boolean
   khz: number
   tune: (n: number) => void
   headline: ReturnType<typeof broadcast>['key']
+  notice: ReturnType<typeof broadcast>['notice']
 }) {
   const { strength, station } = reception(khz)
   const [sound, play] = useState<ReceiverAudio>()
@@ -91,7 +93,7 @@ function Receiver({
   const rail = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; khz: number } | null>(null)
   useEffect(() => () => sound?.close(), [sound])
-  useEffect(() => sound?.tune(khz, headline), [sound, khz, headline])
+  useEffect(() => sound?.tune(khz, headline, notice), [sound, khz, headline, notice])
   useEffect(() => sound?.volume(muted ? 0 : volume), [sound, volume, muted])
   useEffect(() => {
     const node = rail.current!
@@ -320,7 +322,14 @@ export function Shortwave({ ui, initial, muted }: { ui: UI; initial?: Station; m
   const report = broadcast(c, nearest)
   return (
     <div className="shortwave">
-      <Receiver muted={muted} khz={khz} tune={tune} headline={report.key} />
+      <Receiver
+        key={c.day}
+        muted={muted}
+        khz={khz}
+        tune={tune}
+        headline={report.key}
+        notice={report.notice}
+      />
       <div className="monitorLog">
         <section className="stationText">
           <div className="watchTop">

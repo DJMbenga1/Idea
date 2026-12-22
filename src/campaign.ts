@@ -1,7 +1,10 @@
+import { requisition, warning } from './civilDefence'
 import { sourceFor, type Station } from './shortwave'
 import { openFreight, type Manifest } from './freight'
 import {
   type Management,
+  civilCall,
+  finish,
   type Dispatch,
   office,
   restoreManagement,
@@ -210,6 +213,7 @@ export function loadCompany(raw: string | null): Company {
   }
   if (!c.battle) reconcileMagazines(c)
   restoreManagement(c)
+  civilCall(c)
   return c
 }
 export const maxTeam = 12
@@ -289,6 +293,7 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
   dressApplicants(c.pool, founders, seed)
   for (const s of c.pool) register(c, s)
   for (const s of founders) signArticles(c, s)
+  civilCall(c)
   grievance(c, founders[1], true)
   return c
 }
@@ -394,6 +399,10 @@ export function secureReturn(c: Company, id: number, exchange?: string) {
 }
 
 export function advance(c: Company, deployed: number[] = [], social = true, nights = true) {
+  const order = requisition(c)
+  const location = warning(c)?.location
+  const assignment = order?.dispatch?.choice
+  let treated = 0
   const classes = timetable(c, deployed)
   const scheduledTraining = new Set(c.team.filter((s) => attends(c, s, deployed)).map((s) => s.id))
   const points = trainingBoost(c)
@@ -463,6 +472,10 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
       if (!s.recovery.length) delete s.recovery
     }
     if (s.days) {
+      if (assignment === 'ward' && s.days > 1) {
+        s.days--
+        treated++
+      }
       s.days--
       if (!s.days) {
         entry(
@@ -529,7 +542,28 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
       'Recruitment',
     )
   }
+  if (order && location) {
+    if (!assignment) finish(order, 'No reply. The set stayed in reserve.')
+    if (assignment === 'shelter') c.rep += 3
+    const report =
+      assignment === 'shelter'
+        ? 'The wardens kept the shelter lit until first light. The district clerk sent a signed receipt. Company reputation +3.'
+        : assignment === 'ward'
+          ? 'The night shift ran until dawn. Patients given an extra day of care at HQ · ' +
+            treated +
+            '.'
+          : assignment === 'field'
+            ? 'The night detail took delivery of the set. The wardens issued hand lamps at the shelter.'
+            : 'The set stayed in the shed. The wardens walked the shelter stairs with hand lamps. No fuel drawn.'
+    mail(
+      c,
+      'All clear — ' + location,
+      'District exchange, 0510Z. Power restored at ' + location + '. ' + report,
+      'HQ',
+    )
+  }
   morning(c)
+  civilCall(c)
 }
 export const offers = contracts
 

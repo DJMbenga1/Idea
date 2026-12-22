@@ -1,3 +1,5 @@
+import { PowerNote } from './civilDesk'
+import { warning } from './civilDefence'
 import { openFreight } from './freight'
 import { Agencies, FinanceDesk, Rota } from './headquarters'
 import { Deadline } from './telex'
@@ -100,6 +102,7 @@ export type UI = {
   student?: { id: number; drill?: import('./drills').Drill }
   train: (id: number, drill?: import('./drills').Drill) => void
   radio: () => void
+  civil: () => void
   rest: () => void
   barracks: (id?: number) => void
   offDuty: (a?: number, b?: number) => void
@@ -363,7 +366,8 @@ function Register({
             ', ' +
             risk[m.level] +
             ' risk, ' +
-            cash(m.pay)
+            cash(m.pay) +
+            (m.blackout ? ', blackout' : '')
           }
         >
           <span>{j === index ? '>' : ''}</span>
@@ -371,7 +375,10 @@ function Register({
             <Insignia side={m.client} />
             {m.client}
           </span>
-          <span>{m.location}</span>
+          <span>
+            {m.location}
+            {m.blackout && <b className="cdMark" title="Blackout"> ⚡</b>}
+          </span>
           <span>
             {m.task ?? (m.defend ? 'Defense' : 'Capture')}
             {m.stage ? ' ' + m.stage + '/2' : ''}
@@ -398,6 +405,7 @@ function Register({
 
 export function Overview({ ui }: { ui: UI }) {
   const { c, go } = ui
+  const sector = warning(c)
   const station = onAir(c)
   const radio = broadcasters[station ?? 'Orna']
   const list = offers(c)
@@ -442,6 +450,11 @@ export function Overview({ ui }: { ui: UI }) {
         </div>
         <figure>
           <Recon map={map} />
+          {sector && (
+            <button aria-keyshortcuts="C" className="cdFlag" onClick={ui.civil}>
+              [C] Blackout · {sector.location} ↗
+            </button>
+          )}
           <figcaption>
             <span>
               {places[map]} · Grid {gridRef(map)}
@@ -563,6 +576,7 @@ export function Board({ ui }: { ui: UI }) {
               </div>
               <p>{m.story}</p>
               <ContractTerms c={ui.c} m={m} />
+              <PowerNote ui={ui} m={m} />
               <ReceptionNote ui={ui} m={m} />
               <Details m={m} source={sourceFor(ui.c, m)} />
               <button className="secondary wide" onClick={() => ui.brief(m)}>
@@ -702,6 +716,7 @@ export function Planning({
               )}
             </p>
             <ContractTerms c={ui.c} m={m} />
+            <PowerNote ui={ui} m={m} />
             <ReceptionNote ui={ui} m={m} />
             {conditions.light !== 'Day' && (
               <small>One illumination flare available · Press L during battle</small>

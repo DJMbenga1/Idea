@@ -338,6 +338,8 @@ export function highlights(b: Battle, id: number, personal = false) {
       if (Math.round(at * hz) <= b.tick) add(at, flareEvent(env.flare, at)!)
     }
   }
+  if (b.plan.mission.blackout)
+    for (const e of b.events) if (/^(Air warning|Blackout) ·/.test(e.text)) add(e.time, e.text)
   const front = env?.conditions.front
   if (env && front) {
     for (const offset of [0, crossing / 2, crossing]) {
@@ -394,7 +396,7 @@ export function filmEvents(end: Battle, focus: Unit, personal: boolean, partner?
   // independent, including shots from two people at the same instant.
   const channel = 'B · ' + last(partner.s) + ' · '
   for (const e of highlights(end, partner.s.id, true)) {
-    if (!/^(Flare|Weather) /.test(e.label)) events.push({ ...e, channel })
+    if (!/^(Flare|Weather|Air warning|Blackout) /.test(e.label)) events.push({ ...e, channel })
   }
   return events.sort((x, y) => x.tick - y.tick)
 }

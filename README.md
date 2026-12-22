@@ -48,6 +48,23 @@ Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Ch
 
 The field monitor models trucks, buses, the film and the envoy through zone objectives, checkpoint changes and the protective detail. The two wounded aircrew are individual casualties. Use **Advance** to push on to a second checkpoint.
 
+## v0.11.3 · Blackout at Belov Mill
+
+**14 March 1986, 0615Z.** The mill has moved its crèche into the cellar. The company ward, the shelter wardens and the night detail all want the same trailer generator.
+
+Press **C** at headquarters or open *Blackout order* in the **Inbox**. Select a destination to preview it, then file the order before deploying or resting. The two screens share one decision. Fuel is paid for immediately, even if you accept a different contract.
+
+| Generator assignment | Fuel | Result |
+| --- | ---: | --- |
+| Public shelter | $180 | The wardens keep the shelter lit. Company reputation rises by 3 at dawn. |
+| Company ward | $120 | A second treatment shift cuts an extra day of medical leave for each patient at HQ who needs it. |
+| Night detail | $90 | Both sides can still see by the yard lamps at Belov Mill or Lesna Depot. Elsewhere the set powers one building near the objective, subject to damage. |
+| Keep in reserve or leave unanswered | $0 | The wardens use hand lamps. All mains lighting in the marked sector fails. |
+
+For the first night, review **Operation Sawmill**. During planning you can press **C** without losing your squad selection. The siren sounds at **00:06** with battle sound enabled. A visible countdown runs until the mains fail at **00:14**. Both squads lose sight range in the dark. Muzzle flashes and the **L** flare still provide light. Cinema records the warning and power cut for review.
+
+**Radio Orna** on **6115 kHz** announces the district and reports on the shelter the next morning. Listening is optional. Later alerts recur every three to five days across the four sectors. A lightning bolt marks the affected contract. If a two-day contract takes you to another district, you can still assign the generator. Operation Lifeline, Playground scenarios, battles already in progress and earlier recordings retain their original lighting.
+
 ## Camera v0.9.9 · Through the doorway
 
 Choose **P → Reset setup → Karsk Valley → Day → Clear** and start the battle. Press **C**, select **Evan Hayes**, then press **O** for Orbit. Slow to **0.5×** and press **H** to hide the controls. From 11 to 13 seconds, follow Hayes past the stairs and out of the house. Watch the patch of sunlight spread across the floor as the double doors swing open. Turn with **Q / E** to see the same moment from the other side.
@@ -56,7 +73,7 @@ Choose **P → Reset setup → Karsk Valley → Day → Clear** and start the ba
 - Try **Drava Pass** with **Marek Voss** at 8 to 11 seconds. Zoom with the wheel. As leaves pass the camera, the lens keeps the soldier in focus. Branches cast moving shadows across him.
 - The isometric view and Orbit show the same door movement. The swing is visual and leaves the recorded time of entry unchanged.
 
-The camera keeps the low-resolution colour feed, capped at 352 × 288. This release includes the v0.11.2 campaign and uses its existing v0.9.9 combat rules. Earlier recordings retain their recorded rules.
+The camera keeps the low-resolution colour feed, capped at 352 × 288. This release includes the v0.11.3 campaign and uses its existing v0.9.9 combat rules. Earlier recordings retain their recorded rules.
 
 ## v0.11.2 · The morning watch
 
@@ -66,15 +83,15 @@ Listen to any broadcast. The duty desk has time to follow up **one source per ca
 
 | Preset | Service | Daily watch |
 | --- | --- | --- |
-| 6005 kHz | Forces Radio Europe | Patrol strength, approach, weapons and body armour on the two U.S. contracts |
+| 6005 kHz | Forces Radio Europe | Patrol strength, approach, weapons and body armour on available U.S. contracts |
 | 6115 kHz | Radio Orna | One local patrol report plus wind and approaching weather fronts across all four sectors |
-| 6205 kHz | Moscow Service | Patrol strength, approach, weapons and body armour on the two Soviet contracts |
+| 6205 kHz | Moscow Service | Patrol strength, approach, weapons and body armour on available Soviet contracts |
 
 - **At briefing**, a question mark marks an unknown approach. Press **T** to check the receiver without losing your squad or route. A confirmed report marks the patrol’s starting lane. The unit may change direction once the battle starts. Medium and high-risk patrols can have one more or one fewer man than the client budgeted for. The contracted fee stays fixed. Low-risk patrols remain two men.
 - **In the Inbox**, look for *The line to Orna Hill* after assigning Radio Orna. Give the observatory a spare field radio for the next fourteen days of forecasts, pay $120 for four days of telephone service, or keep the equipment and money. An active line supplies weather reports even during a military watch.
 - **After a deployment**, compare your field return with the following morning’s news. The broadcasters respond to sector changes, rescue outcomes, detentions and stalled freight. Each service has its own account of events.
 
-The stations, frequencies, dispatches and wartime events are fictional. All three broadcast in English. The 45 station IDs and news clips were synthesized locally from original scripts using FFmpeg and CMU Flite. The clips ship with the game, including the offline HTML. To rebuild them after changing `src/shortwave/bulletins.json`, run `node scripts/shortwave.mjs` with a Flite-enabled FFmpeg installation.
+The stations, frequencies, dispatches and wartime events are fictional. All three broadcast in English. The 51 station IDs and news clips were synthesized locally from original scripts using FFmpeg and CMU Flite. The clips ship with the game, including the offline HTML. To rebuild them after changing `src/shortwave/bulletins.json`, run `node scripts/shortwave.mjs` with a Flite-enabled FFmpeg installation.
 
 Existing saves can continue. New contracts carry the patrol’s starting lane in the recorded mission. Older plans, the Playground and Operation Lifeline retain their original starting positions.
 
@@ -145,7 +162,7 @@ Regular and Veteran campaigns have separate save slots. The combined build opens
 
 The overview combines the morning report, a dithered aerial photograph of the Orna crossing, the contract register and up to two personnel files, with available staff listed first. The 32 fictional identification photos are digitized at 40 × 40 pixels each.
 
-Use **0** for the campaign map, **H** for HQ, **T** for Shortwave, **R** for field radio, **1–9** for company sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
+Use **0** for the campaign map, **H** for HQ, **T** for Shortwave, **R** for field radio, **C** for civil defence, **1–9** for company sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
 ## v0.9.6 · Battlefield camera
 

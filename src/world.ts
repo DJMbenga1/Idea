@@ -1,3 +1,4 @@
+import { nightOrder } from './civilDefence'
 import { patrol } from './shortwave'
 import { stations, cable } from './liaison'
 import type { Company } from './campaign'
@@ -151,6 +152,17 @@ function assignment(c: Company, m: Mission, assigned: Set<Task>): Task | undefin
     .sort((a, b) => b.score - a.score)[0].task
 }
 export function contracts(c: Company) {
+  const order = nightOrder(c)
+  const list = assignments(c)
+  const job = order && list.find((m) => m.map === order.map)
+  if (order && job) {
+    const { siren, cut, circuit } = order
+    job.blackout = { siren, cut, circuit }
+  }
+  return list
+}
+
+export function assignments(c: Company) {
   const chain = c.world.commitment
   const list = missions(c.day, c.rep, c.seed, c.standing).sort((a, b) => a.level - b.level)
   if (chain) {

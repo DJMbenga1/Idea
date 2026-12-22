@@ -1,0 +1,194 @@
+.home .cdFlag,
+.powerNote {
+  color: #ffd184;
+  background: #201c11;
+  border: 1px solid #ae874d;
+  padding: 6px 10px;
+  font: 19px/1 var(--crt);
+  text-transform: uppercase;
+}
+.home .cdFlag {
+  position: absolute;
+  right: 13px;
+  bottom: 48px;
+  gap: 8px;
+  box-shadow: 0 2px 7px #0005;
+}
+.home .cdFlag:before {
+  content: '';
+  width: 19px;
+  height: 17px;
+  background: repeating-linear-gradient(-60deg, #ffd184 0 4px, transparent 4px 7px);
+}
+.home .cdFlag:hover,
+.powerNote:hover {
+  background: #ffd184;
+  color: #201c11;
+}
+.offer .cdMark {
+  font-weight: normal;
+  color: #ffcb7d;
+}
+.offer:is(.cursor, :hover) .cdMark {
+  color: inherit;
+}
+.dialog:has(.civilDesk) {
+  width: min(940px, 94vw);
+  border-color: #637b65;
+  background: #0b1813;
+}
+.dialog:has(.civilDesk) > .padding {
+  padding: 20px 26px;
+}
+.civilDesk,
+.cdStrip,
+.cdChoices,
+.cdFoot,
+.cdNotice > div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.civilDesk {
+  flex-direction: column;
+  align-items: stretch;
+  color: #c1e4c6;
+}
+.cdStrip,
+.cdNotice > div,
+.cdDecision b,
+.cdFoot,
+.cdChoices button {
+  font: 20px/1 var(--crt);
+  text-transform: uppercase;
+}
+.cdStrip label,
+.cdFoot span {
+  display: block;
+  font: 17px/1 var(--crt);
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+.cdStrip h2 {
+  margin: 3px 0 0;
+  font: 34px/1 var(--crt);
+  color: #ffd184;
+}
+.cdBadge {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  width: 48px;
+  border-radius: 50%;
+  background: #eda34f;
+}
+.cdBadge:after {
+  content: '';
+  border: 17px solid transparent;
+  border-top: none;
+  border-bottom: 29px solid #163447;
+  margin-bottom: 4px;
+}
+.cdStrip .sirenTest {
+  text-transform: uppercase;
+  padding: 7px 12px;
+  border: 1px solid #658c70;
+  font: 19px/1 var(--crt);
+}
+.district {
+  width: 100%;
+  display: block;
+  border: 1px solid var(--line);
+}
+.cdNotice > div {
+  color: #ffd184;
+  letter-spacing: 1px;
+}
+.cdNotice > div span {
+  border-left: 1px solid #8e7b48;
+  padding-left: 16px;
+}
+.cdNotice p,
+.cdDecision {
+  color: #c2daca;
+  font:
+    14px/1.55 Terminal,
+    monospace;
+}
+.cdNotice p {
+  margin: 7px 0 0;
+}
+.cdChoices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+.cdChoices button {
+  font-size: 19px;
+  gap: 9px;
+  padding: 14px 11px;
+  color: #c0d9bb;
+  border: 1px solid #53745f;
+  background: #14241c;
+  box-shadow:
+    inset 0 2px #ffffff0b,
+    0 3px #030806;
+}
+.cdChoices small {
+  font: inherit;
+  color: inherit;
+  margin-left: auto;
+}
+.cdChoices i {
+  width: 10px;
+  height: 10px;
+  background: #27382e;
+  border-radius: 50%;
+  box-shadow:
+    0 -1px 2px #000,
+    inset 0 -1px 1px #aabb9c7a;
+}
+.cdChoices button[aria-pressed='true'] {
+  background: #322917;
+  border-color: #e3b769;
+  color: #ffd184;
+  box-shadow: inset 0 2px 4px #0b0904;
+}
+.cdChoices [aria-pressed='true'] i {
+  background: #ffdb97;
+  box-shadow: 0 0 7px #ffb738;
+}
+.cdChoices button:hover,
+.cdStrip button:hover {
+  border-color: #c3dfc6;
+  color: #fff;
+}
+.cdDecision {
+  padding: 11px 14px;
+  border-left: 3px solid #ffc36b;
+  background: #060f0b;
+  min-height: 66px;
+}
+.cdDecision b {
+  color: #ffd184;
+  margin-right: 12px;
+}
+.cdDecision strong {
+  display: block;
+  font-weight: normal;
+  color: #ffae90;
+}
+.cdFoot button {
+  text-transform: uppercase;
+  font-weight: 400;
+}
+.cdFoot .primary {
+  background: #ffd184;
+  color: #1c1b11;
+}
+.cdFoot .primary:hover:not(:disabled) {
+  background: #ffe4b8;
+}
+.cdFoot button:first-child:hover {
+  text-decoration: underline;
+}

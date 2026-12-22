@@ -1,3 +1,4 @@
+import { warning, requisition } from './civilDefence'
 import type { Company, Report } from './campaign'
 import { patrolKit, type Mission, type Route, clamp, random, weapons } from './model'
 import { orders } from './operations'
@@ -76,9 +77,18 @@ export function headline(c: Company): Exclude<keyof typeof scripts.USA, 'id'> {
   return victor === 'USA' ? 'west' : 'east'
 }
 
+function localNotice(c: Company) {
+  const w = warning(c)
+  if (w) return (['warning0', 'warning1', 'warning2', 'warning3'] as const)[w.map]
+  const prior = requisition(c, c.day - 1)
+  if (prior) return prior.dispatch?.choice === 'shelter' ? 'thanks' : 'lamps'
+}
+
 export function broadcast(c: Company, station: Station) {
   const key = headline(c)
-  return { key, id: scripts[station].id, text: scripts[station][key] }
+  const notice = station === 'Orna' ? localNotice(c) : undefined
+  const text = scripts[station][key] + (notice ? ' ' + scripts.Orna[notice] : '')
+  return { key, id: scripts[station].id, text, notice }
 }
 
 // An independent draw fixes the actual starting lane before the player picks

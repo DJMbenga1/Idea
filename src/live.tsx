@@ -135,6 +135,7 @@ export function Live({
   const [b, replaceBattle] = useState(() =>
     tape ? resume({ ...record, tick: tape.start }, false) : resume(record, replay && !moment),
   )
+  const blackout = b.plan.mission.blackout
   const drill = !!b.plan.triageDrill
   const rescue = !!b.crew.length
   const exercise = drill || rescue
@@ -1558,6 +1559,17 @@ export function Live({
             className="renderMode"
             title={'Simulation v' + b.rules + (software ? ' · Software 3D' : ' · WebGL 3D')}
           >
+            {blackout && (
+              <b className="powerState" data-alert={b.time >= blackout.siren && b.time < blackout.cut}>
+                {b.time < blackout.siren
+                  ? 'Blackout pending'
+                  : b.time < blackout.cut
+                    ? 'Air warning · Lights out in ' + Math.ceil(blackout.cut - b.time) + 's'
+                    : b.environment?.lights.length
+                      ? 'Blackout · ' + blackout.circuit + ' on generator'
+                      : 'Blackout · Mains off'}
+              </b>
+            )}
             {b.environment
               ? b.environment.conditions.light +
                 ' · ' +

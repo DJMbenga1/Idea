@@ -1,3 +1,4 @@
+import { CivilDesk } from './civilDesk'
 import { Alignment, Deadline, Inbox } from './telex'
 import { Headquarters } from './headquarters'
 import { active } from './management'
@@ -13,6 +14,7 @@ import { createRoot } from 'react-dom/client'
 import { ChevronsRight, ArrowLeft } from 'lucide-react'
 import { campaignRules, cash, date, rank, type Mission, type RecordBattle } from './model'
 import {
+  offers,
   createCompany,
   loadCompany,
   loadPreviousCompany,
@@ -73,6 +75,7 @@ const pages = {
 const programs = (Object.keys(pages) as Page[]).filter((p) => p !== 'Freight' && p !== 'Shortwave')
 type Dialog =
   | 'radio'
+  | 'civil'
   | 'shortwave'
   | 'barracks'
   | 'offDuty'
@@ -217,6 +220,7 @@ function App() {
       go('Training')
     },
     radio: () => show('radio'),
+    civil: () => show('civil'),
     rest: () => show('advance'),
     barracks: (id) => {
       if (!c.team.length) return
@@ -263,6 +267,7 @@ function App() {
       else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
       else if (key === 'b') ui.barracks()
       else if (key === 'o') ui.offDuty()
+      else if (key === 'c' && !end) ui.civil()
       else if (key === 'l') go('Freight')
       else if (key === 't') go('Shortwave')
       else if (key === 'r' && !end) show('radio')
@@ -318,7 +323,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / Vardania · {example ? 'Veteran company' : 'Field terminal'} 01</span>
+            Blackridge<span> / {example ? 'Veteran' : 'Vardania'} · v0.11.3</span>
           </button>
           <span className="spacer" />
           <Alignment work={c.management.work} open={() => go('Contracts')} />
@@ -408,7 +413,7 @@ function App() {
                   .map((s) => s.id)
                   .join(',')
               }
-              m={job}
+              m={job.blackout ? (offers(c).find((m) => m.seed === job.seed) ?? job) : job}
               launch={(plan, audio) => {
                 armSound(audio)
                 brief(undefined)
@@ -467,6 +472,9 @@ function App() {
           <button aria-keyshortcuts="L" onClick={() => go('Freight')}>
             <kbd>L</kbd>Freight{openFreight(c).length ? ' · ' + openFreight(c).length : ''}
           </button>
+          <button disabled={end} aria-keyshortcuts="C" onClick={ui.civil}>
+            <kbd>C</kbd>Civil defence
+          </button>
           <span className="spacer" />
           <button disabled={end} onClick={() => show('advance')}>
             <kbd>N</kbd>Advance day
@@ -495,6 +503,8 @@ function App() {
           close={close}
         />
       )}
+      {modal === 'civil' &&
+        dialog('Civil defence · District exchange', <CivilDesk ui={ui} job={job} close={close} />)}
       {modal === 'shortwave' &&
         job &&
         dialog(
@@ -614,6 +624,18 @@ function App() {
               Overview, use the up and down arrows to select a contract and Enter to review it. Escape
               closes a file. M opens this manual, P opens the playground, S opens settings and N opens
               the next-day confirmation.
+            </p>
+            <h3>Civil defence · C</h3>
+            <p>
+              On blackout nights, check the district exchange [C] or the Inbox before you deploy or rest.
+              The clock runs from the start of the marked night operation. At 00:06 a siren warns both
+              sides. At 00:14 the mains go off for the rest of that operation. Use L for a flare. The
+              warning is visible even with battle sound off.
+            </p>
+            <p>
+              One generator can support the public shelter, a second medical shift at HQ or lighting at
+              the night detail for both sides. Filing an order pays for fuel immediately. Silence keeps
+              the set in reserve. Radio Orna carries the wardens’ report at 0600Z.
             </p>
             <h3>Shortwave · T</h3>
             <p>
