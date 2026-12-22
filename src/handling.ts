@@ -1,3 +1,4 @@
+import { edge } from './attributes'
 import { impairment } from './care'
 import { clamp, weapons } from './model'
 import type { Battle, Unit } from './sim'
@@ -16,7 +17,8 @@ export function loadKg(u: Unit) {
 
 export function settleWeapon(u: Unit, dt: number) {
   const control =
-    (5 + u.s.stats.Marksmanship * 0.23) * (1 - u.fatigue * 0.003 - impairment(u, 'arm') * 0.35)
+    (5 + u.s.stats.Marksmanship * 0.23 + edge(u.s, 'Weapon handling') * 0.22) *
+    (1 - u.fatigue * 0.003 - impairment(u, 'arm') * 0.35)
   const decay = Math.exp(-dt * control)
   u.rise *= decay
   u.drift *= decay
@@ -48,7 +50,11 @@ export function malfunction(b: Battle, u: Unit) {
   if (misfire) u.duds++
   else u.blockedRound = round
   u.burst = u.aimed = u.mind.carryAim = 0
-  u.jam = (misfire ? 3.1 : 4.8) - u.s.stats.Fieldcraft * 0.1 + impairment(u, 'arm') * 1.5
+  u.jam =
+    (misfire ? 3.1 : 4.8) -
+    edge(u.s, 'Weapon handling') * 0.065 -
+    u.s.stats.Fieldcraft * 0.1 +
+    impairment(u, 'arm') * 1.5
   b.weaponEvents.push({
     tick: b.tick,
     soldier: u.s.id,

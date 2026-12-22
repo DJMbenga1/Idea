@@ -1,3 +1,4 @@
+import { edge } from './attributes'
 import { restorePiles } from './sector'
 import { daylight, Environment } from './environment'
 import { overwatch, checkPost } from './buildings'
@@ -424,7 +425,14 @@ export class Battle {
     // The two sets of rules first run together in v0.7.3.
     const patch = Number(rules.split('.')[2])
     const humanCost = rules.startsWith('0.7.')
-    this.revision = livingRules(rules) ? 16 + patch : humanCost ? 12 + patch : Math.min(patch, 11)
+    this.revision =
+      rules === '0.9.0'
+        ? 19
+        : livingRules(rules)
+          ? 16 + patch
+          : humanCost
+            ? 12 + patch
+            : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
@@ -440,7 +448,7 @@ export class Battle {
     team.forEach((s, i) =>
       this.units.push(
         makeUnit(
-          s,
+          s.skills && this.revision < 19 ? { ...s, skills: undefined } : s,
           0,
           i,
           team.length,
@@ -459,6 +467,7 @@ export class Battle {
         continue
       }
       const s = soldier(100 + i)
+      if (this.revision >= 19 && team.some((v) => v.id === s.id)) s.id = -1 - i
       const american = mission.enemy === 'USA'
       s.origin = american ? 'United States' : 'Soviet Union'
       s.name = (american ? 'Pvt. ' : 'Rfn. ') + patrolNames[mission.enemy][i]
@@ -815,6 +824,7 @@ export class Battle {
     const error =
       (0.04 - u.s.stats.Marksmanship * 0.00145) *
       gun.spread *
+      (1 - edge(u.s, u.s.gun === 3 ? 'Machine guns' : 'Rifle proficiency') * 0.022) *
       (u.stance === 'Prone' ? 0.69 : u.stance === 'Crouching' ? 0.83 : 1) *
       (1 - Math.min(u.s.ops, 20) * 0.005) *
       (1 +

@@ -1,7 +1,7 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ChevronsRight, ArrowLeft, ArrowRight } from 'lucide-react'
-import { currentRules, cash, date, rank, type Mission, type RecordBattle } from './model'
+import { campaignRules, cash, date, rank, type Mission, type RecordBattle } from './model'
 import {
   createCompany,
   loadCompany,
@@ -27,7 +27,6 @@ import {
   Finance,
   Inbox,
   Reports,
-  Profile,
   Debrief,
 } from './ui'
 import { Live } from './live'
@@ -35,6 +34,9 @@ import './style.css'
 import { Playground } from './playground'
 
 import './terminal.css'
+import { Dossier } from './dossier'
+import { memberById } from './career'
+import './dossier.css'
 const pages = {
   Overview,
   Inbox,
@@ -48,25 +50,31 @@ const pages = {
 }
 const programs = Object.keys(pages) as Page[]
 type Dialog = 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
+// The optional veteran edition opens a simulated squad in its own save slot.
+const example = document.getElementById('example-company')?.textContent
+const storageKey = example ? key + '.veteran' : key
+function initialCompany() {
+  return example ? loadCompany(example) : createCompany()
+}
 function start(): Company {
   try {
-    return loadCompany(localStorage.getItem(key))
+    return loadCompany(localStorage.getItem(storageKey) ?? example ?? null)
   } catch {
-    return createCompany()
+    return initialCompany()
   }
 }
 function App() {
   const [c, setCompany] = useState(start),
     [saved, setSaved] = useState(true),
     [page, setPage] = useState<Page>('Overview')
-  const [modal, show] = useState<Dialog>(),
+  const [modal, show] = useState<Dialog | undefined>(example ? 'profile' : undefined),
     [index, setIndex] = useState(0)
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
     [replay, setReplay] = useState<RecordBattle>()
   useEffect(() => {
     try {
-      localStorage.setItem(key, JSON.stringify(c))
+      localStorage.setItem(storageKey, JSON.stringify(c))
       setSaved(true)
     } catch {
       setSaved(false)
@@ -152,7 +160,7 @@ function App() {
       />
     )
   const Screen = pages[page]
-  const s = c.team.find((t) => t.id === index),
+  const s = memberById(c, index),
     msg = c.inbox[index],
     cost = payroll(c)
   const close = () => show(undefined)
@@ -168,7 +176,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / Operations terminal</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.0</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -213,7 +221,7 @@ function App() {
           {!saved && (
             <p className="red">Storage is unavailable. Keep this tab open to retain progress.</p>
           )}
-          {end && !r ? (
+          {end && !r && page !== 'Personnel' ? (
             <section className="panel padding flow">
               <h2>Company dissolved</h2>
               <p>
@@ -223,7 +231,10 @@ function App() {
                 You secured {c.victories} contracts in {c.day - 1} days.
               </p>
               <button className="primary" onClick={() => show('reset')}>
-                New campaign
+                {example ? 'Restore veteran campaign' : 'New campaign'}
+              </button>
+              <button className="secondary" onClick={() => go('Personnel')}>
+                Service archive
               </button>
               <Reports ui={ui} />
             </section>
@@ -236,7 +247,7 @@ function App() {
                 change(
                   (d) =>
                     (d.battle = {
-                      rules: currentRules,
+                      rules: campaignRules,
                       plan: structuredClone(plan),
                       tick: 0,
                       commands: [],
@@ -266,7 +277,7 @@ function App() {
           </button>
         </footer>
       </div>
-      {modal === 'profile' && s && dialog('Personnel file', <Profile ui={ui} s={s} />)}
+      {modal === 'profile' && s && <Dossier key={s.id} ui={ui} s={s} close={close} />}
       {modal === 'read' &&
         msg &&
         dialog(
@@ -313,6 +324,20 @@ function App() {
               Keys 1 through 9 open the corresponding menu. On Overview, use the up and down arrows to
               select a contract and Enter to review it. Escape closes a file. M opens this manual, P
               opens the playground, S opens settings and N opens the next-day confirmation.
+            </p>
+            <h3>Personnel files · v0.9.0</h3>
+            <p>
+              Open a name in Personnel or a field report. Career keeps each operation and major event.
+              Search for a name or operation and select an entry to read it. Read in order groups the
+              record into chapters of ten deployments. Download record saves a printable copy. Select any
+              bar in Statistics to revisit that operation. Only recent reports and Lifeline keep full
+              replays. Fallen and retired operators keep their files.
+            </p>
+            <p>
+              Development sets a specialty and training focus. Qualify with three deployments and both
+              skills at 14. Promote eligible soldiers here. Use Contract to review pay every five
+              deployments or after a promotion. Two refused offers suspend talks for three days. Medical
+              lists lasting injuries and counselling. Use [ and ] to switch files and Esc to close.
             </p>
             <h3>Command by radio</h3>
             <p>
@@ -621,15 +646,19 @@ function App() {
               Read field manual
             </button>
             <button className="secondary wide red" onClick={() => show('reset')}>
-              Start new campaign
+              {example ? 'Restore veteran campaign' : 'Start new campaign'}
             </button>
           </>,
         )}
       {modal === 'reset' &&
         dialog(
-          'Start a new campaign?',
+          example ? 'Restore the veteran campaign?' : 'Start a new campaign?',
           <>
-            <p>This replaces your current company, including its personnel, history and replays.</p>
+            <p>
+              {example
+                ? 'This discards your changes to the example squad and returns to Voss’s fiftieth deployment. Your regular company has a separate save.'
+                : 'This replaces your current company, including its personnel, history and replays.'}
+            </p>
             <div className="actions">
               <button className="secondary" onClick={close}>
                 Cancel
@@ -637,7 +666,7 @@ function App() {
               <button
                 className="primary"
                 onClick={() => {
-                  setCompany(createCompany())
+                  setCompany(initialCompany())
                   go('Overview')
                 }}
               >

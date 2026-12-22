@@ -1,3 +1,4 @@
+import { edge } from './attributes'
 import { soundPath, stepRange, type Heard } from './acoustics'
 import { visibleFraction } from './environment'
 import { tunnelVision, witness } from './human'
@@ -432,11 +433,12 @@ function listen(b: Battle, u: Unit) {
   for (const v of b.units) {
     if (v.side === u.side || v.reserve || v.down || !v.moving || v.stance === 'Prone') continue
     const d = distance(u, v)
-    if (d > footRange(u, b.time, v.stance === 'Standing')) continue
+    const noiseScale = 1 - edge(v.s, 'Stealth') * 0.025
+    if (d > footRange(u, b.time, v.stance === 'Standing') * noiseScale) continue
     if (u.mind.contacts.some((c) => c.visible && c.id === v.s.id)) continue
     if (b.revision >= 18) {
       const path = soundPath(b.environment!, u, v)
-      if (path.quietCost <= stepRange(b.environment!, u, b.time, v.stance === 'Standing'))
+      if (path.quietCost <= stepRange(b.environment!, u, b.time, v.stance === 'Standing') * noiseScale)
         noise(b, u, v, 'Footsteps', path.length, path.muffled, path.rain)
       continue
     }
