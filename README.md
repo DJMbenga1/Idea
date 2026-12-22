@@ -10,6 +10,32 @@ The overview combines the morning report, a dithered aerial photograph of the Or
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
+## v0.9.1 · Personalities and partnerships
+
+Open **Personnel** and select a soldier. In **Personality**, the gold tick on each scale marks the original assessment. Experiences in the field can move each score up to 18 points in either direction. A soldier can become more assertive as a leader and still be cautious about crossing open ground.
+
+| Tendency | What to watch for |
+| --- | --- |
+| Initiative | With a contact ahead, does he push forward or look for shelter? Injuries, ammunition and incoming fire still matter. |
+| Empathy | Does he notice someone struggling nearby? How far will he go to treat a casualty? |
+| Cooperation | How often does he ask for cover or offer it? How much weight does he give a radio report? |
+| Sensitivity | How much does a nearby breakdown shake him? How strongly does he respond to reassurance? |
+
+**Relationships** lets you compare both sides of a friendship. Trust measures confidence in another soldier's judgment. Bond measures closeness, reduced by tension. A soldier may rely on a colleague he barely knows or hesitate to follow a friend who let him down. At 25% tension a rivalry develops. Merely serving together builds familiarity. Closer bonds need shared experiences or a sustained partnership.
+
+- A useful report earns trust when the listener confirms it by sight within five seconds. An explicit refusal to cover an unseen target carries no penalty. Withdrawing support mid-task or hitting a teammate can cost trust.
+- Confidence affects cover choices, group cohesion, formation orders and whom a scattered soldier follows. A steady teammate can talk someone down if they are close, can see one another and are on the same floor. A nearby panic can spread fear once per episode.
+- Select **Pair with** to assign partners. Assignments follow people through changes of command. In **Development**, start paid training for the less experienced partner. When both stay at base in good health, a partner two grades ahead in that skill can teach. Shared practice improves trust and can end a rivalry.
+- Six lessons reward confirming reports, steadying a teammate, keeping cover, treating casualties, regrouping and coaching. Each lesson earns at most one credit per day. Finishing one improves its skill by one grade within the soldier's training limit. Meeting his personal goal also lifts morale.
+- Look for **Wants a word** after the second deployment. A soldier may ask for rest, a partner, time apart, command or a training day. Open **Personality** within three days. **Listen only** leaves the assignment open. **Make a promise** gives you four days to deliver. Follow-through affects morale and raises the breaking point by three on the next two field deployments. Breaking your word lowers it by four. A day in reserve does not use up the effect.
+- In the Playground or a campaign replay, use **Inspector → People → Next interaction**. Click a time to revisit an exchange or select another soldier to see his perspective. In **Relationships** select a memory to open that deployment in **Career**. These written records survive after the full replay expires.
+
+### Try the same fight twice
+
+Open **Playground → Reset setup**. Keep Belov Mill, clear daylight, seed **42822** and the default squads. Select Gold's Marek Voss. Set **Partner trust** to 5 and play the battle. Reset the setup and change only that value to 95. Leave Hayes's opinion of Voss alone.
+
+At 7.325 seconds, Voss checks a contact in the first run and advances in the second. With high trust, he chooses Hayes for cover at 10.775 seconds. Gold loses the first fight and secures the mill in the second. This is one reproducible encounter. Trusting a poor report can also send a soldier in the wrong direction.
+
 ## v0.9.0 · Soldier careers
 
 Select a name in **Personnel**, a debrief or the duty roster. Applicants have a file under **Recruitment**. Use **[** and **]** to move between people and **Esc** to close a file. A soldier keeps the same record during captivity, after medical retirement and after death. If the company folds, open **Service archive** on the final screen.
@@ -25,7 +51,11 @@ Select a name in **Personnel**, a debrief or the duty roster. Applicants have a 
 
 ### Try a veteran squad
 
-The regular standalone edition starts a new company when there is no saved game. The optional veteran edition opens Marek Voss's file after 50 simulated deployments. It uses its own browser save slot. **Settings → Restore veteran campaign** resets only that example. To build both editions from source after installing dependencies, run the following commands.
+The regular standalone edition starts a new company when there is no saved game. The optional veteran edition opens Marek Voss's file after 50 simulated deployments. It uses its own browser save slot. **Settings → Restore veteran campaign** resets only that example.
+
+In the v0.9.1 example, open **Career → Read in order** for the five chapters of Voss’s career. To try a meeting, open **Relationships → Ivan Orlov → Open file → Personality** before advancing the day. Orlov asks to work with Park. Choose **Make a promise**, pair them under **Relationships**, rest the company for a day with **N**, then deploy both on the next contract. Check Orlov’s file again after they return.
+
+To build both editions from source after installing dependencies, run the following commands.
 
 ```sh
 npm run build
@@ -33,7 +63,7 @@ npx tsx scripts/careers.ts > dist/company.json
 node scripts/standalone.mjs dist/company.json
 ```
 
-The script uses seed 1988, hires a five-person detail, chooses low-risk contracts, rests the squad, buys equipment, negotiates pay and reloads the campaign after each result. Combat is resolved by the normal simulation. Other seeds may end a career early. The example run illustrates the record system and does not estimate survival odds.
+The script uses seed 1988, pairs Voss and Hayes, hires a five-person detail, chooses low-risk contracts, rests the squad, buys equipment, negotiates pay and reloads the campaign after each result. Combat is resolved by the normal simulation. Other seeds may end a career early. The example run illustrates the record system and does not estimate survival odds.
 
 ## Cold War campaign
 
@@ -177,7 +207,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.8.4.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.1.
 
 ## Physical reality in 0.6.12
 
@@ -366,7 +396,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 ## What changed in 0.4.4
 
 - **Partners and roles.** Select a name in the playground to pair two soldiers or leave someone unpaired. By default, adjacent roster entries form pairs. Changing a pair reconnects the former partners when possible. Roles are preferences. Movers tend to ask for cover, guards offer it more often and either may change jobs. Existing setups default to Flexible. The campaign uses the same decisions and default pairing.
-- **Choosing a teammate.** Recent reports, distance, observed activity, assigned role and past responses affect the choice. A recent missed exchange encourages trying someone else for a few seconds. Only messages received by the soldier affect that history. These memories last one battle. The inspector preserves candidate scores from dispatch.
+- **Choosing a teammate.** Recent reports, distance, observed activity, assigned role and past responses affect the choice. A recent missed exchange encourages trying someone else for a few seconds. Only messages received by the soldier affect that history. Under the original simulation these memories last one battle. From v0.9.1, personal trust and the written record carry forward. The inspector preserves candidate scores from dispatch.
 - **Independent assessment.** A request includes a location estimate. If free, a soldier can briefly search the sector. They require their own visual confirmation to provide cover. Nearby danger, poor firing clearance, injuries, a reload or a higher priority task can prevent agreement. When requests arrive together, first aid takes priority over a reload, followed by movement. Two soldiers asking each other to move use preferred roles, then call timing and roster order to break a tie.
 - **Moving together.** A soldier advancing under cover compares up to five short routes. The choice accounts for obstacles, other known threats, the guard’s firing lane, fatigue and temperament. Incoming fire can leave a short-lived memory of an exposed direction. A soldier who reaches the stop can settle, signal readiness and offer cover back when able to shoot. A guard can hold a sector briefly through a lost sighting. Firing still requires a confirmed target.
 - **Reading the outcome.** Team combines the request, response, acknowledgment, changes of sight, recall and completion. Coverage measures distance for moves and time for first aid and reloads. It counts steps when the guard still has the agreed target in sight, is stationary and has no recorded interruption such as a blocked lane, jam, reload or suppression. This is an observer measure. It does not guarantee that a shot was fired or that the move was safe. A mover may keep going until a withdrawal reaches them.
@@ -429,7 +459,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.8.4 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign battles use v0.9.0 with soldier attributes, shifting weather and illumination flares. Playground keeps the v0.8.4 presets and their original balance. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.1. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -538,6 +568,8 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
+- `src/social.ts` tracks individual tendencies, trust, reports and nearby interactions. `src/growth.ts` connects those events to friendships, coaching and learning. `src/conversations.ts` handles meetings and checks promises against actual assignments.
+- `src/career.ts` maintains service files. `src/dossier.tsx` displays them and `src/serviceBook.ts` writes the chapters and printable records.
 - `src/arena.ts` defines map layouts, elevation, line of sight and routes on both floors. `src/buildings.ts` constructs the rooms and handles doors, stairs and window assignments.
 - `src/acoustics.ts` computes how far sound carries. The simulation and the Hearing map use the same sound paths and listener thresholds.
 - `src/floors.ts` selects the visible floor of each building for map rendering and mouse selection.

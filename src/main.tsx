@@ -176,7 +176,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.0</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.1</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -325,7 +325,7 @@ function App() {
               select a contract and Enter to review it. Escape closes a file. M opens this manual, P
               opens the playground, S opens settings and N opens the next-day confirmation.
             </p>
-            <h3>Personnel files · v0.9.0</h3>
+            <h3>Personnel files · v0.9.1</h3>
             <p>
               Open a name in Personnel or a field report. Career keeps each operation and major event.
               Search for a name or operation and select an entry to read it. Read in order groups the
@@ -338,6 +338,23 @@ function App() {
               skills at 14. Promote eligible soldiers here. Use Contract to review pay every five
               deployments or after a promotion. Two refused offers suspend talks for three days. Medical
               lists lasting injuries and counselling. Use [ and ] to switch files and Esc to close.
+            </p>
+            <h3>Personalities and partners</h3>
+            <p>
+              Personality shows how a soldier has changed and what he wants to learn. Each lesson counts
+              once per day. A soldier who wants a word will wait three days. Listen without committing or
+              give your word and follow through in the next four days. The result affects morale and his
+              breaking point over the next two deployments.
+            </p>
+            <p>
+              Relationships compares two views of trust, friendship and tension. Select a teammate to
+              pair them for field support. At base, start paid training under Development. A healthy
+              partner who is two grades ahead can coach the trainee if both stay behind.
+            </p>
+            <p>
+              In a replay or Playground, open Inspector → People and select Next interaction. Compare
+              each soldier’s view by selecting a teammate. A trusted report can change a search, but the
+              listener still needs to see a target before firing.
             </p>
             <h3>Command by radio</h3>
             <p>

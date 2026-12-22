@@ -1,3 +1,4 @@
+import { assignPair } from '../src/growth'
 import {
   advance,
   offers,
@@ -20,8 +21,11 @@ import { specialties } from '../src/attributes'
 // all mission damage and casualties. Stdout is the resulting company save.
 const seed = Number(process.argv[2] ?? 1988)
 let c = createCompany(seed)
+assignPair(c, 0, 1)
 let last = 0
-while (c.day < 230 && !bankrupt(c)) {
+// Hand control back on the first morning after deployment 50, before
+// another rest day can expire the squad’s pending requests.
+while (last < 50 && c.day < 230 && !bankrupt(c)) {
   for (const p of c.captives ?? []) secureReturn(c, p.soldier.id)
   const s = c.team.find((s) => s.id === 0)
   if (!s) break
@@ -45,9 +49,6 @@ while (c.day < 230 && !bankrupt(c)) {
       if (next) trainAs(c, p.id, next)
     }
     if (p.history?.trauma && p.history.trauma > 35) counsel(c, p.id)
-  }
-  if (c.files[0].tours.length === 50) {
-    break
   }
   const team = c.team.filter(ready).sort((a, b) => Number(b.id === 0) - Number(a.id === 0))
   if (team.length < 4 && c.team.length >= 4) {

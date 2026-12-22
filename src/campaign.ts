@@ -1,3 +1,6 @@
+import { affinity } from './social'
+import { invite, checkPromises } from './conversations'
+import { fieldBonds, studyPairs, unpair, learnFromField } from './growth'
 import {
   anniversary,
   bondChange,
@@ -280,6 +283,8 @@ export function advance(c: Company, deployed: number[] = []) {
   const expense = payroll(c)
   if (expense) post(c, 'Daily pay & training', -expense)
   c.day++
+  for (const message of checkPromises(c, deployed)) mail(c, 'Personnel follow-up', message, 'Personnel')
+  const lessons = studyPairs(c, deployed)
   for (const held of c.captives ?? []) anniversary(c, held.soldier)
   for (const s of c.team) {
     const file = register(c, s)
@@ -317,7 +322,7 @@ export function advance(c: Company, deployed: number[] = []) {
         )
       }
     } else if (s.training) {
-      const skill = develop(s, 25, file, c.day)
+      const skill = develop(s, 25 + (lessons.get(s.id) ?? 0), file, c.day)
       const cert = qualify(s, file, c.day)
       if (cert) mail(c, last(s) + ' qualified', cert + ' field assessment passed.', 'Personnel')
       if (skill)
@@ -385,7 +390,8 @@ function updateBonds(c: Company, deployed: Unit[]) {
     for (const mate of deployed) {
       if (mate === u) continue
       const id = mate.s.id
-      const attachment = s.bonds?.[id] ?? 0
+      const attachment =
+        mate.social && (mate.dead || mate.lost) ? affinity(u?.s ?? s, id) : (s.bonds?.[id] ?? 0)
       if (mate.dead || mate.lost) {
         if (attachment >= 50) {
           bondChange(c, s, mate.s, attachment, 0, mate.dead ? 'Killed in action.' : 'Medically retired.')
@@ -403,8 +409,14 @@ function updateBonds(c: Company, deployed: Unit[]) {
             'Personnel',
           )
         }
-        if (s.bonds) delete s.bonds[id]
+        // Retain the last bond in the service file even after a friend is gone.
+        if (s.bonds) {
+          if (mate.social) s.bonds[id] = attachment
+          else delete s.bonds[id]
+        }
         if (s.history) delete s.history.resentment[id]
+      } else if (u?.social && mate.social) {
+        fieldBonds(c, s, u, mate)
       } else if (u) {
         const supported = u.mind.team.mates.get(id)?.helped ?? 0
         const aid =
@@ -486,6 +498,7 @@ export function settle(c: Company, b: Battle) {
     if (!u.reserve) {
       deployed.push(s.id)
       s.ops++
+      if (u.social && s.promiseEffect && --s.promiseEffect.deployments <= 0) delete s.promiseEffect
       rememberWound(s, u, file, c.day)
       s.kills += u.kills
       cost += (u.shots + u.duds) * 2
@@ -636,6 +649,8 @@ export function settle(c: Company, b: Battle) {
   for (const u of field) {
     const row = results.find((v) => v.id === u.s.id)!
     const s = participants.get(u.s.id)!
+    if (u.dead || u.lost) unpair(c, s, u.dead ? 'Killed in action.' : 'Medical retirement.')
+    learnFromField(c, s, u, row)
     recordTour(c, s, u, b, c.reports[0], row)
     const f = c.files[s.id]
     if (c.team.includes(s) && row.improvement && rating(s, s.focus) >= trainingLimit(f, s.focus))
@@ -661,6 +676,19 @@ export function settle(c: Company, b: Battle) {
   c.reports.length = Math.min(c.reports.length, 30)
   delete c.battle
   advance(c, deployed)
+  if (b.revision >= 22) {
+    const caller = invite(c)
+    if (caller)
+      mail(
+        c,
+        last(caller) + ' wants a word',
+        caller.name +
+          ' · “' +
+          c.files[caller.id].request!.quote +
+          '” Open Personnel → Personality to reply.',
+        'Personnel',
+      )
+  }
   mail(
     c,
     'Operation ' + m.name + ' · ' + b.outcome,

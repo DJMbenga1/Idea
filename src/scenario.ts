@@ -34,6 +34,9 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  character?: import('./social').Character
+  confidence?: number
+  attachment?: number
   medic?: boolean
   deputy?: boolean
   buddy?: number
@@ -118,7 +121,22 @@ export function member(config: Slot, side: number) {
   s.id += side * 100
   return s
 }
-export function toPlan(settings: Setup): Plan {
+function detail(squad: Squad, side: number, personal: boolean) {
+  const group = squad.roster.map((s) => member(s, side))
+  if (personal)
+    group.forEach((s, i) => {
+      const slot = squad.roster[i]
+      if (slot.character) s.character = { ...slot.character }
+      const mate = group[teammate(squad.roster, i)]
+      if (mate) {
+        s.trust = { [mate.id]: slot.confidence ?? 65 }
+        s.bonds = { [mate.id]: slot.attachment ?? 65 }
+        s.partner = mate.id
+      }
+    })
+  return group
+}
+export function toPlan(settings: Setup, personal = false): Plan {
   const { teams, map, objective, seed } = settings
   const [a, b] = teams
   const deputy = (team: Squad, side: number) => {
@@ -140,11 +158,11 @@ export function toPlan(settings: Setup): Plan {
       count: b.roster.length,
       name: maps[map][0],
     },
-    team: a.roster.map((s) => member(s, 0)),
+    team: detail(a, 0, personal),
     reserve: 0,
     route: a.route,
     start: a.order,
-    adversary: { team: b.roster.map((s) => member(s, 1)), route: b.route, start: b.order },
+    adversary: { team: detail(b, 1, personal), route: b.route, start: b.order },
     elimination: objective === 2,
   }
 }

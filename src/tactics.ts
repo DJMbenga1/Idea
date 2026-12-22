@@ -1,3 +1,4 @@
+import { nearbySupport } from './social'
 import { alarm as startle, checkNerve } from './human'
 import { shareMagazine } from './feed'
 import { inCommand, updateSquad } from './squad'
@@ -31,6 +32,7 @@ export function think(b: Battle, u: Unit) {
     veteran = experience(u)
   u.nextThink = now + 0.102 + reaction(u) * 0.37 + b.rng() * 0.071
   perceive(b, u)
+  if (u.social) nearbySupport(b, u)
   const best = u.target,
     leader = b.commander(u.side)
   const supported = !!leader && inCommand(b, leader) && distance(leader, u) < 27

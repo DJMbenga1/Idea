@@ -1,3 +1,4 @@
+import { disposition, dimensions, qualities } from './social'
 import { fieldConditions, windNames, windTo, winds, weathers, crossing } from './weather'
 import type { Wind, Weather } from './model'
 import { daylight } from './environment'
@@ -28,6 +29,7 @@ import {
 } from 'lucide-react'
 import {
   currentRules,
+  campaignRules,
   livingRules,
   type Rules,
   attributes,
@@ -93,7 +95,9 @@ function Team({
   side,
   change,
   medical,
+  personal,
 }: {
+  personal: boolean
   medical: boolean
   squad: Squad
   side: number
@@ -335,7 +339,7 @@ function Team({
               </select>
             </div>
             <div className="field">
-              <label htmlFor="personality">Personality</label>
+              <label htmlFor="personality">Temperament</label>
               <select
                 id="personality"
                 value={selected.trait}
@@ -369,42 +373,6 @@ function Team({
               {selected.plates ? 'Remove vest' : 'Equip vest'}
             </button>
             <p className="personalityNote">{personalities[selected.trait]}</p>
-            <div className="pairEditor">
-              <div className="field">
-                <label htmlFor="buddy">Partner</label>
-                <select
-                  id="buddy"
-                  value={teammate(roster, editing)}
-                  onChange={(e) => change({ ...squad, roster: pair(roster, editing, +e.target.value) })}
-                >
-                  <option value={-1}>Unpaired</option>
-                  {roster.map((v, i) =>
-                    i === editing ? null : (
-                      <option key={i} value={i}>
-                        {member(v, side).name}
-                      </option>
-                    ),
-                  )}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="role">Preferred role</label>
-                <select
-                  id="role"
-                  value={selected.role ?? 'Flexible'}
-                  onChange={(e) => update(editing, { role: e.target.value as Slot['role'] })}
-                >
-                  <option>Flexible</option>
-                  <option>Mover</option>
-                  <option>Guard</option>
-                </select>
-              </div>
-              <p>
-                {squad.radio && squad.radio !== 'Full'
-                  ? 'Choose Reports + cover to enable support.'
-                  : 'Partners favor each other. Changing pairs also pairs their former partners. Movers ask for cover more often. Guards offer it more often.'}
-              </p>
-            </div>
             <div className="stats">
               {attributes.map((k) => (
                 <div key={k}>
@@ -425,9 +393,119 @@ function Team({
                 Make team leader
               </button>
             )}
-            <button className="primary" onClick={() => edit(undefined)}>
-              Done
-            </button>
+            <div className="editTeam">
+              {' '}
+              {personal && (
+                <section className="personalityEdit">
+                  <div>
+                    <b>Personality</b>
+                    <button
+                      onClick={() =>
+                        update(editing, {
+                          character: undefined,
+                          confidence: undefined,
+                          attachment: undefined,
+                        })
+                      }
+                    >
+                      Reset tendencies
+                    </button>
+                  </div>
+                  {dimensions.map((key) => {
+                    const scores = selected.character ?? disposition(operator)
+                    return (
+                      <label key={key} title={qualities[key][2]}>
+                        {key}
+                        <input
+                          type="range"
+                          aria-label={key}
+                          min={5}
+                          max={95}
+                          value={scores[key]}
+                          onChange={(e) =>
+                            update(editing, { character: { ...scores, [key]: +e.target.value } })
+                          }
+                        />
+                        <b>{scores[key]}</b>
+                      </label>
+                    )
+                  })}
+                  {teammate(roster, editing) !== -1 && (
+                    <>
+                      <label>
+                        Partner trust
+                        <input
+                          type="range"
+                          aria-label="Partner trust"
+                          min={5}
+                          max={95}
+                          value={selected.confidence ?? 65}
+                          onChange={(e) => update(editing, { confidence: +e.target.value })}
+                        />
+                        <b>{selected.confidence ?? 65}</b>
+                      </label>
+                      <label>
+                        Partner bond
+                        <input
+                          type="range"
+                          aria-label="Partner bond"
+                          min={0}
+                          max={100}
+                          value={selected.attachment ?? 65}
+                          onChange={(e) => update(editing, { attachment: +e.target.value })}
+                        />
+                        <b>{selected.attachment ?? 65}</b>
+                      </label>
+                      <small>
+                        How {last(operator)} sees {last(member(roster[teammate(roster, editing)], side))}
+                        . Edit his partner to change the reverse direction.
+                      </small>
+                    </>
+                  )}
+                </section>
+              )}
+              <div className="pairEditor">
+                <div className="field">
+                  <label htmlFor="buddy">Partner</label>
+                  <select
+                    id="buddy"
+                    value={teammate(roster, editing)}
+                    onChange={(e) =>
+                      change({ ...squad, roster: pair(roster, editing, +e.target.value) })
+                    }
+                  >
+                    <option value={-1}>Unpaired</option>
+                    {roster.map((v, i) =>
+                      i === editing ? null : (
+                        <option key={i} value={i}>
+                          {member(v, side).name}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="role">Preferred role</label>
+                  <select
+                    id="role"
+                    value={selected.role ?? 'Flexible'}
+                    onChange={(e) => update(editing, { role: e.target.value as Slot['role'] })}
+                  >
+                    <option>Flexible</option>
+                    <option>Mover</option>
+                    <option>Guard</option>
+                  </select>
+                </div>
+                <p>
+                  {squad.radio && squad.radio !== 'Full'
+                    ? 'Choose Reports + cover to enable support.'
+                    : 'Partners favor each other. Changing pairs also pairs their former partners. Movers ask for cover more often. Guards offer it more often.'}
+                </p>
+              </div>
+              <button className="primary" onClick={() => edit(undefined)}>
+                Done
+              </button>
+            </div>
           </div>
         </Modal>
       )}
@@ -947,7 +1025,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
   )
 }
 export function Playground() {
-  const [version, setVersion] = useState<Rules>(currentRules)
+  const [version, setVersion] = useState<Rules>(campaignRules)
   const [setup, set] = useState(restore),
     [live, run] = useState<Plan>(),
     [result, end] = useState<Battle>()
@@ -997,12 +1075,15 @@ export function Playground() {
         }}
       />
     )
-  const plan = toPlan({
-    ...setup,
-    conditions: livingRules(version)
-      ? fieldConditions(setup.conditions ?? daylight, version)
-      : undefined,
-  })
+  const plan = toPlan(
+    {
+      ...setup,
+      conditions: livingRules(version)
+        ? fieldConditions(setup.conditions ?? daylight, version)
+        : undefined,
+    },
+    version === campaignRules,
+  )
   function exercise(drill: Plan) {
     if (livingRules(version)) run({ ...drill, conditions: plan.conditions })
     else {
@@ -1111,7 +1192,7 @@ export function Playground() {
               <button
                 className="text"
                 onClick={() => {
-                  setVersion(currentRules)
+                  setVersion(campaignRules)
                   set(fieldSetup())
                   type(String(defaults().seed))
                 }}
@@ -1132,6 +1213,7 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
+                  <option value={campaignRules}>v{campaignRules} — Personalities</option>
                   <option value={currentRules}>v{currentRules} — Illumination flares</option>
                   <option value="0.8.3">v0.8.3 — Shifting weather</option>
                   <option value="0.8.2">v0.8.2 — Battlefield acoustics</option>
@@ -1206,82 +1288,83 @@ export function Playground() {
                     </div>
                   </>
                 )}
-                {(version === currentRules || version === '0.8.3') && plan.conditions && (
-                  <div className="weatherSetup">
-                    <label>
-                      Wind to
-                      <select
-                        aria-label="Wind to"
-                        value={plan.conditions.wind ?? ''}
-                        onChange={(e) =>
-                          update({
-                            conditions: {
-                              ...plan.conditions!,
-                              wind: (e.target.value || undefined) as Wind | undefined,
-                            },
-                          })
-                        }
-                      >
-                        <option value="">Seed · {setup.seed % 2 ? 'East' : 'West'}</option>
-                        {windNames.map((w) => (
-                          <option key={w} value={w}>
-                            {w}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Changes to
-                      <select
-                        aria-label="Changes to"
-                        value={plan.conditions.front?.weather ?? ''}
-                        onChange={(e) =>
-                          update({
-                            conditions: {
-                              ...plan.conditions!,
-                              front: e.target.value
-                                ? {
-                                    weather: e.target.value as Weather,
-                                    start: plan.conditions?.front?.start ?? 5,
-                                  }
-                                : undefined,
-                            },
-                          })
-                        }
-                      >
-                        <option value="">Steady</option>
-                        {weathers
-                          .filter((w) => w !== plan.conditions!.weather)
-                          .map((w) => (
-                            <option key={w}>{w}</option>
+                {(version === campaignRules || version === currentRules || version === '0.8.3') &&
+                  plan.conditions && (
+                    <div className="weatherSetup">
+                      <label>
+                        Wind to
+                        <select
+                          aria-label="Wind to"
+                          value={plan.conditions.wind ?? ''}
+                          onChange={(e) =>
+                            update({
+                              conditions: {
+                                ...plan.conditions!,
+                                wind: (e.target.value || undefined) as Wind | undefined,
+                              },
+                            })
+                          }
+                        >
+                          <option value="">Seed · {setup.seed % 2 ? 'East' : 'West'}</option>
+                          {windNames.map((w) => (
+                            <option key={w} value={w}>
+                              {w}
+                            </option>
                           ))}
-                      </select>
-                    </label>
-                    <label>
-                      Starts
-                      <select
-                        aria-label="Weather change starts"
-                        disabled={!plan.conditions.front}
-                        value={plan.conditions.front?.start ?? ''}
-                        onChange={(e) =>
-                          update({
-                            conditions: {
-                              ...plan.conditions!,
-                              front: { ...plan.conditions!.front!, start: +e.target.value },
-                            },
-                          })
-                        }
-                      >
-                        {!plan.conditions.front && <option value="">—</option>}
-                        {[5, 10, 20, 40].map((t) => (
-                          <option key={t} value={t}>
-                            {t} s
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                )}
+                        </select>
+                      </label>
+                      <label>
+                        Changes to
+                        <select
+                          aria-label="Changes to"
+                          value={plan.conditions.front?.weather ?? ''}
+                          onChange={(e) =>
+                            update({
+                              conditions: {
+                                ...plan.conditions!,
+                                front: e.target.value
+                                  ? {
+                                      weather: e.target.value as Weather,
+                                      start: plan.conditions?.front?.start ?? 5,
+                                    }
+                                  : undefined,
+                              },
+                            })
+                          }
+                        >
+                          <option value="">Steady</option>
+                          {weathers
+                            .filter((w) => w !== plan.conditions!.weather)
+                            .map((w) => (
+                              <option key={w}>{w}</option>
+                            ))}
+                        </select>
+                      </label>
+                      <label>
+                        Starts
+                        <select
+                          aria-label="Weather change starts"
+                          disabled={!plan.conditions.front}
+                          value={plan.conditions.front?.start ?? ''}
+                          onChange={(e) =>
+                            update({
+                              conditions: {
+                                ...plan.conditions!,
+                                front: { ...plan.conditions!.front!, start: +e.target.value },
+                              },
+                            })
+                          }
+                        >
+                          {!plan.conditions.front && <option value="">—</option>}
+                          {[5, 10, 20, 40].map((t) => (
+                            <option key={t} value={t}>
+                              {t} s
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  )}
                 <label>Objective</label>
                 <div className="segments">
                   {objectives.map((o, i) => (
@@ -1305,6 +1388,7 @@ export function Playground() {
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team
+                  personal={version === campaignRules}
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

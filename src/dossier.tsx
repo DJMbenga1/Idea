@@ -1,3 +1,15 @@
+import { answer } from './conversations'
+import {
+  affinity,
+  dimensions,
+  disposition,
+  dispositionText,
+  qualities,
+  promiseSummary,
+  reputation,
+  signed,
+} from './social'
+import { ambition, assignPair, coaching, lessons } from './growth'
 import { chapters, downloadBook } from './serviceBook'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, X, Star, ChevronUp, Search, ArrowUpRight } from 'lucide-react'
@@ -12,7 +24,7 @@ import {
   payroll,
   strength,
 } from './campaign'
-import { armies, cash, date, last, places, role, weapons, type Soldier } from './model'
+import { armies, cash, clock, date, last, places, role, weapons, type Soldier } from './model'
 import {
   biography,
   disciplines,
@@ -48,6 +60,7 @@ import {
 
 const sections = [
   'Profile',
+  'Personality',
   'Career',
   'Statistics',
   'Relationships',
@@ -224,6 +237,15 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
             Staff assessment<span>{f.track}</span>
           </h3>
           <p>{recommend(ui.c, s)}</p>
+          <button className="fileLink" onClick={() => open('Personality')}>
+            Personality ·{' '}
+            {f.request
+              ? f.request.promised
+                ? 'Promise due'
+                : 'Wants a word'
+              : (ambition(s, f)?.name ?? 'All lessons learned')}{' '}
+            ↗
+          </button>
           <div className="ribbonRow">
             {f.ribbons.map((m) => (
               <Ribbon key={m} medal={m} />
@@ -310,11 +332,22 @@ function Operation({ t, p }: { t: Tour; p: Props }) {
           {field.support} completed support exchanges
         </small>
       )}
-      {t.notes.map((n, i) => (
-        <p key={i} className="fileNote">
-          {n}
+      {t.exchanges?.map((e, i) => (
+        <p className="fileNote" key={i}>
+          <b>
+            {clock(e.time)} · {e.kind}
+          </b>
+          <br />
+          {e.text}
         </p>
       ))}
+      {t.notes
+        .filter((n) => !t.exchanges?.some((e) => e.text === n))
+        .map((n, i) => (
+          <p key={i} className="fileNote">
+            {n}
+          </p>
+        ))}
       {!!peers.length && (
         <div className="peerList">
           <span>Alongside</span>
@@ -344,11 +377,11 @@ function Operation({ t, p }: { t: Tour; p: Props }) {
 function Career(p: Props & { day?: number }) {
   const { s, f, day } = p
   const list = chronicle(f)
-  const periods = chapters(f, s)
   const [filter, setFilter] = useState('All')
   const [query, setQuery] = useState('')
   const [key, choose] = useState(day ? 't' + day : '')
   const names = new Map(everyone(p.ui.c).map((v) => [v.id, v.name]))
+  const periods = chapters(f, s, names)
   const shown = list.filter((m) => {
     if (filter !== 'All' && filter !== m.kind) return false
     const t = m.t
@@ -362,6 +395,7 @@ function Career(p: Props & { day?: number }) {
       t?.outcome,
       t ? places[t.map] : '',
       t?.notes.join(' '),
+      t?.exchanges?.map((e) => e.kind + ' ' + e.text).join(' '),
       t?.peers.map((v) => names.get(v)).join(' '),
     ].join(' ')
     return corpus.toLowerCase().includes(query.toLowerCase().trim())
@@ -636,68 +670,240 @@ function Statistics({ s, f, open }: Props) {
     </div>
   )
 }
-function Relations({ s, f, ui }: Props) {
-  const peers = everyone(ui.c)
-    .filter((v) => v.id !== s.id)
+function Temperament({ s, f, open, ui, active }: Props) {
+  const values = s.character ?? disposition(s)
+  const objective = ambition(s, f)
+  const recent = f.events.filter((e) => e.kind === 'Character').reverse()
+  const partner = everyone(ui.c).find((p) => p.id === s.partner)
+  return (
+    <div className="fileColumns personalityPage">
+      <section>
+        {active && s.promiseEffect && (
+          <div className="fileGoal">
+            <b>{promiseSummary(s.promiseEffect)}</b>
+            <p>
+              {s.promiseEffect.nerve > 0
+                ? 'He trusts your word and can take more pressure in the field.'
+                : 'He doubts your word and is more likely to break under pressure.'}
+            </p>
+          </div>
+        )}
+        {active && f.request && (
+          <div className="fileGoal meeting">
+            <strong>
+              {f.request.promised ? 'Promise due' : 'Wants a word'} · {date(f.request.deadline)}
+            </strong>
+            <p>“{f.request.quote}”</p>
+            <b>{f.request.terms}</b>
+            {f.request.promised ? (
+              <small>
+                Follow through before the deadline. Your word affects his morale and how much pressure he
+                can take on his next two deployments.
+              </small>
+            ) : (
+              <>
+                <small>
+                  A promise gives you four days to follow through. Your decision affects morale and his
+                  next two deployments. Listening alone leaves assignments open.
+                </small>
+                <div>
+                  <button className="fileButton" onClick={() => ui.change((c) => answer(c, s.id, true))}>
+                    Make a promise
+                  </button>
+                  <button className="fileLink" onClick={() => ui.change((c) => answer(c, s.id, false))}>
+                    Listen only
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        <h3>
+          Behavioural assessment<span>{personality(s)}</span>
+        </h3>
+        <p>{dispositionText(values)}</p>
+        {dimensions.map((k) => {
+          const n = values[k],
+            initial = f.growth?.initial[k] ?? n
+          const [low, high, explanation] = qualities[k]
+          return (
+            <div className="characterScale" key={k}>
+              <div>
+                <b>{k}</b>
+                <span>{low}</span>
+                <i>
+                  <i style={{ left: n + '%' }} />
+                  <em style={{ left: initial + '%' }} />
+                </i>
+                <span>{high}</span>
+                <strong>{n}</strong>
+              </div>
+              <small>
+                {explanation} {initial !== n ? 'Change ' + signed(n - initial) + '.' : ''}
+              </small>
+            </div>
+          )
+        })}
+        <small>
+          The gold line marks the first assessment. Field experience can shift each tendency by up to 18
+          points.
+        </small>
+        <button className="fileLink" onClick={() => open('Relationships')}>
+          {partner ? 'Partner · ' + partner.name : 'View relationships'} ↗
+        </button>
+        {recent.length > 0 && (
+          <>
+            <h3>How he changed</h3>
+            {recent.map((e, i) => (
+              <div className="fileItem" key={i}>
+                <time>{date(e.day)}</time>
+                <b>{e.title}</b>
+                <small>{e.detail}</small>
+              </div>
+            ))}
+          </>
+        )}
+      </section>
+      <section>
+        <h3>
+          Field learning
+          <span>
+            {lessons.filter((t) => f.growth?.practice[t.kind] === t.count).length} / {lessons.length}{' '}
+            learned
+          </span>
+        </h3>
+        {objective ? (
+          <div className="fileGoal">
+            <strong>Personal goal · {objective.name}</strong>
+            <p>
+              {objective.action} on {objective.count} separate days.{' '}
+              {active ? 'Achieving a personal goal lifts morale.' : ''}
+            </p>
+          </div>
+        ) : (
+          <p>All field lessons completed.</p>
+        )}
+        {lessons.map((l) => {
+          const n = f.growth?.practice[l.kind] ?? 0
+          return (
+            <div className="lessonRow" key={l.kind}>
+              <div>
+                <b>{l.name}</b>
+                <span>{n === l.count ? '★ Learned' : '+1 ' + labelOf(l.skill)}</span>
+              </div>
+              <div>
+                <small>{l.action}</small>
+                <strong>
+                  {Array.from({ length: l.count }, (_, i) => (
+                    <i key={i} className={i < n ? 'done' : ''} />
+                  ))}
+                  {n}/{l.count}
+                </strong>
+              </div>
+            </div>
+          )
+        })}
+        <small>
+          Each completed lesson adds one grade where possible. Only one credit per lesson per day.
+          Training focus is separate.
+        </small>
+        <button className="fileLink" onClick={() => open('Development')}>
+          View development ↗
+        </button>
+      </section>
+    </div>
+  )
+}
+function Relations({ s, f, ui, active, open }: Props) {
+  const c = ui.c
+  const peers = everyone(c)
+    .filter((v) => v.id !== s.id && !c.pool.includes(v))
     .map((v) => {
-      const ops = f.tours.filter((t) => t.peers.includes(v.id))
-      const tension = s.history?.resentment[v.id] ?? 0
-      const trust = Math.max(0, (s.bonds?.[v.id] ?? 0) - tension)
-      return { v, ops, tension, trust }
+      const shared = f.tours.filter((t) => t.peers.includes(v.id))
+      const memories = shared
+        .flatMap((t) => (t.exchanges ?? []).filter((e) => e.peer === v.id).map((e) => ({ t, e })))
+        .reverse()
+      return {
+        v,
+        shared,
+        memories,
+        bond: affinity(s, v.id),
+        trust: reputation(s, v.id),
+        tension: s.history?.resentment[v.id] ?? 0,
+      }
     })
     .filter(
       (p) =>
-        p.ops.length ||
+        (active && c.team.includes(p.v)) ||
+        p.v.id === s.partner ||
+        p.shared.length ||
+        p.bond ||
         p.tension ||
-        p.trust ||
         f.events.some((e) => e.kind === 'Relationship' && e.title.includes(p.v.name)),
     )
-    .sort((a, b) => b.ops.length - a.ops.length || b.trust - a.trust)
+    .sort(
+      (a, b) =>
+        Number(s.partner === b.v.id) - Number(s.partner === a.v.id) ||
+        Number(c.team.includes(b.v)) - Number(c.team.includes(a.v)) ||
+        b.shared.length - a.shared.length ||
+        b.bond - a.bond,
+    )
+  const [id, choose] = useState<number>()
+  const focus = peers.find((p) => p.v.id === id) ?? peers[0]
+  const v = focus?.v
+  const linked = !!v && s.partner === v.id
+  const lessonsGiven = v ? (c.files[v.id]?.growth?.sessions[s.id] ?? 0) : 0
+  const lessonsTaken = v ? (f.growth?.sessions[v.id] ?? 0) : 0
   return (
     <div className="fileColumns relations">
       <section>
         <h3>
-          Shared service<span>{peers.length} records</span>
+          Shared service<span>{peers.length} people</span>
         </h3>
-        {peers.map(({ v, ops, tension, trust }) => {
-          const who = group(ui, v)
+        {peers.map(({ v, shared, bond, trust, tension }) => {
+          const status = group(ui, v)
           return (
-            <button className="friend" key={v.id} onClick={() => ui.profile(v.id)}>
+            <button
+              className="friend"
+              aria-pressed={v === focus?.v}
+              key={v.id}
+              onClick={() => choose(v.id)}
+            >
               <Avatar s={v} />
               <div>
                 <b>{v.name}</b>
                 <small>
-                  {who !== 'Serving'
-                    ? who
+                  {v.id === s.partner ? 'Partner · ' : ''}
+                  {status !== 'Serving'
+                    ? status
                     : tension >= 25
                       ? 'Rival'
-                      : trust >= 50
+                      : bond >= 50
                         ? 'Close friend'
-                        : 'Teammate'}{' '}
-                  · {ops.length} shared ops
+                        : shared.length
+                          ? 'Teammate'
+                          : 'New acquaintance'}{' '}
+                  · {shared.length} ops
                 </small>
               </div>
               <span>
-                {who === 'Serving' ? 'Trust ' + trust + '%' : ops.length ? ops.at(-1)?.name : ''}
-                {tension > 0 && <small>Tension {tension}%</small>}
+                Trust {trust}%<small>Bond {bond}%</small>
               </span>
               <ChevronRight size={15} />
             </button>
           )
         })}
         {!peers.length && <p>No shared service yet.</p>}
-      </section>
-      <section>
-        <h3>Personal history</h3>
         <p>
-          Friends strengthen each other under pressure. Broken promises and friendly fire can erode
-          trust. Rescues can repair it.
+          Trust is confidence in someone’s calls and promises. A close bond makes a friend’s loss harder
+          to bear. Resentment weakens that bond.
         </p>
+        <h3>Personal history</h3>
         {f.events
-          .filter((e) => e.kind === 'Relationship' || e.kind === 'Character')
+          .filter((e) => e.kind === 'Relationship')
           .reverse()
           .map((e, i) => (
-            <div key={i} className="fileItem">
+            <div className="fileItem" key={i}>
               <time>{date(e.day)}</time>
               <b>{e.title}</b>
               <small>{e.detail}</small>
@@ -709,6 +915,96 @@ function Relations({ s, f, ui }: Props) {
             <b>Founding partners</b>
             <small>Voss and Hayes arrived in Vardania as close friends.</small>
           </div>
+        )}
+      </section>
+      <section>
+        {focus && v ? (
+          <>
+            <h3>
+              {v.name}
+              <button className="fileLink" onClick={() => ui.profile(v.id)}>
+                Open file ↗
+              </button>
+            </h3>
+            {(!active || !c.team.includes(v)) && <p>Last recorded relationship.</p>}
+            <div className="trustTable">
+              <small>Perspective</small>
+              <small>Trust</small>
+              <small>Bond</small>
+              <small>Tension</small>
+              {[
+                [s, v],
+                [v, s],
+              ].map(([a, b]) => (
+                <div key={a.id}>
+                  <b>
+                    {last(a)} → {last(b)}
+                  </b>
+                  {[reputation(a, b.id), affinity(a, b.id), a.history?.resentment[b.id] ?? 0].map(
+                    (val, i) => (
+                      <span key={i}>
+                        {val}%<i style={{ width: val + '%' }} />
+                      </span>
+                    ),
+                  )}
+                </div>
+              ))}
+            </div>
+            {active && c.team.includes(v) && (
+              <>
+                <div className="pairDecision">
+                  <button
+                    className="fileButton"
+                    onClick={() => ui.change((d) => assignPair(d, s.id, linked ? undefined : v.id))}
+                  >
+                    {linked ? 'End partnership' : 'Pair with ' + last(v)}
+                  </button>
+                  <span>
+                    {linked
+                      ? 'Field partners'
+                      : s.partner != null || v.partner != null
+                        ? 'Replaces existing pairs'
+                        : 'Available'}
+                  </span>
+                </div>
+                <p>
+                  Partners favour each other for cover. At base, a partner two grades ahead in the
+                  trainee’s focus can coach him. Both must be healthy and off deployment.
+                </p>
+                <small>
+                  {last(v)} has taught {lessonsTaken} sessions and received {lessonsGiven} from {last(s)}
+                  . {linked ? 'Joint study builds trust and eases tension.' : ''}
+                </small>
+                {linked && (
+                  <button className="fileLink" onClick={() => open('Development')}>
+                    Set training focus ↗
+                  </button>
+                )}
+              </>
+            )}
+            {linked && !c.team.includes(v) && active && (
+              <button className="fileButton" onClick={() => ui.change((d) => assignPair(d, s.id))}>
+                End partnership
+              </button>
+            )}
+            <h3 className="recentTitle">
+              In the field<span>{focus.memories.length} interactions</span>
+            </h3>
+            {focus.memories.map(({ e, t }, i) => (
+              <button key={i} className="fieldMemory" onClick={() => open('Career', t.day)}>
+                <span>
+                  {date(t.day)} · {t.name} / {clock(e.time)} ↗
+                </span>
+                <b>{e.kind}</b>
+                <small>{e.text}</small>
+              </button>
+            ))}
+            {!focus.memories.length && (
+              <p>Confirmed reports, reassurance, treatment and cover exchanges will appear here.</p>
+            )}
+          </>
+        ) : (
+          <p>Shared field experiences appear here after deployment.</p>
         )}
       </section>
     </div>
@@ -800,6 +1096,7 @@ function Medical({ s, f, ui, active }: Props) {
   )
 }
 function Development({ s, f, ui, active }: Props) {
+  const coach = coaching(ui.c, s)
   const next = ranks[f.grade + 1]
   const reason = promotion(s, f)
   return (
@@ -876,6 +1173,23 @@ function Development({ s, f, ui, active }: Props) {
           <p>
             {labelOf(s.focus)} · {s.progress}% progress
           </p>
+        )}
+        {active && (
+          <div className="coachNote">
+            {coach ? (
+              <>
+                <b>Coach · {coach.mentor.name}</b>
+                <p>
+                  {coach.reason ||
+                    '+' +
+                      coach.bonus +
+                      ' base progress on healthy days together. Both partners must stay at base.'}
+                </p>
+              </>
+            ) : (
+              <small>Choose a partner under Relationships for coaching.</small>
+            )}
+          </div>
         )}
         {active && (
           <small>
@@ -1088,6 +1402,8 @@ export function Dossier({ ui, s, close }: { ui: UI; s: Soldier; close: () => voi
         <div className="fileBody" ref={body}>
           {tab === 'Profile' ? (
             <Overview {...p} />
+          ) : tab === 'Personality' ? (
+            <Temperament {...p} />
           ) : tab === 'Career' ? (
             <Career {...p} day={day} />
           ) : tab === 'Statistics' ? (

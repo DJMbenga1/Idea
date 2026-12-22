@@ -1,3 +1,4 @@
+import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
 import { flareAge, burnout, radius as flareRadius, flareAt } from './flare'
 import { crossing } from './weather'
 import { sameLevel, levelLabel } from './evidence'
@@ -513,7 +514,7 @@ function Journal({ u, seek }: { u: Unit; seek: Seek }) {
   )
 }
 export type ReviewRequest = {
-  tab: 'Team' | 'Shots' | 'Intent' | 'Contacts'
+  tab: 'People' | 'Team' | 'Shots' | 'Intent' | 'Contacts'
   sequence: number
   shot?: { shooter: number; index: number; layer?: number }
   weapon?: number
@@ -624,8 +625,16 @@ export function Inspector({
           <ChevronRight size={16} />
         </button>
       </div>
-      <div className="mindTabs">
-        {['Intent', 'Contacts', 'Team', 'Shots', 'Analysis', 'History'].map((t) => (
+      <div className={b.revision >= 22 ? 'mindTabs moreTabs' : 'mindTabs'}>
+        {[
+          'Intent',
+          'Contacts',
+          'Team',
+          ...(b.revision >= 22 ? ['People'] : []),
+          'Shots',
+          'Analysis',
+          'History',
+        ].map((t) => (
           <button
             key={t}
             aria-pressed={tab === t}
@@ -662,6 +671,8 @@ export function Inspector({
               />
             }
           />
+        ) : tab === 'People' ? (
+          <BattlePeople b={b} u={u} seek={seek} choose={choose} />
         ) : tab === 'Team' ? (
           <TeamRadio seek={seek} u={u} b={b} choose={choose} signal={signal} trace={trace} />
         ) : tab === 'Shots' ? (
@@ -707,6 +718,71 @@ export function Inspector({
   )
 }
 
+function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: Unit) => void }) {
+  const state = u.social
+  if (!state) return <div className="mindSection">No field assessment for this casualty.</div>
+  const allies = b.units.filter((v) => v !== u && v.side === u.side && v.social && !v.reserve)
+  return (
+    <div className="peopleReview">
+      <div className="mindSection">
+        <div className="mindLine">
+          <label>{u.trait}</label>
+          <span>
+            {state.events.length} {state.events.length === 1 ? 'interaction' : 'interactions'}
+          </span>
+        </div>
+        <div className="tendencyGrid">
+          {dimensions.map((k) => (
+            <span key={k}>
+              {k} <b>{state.values[k]}</b>
+            </span>
+          ))}
+        </div>
+        <p>{dispositionText(state.values)}</p>
+        {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}
+      </div>
+      <div className="mindSection">
+        <div className="mindLine">
+          <label>Interactions</label>
+          <span>Jump to time</span>
+        </div>
+        {!state.events.length && <p>Choose Next interaction in playback to follow this soldier.</p>}
+        {state.events
+          .slice()
+          .reverse()
+          .map((e, i) => (
+            <button key={i} className="interactionRow" onClick={() => seek(Math.round(e.time * hz))}>
+              <time>{timecode(e.time)}</time>
+              <b>{e.kind}</b>
+              <span>{e.text}</span>
+            </button>
+          ))}
+      </div>
+      <div className="mindSection">
+        <div className="mindLine">
+          <label>{last(u.s)}’s perspective</label>
+          <span>Trust / Bond</span>
+        </div>
+        {allies.map((v) => {
+          const n = confidenceIn(u, v.s.id),
+            delta = n - reputation(u.s, v.s.id)
+          return (
+            <button className="perspective" key={v.s.id} onClick={() => choose(v)}>
+              <span>
+                {last(v.s)}
+                {v.slot === (u.s.buddy ?? u.slot ^ 1) ? ' · Partner' : ''} ↗
+              </span>
+              <small>{delta ? signed(delta) : ''}</small>
+              <b>
+                {n}% / {bond(b, u, v)}%
+              </b>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
 export function StudyControls({
   b,
   u,
@@ -778,6 +854,7 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter((s) => s !== 'interaction' || !!u.social)
               .filter((s) => s !== 'flare' || hasFlare)
               .filter((s) => s !== 'weather change' || b.environment?.conditions.front)
               .filter((s) => s !== 'sound' || b.revision >= 18)

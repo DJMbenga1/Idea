@@ -1,3 +1,4 @@
+import { socialState, type Social } from './social'
 import { flareEvent } from './flare'
 import { edge } from './attributes'
 import { restorePiles } from './sector'
@@ -119,6 +120,7 @@ export type Event = {
 export interface Unit extends Point, Feed {
   stair?: { from: Point; to: Point; progress: number }
   post?: Point
+  social?: Social
   human: Human
   squad: SquadState
   s: Soldier
@@ -430,12 +432,14 @@ export class Battle {
     const humanCost = rules.startsWith('0.7.')
     this.revision =
       rules === campaignRules
-        ? 21
-        : livingRules(rules)
-          ? 16 + patch
-          : humanCost
-            ? 12 + patch
-            : Math.min(patch, 11)
+        ? 22
+        : rules === '0.9.0'
+          ? 21
+          : livingRules(rules)
+            ? 16 + patch
+            : humanCost
+              ? 12 + patch
+              : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
@@ -504,6 +508,16 @@ export class Battle {
       this.log('Convoy distress call · Both positions confirmed. Pickup at ' + this.pickup + '.')
     }
     for (const u of this.units) {
+      if (this.revision >= 22 && u.convoyIndex == null) {
+        u.social = socialState(u.s)
+        // Convert permanent service numbers to the slots in this particular detail.
+        // A partner on leave or in reserve must not be replaced by a stranger.
+        if (!plan.adversary && !u.side) {
+          const id = u.s.partner
+          const partner = team.findIndex((v) => v.id === id && v.partner === u.s.id)
+          if (id != null || team[u.slot ^ 1]?.partner != null) u.s = { ...u.s, buddy: partner }
+        }
+      }
       if (this.revision >= 13) {
         u.medic = !!u.s.medic
         u.sparesMedical = u.medic ? 2 : 0
