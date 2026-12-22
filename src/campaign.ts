@@ -1,4 +1,4 @@
-import { patrol, sourceFor, type Station } from './shortwave'
+import { sourceFor, type Station } from './shortwave'
 import { openFreight, type Manifest } from './freight'
 import {
   type Management,
@@ -16,6 +16,8 @@ import {
   mail,
 } from './management'
 export { mail } from './management'
+import { contracts, fieldImpact, nextMorning, startWorld, type World } from './world'
+import { orders, operationReturn } from './operations'
 import { post } from './ledger'
 export { post } from './ledger'
 import {
@@ -53,7 +55,6 @@ import {
 import { labelOf, rating } from './attributes'
 import {
   cash,
-  missions,
   type Mission,
   type Standing,
   type Faction,
@@ -74,9 +75,11 @@ import { dressApplicants } from './wardrobe'
 import { settleOutlook, unwind, hasBurden } from './aftercare'
 import { recoverHistory, recordService, service } from './history'
 import { injuryName } from './care'
-import { Battle, captureTime, type Unit, type Outcome } from './sim'
+import { archiveNet, type FieldTape } from './fieldNet'
+import { Battle, captureTime, hz, type Unit, type Outcome } from './sim'
 
 export type Page =
+  | 'Map'
   | 'Overview'
   | 'Inbox'
   | 'Contracts'
@@ -114,6 +117,8 @@ export type Result = {
 }
 export type Report = {
   source?: Station
+  impact?: string
+  fieldTape?: FieldTape
   supplies?: ReturnSheet
   crew?: ReturnType<typeof rescueReport>
   day: number
@@ -131,6 +136,7 @@ export type Prisoner = { id: string; name: string; army: Faction; since: number 
 export interface Company {
   freight?: Manifest[]
   management: Management
+  world: World
   stores: Stores
   encounters?: Encounter[]
   files: Record<number, File>
@@ -197,6 +203,7 @@ export function loadCompany(raw: string | null): Company {
   )
   for (const s of [...c.team, ...(c.captives ?? []).map((v) => v.soldier)])
     if (c.files[s.id]) recoverMemories(c, s, c.files[s.id])
+  c.world ??= startWorld(c.control, c.day)
   if (!c.stores) {
     c.stores = emptyStores()
     provision(c)
@@ -241,6 +248,7 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
     day: 1,
     funds: 8000,
     control: {},
+    world: startWorld({}, 1),
     standing: { USA: 0, USSR: 0 },
     rep: 0,
     leader: 0,
@@ -255,8 +263,8 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
     inbox: [
       {
         day: 1,
-        title: 'Contract terms received from both liaison offices',
-        body: 'U.S. and Soviet liaison officers have submitted separate requests for local security teams. Each office will pay $2,400 for a two-person detail. The American assignment is at Karsk Valley and the Soviet assignment is at Belov Mill. Sign one agreement only. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
+        title: 'Field telex · CEDAR and VOLNA request Blackridge teams',
+        body: '14 MAR 86 / ORNA DISTRICT. Maj. Harlan (CEDAR, U.S. Army) wants the Karsk crossroads. Maj. Sokolov (VOLNA, Soviet Army) wants Belov Mill. Each offers $2,400 against a two-man patrol. Blackridge answers to neither headquarters until you sign. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
         link: 'Contracts',
         read: false,
       },
@@ -270,7 +278,7 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
       {
         day: 1,
         title: 'Founding capital received',
-        body: 'The founding partners have released $8,000. Wages are paid at the end of every day, even on rest days. All field operations take one day. Keep a reserve for ammunition and medical costs.',
+        body: 'The founding partners have released $8,000. Wages are paid at the end of every day, even on rest days. Each deployment takes one day. A two-day contract reserves tomorrow for the follow-up. Keep a reserve for ammunition and medical costs.',
         link: 'Finances',
         read: false,
       },
@@ -401,7 +409,19 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
   const overheadCost = overhead(c)
   if (expense) post(c, 'Daily pay & training', -expense)
   if (overheadCost) post(c, 'HQ, insurance & debt service', -overheadCost)
+  const job = c.world.commitment
+  if (job && job.due <= c.day) {
+    c.standing[job.client] = clamp(c.standing[job.client] - 1, -4, 4)
+    delete c.world.commitment
+    mail(
+      c,
+      'Contract lapsed · ' + job.name,
+      job.client + ' withdrew the second stage. Standing lost with that office.',
+      'Contracts',
+    )
+  }
   c.day++
+  nextMorning(c)
   c.stores.sold = {}
   for (const message of checkPromises(c, deployed, classroom, scheduledTraining))
     mail(c, 'Personnel follow-up', message, 'Personnel')
@@ -511,10 +531,7 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
   }
   morning(c)
 }
-export const offers = (c: Company) =>
-  missions(c.day, c.rep, c.seed, c.standing)
-    .map(patrol)
-    .sort((a, b) => a.level - b.level)
+export const offers = contracts
 
 export function afterContract(standing: Standing, m: Mission, win: boolean): Standing {
   return {
@@ -532,6 +549,7 @@ export function bulletin(m: Mission, outcome: Outcome) {
           ? 'One crew member evacuated.'
           : 'Neither crew member evacuated.') + ' Sector control unchanged.'
     )
+  if (m.task && !orders[m.task].territorial) return 'Sector control unchanged.'
   if (outcome === 'Timed out') return m.location + ' is contested.'
   const victor = outcome === 'Secured' ? m.client : m.enemy
   return 'The ' + armies[victor] + ' controls ' + m.location + '.'
@@ -602,7 +620,7 @@ function status(u: Unit, s: Soldier) {
 
 export function settle(c: Company, b: Battle) {
   if (!b.outcome || !c.battle || c.battle.plan.mission.seed !== b.plan.mission.seed) return
-  if (b.plan.mission.rescue && c.lifeline) return
+  if (b.plan.mission.rescue && !b.plan.mission.task && c.lifeline) return
   const plan = structuredClone(b.plan)
   const win = b.outcome === 'Secured',
     m = b.plan.mission
@@ -750,10 +768,7 @@ export function settle(c: Company, b: Battle) {
   }
   if (b.revision >= 12) updateBonds(c, field)
   if (!c.team.some((s) => s.id === c.leader)) c.leader = c.team[0]?.id ?? -1
-  if (!m.rescue) {
-    if (b.outcome === 'Timed out') delete c.control[m.map]
-    else c.control[m.map] = win ? m.client : m.enemy
-  }
+  const impact = fieldImpact(c, m, b.outcome, b.rubble.length + b.collapses.length, b.leg)
   if (!partial) c.standing = afterContract(c.standing, m, win)
   // A client can pay for one post-operation survey at the depot or a damaged site.
   const survey =
@@ -785,6 +800,8 @@ export function settle(c: Company, b: Battle) {
   )
   c.reports.unshift({
     source: sourceFor(c, m),
+    impact,
+    fieldTape: archiveNet(b, hz),
     ...(supplies ? { supplies } : {}),
     ...(m.rescue ? { crew: rescueReport(b) } : {}),
     day: c.day,
@@ -795,23 +812,25 @@ export function settle(c: Company, b: Battle) {
     standing: { ...c.standing },
     record: { rules: b.rules, plan, commands: b.orders, tick: b.tick },
     outcome: b.outcome,
-    reason: m.rescue
-      ? 'Operation Lifeline · ' + b.pickup + ' pickup.'
-      : b.outcome === 'Withdrawn'
-        ? 'Withdrawal acknowledged.'
-        : b.outcome === 'Timed out'
-          ? 'Time expired with the objective still contested.'
-          : b.progress.some((n) => n >= captureTime - 1e-8)
-            ? win
-              ? m.map === 3
-                ? 'Your squad secured the mill.'
-                : 'Your squad secured the junction.'
-              : 'The patrol captured zone A.'
-            : m.defend && b.time >= b.duration && win
-              ? 'Your squad held the depot for the full minute.'
-              : win
-                ? 'The enemy patrol is out of action.'
-                : 'No operators remain in the fight.',
+    reason: m.task
+      ? operationReturn(m.task, win, b.leg) + (m.rescue ? ' ' + b.pickup + ' pickup.' : '')
+      : m.rescue
+        ? 'Operation ' + m.name + ' · ' + b.pickup + ' pickup.'
+        : b.outcome === 'Withdrawn'
+          ? 'Withdrawal acknowledged.'
+          : b.outcome === 'Timed out'
+            ? 'Time expired with the objective still contested.'
+            : b.progress.some((n) => n >= captureTime - 1e-8)
+              ? win
+                ? m.map === 3
+                  ? 'Your squad secured the mill.'
+                  : 'Your squad secured the junction.'
+                : 'The patrol captured zone A.'
+              : m.defend && b.time >= b.duration && win
+                ? 'Your squad held the depot for the full minute.'
+                : win
+                  ? 'The enemy patrol is out of action.'
+                  : 'No operators remain in the fight.',
   })
   for (const u of field) {
     const row = results.find((v) => v.id === u.s.id)!
@@ -834,7 +853,7 @@ export function settle(c: Company, b: Battle) {
   if (b.revision >= 24) settleLinks(c, field, results)
   if (b.revision >= 23) archiveDepartures(c)
   // Keep the one-time rescue available after it ages out of the recent reports.
-  if (m.rescue) c.lifeline = c.reports[0]
+  if (m.rescue && !m.task) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)
   delete c.battle
   advance(c, deployed, b.revision >= 24, b.revision >= 27)

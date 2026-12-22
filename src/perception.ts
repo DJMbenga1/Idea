@@ -689,6 +689,7 @@ export function perceive(b: Battle, u: Unit) {
   if (primary) {
     if (!u.side && !b.contact) {
       b.contact = true
+      b.net('Contact', u, Math.round(distance(u, primary)) + ' m · ' + bearing(u, primary), primary)
       b.log(b.name(u) + ' · Contact, ' + Math.round(distance(u, primary)) + ' m', 'neutral', u)
     }
     contactCall(b, u, primary)

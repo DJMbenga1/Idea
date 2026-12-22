@@ -1,6 +1,9 @@
 import { Alignment, Deadline, Inbox } from './telex'
 import { Headquarters } from './headquarters'
 import { active } from './management'
+import { fieldLines } from './fieldNet'
+import { Receiver } from './fieldReceiver'
+import { CampaignMap } from './campaignMap'
 import { Barracks } from './barracks'
 import { tired } from './nights'
 import { priority } from './outlookFile'
@@ -62,13 +65,22 @@ const pages = {
   Training,
   Finances: Finance,
   Reports,
+  Map: CampaignMap,
   HQ: Headquarters,
   Freight,
   Shortwave,
 }
 const programs = (Object.keys(pages) as Page[]).filter((p) => p !== 'Freight' && p !== 'Shortwave')
 type Dialog =
-  'shortwave' | 'barracks' | 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile'
+  | 'radio'
+  | 'shortwave'
+  | 'barracks'
+  | 'offDuty'
+  | 'manual'
+  | 'settings'
+  | 'advance'
+  | 'reset'
+  | 'profile'
 // The optional veteran edition opens a simulated squad in its own save slot.
 const example = document.getElementById('example-company')?.textContent
 const storageKey = example ? key + '.combined.veteran' : key + '.combined'
@@ -87,6 +99,7 @@ function start(): Company {
 }
 function App() {
   const [c, setCompany] = useState(start),
+    [sector, selectSector] = useState(c.world.commitment?.map ?? 0),
     [saved, setSaved] = useState(true),
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog | undefined>(example ? 'profile' : undefined),
@@ -102,11 +115,13 @@ function App() {
   const [network, setNetwork] = useState<number>()
   const [quartermaster, selectOperator] = useState<number>()
   const [student, chooseStudent] = useState<UI['student']>()
+  const [played, rememberCall] = useState<{ report: Report; index: number }>()
+  const [startSound, armSound] = useState(false)
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
     [replay, setReplay] = useState<{
       record: RecordBattle
-      moment?: BattleEvent & { lesson?: true; outlook?: true; barracks?: boolean }
+      moment?: BattleEvent & { field?: true; lesson?: true; outlook?: true; barracks?: boolean }
     }>()
   useEffect(() => {
     try {
@@ -126,13 +141,13 @@ function App() {
       return draft
     })
   }
-  function go(p: Page) {
+  function go(p: Page, dealer?: number) {
     if (job && p === 'Shortwave') {
       show('shortwave')
       return
     }
     jump(undefined)
-    setNetwork(undefined)
+    setNetwork(dealer)
     openFacilities(false)
     setPage(p)
     show(undefined)
@@ -141,6 +156,8 @@ function App() {
     window.scrollTo(0, 0)
   }
   const ui: UI = {
+    sector,
+    selectSector,
     c,
     change,
     go,
@@ -199,6 +216,7 @@ function App() {
       chooseStudent({ id, drill })
       go('Training')
     },
+    radio: () => show('radio'),
     rest: () => show('advance'),
     barracks: (id) => {
       if (!c.team.length) return
@@ -236,14 +254,18 @@ function App() {
       if (key === 'escape') {
         brief(undefined)
         report(undefined)
-      } else if (key === '0') go('HQ')
-      else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
+      } else if (key === '0') {
+        selectSector(job?.map ?? r?.record.plan.mission.map ?? c.world.commitment?.map ?? sector)
+        go('Map')
+      } else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
+      else if (key === 'h') go('HQ')
       else if (key === '+' && !end) go('Recruitment')
       else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
       else if (key === 'b') ui.barracks()
       else if (key === 'o') ui.offDuty()
       else if (key === 'l') go('Freight')
-      else if (key === 'r') go('Shortwave')
+      else if (key === 't') go('Shortwave')
+      else if (key === 'r' && !end) show('radio')
       else if (key === 'm') show('manual')
       else if (key === 's') show('settings')
       else if (key === 'n' && !end) show('advance')
@@ -251,12 +273,13 @@ function App() {
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [c, replay, tape, modal, end, job])
+  }, [c, replay, tape, modal, end, job, r, sector])
   const record = tape?.record ?? replay?.record ?? c.battle
   if (record)
     return (
       <Live
         record={{ ...record, rules: record.rules ?? '0.6.5' }}
+        startSound={startSound}
         replay={!!replay || !!tape}
         tape={tape}
         moment={replay?.moment}
@@ -295,11 +318,21 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.11.2</span>
+            Blackridge<span> / Vardania · {example ? 'Veteran company' : 'Field terminal'} 01</span>
           </button>
           <span className="spacer" />
           <Alignment work={c.management.work} open={() => go('Contracts')} />
           <span className="spacer" />
+          {!end && (
+            <button
+              className="tuneIn"
+              aria-keyshortcuts="R"
+              onClick={ui.radio}
+              title="Open field radio · Spoken bulletins with captions"
+            >
+              <i aria-hidden="true" /> [R] Field radio
+            </button>
+          )}
           <span className="today">
             {date(c.day)} <span> &nbsp; Day {String(c.day).padStart(3, '0')}</span>
           </span>
@@ -308,11 +341,11 @@ function App() {
           {programs.map((p, i) => (
             <button
               key={p}
-              aria-keyshortcuts={String((i + 1) % 10)}
+              aria-keyshortcuts={p === 'HQ' ? 'H' : String((i + 1) % 10)}
               aria-current={(r ? 'Reports' : job ? 'Contracts' : page) === p ? 'page' : undefined}
               onClick={() => go(p)}
             >
-              <span>{(i + 1) % 10}</span>
+              <span>{p === 'HQ' ? 'H' : (i + 1) % 10}</span>
               {p}
               {p === 'Inbox' && c.inbox.some(active) && (
                 <em className="dispatchCount">{c.inbox.filter(active).length}</em>
@@ -321,7 +354,7 @@ function App() {
           ))}
         </nav>
         <main>
-          {(job || r || page !== 'Overview' || end) && (
+          {(job || r || (page !== 'Overview' && page !== 'Map') || end) && (
             <div className="heading">
               {(job || r) && (
                 <button
@@ -366,6 +399,8 @@ function App() {
             <Planning
               ui={ui}
               key={
+                job.name +
+                '-' +
                 job.seed +
                 '-' +
                 c.team
@@ -374,7 +409,8 @@ function App() {
                   .join(',')
               }
               m={job}
-              launch={(plan) => {
+              launch={(plan, audio) => {
+                armSound(audio)
                 brief(undefined)
                 change(
                   (d) =>
@@ -388,9 +424,27 @@ function App() {
               }}
             />
           ) : r ? (
-            <Debrief ui={ui} r={r} replay={() => setReplay({ record: r.record })} />
+            <Debrief
+              ui={ui}
+              r={r}
+              replay={() => setReplay({ record: r.record })}
+              initial={played?.report === r ? played.index : undefined}
+              watch={(call, index) => {
+                rememberCall({ report: r, index })
+                setReplay({
+                  record: { ...r.record, tick: Math.max(0, call.tick - 2 * hz) },
+                  moment: {
+                    field: true,
+                    time: call.tick / hz,
+                    subject: call.subject,
+                    text: fieldLines[call.cue][1],
+                    tone: 'neutral',
+                  },
+                })
+              }}
+            />
           ) : (
-            <Screen key={page === 'Training' ? page : c.day} ui={ui} />
+            <Screen key={page === 'Training' ? page : c.day} ui={ui} muted={modal === 'radio'} />
           )}
         </main>
         <footer className="shortcuts">
@@ -407,8 +461,8 @@ function App() {
             <kbd>B</kbd>Barracks{' '}
             {c.team.some(tired) ? ' · ' + c.team.filter(tired).length + ' tired' : ''}
           </button>
-          <button aria-keyshortcuts="R" onClick={() => go('Shortwave')}>
-            <kbd>R</kbd>Shortwave
+          <button aria-keyshortcuts="T" onClick={() => go('Shortwave')}>
+            <kbd>T</kbd>Shortwave
           </button>
           <button aria-keyshortcuts="L" onClick={() => go('Freight')}>
             <kbd>L</kbd>Freight{openFreight(c).length ? ' · ' + openFreight(c).length : ''}
@@ -419,6 +473,14 @@ function App() {
           </button>
         </footer>
       </div>
+      {modal === 'radio' && (
+        <Receiver
+          ui={ui}
+          close={close}
+          job={job}
+          map={!job && !r && page === 'Map' ? sector : undefined}
+        />
+      )}
       {modal === 'barracks' && c.team.length > 0 && <Barracks ui={ui} initial={index} close={close} />}
       {modal === 'offDuty' && <OffDuty ui={ui} initial={pair} close={close} />}
       {modal === 'profile' && s && (
@@ -443,7 +505,7 @@ function App() {
               ...ui,
               brief: (m) => {
                 close()
-                if (m.seed !== job.seed) brief(m)
+                if (m.seed !== job.seed || m.name !== job.name) brief(m)
               },
             }}
           />,
@@ -464,25 +526,81 @@ function App() {
               of a delayed answer.
             </p>
             <p>
-              Press 0 for HQ. Renew service papers, assign allowances, check injuries, hire staff and
+              Press H for HQ. Renew service papers, assign allowances, check injuries, hire staff and
               expand the base. Press 5 to commission an agency, 7 for the weekly rota and 8 for the
               budget, insurance and bank.
             </p>
             <h3>Vardania, March 1986</h3>
             <p>
               War broke out when the Soviet Army crossed the Orna. U.S. troops are fighting back.
-              Blackridge is an independent private military company. Each day each army offers two jobs,
-              including one small patrol. Pick one client per day. You can switch sides tomorrow.
+              Blackridge is an independent private military company. Each army normally offers two jobs,
+              including one small patrol. A two-day agreement reserves tomorrow if you win the first
+              stage. Refit and deploy again for a completion premium, or rest to break the agreement at a
+              cost of one point of standing.
             </p>
             <p>
               A win adds two points of standing with your client and costs one with the enemy. Failure or
               withdrawal costs one with the client. Each point changes that army’s offers by 5%, up to
-              20% in either direction. Rest leaves standing unchanged.
+              20% in either direction. Rest leaves standing unchanged unless you abandon a second stage.
             </p>
             <p>
-              Victory puts the sector under your client’s control. Defeat or withdrawal gives it to the
-              enemy. A timeout leaves the sector contested. Check the contract board to see who holds
-              each sector.
+              Capture, convoy, recovery, village and facility jobs decide control. Victory gives the
+              sector to your client. Defeat or withdrawal gives it to the other army. Timeouts leave
+              contested ground. Other jobs affect local conditions while leaving the flag in place.
+            </p>
+            <h3>Field radio · R</h3>
+            <p>
+              At base, press R or click Field radio to switch on the receiver. Tune with the wheel or
+              left and right arrows. Use the up and down arrows to step through the calls on a channel.
+              Space replays a call. M mutes the receiver and keeps the transcript. Escape switches it
+              off.
+            </p>
+            <p>
+              Preset 1 carries Radio Vardania. Presets 2 and 3 carry CEDAR and VOLNA orders. Review a
+              contract directly from its call. Preset 4 connects the district offices. When a source is
+              active, you hear its patrol report instead. Opening the radio in a briefing tunes to the
+              client. Opening it on the map tunes to the selected sector.
+            </p>
+            <p>
+              On Overview, point to a contract or use the up and down arrows to see the sector’s
+              reconnaissance photograph. Photographs are from the opening morning of the war.
+            </p>
+            <h3>Squad radio and after-action plot</h3>
+            <p>
+              Switch on Sound beside Deploy squad to hear the opening call. In the live roster, R
+              switches between the field log and radio traffic. Orders take time to reach the squad.
+              Listen for the leader’s reply. First contact gives range and bearing from the observer.
+            </p>
+            <p>
+              In a new report, select a call along the bottom of the plot. Use the left and right arrows
+              to step through calls. Select a name to trace that operator. The red diamond marks the
+              first sighting. Play call repeats the message. Watch starts just before the call at half
+              speed. Back to results leaves the deployment and its costs unchanged.
+            </p>
+            <h3>Campaign map · 0</h3>
+            <p>
+              Click a sector or use the arrow keys. Turn the wheel to zoom. On the Front sheet, crossed
+              rectangles mark garrisons and diamonds mark contested ground. Blue arrows show American
+              pressure and red arrows show Soviet pressure. Longer arrows mean a stronger push. The
+              hollow mark on the pressure bar shows yesterday’s position. Signed figures in the sector
+              file include both the last deployment and the night that followed.
+            </p>
+            <p>
+              Press F for the Contracts sheet. Each envelope shows who is paying and the fee on offer.
+              CEDAR is Major Harlan of the U.S. Army. VOLNA is Major Sokolov of the Soviet Army. Either
+              can hire you behind enemy lines. Match the number on a telex to the campaign day and
+              four-digit grid square. Radio Vardania reports changes of control on the district wire.
+            </p>
+            <p>
+              Rival companies, neighbouring garrisons and Parliament shift the pressure bar every night,
+              even when Blackridge rests. A push into either coloured end takes the sector. A garrison
+              losing most of its advantage withdraws. Newly visited sectors get two nights of respite.
+            </p>
+            <p>
+              Shortages and displacement raise larger contracts’ fees. Supply and trust cut dealer
+              freight costs. Shelter civilians to earn trust and contacts. Structural damage drives
+              families out and harms trust. Recruit sources on the map or complete reconnaissance to
+              reveal rival moves and face one fewer hostile on larger jobs.
             </p>
             <h3>Build Blackridge</h3>
             <p>
@@ -492,12 +610,12 @@ function App() {
             </p>
             <h3>Keyboard</h3>
             <p>
-              Keys 1 through 9 open the corresponding menu. Press 0 for HQ and L for freight. On
+              Keys 1 through 9 open the corresponding menu. Press H for HQ and L for freight. On
               Overview, use the up and down arrows to select a contract and Enter to review it. Escape
               closes a file. M opens this manual, P opens the playground, S opens settings and N opens
               the next-day confirmation.
             </p>
-            <h3>Shortwave · R</h3>
+            <h3>Shortwave · T</h3>
             <p>
               Use a preset or tune with the mouse wheel and arrow keys. Hold Shift for five-kilohertz
               steps. Switch on audio for the station calls and morning news. Each service has its own
@@ -1100,7 +1218,14 @@ function App() {
           'Advance to ' + date(c.day + 1) + '?',
           <>
             <p>
-              Rest the company for one day. The four daily offers will expire.
+              Rest the company for one day. The front will move and daily offers expire.
+              {c.world.commitment && (
+                <strong className="red">
+                  {' '}
+                  This abandons {c.world.commitment.name} and costs one point of{' '}
+                  {c.world.commitment.client} standing.
+                </strong>
+              )}
               {!c.lifeline && ' Operation Lifeline will remain available.'} Wounded operators recover a
               day and healthy trainees progress toward their next improvement.
             </p>
@@ -1138,7 +1263,12 @@ function App() {
                 onClick={() => {
                   change((d) => advance(d))
                   go(
-                    (page === 'Training' || page === 'Freight' || page === 'Shortwave') && !job && !r
+                    (page === 'Training' ||
+                      page === 'Map' ||
+                      page === 'Freight' ||
+                      page === 'Shortwave') &&
+                      !job &&
+                      !r
                       ? page
                       : 'Overview',
                   )

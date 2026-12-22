@@ -1,3 +1,5 @@
+import { stations, cable } from './liaison'
+import { objectiveLabel, timedDefense } from './operations'
 import { rescueCases, nextCase } from './rescue'
 import { graphicEffects, traumaCues, injuryEffect, type TraumaCue } from './trauma'
 import { Channel, PartnerCamera, type SecondFeed } from './paired'
@@ -60,6 +62,8 @@ import { TriagePanel } from './triagePanel'
 import { needsAid, drillResult } from './triage'
 import { TrackingShot, type ShotStyle, closeZoom as shotZoom } from './camera'
 import { CinemaSlate, CinemaTimeline, PersonalReport, ReplaySoldier, RescueMonitor } from './cinema'
+import { FieldRadio } from './fieldRadio'
+import { sender, fieldLines } from './fieldNet'
 import { BattleAudio } from './sound'
 
 function FrontTracker({ b, enabled, toggle }: { b: Battle; enabled: boolean; toggle: () => void }) {
@@ -116,10 +120,12 @@ export function Live({
   save,
   leave,
   moment,
+  startSound,
   tape,
 }: {
   tape?: Playback
-  moment?: Event & { lesson?: boolean; outlook?: boolean; barracks?: boolean }
+  startSound?: boolean
+  moment?: Event & { field?: boolean; lesson?: boolean; outlook?: boolean; barracks?: boolean }
   leave?: () => void
   record: RecordBattle
   replay: boolean
@@ -141,7 +147,10 @@ export function Live({
   const paused = stopped || aiming
   const [confirm, ask] = useState(false),
     [focus, follow] = useState(() => b.units.find((u) => u.s.id === (tape?.subject ?? moment?.subject)))
-  const [audio, sound] = useState<BattleAudio>()
+  const [audio, sound] = useState<BattleAudio | undefined>(() =>
+    startSound && !replay ? new BattleAudio() : undefined,
+  )
+  const [radioLog, tune] = useState(false)
   const [cinema, film] = useState(!!tape)
   const [personal, setPersonal] = useState(!!tape)
   const [style, setStyle] = useState<ShotStyle>(tape?.angles ? 'Orbit' : tape ? 'Auto' : 'Follow')
@@ -177,7 +186,7 @@ export function Live({
   const [side, inspect] = useState<number>(focus?.side ?? 0)
   const lab = !!b.plan.adversary
   const reviewable = lab || replay
-  const [inspecting, openInspector] = useState(reviewable && (!exercise || replay))
+  const [inspecting, openInspector] = useState(!moment?.field && reviewable && (!exercise || replay))
   const paired =
     cinema && focus && reviewable && companion != null
       ? teammates(b, focus).find((v) => v.s.id === companion)
@@ -1007,6 +1016,8 @@ export function Live({
         } else if (!e.repeat) chooseCamera('Orbit')
       } else if (key === 'c' || (cinema && e.key === 'Escape')) {
         if (!e.repeat) toggleCinema()
+      } else if (!reviewable && !cinema && !triage && key === 'r' && b.fieldCalls.length) {
+        if (!e.repeat) tune((v) => !v)
       } else if (reviewable && e.key.toLowerCase() === 'r') {
         if (!e.repeat) replaySoldier()
       } else if (cinema && !paired && e.key.toLowerCase() === 'v') {
@@ -1316,12 +1327,21 @@ export function Live({
   useEffect(() => {
     audio?.silence()
   }, [audio, observer, hearing, listening])
+  const transmission =
+    !cinema && !inspecting && !aiming && !confirm && !observer ? b.fieldCalls.at(-1) : undefined
+  // Suppress stale traffic during the two-second lead-in to a selected call.
+  const call =
+    transmission && (!moment?.field || transmission.tick >= Math.round(moment.time * hz))
+      ? transmission
+      : undefined
   useEffect(() => {
     if (audio) {
-      if (paused || confirm || b.outcome) audio.ctx.suspend()
+      // Let the closing call through after the battlefield falls silent.
+      audio.bus.gain.setTargetAtTime(b.outcome ? 0 : 0.57, audio.ctx.currentTime, 0.045)
+      if ((paused || confirm || b.outcome) && !(b.outcome && call)) audio.ctx.suspend()
       else audio.ctx.resume()
     }
-  }, [audio, paused, confirm, b.outcome])
+  }, [audio, paused, confirm, b.outcome, call])
   const treatment = focus && (focus.aid ?? b.units.find((v) => v.aid?.patient === focus)?.aid)
   const done = b.outcome
   const terrainMoment =
@@ -1364,7 +1384,12 @@ export function Live({
           </label>
           <h3>
             {b.plan.mission.name}
-            {!lab && <span className="sponsor"> / {b.plan.mission.client}</span>}
+            {!lab && (
+              <span className="sponsor" style={{ color: stations[b.plan.mission.client].color }}>
+                {' '}
+                / {b.plan.mission.client} · {cable(b.plan.mission)}
+              </span>
+            )}
           </h3>
         </div>
         <div className="timer">
@@ -1562,6 +1587,15 @@ export function Live({
             <div className="terrainMoment" role="status">
               {terrainMoment.text}
             </div>
+          )}
+          {call && (
+            <FieldRadio
+              key={call.tick + call.cue}
+              call={call}
+              plan={b.plan}
+              ctx={audio?.ctx}
+              recent={b.tick - call.tick < 4.5 * hz}
+            />
           )}
           {speaker && cue && (
             <div className="battleCaption">
@@ -1992,9 +2026,13 @@ export function Live({
                       ? drillResult(b)
                       : b.plan.elimination
                         ? 'Elimination · active'
-                        : b.plan.mission.defend
-                          ? 'Defend A · 60s'
-                          : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') + captureTime + 's'}
+                        : b.plan.mission.task
+                          ? objectiveLabel(b)
+                          : b.plan.mission.defend
+                            ? 'Defend A · 60s'
+                            : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') +
+                              captureTime +
+                              's'}
                 </label>
                 {!exercise &&
                   b.progress.map((n, i) =>
@@ -2011,7 +2049,9 @@ export function Live({
                         </span>
                         {active(i)}
                       </div>
-                    ) : b.plan.mission.defend && !i ? (
+                    ) : (b.plan.mission.task
+                        ? timedDefense(b.plan.mission.task)
+                        : b.plan.mission.defend) && !i ? (
                       <div key={0} className="gold">
                         <span>Hold</span>
                         <span className="meter">
@@ -2025,7 +2065,10 @@ export function Live({
                         <span className="meter">
                           <i style={{ width: (100 * n) / captureTime + '%' }} />
                         </span>
-                        {Math.min(captureTime, n).toFixed(1)}s
+                        {i === 0 && b.plan.mission.task === 'Evacuation'
+                          ? (Math.min(captureTime, n) * 2).toFixed(1)
+                          : Math.min(captureTime, n).toFixed(1)}
+                        s
                       </div>
                     ),
                   )}
@@ -2082,18 +2125,44 @@ export function Live({
                   ))}
               </section>
               <section className="events">
-                <label>Field log</label>
-                {b.events
-                  .slice()
-                  .reverse()
-                  .map((e, i) => (
-                    <div key={i}>
-                      <time>{clock(e.time)}</time>
-                      <span className={e.tone === 'bad' ? 'red' : e.tone === 'good' ? 'green' : ''}>
-                        {e.text}
-                      </span>
-                    </div>
-                  ))}
+                {!reviewable && !!b.fieldCalls.length ? (
+                  <header className="fieldLogSwitch">
+                    <button aria-pressed={!radioLog} onClick={() => tune(false)}>
+                      Field log
+                    </button>
+                    <button aria-pressed={radioLog} onClick={() => tune(true)}>
+                      Radio [R]
+                    </button>
+                  </header>
+                ) : (
+                  <label>Field log</label>
+                )}
+                {radioLog
+                  ? b.fieldCalls
+                      .slice()
+                      .reverse()
+                      .map((c, i) => (
+                        <div key={i} className="netLine">
+                          <time>{clock(c.tick / hz)}</time>
+                          <span>
+                            <b>
+                              {sender(b.plan.mission, c, b.plan.team)} {c.detail && ' · ' + c.detail}
+                            </b>
+                            {fieldLines[c.cue][1]}
+                          </span>
+                        </div>
+                      ))
+                  : b.events
+                      .slice()
+                      .reverse()
+                      .map((e, i) => (
+                        <div key={i}>
+                          <time>{clock(e.time)}</time>
+                          <span className={e.tone === 'bad' ? 'red' : e.tone === 'good' ? 'green' : ''}>
+                            {e.text}
+                          </span>
+                        </div>
+                      ))}
               </section>
             </div>
           )}
@@ -2110,7 +2179,9 @@ export function Live({
           <div className="radio">
             <CrosshairIcon size={18} />
             {rescue ? (
-              <span>Lifeline · {b.pickup} pickup</span>
+              <span>
+                {b.plan.mission.name} · {b.pickup} pickup
+              </span>
             ) : drill ? (
               <span>Evacuate both casualties · 60s</span>
             ) : (

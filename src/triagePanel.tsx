@@ -38,7 +38,7 @@ export function TriagePanel({
     <div className={rescue ? 'triagePanel lifeline' : 'triagePanel'}>
       <div className="triageHead">
         <div className="triageRow">
-          <h3>{rescue ? 'Lifeline' : drill ? 'Field exercise' : 'Casualty board'}</h3>
+          <h3>{rescue ? b.plan.mission.name : drill ? 'Field exercise' : 'Casualty board'}</h3>
           {!drill && b.plan.adversary && (
             <select aria-label="Triage team" value={side} onChange={(e) => switchTeam(+e.target.value)}>
               <option value={0}>Gold</option>
@@ -125,7 +125,7 @@ export function TriagePanel({
                   <span>
                     <b>{p.s.name}</b>
                     <small>
-                      {p.convoyIndex != null ? 'Convoy · ' : ''}
+                      {p.convoyIndex != null ? (b.plan.mission.task ? 'Aircrew · ' : 'Convoy · ') : ''}
                       {p.wounds.length ? injuryName(p.wounds.at(-1)!) : p.injury}
                     </small>
                   </span>

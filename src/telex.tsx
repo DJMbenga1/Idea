@@ -216,7 +216,7 @@ export function Inbox({ ui }: { ui: UI }) {
     if (row && !row.m.read) change((d) => (d.inbox[row.i].read = true))
   }, [row?.i])
   return (
-    <div className="telex">
+    <div className="inboxTelex">
       <section className="telexRegister">
         <div className="telexTabs">
           {['All', 'Pending', 'Saved', 'Archive'].map((v) => (

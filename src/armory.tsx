@@ -1,4 +1,5 @@
 import { fits } from './management'
+import { freight, supplyRoute } from './world'
 import { useState } from 'react'
 import {
   Backpack,
@@ -15,7 +16,7 @@ import {
 } from 'lucide-react'
 import { Avatar, type UI } from './ui'
 import { Inspection } from './inspection'
-import { cash, date, weapons, last } from './model'
+import { cash, date, weapons, last, places } from './model'
 import {
   caliber,
   calibers,
@@ -370,7 +371,9 @@ export function Armory({ ui }: { ui: UI }) {
                     {offers[index - 1]?.n !== n && (
                       <div className="network">
                         <b>{dealer.name}</b>
-                        <small>{dealer.note}</small>
+                        <small>
+                          {dealer.note} · {places[supplyRoute[n]]} freight {freight(c, n)}%
+                        </small>
                         {'faction' in dealer && (
                           <div className="importNote">
                             {c.day === 1

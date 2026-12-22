@@ -264,6 +264,9 @@ export interface Mission {
   // Absent in previous saves and in fixed scenarios.
   patrol?: Route
   estimate?: number
+  guided?: boolean
+  task?: import('./operations').Task
+  stage?: 1 | 2
   rescue?: boolean
   defend: boolean
   name: string
