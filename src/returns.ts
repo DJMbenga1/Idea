@@ -1,3 +1,4 @@
+import { acceptsMagazine, weapons } from './model'
 import type { Company } from './campaign'
 import { addAsset, caliber, issued, spec, syncIssue, type Asset } from './logistics'
 import type { Battle, Unit } from './sim'
@@ -104,7 +105,8 @@ export function checkIn(c: Company, b: Battle, field: Unit[]): ReturnSheet | und
           c,
           'Magazine',
           source,
-          model,
+          // A recovered magazine may have been passed between an AKM and an RPK.
+          acceptsMagazine(0, model) && mag.capacity ? (mag.capacity === weapons[0].mag ? 0 : 3) : model,
           undefined,
           100,
           mag.rounds + Number(chamber?.source === mag.id),

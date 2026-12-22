@@ -413,7 +413,15 @@ function ground(
   g.restore()
   g.restore()
 }
-export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
+export function Preview({
+  plan,
+  time = 0,
+  identified = false,
+}: {
+  plan: Plan
+  time?: number
+  identified?: boolean
+}) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const g = ref.current!.getContext('2d')!
@@ -436,7 +444,8 @@ export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
         frontLine(g, env, time, 9)
       }
       const y = 25 + (plan.route === 'North' ? -8 : plan.route === 'South' ? 8 : 0)
-      const other = plan.adversary?.route
+      const unknown = !!plan.mission.patrol && !identified && !plan.adversary
+      const other = plan.adversary?.route ?? (identified ? plan.mission.patrol : undefined)
       const enemyY = 25 + (other === 'North' ? -8 : other === 'South' ? 8 : 0)
       g.setLineDash([1, 1])
       if (plan.mission.rescue) {
@@ -450,11 +459,15 @@ export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
         g.fillRect(q.x - 1.65, q.y * scaleY - 0.48, 3.3, 0.96)
         g.fillRect(q.x - 0.48, q.y * scaleY - 1.65, 0.96, 3.3)
       } else {
-        if (plan.adversary)
-          line(g, colors[1], 0.42, 93, enemyY, objective(plan.mission.defend).x + 2, 25)
+        if (other) line(g, colors[1], 0.42, 93, enemyY, objective(plan.mission.defend).x + 2, 25)
         line(g, colors[0], 0.42, 7, y, objective(plan.mission.defend).x - 2, 25)
       }
       g.setLineDash([])
+      if (unknown) {
+        g.setLineDash([1, 1])
+        line(g, colors[1], 0.38, 93, 14, 93, 36)
+        g.setLineDash([])
+      }
       for (let i = 0; i < 2; i++) {
         const x = i ? 93 : 7,
           cy = i ? enemyY : y
@@ -465,7 +478,11 @@ export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
         g.fillStyle = colors[i]
         g.textAlign = 'center'
         g.font = 'bold 3.4px monospace'
-        g.fillText(String(i ? plan.mission.count : plan.team.length - plan.reserve), x, cy + 1.2)
+        g.fillText(
+          String(i ? (unknown ? '?' : plan.mission.count) : plan.team.length - plan.reserve),
+          x,
+          cy + 1.2,
+        )
       }
     }
     let mounted = true
@@ -475,7 +492,7 @@ export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
     return () => {
       mounted = false
     }
-  }, [plan, time])
+  }, [plan, time, identified])
   return (
     <canvas
       style={{ width: '100%', height: '100%' }}
@@ -487,7 +504,12 @@ export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
           ? 'Convoy positions and ' + plan.route + ' pickup'
           : plan.elimination
             ? 'Deployment preview'
-            : 'Approach to junction A'
+            : 'Approach to junction A' +
+              (plan.mission.patrol
+                ? identified
+                  ? ' · Patrol from ' + plan.mission.patrol
+                  : ' · Patrol approach unknown'
+                : '')
       }
     />
   )

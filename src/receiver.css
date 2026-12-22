@@ -1,0 +1,545 @@
+/* The frequency scale and meter are backlit. The olive steel faceplate,
+   metal pushbuttons and bakelite tuning dial sit outside the CRT text area. */
+.body .heading:has(+ .shortwave) {
+  padding: 13px 0;
+}
+.shortwave {
+  --lamp: #ffd190;
+  display: grid;
+  gap: 16px;
+}
+.receiver {
+  --steel: #c5c7ac;
+  border: 1px solid #848874;
+  box-shadow:
+    inset 0 2px #abb19965,
+    inset 0 -3px #121813,
+    0 3px 8px #030503;
+  padding: 14px 36px 19px;
+  position: relative;
+  background:
+    repeating-linear-gradient(90deg, #0a100906 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(#f3fdeb08 0 1px, transparent 1px 3px),
+    linear-gradient(172deg, #4a5141, #31372b 50%, #3f4538);
+  color: var(--steel);
+  user-select: none;
+}
+.bolt {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(45deg, #636455, #53574a 39%, #171b12 40% 56%, #717865 60%, #3e4135);
+  box-shadow:
+    0 1px 1px #fff4,
+    0 -1px 2px #000;
+}
+.bolt0,
+.bolt1 {
+  top: 10px;
+}
+.bolt2,
+.bolt3 {
+  bottom: 10px;
+}
+.bolt0,
+.bolt2 {
+  left: 10px;
+}
+.bolt1,
+.bolt3 {
+  right: 10px;
+  transform: rotate(75deg);
+}
+.radioPlate,
+.knobGroup,
+.presets,
+.presets label,
+.watchTop,
+.watchTop b,
+.transmitter,
+.dialHelp,
+.radioWire,
+.wireRow {
+  display: flex;
+  align-items: center;
+}
+.radioPlate {
+  gap: 18px;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 2.1px;
+  font-weight: 600;
+  text-shadow: 0 1px #111;
+}
+.radioPlate b {
+  font-size: 15px;
+  color: #ece8cf;
+  letter-spacing: 2px;
+}
+.carrier {
+  min-width: 91px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.carrier:before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #272b1c;
+  box-shadow: 0 0 0 2px #15160e;
+}
+.carrier.locked:before {
+  background: #caff7d;
+  box-shadow:
+    0 0 0 2px #15220b,
+    0 0 9px #bcff5b;
+}
+.instruments {
+  display: grid;
+  grid-template-columns: 160px minmax(280px, 1fr) 162px 130px 75px;
+  gap: 20px;
+  align-items: center;
+  margin: 13px 0 16px;
+}
+.signalMeter,
+.bandGlass,
+.digitalDial {
+  width: 100%;
+  height: 80px;
+  border: 5px solid #181c15;
+  outline: 1px solid #050904;
+  border-radius: 4px;
+  box-shadow:
+    0 2px #a4a58b,
+    inset 0 3px 8px #0008,
+    0 -2px 1px #1c2019;
+}
+.signalMeter {
+  background: radial-gradient(ellipse at 50% 75%, #ffe9b0, #e4c586 72%, #a88a57);
+  overflow: hidden;
+}
+.meterArm {
+  transform-origin: 89px 144px;
+  transition: transform 0.17s ease-out;
+}
+.bandGlass {
+  position: relative;
+  background: linear-gradient(180deg, #241e0d, #674926 65%, #38220e);
+  color: #ffdc97;
+}
+.bandGlass:focus-within {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
+}
+.scaleMarks {
+  position: absolute;
+  inset: 0 21px 0;
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  font-weight: 600;
+}
+.scaleMarks span {
+  position: absolute;
+  height: 9px;
+  width: 1px;
+  background: #f9d28d;
+  bottom: 17px;
+}
+.scaleMarks span:nth-child(5n + 1) {
+  height: 15px;
+}
+.scaleMarks span:nth-child(10n + 1) {
+  height: 20px;
+  width: 2px;
+}
+.scaleMarks b {
+  position: absolute;
+  bottom: 24px;
+  transform: translateX(-50%);
+  text-shadow: 0 0 4px #fcaf48ab;
+}
+.scaleMarks i {
+  position: absolute;
+  bottom: 4px;
+  border: 5px solid transparent;
+  border-bottom-color: #ffeabd;
+  transform: translateX(-50%);
+}
+.bandGlass:after {
+  content: '';
+  inset: 0;
+  position: absolute;
+  background:
+    linear-gradient(166deg, #ffffff16, transparent 52%),
+    linear-gradient(89deg, #0002, transparent 30% 70%, #0002);
+  pointer-events: none;
+}
+.tuningNeedle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #ff6944;
+  box-shadow:
+    0 0 5px #ff4d11,
+    1px 1px #260c05;
+}
+.bandGlass input {
+  position: absolute;
+  margin: 0;
+  top: 0;
+  left: 13px;
+  width: calc(100% - 26px);
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.digitalDial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #16130a;
+  color: #ffc16a;
+  font: 44px/1 var(--crt);
+  text-shadow: 0 0 9px #ffae3e75;
+}
+.digitalDial small {
+  font-size: 12px;
+  color: #f7bd73;
+  margin-top: 12px;
+}
+.knobGroup {
+  justify-content: space-between;
+  gap: 6px;
+}
+.knobGroup button {
+  height: 48px;
+}
+.tuningKnob {
+  width: 76px;
+  aspect-ratio: 1;
+  position: relative;
+  border-radius: 50%;
+  cursor: ew-resize;
+  background: repeating-conic-gradient(#22251e 0deg 3deg, #11130d 3deg 6deg, #535545 6deg 8deg);
+  box-shadow:
+    0 0 0 3px #141612,
+    0 0 0 4px #757862,
+    0 0 0 6px #202217,
+    0 0 10px 7px #17191299;
+}
+.tuningKnob:before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 33%, #4d5144, #282c23 63%, #121610);
+  box-shadow: inset 0 0 1px 1px #777967;
+}
+.tuningKnob:after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 17px;
+  top: 6px;
+  left: calc(50% - 2px);
+  background: #f2e4bd;
+}
+.speakerGrille {
+  height: 78px;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, #0f130f 3px 6px, #737762 6px 7px);
+  border-radius: 5px;
+}
+.presets {
+  display: grid;
+  grid-template-columns: 160px repeat(3, minmax(0, 1fr)) 152px;
+  gap: 10px;
+}
+.presets button {
+  min-height: 35px;
+  padding: 0 13px;
+  background: linear-gradient(#525a4c, #394135 12%, #2c3229);
+  border: 1px solid #171a15;
+  border-radius: 2px;
+  box-shadow:
+    0 2px 0 1px #171b15,
+    inset 0 1px #87907a;
+  text-shadow: 0 1px 1px #111;
+  white-space: nowrap;
+  font: 19px/1 var(--crt);
+  text-transform: uppercase;
+}
+.presets button span {
+  color: #a1ab92;
+  font-size: 16px;
+}
+.presets button b {
+  margin-left: auto;
+  font: inherit;
+}
+.presets button[aria-pressed='true'] {
+  background: #1d2419;
+  box-shadow:
+    inset 0 2px 4px #111,
+    0 1px #a3a38a;
+  transform: translateY(2px);
+  color: var(--lamp);
+}
+.presets button:hover {
+  color: #fdedbd;
+  border-color: #dbc193;
+}
+.presets label {
+  font-size: 12px;
+  gap: 9px;
+  color: var(--steel);
+  margin-left: 10px;
+}
+.presets input {
+  min-width: 0;
+  width: 100%;
+  accent-color: #d5d4b9;
+  cursor: pointer;
+}
+.monitorLog {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 18px;
+}
+.monitorLog section {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.watchTop,
+.transmitter,
+.dialHelp,
+.wireRow {
+  justify-content: space-between;
+}
+.watchTop {
+  padding: 8px 16px;
+  background: #11251a;
+  border-bottom: 1px solid var(--line);
+}
+.watchTop b {
+  gap: 10px;
+  font: 21px/1 var(--crt);
+  text-transform: uppercase;
+}
+.watchTop span,
+.transmitter span,
+.dialHelp {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+.watchText {
+  padding: 15px 18px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 9px;
+}
+.watchText h3 {
+  font-size: 26px;
+  color: var(--bright);
+}
+.watchText p {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.watchText .spoken {
+  font: 26px/1.14 var(--crt);
+  letter-spacing: 0.25px;
+  color: var(--screen);
+  text-shadow: 0 0 7px #76ff9630;
+}
+.fieldReturn {
+  margin-top: auto;
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+  font-size: 13px;
+  color: var(--light);
+}
+.fieldReturn label {
+  margin-bottom: 4px;
+}
+.stationFile {
+  justify-content: space-between;
+  padding: 6px 0;
+  border-top: 1px dashed var(--line);
+  color: var(--bright);
+  font-size: 13px;
+}
+.stationFile small {
+  display: block;
+  margin-top: 3px;
+}
+.stationFile:hover b,
+.returnWatch:hover,
+.weatherCable:hover,
+.radioWire:hover {
+  text-decoration: underline;
+}
+.logWatch {
+  padding: 8px 15px;
+  background: var(--screen);
+  color: var(--bg);
+  margin-top: auto;
+  font: 21px/1 var(--crt);
+  text-transform: uppercase;
+}
+.logWatch:hover {
+  color: #010d05;
+  background: var(--bright);
+}
+.weatherCable,
+.returnWatch {
+  color: var(--lamp);
+  align-self: flex-start;
+  font-size: 13px;
+}
+.dialHelp {
+  font-size: 11px;
+  letter-spacing: 0.55px;
+}
+.receptionNote {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.receptionNote button {
+  font-size: 13px;
+  color: #ffd190;
+  justify-self: start;
+}
+.receptionNote button:hover {
+  text-decoration: underline;
+}
+.patrolDebrief {
+  margin-top: 5px;
+  font: 18px/1.1 var(--crt);
+  color: var(--screen);
+}
+.wireRow {
+  min-width: 0;
+  gap: 26px;
+}
+.wireRow .wire {
+  min-width: 0;
+}
+.radioWire {
+  white-space: nowrap;
+  gap: 12px;
+  color: var(--light);
+  font-size: 19px;
+  flex: none;
+}
+.radioWire b {
+  font-weight: 400;
+  color: #ffd190;
+}
+.radioWire i {
+  width: 63px;
+  height: 21px;
+  display: block;
+  background: repeating-linear-gradient(90deg, #ffd190 0 3px, transparent 3px 5px);
+  clip-path: polygon(
+    0 47%,
+    7% 40%,
+    14% 8%,
+    22% 38%,
+    28% 5%,
+    33% 20%,
+    39% 46%,
+    47% 31%,
+    55% 18%,
+    60% 24%,
+    64% 35%,
+    72% 45%,
+    83% 15%,
+    91% 29%,
+    100% 45%,
+    100% 57%,
+    91% 65%,
+    83% 85%,
+    72% 55%,
+    64% 65%,
+    60% 76%,
+    55% 82%,
+    47% 69%,
+    39% 54%,
+    33% 80%,
+    28% 95%,
+    22% 62%,
+    14% 92%,
+    7% 60%,
+    0 53%
+  );
+}
+@media (max-height: 790px) {
+  .shortwave {
+    gap: 10px;
+  }
+  .watchText {
+    padding: 9px 15px;
+    gap: 6px;
+  }
+  .watchText h3 {
+    font-size: 23px;
+  }
+  .watchText .spoken {
+    font-size: 24px;
+  }
+  .stationFile {
+    padding: 4px 0;
+  }
+  .receiver {
+    padding-block: 12px 16px;
+  }
+  .instruments {
+    margin-block: 11px 13px;
+  }
+  .watchTop {
+    padding-block: 7px;
+  }
+}
+@media (max-width: 1170px) {
+  .receiver {
+    padding-inline: 29px;
+  }
+  .presets {
+    grid-template-columns: 128px repeat(3, minmax(0, 1fr)) 111px;
+  }
+  .presets button {
+    font-size: 17px;
+    padding-inline: 7px;
+    gap: 7px;
+  }
+  .instruments {
+    grid-template-columns: 132px minmax(280px, 1fr) 148px 116px 60px;
+    gap: 14px;
+  }
+  .scaleMarks {
+    font-size: 11px;
+  }
+  .shortcuts {
+    gap: 18px;
+  }
+}
+
+.dialog:has(.shortwave) {
+  width: min(100%, 1200px);
+  border-color: var(--trace);
+}
+.dialog:has(.shortwave) > .padding {
+  padding: 16px;
+}

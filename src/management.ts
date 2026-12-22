@@ -1,3 +1,17 @@
+import type { Station } from './shortwave'
+import {
+  arrivals,
+  contents,
+  forwardingFee,
+  held,
+  invoice,
+  refund,
+  reserved,
+  resolveFreight,
+  routes,
+  slotsNeeded,
+  type Cargo,
+} from './freight'
 import type { Company, Mail, Page } from './campaign'
 import { cash, clamp, date, last, soldier, type Soldier, type Mission, type Standing } from './model'
 import { entry, register, negotiate, asking, promote, promotion, ranks } from './career'
@@ -45,6 +59,9 @@ export type Terms = {
   treated?: boolean
 }
 export type Management = {
+  watch?: { day: number; station: Station; sector: number }
+  wireOffered?: number
+  wireUntil?: number
   work: Standing
   terms: Record<number, Terms>
   staff: Job[]
@@ -60,6 +77,8 @@ export type Management = {
   fuelSold?: number
 }
 export type Kind =
+  | 'weather'
+  | 'customs'
   | 'exclusive'
   | 'pay'
   | 'review'
@@ -78,6 +97,7 @@ export type Kind =
 export type Dispatch = {
   serial: number
   kind: Kind
+  manifest?: string
   due: number
   person?: number
   answer?: string
@@ -184,8 +204,8 @@ export function grievance(c: Company, s: Soldier, founding = false) {
 export const bunks = (c: Company) => Math.min(12, 6 + c.management.levels.Quarters * 4)
 export const storage = (c: Company) => 24 + c.management.levels.Depot * 16
 export const stored = (c: Company) => c.stores.items.filter((i) => i.holder == null).length
-export const fits = (c: Company, slot: string) =>
-  slot === 'Ammo' || stored(c) + (slot === 'Weapon' ? 4 : 1) <= storage(c)
+export const fits = (c: Company, slot: Cargo['slot']) =>
+  slot === 'Ammo' || stored(c) + reserved(c) + slotsNeeded(slot) <= storage(c)
 export const insured = (c: Company, day = c.day) => c.management.insuredUntil > day
 export const trainingBoost = (c: Company) =>
   c.management.fuelSold === c.day
@@ -346,6 +366,8 @@ interface Option {
   cost: number
   block?: string
 }
+const spareSet = (c: Company) =>
+  c.stores.items.find((i) => i.slot === 'Radio' && i.holder == null && i.condition > 0)
 export function options(c: Company, m: Mail) {
   const d = m.dispatch
   const list: Option[] = []
@@ -355,6 +377,66 @@ export function options(c: Company, m: Mail) {
   const s = c.team.find((v) => v.id === d.person)
   if (d.person != null && !s) return list
   switch (d.kind) {
+    case 'weather': {
+      const radio = spareSet(c)
+      add(
+        'donate',
+        'Give the observers a field radio',
+        'Transfer ' +
+          (radio?.id ?? 'one unissued radio') +
+          ' permanently. Daily reports through ' +
+          date(c.day + 14) +
+          ', including on military watches.',
+        0,
+        radio ? undefined : 'No spare radio. Buy one from Orna Supply or return one to stores.',
+      )
+      add(
+        'lease',
+        'Rent a telephone circuit',
+        'Pay the exchange once for daily reports through ' +
+          date(c.day + 4) +
+          '. Keep all company radios.',
+        120,
+      )
+      add(
+        'pass',
+        'Rely on the broadcast',
+        'Keep the money and equipment. Full weather reports will still need a local watch.',
+      )
+      break
+    }
+    case 'customs': {
+      const cargo = held(c, d.manifest)
+      if (!cargo) break
+      const other = routes[cargo.client].opposite
+      add(
+        'declare',
+        'Request military escort',
+        'File the end-user certificate with the ' +
+          cargo.client +
+          ' liaison. Their convoy delivers on ' +
+          date(c.day + 1) +
+          '. ' +
+          other +
+          ' standing falls by one point, to a minimum of −4.',
+      )
+      add(
+        'reroute',
+        'Hire a neutral carrier',
+        'A bonded haulier will bypass the checkpoint and deliver on ' +
+          date(c.day + 2) +
+          '. Both liaison offices stay out of it.',
+        forwardingFee(cargo),
+      )
+      add(
+        'return',
+        'Return to sender',
+        'Recover ' +
+          cash(refund(cargo)) +
+          ' and free the depot space. The supplier retains the rest for carriage.',
+      )
+      break
+    }
     case 'exclusive':
       add(
         'pact',
@@ -522,6 +604,11 @@ export function reply(c: Company, serial: number, key: string, amount?: number) 
   const t = s && signArticles(c, s),
     f = s && c.files[s.id]
   if (d.person != null && !s) return
+  if (d.kind === 'customs' && d.manifest) {
+    const answer = resolveFreight(c, d.manifest, key)
+    if (answer) finish(m, answer)
+    return
+  }
   if (key === 'renew') {
     agreement(c, s.id, 28, t.bonus, t.hazard)
     return
@@ -529,6 +616,16 @@ export function reply(c: Company, serial: number, key: string, amount?: number) 
   if (a.cost) post(c, a.label, -a.cost)
   let answer = a.label + ' · ' + a.effect
   switch (key) {
+    case 'donate': {
+      const radio = spareSet(c)
+      if (!radio) return
+      c.stores.items.splice(c.stores.items.indexOf(radio), 1)
+      c.management.wireUntil = c.day + 15
+      break
+    }
+    case 'lease':
+      c.management.wireUntil = c.day + 5
+      break
     case 'pact':
       c.management.retainer = { client: d.client!, until: c.day + 4 }
       post(c, d.client + ' · four-day retainer', 800)
@@ -797,6 +894,15 @@ export function morning(c: Company) {
     )
     delete h.retainer
   }
+  if (h.wireUntil === c.day) {
+    mail(
+      c,
+      'Orna Hill — last transmission',
+      'The observatory agreement has ended. Use the district watch for wind and weather reports.',
+      'Shortwave',
+    )
+    delete h.wireUntil
+  }
   h.scouted = []
   if (h.loan) h.loan--
   if (h.staff.includes('Mechanic')) {
@@ -839,6 +945,8 @@ export function morning(c: Company) {
     }
     if (c.day >= d.due) {
       const fallback: Partial<Record<Kind, string>> = {
+        weather: 'pass',
+        customs: 'return',
         pay: 'refuse',
         review: 'refuse',
         leave: 'deny',
@@ -853,6 +961,31 @@ export function morning(c: Company) {
       if (key) mail(c, 'Deadline missed — ' + m.title, d.answer!, m.link)
     }
   }
+  arrivals(c, (f) => {
+    const detail = routes[f.client].name + ' · ' + contents(f) + ' · ' + cash(invoice(f)) + '. '
+    if (f.state === 'Held') {
+      mail(
+        c,
+        'Transit papers withheld — ' + f.id,
+        detail +
+          f.reason +
+          ' The freight office needs instructions before ' +
+          date(c.day + 2) +
+          ' or the load goes back for a ' +
+          cash(refund(f)) +
+          ' credit.',
+        'Freight',
+        { serial: h.nextSerial++, kind: 'customs', manifest: f.id, due: c.day + 2 },
+      )
+    } else {
+      mail(
+        c,
+        'Depot receipt — ' + f.id,
+        detail + 'Quartermaster has signed for the shipment. Ready for issue in the Armory.',
+        'Armory',
+      )
+    }
+  })
   for (const s of c.team) {
     const t = signArticles(c, s)
     if (t.review && t.review <= c.day) {

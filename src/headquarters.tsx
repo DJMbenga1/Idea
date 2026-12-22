@@ -1,3 +1,4 @@
+import { reserved } from './freight'
 import { useState } from 'react'
 import { Avatar, PanelTitle, type UI } from './ui'
 import { payroll, strength, projection } from './campaign'
@@ -171,7 +172,7 @@ function Ward({ ui }: { ui: UI }) {
 export function Headquarters({ ui }: Desk) {
   const { c, go, change } = ui,
     h = c.management
-  const [tab, select] = useState('Service contracts')
+  const [tab, select] = useState(ui.facilities ? 'Facilities' : 'Service contracts')
   const cases = c.team.filter((s) => s.days).length
   return (
     <div className="flow commandOffice">
@@ -237,7 +238,7 @@ export function Headquarters({ ui }: Desk) {
                 <h3>
                   {k}{' '}
                   {k === 'Depot'
-                    ? stored(c) + ' / ' + storage(c) + ' slots'
+                    ? stored(c) + ' held + ' + reserved(c) + ' reserved / ' + storage(c) + ' slots'
                     : k === 'Quarters'
                       ? strength(c) + ' / ' + bunks(c) + ' beds'
                       : ''}

@@ -1,3 +1,5 @@
+import { patrol, sourceFor, type Station } from './shortwave'
+import { openFreight, type Manifest } from './freight'
 import {
   type Management,
   type Dispatch,
@@ -16,7 +18,14 @@ import {
 export { mail } from './management'
 import { post } from './ledger'
 export { post } from './ledger'
-import { initialIssue, provision, emptyStores, toggleIssue, type Stores } from './logistics'
+import {
+  initialIssue,
+  reconcileMagazines,
+  provision,
+  emptyStores,
+  toggleIssue,
+  type Stores,
+} from './logistics'
 import { checkIn, type ReturnSheet } from './returns'
 import { listings, purchase } from './market'
 import { drills } from './drills'
@@ -78,6 +87,8 @@ export type Page =
   | 'Finances'
   | 'Reports'
   | 'HQ'
+  | 'Freight'
+  | 'Shortwave'
 export type Mail = {
   dispatch?: Dispatch
   archived?: boolean
@@ -102,6 +113,7 @@ export type Result = {
   notes?: string[]
 }
 export type Report = {
+  source?: Station
   supplies?: ReturnSheet
   crew?: ReturnType<typeof rescueReport>
   day: number
@@ -117,6 +129,7 @@ export type Report = {
 export type Captive = { soldier: Soldier; by: Faction; since: number; returnDay: number }
 export type Prisoner = { id: string; name: string; army: Faction; since: number }
 export interface Company {
+  freight?: Manifest[]
   management: Management
   stores: Stores
   encounters?: Encounter[]
@@ -188,6 +201,7 @@ export function loadCompany(raw: string | null): Company {
     c.stores = emptyStores()
     provision(c)
   }
+  if (!c.battle) reconcileMagazines(c)
   restoreManagement(c)
   return c
 }
@@ -298,6 +312,7 @@ export function equip(c: Company, id: number, item: number) {
   if (slot === 'Vest' ? s.plates : s.guns.includes(model)) return
   let asset = c.stores.items.find((i) => i.holder == null && i.slot === slot && i.model === model)
   if (!asset) {
+    if (openFreight(c).some((f) => f.items.some((i) => i.slot === slot && i.model === model))) return
     const network = slot === 'Weapon' && (model === 0 || model === 3) ? 2 : 1
     const offer = listings(c, network).find((o) => o.slot === slot && o.model === model)
     if (offer) asset = purchase(c, network, offer.key)
@@ -497,7 +512,9 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
   morning(c)
 }
 export const offers = (c: Company) =>
-  missions(c.day, c.rep, c.seed, c.standing).sort((a, b) => a.level - b.level)
+  missions(c.day, c.rep, c.seed, c.standing)
+    .map(patrol)
+    .sort((a, b) => a.level - b.level)
 
 export function afterContract(standing: Standing, m: Mission, win: boolean): Standing {
   return {
@@ -613,6 +630,7 @@ export function settle(c: Company, b: Battle) {
   const participants = new Map(c.team.map((s) => [s.id, s]))
   const field = roster.filter((u) => !u.reserve)
   const supplies = checkIn(c, b, field)
+  reconcileMagazines(c)
   if (b.revision >= 13 && win && !m.rescue) {
     for (const v of b.units)
       if (v.side && v.human.surrendered && !v.dead) {
@@ -766,6 +784,7 @@ export function settle(c: Company, b: Battle) {
     medical,
   )
   c.reports.unshift({
+    source: sourceFor(c, m),
     ...(supplies ? { supplies } : {}),
     ...(m.rescue ? { crew: rescueReport(b) } : {}),
     day: c.day,

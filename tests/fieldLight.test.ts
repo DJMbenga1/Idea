@@ -52,7 +52,8 @@ test('fog shortens the background range and leaves sheltered cameras clear', () 
 })
 
 test('replaying the rainy mill burst is deterministic and preserves the v0.9.7 engagement', () => {
-  const b = mill()
+  // This comparison covers the two camera releases with identical combat rules.
+  const b = new Battle(mill().plan, '0.9.8')
   const old = new Battle(structuredClone(b.plan), '0.9.7')
   assert.equal(b.revision, old.revision)
   for (let i = 0; i < 547; i++) {

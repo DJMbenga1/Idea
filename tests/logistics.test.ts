@@ -287,7 +287,11 @@ test('legacy prisoners retain their purchases in stores and need fresh issue on 
   secureReturn(c, 1)
   assert.equal(issued(c, 1).length, 0)
   toggleIssue(c, 1, weapon.id)
-  assert.equal(roundCount(issued(c, 1)), 225)
+  assert.equal(roundCount(issued(c, 1)), 200)
+  assert.equal(
+    c.stores.items.filter((i) => i.holder == null && i.slot === 'Magazine' && i.model === 0).length,
+    5,
+  )
   assert.equal(weapon.holder, 1)
 })
 
