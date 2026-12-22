@@ -10,15 +10,25 @@ The overview combines the morning report, a dithered aerial photograph of the Or
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
+## v0.9.5 · Paired cameras
+
+In the veteran edition open **Marek Voss → Field tapes → 045 Nightjar**. Select **00:22.40 · Report confirmed · Park** and choose **Paired view**. Watch Park make contact and Voss confirm the report. Each monitor shows that soldier’s own observations, weapon state, stress and trust in the other person.
+
+- Press **B** in Cinema during a recording or Playground battle to open a second personal camera. Use the two name menus to select squadmates. The person involved in the recorded exchange takes priority, followed by an assigned partner when available. **B** returns to camera A.
+- Turn on battle sound. Click either picture or press **X** to switch the audio between soldiers. The amber header marks the selected listener. Each ear position follows its soldier, and stereo orientation follows that camera.
+- Drag either picture to orbit independently. **Q / E** turn the monitored camera, the wheel zooms both, **O** resets the angles and **H** hides the controls. One timeline drives both cameras. Events above the timeline belong to A, those below to B. Comma and period move both views by one frame.
+- Watch formation orders travel. When their hands are free, soldiers touch the earpiece or make a visual signal during radio silence. Acknowledgments and radio clicks follow the recipient’s actual delivery time. The animation skips routine repeats. Close views now show bent grass blades and irregular tree crowns.
+- The two cameras share a battle and render separate pictures at up to 352 × 288 each. The single view remains available on slower machines. New campaign and Playground battles use the v0.9.1 personality and partnership rules from main. Older recordings keep their original rules.
+
 ## v0.9.4 · Field tapes
 
-Open a soldier’s file and choose **Field tapes**. In the veteran edition, try **Marek Voss → Field tapes → 038 Last Light → Play moment**. The first shot comes just after Voss reaches cover. Press **H** to hide the instruments, turn on sound for stereo playback and use **Sweep** to circle him as the action unfolds.
+Open a soldier’s file and choose **Field tapes**. In the veteran edition, try **Marek Voss → Field tapes → 045 Nightjar → Play moment**. Voss fires as he crosses the track. Press **H** to hide the instruments, turn on sound for stereo playback and use **Sweep** to circle him as the action unfolds.
 
 - **Pick a recording.** The list follows one soldier through the company’s last 30 reports and any separately retained Lifeline rescue. **Career → View field tape** jumps to the matching recording. Earlier written records remain in Career. Soldiers who spent the whole operation in reserve have no footage.
 - **Choose a moment.** Use the arrows or the list below the still. The preview is rendered from the original simulation, including that frame’s equipment, weather and damage. Repeated shots and reports are grouped in this list. The Cinema timeline includes the individual events.
 - **Play moment** begins up to one second before the selected event in Orbit at half speed. **From deployment** uses Auto at normal speed from the soldier’s arrival, including reinforcements. **Back to tapes** restores the selected recording and moment. Watching leaves the campaign and orders untouched.
 - **Inspect the motion.** In Cinema during a recording or Playground battle, press **,** or **.** to pause and move one simulation frame (25 ms) backward or forward. Reloads show the support hand stowing a partial magazine, drawing its replacement and cycling the action when the chamber is empty. Jam clearance moves the bolt with the hand. Load, direction of travel and fatigue change how soldiers carry the rifle.
-- **Compatibility.** The camera keeps the miniature isometric view and muted 352 × 288 maximum color signal. The campaign uses the v0.9.0 soldier career rules. Playground defaults to v0.8.4. Each recording retains its original rules.
+- **Compatibility.** The camera keeps the miniature isometric view and muted 352 × 288 maximum color signal. Each recording retains its original rules.
 
 ## v0.9.1 · Personalities and partnerships
 
@@ -103,7 +113,7 @@ Press **C** and choose a soldier. In the Playground or a saved replay, press **R
 - **Track.** The lower-right map shows the route so far against the original cover layout. Amber dots mark close passes. Hover over a route to preview its time and click to rewind. Where paths overlap, the latest visit wins. With the map focused, use **← / →** to move one second and **Enter** to jump. Click **Track** to collapse it. Distance is approximate, sampled four times per second.
 - **Movement.** The rifle sling swings with gait and recoil and drapes onto the ground during a fall. The radio aerial flexes. Outdoor boot prints fade over several seconds, with darker tread and a splash in rain. The 80 Hz fall solver now samples moving bystanders and changing cover at 20 Hz for 1.5 seconds. Contacts affect the falling figure and weapon only.
 - **Sound.** Close passes produce a local crack or rush. The Personal feed omits the shooter’s identity and exact miss distance. Direct gunfire travels at the speed of sound. While following a soldier, up to three echoes can arrive from different directions, with one or two reflections each. The playback effects leave combat and AI hearing unchanged.
-- **Display.** The muted colors, scanlines and 352 × 288 maximum field resolution remain in place. Playground defaults to v0.8.4.
+- **Display.** The muted colors, scanlines and 352 × 288 maximum field resolution remain in place. The v0.8.4 preset remains available in Playground.
 
 ## v0.9.1 · Visual realism
 
@@ -119,7 +129,7 @@ The 1986 field monitor shows muted colors and fine scanlines. Zoom in to see a s
 - **Animation.** Close-ups show sleeves and trousers bending over the elbows and knees. Boots plant on slopes and individual stair treads. A new stance order starts from the current pose, even halfway through a kneel. The support hand follows the magazine during reloads. Rescuers reach for their patient and grip both shoulders during a drag.
 - **Impacts.** Direction, injury and movement drive the soldier’s reaction. On a fall, the body and rifle meet the ground, nearby cover and other soldiers. The solver tracks nearby obstacles and settles after 1.5 seconds. These visual contacts do not push other soldiers or change hit volumes and results.
 - **Battlefield.** Lamps and drifting flares cast directional shadows in low light. At close range, dust lifts at footfalls and smoke passes in front of and behind the subject. Spent cases and empty magazines bounce and settle. Up to 192 of these items and 160 ground strikes persist per campaign sector alongside wall, roof and rubble damage. Older saves start with empty histories for new effects.
-- **Compatibility.** The Playground Simulation menu defaults to **v0.8.4**. Earlier recordings keep their stored rules.
+- **Compatibility.** The Playground Simulation menu includes **v0.8.4**. Earlier recordings keep their stored rules.
 
 ## v0.8.4 · Illumination flares
 
@@ -638,6 +648,7 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 - `src/collapse.ts` schedules support failures. `src/structure.ts` distributes loads using the beam elements in `src/bending.ts` and `src/debris.ts` resolves fragment contacts using the shapes in `src/prism.ts` and `src/tumble.ts`. `src/collapseReview.tsx` shows the cause, elapsed time, debris counts and strikes.
 - `src/body.ts` shares an articulated pose between collision volumes and animated models. `src/contours.ts` defines section profiles and `src/passages.ts` orders subsequent contacts. `src/anatomy.ts` builds internal volumes and traces their energy losses. `src/physics.ts` handles gravity, penetration, ricochet, damage to cover, injuries and bleeding. `src/care.ts` manages treatment decisions, interruptions and stabilization. `src/deformation.ts` applies transient strain. `src/responsePlots.tsx` draws tissue recovery and header bending.
 - `src/figures.ts` and `src/tailoring.ts` use instanced Three.js meshes with an orthographic camera. `src/inspection.tsx` uses the same animated figures for the soldier editor. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. `src/useFigures.ts` switches to the CPU renderer in `src/software.ts` if WebGL 2 is unavailable or the context is lost. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.
+- `src/paired.tsx` draws the second monitor from the main animation callback. `src/signals.ts` records formation dispatch and delivery cues in memory for animation, playback and audio.
 - `src/tapes.ts` and `src/fieldTapes.tsx` rebuild personal previews from archived orders. `src/weaponMotion.ts` drives the hand, magazine and bolt from the action timers in `src/feed.ts`.
 - `src/playground.tsx`, `src/main.tsx`, `src/ui.tsx` and `src/live.tsx` provide the React interface, saves, playback and radio commands.
 

@@ -1,3 +1,4 @@
+import { gesture } from './signals'
 import { OrbitScene } from './orbitScene'
 import type { FloorView } from './floors'
 import { flex, sling } from './webbing'
@@ -291,7 +292,7 @@ export class Figures {
   }
   private unit(
     u: Unit,
-    b: Pick<Battle, 'map' | 'commander' | 'environment'>,
+    b: Pick<Battle, 'map' | 'commander' | 'environment'> & Partial<Pick<Battle, 'plan'>>,
     gore: boolean,
     time: number,
     orbit = false,
@@ -485,15 +486,38 @@ export class Figures {
         this.part(this.box, body(0.17, -0.296), 0.006, 0.025, 0.076, 0xa43221, frame)
       }
     }
+    const signal = gesture(u, time)
+    const radio = this.detail && u.convoyIndex == null && b.plan?.radio?.[u.side] !== 'Silent'
+    if (radio) {
+      const jack = offset(head, -0.049, -0.117, -0.012)
+      const coil = body(1.02, 0.026, -0.142)
+      this.strap(jack, coil, 0.008, black)
+      this.strap(coil, body(0.86, front + 0.012, -0.12), 0.007, black)
+    }
     this.headActive = true
     this.headPivot.set(head[0], head[2], head[1])
     const treating = u.aid?.started
     const { scan, tilt, size } = headPose(u, time)
     this.headSize = size
-    this.neck.setFromEuler(new THREE.Euler(0, -scan, tilt, 'YXZ'))
+    this.neck.setFromEuler(
+      new THREE.Euler(
+        0,
+        -scan + (signal && !signal.s.local ? signal.weight * 0.17 : 0),
+        tilt + (signal?.nod ?? 0),
+        'YXZ',
+      ),
+    )
     if (fall > 0)
       this.neck.slerp(frame.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, 0.55)), fall)
     this.headgear(kit, head, id)
+    if (radio) {
+      this.oval(offset(head, -0.009, -0.112, 0.01), 0.049, 0.025, 0.061, black)
+      this.oval(offset(head, -0.009, -0.13, 0.01), 0.039, 0.017, 0.049, 0x424733)
+      const ear = offset(head, 0.012, -0.126, -0.008)
+      const mic = offset(head, 0.114, -0.029, -0.053)
+      this.strap(ear, mic, 0.006, dim)
+      this.oval(mic, 0.015, 0.025, 0.016, black)
+    }
     this.headActive = false
     if (gore) {
       for (const w of u.wounds) {
@@ -575,7 +599,20 @@ export class Figures {
           this.strap(mix(start, end, 0.87), end, 0.041, skin)
           this.oval(end, 0.053, 0.043, 0.049, skin)
           this.oval(offset(end, -0.013, j * 0.012, 0.027), 0.043, 0.038, 0.031, skin)
-          if (this.detail)
+          const open = j < 0 && signal?.s.local && signal.issuing ? signal.weight : 0
+          if (open) {
+            const forward = signal?.s.formation === 'Column'
+            for (let k = 0; k < 4; k++) {
+              const base = offset(end, (k - 1.5) * 0.019, 0, 0.022)
+              const length = (k === 3 ? 0.073 : 0.097) * open
+              this.strap(
+                base,
+                offset(base, forward ? length : 0, -0.024 * open, forward ? 0.023 : length),
+                0.012,
+                skin,
+              )
+            }
+          } else if (this.detail)
             for (let k = -1; k <= 2; k++)
               this.oval(offset(end, k * 0.019, -j * 0.026, -0.011), 0.009, 0.034, 0.034, skin)
         }

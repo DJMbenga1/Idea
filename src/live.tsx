@@ -1,3 +1,5 @@
+import { Channel, PartnerCamera, type SecondFeed } from './paired'
+import { pairedAngles, partnerFor, teammates } from './partners'
 import type { Playback } from './tapes'
 import { initialAngles, turn, sweep } from './orbit'
 import { RouteMonitor } from './routeMonitor'
@@ -30,6 +32,7 @@ import {
   Crosshair as CrosshairIcon,
   Video,
   Clapperboard,
+  Columns2,
   Droplets,
   ArrowLeft,
   Eye,
@@ -143,6 +146,10 @@ export function Live({
   const lens = useRef(tape?.angles ? 1.18 : 1)
   const angles = useRef(tape?.angles ?? initialAngles())
   const [clean, hideControls] = useState(false)
+  const second = useRef<SecondFeed>(null)
+  const reverse = useRef(tape?.paired?.angles ?? initialAngles())
+  const [companion, pairWith] = useState<number | undefined>(tape?.paired?.id)
+  const [listenRight, monitor] = useState(false)
   function chooseCamera(v: ShotStyle) {
     lens.current = 1
     setStyle(v)
@@ -168,6 +175,12 @@ export function Live({
   const lab = !!b.plan.adversary
   const reviewable = lab || replay
   const [inspecting, openInspector] = useState(reviewable && (!exercise || replay))
+  const paired =
+    cinema && focus && reviewable && companion != null
+      ? teammates(b, focus).find((v) => v.s.id === companion)
+      : undefined
+  const available = cinema && focus && reviewable ? partnerFor(b, focus) : undefined
+  const listening = paired && listenRight ? paired : focus
   const [selected, selectUnit] = useState(focus?.s.id ?? b.units[0].s.id)
   const [markFront, setMarkFront] = useState(false)
   const [perception, setPerception] = useState<boolean | 'hearing'>(false)
@@ -245,7 +258,8 @@ export function Live({
     !cinema && !!front && !b.outcome && !flight && collapse == null && signal == null && plotted == null
   const frontAvailable = showTracker && b.environment?.wind !== 'Calm' && b.time < front.start + crossing
   const displayFront = frontAvailable && markFront
-  const showFlare = !b.outcome && !flight && collapse == null && signal == null && plotted == null
+  const showFlare =
+    !paired && !b.outcome && !flight && collapse == null && signal == null && plotted == null
   function aimFlare() {
     if (replay || !b.canFlare || !showFlare) return
     aim(true)
@@ -386,7 +400,25 @@ export function Live({
     const height = canvas.current?.clientHeight ?? 700
     return shotZoom(width, height)
   }
+  function pair(v: Unit) {
+    reverse.current = pairedAngles(v, true)
+    pairWith(v.s.id)
+  }
+  function togglePair() {
+    if (paired) {
+      pairWith(undefined)
+      monitor(false)
+    } else if (focus && available) {
+      if (style !== 'Orbit') angles.current = pairedAngles(focus)
+      setStyle('Orbit')
+      setPersonal(true)
+      pair(available)
+      monitor(false)
+    }
+  }
   function toggleCinema() {
+    pairWith(undefined)
+    monitor(false)
     hideControls(false)
     if (cinema) {
       film(false)
@@ -416,7 +448,7 @@ export function Live({
     film(true)
     setPersonal(true)
     hideControls(false)
-    setStyle('Auto')
+    setStyle(paired ? 'Orbit' : 'Auto')
     pause(false)
   }
   function track(unit: Unit) {
@@ -440,6 +472,8 @@ export function Live({
     update()
   }
   function reset() {
+    pairWith(undefined)
+    monitor(false)
     setFloor('Auto')
     if (watchUntil != null) pause(true)
     opening.current = false
@@ -724,6 +758,7 @@ export function Live({
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
   useEffect(() => {
     const el = canvas.current!
+    const right = paired ? el.parentElement?.querySelector<HTMLCanvasElement>('canvas.otherFeed') : null
     function wheel(e: WheelEvent) {
       if (e.ctrlKey || e.metaKey) return
       e.preventDefault()
@@ -731,7 +766,8 @@ export function Live({
     }
     function down(e: PointerEvent) {
       if (e.button !== 0 || !e.isPrimary) return
-      el.setPointerCapture(e.pointerId)
+      const feed = e.currentTarget as HTMLCanvasElement
+      feed.setPointerCapture(e.pointerId)
       drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
     }
     function move(e: PointerEvent) {
@@ -742,7 +778,10 @@ export function Live({
       if (!p.moved && Math.hypot(dx, dy) < 5) return
       drag.current = { id: p.id, x: e.clientX, y: e.clientY, moved: true }
       if (cinema && style === 'Orbit') {
-        rotate(-dx * 0.44, dy * 0.22)
+        if (right && e.currentTarget === right) {
+          reverse.current = turn(reverse.current, b.time, -dx * 0.44, dy * 0.22)
+          update()
+        } else rotate(-dx * 0.44, dy * 0.22)
         return
       }
       const cam = camera.current
@@ -759,6 +798,10 @@ export function Live({
       if (!p || p.id !== e.pointerId) return
       drag.current = null
       if (!p.moved && e.type === 'pointerup') {
+        if (paired) {
+          monitor(e.currentTarget === right)
+          return
+        }
         const unit = pick(
           b,
           camera.current,
@@ -780,9 +823,24 @@ export function Live({
         confirm ||
         aiming ||
         (b.outcome &&
-          !['c', 'v', 'r', '0', 'escape', 'h', 'o', 'q', 'e', '+', '=', '-', ',', '.'].includes(
-            e.key.toLowerCase(),
-          )) ||
+          ![
+            'c',
+            'v',
+            'r',
+            '0',
+            'escape',
+            'h',
+            'o',
+            'q',
+            'e',
+            '+',
+            '=',
+            '-',
+            ',',
+            '.',
+            'b',
+            'x',
+          ].includes(e.key.toLowerCase())) ||
         e.defaultPrevented ||
         e.ctrlKey ||
         e.metaKey ||
@@ -791,19 +849,31 @@ export function Live({
       )
         return
       const key = e.key.toLowerCase()
-      if (cinema && reviewable && (key === ',' || key === '.')) {
+      if (cinema && reviewable && key === 'b') {
+        if (!e.repeat) togglePair()
+      } else if (paired && key === 'x') {
+        if (!e.repeat) monitor((v) => !v)
+      } else if (cinema && reviewable && (key === ',' || key === '.')) {
         if (!e.repeat) seek(b.tick + (key === '.' ? 1 : -1))
       } else if (cinema && (key === 'h' || (key === 'escape' && clean))) {
         if (!e.repeat) hideControls((v) => !v)
       } else if (cinema && (key === 'q' || key === 'e')) {
-        rotate(key === 'q' ? -15 : 15, 0)
+        if (paired && listenRight) {
+          reverse.current = turn(reverse.current, b.time, key === 'q' ? -15 : 15, 0)
+          update()
+        } else rotate(key === 'q' ? -15 : 15, 0)
       } else if (cinema && key === 'o') {
-        if (!e.repeat) chooseCamera('Orbit')
+        if (!e.repeat && paired && focus) {
+          angles.current = pairedAngles(focus)
+          reverse.current = pairedAngles(paired, true)
+          lens.current = 1
+          update()
+        } else if (!e.repeat) chooseCamera('Orbit')
       } else if (key === 'c' || (cinema && e.key === 'Escape')) {
         if (!e.repeat) toggleCinema()
       } else if (reviewable && e.key.toLowerCase() === 'r') {
         if (!e.repeat) replaySoldier()
-      } else if (cinema && e.key.toLowerCase() === 'v') {
+      } else if (cinema && !paired && e.key.toLowerCase() === 'v') {
         if (!e.repeat) setPersonal((v) => !v)
       } else if (showFlare && !replay && b.canFlare && e.key.toLowerCase() === 'l') {
         if (!e.repeat) aimFlare()
@@ -831,14 +901,20 @@ export function Live({
       } else return
       e.preventDefault()
     }
-    el.addEventListener('wheel', wheel, { passive: false })
-    el.onpointerdown = down
-    el.onpointermove = move
-    el.onpointerup = up
-    el.onlostpointercapture = up
+    const feeds = right ? [el, right] : [el]
+    for (const feed of feeds) {
+      feed.addEventListener('wheel', wheel, { passive: false })
+      feed.onpointerdown = down
+      feed.onpointermove = move
+      feed.onpointerup = up
+      feed.onlostpointercapture = up
+    }
     window.addEventListener('keydown', keydown)
     return () => {
-      el.removeEventListener('wheel', wheel)
+      for (const feed of feeds) {
+        feed.removeEventListener('wheel', wheel)
+        feed.onpointerdown = feed.onpointermove = feed.onpointerup = feed.onlostpointercapture = null
+      }
       window.removeEventListener('keydown', keydown)
     }
   }, [
@@ -856,6 +932,9 @@ export function Live({
     focus,
     cinema,
     style,
+    paired,
+    listenRight,
+    available,
     clean,
     director,
     plotted,
@@ -902,8 +981,13 @@ export function Live({
           mark({ tick: b.tick, id: selected, signal, collapse })
         }
         if (audio && b.time > before) {
-          audio.listen(b, camera.current, observer ?? focus)
-          audio.play(b, before, observer, hearing)
+          const ear = paired && listenRight ? paired : observer
+          audio.listen(
+            b,
+            paired && listenRight && second.current ? second.current.camera : camera.current,
+            ear ?? focus,
+          )
+          audio.play(b, before, ear, hearing)
         }
         if (b.tick - saved > 2 * hz || b.outcome) {
           checkpoint()
@@ -998,6 +1082,8 @@ export function Live({
           cam.orbit?.sy,
           cam.orbit?.rise,
           cam.orbit?.z,
+          paired && reverse.current.yaw,
+          paired && reverse.current.tilt,
           canvas.current.clientWidth,
           canvas.current.clientHeight,
         ].join('/')
@@ -1025,6 +1111,14 @@ export function Live({
             hearing,
             displayFront,
           )
+          if (paired)
+            second.current?.paint(
+              b.time + tail.current,
+              lens.current * closeZoom() * 1.13,
+              lens.current,
+              reverse.current,
+              gore,
+            )
           lastDraw = id
           refreshAt = now + 650
         }
@@ -1046,6 +1140,8 @@ export function Live({
     focus,
     cinema,
     style,
+    paired,
+    listenRight,
     audio,
     director,
     gore,
@@ -1075,7 +1171,7 @@ export function Live({
   )
   useEffect(() => {
     audio?.silence()
-  }, [audio, observer, hearing, focus])
+  }, [audio, observer, hearing, listening])
   useEffect(() => {
     if (audio) {
       if (paused || confirm || b.outcome) audio.ctx.suspend()
@@ -1102,6 +1198,7 @@ export function Live({
       className={
         (reviewable ? 'live labLive' : 'live') +
         (cinema ? ' cinema' : '') +
+        (paired ? ' paired' : '') +
         (cinema && clean && !aiming && !confirm && !done ? ' cleanFilm' : '')
       }
     >
@@ -1232,7 +1329,33 @@ export function Live({
             <i />
             <i />
           </div>
-          {cinema && focus && (
+          {paired && focus && (
+            <>
+              <PartnerCamera ref={second} b={b} u={paired} />
+              <Channel
+                b={b}
+                u={focus}
+                other={paired}
+                right={false}
+                listening={!listenRight}
+                change={(v) => {
+                  track(v)
+                  angles.current = pairedAngles(v)
+                }}
+                monitor={() => monitor(false)}
+              />
+              <Channel
+                b={b}
+                u={paired}
+                other={focus}
+                right
+                listening={listenRight}
+                change={pair}
+                monitor={() => monitor(true)}
+              />
+            </>
+          )}
+          {cinema && focus && !paired && (
             <CinemaSlate
               b={b}
               focus={focus}
@@ -1269,11 +1392,11 @@ export function Live({
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
             {cinema ? (style === 'Orbit' ? '05' : '04') : focus ? '02' : director ? '03' : '01'}
           </small>
-          {cinema && focus && personal && <PersonalReport b={b} u={focus} />}
+          {cinema && focus && !paired && personal && <PersonalReport b={b} u={focus} />}
           {showTracker && !terrainMoment && (
             <FrontTracker b={b} enabled={displayFront} toggle={() => setMarkFront((v) => !v)} />
           )}
-          {cinema && personal && focus && reviewable && (
+          {cinema && personal && !paired && focus && reviewable && (
             <RouteMonitor key={focus.s.id} b={b} u={focus} seek={seek} />
           )}
           {terrainMoment && (
@@ -1451,6 +1574,39 @@ export function Live({
             </button>
           )}
           <div className="zoom">
+            {(paired || available) && (
+              <button
+                className="icon director pairButton"
+                aria-label="Paired view"
+                aria-keyshortcuts="B"
+                aria-pressed={!!paired}
+                title="Follow two squadmates on one recording [B]"
+                onClick={(e) => {
+                  e.currentTarget.blur()
+                  togglePair()
+                }}
+              >
+                <Columns2 />
+                {paired ? 'Single view' : 'Paired view'}
+                <kbd>B</kbd>
+              </button>
+            )}
+            {paired && (
+              <button
+                className="icon director"
+                aria-label="Switch monitor"
+                aria-keyshortcuts="X"
+                title="Switch battle audio between soldiers"
+                onClick={(e) => {
+                  e.currentTarget.blur()
+                  monitor((v) => !v)
+                }}
+              >
+                <Ear />
+                Audio {listenRight ? 'B' : 'A'}
+                <kbd>X</kbd>
+              </button>
+            )}
             {cinema && (
               <button
                 className="icon director"
@@ -1478,7 +1634,7 @@ export function Live({
               Cinema <kbd>C</kbd>
             </button>
             <button
-              className={'icon director ' + (focus && !cinema ? 'gold' : '')}
+              className={'icon director singleControl ' + (focus && !cinema ? 'gold' : '')}
               aria-pressed={!!focus && !cinema}
               title="Follow a soldier up close"
               onClick={() => {
@@ -1497,7 +1653,7 @@ export function Live({
               Soldier
             </button>
             <button
-              className={'icon director ' + (director ? 'gold' : '')}
+              className={'icon director singleControl ' + (director ? 'gold' : '')}
               aria-pressed={director}
               aria-label="Director camera"
               title="Follow key events"
@@ -1537,6 +1693,7 @@ export function Live({
               <Maximize />
               <span>Map</span>
             </button>
+            {paired && <span className="pairKeys">Drag to turn · Q / E rotate · O reset</span>}
             {showFlare && <FlareControl b={b} replay={replay} aim={aimFlare} />}
           </div>
           {done && !flight && (
@@ -1816,6 +1973,7 @@ export function Live({
             end={furthest.current}
             personal={personal}
             focus={subject}
+            partner={paired}
             recordedEnd={replay && !moment ? record.tick : undefined}
             seek={seek}
             restart={() => {

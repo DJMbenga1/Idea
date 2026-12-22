@@ -5,6 +5,7 @@ import { landings } from './spent'
 import { flybys } from './experience'
 import { observable } from './field'
 import { eyeHeight } from './body'
+import { signals } from './signals'
 import { gait } from './animation'
 import { hz, type Battle, type Unit } from './sim'
 import type { Camera } from './camera'
@@ -173,6 +174,12 @@ export class BattleAudio {
       this.rain.gain.setTargetAtTime(rain * (sheltered ? 0.026 : 0.105), this.ctx.currentTime, 0.12)
     }
     if (listener) {
+      // A short squelch belongs to the selected handset, at delivery.
+      const call = signals(listener).at(-1)
+      if (call && !call.local && call.at > since && !listener.down) {
+        this.noise(this.ear, this.ear.z, 2100, 0.072, 0.083)
+        this.noise(this.ear, this.ear.z, 970, 0.058, 0.038, 0.08)
+      }
       const passes = flybys(listener)
       for (let i = passes.length - 1; i >= 0 && passes[i].time > since; i--) {
         const p = passes[i]

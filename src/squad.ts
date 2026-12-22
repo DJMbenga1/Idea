@@ -1,3 +1,4 @@
+import { recordSignal } from './signals'
 import { confidenceIn } from './social'
 import { recordDirection, succession } from './command'
 import { adjustSlot } from './formation'
@@ -157,6 +158,7 @@ function dispatch(b: Battle, leader: Unit) {
   const formation: Formation =
     b.mode(leader) === 'Hold' ? 'Hold' : narrow ? 'Column' : threat ? 'Line' : 'Wedge'
   const interval = formation === 'Column' ? 2 : formation === 'Hold' ? 0 : threat ? 4.6 : 3.4
+  let addressed = false
   for (const [i, v] of roster.entries()) {
     const d = distance(v, leader)
     if (
@@ -174,6 +176,7 @@ function dispatch(b: Battle, leader: Unit) {
     const slot = formation === 'Hold' ? undefined : point
     if (v !== leader && !local) s.listeners.push({ id: v.s.id, point: slot })
     if (v.down) continue
+    if (v !== leader) addressed = true
     const wait = v === leader ? 0 : 0.25 + d * 0.018 + leader.stress * 0.008 + reaction(v)
     // Independent seed: inspecting a call never advances the combat RNG.
     const roll = random(
@@ -199,6 +202,7 @@ function dispatch(b: Battle, leader: Unit) {
       misheard: v !== leader && formation !== 'Hold' && roll < risk,
     }
   }
+  if (addressed && s.pending) recordSignal(leader, b.time, s.pending, local)
 }
 
 // A reply belongs to one broadcast. Neither the request nor the leader's
@@ -258,6 +262,8 @@ function receive(b: Battle, u: Unit, order: Direction) {
   if (knownDown(u, order.from) || b.time - order.sent > 4) return
   s.lastHeard = b.time
   s.commander = order.from
+  if (order.from !== u.s.id)
+    recordSignal(u, b.time, order, (b.plan.radio?.[u.side] ?? 'Full') !== 'Full')
   const replied = answer(b, u, order)
   if (order.misheard) {
     if (replied) s.lastRepeat = b.time

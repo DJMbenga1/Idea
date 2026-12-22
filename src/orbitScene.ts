@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { grassClump, foliageCluster } from './foliage'
 import { risers } from './animation'
 import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
 import type { FloorView } from './floors'
@@ -35,7 +36,21 @@ export class OrbitScene {
   private plank = new THREE.InstancedMesh(tile(0, 1), this.texture, 512)
   private block = new THREE.InstancedMesh(new THREE.BoxGeometry(), this.matte, 4096)
   private round = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 7, 5), this.matte, 2048)
-  readonly meshes = [this.ground, this.wood, this.rock, this.plank, this.block, this.round]
+  private plant = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
+  private grass = new THREE.InstancedMesh(grassClump(), this.plant, 2048)
+  private leaves = new THREE.InstancedMesh(foliageCluster(), this.plant, 1024)
+  private bark = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.5, 1, 9), this.matte, 1024)
+  readonly meshes = [
+    this.ground,
+    this.wood,
+    this.rock,
+    this.plank,
+    this.block,
+    this.round,
+    this.grass,
+    this.leaves,
+    this.bark,
+  ]
   private object = new THREE.Object3D()
   private color = new THREE.Color()
   private brightness = 1
@@ -58,7 +73,8 @@ export class OrbitScene {
     this.ground.setColorAt(0, this.color.setHex(0xffffff))
   }
   dispose() {
-    for (const m of [this.texture, this.matte, this.atlas, this.base, this.surface]) m.dispose()
+    for (const m of [this.texture, this.matte, this.plant, this.atlas, this.base, this.surface])
+      m.dispose()
   }
   paint(b: Battle, view: OrbitView, width: number, height: number) {
     const z0 = elevation(b.terrain, view.x, view.y)
@@ -127,20 +143,42 @@ export class OrbitScene {
       deck = o.part === 'deck',
       door = o.part === 'door'
     if (o.kind === 'tree') {
-      this.part(this.plank, x, y, z, w * 0.72, d * 0.72, h, 0x705337)
+      this.part(this.bark, x, y, z, w * 0.83, d * 0.83, h, 0x54402d)
       const rand = random(Math.floor(x * 164 + y * 359))
       if (h === o.h)
-        for (let j = 0; j < 11; j++) {
+        for (let j = 0; j < 12; j++) {
           const a = j * 2.4
+          const r = 0.52 + rand() * 0.56
+          const px = x + Math.cos(a) * r,
+            py = y + Math.sin(a) * r
+          const pz = top + rand() * 1.1 - 0.14
+          // Don't let a foreground crown hide the subject through a
+          // gap where the actual trunk misses the camera ray.
+          const p = view.project(px, py, pz)
+          const size = 1.04 + rand() * 0.55
+          if (p.depth > 0 && Math.abs(p.x) < 1.18 && Math.abs(p.y) < 1.39) continue
           this.part(
-            this.round,
-            x + Math.cos(a) * 0.77,
-            y + Math.sin(a) * 0.77,
-            top + rand(),
-            1.4,
-            1.5,
-            1.7,
-            j % 2 ? 0x4f5934 : 0x505128,
+            this.bark,
+            (x + px) / 2,
+            (y + py) / 2,
+            pz - 0.59,
+            0.13,
+            0.13,
+            Math.hypot(r, 1.18),
+            0x57432d,
+            a,
+            -Math.atan2(r, 1.18),
+          )
+          this.part(
+            this.leaves,
+            px,
+            py,
+            pz,
+            size,
+            size * 1.05,
+            size * 0.92,
+            [0x505d34, 0x434e2b, 0x677542][j % 3],
+            a,
           )
         }
       return
@@ -283,17 +321,20 @@ export class OrbitScene {
         const z = elevation(b.terrain, x, y)
         if (!near(x, y, z, 0.75) || env!.homes.some((h) => inside(h, { x, y }))) continue
         const sway = 0.058 * Math.sin(time * 3 + 2 * x + y) * h
+        // Bend about the roots in the local wind direction.
+        const tilt = 0.09 * Math.sin(a)
         this.part(
-          this.round,
-          x + sway * wind.x,
-          y + sway * wind.y,
-          z + h * 0.35,
-          0.31,
-          0.14,
+          this.grass,
+          x,
+          y,
+          z,
+          0.46,
+          0.41,
           h,
-          [0x495126, 0x758049, 0x575f36][k % 3],
+          [0x77803d, 0x999456, 0x617442][k % 3],
           a,
-          Math.sin(a) * 0.67,
+          tilt - sway * (wind.x * Math.cos(a) + wind.y * Math.sin(a)),
+          sway * (wind.y * Math.cos(a) - wind.x * Math.sin(a)),
         )
       }
     }

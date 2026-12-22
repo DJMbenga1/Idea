@@ -186,7 +186,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.4</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.5</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -383,12 +383,19 @@ function App() {
               mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
               The droplet button hides blood and limb loss without changing injuries.
             </p>
-            <h3>Cinema · v0.9.4</h3>
+            <h3>Cinema · v0.9.5</h3>
             <p>
               Open a personnel file and choose Field tapes. Select a deployment and a recorded moment.
               Play moment rolls back one second and follows the operator at half speed. From deployment
               starts with their arrival in the field. Back to tapes returns to the same moment. The
               company keeps the last 30 battle recordings. Older entries remain in Career.
+            </p>
+            <p>
+              In Field tapes choose Paired view, or press B in Cinema during a replay or Playground
+              battle. Select a squadmate in each name menu. Drag either picture to orbit and use the
+              wheel to zoom both. Turn on sound and press X or click a picture to switch listeners. Q and
+              E turn the selected camera. Events above the timeline belong to A and those below to B.
+              Press B again to keep just camera A.
             </p>
             <p>
               Press C in battle and choose a name at the upper left. Follow keeps the soldier in frame

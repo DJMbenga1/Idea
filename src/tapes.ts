@@ -1,7 +1,8 @@
 import type { Company, Report } from './campaign'
 import { clamp, type RecordBattle } from './model'
+import { pairedAngles } from './partners'
 import { route } from './experience'
-import { hz, resume, tick, restoreOrders, type Battle } from './sim'
+import { hz, resume, tick, restoreOrders, type Unit, type Battle } from './sim'
 import type { Angles } from './orbit'
 import { highlights } from './cinema'
 
@@ -10,7 +11,7 @@ export interface Tape {
   subject: number
   number: number
 }
-type Mark = { tick: number; label: string }
+type Mark = { tick: number; label: string; peer?: number }
 export type Bookmark = Mark & { day: number }
 export interface Playback {
   record: RecordBattle
@@ -19,6 +20,7 @@ export interface Playback {
   subject: number
   marker: Bookmark
   angles?: Angles
+  paired?: { id: number; angles: Angles }
 }
 
 // Company operations are one per day. Lifeline may be present both as a
@@ -74,7 +76,7 @@ function deployed(b: Battle, subject: number) {
 export function tapeMarks(b: Battle, subject: number) {
   const events = highlights(b, subject, true)
   const start = deployed(b, subject)
-  const marks = [{ tick: start, label: start ? 'Reinforcement' : 'Deployment' }]
+  const marks: Mark[] = [{ tick: start, label: start ? 'Reinforcement' : 'Deployment' }]
   const last = new Map<string, number>()
   for (const e of events) {
     // Collapse bursts and repeated reports in the preview list. The full
@@ -93,7 +95,9 @@ export function tapeMarks(b: Battle, subject: number) {
 
 export function featuredMark(marks: ReturnType<typeof tapeMarks>, bookmark?: Mark) {
   if (bookmark != null) {
-    const match = marks.findIndex((m) => m.tick === bookmark.tick && m.label === bookmark.label)
+    const match = marks.findIndex(
+      (m) => m.tick === bookmark.tick && m.label === bookmark.label && m.peer === bookmark.peer,
+    )
     if (match >= 0) return match
   }
   for (const kind of ['Shot', 'Near miss', 'Sight', 'Sound', 'Radio']) {
@@ -108,7 +112,13 @@ export function featuredMark(marks: ReturnType<typeof tapeMarks>, bookmark?: Mar
 export function tapeAngles(face: number): Angles {
   return { yaw: 32 - (face * 180) / Math.PI, tilt: 24 }
 }
-export function playback(tape: Tape, end: Battle, marker: Mark, angles?: Angles): Playback {
+export function playback(
+  tape: Tape,
+  end: Battle,
+  marker: Mark,
+  angles?: Angles,
+  companion?: Unit,
+): Playback {
   const { subject, report } = tape
   const first = deployed(end, subject)
   return {
@@ -116,6 +126,7 @@ export function playback(tape: Tape, end: Battle, marker: Mark, angles?: Angles)
     end,
     subject,
     angles,
+    paired: companion ? { id: companion.s.id, angles: pairedAngles(companion, true) } : undefined,
     start: angles ? clamp(marker.tick - hz, first, end.tick) : first,
     marker: { day: report.day, ...marker },
   }

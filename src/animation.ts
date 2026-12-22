@@ -1,3 +1,4 @@
+import { gesture, signalHand } from './signals'
 import { actionWeight, workingHand } from './weaponMotion'
 import { loadKg } from './handling'
 import { startlePose } from './experience'
@@ -207,6 +208,8 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
     const held = free && !working && Math.hypot(...l.hand.map((x, i) => x - delta[i])) < 0.001
     l.hand = held ? p.barrel(grip, -0.057) : shift(l.hand)
     if (working) l.hand = workingHand(u, p.barrel, p.hip, 1 - upright - crouched)
+    const cue = l.j < 0 && held && gesture(u, time)
+    if (cue) l.hand = signalHand(cue, l.hand, l.shoulder, p.head, 1 - upright - crouched)
     if (partner && casualty) {
       const point = u.drag?.linked
         ? casualty.limbs[l.j < 0 ? 0 : 1].shoulder
@@ -228,7 +231,7 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
     // Limit the hand to the arm's reach when kneeling to give aid or
     // changing the magazine. This keeps the wrist attached during blends.
     const reach = Math.hypot(...l.hand.map((x, i) => x - l.shoulder[i]))
-    if (!held && reach > 0.64) l.hand = mix(l.shoulder, l.hand, 0.64 / reach)
+    if ((!held || cue) && reach > 0.64) l.hand = mix(l.shoulder, l.hand, 0.64 / reach)
     l.elbow = joint(l.shoulder, l.hand, [-0.31, l.j * 0.6, -1], 0.306, 0.334)
     l.elbow[2] = Math.max(ground(l.elbow) + 0.085, l.elbow[2])
   }

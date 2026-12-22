@@ -1008,3 +1008,135 @@ button.frontTracker:hover {
 .restoreFilm:is(:hover, :focus-visible) {
   opacity: 1;
 }
+
+/* Two synchronised 1986 field monitors. Each signal keeps its own raster. */
+.paired .viewport > canvas,
+.paired .viewport > .viewfinder {
+  width: calc(50% - 2px);
+  left: 0;
+  right: auto;
+}
+.paired .viewport > .otherFeed {
+  left: calc(50% + 2px);
+}
+.paired .renderMode,
+.paired .zoom .singleControl {
+  display: none;
+}
+.paired .channel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 50%;
+  pointer-events: none;
+  font: 20px/1 var(--crt);
+  color: var(--bright);
+  text-transform: uppercase;
+}
+.channel.rightChannel {
+  left: 50%;
+}
+.channel header,
+.channelLog {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  border: 1px solid #639978ba;
+  padding: 5px;
+  background: #05130ee8;
+}
+.channel header {
+  height: auto;
+  top: 22px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  pointer-events: auto;
+}
+.channel header > span,
+.channel header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 11px;
+}
+.channel header > span {
+  background: #183f2c;
+}
+.channel select {
+  height: 32px;
+  min-height: 32px;
+  flex: 1;
+  padding: 3px 6px;
+  min-width: 0;
+  background: #0e2117;
+  color: var(--bright);
+  border: 1px solid #325f47;
+  font: 20px/1 var(--crt);
+  text-transform: uppercase;
+}
+.channel header button {
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  border: 1px solid var(--trace);
+  gap: 8px;
+}
+.channel header button:hover {
+  background: #255136;
+}
+.channel.tuned header {
+  border-color: #e5be75;
+}
+.channel.tuned header > span,
+.channel header button[aria-pressed='true'] {
+  color: #191907;
+  background: #e5be75;
+  border-color: #e5be75;
+}
+.channelLog {
+  bottom: 67px;
+  padding: 8px 12px;
+}
+.channelLog strong {
+  font: 22px/1 var(--crt);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.channelLog > div {
+  font: 18px/1 var(--crt);
+  color: var(--screen);
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  border-top: 1px solid #305039;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.paired .zoom {
+  left: 0;
+  right: 0;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+.paired .zoom button {
+  pointer-events: auto;
+}
+.pairKeys {
+  background: #08120be8;
+  color: var(--screen);
+  font: 17px/1 var(--crt);
+  text-transform: uppercase;
+  padding: 9px 11px;
+}
+.paired .filmMarks i[data-channel='B'] {
+  top: 25px;
+}
+.paired .filmControls select {
+  width: 160px;
+}
+.paired .viewport .battleCaption {
+  bottom: 150px;
+}

@@ -1,3 +1,4 @@
+import { signalLabel, signals } from './signals'
 import { weaponStatus } from './weaponMotion'
 import { bearing, type Angles } from './orbit'
 import { flybys } from './experience'
@@ -9,7 +10,7 @@ import { upstairs } from './floors'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, RotateCcw, StepForward, Undo2 } from 'lucide-react'
 import type { ShotStyle } from './camera'
-import { timecode, weapons } from './model'
+import { last, timecode, weapons } from './model'
 import { hz, type Unit, type Battle } from './sim'
 
 export function ReplaySoldier({ start }: { start: () => void }) {
@@ -186,6 +187,9 @@ export function PersonalReport({ b, u }: { b: Battle; u: Unit }) {
   const cue = last && b.time - last.time < 4 ? last : undefined
   const pass = flybys(u).at(-1)
   const alarm = pass && b.time - pass.time < 0.82 && pass.time >= (last?.time ?? -1)
+  const order = signals(u).at(-1)
+  const exchange = u.social?.events.at(-1)
+  const recent = Math.max(last?.time ?? -1, heard?.time ?? -1)
   const end =
     u.evacuatedAt != null
       ? 'Evacuated'
@@ -223,6 +227,22 @@ export function PersonalReport({ b, u }: { b: Battle; u: Unit }) {
             {pass.fast ? 'Sharp crack' : 'Passing round'} · {u.pinned ? 'Pinned down' : u.stance}
           </div>
         </div>
+      ) : exchange &&
+        b.time - exchange.time < 2.5 &&
+        exchange.time >= Math.max(recent, order?.at ?? -1) ? (
+        <>
+          <strong>{exchange.kind}</strong>
+          <span>{exchange.text}</span>
+        </>
+      ) : order && b.time - order.at < 1.65 && order.at >= recent ? (
+        <>
+          <strong>{signalLabel(u, order)}</strong>
+          <span>
+            {order.from === u.s.id
+              ? 'Issued to squad'
+              : 'Received after ' + (order.at - order.sent).toFixed(2) + ' s'}
+          </span>
+        </>
       ) : sound ? (
         <>
           <strong>Sound · {heard.cue}</strong>
@@ -257,7 +277,7 @@ export function PersonalReport({ b, u }: { b: Battle; u: Unit }) {
 // Events come from the farthest observed point, never a second simulation.
 export function highlights(b: Battle, id: number, personal = false) {
   const u = b.units.find((v) => v.s.id === id)!
-  const events: { tick: number; label: string }[] = []
+  const events: { tick: number; label: string; peer?: number }[] = []
   const add = (seconds: number | undefined, label: string) => {
     if (seconds != null && seconds >= 0) events.push({ tick: Math.round(seconds * hz), label })
   }
@@ -274,6 +294,22 @@ export function highlights(b: Battle, id: number, personal = false) {
       const at = front.start + offset
       if (at <= b.time) add(at, weatherEvent(env.conditions, at)!)
     }
+  }
+  for (const s of signals(u)) {
+    events.push({
+      tick: Math.round(s.at * hz),
+      label: signalLabel(u, s),
+      peer: s.from === id ? undefined : s.from,
+    })
+  }
+  for (const e of u.social?.events ?? []) {
+    const partner = b.units.find((v) => v.side === u.side && v.s.id === e.peer)
+    if (partner)
+      events.push({
+        tick: Math.round(e.time * hz),
+        label: e.kind + ' · ' + last(partner.s),
+        peer: e.peer,
+      })
   }
   for (const p of flybys(u))
     add(p.time, 'Near miss · ' + p.side + (personal ? '' : ' · ' + p.gap.toFixed(1) + ' m'))
@@ -299,11 +335,26 @@ export function highlights(b: Battle, id: number, personal = false) {
   return events.sort((a, b) => a.tick - b.tick)
 }
 
+export function filmEvents(end: Battle, focus: Unit, personal: boolean, partner?: Unit) {
+  const a = highlights(end, focus.s.id, personal)
+  const first = partner ? 'A · ' + last(focus.s) + ' · ' : ''
+  const events = a.map((e) => ({ ...e, channel: first }))
+  if (!partner) return events
+  // Shared atmospheric cues occur once. Same-tick personal events are
+  // independent, including shots from two people at the same instant.
+  const channel = 'B · ' + last(partner.s) + ' · '
+  for (const e of highlights(end, partner.s.id, true)) {
+    if (!/^(Flare|Weather) /.test(e.label)) events.push({ ...e, channel })
+  }
+  return events.sort((x, y) => x.tick - y.tick)
+}
+
 export function CinemaTimeline({
   b,
   end,
   personal,
   focus,
+  partner,
   recordedEnd,
   seek,
   restart,
@@ -312,13 +363,14 @@ export function CinemaTimeline({
   end: Battle
   personal: boolean
   focus: Unit
+  partner?: Unit
   recordedEnd?: number
   seek: (tick: number) => void
   restart: () => void
 }) {
   // Rebuild only on release. Seeking on every mousemove would replay many
   // thousands of AI steps while dragging across a completed operation.
-  const events = highlights(end, focus.s.id, personal)
+  const events = filmEvents(end, focus, personal, partner)
   const limit = end.outcome ? end.tick : recordedEnd || b.duration * hz
   const [preview, setPreview] = useState<number>()
   const commit = (at: number) => {
@@ -351,9 +403,10 @@ export function CinemaTimeline({
         <option value="" disabled>
           Events · {events.length}
         </option>
-        {events.map(({ tick, label }, i) => (
+        {events.map(({ tick, label, channel }, i) => (
           <option key={i} value={tick}>
-            {timecode(tick / hz)} · {label}
+            {timecode(tick / hz)} · {channel}
+            {label}
           </option>
         ))}
       </select>
@@ -399,10 +452,11 @@ export function CinemaTimeline({
       </button>
       <div className="filmStrip">
         <div aria-hidden className="filmMarks">
-          {events.map(({ tick, label }, i) => (
+          {events.map(({ tick, label, channel }, i) => (
             <i
               key={i}
               style={{ left: (100 * tick) / Math.max(1, limit) + '%' }}
+              data-channel={channel[0]}
               data-kind={label.split(' · ')[0]}
             />
           ))}

@@ -1,5 +1,6 @@
+import { partnerFor } from './partners'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Clapperboard, Play, Rewind } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clapperboard, Play, Rewind, Columns2 } from 'lucide-react'
 import { clock, date, places, timecode, weapons } from './model'
 import { hz, type Battle } from './sim'
 import {
@@ -160,6 +161,7 @@ export function FieldTapes({ tapes, total, day, bookmark, jump, play }: Props) {
       </div>
     )
   const unit = frame?.b.units.find((v) => v.side === 0 && v.s.id === subject)
+  const companion = frame && unit && partnerFor(frame.b, unit, marker?.peer)
   const mission = report.record.plan.mission
   const soldier = report.record.plan.team.find((s) => s.id === subject)!
   const choose = (n: number) => {
@@ -251,6 +253,22 @@ export function FieldTapes({ tapes, total, day, bookmark, jump, play }: Props) {
           >
             <Play size={15} fill="currentColor" />
             Play moment
+          </button>
+          <button
+            className="fileLink"
+            disabled={!companion}
+            title={
+              companion
+                ? 'Follow ' + unit!.s.name + ' and ' + companion.s.name
+                : 'No squadmate available at this moment'
+            }
+            onClick={() => {
+              if (index && marker && unit && companion)
+                play(playback(tape, index.end, marker, tapeAngles(unit.face), companion))
+            }}
+          >
+            <Columns2 size={16} />
+            Paired view
           </button>
           <button
             className="fileLink"
