@@ -45,6 +45,7 @@ import {
   weapons,
   type RecordBattle,
   campaignRules,
+  patrolKit,
   currentRules,
   livingRules,
   type Rules,
@@ -527,11 +528,12 @@ export class Battle {
       s.name = (american ? 'Pvt. ' : 'Rfn. ') + patrolNames[mission.enemy][i]
       for (const k of Object.keys(s.stats) as (keyof Soldier['stats'])[])
         s.stats[k] = Math.round(7 + mission.level * 1.6 + this.rng() * 4)
-      const specialist = mission.level > 0 && i % 4 === 2
-      s.gun = american ? (specialist ? 2 : 1) : specialist ? 3 : 0
+      const kit = patrolKit(mission, i)
+      s.gun = kit.gun
       s.guns = [s.gun]
-      s.plates = mission.level === 2 && i % 3 === 1
-      this.units.push(makeUnit(s, 1, i, mission.count, 0, false, this.revision < 29))
+      s.plates = kit.plates
+      const lane = mission.patrol === 'North' ? -11 : mission.patrol === 'South' ? 11 : 0
+      this.units.push(makeUnit(s, 1, i, mission.count, lane, false, this.revision < 29))
     }
     if (!plan.adversary)
       generateLooks(

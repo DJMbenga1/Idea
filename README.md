@@ -4,6 +4,26 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## v0.11.2 · The morning watch
+
+**14 March 1986, 0600Z.** Press **R** at headquarters, then **Play audio**. Compare the accounts of the Orna crossing on all three presets. Tune with the arrow keys, the mouse wheel or a horizontal drag on the knob. Hold Shift with the keys or wheel for 5 kHz steps. A printed bulletin is always available at a tuned station.
+
+Listen to any broadcast. The duty desk has time to follow up **one source per campaign day**. Select **Assign today’s watch** to check the reports against the source’s convoy, rail or road records. Listening has no effect on your contracts, standing or pay. The assignment survives reloading and clears after an operation or rest day.
+
+| Preset | Service | Daily watch |
+| --- | --- | --- |
+| 6005 kHz | Forces Radio Europe | Patrol strength, approach, weapons and body armour on the two U.S. contracts |
+| 6115 kHz | Radio Orna | One local patrol report plus wind and approaching weather fronts across all four sectors |
+| 6205 kHz | Moscow Service | Patrol strength, approach, weapons and body armour on the two Soviet contracts |
+
+- **At briefing**, a question mark marks an unknown approach. Press **R** to check the receiver without losing your squad or route. A confirmed report marks the patrol’s starting lane. The unit may change direction once the battle starts. Medium and high-risk patrols can have one more or one fewer man than the client budgeted for. The contracted fee stays fixed. Low-risk patrols remain two men.
+- **In the Inbox**, look for *The line to Orna Hill* after assigning Radio Orna. Give the observatory a spare field radio for the next fourteen days of forecasts, pay $120 for four days of telephone service, or keep the equipment and money. An active line supplies weather reports even during a military watch.
+- **After a deployment**, compare your field return with the following morning’s news. The broadcasters respond to sector changes, rescue outcomes, detentions and stalled freight. Each service has its own account of events.
+
+The stations, frequencies, dispatches and wartime events are fictional. All three broadcast in English. The 45 station IDs and news clips were synthesized locally from original scripts using FFmpeg and CMU Flite. The clips ship with the game, including the offline HTML. To rebuild them after changing `src/shortwave/bulletins.json`, run `node scripts/shortwave.mjs` with a Flite-enabled FFmpeg installation.
+
+Existing saves can continue. New contracts carry the patrol’s starting lane in the recorded mission. Older plans, the Playground and Operation Lifeline retain their original starting positions.
+
 ## v0.11.1 · Wartime supply
 
 **L · Freight** opens the quartermaster’s register between operations. On Friday 14 March, choose between immediate release from pre-positioned stock in Orna and a 20% saving on scheduled imports. Both draw on the same dealer allocation. From 15 March the two import houses take prepaid orders only. Local essentials and used equipment remain available for immediate purchase.
@@ -390,7 +410,7 @@ Open **Playground → Reset setup** and choose **Karsk Valley**. Keep **Day**, *
 
 Each battle can have one change starting at 5, 10, 20 or 40 seconds. A front takes 20 seconds to cross the map. Conditions at any one point change over four seconds. With **Calm**, the whole map changes gradually over 20 seconds and smoke spreads without a preferred direction. Wind also controls smoke drift in **Steady** weather.
 
-Playground defaults to **Steady** with the original seed-based east or west wind. Campaign contracts show the forecast before deployment. The same mission keeps its forecast through saves and replays. Select **Simulation → v0.8.2** for the earlier rules. Run `npm run fronts` to compare all five wind settings on each of the four maps.
+Playground defaults to **Steady** with the original seed-based east or west wind. Campaign contracts show the starting conditions. Radio Orna or an active observatory line supplies the extended forecast. The same mission keeps its forecast through saves and replays. Select **Simulation → v0.8.2** for the earlier rules. Run `npm run fronts` to compare all five wind settings on each of the four maps.
 
 ## v0.8.2 · Battlefield acoustics
 
@@ -434,7 +454,7 @@ The table shows Gold’s first confirmed contact in one v0.8.4 run with steady w
 - **Terrain.** Banks, ridges and slopes affect walking speed, fatigue, vision and bullet flight. The shot profile shows the ground along the route. Trees stop rounds. Brush conceals soldiers and slows movement.
 - **Light and weather.** Dusk fades over 90 seconds. Walls and floors block room lights and brief muzzle flashes. A roof collapse cuts the building’s lights. Fog shortens identification range. Rain slows movement outdoors and disperses exposed smoke faster.
 - **Smoke.** Each side can deploy one screen under fire. Smoke drifts with the wind, passes through openings and rises through stairwells. Slabs and closed doors separate air volumes. The simulation uses six vertical layers over a one-metre grid. Smoke obscures sight while rounds can still pass through it.
-- **Campaign.** The briefing shows the forecast and damage from earlier visits. Open doors, weakened walls, roof damage and destroyed sections persist by sector. Fallen wall and roof fragments settle between fights. Later shots and collapses can move them again. Broken crates and stone barricades leave slowing rubble at their footprints. Smoke clears between operations. Reports replay the sector as it was at deployment. Playground rematches start fresh.
+- **Campaign.** The briefing shows conditions at departure and damage from earlier visits. Open doors, weakened walls, roof damage and destroyed sections persist by sector. Fallen wall and roof fragments settle between fights. Later shots and collapses can move them again. Broken crates and stone barricades leave slowing rubble at their footprints. Smoke clears between operations. Reports replay the sector as it was at deployment. Playground rematches start fresh.
 - **Drills.** Operation Lifeline and the triage and medic drills work with v0.8 conditions. For the v0.8 Lifeline demonstration use **Day**, **Clear** and the center pickup. Versions 0.8.0 and 0.8.1 use seed 736. For the archived walkthroughs below, choose **Simulation → v0.7.3** before opening Lifeline or Triage, or **v0.7.1** for the Medic drill.
 
 ## v0.7.3 — Operation Lifeline

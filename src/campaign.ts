@@ -1,3 +1,4 @@
+import { patrol, sourceFor, type Station } from './shortwave'
 import { openFreight, type Manifest } from './freight'
 import {
   type Management,
@@ -87,6 +88,7 @@ export type Page =
   | 'Reports'
   | 'HQ'
   | 'Freight'
+  | 'Shortwave'
 export type Mail = {
   dispatch?: Dispatch
   archived?: boolean
@@ -111,6 +113,7 @@ export type Result = {
   notes?: string[]
 }
 export type Report = {
+  source?: Station
   supplies?: ReturnSheet
   crew?: ReturnType<typeof rescueReport>
   day: number
@@ -509,7 +512,9 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
   morning(c)
 }
 export const offers = (c: Company) =>
-  missions(c.day, c.rep, c.seed, c.standing).sort((a, b) => a.level - b.level)
+  missions(c.day, c.rep, c.seed, c.standing)
+    .map(patrol)
+    .sort((a, b) => a.level - b.level)
 
 export function afterContract(standing: Standing, m: Mission, win: boolean): Standing {
   return {
@@ -779,6 +784,7 @@ export function settle(c: Company, b: Battle) {
     medical,
   )
   c.reports.unshift({
+    source: sourceFor(c, m),
     ...(supplies ? { supplies } : {}),
     ...(m.rescue ? { crew: rescueReport(b) } : {}),
     day: c.day,

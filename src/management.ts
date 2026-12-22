@@ -1,3 +1,4 @@
+import type { Station } from './shortwave'
 import {
   arrivals,
   contents,
@@ -58,6 +59,9 @@ export type Terms = {
   treated?: boolean
 }
 export type Management = {
+  watch?: { day: number; station: Station; sector: number }
+  wireOffered?: number
+  wireUntil?: number
   work: Standing
   terms: Record<number, Terms>
   staff: Job[]
@@ -73,6 +77,7 @@ export type Management = {
   fuelSold?: number
 }
 export type Kind =
+  | 'weather'
   | 'customs'
   | 'exclusive'
   | 'pay'
@@ -361,6 +366,8 @@ interface Option {
   cost: number
   block?: string
 }
+const spareSet = (c: Company) =>
+  c.stores.items.find((i) => i.slot === 'Radio' && i.holder == null && i.condition > 0)
 export function options(c: Company, m: Mail) {
   const d = m.dispatch
   const list: Option[] = []
@@ -370,6 +377,34 @@ export function options(c: Company, m: Mail) {
   const s = c.team.find((v) => v.id === d.person)
   if (d.person != null && !s) return list
   switch (d.kind) {
+    case 'weather': {
+      const radio = spareSet(c)
+      add(
+        'donate',
+        'Give the observers a field radio',
+        'Transfer ' +
+          (radio?.id ?? 'one unissued radio') +
+          ' permanently. Daily reports through ' +
+          date(c.day + 14) +
+          ', including on military watches.',
+        0,
+        radio ? undefined : 'No spare radio. Buy one from Orna Supply or return one to stores.',
+      )
+      add(
+        'lease',
+        'Rent a telephone circuit',
+        'Pay the exchange once for daily reports through ' +
+          date(c.day + 4) +
+          '. Keep all company radios.',
+        120,
+      )
+      add(
+        'pass',
+        'Rely on the broadcast',
+        'Keep the money and equipment. Full weather reports will still need a local watch.',
+      )
+      break
+    }
     case 'customs': {
       const cargo = held(c, d.manifest)
       if (!cargo) break
@@ -581,6 +616,16 @@ export function reply(c: Company, serial: number, key: string, amount?: number) 
   if (a.cost) post(c, a.label, -a.cost)
   let answer = a.label + ' · ' + a.effect
   switch (key) {
+    case 'donate': {
+      const radio = spareSet(c)
+      if (!radio) return
+      c.stores.items.splice(c.stores.items.indexOf(radio), 1)
+      c.management.wireUntil = c.day + 15
+      break
+    }
+    case 'lease':
+      c.management.wireUntil = c.day + 5
+      break
     case 'pact':
       c.management.retainer = { client: d.client!, until: c.day + 4 }
       post(c, d.client + ' · four-day retainer', 800)
@@ -849,6 +894,15 @@ export function morning(c: Company) {
     )
     delete h.retainer
   }
+  if (h.wireUntil === c.day) {
+    mail(
+      c,
+      'Orna Hill — last transmission',
+      'The observatory agreement has ended. Use the district watch for wind and weather reports.',
+      'Shortwave',
+    )
+    delete h.wireUntil
+  }
   h.scouted = []
   if (h.loan) h.loan--
   if (h.staff.includes('Mechanic')) {
@@ -891,6 +945,7 @@ export function morning(c: Company) {
     }
     if (c.day >= d.due) {
       const fallback: Partial<Record<Kind, string>> = {
+        weather: 'pass',
         customs: 'return',
         pay: 'refuse',
         review: 'refuse',

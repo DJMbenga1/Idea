@@ -9,7 +9,8 @@ import { FieldSchool, SchoolNav } from './fieldSchool'
 import { teaching } from './school'
 import { canReview } from './debrief'
 import { last, campaignRules } from './model'
-import { forecastText } from './weather'
+import { ReceptionNote } from './receiver'
+import { fieldNote, onAir, sourceFor, stations, strengthLabel, type Station } from './shortwave'
 import { changeFocus, ranks, suspended, trainingLimit } from './career'
 import { disciplines, labelOf, rating, type Attribute } from './attributes'
 import { forecast } from './environment'
@@ -199,13 +200,13 @@ export function Modal({
     </div>
   )
 }
-export function Details({ m }: { m: Mission }) {
+export function Details({ m, source }: { m: Mission; source?: Station }) {
   return (
     <div className="details">
       <Metric title={m.rescue ? 'Full payout' : 'Payout'}>{cash(m.pay)}</Metric>
-      <Metric title="Hostiles">
+      <Metric title={m.estimate && m.level && !source ? 'Estimated' : 'Hostiles'}>
         <Users />
-        {m.count}
+        {strengthLabel(m, source)}
       </Metric>
       <Metric title="Risk">
         <span className={'risk level' + m.level}>
@@ -359,6 +360,8 @@ function Register({ ui }: { ui: UI }) {
 export function Overview({ ui }: { ui: UI }) {
   const { c, go } = ui
   const last = c.reports[0]
+  const station = onAir(c)
+  const radio = stations[station ?? 'Orna']
   const held = Object.values(c.control)
   const us = held.filter((side) => side === 'USA').length
   const unread = c.inbox.filter((m) => !m.read).length
@@ -440,17 +443,23 @@ export function Overview({ ui }: { ui: UI }) {
           </div>
         </section>
       </div>
-      <button className="wire" onClick={() => ui.read(selected)}>
-        <b>
-          {pending >= 0
-            ? 'Action (' + c.inbox.filter(active).length + ')'
-            : unread
-              ? 'Mail (' + unread + ')'
-              : 'Last mail'}
-        </b>
-        <span>{c.inbox[selected].title}</span>
-        <i aria-hidden="true" />
-      </button>
+      <div className="wireRow">
+        <button className="wire" onClick={() => ui.read(selected)}>
+          <b>
+            {pending >= 0
+              ? 'Action (' + c.inbox.filter(active).length + ')'
+              : unread
+                ? 'Mail (' + unread + ')'
+                : 'Last mail'}
+          </b>
+          <span>{c.inbox[selected].title}</span>
+          <i aria-hidden="true" />
+        </button>
+        <button className="radioWire" onClick={() => go('Shortwave')}>
+          <i aria-hidden="true" />
+          {radio.frequency} kHz · {radio.name} <b>{station ? 'Watch logged' : 'Tune [R]'} ↗</b>
+        </button>
+      </div>
     </div>
   )
 }
@@ -514,8 +523,8 @@ export function Board({ ui }: { ui: UI }) {
                 <h2>Operation {m.name}</h2>
               </div>
               <p>{m.story}</p>
-              <small>Field conditions · {forecastText(forecast(m), m.seed)}</small>
-              <Details m={m} />
+              <ReceptionNote ui={ui} m={m} />
+              <Details m={m} source={sourceFor(ui.c, m)} />
               <button className="secondary wide" onClick={() => ui.brief(m)}>
                 Review contract <ArrowRight />
               </button>
@@ -596,11 +605,11 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             <Parties m={m} />
             <Location m={m} c={c} />
             <p>{m.story}</p>
-            <small>Field conditions · {forecastText(conditions, m.seed)}</small>
+            <ReceptionNote ui={ui} m={m} />
             {conditions.light !== 'Day' && (
               <small>One illumination flare available · Press L during battle</small>
             )}
-            <Details m={m} />
+            <Details m={m} source={sourceFor(ui.c, m)} />
             <Deadline c={c} />
             {openFreight(c)
               .filter((f) => f.state === 'Booked' && f.client !== m.client)
@@ -635,7 +644,7 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
               </small>
             )}
             <div className="mapPreview">
-              <Preview plan={plan} />
+              <Preview plan={plan} identified={!!sourceFor(c, m)} />
             </div>
             <p>
               {m.rescue ? (
@@ -1255,6 +1264,11 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
           <h1>{r.outcome}</h1>
           <div className="location">
             {r.reason} {bulletin(m, r.outcome)}
+            {m.patrol && (
+              <div className="patrolDebrief">
+                {r.source ? r.source + ' watch' : 'Unconfirmed at departure'} · {fieldNote(m)}
+              </div>
+            )}
           </div>
           <div className="details">
             <Metric title="Payout">{cash(r.income)}</Metric>

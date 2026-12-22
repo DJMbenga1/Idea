@@ -261,6 +261,9 @@ export function random(seed: number) {
 export type Order = 'Balanced' | 'Advance' | 'Hold' | 'Withdraw' | 'Reinforce'
 export type Route = 'North' | 'Center' | 'South'
 export interface Mission {
+  // Absent in previous saves and in fixed scenarios.
+  patrol?: Route
+  estimate?: number
   rescue?: boolean
   defend: boolean
   name: string
@@ -275,6 +278,12 @@ export interface Mission {
   map: number
   seed: number
   day: number
+}
+// The briefing and the generated opposition share this order of battle.
+export function patrolKit(m: Mission, index: number) {
+  const specialist = m.level > 0 && index % 4 === 2
+  const gun = m.enemy === 'USA' ? (specialist ? 2 : 1) : specialist ? 3 : 0
+  return { gun, plates: m.level === 2 && index % 3 === 1 }
 }
 export type RadioMode = 'Full' | 'Reports' | 'Silent'
 export type Coordination = 'Squad' | 'Pairs'
