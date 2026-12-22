@@ -162,6 +162,8 @@
 .wireLog > div > div {
   display: flex;
   gap: 14px;
+}
+.wireLog > div > div:not(:last-child) {
   margin-bottom: 6px;
 }
 .wireLog time {
@@ -211,4 +213,31 @@
 }
 .sitrep figcaption {
   align-items: center;
+}
+.theater .overlayKeys,
+.competition b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.theater .overlayKeys button {
+  padding: 1px 8px;
+  text-transform: uppercase;
+  font-size: 19px;
+}
+.overlayKeys button[aria-pressed='true'] {
+  background: var(--screen);
+  color: var(--bg);
+}
+.mapCash {
+  float: right;
+  color: var(--muted);
+}
+.competition b,
+.politics b {
+  font-weight: 400;
+}
+.competition .insignia {
+  height: 21px;
+  width: 29px;
 }

@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { cash, clamp, date, places, random } from './model'
 import { offers, type Company } from './campaign'
+import { stations, gridRef, fixes, ornaBridge, easting, northing } from './liaison'
+import { Insignia } from './telex'
+import type { Mission } from './model'
 import { districts, freight, policyText, recruitSource, sourceCost, supplyRoute } from './world'
 import { dealers } from './market'
 import type { UI } from './ui'
 import './campaignMap.css'
 
 // District boundaries follow the Orna and the east-west rail embankment.
-const points = [
-  [177, 104],
-  [530, 87],
-  [558, 280],
-  [193, 276],
-]
 const riverN = 'M325 -4 L337 21 332 37 348 54 341 69 365 101 355 116 359 132 343 152 351 174 372 188'
 const riverS = 'L382 209 370 232 397 247 399 269 387 279 413 309 410 337 431 362 423 384'
 const west = 'L316 192 291 179 245 194 212 185 158 202 105 193 88 181 -4 181'
@@ -52,9 +49,72 @@ const terrain = (() => {
   }
   return paths.join(' ')
 })()
-const colors = { USA: '#80cbe8', USSR: '#f29a78', Contested: '#b0d1ae' }
+// Small building footprints follow the road and rail approaches.
+const settlements = (() => {
+  const rng = random(3491)
+  const blocks: string[] = []
+  for (const [x, y, bearing] of [
+    [98, 114, -0.2],
+    [236, 110, -0.36],
+    [163, 169, 1.28],
+    [454, 71, 0.14],
+    [587, 108, 0.22],
+    [622, 246, -0.1],
+    [549, 238, -1.02],
+    [134, 305, -0.4],
+    [264, 273, -0.38],
+  ]) {
+    for (let i = 0; i < 22; i++) {
+      const a = (rng() - 0.5) * 58
+      const b = (5 + rng() * 13) * (i % 2 ? 1 : -1)
+      const dx = Math.round(x + a * Math.cos(bearing) - b * Math.sin(bearing))
+      const dy = Math.round(y + a * Math.sin(bearing) + b * Math.cos(bearing))
+      blocks.push('M' + dx + ' ' + dy + 'h' + Math.round(2 + rng() * 5) + 'v3H' + dx + 'Z')
+    }
+  }
+  return blocks.join(' ')
+})()
+function MapGrid() {
+  return (
+    <g
+      fill="#92bda0"
+      fontSize="14"
+      textAnchor="middle"
+      stroke="#0a1d13"
+      strokeWidth="3"
+      paintOrder="stroke"
+    >
+      {Array.from({ length: 16 }, (_, i) => {
+        const x = 60 + 40 * i
+        return (
+          <text key={x} x={x} y={354}>
+            {easting(x)}
+          </text>
+        )
+      })}
+      {Array.from({ length: 7 }, (_, i) => {
+        const y = 60 + 40 * i
+        return (
+          <text key={y} x={14} y={y + 4}>
+            {northing(y)}
+          </text>
+        )
+      })}
+    </g>
+  )
+}
 
-function Chart({ c, map, select }: { c: Company; map: number; select: (i: number) => void }) {
+function Chart({
+  c,
+  map,
+  select,
+  jobs,
+}: {
+  c: Company
+  map: number
+  select: (i: number) => void
+  jobs?: Mission[]
+}) {
   const [zoom, setZoom] = useState(1)
   const frame = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -67,7 +127,7 @@ function Chart({ c, map, select }: { c: Company; map: number; select: (i: number
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
   }, [])
-  const [x, y] = points[map]
+  const [x, y] = fixes[map]
   const w = 720 / zoom,
     h = 380 / zoom
   return (
@@ -94,22 +154,33 @@ function Chart({ c, map, select }: { c: Company; map: number; select: (i: number
           <rect width="720" height="380" fill="url(#grid)" />
           <path d={riverN + riverS} stroke="#244e57" strokeWidth="12" />
           <path d={riverN + riverS} stroke="#538c90" strokeWidth="5" />
-          <path d={roads} stroke="#759570" strokeWidth="3" />
+          <path d={settlements} fill="#96b386" opacity=".52" />
+          <path d={roads} stroke="#96ae85" strokeWidth="3" />
           <path d={roads} stroke="#1e3624" strokeWidth="1" />
+          <g transform={`translate(${ornaBridge[0]} ${ornaBridge[1]}) rotate(-7)`}>
+            <title>Orna bridge · Air photo 0540Z</title>
+            <path d="M-14 -6L-10 -3H10L14 -6M-14 6L-10 3H10L14 6" stroke="#eadba1" strokeWidth="2" />
+          </g>
           <path d={rail} stroke="#90a982" strokeWidth="1" />
           <path d={rail} stroke="#90a982" strokeWidth="5" strokeDasharray="1 6" />
         </g>
-        <text x="363" y="28" fill="#87bfc0" transform="rotate(47 363 28)">
+        <MapGrid />
+        <text x="363" y="34" fill="#95cccc" transform="rotate(47 363 34)">
           ORNA R.
         </text>
-        <path d="M42 21L35 45 42 39 49 45Z" fill="#b0d1ae" />
-        <text x="42" y="61" textAnchor="middle" fill="#b0d1ae">
+        <path d="M42 32L35 56 42 50 49 56Z" fill="#b0d1ae" />
+        <text x="42" y="71" textAnchor="middle" fill="#b0d1ae">
           N
         </text>
         {boundaries.map((d, i) => {
-          const [px, py] = points[i]
-          const held = c.control[i] ?? 'Contested'
-          const color = colors[held]
+          const [px, py] = fixes[i]
+          const held = c.control[i]
+          const offer = jobs?.find((job) => job.map === i)
+          const side = jobs ? offer?.client : held
+          const color = side ? stations[side].color : '#b0d1ae'
+          const { pressure, intel } = c.world.regions[i]
+          const axis = pressure > 0 ? 'USA' : 'USSR'
+          const length = 22 + Math.abs(pressure) * 0.6
           const chosen = map === i
           return (
             <g
@@ -132,25 +203,59 @@ function Chart({ c, map, select }: { c: Company; map: number; select: (i: number
                 strokeWidth="1.4"
                 strokeDasharray="5 4"
                 fill={color}
-                fillOpacity={chosen ? 0.16 : held === 'Contested' ? 0.015 : 0.09}
+                fillOpacity={chosen ? 0.16 : side ? 0.09 : 0.015}
               />
               <g transform={`translate(${px} ${py})`}>
-                <circle r="13" stroke={chosen ? '#ffe29b' : color} fill="#08140e" strokeWidth="2" />
-                <path d="M-6 0L0 -6 6 0 0 6Z" fill={chosen ? '#ffe29b' : color} />
+                {!jobs && Math.abs(pressure) >= 8 && (
+                  <g
+                    transform={`scale(${pressure > 0 ? 1 : -1} 1)`}
+                    stroke={stations[axis].color}
+                    fill="none"
+                    strokeWidth="2.5"
+                  >
+                    <path d={`M-${25 + length} 0H-25L-35 -6M-25 0L-35 6`} />
+                  </g>
+                )}
+                {chosen && (
+                  <path
+                    stroke="#ffe29b"
+                    strokeWidth="2"
+                    fill="none"
+                    d="M-26 -6v-12h12 M14 -18h12v12 M-26 6v9h12 M14 15h12V6"
+                  />
+                )}
+                {side ? (
+                  <g stroke={color} strokeWidth="2">
+                    <rect x="-18" y="-13" width="36" height="23" fill="#09150f" />
+                    {jobs ? (
+                      <path d="M-18 -13L0 1 18 -13" fill="none" />
+                    ) : (
+                      <path d="M-18 -13L18 10M18 -13L-18 10" />
+                    )}
+                  </g>
+                ) : (
+                  <g>
+                    <circle r="11" stroke={color} fill="#08140e" strokeWidth="2" />
+                    <path d="M-5 0L0 -5 5 0 0 5Z" fill={color} />
+                  </g>
+                )}
                 <rect
-                  x="-81"
-                  y="19"
-                  width="162"
-                  height="47"
-                  fill="#08160fed"
+                  x="-85"
+                  y="20"
+                  width="170"
+                  height="42"
+                  fill="#06150ef5"
                   stroke={chosen ? '#ffe29b' : color}
                 />
-                <text textAnchor="middle" y="39" fill={chosen ? '#ffe29b' : '#c4f7ce'} fontSize="22">
+                <text textAnchor="middle" y="38" fill={chosen ? '#ffe29b' : '#c4f7ce'} fontSize="21">
                   {places[i].toUpperCase()}
                 </text>
-                <text textAnchor="middle" y="58" fill={color}>
-                  {held.toUpperCase()}
-                  {c.world.regions[i].intel ? ' · INTEL' : ''}
+                <text textAnchor="middle" y="56" fill={color}>
+                  {jobs
+                    ? offer
+                      ? stations[offer.client].call + ' · ' + cash(offer.pay)
+                      : 'NO ORDER'
+                    : (held ?? 'CONTESTED') + (intel ? ' · INTEL' : '')}
                 </text>
               </g>
             </g>
@@ -170,11 +275,14 @@ export function CampaignMap({ ui }: { ui: UI }) {
   const r = w.regions[map]
   const d = districts[map]
   const network = supplyRoute.indexOf(map)
-  const m = offers(c).find((j) => j.map === map)
+  const [traffic, showTraffic] = useState(false)
+  const jobs = offers(c)
+  const m = jobs.find((j) => j.map === map)
   const rivals = w.rivals.filter((v) => v.map === map)
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.altKey || e.metaKey || e.ctrlKey || document.querySelector('[role=dialog]')) return
+      if (e.key.toLowerCase() === 'f' && !e.repeat) showTraffic((on) => !on)
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
         e.preventDefault()
         select(e.key === 'ArrowLeft' || e.key === 'ArrowRight' ? map ^ 1 : 3 - map)
@@ -187,25 +295,42 @@ export function CampaignMap({ ui }: { ui: UI }) {
     <div className="theater">
       <section className="atlas">
         <header>
-          Vardania / Northern district · {cash(c.funds)} <span>← ↑ ↓ → Select sector</span>
+          <div>
+            Orna · Sheet 04 <span> / ← ↑ ↓ →</span>
+          </div>
+          <div className="overlayKeys" role="group" aria-label="Map overlay" aria-keyshortcuts="F">
+            <button aria-pressed={!traffic} onClick={() => showTraffic(false)}>
+              Front
+            </button>
+            <button aria-pressed={traffic} onClick={() => showTraffic(true)}>
+              Contracts
+            </button>
+            <span>[F]</span>
+          </div>
         </header>
-        <Chart c={c} map={map} select={select} />
+        <Chart c={c} map={map} select={select} jobs={traffic ? jobs : undefined} />
         <div className="politics">
           <strong>
             {w.policy} · Until {date(w.until)}
           </strong>{' '}
           {policyText(w)}
           <div>
-            Home Guard {w.guard}% <span>Parliament</span> Workers’ Front {100 - w.guard}%
+            <b style={{ color: stations.USA.color }}>Home Guard {w.guard}%</b>
+            <span>Parliament</span>
+            <b style={{ color: stations.USSR.color }}>Workers’ Front {100 - w.guard}%</b>
           </div>
         </div>
       </section>
       <section className="sectorFile">
         <header>
-          {places[map]} <span>{c.control[map] ?? 'Contested'}</span>
+          {places[map]} / {gridRef(map)}{' '}
+          <span>{c.control[map] ? c.control[map] + ' control' : 'Contested'}</span>
         </header>
         <div className="sectorBody">
-          <div className="balance">
+          <div
+            className="balance"
+            title="Net military pressure. A coloured end indicates enough strength to take the sector."
+          >
             <span>USSR</span>
             <div>
               <i style={{ left: (r.pressure + 100) / 2 + '%' }} />
@@ -231,9 +356,10 @@ export function CampaignMap({ ui }: { ui: UI }) {
           </button>
           <div className="source">
             <strong>{d.source}</strong>
+            <span className="mapCash">{cash(c.funds)}</span>
             {r.intel ? (
               <>
-                <span> · {r.intel}d left</span>
+                <span> · Net active {r.intel}d</span>
                 <p>
                   {rivals.length
                     ? rivals.map((v) => v.name).join(' & ') + ' inbound tonight.'
@@ -243,12 +369,15 @@ export function CampaignMap({ ui }: { ui: UI }) {
               </>
             ) : (
               <>
-                <p>Track rival moves and bypass one hostile on larger contracts.</p>
+                <p>
+                  Pay for five daily radio checks. Track rival patrols and bypass one sentry on larger
+                  jobs.
+                </p>
                 <button
                   disabled={c.funds < sourceCost(r)}
                   onClick={() => ui.change((draft) => recruitSource(draft, map))}
                 >
-                  Recruit source · 5 days · {cash(sourceCost(r))}
+                  Recruit source · {cash(sourceCost(r))}
                 </button>
               </>
             )}
@@ -256,7 +385,7 @@ export function CampaignMap({ ui }: { ui: UI }) {
           {m ? (
             <button className="mapJob" onClick={() => ui.brief(m)}>
               <span>
-                {m.client} · {m.task ?? 'Capture'}
+                {stations[m.client].call} / {m.client} · {m.task ?? 'Capture'}
                 {m.stage && ' · ' + m.stage + '/2'}
               </span>
               <span>
@@ -272,13 +401,14 @@ export function CampaignMap({ ui }: { ui: UI }) {
       </section>
       <section className="wireLog">
         <header>
-          District wire <span>Latest first</span>
+          District wire <span>Field telex · Latest first</span>
         </header>
         <div tabIndex={0}>
           {w.dispatches.map((entry, i) => (
             <div key={i}>
               <time>{date(entry.day).slice(0, 6)}</time>
               <span>
+                {entry.from && <strong>{entry.from.toUpperCase()} / </strong>}
                 {entry.map != null && <b>{places[entry.map]} · </b>}
                 {entry.text}
               </span>
@@ -292,7 +422,10 @@ export function CampaignMap({ ui }: { ui: UI }) {
         </header>
         {w.rivals.map((v) => (
           <div key={v.name}>
-            {v.name} · {v.client}
+            <b style={{ color: stations[v.client].color }}>
+              <Insignia side={v.client} />
+              {v.name} · {v.client}
+            </b>
             <span>
               {v.wins} / {v.losses}
             </span>

@@ -1,3 +1,4 @@
+import { stations, cable } from './liaison'
 import { objectiveLabel, timedDefense } from './operations'
 import { rescueCases, nextCase } from './rescue'
 import { graphicEffects, traumaCues, injuryEffect, type TraumaCue } from './trauma'
@@ -1365,7 +1366,12 @@ export function Live({
           </label>
           <h3>
             {b.plan.mission.name}
-            {!lab && <span className="sponsor"> / {b.plan.mission.client}</span>}
+            {!lab && (
+              <span className="sponsor" style={{ color: stations[b.plan.mission.client].color }}>
+                {' '}
+                / {b.plan.mission.client} · {cable(b.plan.mission)}
+              </span>
+            )}
           </h3>
         </div>
         <div className="timer">

@@ -1,5 +1,5 @@
 import { contracts, fieldImpact, nextMorning, startWorld, type World } from './world'
-import { orders } from './operations'
+import { orders, operationReturn } from './operations'
 import { post } from './ledger'
 export { post } from './ledger'
 import { initialIssue, provision, emptyStores, toggleIssue, type Stores } from './logistics'
@@ -202,8 +202,8 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
     inbox: [
       {
         day: 1,
-        title: 'Contract terms received from both liaison offices',
-        body: 'U.S. and Soviet liaison officers have submitted separate requests for local security teams. Each office will pay $2,400 for a two-person detail. The American assignment is at Karsk Valley and the Soviet assignment is at Belov Mill. Sign one agreement only. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
+        title: 'Field telex · CEDAR and VOLNA request Blackridge teams',
+        body: '14 MAR 86 / ORNA DISTRICT. Maj. Harlan (CEDAR, U.S. Army) wants the Karsk crossroads. Maj. Sokolov (VOLNA, Soviet Army) wants Belov Mill. Each offers $2,400 against a two-man patrol. Blackridge answers to neither headquarters until you sign. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
         link: 'Contracts',
         read: false,
       },
@@ -723,10 +723,10 @@ export function settle(c: Company, b: Battle) {
     standing: { ...c.standing },
     record: { rules: b.rules, plan, commands: b.orders, tick: b.tick },
     outcome: b.outcome,
-    reason: m.rescue
-      ? 'Operation ' + m.name + ' · ' + b.pickup + ' pickup.'
-      : m.task
-        ? m.task + ' · ' + (win ? 'Objective complete.' : b.outcome + '.')
+    reason: m.task
+      ? operationReturn(m.task, win, b.leg) + (m.rescue ? ' ' + b.pickup + ' pickup.' : '')
+      : m.rescue
+        ? 'Operation ' + m.name + ' · ' + b.pickup + ' pickup.'
         : b.outcome === 'Withdrawn'
           ? 'Withdrawal acknowledged.'
           : b.outcome === 'Timed out'

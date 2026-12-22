@@ -272,7 +272,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · Phase 5</span>
+            Blackridge<span> / Vardania · {example ? 'Veteran company' : 'Field terminal'} 01</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -434,10 +434,20 @@ function App() {
             </p>
             <h3>Campaign map · 0</h3>
             <p>
-              Use the arrows or click a sector. The bar tracks the front. Rival companies, neighbouring
-              garrisons and Parliament shift it every night, even when Blackridge rests. A push into
-              either coloured end takes the sector. A garrison losing most of its advantage withdraws.
-              Newly visited sectors get two nights of respite.
+              Click a sector or use the arrow keys. Turn the wheel to zoom. On the Front sheet, crossed
+              rectangles mark garrisons and diamonds mark contested ground. Blue arrows show American
+              pressure and red arrows show Soviet pressure. Longer arrows mean a stronger push.
+            </p>
+            <p>
+              Press F for the Contracts sheet. Each envelope shows who is paying and the fee on offer.
+              CEDAR is Major Harlan of the U.S. Army. VOLNA is Major Sokolov of the Soviet Army. Either
+              can hire you behind enemy lines. Match the number on a telex to the campaign day and
+              four-digit grid square. Radio Vardania reports changes of control on the district wire.
+            </p>
+            <p>
+              Rival companies, neighbouring garrisons and Parliament shift the pressure bar every night,
+              even when Blackridge rests. A push into either coloured end takes the sector. A garrison
+              losing most of its advantage withdraws. Newly visited sectors get two nights of respite.
             </p>
             <p>
               Shortages and displacement raise larger contracts’ fees. Supply and trust cut dealer

@@ -6,61 +6,117 @@ export const orders = {
   'Convoy escort': {
     defend: true,
     territorial: true,
-    story:
-      'A supply column is stranded on the approach road. Clear the first checkpoint and escort the trucks through the crossing.',
+    story: {
+      USA: 'Our M35 trucks are carrying field telephone cable to the Orna line. Meet the drivers at the west checkpoint and get the column through.',
+      USSR: 'The railhead has released a column of Ural trucks with fuel for the motor rifle regiment. Escort them from the west checkpoint to the crossing.',
+    },
     goal: 'Hold A alone for 6s at each of two stops, west to east. Order Advance to follow the column. Losing contact pauses the escort.',
   },
   'Facility protection': {
     defend: true,
     territorial: true,
-    story:
-      'Engineers are restarting the district power feed. Protect the switching station until the grid comes back online.',
+    story: {
+      USA: 'The district telephone exchange still has a line to the U.S. field hospital. Hold the switchboard while the linemen put it back in service.',
+      USSR: 'Our signals battalion has requisitioned the district exchange. Guard the building until the operators restore the trunk line to army headquarters.',
+    },
     goal: 'Deny the patrol 12 consecutive seconds alone at A. Last 60s or eliminate the patrol.',
   },
   'Village defense': {
     defend: true,
     territorial: true,
-    story:
-      'The village council has opened the school as a shelter. Keep hostile troops outside the cordon.',
+    story: {
+      USA: 'The Home Guard has moved families into the school cellar. Soviet troops are approaching the village. Hold the road until the last family is clear.',
+      USSR: 'The Workers’ Front has turned the school into a shelter. An American patrol is moving up the road. Keep it outside the village.',
+    },
     goal: 'Deny the patrol 12 seconds alone at A in total. Incursions add up. Last 75s or eliminate the patrol.',
   },
   Recovery: {
     defend: false,
     territorial: true,
-    story:
-      'A downed signals aircraft carried a classified recorder. Recover the case and bring it back to the liaison team.',
-    goal: 'Hold A alone for 6s to recover the recorder, then 6s at the western handoff. Order Advance to return. Progress pauses outside the zone.',
+    story: {
+      USA: 'An OV-1 Mohawk came down carrying a reel of radar film. Retrieve the film canister and bring it west to our intelligence officer.',
+      USSR: 'A reconnaissance jet went down before the observer could destroy the camera magazine. Recover the film and deliver it to the liaison car west of the wreck.',
+    },
+    goal: 'Hold A alone for 6s to recover the film, then 6s at the western handoff. Order Advance to return. Progress pauses outside the zone.',
   },
   'VIP protection': {
     defend: true,
     territorial: false,
-    story:
-      'A parliamentary envoy is meeting the local council. Your field leader is personally responsible for the protective detail.',
+    story: {
+      USA: 'A Home Guard deputy has the swing vote on access to the Orna bridges. Your field leader must escort her to the council meeting.',
+      USSR: 'The Workers’ Front delegate carries the original rail agreement. Escort him to the council meeting before Parliament votes on military traffic.',
+    },
     goal: 'Keep the original leader alive and on their feet. Escort the envoy inside A for 12 uninterrupted seconds with that leader.',
   },
   Reconnaissance: {
     defend: false,
     territorial: false,
-    story:
-      'The liaison office needs the call signs of units using the crossing. Get a scout into the listening area.',
+    story: {
+      USA: 'Our listening post picked up a new Soviet call sign. Get close enough to log the next transmission for the signals section.',
+      USSR: 'An American command net has gone back on the air. Our radio section needs a recording to identify the unit at the crossing.',
+    },
     goal: 'Record 12s inside A with an unpinned operator. Contested time counts. Success establishes a seven-day intelligence network.',
   },
   Evacuation: {
     defend: true,
     territorial: false,
-    story:
-      'Buses are waiting for an armed detail to load displaced families. Keep the pickup point open for three departures.',
+    story: {
+      USA: 'The district hospital has three buses but no drivers willing to cross the Soviet line alone. Cover the boarding point until the last bus leaves.',
+      USSR: 'The district motor pool has released three buses for the shelters. Keep the boarding point clear of American patrols until all three depart.',
+    },
     goal: 'Hold A alone for 8s per bus. Interruptions reset the current bus. Each bus shelters families. All three must leave for payment.',
   },
   'Search and rescue': {
     defend: false,
     territorial: false,
-    story:
-      'Two missing aircrew have signalled from the crash site. Locate both beacons and bring the wounded to the ambulance.',
+    story: {
+      USA: 'A Huey crew put out a Mayday and disappeared from the net. Two survival beacons are still transmitting. Get both men to the ambulance.',
+      USSR: 'A Mi-8 made a forced landing behind the American line. Two wounded airmen are calling on their emergency sets. Bring them to the ambulance.',
+    },
     goal: 'Evacuate both casualties within 75s.',
   },
 }
 export type Task = keyof typeof orders
+// Write the return from the completed battle while its checkpoint is still known.
+export function operationReturn(task: Task, win: boolean, leg: number) {
+  switch (task) {
+    case 'Convoy escort':
+      return win
+        ? 'The last truck cleared the crossing.'
+        : leg
+          ? 'The column left the checkpoint but never reached the crossing.'
+          : 'The drivers could not form up at the checkpoint.'
+    case 'Facility protection':
+      return win
+        ? 'The operators have the field telephones working again.'
+        : 'The switchboard is still dead. Field telephone lines remain down.'
+    case 'Village defense':
+      return win
+        ? 'The school reports all families clear of the road.'
+        : 'The school lost its safe route out of the village.'
+    case 'Recovery':
+      return win
+        ? 'The intelligence officer signed for the film.'
+        : leg
+          ? 'The film left the wreck but never reached the handoff.'
+          : 'The camera film is still at the wreck.'
+    case 'VIP protection':
+      return win ? 'The parliamentary delegate arrived for the vote.' : 'The delegate missed the vote.'
+    case 'Reconnaissance':
+      return win
+        ? 'The signals section identified the command net.'
+        : 'The signals section needs a longer recording.'
+    case 'Evacuation':
+      return [
+        'No buses got through.',
+        'One bus reached the shelters.',
+        'Two buses reached the shelters.',
+        'All three buses reached the shelters.',
+      ][leg]
+    case 'Search and rescue':
+      return 'Aircrew recovery detail.'
+  }
+}
 export const duration = (task: Task) => {
   switch (task) {
     case 'Village defense':
@@ -80,7 +136,7 @@ export function objectiveLabel(b: Battle) {
   const task = b.plan.mission.task
   switch (task) {
     case 'Recovery':
-      return b.leg ? 'Deliver case · 6s' : 'Collect case · 6s'
+      return b.leg ? 'Deliver film · 6s' : 'Collect film · 6s'
     case 'Convoy escort':
       return b.leg ? 'Crossing · 6s' : 'Form column · 6s'
     case 'Evacuation':
@@ -136,7 +192,7 @@ export function updateObjective(b: Battle, present: Unit[], dt: number) {
       b.leg = 1
       b.center = objective(task === 'Recovery')
       b.log(
-        task === 'Recovery' ? 'Case recovered · Return west to A' : 'Column rolling · Escort east to A',
+        task === 'Recovery' ? 'Film recovered · Return west to A' : 'Column rolling · Escort east to A',
         'good',
       )
       for (const u of b.units) {

@@ -1,3 +1,4 @@
+import { stations, cable } from './liaison'
 import type { Company } from './campaign'
 import { post } from './ledger'
 import { clamp, missions, random, rate, type Faction, type Mission } from './model'
@@ -5,18 +6,45 @@ import type { Outcome } from './sim'
 import { orders, type Task } from './operations'
 
 export const districts = [
-  { trade: 'Grain', source: 'Orna ferrymen', population: 18500, supply: 68, neighbors: [1, 3] },
-  { trade: 'Fuel', source: 'Rail dispatchers', population: 9200, supply: 57, neighbors: [0, 2] },
-  { trade: 'Ore', source: 'Mountain guides', population: 6400, supply: 38, neighbors: [1, 3] },
-  { trade: 'Timber', source: 'Mill stewards', population: 12700, supply: 63, neighbors: [0, 2] },
+  {
+    trade: 'Grain',
+    source: 'Orna ferrymen',
+    shelter: 'Parish hall',
+    population: 18500,
+    supply: 68,
+    neighbors: [1, 3],
+  },
+  {
+    trade: 'Fuel',
+    source: 'Rail dispatchers',
+    shelter: 'Station canteen',
+    population: 9200,
+    supply: 57,
+    neighbors: [0, 2],
+  },
+  {
+    trade: 'Ore',
+    source: 'Mountain guides',
+    shelter: 'Road crew hostel',
+    population: 6400,
+    supply: 38,
+    neighbors: [1, 3],
+  },
+  {
+    trade: 'Timber',
+    source: 'Mill stewards',
+    shelter: 'Union hall',
+    population: 12700,
+    supply: 63,
+    neighbors: [0, 2],
+  },
 ]
 const policies = {
-  'Open roads': 'Parliament keeps civilian freight moving.',
-  'Rail strike': 'The Workers’ Front blocks fuel trains. Stocks fall and Soviet scouts use the sidings.',
+  'Open roads': 'Parliament lets civilian lorries cross both armies’ checkpoints.',
+  'Rail strike': 'Workers’ Front halts fuel trains. Soviet scouts take the yard.',
   Curfew: 'The Home Guard closes night markets and guides U.S. patrols.',
-  'Relief corridors':
-    'Parliament opens shelters. Families return and relief shipments replenish stocks.',
-  'General levy': 'Parliament calls up reservists. Fewer hands work the farms and workshops.',
+  'Relief corridors': 'Aid trucks restock shops. Families come home.',
+  'General levy': 'Reservists report for duty. Mills and farms lose workers.',
 }
 type Policy = keyof typeof policies
 export type Region = {
@@ -33,7 +61,7 @@ export interface World {
   policy: Policy
   until: number
   rivals: { name: string; client: Faction; wins: number; losses: number; map: number }[]
-  dispatches: { day: number; map?: number; text: string }[]
+  dispatches: { day: number; map?: number; text: string; from?: string }[]
   commitment?: { due: number; map: number; client: Faction; task: Task; name: string }
 }
 const direction = (army?: Faction) => (army === 'USA' ? 1 : army === 'USSR' ? -1 : 0)
@@ -55,14 +83,22 @@ export function startWorld(control: Company['control'], day: number): World {
       { name: 'Vympel Group', client: 'USSR', wins: 0, losses: 0, map: 1 },
     ],
     dispatches: [
-      { day, text: 'Soviet columns crossed the Orna. Both commands are hiring independent companies.' },
+      {
+        day,
+        from: 'Radio Vardania',
+        text:
+          day === 1
+            ? 'Soviet armour across the Orna. U.S. troops report contact east of Karsk.'
+            : 'Orna district service resumes. Check local control before travel.',
+      },
+      { day, from: 'Blackridge', text: 'Liaison net open. U.S. Army on CEDAR. Soviet Army on VOLNA.' },
     ],
   }
 }
 export const policyText = (w: World) => policies[w.policy]
-function dispatch(c: Company, text: string, map?: number) {
+function dispatch(c: Company, text: string, map?: number, from = 'Blackridge') {
   const list = c.world.dispatches
-  list.unshift({ day: c.day, text, ...(map == null ? {} : { map }) })
+  list.unshift({ day: c.day, text, from, ...(map == null ? {} : { map }) })
   list.length = Math.min(48, list.length)
 }
 export const sourceCost = (r: Region) => 400 - 2 * r.trust
@@ -71,7 +107,7 @@ export function recruitSource(c: Company, map: number) {
   if (!r || c.battle || r.intel > 0 || c.funds < sourceCost(r)) return
   post(c, districts[map].source + ' · intelligence', -sourceCost(r))
   r.intel = 5
-  dispatch(c, districts[map].source + ' reporting for five days.', map)
+  dispatch(c, 'First report received. Contact good for five days.', map, districts[map].source)
 }
 // Dealer order is Orna, Atlantic, Volga, Karsk. Opening quotes are guaranteed.
 export const supplyRoute = [3, 1, 2, 0]
@@ -84,7 +120,7 @@ function assignment(c: Company, m: Mission, assigned: Set<Task>): Task | undefin
   const { map, client } = m
   const { policy, regions } = c.world
   const r = regions[map]
-  // Keep the two opening patrols and their original tutorial briefings.
+  // Keep both opening patrols as simple capture jobs.
   if (c.day === 1 && !m.level) return
   const rng = random(m.seed ^ 0x713ca5)
   const attacked = c.control[map] === m.enemy
@@ -133,7 +169,13 @@ export function contracts(c: Company) {
   }
   for (const m of [...list].sort((a, b) => priority(a) - priority(b))) {
     const task = chain?.task ?? assignment(c, m, assigned)
-    if (!task) continue
+    if (!task) {
+      m.story =
+        m.client === 'USA'
+          ? 'A second Soviet column has reached the Orna bridge. Secure the Karsk crossroads before those T-72s reach the valley.'
+          : 'American scouts are watching our pontoon bridge from the mill. Secure the main hall before the next motor rifle company crosses.'
+      continue
+    }
     const r = c.world.regions[m.map]
     assigned.add(task)
     m.task = task
@@ -146,11 +188,8 @@ export function contracts(c: Company) {
         ? district.trade + ' supply stands at ' + r.supply + '%. '
         : task === 'Evacuation'
           ? r.displaced + ' residents are displaced. '
-          : task === 'VIP protection'
-            ? (m.client === 'USA' ? 'The Home Guard' : 'The Workers’ Front') +
-              ' needs a vote in Parliament. '
-            : ''
-    m.story = context + orders[task].story
+          : ''
+    m.story = context + orders[task].story[m.client]
     const urgent = Math.max(0, 60 - r.supply) + Math.min(40, Math.floor(r.displaced / 15))
     const base =
       600 +
@@ -213,7 +252,16 @@ export function fieldImpact(c: Company, m: Mission, outcome: Outcome, destructio
     w.commitment = { due: c.day + 1, client: m.client, map: m.map, name: m.name, task }
     note += ' · Due tomorrow — ' + task
   } else if (m.stage === 2) delete w.commitment
-  dispatch(c, 'Blackridge · ' + m.name + ' · ' + note, m.map)
+  dispatch(c, m.name + ' · ' + note, m.map, cable(m))
+  // Use the net number after damage, capped by the actual displaced population.
+  const change = r.displaced - before.displaced
+  if (change) {
+    const message =
+      change > 0
+        ? 'We need beds for ' + change + ' more ' + (change === 1 ? 'person.' : 'people.')
+        : 'We found shelter for ' + Math.abs(change) + (change === -1 ? ' resident.' : ' residents.')
+    dispatch(c, message, m.map, districts[m.map].shelter)
+  }
   return note
 }
 
@@ -229,7 +277,7 @@ function parliament(c: Company) {
   const candidates = options.filter((p) => p !== w.policy)
   w.policy = candidates[Math.floor(rng() * candidates.length)]
   w.until = c.day + 3
-  dispatch(c, policyText(w))
+  dispatch(c, policyText(w), undefined, 'Radio Vardania')
 }
 
 // Orders resolve against yesterday's front. No sector can reinforce another
@@ -256,8 +304,14 @@ export function nextMorning(c: Company) {
     } else rival.losses++
     dispatch(
       c,
-      rival.name + (win ? ' opened a supply route for ' : ' failed to reinforce ') + client + '.',
+      rival.name +
+        (r.lastAction === c.day - 1
+          ? ' stood down. Blackridge took the field.'
+          : win
+            ? ' reports the supply road open.'
+            : ' reports the column turned back.'),
       map,
+      stations[client].call,
     )
     const targets = districts[map].neighbors
     rival.map = targets[Math.floor(rng() * targets.length)]
@@ -282,7 +336,17 @@ export function nextMorning(c: Company) {
     }
     const held = c.control[map]
     const change = front[map] !== held
-    if (change) dispatch(c, held ? held + ' took control.' : 'Garrison withdrew. Sector contested.', map)
+    if (change)
+      dispatch(
+        c,
+        held === 'USA'
+          ? 'U.S. troops took the checkpoint.'
+          : held === 'USSR'
+            ? 'Soviet motor rifles took the checkpoint.'
+            : 'Garrison withdrew. Sector contested.',
+        map,
+        'Radio Vardania',
+      )
     const relief = w.policy === 'Relief corridors'
     const disrupted = w.policy === 'Rail strike' || w.policy === 'General levy' || w.policy === 'Curfew'
     const traffic = roads.filter((i) => front[i] && front[i] === held).length

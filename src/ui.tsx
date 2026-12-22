@@ -1,3 +1,5 @@
+import { stations, gridSquare, ornaBridge } from './liaison'
+import { Insignia, Telex } from './telex'
 import { orders, duration } from './operations'
 import { issued, kitProblem, outfitted, roundCount } from './logistics'
 import { tired, debt } from './nights'
@@ -11,7 +13,7 @@ import { changeFocus, ranks, suspended, trainingLimit } from './career'
 import { disciplines, labelOf, rating, type Attribute } from './attributes'
 import { forecast } from './environment'
 import { portraitPosition, type Portrait } from './wardrobe'
-import { type ReactNode, useState, useEffect, useRef } from 'react'
+import { type CSSProperties, type ReactNode, useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
   ChevronRight,
@@ -298,6 +300,7 @@ function Rates({ standing }: { standing: Standing }) {
         return (
           <div key={country}>
             <span>{armies[country]}</span>
+            <strong style={{ color: stations[country].color }}>{stations[country].call}</strong>
             <b className={pct > 0 ? 'green' : pct < 0 ? 'red' : ''}>
               {pct === 0 ? 'Neutral' : (pct > 0 ? '+' : '') + pct + '% pay'}
             </b>
@@ -311,19 +314,10 @@ function Location({ c, m }: { c: Company; m: Mission }) {
   const army = c.control[m.map]
   return (
     <label className="gold">
-      {m.location} · {m.task ?? (m.rescue ? 'Rescue' : m.defend ? 'Defense' : 'Capture')} ·{' '}
-      {army ? army + ' control' : 'Contested'}
+      {m.task ?? (m.rescue ? 'Rescue' : m.defend ? 'Defense' : 'Capture')} ·{' '}
+      {army ? army + ' control' : 'Contested'} · {armies[m.enemy]} patrol
       {m.stage && ' · Day ' + m.stage + '/2'}
     </label>
-  )
-}
-function Parties({ m }: { m: Mission }) {
-  return (
-    <div className="parties">
-      <b>{armies[m.client]}</b>
-      <small>vs</small>
-      <span>{armies[m.enemy]}</span>
-    </div>
   )
 }
 function Register({ ui }: { ui: UI }) {
@@ -376,7 +370,10 @@ function Register({ ui }: { ui: UI }) {
           }
         >
           <span>{j === index ? '>' : ''}</span>
-          <span>{m.client}</span>
+          <span className="clientCode" style={{ '--client': stations[m.client].color } as CSSProperties}>
+            <Insignia side={m.client} />
+            {m.client}
+          </span>
           <span>{m.location}</span>
           <span>
             {m.task ?? (m.defend ? 'Defense' : 'Capture')}
@@ -415,7 +412,7 @@ export function Overview({ ui }: { ui: UI }) {
   return (
     <div className="home">
       <section className="file sitrep">
-        <h2>Situation report</h2>
+        <h2>Morning report · 0600Z</h2>
         <div className="summaryText">
           <h1>
             Vardania <span>/</span> Northern district
@@ -432,7 +429,7 @@ export function Overview({ ui }: { ui: UI }) {
                 places[world.commitment.map] +
                 '.'
               : c.day === 1
-                ? 'Soviet units crossed the Orna River on 14 Mar. U.S. forces report contact east of Karsk. Both commands have requested local contractors.'
+                ? 'Soviet armour crossed the Orna overnight. U.S. forces report contact east of Karsk. Both liaison officers want Blackridge on the ground today.'
                 : world.policy +
                   ' · ' +
                   (places.length - held.length) +
@@ -442,7 +439,7 @@ export function Overview({ ui }: { ui: UI }) {
                   (held.length - us) +
                   ' Soviet. ' +
                   world.regions.reduce((a, r) => a + r.displaced, 0).toLocaleString('en-US') +
-                  ' displaced. Check the map for overnight reports.'}
+                  ' displaced. See the district wire on the map.'}
           </p>
           <div className="accounts">
             <button onClick={() => go('Finances')}>
@@ -464,8 +461,9 @@ export function Overview({ ui }: { ui: UI }) {
             src="/art/valley.webp"
             alt="Four trucks approaching the Orna River crossing in Karsk Valley"
           />
+          <div className="photoRef">AIR PHOTO / 14 MAR 86 &nbsp; 0540Z</div>
           <figcaption>
-            <span>Orna bridge</span>
+            <span>Orna bridge · Grid {gridSquare(...ornaBridge)}</span>
             <button onClick={() => go('Map')}>[0] Campaign map &gt;</button>
           </figcaption>
         </figure>
@@ -539,7 +537,7 @@ export function Board({ ui }: { ui: UI }) {
           ) : (
             <>
               <div>
-                <label className="gold">U.S. Army · Belov Mill · One-time rescue</label>
+                <label className="gold">CEDAR · U.S. Army · Belov Mill · One-time rescue</label>
                 <h2>Operation Lifeline</h2>
                 <p>Evacuate two wounded convoy crew. Earn {cash(rescue.pay / 2)} per survivor.</p>
               </div>
@@ -560,9 +558,7 @@ export function Board({ ui }: { ui: UI }) {
       <div className="grid">
         {offers(ui.c).map((m) => (
           <section key={m.name} className="panel job">
-            <div className="panelTitle">
-              <Parties m={m} />
-            </div>
+            <Telex m={m} />
             <div className="padding flow">
               <div>
                 <Location m={m} c={ui.c} />
@@ -597,7 +593,7 @@ function ContractTerms({ c, m }: { c: Company; m: Mission }) {
       )}
       <small>
         Supply {r.supply}% · {r.displaced} displaced · Trust {r.trust}%
-        {r.intel && m.level && m.task ? ' · Source bypasses 1 hostile' : ''}
+        {r.intel && m.level && m.task ? ' · Local guide bypasses one sentry' : ''}
       </small>
     </>
   )
@@ -665,9 +661,8 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
     <div className="grid planning">
       <div className="flow">
         <section className="panel">
-          <PanelTitle title="Mission briefing" />
+          <Telex m={m} />
           <div className="padding flow">
-            <Parties m={m} />
             <Location m={m} c={c} />
             <p>{m.story}</p>
             <ContractTerms c={ui.c} m={m} />
@@ -1302,14 +1297,19 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
   return (
     <div className="flow">
       <section className="panel hero debrief">
+        <Telex m={m} filing />
         <div className="heroInfo">
           <label className="eyebrow">
-            {date(r.day)} · {clock(r.record.tick / hz)} · {m.name} · {m.client}
+            {date(r.day)} · Operation {m.name} · {clock(r.record.tick / hz)} in action
           </label>
           <h1>{r.outcome}</h1>
           <div className="location">
             {r.reason} {bulletin(m, r.outcome)}
-            {r.impact && <p>{r.impact}</p>}
+            {r.impact && (
+              <p>
+                <b>District report</b> · {r.impact}
+              </p>
+            )}
           </div>
           <div className="details">
             <Metric title="Payout">{cash(r.income)}</Metric>
@@ -1322,6 +1322,15 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
           <div className="actions">
             <button className="primary" onClick={() => ui.go('Overview')}>
               Continue <ArrowRight />
+            </button>
+            <button
+              className="secondary"
+              onClick={() => {
+                ui.selectSector(m.map)
+                ui.go('Map')
+              }}
+            >
+              Sector map
             </button>
             {(ui.c.team.length >= 2 || !!ui.c.encounters?.length) && (
               <button className="secondary" onClick={() => ui.offDuty()}>

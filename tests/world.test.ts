@@ -14,6 +14,7 @@ import { orders, type Task } from '../src/operations'
 import { listings } from '../src/market'
 import { fieldImpact, recruitSource, sourceCost } from '../src/world'
 import { Battle, resume, type Outcome } from '../src/sim'
+import { cable, gridRef, stations } from '../src/liaison'
 import { lifeline } from '../src/lifeline'
 
 function plan(mission: Mission): Plan {
@@ -63,6 +64,44 @@ test('rest alone moves the front, rivals, politics, population and economy deter
     ),
   )
   assert.deepEqual(c.standing, { USA: 0, USSR: 0 })
+})
+
+test('both liaison offices issue distinct orders with stable map references', () => {
+  const c = createCompany(1337)
+  assert.deepEqual([0, 1, 2, 3].map(gridRef), ['3477', '4377', '4373', '3473'])
+  const seen = new Set<string>()
+  for (let day = 1; day <= 50; day++) {
+    const jobs = offers(c)
+    const ids = [...jobs, lifeline(day, c.seed)].map(cable)
+    assert.equal(new Set(ids).size, ids.length)
+    for (const m of jobs) {
+      assert.equal(
+        cable(m),
+        stations[m.client].call + ' ' + String(day).padStart(3, '0') + '/' + gridRef(m.map),
+      )
+      if (!m.task) continue
+      const { story } = orders[m.task]
+      assert.ok(m.story.endsWith(story[m.client]))
+      assert.notEqual(story.USA, story.USSR)
+      seen.add(m.client + m.task)
+    }
+    advance(c)
+  }
+  assert.equal(seen.size, 2 * Object.keys(orders).length)
+  const senders = new Set(c.world.dispatches.map((entry) => entry.from))
+  for (const name of ['CEDAR', 'VOLNA', 'Radio Vardania']) assert.ok(senders.has(name))
+})
+
+test('a field return can be traced to its original telex after the next day and reload', () => {
+  const c = createCompany(1337)
+  const job = offers(c).find((m) => m.name === 'Sawmill')!
+  play(c, job, 'Secured')
+  const restored = loadCompany(JSON.stringify(c))
+  const filed = restored.world.dispatches.find((entry) => entry.from === 'VOLNA 001/3473')
+  assert.equal(filed?.day, 1)
+  assert.equal(filed?.map, job.map)
+  assert.ok(filed?.text.includes(job.name))
+  assert.equal(cable(restored.reports[0].record.plan.mission), filed?.from)
 })
 
 test('old company keeps control and existing mission plans during migration', () => {
@@ -152,6 +191,9 @@ test('local trust, displacement, intelligence and damage depend on the field res
   assert.ok(r.displaced < failed.world.regions[m.map].displaced)
   assert.ok(r.supply > failed.world.regions[m.map].supply)
   assert.equal(c.control[m.map], undefined)
+  assert.match(c.world.dispatches[0].text, /shelter for 45 residents/)
+  assert.match(damaged.world.dispatches[0].text, /beds for 55 more people/)
+  assert.match(failed.world.dispatches[0].text, /beds for 160 more people/)
   advance(c)
   assert.equal(r.intel, 7)
 })
@@ -226,6 +268,12 @@ test('buses already clear shelter families even after a withdrawal without payme
   const before = c.world.regions[0].displaced
   settle(c, b)
   assert.equal(c.reports[0].income, 0)
+  assert.equal(c.reports[0].reason, 'Two buses reached the shelters.')
+  assert.ok(
+    c.world.dispatches.some(
+      (entry) => entry.from === 'Parish hall' && entry.text.includes('160 residents'),
+    ),
+  )
   assert.match(c.reports[0].impact!, /Buses clear 2\/3/)
   assert.ok(c.world.regions[0].displaced < before)
 })

@@ -1,6 +1,5 @@
 .rates,
-.rates > div,
-.parties {
+.rates > div {
   display: flex;
   align-items: center;
   gap: 13px;
@@ -15,15 +14,67 @@
 .rates > div b {
   margin-left: auto;
 }
-.parties b,
 .rates span {
   font-weight: 600;
   text-transform: uppercase;
 }
-.parties span,
 .rates b {
   font-size: 13px;
   color: var(--light);
+}
+.rates strong {
+  font: 19px/1 var(--crt);
+  letter-spacing: 1px;
+}
+.planning .rates strong {
+  display: none;
+}
+.telex {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 21px/1.05 var(--crt);
+  text-transform: uppercase;
+  padding: 11px 16px;
+  background: linear-gradient(90deg, color-mix(in srgb, currentColor 9%, transparent), transparent 75%);
+  border-left: 4px solid currentColor;
+  border-bottom: 1px dashed var(--line);
+}
+.telex b {
+  font-weight: 400;
+}
+.telex span {
+  display: block;
+  color: var(--muted);
+  font-size: 18px;
+  margin-top: 3px;
+}
+.telex strong {
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 400;
+  border: 1px solid;
+  padding: 4px 7px;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+.debrief.hero {
+  display: block;
+}
+.debrief .location {
+  display: block;
+}
+.debrief .location p {
+  font: 19px/1.16 var(--crt);
+  color: var(--screen);
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+  margin-top: 14px;
+}
+.debrief .location p b {
+  font-weight: 400;
+  color: var(--gold);
+  text-transform: uppercase;
 }
 .job,
 .job > .padding {
@@ -69,7 +120,8 @@
   font-size: 12px;
 }
 .liveHead .sponsor {
-  color: var(--muted);
+  font: 19px/1 var(--crt);
+  white-space: nowrap;
 }
 .live .viewport {
   background: #060c08;
@@ -347,6 +399,16 @@ body::after {
   position: absolute;
   display: block;
 }
+.photoRef {
+  position: absolute;
+  top: 11px;
+  left: 19px;
+  background: #07110de3;
+  color: var(--bright);
+  padding: 3px 7px;
+  font: 17px/1 var(--crt);
+  letter-spacing: 1px;
+}
 .sitrep figcaption {
   position: absolute;
   inset: auto 0 0;
@@ -386,6 +448,25 @@ body::after {
   width: 100%;
   min-height: 40px;
   justify-content: start;
+}
+.clientCode {
+  color: var(--client);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.clientCode svg {
+  width: 23px;
+  height: 18px;
+}
+.offer.cursor .clientCode,
+.register .offer:hover .clientCode {
+  color: inherit;
+  --inset: var(--screen);
+}
+.register:has(.offer:hover) .cursor:not(:hover) .clientCode {
+  color: var(--client);
+  --inset: #102129;
 }
 .columns span:nth-child(4) {
   font-size: 18px;
@@ -504,7 +585,6 @@ body::after {
   font-weight: 400;
 }
 .body .job p,
-.body .job .parties,
 .body .rates span,
 .debrief .location {
   font: 21px/1.14 var(--crt);

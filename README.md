@@ -6,7 +6,11 @@ A single-player browser game about running an independent private military compa
 
 ## Phase 5 · A living Vardania
 
-Press **0** at base for the campaign map. Click a sector or use the arrow keys, turn the wheel to zoom and click the zoom readout to reset. Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Check the district wire for rival activity and compare the next morning’s front, freight rate and contracts.
+Press **0** at base for the Orna district map. Click a sector or use the arrow keys, turn the wheel to zoom and click the zoom readout to reset. The **Front** sheet marks garrisons with crossed rectangles and contested ground with diamonds. Longer arrows show greater pressure from the U.S. Army in blue or the Soviet Army in red.
+
+Press **F** to switch to the **Contracts** sheet. The envelopes show who will pay Blackridge to operate in each sector, even behind enemy lines. Major Harlan uses **CEDAR** for U.S. orders. Major Sokolov uses **VOLNA** for Soviet orders. Follow a telex from briefing to field monitor and debrief by its call sign, day and map grid. For example, **VOLNA 001/3473** is the first day’s Soviet order at Belov Mill.
+
+Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Check the district wire for rival activity and compare the next morning’s front, freight rate and contracts. Radio Vardania covers Parliament and the front. After a deployment, local shelters report how many residents found beds or need help.
 
 - **The war advances one day per deployment or rest.** Northstar works for the U.S. Army and Vympel Group works for the Soviet Army. They attempt to open supply routes and move to neighbouring sectors. Taking a job where a rival is active blocks its operation. Control changes when pressure reaches a coloured end of the bar. Neighbouring garrisons reinforce each other, but a long front stretches an army’s reserves. A weakening garrison can withdraw before the other army takes over. A sector you visit gets two nights of respite.
 - **Politics and trade affect the field.** Parliament changes policy every three days. The Home Guard backs the Americans and the Workers’ Front favours the Soviets. Control, shortages and VIP missions influence their strength. Strikes, curfews, levies and relief corridors affect supplies or civilian movements. Each sector supplies a dealer. Better stocks and trust lower freight costs after opening day.
@@ -21,11 +25,11 @@ Press **0** at base for the campaign map. Click a sector or use the arrow keys, 
 | Search and rescue | Recover two wounded aircrew at their beacon positions in 75 seconds. Each handoff pays half. Operation Lifeline remains a separate one-time rescue. |
 | Reconnaissance | Accumulate 12 seconds with an unpinned scout in the listening zone, even under contest. Success gives seven days of local intelligence. |
 | Evacuation | Cover three bus departures within 90 seconds. Each takes eight uninterrupted seconds and shelters up to 80 residents, even if the contract fails. |
-| Recovery | Hold the crash site for six seconds, then return the recorder to the western handoff for six seconds. |
+| Recovery | Hold the crash site for six seconds, then return the reconnaissance film to the western handoff for six seconds. |
 | Village defense | Protect the shelter for 75 seconds or clear the patrol. Enemy incursions add up to a 12-second limit. |
 | VIP protection | Keep the original leader on their feet and secure the meeting site with that leader for 12 consecutive seconds. |
 
-The field monitor models trucks, buses, the recorder and the envoy through zone objectives, checkpoint changes and the protective detail. The two wounded aircrew are individual casualties. Use **Advance** to push on to a second checkpoint.
+The field monitor models trucks, buses, the film and the envoy through zone objectives, checkpoint changes and the protective detail. The two wounded aircrew are individual casualties. Use **Advance** to push on to a second checkpoint.
 
 ## v0.9.7 · Field camera
 
