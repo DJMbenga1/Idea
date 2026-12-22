@@ -4,6 +4,27 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## v0.11.1 · Wartime supply
+
+**L · Freight** opens the quartermaster’s register between operations. On Friday 14 March, choose between immediate release from pre-positioned stock in Orna and a 20% saving on scheduled imports. Both draw on the same dealer allocation. From 15 March the two import houses take prepaid orders only. Local essentials and used equipment remain available for immediate purchase.
+
+| Supplier | Service | Transit point | Departure days |
+| --- | --- | --- | --- |
+| Atlantic Line · U.S. | Airlift | Karsk Valley | Monday, Wednesday, Friday |
+| Volga Export · Soviet | Rail | Lesna Depot | Tuesday, Thursday, Saturday |
+
+Each departure reaches Orna the next morning. Orders from one supplier on the same day share a manifest. Weapons reserve four depot slots including the three loaded magazines. Until the quartermaster signs for a shipment, you cannot issue or resell it. **L** still selects the flare in battle.
+
+**The choice at the checkpoint.** Try ordering a CAR-15 on Atlantic Line, then completing a paid Soviet patrol before it arrives. The briefing warns you that the U.S. liaison will hold the order. Rival control of the transit point, an opposing retainer, a lead of two paid jobs for the other side or supplier standing of −2 or worse can also block clearance on arrival.
+
+- Request a military escort for delivery the next day. Filing the certificate costs one point of standing with the opposing side.
+- Pay a neutral carrier 10% of the invoice, rounded up with a $40 minimum. Delivery takes two more days.
+- Return the shipment for an 80% credit. This also happens if the reply deadline passes after two days.
+
+The routes, schedules, rates and clearance rules are fictional assumptions for Vardania.
+
+**Magazine issue.** The 7.62×39 AKM and RPK accept both 30- and 40-round boxes. The magazine’s serial, capacity and remaining rounds follow it through swaps and battlefield handovers. v0.9.9 combat rules apply to new engagements. Older recordings and battles in progress retain their original supply. Legacy 45-round RPK magazines convert to 40 rounds with the surplus returned to loose stores, after check-in if a battle is underway.
+
 ## v0.11.0 · Company command
 
 **14 March 1986, Orna bridge.** Press **2** and open the cable from Evan Hayes. He wants a better day rate after the evacuation. Negotiate in $5 steps, promise a hearing in seven days, offer a promotion or refuse. An acting deputy gets first consideration for the second post during deployment. Formal promotion still uses the service and qualification rules. Voss is close to Hayes, so watch what happens to both men. A higher rate can bring a matching request, an appointment can cause a rivalry, and refusal can trigger a retention demand.
@@ -117,19 +138,19 @@ Press **6** at base. Select Voss and issue the steel helmet from **Stores**. Rot
 ### Packing for a contract
 
 - **Stores** opens on unassigned gear. Select a loadout slot to see the selected operator’s issue, spares and teammates’ assignments. A new recruit brings a weapon, five full magazines, a radio, a pack and a dressing. Each founding company also has a spare helmet, two dressings and 180 loose rounds.
-- **Magazines** keep their own serials and round counts. AKM and RPK magazines fit different weapons but draw from the same 7.62×39 stock. The CAR-15 uses 5.56×45 and the M14 uses 7.62×51. Fill or unload a single magazine, or use **Top up** to draw loose rounds for all issued magazines. Changing weapons returns incompatible magazines and draws up to five loaded ones that fit. A working weapon and at least one loaded magazine are required for deployment, including reserves.
+- **Magazines** keep their own serials and round counts. AKM and RPK magazines are interchangeable and draw from the same 7.62×39 stock. The CAR-15 uses 5.56×45 and the M14 uses 7.62×51. Fill or unload a single magazine, or use **Top up** to draw loose rounds for all issued magazines. Changing weapons returns incompatible magazines and draws up to five loaded ones that fit. A working weapon and at least one loaded magazine are required for deployment, including reserves.
 - **Carrying capacity** is 12 kg, or 22 kg with a pack. Load affects movement and fatigue. Each operator can carry up to eight magazines and four dressings. Medics still treat wounds faster. Assigning a medic consumes no supplies and creates no extra dressings.
 - **Protection and support.** A helmet reduces head impact energy according to its condition. Vest damage persists in individual front and back zones. The displayed vest condition is the weakest zone. A radio enables contact reports, calls for aid, cover requests and long-range formation orders. Without one, a soldier can still follow close visual signals. Optics reduce spread and brakes reduce recoil.
 
 ### Supply and recovery
 
-**Dealers** refresh daily. Orna Supply stocks essentials. Atlantic Line and Volga Export offer different imports, with prices and availability affected by standing after opening day. Karsk Surplus carries single lots, including worn weapons and armor. A weapon purchase includes three full magazines. Separate magazines arrive empty. Loose rounds come in boxes of 60. Selling a spare magazine returns its contents to stores. Purchases, repairs and sales appear in Finances.
+**Dealers** refresh daily. Orna Supply stocks essentials. Atlantic Line and Volga Export offer different imports, with prices and availability affected by standing after opening day. Karsk Surplus carries single lots, including worn weapons and armor. Track scheduled imports in **Freight [L]**. A weapon purchase includes three full magazines. Separate magazines arrive empty. Loose rounds come in boxes of 60. Selling a spare magazine returns its contents to stores. Purchases, repairs and sales appear in Finances.
 
 The **Quartermaster return** lists spent ammunition, used dressings, recovered and lost items, and gear below 60% condition. The company pays for ammunition at purchase. A live chambered or jammed round comes back with its weapon. Passed magazines follow their final carrier. Securing a regular sector recovers dropped magazines and can yield one enemy weapon and magazine. A rescue mission has no battlefield sweep. Unrecovered gear carried by a dead, retired or captured operator is lost. Uncalled reserves keep their issue unchanged.
 
 **Service** lists worn items, including issued equipment. Wear increases the chance of a jam. At zero condition a weapon needs repair before deployment. Repairs restore full condition, including damaged plate zones. Older companies start recording wear when their equipment enters service.
 
-Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the v0.9.8 simulation rules. The playground and older replays retain their original equipment.
+Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the v0.9.9 simulation rules. Older replays retain their original equipment.
 
 ## v0.9.6 · Barracks
 
@@ -480,7 +501,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.8.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.9.
 
 ## Physical reality in 0.6.12
 
@@ -732,7 +753,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.7 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.8. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.8 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.9. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

@@ -49,6 +49,8 @@ import { Dossier } from './dossier'
 import { memberById } from './career'
 import './dossier.css'
 import { Armory } from './armory'
+import { Freight } from './freightBoard'
+import { openFreight } from './freight'
 const pages = {
   Overview,
   Inbox,
@@ -60,8 +62,9 @@ const pages = {
   Finances: Finance,
   Reports,
   HQ: Headquarters,
+  Freight,
 }
-const programs = Object.keys(pages) as Page[]
+const programs = (Object.keys(pages) as Page[]).filter((p) => p !== 'Freight')
 type Dialog = 'barracks' | 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile'
 // The optional veteran edition opens a simulated squad in its own save slot.
 const example = document.getElementById('example-company')?.textContent
@@ -92,6 +95,8 @@ function App() {
   const [message, jump] = useState<number>()
   const [other, showOther] = useState<number>()
   const [pair, choosePair] = useState<number[]>()
+  const [facilities, openFacilities] = useState(false)
+  const [network, setNetwork] = useState<number>()
   const [quartermaster, selectOperator] = useState<number>()
   const [student, chooseStudent] = useState<UI['student']>()
   const [job, brief] = useState<Mission>(),
@@ -120,6 +125,8 @@ function App() {
   }
   function go(p: Page) {
     jump(undefined)
+    setNetwork(undefined)
+    openFacilities(false)
     setPage(p)
     show(undefined)
     brief(undefined)
@@ -168,10 +175,17 @@ function App() {
       setReplay({ record: { ...r.record, tick: Math.round(e.time * hz) }, moment })
       window.scrollTo(0, 0)
     },
+    facilities,
+    depot: () => {
+      go('HQ')
+      openFacilities(true)
+    },
     quartermaster,
-    armory: (id) => {
+    network,
+    armory: (id, n) => {
       selectOperator(id)
       go('Armory')
+      setNetwork(n)
     },
     student,
     train: (id, drill) => {
@@ -221,6 +235,7 @@ function App() {
       else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
       else if (key === 'b') ui.barracks()
       else if (key === 'o') ui.offDuty()
+      else if (key === 'l') go('Freight')
       else if (key === 'm') show('manual')
       else if (key === 's') show('settings')
       else if (key === 'n' && !end) show('advance')
@@ -272,7 +287,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.11</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.11.1</span>
           </button>
           <span className="spacer" />
           <Alignment work={c.management.work} open={() => go('Contracts')} />
@@ -380,6 +395,9 @@ function App() {
             <kbd>B</kbd>Barracks{' '}
             {c.team.some(tired) ? ' · ' + c.team.filter(tired).length + ' tired' : ''}
           </button>
+          <button aria-keyshortcuts="L" onClick={() => go('Freight')}>
+            <kbd>L</kbd>Freight{openFreight(c).length ? ' · ' + openFreight(c).length : ''}
+          </button>
           <span className="spacer" />
           <button disabled={end} onClick={() => show('advance')}>
             <kbd>N</kbd>Advance day
@@ -444,17 +462,32 @@ function App() {
             </p>
             <h3>Keyboard</h3>
             <p>
-              Keys 1 through 9 open the corresponding menu. On Overview, use the up and down arrows to
-              select a contract and Enter to review it. Escape closes a file. M opens this manual, P
-              opens the playground, S opens settings and N opens the next-day confirmation.
+              Keys 1 through 9 open the corresponding menu. Press 0 for HQ and L for freight. On
+              Overview, use the up and down arrows to select a contract and Enter to review it. Escape
+              closes a file. M opens this manual, P opens the playground, S opens settings and N opens
+              the next-day confirmation.
             </p>
-            <h3>Equipment and logistics · v0.10.0</h3>
+            <h3>Wartime freight · L</h3>
+            <p>
+              On 14 March, buy from stocks already in Orna or save 20% by ordering on the next flight or
+              train. From 15 March, all imports travel on scheduled services. Orna Supply and Karsk
+              Surplus still issue locally. Orders are prepaid and reserve depot space. Check Freight for
+              arrival dates and answer any hold in the Inbox.
+            </p>
+            <p>
+              The liaison office checks the route on arrival. Enemy control, standing at −2 or below, an
+              opposing retainer or an opposing lead of two paid jobs can stop a load. Getting paid by the
+              other side in transit also triggers a hold. Request an escort, pay a neutral carrier or
+              recover 80% of the invoice.
+            </p>
+            <h3>Equipment and logistics</h3>
             <p>
               Press 6 to open the Armory. Pick an operator, then select a slot to see his issue, matching
               stores and dealer offers. Return an item before issuing it to a teammate. A weapon change
               stows incompatible magazines and draws up to five loaded ones. Dealer weapons include three
-              full magazines. Spare magazines come empty. Top up draws loose rounds of the right caliber.
-              Everyone deploying needs a working weapon and ammunition.
+              full magazines. The AKM and RPK share 30- and 40-round magazines. Spare magazines come
+              empty. Top up draws loose rounds of the right caliber. Everyone deploying needs a working
+              weapon and ammunition.
             </p>
             <p>
               Each recruit brings a starter kit. The pack raises the carrying limit from 12 to 22 kg.
@@ -1056,7 +1089,7 @@ function App() {
                 className="primary"
                 onClick={() => {
                   change((d) => advance(d))
-                  go(page === 'Training' && !job && !r ? 'Training' : 'Overview')
+                  go((page === 'Training' || page === 'Freight') && !job && !r ? page : 'Overview')
                 }}
               >
                 Confirm <ChevronsRight />

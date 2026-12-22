@@ -1,17 +1,23 @@
 import { edge } from './attributes'
 import { impairment } from './care'
-import { clamp, weapons } from './model'
+import { clamp, magazineKg, weapons } from './model'
 import type { Battle, Unit } from './sim'
 
 export function loadKg(u: Unit) {
   const gun = weapons[u.s.gun]
+  // Count by size so the original load calculation for old recordings
+  // retains exactly the same floating-point evaluation order.
+  const count = u.spares.length + Number(!!u.inserted)
+  let long = Number(u.inserted?.capacity === 40)
+  for (const m of u.spares) if (m.capacity === 40) long++
+  const boxes = (count - long) * magazineKg() + long * magazineKg(40)
   return (
     gun.weight +
     (u.s.equipment?.extraKg ?? 0) +
     (u.s.plates ? 6 : 0) +
     (u.kit ? 0.3 : 0) +
     u.sparesMedical * 0.3 +
-    (u.spares.length + Number(!!u.inserted)) * 0.18 +
+    boxes +
     (u.mag + u.ammo) * gun.roundWeight
   )
 }

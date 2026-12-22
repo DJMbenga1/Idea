@@ -1,3 +1,16 @@
+import {
+  arrivals,
+  contents,
+  forwardingFee,
+  held,
+  invoice,
+  refund,
+  reserved,
+  resolveFreight,
+  routes,
+  slotsNeeded,
+  type Cargo,
+} from './freight'
 import type { Company, Mail, Page } from './campaign'
 import { cash, clamp, date, last, soldier, type Soldier, type Mission, type Standing } from './model'
 import { entry, register, negotiate, asking, promote, promotion, ranks } from './career'
@@ -60,6 +73,7 @@ export type Management = {
   fuelSold?: number
 }
 export type Kind =
+  | 'customs'
   | 'exclusive'
   | 'pay'
   | 'review'
@@ -78,6 +92,7 @@ export type Kind =
 export type Dispatch = {
   serial: number
   kind: Kind
+  manifest?: string
   due: number
   person?: number
   answer?: string
@@ -184,8 +199,8 @@ export function grievance(c: Company, s: Soldier, founding = false) {
 export const bunks = (c: Company) => Math.min(12, 6 + c.management.levels.Quarters * 4)
 export const storage = (c: Company) => 24 + c.management.levels.Depot * 16
 export const stored = (c: Company) => c.stores.items.filter((i) => i.holder == null).length
-export const fits = (c: Company, slot: string) =>
-  slot === 'Ammo' || stored(c) + (slot === 'Weapon' ? 4 : 1) <= storage(c)
+export const fits = (c: Company, slot: Cargo['slot']) =>
+  slot === 'Ammo' || stored(c) + reserved(c) + slotsNeeded(slot) <= storage(c)
 export const insured = (c: Company, day = c.day) => c.management.insuredUntil > day
 export const trainingBoost = (c: Company) =>
   c.management.fuelSold === c.day
@@ -355,6 +370,38 @@ export function options(c: Company, m: Mail) {
   const s = c.team.find((v) => v.id === d.person)
   if (d.person != null && !s) return list
   switch (d.kind) {
+    case 'customs': {
+      const cargo = held(c, d.manifest)
+      if (!cargo) break
+      const other = routes[cargo.client].opposite
+      add(
+        'declare',
+        'Request military escort',
+        'File the end-user certificate with the ' +
+          cargo.client +
+          ' liaison. Their convoy delivers on ' +
+          date(c.day + 1) +
+          '. ' +
+          other +
+          ' standing falls by one point, to a minimum of −4.',
+      )
+      add(
+        'reroute',
+        'Hire a neutral carrier',
+        'A bonded haulier will bypass the checkpoint and deliver on ' +
+          date(c.day + 2) +
+          '. Both liaison offices stay out of it.',
+        forwardingFee(cargo),
+      )
+      add(
+        'return',
+        'Return to sender',
+        'Recover ' +
+          cash(refund(cargo)) +
+          ' and free the depot space. The supplier retains the rest for carriage.',
+      )
+      break
+    }
     case 'exclusive':
       add(
         'pact',
@@ -522,6 +569,11 @@ export function reply(c: Company, serial: number, key: string, amount?: number) 
   const t = s && signArticles(c, s),
     f = s && c.files[s.id]
   if (d.person != null && !s) return
+  if (d.kind === 'customs' && d.manifest) {
+    const answer = resolveFreight(c, d.manifest, key)
+    if (answer) finish(m, answer)
+    return
+  }
   if (key === 'renew') {
     agreement(c, s.id, 28, t.bonus, t.hazard)
     return
@@ -839,6 +891,7 @@ export function morning(c: Company) {
     }
     if (c.day >= d.due) {
       const fallback: Partial<Record<Kind, string>> = {
+        customs: 'return',
         pay: 'refuse',
         review: 'refuse',
         leave: 'deny',
@@ -853,6 +906,31 @@ export function morning(c: Company) {
       if (key) mail(c, 'Deadline missed — ' + m.title, d.answer!, m.link)
     }
   }
+  arrivals(c, (f) => {
+    const detail = routes[f.client].name + ' · ' + contents(f) + ' · ' + cash(invoice(f)) + '. '
+    if (f.state === 'Held') {
+      mail(
+        c,
+        'Transit papers withheld — ' + f.id,
+        detail +
+          f.reason +
+          ' The freight office needs instructions before ' +
+          date(c.day + 2) +
+          ' or the load goes back for a ' +
+          cash(refund(f)) +
+          ' credit.',
+        'Freight',
+        { serial: h.nextSerial++, kind: 'customs', manifest: f.id, due: c.day + 2 },
+      )
+    } else {
+      mail(
+        c,
+        'Depot receipt — ' + f.id,
+        detail + 'Quartermaster has signed for the shipment. Ready for issue in the Armory.',
+        'Armory',
+      )
+    }
+  })
   for (const s of c.team) {
     const t = signArticles(c, s)
     if (t.review && t.review <= c.day) {

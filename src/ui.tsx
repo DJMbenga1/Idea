@@ -1,3 +1,4 @@
+import { openFreight } from './freight'
 import { Agencies, FinanceDesk, Rota } from './headquarters'
 import { Deadline } from './telex'
 import { active, bunks, supplements } from './management'
@@ -68,7 +69,10 @@ import { Preview } from './view'
 export type UI = {
   message?: number
   quartermaster?: number
-  armory: (id?: number) => void
+  facilities: boolean
+  depot: () => void
+  network?: number
+  armory: (id?: number, network?: number) => void
   c: Company
   go: (page: Page) => void
   change: (fn: (draft: Company) => void) => void
@@ -598,6 +602,14 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             )}
             <Details m={m} />
             <Deadline c={c} />
+            {openFreight(c)
+              .filter((f) => f.state === 'Booked' && f.client !== m.client)
+              .map((f) => (
+                <p className="red" key={f.id}>
+                  Payment from {m.client} will hold {f.client} shipment {f.id} for review on{' '}
+                  {date(f.arrival)}. Check Freight [L].
+                </p>
+              ))}
             {c.management.retainer && m.client !== c.management.retainer.client && (
               <p className="red">
                 Deploying breaks the {c.management.retainer.client} retainer. $1,200 will be withheld
@@ -1302,6 +1314,7 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
       {(r.record.rules === '0.9.5' ||
         r.record.rules === '0.9.6' ||
         r.record.rules === '0.9.7' ||
+        r.record.rules === '0.9.8' ||
         r.record.rules === campaignRules) && (
         <section className="panel talkQueue">
           <label>Combat strain</label>
@@ -1309,6 +1322,7 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
             ui.c.team.length > 0 &&
             (r.record.rules === '0.9.6' ||
               r.record.rules === '0.9.7' ||
+              r.record.rules === '0.9.8' ||
               r.record.rules === campaignRules) && (
               <button className="secondary" onClick={() => ui.barracks()}>
                 [B] Barracks · {ui.c.team.filter(tired).length} tired

@@ -1,0 +1,179 @@
+.body .heading:has(+ .freight) {
+  padding: 14px 0;
+}
+.freight {
+  --amber: #ffd18c;
+  display: grid;
+  gap: 17px;
+  font-size: 13px;
+}
+.services {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.serviceSheet,
+.waybills {
+  background: var(--panel);
+  border: 1px solid var(--trace);
+}
+.serviceSheet {
+  --ink: #9ad3ff;
+}
+.serviceSheet + .serviceSheet {
+  --ink: #ffac92;
+}
+.serviceTitle,
+.freightLine,
+.clearance,
+.manifestHead,
+.freightFoot,
+.emptyFreight {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.serviceTitle,
+.manifestHead {
+  padding: 11px 18px;
+  background: #11251a;
+  border-bottom: 1px solid var(--line);
+}
+.serviceTitle {
+  background:
+    repeating-linear-gradient(90deg, #56866a0c 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(#56866a0c 0 1px, transparent 1px 12px), #102419;
+}
+.freightMark {
+  width: clamp(95px, 9vw, 123px);
+  color: var(--ink);
+}
+.serviceTitle h3 {
+  font: 28px/1 var(--crt);
+  color: var(--bright);
+}
+.serviceTitle label {
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.serviceTitle button {
+  min-height: 34px;
+  font: 20px var(--crt);
+  text-transform: uppercase;
+  padding: 0 12px;
+  gap: 7px;
+}
+.freightLine {
+  gap: 9px;
+  color: var(--screen);
+  padding: 18px;
+}
+.freightLine i {
+  flex: 1;
+  height: 1px;
+  border-top: 1px dashed var(--trace);
+  position: relative;
+}
+.freightLine i:after {
+  content: '';
+  position: absolute;
+  border: solid transparent 4px;
+  border-left-color: var(--screen);
+  right: -4px;
+  top: -4.5px;
+}
+.freightLine b {
+  color: var(--bright);
+}
+.timetable {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 0.85fr;
+  padding: 0 18px 14px;
+  font: 21px var(--crt);
+  text-transform: uppercase;
+}
+.timetable label {
+  margin-bottom: 4px;
+}
+.clearance {
+  border-top: 1px solid var(--line);
+  padding: 11px 18px;
+  min-height: 46px;
+  font-size: 12px;
+}
+.clearance b {
+  white-space: nowrap;
+  color: var(--bright);
+  text-transform: uppercase;
+}
+.clearance span,
+.manifestHead span,
+.freightFoot p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.freight .caution {
+  color: var(--amber);
+}
+.manifestHead {
+  padding-block: 9px;
+}
+.manifestHead button,
+.freightFoot button {
+  gap: 5px;
+}
+.emptyFreight {
+  justify-content: center;
+  padding: 38px 20px;
+  color: var(--trace);
+}
+.emptyFreight p {
+  font-size: 13px;
+}
+.emptyFreight h3 {
+  color: var(--light);
+}
+.freightList {
+  overflow: auto;
+  max-height: clamp(200px, calc(100vh - 584px), 460px);
+  scrollbar-color: var(--line) var(--bg);
+}
+.manifestRow {
+  display: grid;
+  grid-template-columns: 90px 1fr 100px 150px 110px;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 11px 18px;
+}
+.manifestRow + .manifestRow {
+  border-top: 1px dashed var(--line);
+}
+.manifestRow b {
+  font: 21px/1 var(--crt);
+  text-transform: uppercase;
+}
+.manifestRow small {
+  display: block;
+  margin-top: 3px;
+}
+.manifestRow .cause {
+  grid-column: 2/-1;
+}
+.freightFoot {
+  justify-content: space-between;
+}
+@media (max-height: 790px) {
+  .freight {
+    gap: 12px;
+  }
+  .freightLine {
+    padding-block: 13px;
+  }
+  .freightList {
+    max-height: calc(100vh - 512px);
+    min-height: 160px;
+  }
+  .emptyFreight {
+    padding-block: 28px;
+  }
+}

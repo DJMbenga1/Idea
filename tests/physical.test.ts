@@ -215,7 +215,8 @@ test('a rewind during flight has no future impacts and reproduces every shot and
     assert.deepEqual(copy.units[i].shotLog, u.shotLog)
     assert.deepEqual(copy.units[i].spares, u.spares)
     assert.deepEqual(copy.units[i].plates, u.plates)
-    assert.equal(u.mag + u.ammo + u.shots + u.duds, 5 * weapons[u.s.gun].mag)
+    // The unversioned simulation kept 45 rounds per RPK magazine.
+    assert.equal(u.mag + u.ammo + u.shots + u.duds, 5 * (u.s.gun === 3 ? 45 : weapons[u.s.gun].mag))
   }
 })
 

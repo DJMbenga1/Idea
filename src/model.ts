@@ -65,11 +65,18 @@ export const weapons = [
     speed: 745,
     spread: 1.2,
     burst: 5,
-    mag: 45,
+    mag: 40,
     interval: 2,
     weight: 5.1,
   },
 ]
+// The 7.62×39 AKM and RPK accept each other's box magazines. A shared
+// cartridge alone is not sufficient to establish magazine compatibility.
+export const acceptsMagazine = (gun: number, model: number) =>
+  gun === model || (gun === 0 && model === 3) || (gun === 3 && model === 0)
+// Nominal empty box mass in kilograms. The longer 40-round box has a
+// heavier body. The old 45-round simulation retains its original mass.
+export const magazineKg = (capacity?: number) => (capacity === 40 ? 0.26 : 0.18)
 export const temperaments = ['Methodical', 'Assertive', 'Watchful', 'Cautious', 'Protective'] as const
 export type Temperament = (typeof temperaments)[number]
 export type TeamRole = 'Flexible' | 'Mover' | 'Guard'
@@ -332,7 +339,8 @@ export type Rules =
   | '0.9.6-visual'
   | '0.9.7'
   | '0.9.8'
-export const campaignRules: Rules = '0.9.8'
+  | '0.9.9'
+export const campaignRules: Rules = '0.9.9'
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||
@@ -350,6 +358,7 @@ export const livingRules = (rules: Rules) =>
   rules === '0.9.5-visual' ||
   rules === '0.9.6-visual' ||
   rules === '0.9.7' ||
+  rules === '0.9.8' ||
   rules === campaignRules
 export interface RecordBattle {
   rules?: Rules

@@ -1,7 +1,7 @@
 import { freshArmor, type Armor } from './armor'
 import type { Company } from './campaign'
 import { post } from './ledger'
-import { weapons, type Soldier } from './model'
+import { acceptsMagazine, magazineKg, weapons, type Soldier } from './model'
 
 export const slots = [
   'Weapon',
@@ -41,7 +41,7 @@ export interface Stores {
 export interface Equipment {
   serial?: string
   condition: number
-  magazines: { id: string; rounds: number }[]
+  magazines: { id: string; rounds: number; capacity?: number }[]
   dressings: number
   armor?: Armor
   helmet: number
@@ -89,8 +89,13 @@ export function spec({ slot, model }: Product) {
       return {
         name: w.name + ' magazine',
         price: 35,
-        kg: 0.18,
-        detail: caliber(model) + ' · ' + w.mag + ' rounds · sold empty',
+        kg: magazineKg(w.mag),
+        detail:
+          caliber(model) +
+          ' · ' +
+          w.mag +
+          ' rounds · sold empty' +
+          (acceptsMagazine(0, model) ? ' · AKM / RPK' : ''),
       }
     case 'Ammo':
       return {
@@ -158,6 +163,16 @@ export function provision(c: Company) {
   addAsset(c, 'Dressing', 'Founding stock')
   c.stores.loose['7.62×39'] = 180
 }
+// Older companies used a 45-round RPK. Keep excess live cartridges as
+// loose stock. For a battle in progress the snapshot owns these rounds
+// until check-in, so defer the conversion until then.
+export function reconcileMagazines(c: Company) {
+  for (const m of c.stores.items) {
+    if (m.slot !== 'Magazine' || m.model !== 3 || m.rounds <= weapons[3].mag) continue
+    c.stores.loose[caliber(m.model)] += m.rounds - weapons[3].mag
+    m.rounds = weapons[3].mag
+  }
+}
 export const issued = (c: Company, id: number) => c.stores.items.filter((i) => i.holder === id)
 export const mass = (item: Asset) => spec(item).kg + item.rounds * weapons[item.model].roundWeight
 export const weight = (items: Asset[]) => items.reduce((n, i) => n + mass(i), 0)
@@ -185,7 +200,7 @@ export function outfitted(c: Company, s: Soldier): Soldier {
       condition: gun?.condition ?? 0,
       magazines: items
         .filter((i) => i.slot === 'Magazine')
-        .map(({ id, rounds }) => ({ id, rounds }))
+        .map(({ id, rounds, model }) => ({ id, rounds, capacity: weapons[model].mag }))
         .sort((a, b) => b.rounds - a.rounds),
       dressings: items.filter((i) => i.slot === 'Dressing').length,
       ...(armor ? { armor: structuredClone(armor) } : {}),
@@ -218,7 +233,8 @@ export function exchange(c: Company, id: number, item: Asset) {
   const group = items.filter((i) => i.slot === slot)
   let next = items.filter((i) => i !== item)
   if (taking) {
-    if (slot === 'Magazine' && item.model !== gun?.model) return 'Weapon mismatch'
+    if (slot === 'Magazine' && (!gun || !acceptsMagazine(gun.model, item.model)))
+      return 'Weapon mismatch'
     if ((slot === 'Brake' || slot === 'Optic') && !gun) return 'Issue a weapon first'
     if (slot === 'Magazine' && group.length >= 8) return 'Eight magazines maximum'
     if (slot === 'Dressing' && group.length >= 4) return 'Four dressings maximum'
@@ -227,14 +243,20 @@ export function exchange(c: Company, id: number, item: Asset) {
   } else if (item.holder !== id) return 'Already assigned'
   if (slot === 'Weapon') {
     next = next.filter((i) => {
-      if (i.slot === 'Magazine') return taking && i.model === item.model
+      if (i.slot === 'Magazine') return taking && acceptsMagazine(item.model, i.model)
       if (i.slot === 'Optic' || i.slot === 'Brake') return taking
       return true
     })
     if (taking) {
       let count = next.filter((i) => i.slot === 'Magazine').length
       const mags = c.stores.items
-        .filter((i) => i.slot === 'Magazine' && i.holder == null && i.model === item.model && i.rounds)
+        .filter(
+          (i) =>
+            i.slot === 'Magazine' &&
+            i.holder == null &&
+            acceptsMagazine(item.model, i.model) &&
+            i.rounds,
+        )
         .sort((a, b) => b.rounds - a.rounds)
       for (const m of mags) {
         if (count >= 5) break
