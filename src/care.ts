@@ -1,4 +1,5 @@
-import { careExchange, aidReach } from './social'
+import { memoryOf, strength } from './impressions'
+import { rememberDuring, careExchange, aidReach } from './social'
 import { edge } from './attributes'
 import { triageScore, waiting } from './triage'
 import { collect } from './evacuation'
@@ -177,6 +178,14 @@ export function assess(b: Battle, u: Unit) {
     }
   }
   if (!patient || !stop) return collect(b, u)
+  const memory = memoryOf(u, patient.s.id, 'Rescue')
+  if (memory)
+    rememberDuring(
+      b,
+      u,
+      memory,
+      'Willing to go ' + strength(memory) / 4 + ' m farther to return the favour.',
+    )
   if (u.human.response?.kind === 'Fighting back') u.human.response = undefined
   u.aid = {
     ...(!u.kit ? { usePatientKit: true } : {}),

@@ -1,4 +1,6 @@
+import { memories, type MemoryKind, type Habit } from './impressions'
 import {
+  last,
   currentRules,
   type Rules,
   temperaments,
@@ -34,6 +36,9 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  habit?: Habit
+  memory?: Exclude<MemoryKind, 'Witnessed loss'>
+  rememberFace?: number
   character?: import('./social').Character
   confidence?: number
   attachment?: number
@@ -121,13 +126,30 @@ export function member(config: Slot, side: number) {
   s.id += side * 100
   return s
 }
-function detail(squad: Squad, side: number, personal: boolean) {
+function detail(squad: Squad, side: number, personal: boolean | '0.9.1') {
   const group = squad.roster.map((s) => member(s, side))
   if (personal)
     group.forEach((s, i) => {
       const slot = squad.roster[i]
       if (slot.character) s.character = { ...slot.character }
       const mate = group[teammate(squad.roster, i)]
+      if (personal === true) {
+        if (slot.habit) s.habit = slot.habit
+        const other =
+          slot.rememberFace == null ? mate : group.find((v) => v.face === slot.rememberFace && v !== s)
+        const kind = slot.memory
+        if (other && kind)
+          s.recollections = [
+            {
+              kind,
+              peer: other.id,
+              name: last(other),
+              day: 0,
+              operation: 'Playground',
+              left: memories[kind].duration,
+            },
+          ]
+      }
       if (mate) {
         s.trust = { [mate.id]: slot.confidence ?? 65 }
         s.bonds = { [mate.id]: slot.attachment ?? 65 }
@@ -136,7 +158,7 @@ function detail(squad: Squad, side: number, personal: boolean) {
     })
   return group
 }
-export function toPlan(settings: Setup, personal = false): Plan {
+export function toPlan(settings: Setup, personal: boolean | '0.9.1' = false): Plan {
   const { teams, map, objective, seed } = settings
   const [a, b] = teams
   const deputy = (team: Squad, side: number) => {

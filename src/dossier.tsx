@@ -1,3 +1,5 @@
+import { AfterAction, MemoryCard } from './afterAction'
+import { canReview } from './debrief'
 import { answer } from './conversations'
 import {
   affinity,
@@ -61,6 +63,7 @@ import {
 const sections = [
   'Profile',
   'Personality',
+  'Debrief',
   'Career',
   'Statistics',
   'Relationships',
@@ -246,6 +249,11 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
               : (ambition(s, f)?.name ?? 'All lessons learned')}{' '}
             ↗
           </button>
+          {active && (
+            <button className="fileLink" onClick={() => open('Debrief')}>
+              Debrief · {canReview(s, f) ? 'Feedback available' : (s.habit ?? 'Field habits')} ↗
+            </button>
+          )}
           <div className="ribbonRow">
             {f.ribbons.map((m) => (
               <Ribbon key={m} medal={m} />
@@ -292,7 +300,7 @@ function chronicle(f: File) {
   f.events.forEach((e, i) => list.push({ e, day: e.day, title: e.title, kind: e.kind, key: 'e' + i }))
   return list.sort((a, b) => b.day - a.day)
 }
-function Operation({ t, p }: { t: Tour; p: Props }) {
+function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) => void }) {
   const { s, ui } = p
   const c = ui.c
   const r = [...c.reports, ...(c.lifeline ? [c.lifeline] : [])].find(
@@ -332,6 +340,12 @@ function Operation({ t, p }: { t: Tour; p: Props }) {
           {field.support} completed support exchanges
         </small>
       )}
+      {!!t.review?.practice.length && <p>Practised · {t.review.practice.join(' / ')}</p>}
+      {t.review?.feedback && (
+        <p>
+          Feedback · {t.review.feedback} {t.review.reply}
+        </p>
+      )}
       {t.exchanges?.map((e, i) => (
         <p className="fileNote" key={i}>
           <b>
@@ -339,6 +353,11 @@ function Operation({ t, p }: { t: Tour; p: Props }) {
           </b>
           <br />
           {e.text}
+          {e.sourceDay != null && e.sourceDay > 0 && (
+            <button className="fileLink" onClick={() => visit(e.sourceDay!)}>
+              Original incident ↗
+            </button>
+          )}
         </p>
       ))}
       {t.notes
@@ -395,6 +414,8 @@ function Career(p: Props & { day?: number }) {
       t?.outcome,
       t ? places[t.map] : '',
       t?.notes.join(' '),
+      t?.review?.practice.join(' '),
+      t?.review?.feedback,
       t?.exchanges?.map((e) => e.kind + ' ' + e.text).join(' '),
       t?.peers.map((v) => names.get(v)).join(' '),
     ].join(' ')
@@ -514,7 +535,7 @@ function Career(p: Props & { day?: number }) {
         )}
         {current?.t && (
           <>
-            <Operation t={current.t} p={p} />
+            <Operation t={current.t} p={p} visit={(day) => pick('t' + day)} />
             {(earlier || later) && (
               <div className="fileCount">
                 {earlier && (
@@ -987,6 +1008,11 @@ function Relations({ s, f, ui, active, open }: Props) {
                 End partnership
               </button>
             )}
+            {s.recollections
+              ?.filter((m) => m.peer === v.id)
+              .map((m) => (
+                <MemoryCard key={m.kind} ui={ui} m={m} visit={(day) => open('Career', day)} />
+              ))}
             <h3 className="recentTitle">
               In the field<span>{focus.memories.length} interactions</span>
             </h3>
@@ -1331,10 +1357,20 @@ function Contract({ s, f, ui, active, candidate }: Props) {
     </div>
   )
 }
-export function Dossier({ ui, s, close }: { ui: UI; s: Soldier; close: () => void }) {
+export function Dossier({
+  ui,
+  s,
+  close,
+  initial,
+}: {
+  ui: UI
+  s: Soldier
+  close: () => void
+  initial?: 'Debrief'
+}) {
   const c = ui.c,
     f = c.files[s.id]
-  const [tab, view] = useState<Section>('Profile')
+  const [tab, view] = useState<Section>(initial ?? 'Profile')
   const [day, jump] = useState<number>()
   const ref = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -1404,6 +1440,8 @@ export function Dossier({ ui, s, close }: { ui: UI; s: Soldier; close: () => voi
             <Overview {...p} />
           ) : tab === 'Personality' ? (
             <Temperament {...p} />
+          ) : tab === 'Debrief' ? (
+            <AfterAction {...p} />
           ) : tab === 'Career' ? (
             <Career {...p} day={day} />
           ) : tab === 'Statistics' ? (

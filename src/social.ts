@@ -1,3 +1,4 @@
+import { memoryOf, origin, strength, type Recollection } from './impressions'
 // All persistent relationships use service numbers. Only the local, transient
 // state below changes during a battle. Plans are also replay checkpoints.
 import { clamp, last, random, temperaments, type Soldier } from './model'
@@ -98,7 +99,10 @@ export type ExchangeKind =
   | 'Received aid'
   | 'Partner chosen'
   | 'Discretion'
+  | 'Remembered'
+  | 'Field habit'
 export interface Exchange {
+  sourceDay?: number
   time: number
   kind: ExchangeKind
   peer: number
@@ -135,6 +139,31 @@ export function exchange(b: Battle, u: Unit, id: number, kind: ExchangeKind, tex
   const detail = text + (change ? ' Trust ' + signed(change) + '.' : '')
   state.events.push({ time: b.time, kind, peer: id, text: detail, delta: change })
   note(b, u, 'Judgment', kind, detail)
+}
+// Record an influence once, at the first point it is used. Looking at a
+// roster or replay never creates memories or advances a random stream.
+export function rememberDuring(b: Battle, u: Unit, m: Recollection | undefined, effect: string) {
+  const state = u.impressions
+  if (!m || !state || !u.social || state.recalled.has(m)) return
+  state.recalled.add(m)
+  const text = m.name + ' · ' + m.kind + ' · ' + origin(m) + '. ' + effect
+  u.social.events.push({
+    kind: 'Remembered',
+    text,
+    peer: m.peer,
+    time: b.time,
+    delta: 0,
+    sourceDay: m.day,
+  })
+  note(b, u, 'Judgment', 'Remembered', text)
+}
+export function applyHabit(b: Battle, u: Unit, choice: string, value: number) {
+  const state = u.impressions
+  if (!state?.habit || state.applied || !u.social) return
+  state.applied = true
+  const text = state.habit + ' · ' + choice + ' priority ' + signed(value) + '.'
+  u.social.events.push({ kind: 'Field habit', text, peer: u.s.id, time: b.time, delta: 0 })
+  note(b, u, 'Judgment', 'Field habit', text)
 }
 function ally(b: Battle, u: Unit, id: number) {
   return b.units.find((v) => v.side === u.side && v.s.id === id)
@@ -224,7 +253,10 @@ export function careExchange(b: Battle, u: Unit, mate: Unit) {
 }
 export function aidReach(u: Unit, mate: Unit) {
   if (!u.social || !mate.social) return 0
-  return clamp((u.social.values.Empathy - 50) * 0.048 + affinity(u.s, mate.s.id) * 0.016, -1.2, 3)
+  return (
+    strength(memoryOf(u, mate.s.id, 'Rescue')) / 4 +
+    clamp((u.social.values.Empathy - 50) * 0.048 + affinity(u.s, mate.s.id) * 0.016, -1.2, 3)
+  )
 }
 export function supportBias(u: Unit, id: number) {
   if (!u.social) return 0
@@ -265,7 +297,10 @@ export function nearbySupport(b: Battle, u: Unit) {
     if (v.panickedUntil > now) {
       if (state.panic.get(v.s.id) === v.panickedUntil) continue
       state.panic.set(v.s.id, v.panickedUntil)
-      const fear = Math.round(2 + sensitive * 0.1 + affinity(u.s, v.s.id) * 0.045)
+      const m = memoryOf(u, v.s.id, 'Nerves')
+      const shock = m?.kind === 'Shared panic' ? strength(m) : 0
+      if (shock) rememberDuring(b, u, m, 'Fear +' + shock + ' on seeing him panic again.')
+      const fear = shock + Math.round(2 + sensitive * 0.1 + affinity(u.s, v.s.id) * 0.045)
       const prior = u.human.fear
       u.human.fear = clamp(prior + fear)
       exchange(
@@ -290,29 +325,35 @@ export function nearbySupport(b: Battle, u: Unit) {
     )
       continue
     const trust = confidenceIn(u, v.s.id)
-    const attention = other.values.Empathy
+    const attention = Math.min(
+      100,
+      other.values.Empathy + (v.impressions?.habit === 'Looks after others' ? 14 : 0),
+    )
     if (
       d > 4.2 + attention * 0.048 ||
       trust < 25 ||
       (u.stress < 42 - attention * 0.23 && u.human.fear < 48 - attention * 0.23)
     )
       continue
-    const strength =
+    const influence =
       trust * 0.28 +
       affinity(u.s, v.s.id) * 0.12 +
       attention * 0.25 +
       v.s.stats.Leadership +
       (u.s.partner === v.s.id ? 7 : 0) -
       d * 1.7
-    if (strength > score) {
-      score = strength
+    if (influence > score) {
+      score = influence
       helper = v
     }
   }
   if (!helper || score < 27) return
   state.nextCalm = now + 9
   helper.social!.nextCall = now + 6
-  const relief = Math.round(clamp(score * 0.15 + sensitive * 0.05, 4, 15))
+  const memory = memoryOf(u, helper.s.id, 'Nerves')
+  const bonus = memory?.kind === 'Steady voice' ? strength(memory) : 0
+  if (bonus) rememberDuring(b, u, memory, 'A familiar voice adds ' + bonus + ' to relief.')
+  const relief = bonus + Math.round(clamp(score * 0.15 + sensitive * 0.05, 4, 15))
   const stress = Math.min(u.stress, relief)
   const fear = Math.min(u.human.fear, relief * 1.25)
   u.stress -= stress

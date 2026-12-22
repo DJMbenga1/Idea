@@ -374,6 +374,10 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
               '</p>'
             : '') +
           (buddies.length ? '<p>Alongside ' + escapeText(buddies.join(', ')) + '</p>' : '') +
+          (tour.review?.practice.length
+            ? '<p>Practised · ' + escapeText(tour.review.practice.join(' / ')) + '</p>'
+            : '') +
+          (tour.review?.feedback ? '<p>Feedback · ' + escapeText(tour.review.feedback) + '</p>' : '') +
           (tour.exchanges ?? [])
             .map(
               (e) =>
@@ -383,6 +387,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
                 escapeText(e.kind) +
                 '</strong> · ' +
                 escapeText(e.text) +
+                (e.sourceDay ? ' <a href="#d' + Number(e.sourceDay) + '">Original incident</a>' : '') +
                 '</p>',
             )
             .join('') +
@@ -426,6 +431,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
  <p>${bg.posting} · ${f.serviceYears} years of prior service. ${bg.bio}</p>
  <p>${intro}</p>${miss}
  ${s.character ? '<h3>Personality</h3><p>' + escapeText(dispositionText(s.character)) + '</p><p>' + dimensions.map((k) => k + ' ' + s.character![k]).join(' · ') + '</p>' : ''}
+ ${s.habit ? '<p><strong>Field habit</strong> · ' + escapeText(s.habit) + '</p>' : ''}
  <main>${table}</main>
  <h3>${counted(s.ops, 'deployment')} · ${counted(s.kills, 'career kill')} · ${counted(f.scars.length, 'scar')}</h3>
  ${f.qualifications.length ? '<p><strong>Qualifications</strong> · ' + escapeText(f.qualifications.join(', ')) + '</p>' : ''}

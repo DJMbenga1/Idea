@@ -42,6 +42,8 @@ export const stops = [
   'judgment',
   'reaction',
   'interaction',
+  'memory',
+  'habit',
   'wound',
   'aid',
   'casualty',
@@ -142,6 +144,14 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       return m.journal.some((e) => e.time === b.time && e.title === 'Looking over cover')
     case 'report':
       return m.contacts.some((c) => c.trail.some((e) => e.time === b.time && e.source !== 'Sight'))
+    case 'memory':
+    case 'habit':
+      return (
+        !!u.impressions &&
+        !!u.social?.events.some(
+          (e) => e.time === b.time && e.kind === (stop === 'memory' ? 'Remembered' : 'Field habit'),
+        )
+      )
     case 'interaction':
       return u.social?.events.at(-1)?.time === b.time
     case 'reaction':

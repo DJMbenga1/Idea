@@ -1,3 +1,4 @@
+import { habits, memories, origin } from './impressions'
 import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
 import { flareAge, burnout, radius as flareRadius, flareAt } from './flare'
 import { crossing } from './weather'
@@ -738,7 +739,15 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
             </span>
           ))}
         </div>
-        <p>{dispositionText(state.values)}</p>
+        {u.impressions?.habit ? (
+          <p>
+            <b>Habit · {u.impressions.habit}</b>
+            <br />
+            {habits[u.impressions.habit].effect}
+          </p>
+        ) : (
+          <p>{dispositionText(state.values)}</p>
+        )}
         {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}
       </div>
       <div className="mindSection">
@@ -758,6 +767,24 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
             </button>
           ))}
       </div>
+      {!!u.impressions?.memories.length && (
+        <div className="mindSection">
+          <div className="mindLine">
+            <label>Prior experience</label>
+            <span>At deployment</span>
+          </div>
+          {u.impressions.memories.map((m) => (
+            <p key={m.kind + m.peer}>
+              <b>
+                {m.name} · {m.kind}
+              </b>{' '}
+              · {origin(m)}
+              <br />
+              {memories[m.kind].effect} {m.discussed && 'Discussed · Half strength.'}
+            </p>
+          ))}
+        </div>
+      )}
       <div className="mindSection">
         <div className="mindLine">
           <label>{last(u.s)}’s perspective</label>
@@ -855,6 +882,8 @@ export function StudyControls({
           >
             {(medical ? medicalStops : stops)
               .filter((s) => s !== 'interaction' || !!u.social)
+              .filter((s) => s !== 'memory' || !!u.impressions)
+              .filter((s) => s !== 'habit' || !!u.impressions)
               .filter((s) => s !== 'flare' || hasFlare)
               .filter((s) => s !== 'weather change' || b.environment?.conditions.front)
               .filter((s) => s !== 'sound' || b.revision >= 18)

@@ -1,3 +1,4 @@
+import { reflect, recoverMemories, archiveDepartures } from './debrief'
 import { affinity } from './social'
 import { invite, checkPromises } from './conversations'
 import { fieldBonds, studyPairs, unpair, learnFromField } from './growth'
@@ -115,13 +116,16 @@ const formerNames: Record<string, string> = {
 }
 export function loadCompany(raw: string | null): Company {
   if (!raw) return createCompany()
-  return restoreCareers(
+  const c = restoreCareers(
     JSON.parse(raw, (_, value) =>
       typeof value === 'string'
         ? value.replace(/\b(Anja|Amina|Nora|Mira|Awa|Maeve)(?= )/g, (name) => formerNames[name])
         : value,
     ) ?? createCompany(),
   )
+  for (const s of [...c.team, ...(c.captives ?? []).map((v) => v.soldier)])
+    if (c.files[s.id]) recoverMemories(c, s, c.files[s.id])
+  return c
 }
 export const maxTeam = 12
 export const strength = (c: Company) => c.team.length + (c.captives?.length ?? 0)
@@ -652,6 +656,7 @@ export function settle(c: Company, b: Battle) {
     if (u.dead || u.lost) unpair(c, s, u.dead ? 'Killed in action.' : 'Medical retirement.')
     learnFromField(c, s, u, row)
     recordTour(c, s, u, b, c.reports[0], row)
+    reflect(c, s, u, field, row)
     const f = c.files[s.id]
     if (c.team.includes(s) && row.improvement && rating(s, s.focus) >= trainingLimit(f, s.focus))
       mail(
@@ -671,6 +676,7 @@ export function settle(c: Company, b: Battle) {
         'Personnel',
       )
   }
+  if (b.revision >= 23) archiveDepartures(c)
   // Keep the one-time rescue available after it ages out of the recent reports.
   if (m.rescue) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)

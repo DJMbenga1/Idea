@@ -201,7 +201,7 @@ html:has(.dossier[open]) {
   text-transform: uppercase;
   letter-spacing: 0.3px;
   flex: 1 0 auto;
-  padding: 10px 13px;
+  padding: 10px 8px;
   border-right: 1px solid #33523d;
 }
 .fileNav button:last-child {
@@ -860,4 +860,114 @@ html:has(.dossier[open]) {
   padding: 6px 9px;
   font-size: 12px;
   color: var(--gold);
+}
+
+.reviewChoices {
+  margin: 8px 0 14px;
+}
+.reviewChoices .fileGoal {
+  margin: 10px 0;
+}
+.reviewChoices .fileGoal p {
+  margin-top: 0;
+}
+.adviceOption,
+.memoryCard,
+.habitLine {
+  display: block;
+  text-align: left;
+  width: 100%;
+  border-bottom: 1px solid #34513d;
+  padding: 10px 9px;
+}
+.adviceOption b,
+.memoryCard b,
+.habitLine b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.adviceOption small,
+.memoryCard small,
+.habitLine small {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.adviceOption[aria-pressed='true'],
+.selectedHabit {
+  background: #173a23;
+  box-shadow: inset 3px 0 0 var(--lit);
+}
+.adviceOption:hover,
+.memoryCard:hover {
+  background-color: #21482d;
+}
+.habitLine > div,
+.memoryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.habitLine > div span {
+  color: var(--amber);
+}
+.memoryCard {
+  --accent: var(--lit);
+  margin-top: 10px;
+  padding: 11px 13px;
+  background: #102519;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+}
+.memoryCard.troubled {
+  --accent: var(--amber);
+  border-color: #80663b;
+  background: #252719;
+}
+.memoryCard.troubled:hover {
+  background: #33351f;
+}
+.memoryHeader .avatar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.memoryLife {
+  display: block;
+  margin-left: auto;
+  text-align: right;
+  font-size: 11px;
+  color: var(--accent);
+}
+.memoryLife > span {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 5px;
+}
+.memoryLife i {
+  height: 6px;
+  width: 13px;
+  background: #38513c;
+}
+.memoryLife i.filled {
+  background: var(--accent);
+}
+.memoryQuote {
+  display: block;
+  margin: 8px 0 3px;
+  color: var(--accent);
+}
+.talkQueue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+}
+.talkQueue .secondary {
+  min-height: 30px;
+  padding: 4px 12px;
 }

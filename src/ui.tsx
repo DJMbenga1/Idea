@@ -1,3 +1,4 @@
+import { canReview } from './debrief'
 import { last } from './model'
 import { forecastText } from './weather'
 import { changeFocus, ranks, suspended, trainingLimit } from './career'
@@ -67,7 +68,7 @@ export type UI = {
   c: Company
   go: (page: Page) => void
   change: (fn: (draft: Company) => void) => void
-  profile: (id: number) => void
+  profile: (id: number, tab?: 'Debrief') => void
   brief: (m: Mission) => void
   read: (i: number) => void
   report: (r: Report) => void
@@ -666,6 +667,7 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                   <small>
                     {s.medic && 'Medic · '}
                     {weapons[s.gun].name} · {Math.round(s.fitness)}% fit
+                    {s.habit && <span title={'Active field habit'}> · {s.habit}</span>}
                     {s.partner != null && (
                       <span
                         className={
@@ -1147,6 +1149,10 @@ export function Reports({ ui }: { ui: UI }) {
 }
 export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => void }) {
   const m = r.record.plan.mission
+  const talks = ui.c.team.filter((s) => {
+    const f = ui.c.files[s.id]
+    return ui.c.funds >= 0 && f.tours.at(-1)?.day === r.day && canReview(s, f)
+  })
   return (
     <div className="flow">
       <section className="panel hero debrief">
@@ -1192,6 +1198,16 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
               <span className="spacer" />
               <b className={p.status === 'Evacuated' ? 'green' : 'red'}>{p.status}</b>
             </div>
+          ))}
+        </section>
+      )}
+      {!!talks.length && (
+        <section className="panel talkQueue">
+          <label>After-action talks</label>
+          {talks.map((s) => (
+            <button className="secondary" key={s.id} onClick={() => ui.profile(s.id, 'Debrief')}>
+              Debrief {last(s)} ↗
+            </button>
           ))}
         </section>
       )}

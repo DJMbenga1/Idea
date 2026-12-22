@@ -1,3 +1,4 @@
+import { memoryOf, strength, preference } from './impressions'
 import { beginReload } from './feed'
 import { coordinated, formationPoint } from './squad'
 import { caution, familiarity } from './cooperation'
@@ -8,7 +9,7 @@ import { searchPoint } from './memory'
 import { clear, distance, radius, sight } from './arena'
 import { clamp, last, weapons, type Temperament } from './model'
 import { condition } from './care'
-import { rapport } from './social'
+import { rememberDuring, applyHabit, signed, rapport } from './social'
 import { bearing, certainty, currentContact, experience, note, tag, type Option } from './perception'
 import type { Battle, Unit } from './sim'
 
@@ -146,12 +147,44 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       const initiative = (u.social.values.Initiative - 50) * 0.25
       if (title === 'Advance' && !injured && !lowAmmo && !u.pinned) {
         factors['Personal initiative'] = initiative
-        if (support) factors['Trust in cover'] = rapport(u, support.from)
+        if (support) {
+          factors['Trust in cover'] = rapport(u, support.from)
+          const memory = memoryOf(u, support.from, 'Cover')
+          if (memory) {
+            factors[memory.kind] = strength(memory)
+            rememberDuring(b, u, memory, 'Advance under his cover ' + signed(strength(memory)) + '.')
+          }
+        }
       }
       if ((title === 'Seek cover' || title === 'Use cover') && !injured && !incoming)
         factors['Personal caution'] = -initiative * 0.76
-      if (title === 'Check contact' && contact.source === 'Radio')
-        factors['Trust in report'] = u.social.reports.get(contact.number)?.weight ?? 0
+      if (title === 'Check contact' && contact.source === 'Radio') {
+        const report = u.social.reports.get(contact.number)
+        factors['Trust in report'] = report?.weight ?? 0
+        const memory = report && memoryOf(u, report.from, 'Radio')
+        if (memory) {
+          factors[memory.kind] = strength(memory)
+          rememberDuring(b, u, memory, 'Check his report ' + signed(strength(memory)) + '.')
+        }
+      }
+      const habit = u.impressions?.habit
+      if (
+        habit &&
+        !danger &&
+        !u.pinned &&
+        !u.aid &&
+        !u.jam &&
+        (!u.target || distance(u, u.target) >= 10)
+      ) {
+        const bonus = preference(
+          habit,
+          title,
+          contact.source === 'Radio' && !u.target,
+          !!support,
+          !!t.requests.length,
+        )
+        if (bonus) factors[habit] = bonus
+      }
     }
     const sum = Object.values(factors).reduce((a, b) => a + b, 0)
     weights.push({ title, reason, factors, score: Math.round(clamp(sum, 1, 100)) })
@@ -387,6 +420,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       (!!u.target && distance(u, u.target) < 10),
   )
   const choice = weights[0].title
+  const habit = u.impressions?.habit
+  if (habit && weights[0].factors[habit]) applyHabit(b, u, choice, weights[0].factors[habit])
   commitSupport(b, u, choice, point)
   if (previous !== choice) {
     m.chosenAt = now

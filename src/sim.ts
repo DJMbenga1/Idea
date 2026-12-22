@@ -1,3 +1,4 @@
+import { impressions, type Impressions } from './impressions'
 import { socialState, type Social } from './social'
 import { flareEvent } from './flare'
 import { edge } from './attributes'
@@ -120,6 +121,7 @@ export type Event = {
 export interface Unit extends Point, Feed {
   stair?: { from: Point; to: Point; progress: number }
   post?: Point
+  impressions?: Impressions
   social?: Social
   human: Human
   squad: SquadState
@@ -432,14 +434,16 @@ export class Battle {
     const humanCost = rules.startsWith('0.7.')
     this.revision =
       rules === campaignRules
-        ? 22
-        : rules === '0.9.0'
-          ? 21
-          : livingRules(rules)
-            ? 16 + patch
-            : humanCost
-              ? 12 + patch
-              : Math.min(patch, 11)
+        ? 23
+        : rules === '0.9.1'
+          ? 22
+          : rules === '0.9.0'
+            ? 21
+            : livingRules(rules)
+              ? 16 + patch
+              : humanCost
+                ? 12 + patch
+                : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
@@ -510,6 +514,7 @@ export class Battle {
     for (const u of this.units) {
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s)
+        if (this.revision >= 23) u.impressions = impressions(u.s)
         // Convert permanent service numbers to the slots in this particular detail.
         // A partner on leave or in reserve must not be replaced by a stranger.
         if (!plan.adversary && !u.side) {

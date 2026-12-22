@@ -69,6 +69,7 @@ function App() {
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog | undefined>(example ? 'profile' : undefined),
     [index, setIndex] = useState(0)
+  const [initialTab, showTab] = useState<'Debrief'>()
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
     [replay, setReplay] = useState<RecordBattle>()
@@ -108,7 +109,8 @@ function App() {
       setIndex(i)
       show('read')
     },
-    profile: (id) => {
+    profile: (id, tab) => {
+      showTab(tab)
       setIndex(id)
       show('profile')
     },
@@ -176,7 +178,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.1</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.2</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -277,7 +279,9 @@ function App() {
           </button>
         </footer>
       </div>
-      {modal === 'profile' && s && <Dossier key={s.id} ui={ui} s={s} close={close} />}
+      {modal === 'profile' && s && (
+        <Dossier initial={initialTab} key={s.id} ui={ui} s={s} close={close} />
+      )}
       {modal === 'read' &&
         msg &&
         dialog(
@@ -325,7 +329,7 @@ function App() {
               select a contract and Enter to review it. Escape closes a file. M opens this manual, P
               opens the playground, S opens settings and N opens the next-day confirmation.
             </p>
-            <h3>Personnel files · v0.9.1</h3>
+            <h3>Personnel files · v0.9.2</h3>
             <p>
               Open a name in Personnel or a field report. Career keeps each operation and major event.
               Search for a name or operation and select an entry to read it. Read in order groups the
@@ -338,6 +342,20 @@ function App() {
               skills at 14. Promote eligible soldiers here. Use Contract to review pay every five
               deployments or after a promotion. Two refused offers suspend talks for three days. Medical
               lists lasting injuries and counselling. Use [ and ] to switch files and Esc to close.
+            </p>
+            <h3>Memories and habits · v0.9.2</h3>
+            <p>
+              Open Debrief in a personnel file or select a soldier under After-action talks on the field
+              report. Give feedback once before his next deployment. Reinforce something he practised or
+              talk through a difficult incident to halve its remaining effect. A habit takes three
+              deployments of practice, or two with coaching. An active habit changes how he weighs
+              decisions in battle.
+            </p>
+            <p>
+              A soldier can trust a colleague’s reports while avoiding his cover. Shared memories fade as
+              the pair deploy together. A witnessed loss fades over three personal deployments. Open a
+              memory to revisit its source. In Playground or a replay choose Next memory or Next habit
+              and look in Inspector → People. Intent shows the scores behind each choice.
             </p>
             <h3>Personalities and partners</h3>
             <p>
