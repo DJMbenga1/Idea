@@ -1,3 +1,4 @@
+import { paintFace, paintCoping } from './coverFaces'
 import { doorLeaves } from './doorMotion'
 import { flashAt } from './fieldLight'
 import { risers } from './animation'
@@ -124,6 +125,16 @@ export function cutaway(g: Ctx, env: Environment, floors?: FloorView, time = env
     } else {
       g.fillStyle = '#6b5b47'
       g.fillRect(x, y + o.d - h, o.w, h - 0.08)
+      if (g.getTransform().a > 20) {
+        g.save()
+        g.translate(x, y - h)
+        paintCoping(g, o, o.w, o.d)
+        g.translate(0, o.d)
+        paintFace(g, o, o.w, h, true, h)
+        g.fillStyle = '#19140e44'
+        g.fillRect(0, 0, o.w, h)
+        g.restore()
+      }
       g.fillStyle = '#2c211995'
       for (const mark of o.structure?.marks ?? []) {
         if (inside(o, mark, -0.001))

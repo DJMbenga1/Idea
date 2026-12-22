@@ -78,6 +78,16 @@ For the first night, review **Operation Sawmill**. During planning you can press
 
 **Radio Orna** on **6115 kHz** announces the district and reports on the shelter the next morning. Listening is optional. Later alerts recur every three to five days across the four sectors. A lightning bolt marks the affected contract. If a two-day contract takes you to another district, you can still assign the generator. Operation Lifeline, Playground scenarios, battles already in progress and earlier recordings retain their original lighting.
 
+## Battlefield detail · Walls and cover
+
+In **P → Reset setup**, choose **Day** and **Clear**. Start the battle and press **C** to follow a soldier. Press **O** for Orbit and use **Q / E** to turn the camera.
+
+- **Karsk Valley, Evan Hayes, 12–13 seconds.** Follow him through the doorway and turn toward the exterior. Look for the enamel house number, folded shutter and brick showing through the green plaster.
+- **Karsk Valley, Rafael Costa, 13–15 seconds.** Compare the roadblock in Follow and Orbit. The same slab joints, safety stripe and weathered stone continue along the wall.
+- **Belov Mill, Marek Voss, 24–25 seconds.** Turn left toward the entrance to see the steel electrical cabinet, conduit, rusted guards and brick fragments at the foot of the wall.
+
+A breach removes the fittings attached to that section. Surviving slabs keep their original cracks, paint and impact marks. The fittings are visual details and do not affect movement, visibility or ballistics.
+
 ## Watching a soldier move
 
 From **P → Reset setup**, choose **Day** and **Clear**. Start a battle, press **C** and select a soldier. Press **O** for Orbit, use the wheel to frame the boots and shoulders, and set **0.25×** for slow motion.
