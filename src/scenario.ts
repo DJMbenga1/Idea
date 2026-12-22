@@ -11,6 +11,7 @@ import {
   type RadioMode,
   type Coordination,
 } from './model'
+import { lifeline } from './lifeline'
 import type { Placement } from './arena'
 import type { modes } from './ui'
 
@@ -66,6 +67,16 @@ export function defaults(): Setup {
     order: 'Balanced',
   })
   return { map: 3, objective: 0, seed: 42822, teams: [squad(0), squad(1)] }
+}
+export function lifelineDrill(): Plan {
+  const setup = defaults()
+  setup.teams[0].roster.length = 2
+  setup.teams[0].roster[0].medic = true
+  setup.teams[1].roster.length = 2
+  setup.teams[1].order = 'Balanced'
+  const plan = toPlan(setup)
+  plan.mission = { ...lifeline(1, setup.seed), seed: 734 }
+  return plan
 }
 export function triageDrill(): Plan {
   const setup = defaults()

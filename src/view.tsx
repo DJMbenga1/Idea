@@ -1,3 +1,4 @@
+import { pickupPoint, convoy } from './lifeline'
 import { needsAid, urgency, untreatedSeconds } from './triage'
 import { solid } from './tumble'
 import { outline } from './prism'
@@ -348,14 +349,27 @@ export function Preview({ plan }: { plan: Plan }) {
         [0, 0],
         objective(plan.mission.defend),
         arena(plan.mission.map, plan.placements),
-        plan.elimination,
+        plan.elimination || plan.mission.rescue,
       )
       const y = 25 + (plan.route === 'North' ? -8 : plan.route === 'South' ? 8 : 0)
       const other = plan.adversary?.route
       const enemyY = 25 + (other === 'North' ? -8 : other === 'South' ? 8 : 0)
       g.setLineDash([1, 1])
-      if (plan.adversary) line(g, colors[1], 0.42, 93, enemyY, objective(plan.mission.defend).x + 2, 25)
-      line(g, colors[0], 0.42, 7, y, objective(plan.mission.defend).x - 2, 25)
+      if (plan.mission.rescue) {
+        const q = pickupPoint(plan.route)
+        for (const p of convoy) {
+          line(g, '#ffc966', 0.35, p.x, p.y * scaleY, q.x, q.y * scaleY)
+          oval(g, '#ffc966', p.x, p.y * scaleY, 1.4, 1.4)
+        }
+        oval(g, '#142627', q.x, q.y * scaleY, 2.7, 2.7)
+        g.fillStyle = '#77efc2'
+        g.fillRect(q.x - 1.65, q.y * scaleY - 0.48, 3.3, 0.96)
+        g.fillRect(q.x - 0.48, q.y * scaleY - 1.65, 0.96, 3.3)
+      } else {
+        if (plan.adversary)
+          line(g, colors[1], 0.42, 93, enemyY, objective(plan.mission.defend).x + 2, 25)
+        line(g, colors[0], 0.42, 7, y, objective(plan.mission.defend).x - 2, 25)
+      }
       g.setLineDash([])
       for (let i = 0; i < 2; i++) {
         const x = i ? 93 : 7,
@@ -384,7 +398,13 @@ export function Preview({ plan }: { plan: Plan }) {
       width={400}
       height={200}
       ref={ref}
-      aria-label={plan.elimination ? 'Deployment preview' : 'Approach to junction A'}
+      aria-label={
+        plan.mission.rescue
+          ? 'Convoy positions and ' + plan.route + ' pickup'
+          : plan.elimination
+            ? 'Deployment preview'
+            : 'Approach to junction A'
+      }
     />
   )
 }
@@ -771,7 +791,7 @@ export function draw(
   cam.y = height > scale * 50 ? 25 : clamp(cam.y, height / scale / 2, 50 - height / scale / 2)
   const g = prepare(canvas, cam, scale, true),
     overlay = prepare(hud, cam, scale)
-  ground(g, b.map, b.progress, b.center, b.boxes, b.plan.elimination)
+  ground(g, b.map, b.progress, b.center, b.boxes, b.plan.elimination || !!b.crew.length)
   if (observer) {
     if (signal == null) field(g, b, observer, scale, (p) => screenY(b, p))
   } else stains(g, b, gore, time)
@@ -803,6 +823,36 @@ export function draw(
     overlay.restore()
   }
   if (!observer) effects(overlay, b, gore, time)
+  if (b.crew.length && !observer) {
+    for (const route of ['North', 'Center', 'South'] as const) {
+      const point = pickupPoint(route)
+      const active = route === b.pickup
+      const color = active ? '#8bf7cb' : '#a4b5b6'
+      overlay.save()
+      overlay.translate(point.x, screenY(b, point))
+      overlay.strokeStyle = color
+      overlay.lineWidth = 1.5 / scale
+      if (!active) overlay.setLineDash([3 / scale, 4 / scale])
+      oval(overlay, active ? '#71ecc526' : '#0509114d', 0, 0, 1.55, 1.55 * scaleY)
+      overlay.stroke()
+      overlay.scale(1 / scale, 1 / scale)
+      overlay.fillStyle = color
+      overlay.fillRect(-6, -1.75, 12, 3.5)
+      overlay.fillRect(-1.75, -6, 3.5, 12)
+      if (scale > 15 || active) {
+        const caption = route.toUpperCase() + (active ? ' • PICKUP' : '')
+        overlay.font = '600 11px Terminal, monospace'
+        overlay.textAlign = 'center'
+        const w = overlay.measureText(caption).width + 12
+        const bottom = Math.min(78, 1.1 * scale + 5)
+        overlay.fillStyle = active ? '#103027' : '#111917cc'
+        overlay.fillRect(-w / 2, bottom, w, 18)
+        overlay.fillStyle = color
+        overlay.fillText(caption, 0, bottom + 13)
+      }
+      overlay.restore()
+    }
+  }
   for (const u of shown) {
     if (!u.drag || (observer && observer.side !== u.side)) continue
     const q = u.drag.exit
@@ -814,6 +864,10 @@ export function draw(
     for (const p of u.path) overlay.lineTo(p.x, screenY(b, p))
     overlay.setLineDash([4 / scale, 4 / scale])
     overlay.stroke()
+    if (u.drag.patient.convoyIndex != null) {
+      overlay.restore()
+      continue
+    }
     overlay.translate(q.x, screenY(b, q))
     overlay.scale(1 / scale, 1 / scale)
     overlay.fillStyle = '#102721'
@@ -893,9 +947,15 @@ export function draw(
     }
     overlay.restore()
   }
-  if (triageSide != null && !observer && !flight && !collapse) {
+  if ((triageSide != null || b.crew.length) && !observer && !flight && !collapse) {
     for (const p of shown) {
-      if (p.side !== triageSide || !p.down || p.dead || p.human.surrendered || p.draggedBy?.drag?.linked)
+      if (
+        (p.side !== triageSide && p.convoyIndex == null) ||
+        !p.down ||
+        p.dead ||
+        p.human.surrendered ||
+        p.draggedBy?.drag?.linked
+      )
         continue
       const bleeding = needsAid(p)
       const color = bleeding ? (urgency(p) === 'Immediate' ? '#ff8b7a' : '#ffcd69') : '#94e9d1'

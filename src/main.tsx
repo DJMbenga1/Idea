@@ -532,6 +532,23 @@ function App() {
               pressure, Next stabilization or Next evacuation to follow each stage. A rematch clears
               priority orders.
             </p>
+            <h3>Operation Lifeline · v0.7.3</h3>
+            <p>
+              Open Contracts → Review rescue or practice in Playground → Operation Lifeline. Two wounded
+              convoy crew are stranded west of Belov Mill. Stabilize and evacuate both before the
+              75-second deadline. A patrol is closing in. Clearing the patrol alone leaves the rescue
+              unfinished.
+            </p>
+            <p>
+              Press T to select the north, center or south pickup. The green cross marks the active post.
+              Changing posts reroutes rescuers already dragging crew. Anyone can evacuate convoy crew. A
+              medic treats them faster. Incoming fire can interrupt either task.
+            </p>
+            <p>
+              You get one attempt per campaign. The rescue report stays in Contracts. Each handoff earns
+              half the advertised fee. With one survivor, reputation and standing stay unchanged. With
+              both, the company wins the contract. This operation leaves sector control unchanged.
+            </p>
             <h3>Keep the company running</h3>
             <p>
               Each deployment or rest advances one day. Wages and training are due daily. Spending more
@@ -588,8 +605,9 @@ function App() {
           'Advance to ' + date(c.day + 1) + '?',
           <>
             <p>
-              Rest the company for one day. Today’s offers will expire. Wounded operators recover a day
-              and healthy trainees progress toward their next improvement.
+              Rest the company for one day. The four daily offers will expire.
+              {!c.lifeline && ' Operation Lifeline will remain available.'} Wounded operators recover a
+              day and healthy trainees progress toward their next improvement.
             </p>
             <div className="row">
               Pay & training <span className="spacer" />

@@ -14,6 +14,7 @@ import {
   type Soldier,
   type RecordBattle,
 } from './model'
+import { rescueReport, rescued } from './lifeline'
 import { careHistory } from './triage'
 import { recoverHistory, recordService } from './history'
 import { injuryName } from './care'
@@ -43,6 +44,7 @@ export type Result = {
   notes?: string[]
 }
 export type Report = {
+  crew?: ReturnType<typeof rescueReport>
   day: number
   record: RecordBattle
   outcome: Outcome
@@ -73,6 +75,7 @@ export interface Company {
   ledger: { day: number; text: string; amount: number }[]
   inbox: Mail[]
   reports: Report[]
+  lifeline?: Report
   battle?: RecordBattle
   victories: number
 }
@@ -126,7 +129,7 @@ export function createCompany(): Company {
       {
         day: 1,
         title: 'Contract terms received from both liaison offices',
-        body: 'U.S. and Soviet liaison officers have submitted separate requests for local security teams. Each office will pay $2,400 for a two-person detail. The American assignment is at Karsk Valley and the Soviet assignment is at Belov Mill. Sign one agreement only. Unaccepted offers lapse at the end of the day.',
+        body: 'U.S. and Soviet liaison officers have submitted separate requests for local security teams. Each office will pay $2,400 for a two-person detail. The American assignment is at Karsk Valley and the Soviet assignment is at Belov Mill. Sign one agreement only. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
         link: 'Contracts',
         read: false,
       },
@@ -304,6 +307,14 @@ export function afterContract(standing: Standing, m: Mission, win: boolean): Sta
   }
 }
 export function bulletin(m: Mission, outcome: Outcome) {
+  if (m.rescue)
+    return (
+      (outcome === 'Secured'
+        ? 'Both crew evacuated.'
+        : outcome === 'Partial rescue'
+          ? 'One crew member evacuated.'
+          : 'Neither crew member evacuated.') + ' Sector control unchanged.'
+    )
   if (outcome === 'Timed out') return m.location + ' is contested.'
   const victor = outcome === 'Secured' ? m.client : m.enemy
   return 'The ' + armies[victor] + ' controls ' + m.location + '.'
@@ -364,20 +375,22 @@ function status(u: Unit, s: Soldier) {
 
 export function settle(c: Company, b: Battle) {
   if (!b.outcome || !c.battle || c.battle.plan.mission.seed !== b.plan.mission.seed) return
+  if (b.plan.mission.rescue && c.lifeline) return
   const plan = structuredClone(b.plan)
   const win = b.outcome === 'Secured',
     m = b.plan.mission
-  const income = win ? m.pay : 0
+  const partial = b.outcome === 'Partial rescue'
+  const income = m.rescue ? (rescued(b) * m.pay) / 2 : win ? m.pay : 0
   const old = rank(c.rep)
-  const rep = win ? 10 + m.level * 5 : -Math.min(4, c.rep)
+  const rep = partial ? 0 : win ? 10 + m.level * 5 : -Math.min(4, c.rep)
   c.rep += rep
   if (win) c.victories++
   const results: Result[] = []
   const deployed: number[] = []
   let cost = 0
-  const roster = b.allies
+  const roster = b.allies.filter((v) => v.convoyIndex == null)
   const field = roster.filter((u) => !u.reserve)
-  if (b.revision >= 13 && win) {
+  if (b.revision >= 13 && win && !m.rescue) {
     for (const v of b.units)
       if (v.side && v.human.surrendered && !v.dead) {
         c.prisoners ??= []
@@ -401,7 +414,7 @@ export function settle(c: Company, b: Battle) {
       s.kills += u.kills
       cost += (u.shots + u.duds) * 2
       s.fitness = clamp(s.fitness - 20 - u.fatigue * 0.28)
-      s.morale = clamp(s.morale + (win ? 8 : -12) - (u.down ? 10 : 0))
+      s.morale = clamp(s.morale + (partial ? 0 : win ? 8 : -12) - (u.down ? 10 : 0))
       if (u.dead) {
         c.fallen.unshift(s)
         c.team = c.team.filter((p) => p.id !== s.id)
@@ -490,12 +503,15 @@ export function settle(c: Company, b: Battle) {
   }
   if (b.revision >= 12) updateBonds(c, field)
   if (!c.team.some((s) => s.id === c.leader)) c.leader = c.team[0]?.id ?? -1
-  if (b.outcome === 'Timed out') delete c.control[m.map]
-  else c.control[m.map] = win ? m.client : m.enemy
-  c.standing = afterContract(c.standing, m, win)
+  if (!m.rescue) {
+    if (b.outcome === 'Timed out') delete c.control[m.map]
+    else c.control[m.map] = win ? m.client : m.enemy
+  }
+  if (!partial) c.standing = afterContract(c.standing, m, win)
   if (income) post(c, m.name + ' · ' + m.client, income)
   if (cost) post(c, m.name + ' · medical & ammunition', -cost)
   c.reports.unshift({
+    ...(m.rescue ? { crew: rescueReport(b) } : {}),
     day: c.day,
     income,
     cost,
@@ -504,8 +520,9 @@ export function settle(c: Company, b: Battle) {
     standing: { ...c.standing },
     record: { rules: b.rules, plan, commands: b.orders, tick: b.tick },
     outcome: b.outcome,
-    reason:
-      b.outcome === 'Withdrawn'
+    reason: m.rescue
+      ? 'Operation Lifeline · ' + b.pickup + ' pickup.'
+      : b.outcome === 'Withdrawn'
         ? 'Withdrawal acknowledged.'
         : b.outcome === 'Timed out'
           ? 'Time expired with the objective still contested.'
@@ -521,6 +538,8 @@ export function settle(c: Company, b: Battle) {
                 ? 'The enemy patrol is out of action.'
                 : 'No operators remain in the fight.',
   })
+  // Keep the one-time rescue available after it ages out of the recent reports.
+  if (m.rescue) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)
   delete c.battle
   advance(c, deployed)

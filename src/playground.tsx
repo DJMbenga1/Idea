@@ -34,6 +34,7 @@ import { Live } from './live'
 import { Inspection } from './inspection'
 import { Preview } from './view'
 import { arena, elevation, fits, piece, type Placement } from './arena'
+import { rescueTitle } from './lifeline'
 import { drillResult, careHistory } from './triage'
 import { condition, injuryName } from './care'
 import { hz, type Event, type Battle, type Unit } from './sim'
@@ -58,6 +59,7 @@ import {
   defaults,
   medicDrill,
   triageDrill,
+  lifelineDrill,
   member,
   toPlan,
 } from './scenario'
@@ -810,13 +812,15 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
 
 function Results({ battle: b, review }: { battle: Battle; review: (event: Event) => void }) {
   const [inspected, show] = useState<Unit>()
-  const winner = b.plan.triageDrill
-    ? drillResult(b)
-    : b.outcome === 'Secured'
-      ? 'Gold wins'
-      : b.outcome === 'Defeated'
-        ? 'Red wins'
-        : 'Draw'
+  const winner = b.crew.length
+    ? rescueTitle(b)
+    : b.plan.triageDrill
+      ? drillResult(b)
+      : b.outcome === 'Secured'
+        ? 'Gold wins'
+        : b.outcome === 'Defeated'
+          ? 'Red wins'
+          : 'Draw'
   return (
     <div className="flow">
       <div className="labTitle">
@@ -825,13 +829,15 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
           <h2>{winner}</h2>
         </div>
         <p>
-          {b.plan.triageDrill
-            ? 'Triage drill · 60 second limit'
-            : b.progress.some((p) => p >= 11.999)
-              ? 'Zone captured'
-              : b.time >= b.duration
-                ? 'Time expired'
-                : 'Opposing force incapacitated'}
+          {b.crew.length
+            ? 'Operation Lifeline · ' + b.pickup + ' pickup'
+            : b.plan.triageDrill
+              ? 'Triage drill · 60 second limit'
+              : b.progress.some((p) => p >= 11.999)
+                ? 'Zone captured'
+                : b.time >= b.duration
+                  ? 'Time expired'
+                  : 'Opposing force incapacitated'}
         </p>
       </div>
       <small className="reportHint">
@@ -953,7 +959,8 @@ export function Playground() {
       />
     )
   const plan = toPlan(setup)
-  const drill = !!result?.plan.triageDrill
+  const rescue = !!result?.plan.mission.rescue
+  const drill = rescue || !!result?.plan.triageDrill
   return (
     <div className="playground">
       <header>
@@ -1008,7 +1015,10 @@ export function Playground() {
             New seed
           </button>
         )}
-        <button className="primary" onClick={() => run(drill ? triageDrill() : plan)}>
+        <button
+          className="primary"
+          onClick={() => run(rescue ? lifelineDrill() : drill ? triageDrill() : plan)}
+        >
           {result ? <RotateCcw /> : <Play />}
           {result ? 'Rematch' : 'Start battle'}
         </button>
@@ -1023,6 +1033,15 @@ export function Playground() {
                 <h2>Battlefield playground</h2>
                 <p>Repeat a seed to compare decisions, or try a rescue drill.</p>
               </div>
+              <button
+                className="secondary"
+                onClick={() => {
+                  setVersion(currentRules)
+                  run(lifelineDrill())
+                }}
+              >
+                Operation Lifeline
+              </button>
               <button
                 className="secondary"
                 onClick={() => {
@@ -1064,7 +1083,8 @@ export function Playground() {
                   value={version}
                   onChange={(e) => setVersion(e.target.value as Rules)}
                 >
-                  <option value={currentRules}>v{currentRules} — Triage</option>
+                  <option value={currentRules}>v{currentRules} — Lifeline</option>
+                  <option value="0.7.2">v0.7.2 — Triage</option>
                   <option value="0.7.1">v0.7.1 — After combat</option>
                   <option value="0.7.0">v0.7.0 — The human cost</option>
                   <option value="0.6.11">v0.6.11 — Legacy replays</option>
@@ -1104,7 +1124,7 @@ export function Playground() {
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team
-                  medical={version === currentRules || version === '0.7.1'}
+                  medical={version === currentRules || version === '0.7.2' || version === '0.7.1'}
                   key={i}
                   squad={s}
                   side={i}

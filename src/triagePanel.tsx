@@ -1,5 +1,6 @@
 import { Crosshair, HeartPulse } from 'lucide-react'
-import { last } from './model'
+import { rescueTitle } from './lifeline'
+import { last, type Route } from './model'
 import type { Battle, Unit } from './sim'
 import { condition, bloodLossRate, injuryName } from './care'
 import { careHistory, needsAid, untreatedSeconds, urgency, drillResult } from './triage'
@@ -11,6 +12,7 @@ export function TriagePanel({
   switchTeam,
   track,
   prioritize,
+  divert,
   autoPause,
   setAutoPause,
 }: {
@@ -18,6 +20,7 @@ export function TriagePanel({
   side: number
   switchTeam: (n: number) => void
   track: (u: Unit) => void
+  divert?: (route: Route) => void
   prioritize?: (id: number | null) => void
   autoPause: boolean
   setAutoPause: (v: boolean) => void
@@ -28,19 +31,21 @@ export function TriagePanel({
     .sort((a, d) => untreatedSeconds(a) - untreatedSeconds(d) || Number(a.dead) - Number(d.dead))
   const medics = team.filter((v) => v.medic && !v.down)
   const waiting = patients.filter(needsAid)
+  const rescue = !!b.crew.length && !side
   const drill = b.plan.triageDrill
   const live = !b.outcome
   return (
-    <div className="triagePanel">
+    <div className={rescue ? 'triagePanel lifeline' : 'triagePanel'}>
       <div className="triageHead">
         <div className="triageRow">
-          <h3>{drill ? 'Field exercise' : 'Casualty board'}</h3>
+          <h3>{rescue ? 'Lifeline' : drill ? 'Field exercise' : 'Casualty board'}</h3>
           {!drill && b.plan.adversary && (
             <select aria-label="Triage team" value={side} onChange={(e) => switchTeam(+e.target.value)}>
               <option value={0}>Gold</option>
               <option value={1}>Red</option>
             </select>
           )}
+          {rescue && <b>{rescueTitle(b)}</b>}
           {drill && <b>{drillResult(b)}</b>}
         </div>
         {drill && (
@@ -54,20 +59,44 @@ export function TriagePanel({
                 : 'Cole needed care first. Try a rematch and compare when Voss reached him.'}
           </p>
         )}
-        <div className="triageTotals">
-          <div>
-            <b className={waiting.length ? 'red' : ''}>{waiting.length}</b>
-            <label>Bleeding</label>
+        {rescue ? (
+          <div className="pickupControl">
+            <p>{live ? 'Bring both crew to the marked post by 01:15.' : 'Final pickup · ' + b.pickup}</p>
+            {live && (
+              <div className="segments" role="group" aria-label="Pickup point">
+                {(['North', 'Center', 'South'] as const).map((route) => (
+                  <button
+                    key={route}
+                    disabled={!divert}
+                    aria-pressed={b.pickup === route}
+                    className={b.pickup === route ? 'on' : ''}
+                    onClick={(e) => {
+                      e.currentTarget.blur()
+                      divert?.(route)
+                    }}
+                  >
+                    {route}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          <div>
-            <b>{patients.filter((p) => !needsAid(p) && !p.dead && p.evacuatedAt == null).length}</b>
-            <label>Stable</label>
+        ) : (
+          <div className="triageTotals">
+            <div>
+              <b className={waiting.length ? 'red' : ''}>{waiting.length}</b>
+              <label>Bleeding</label>
+            </div>
+            <div>
+              <b>{patients.filter((p) => !needsAid(p) && !p.dead && p.evacuatedAt == null).length}</b>
+              <label>Stable</label>
+            </div>
+            <div>
+              <b>{patients.filter((p) => p.evacuatedAt != null).length}</b>
+              <label>Evacuated</label>
+            </div>
           </div>
-          <div>
-            <b>{patients.filter((p) => p.evacuatedAt != null).length}</b>
-            <label>Evacuated</label>
-          </div>
-        </div>
+        )}
       </div>
       <div className="triageList">
         {patients.length === 0 && (
@@ -95,7 +124,10 @@ export function TriagePanel({
                   <Avatar s={p.s} />
                   <span>
                     <b>{p.s.name}</b>
-                    <small>{p.wounds.length ? injuryName(p.wounds.at(-1)!) : p.injury}</small>
+                    <small>
+                      {p.convoyIndex != null ? 'Convoy · ' : ''}
+                      {p.wounds.length ? injuryName(p.wounds.at(-1)!) : p.injury}
+                    </small>
                   </span>
                   {p.evacuatedAt == null && <Crosshair size={13} />}
                 </button>

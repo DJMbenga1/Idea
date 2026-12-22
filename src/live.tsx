@@ -33,6 +33,7 @@ import { condition, injuryName } from './care'
 import { useFigures } from './useFigures'
 import { Inspector, StudyControls, type ReviewRequest } from './inspector'
 import { lines } from './voice'
+import { rescueTitle } from './lifeline'
 import { TriagePanel } from './triagePanel'
 import { needsAid, drillResult } from './triage'
 import { BattleAudio } from './sound'
@@ -56,11 +57,13 @@ export function Live({
 }) {
   const [b, replaceBattle] = useState(() => resume(record, replay && !moment))
   const drill = !!b.plan.triageDrill
+  const rescue = !!b.crew.length
+  const exercise = drill || rescue
   const medical = b.revision >= 14
-  const [triage, showTriage] = useState(drill && !replay)
+  const [triage, showTriage] = useState(exercise && !replay)
   const [autoPause, setAutoPause] = useState(false)
   const [speed, setSpeed] = useState(moment ? 0.5 : 1),
-    [paused, pause] = useState(!!moment?.decision || (!replay && (drill || record.tick > 0)))
+    [paused, pause] = useState(!!moment?.decision || (!replay && (exercise || record.tick > 0)))
   const [confirm, ask] = useState(false),
     [focus, follow] = useState(() => b.units.find((u) => u.s.id === moment?.subject))
   const [audio, sound] = useState<BattleAudio>()
@@ -75,7 +78,7 @@ export function Live({
   const [side, inspect] = useState<number>(focus?.side ?? 0)
   const lab = !!b.plan.adversary
   const reviewable = lab || replay
-  const [inspecting, openInspector] = useState(reviewable && (!drill || replay))
+  const [inspecting, openInspector] = useState(reviewable && (!exercise || replay))
   const [selected, selectUnit] = useState(focus?.s.id ?? b.units[0].s.id)
   const [perception, setPerception] = useState(false)
   const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
@@ -249,10 +252,15 @@ export function Live({
   const furthest = useRef(b.tick)
   const { canvas: actors, figures, software } = useFigures()
   const tail = useRef(0)
-  const opening = useRef(!drill && !moment && b.tick === 0)
+  const opening = useRef(!exercise && !moment && b.tick === 0)
   const hud = useRef<HTMLCanvasElement>(null)
   const [, refresh] = useState(0)
-  const overview = () => (drill ? { x: 16, y: 24.5, zoom: 4.5 } : { x: 50, y: 25, zoom: 1 })
+  const overview = () =>
+    rescue
+      ? { x: 21, y: 25, zoom: 2.35 }
+      : drill
+        ? { x: 16, y: 24.5, zoom: 4.5 }
+        : { x: 50, y: 25, zoom: 1 }
   const canvas = useRef<HTMLCanvasElement>(null),
     camera = useRef<Camera>(focus ? { x: 50, y: 25, zoom: 10.5 } : overview())
   const initial = useRef(record)
@@ -314,6 +322,9 @@ export function Live({
   }
   function prioritize(id: number | null) {
     if (replay || !b.prioritize(id)) return
+    recordChange()
+  }
+  function recordChange() {
     // An edited playground run forks here. Discard later decisions on the old timeline.
     if (lab) {
       initial.current = { ...initial.current, commands: b.orders.slice() }
@@ -1103,15 +1114,17 @@ export function Live({
           {done && !flight && (
             <div className="outcome">
               <h2>
-                {drill
-                  ? drillResult(b)
-                  : lab
-                    ? done === 'Secured'
-                      ? 'Gold wins'
-                      : done === 'Defeated'
-                        ? 'Red wins'
-                        : 'Draw'
-                    : done}
+                {rescue
+                  ? rescueTitle(b)
+                  : drill
+                    ? drillResult(b)
+                    : lab
+                      ? done === 'Secured'
+                        ? 'Gold wins'
+                        : done === 'Defeated'
+                          ? 'Red wins'
+                          : 'Draw'
+                      : done}
               </h2>
               <button className="primary" onClick={() => finish(b)}>
                 {moment
@@ -1176,6 +1189,13 @@ export function Live({
               side={lab && !drill ? side : 0}
               switchTeam={inspect}
               prioritize={replay ? undefined : prioritize}
+              divert={
+                replay
+                  ? undefined
+                  : (route) => {
+                      if (b.divert(route)) recordChange()
+                    }
+              }
               track={track}
               autoPause={autoPause}
               setAutoPause={setAutoPause}
@@ -1210,15 +1230,17 @@ export function Live({
             <div className="intel">
               <section className="capture">
                 <label>
-                  {drill
-                    ? drillResult(b)
-                    : b.plan.elimination
-                      ? 'Elimination · active'
-                      : b.plan.mission.defend
-                        ? 'Defend A · 60s'
-                        : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') + captureTime + 's'}
+                  {rescue
+                    ? rescueTitle(b)
+                    : drill
+                      ? drillResult(b)
+                      : b.plan.elimination
+                        ? 'Elimination · active'
+                        : b.plan.mission.defend
+                          ? 'Defend A · 60s'
+                          : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') + captureTime + 's'}
                 </label>
-                {!drill &&
+                {!exercise &&
                   b.progress.map((n, i) =>
                     b.plan.elimination ? (
                       <div key={i} className={i ? 'red' : 'gold'}>
@@ -1331,7 +1353,9 @@ export function Live({
         ) : lab ? (
           <div className="radio">
             <CrosshairIcon size={18} />
-            {drill ? (
+            {rescue ? (
+              <span>Lifeline · {b.pickup} pickup</span>
+            ) : drill ? (
               <span>Evacuate both casualties · 60s</span>
             ) : (
               <>
@@ -1370,7 +1394,11 @@ export function Live({
               return (
                 <button
                   key={order}
-                  title={explanation[order]}
+                  title={
+                    rescue && order === 'Withdraw'
+                      ? 'Return with payment for completed handoffs'
+                      : explanation[order]
+                  }
                   className={
                     'secondary ' + (order === b.order ? 'current' : order === 'Withdraw' ? 'red' : '')
                   }
@@ -1394,7 +1422,12 @@ export function Live({
       </div>
       {confirm && (
         <Modal title="Order withdrawal?" close={() => ask(false)}>
-          <p>Survivors will return to base without a payout. Radio delay still applies.</p>
+          <p>
+            {rescue
+              ? 'Only completed evacuations earn payment.'
+              : 'Survivors will return to base without a payout.'}{' '}
+            Radio delay still applies.
+          </p>
           <div className="actions">
             <button className="secondary" onClick={() => ask(false)}>
               Cancel

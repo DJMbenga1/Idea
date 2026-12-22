@@ -38,7 +38,8 @@ export function waiting(b: Battle, u: Unit) {
       p.side === u.side &&
       needsAid(p) &&
       (u.kit || p.kit) &&
-      (distance(u, p) <= 2.5 ||
+      (p.convoyIndex != null ||
+        distance(u, p) <= 2.5 ||
         u.mind.witnessed.has(p.s.id) ||
         b.time - (u.squad.casualties.get(p.s.id) ?? -Infinity) < 10) &&
       !b.units.some((v) => v.aid?.patient === p),

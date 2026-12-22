@@ -1,4 +1,5 @@
 import { clear, distance, type Point } from './arena'
+import { handoff } from './lifeline'
 import { changeStance } from './care'
 import { clamp, last } from './model'
 import { moveUnit } from './motion'
@@ -46,6 +47,7 @@ export function collect(b: Battle, u: Unit) {
     )
       continue
     if (
+      p.convoyIndex == null &&
       !u.medic &&
       (p.treatedBy !== u.s.id ||
         (u.s.bonds?.[p.s.id] ?? 0) - (u.s.history?.resentment[p.s.id] ?? 0) < 50)
@@ -53,18 +55,26 @@ export function collect(b: Battle, u: Unit) {
       continue
     const d = distance(u, p)
     if (
-      d > (u.medic ? 18 : 4) ||
-      (d > 2.5 && !u.mind.witnessed.has(p.s.id) && !u.squad.casualties.has(p.s.id))
+      p.convoyIndex == null &&
+      (d > (u.medic ? 18 : 4) ||
+        (d > 2.5 && !u.mind.witnessed.has(p.s.id) && !u.squad.casualties.has(p.s.id)))
     )
       continue
     const back = u.side ? 1 : -1
     const pickup = { x: p.x + back * 1.04, y: p.y }
-    if (!clear(b.boxes, u, pickup, 0, 0.39) || !clear(b.boxes, p, pickup, 0, 0.32)) continue
+    if (
+      (p.convoyIndex == null ? !clear(b.boxes, u, pickup, 0, 0.39) : !b.paths.find(u, pickup).length) ||
+      !clear(b.boxes, p, pickup, 0, 0.32)
+    )
+      continue
     const x = u.side ? Math.min(98, Math.max(78, p.x + 4)) : Math.max(2, Math.min(22, p.x - 4))
     if ((x - pickup.x) * back < 0) continue
-    const exit = [0, 3, -3, 6, -6]
-      .map((dy) => ({ x, y: clamp(p.y + dy, 2, 68) }))
-      .find((q) => clear(b.boxes, q, q, 0, 0.42) && b.paths.find(pickup, q).length)
+    const exit =
+      p.convoyIndex != null
+        ? handoff(p, b.pickup)
+        : [0, 3, -3, 6, -6]
+            .map((dy) => ({ x, y: clamp(p.y + dy, 2, 68) }))
+            .find((q) => clear(b.boxes, q, q, 0, 0.42) && b.paths.find(pickup, q).length)
     if (!exit) continue
     u.drag = { patient: p, pickup, exit, linked: false, lastMove: b.time }
     p.draggedBy = u

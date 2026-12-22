@@ -114,7 +114,8 @@ export function assess(b: Battle, u: Unit) {
     stop = { x: u.x, y: u.y }
   } else if (!u.target || danger > (protective ? 2.5 : 3.5)) {
     for (const mate of b.units) {
-      const reported = now - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < 10
+      const crew = mate.convoyIndex != null
+      const reported = crew || now - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < 10
       if (
         mate.side !== u.side ||
         (!u.kit && !mate.kit) ||
@@ -131,13 +132,14 @@ export function assess(b: Battle, u: Unit) {
         continue
       const d = distance(u, mate)
       if (
-        d - (mate.s.id === rescue ? 5 : 0) - (u.medic ? 6 : 0) >
+        !crew &&
+        (d - (mate.s.id === rescue ? 5 : 0) - (u.medic ? 6 : 0) >
           (u.target
             ? protective
               ? 5
               : 3.8
             : (protective ? 9.6 : 6.5) + (reported ? 3 : 0) + u.s.stats.Fieldcraft * 0.18) ||
-        !clear(b.boxes, u, mate, 0, 0.36)
+          !clear(b.boxes, u, mate, 0, 0.36))
       )
         continue
       if (b.units.some((v) => !v.down && v.aid?.patient === mate)) continue
@@ -146,10 +148,15 @@ export function assess(b: Battle, u: Unit) {
           ? triageScore(b, u, mate, d, rescue)
           : (mate.s.id === rescue ? 34 : 14) - d + (100 - mate.blood) * 0.1 + mate.bleeding
       if (urgency <= score) continue
+      const t = Math.max(0, 1 - 1.18 / Math.max(0.01, d))
+      const approach = crew
+        ? { x: mate.x - 1.04, y: mate.y }
+        : { x: u.x + (mate.x - u.x) * t, y: u.y + (mate.y - u.y) * t }
+      if (crew && (!clear(b.boxes, approach, mate, 0, 0.36) || !b.paths.find(u, approach).length))
+        continue
       score = urgency
       patient = mate
-      const t = Math.max(0, 1 - 1.18 / Math.max(0.01, d))
-      stop = { x: u.x + (mate.x - u.x) * t, y: u.y + (mate.y - u.y) * t }
+      stop = approach
     }
   }
   if (!patient || !stop) return collect(b, u)

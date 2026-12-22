@@ -11,7 +11,7 @@ import { missions } from '../src/model'
 test('triage drill treats the more distant critical casualty first, then evacuates both', () => {
   const b = new Battle(triageDrill())
   const [m, near, far] = b.units
-  assert.equal(b.rules, '0.7.2')
+  assert.equal(b.rules, '0.7.3')
   assert.equal(urgency(near), 'Urgent')
   assert.equal(urgency(far), 'Immediate')
   assert.equal(untreatedSeconds(far), 7)

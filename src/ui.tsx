@@ -57,6 +57,7 @@ import {
   afterContract,
   bulletin,
 } from './campaign'
+import { lifeline } from './lifeline'
 import { captureTime, hz } from './sim'
 import { Preview } from './view'
 
@@ -166,7 +167,7 @@ export function Modal({
 export function Details({ m }: { m: Mission }) {
   return (
     <div className="details">
-      <Metric title="Payout">{cash(m.pay)}</Metric>
+      <Metric title={m.rescue ? 'Full payout' : 'Payout'}>{cash(m.pay)}</Metric>
       <Metric title="Hostiles">
         <Users />
         {m.count}
@@ -261,7 +262,8 @@ function Location({ c, m }: { c: Company; m: Mission }) {
   const army = c.control[m.map]
   return (
     <label className="gold">
-      {m.location} · {m.defend ? 'Defense' : 'Capture'} · {army ? army + ' control' : 'Contested'}
+      {m.location} · {m.rescue ? 'Rescue' : m.defend ? 'Defense' : 'Capture'} ·{' '}
+      {army ? army + ' control' : 'Contested'}
     </label>
   )
 }
@@ -323,6 +325,14 @@ function Register({ ui }: { ui: UI }) {
       ))}
       <div className="fileEnd">
         <button onClick={() => ui.brief(list[index])}>[Enter] Review</button>
+        {!ui.c.lifeline && (
+          <button
+            className="gold"
+            onClick={() => ui.brief(lifeline(ui.c.day, ui.c.seed, ui.c.standing.USA))}
+          >
+            + Lifeline
+          </button>
+        )}
         <button onClick={() => ui.go('Contracts')}>All contracts &gt;</button>
       </div>
     </section>
@@ -427,9 +437,39 @@ export function Inbox({ ui }: { ui: UI }) {
   )
 }
 export function Board({ ui }: { ui: UI }) {
+  const archive = ui.c.lifeline
+  const rescue = lifeline(ui.c.day, ui.c.seed, ui.c.standing.USA)
   return (
     <div className="flow">
       <Rates standing={ui.c.standing} />
+      <section className="panel rescueOffer">
+        <HeartPulse size={30} />
+        {archive ? (
+          <>
+            <div>
+              <label className="gold">Belov Mill · {date(archive.day)}</label>
+              <h2>Operation Lifeline</h2>
+              <p>
+                {archive.outcome} · {cash(archive.income)} earned
+              </p>
+            </div>
+            <button className="secondary" onClick={() => ui.report(archive)}>
+              View rescue report <ArrowRight />
+            </button>
+          </>
+        ) : (
+          <>
+            <div>
+              <label className="gold">U.S. Army · Belov Mill · One-time rescue</label>
+              <h2>Operation Lifeline</h2>
+              <p>Evacuate two wounded convoy crew. Earn {cash(rescue.pay / 2)} per survivor.</p>
+            </div>
+            <button className="secondary" onClick={() => ui.brief(rescue)}>
+              Review rescue <ArrowRight />
+            </button>
+          </>
+        )}
+      </section>
       <p>
         Choose one contract today. A win raises your client’s rates by 10% of base pay and cuts the
         enemy’s by 5%. Failure costs 5% with your client. Rates stay within 20% of base pay.
@@ -503,7 +543,14 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
               <Preview plan={plan} />
             </div>
             <p>
-              {m.defend ? (
+              {m.rescue ? (
+                <>
+                  {' '}
+                  <b>A patrol is closing in. Stabilize the crew and get them to the green cross.</b> Each
+                  handoff earns {cash(m.pay / 2)}. Bring both back to win. One rescue keeps standing and
+                  reputation unchanged. Sector control is unaffected.
+                </>
+              ) : m.defend ? (
                 <>
                   <b>Defend the depot.</b> Keep the patrol from controlling the marked zone alone for{' '}
                   {captureTime} seconds. Hold out until 01:00 or neutralize the patrol to win.
@@ -522,7 +569,7 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
           <PanelTitle title="Standing orders" />
           <div className="padding flow">
             <div className="field">
-              <label>Approach</label>
+              <label>{m.rescue ? 'Approach and initial pickup' : 'Approach'}</label>
               <div className="segments">
                 {(['North', 'Center', 'South'] as const).map((r) => (
                   <button key={r} className={route === r ? 'on' : ''} onClick={() => setRoute(r)}>
@@ -542,6 +589,12 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
               </div>
             </div>
             <p>{explanation[start]}</p>
+            {m.rescue && (
+              <p>
+                Any operator can move a crew member. Medics work faster. Press T in battle to change
+                pickup or prioritize a patient.
+              </p>
+            )}
           </div>
         </section>
       </div>
@@ -1178,6 +1231,24 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
           </div>
         </div>
       </section>
+      {r.crew && (
+        <section className="panel">
+          <PanelTitle title="Convoy crew" />
+          {r.crew.map((p) => (
+            <div className="row" key={p.name}>
+              <Avatar s={p} />
+              <div className="name">
+                <b>{p.name}</b>
+                {p.history.map((item) => (
+                  <small key={item}>{item}</small>
+                ))}
+              </div>
+              <span className="spacer" />
+              <b className={p.status === 'Evacuated' ? 'green' : 'red'}>{p.status}</b>
+            </div>
+          ))}
+        </section>
+      )}
       <label>Updated contract rates</label>
       <Rates standing={r.standing} />
       <section className="panel">

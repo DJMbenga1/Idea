@@ -1,4 +1,5 @@
 import { beginDrill, drillResult, needsAid } from './triage'
+import { convoy, crewMember, handoff, rescueLimit, rescued, rescueTitle, strand } from './lifeline'
 import { type VoiceCue } from './voice'
 import { advanceDrag, releasePatient, type Drag } from './evacuation'
 import { humanState, recover, type Human } from './human'
@@ -33,6 +34,7 @@ import {
   type Rules,
   type Command,
   type Order,
+  type Route,
   type Plan,
   type Soldier,
   type Temperament,
@@ -165,6 +167,7 @@ export interface Unit extends Point, Feed {
   wounds: Wound[]
   stunnedUntil: number
   pain: number
+  convoyIndex?: number
   deathAt?: number
   pressureAt?: number
   compression?: Unit
@@ -231,7 +234,7 @@ export type Streak = {
   side: Side
   impact: boolean
 }
-export type Outcome = 'Secured' | 'Defeated' | 'Withdrawn' | 'Timed out'
+export type Outcome = 'Partial rescue' | 'Secured' | 'Defeated' | 'Withdrawn' | 'Timed out'
 const active = (u: Unit) => !u.down && !u.reserve
 export function makeUnit(
   s: Soldier,
@@ -356,6 +359,8 @@ export class Battle {
   events: Event[] = []
   voices: VoiceCue[] = []
   weaponEvents: WeaponEvent[] = []
+  crew: Unit[] = []
+  pickup: Route
   orders: Command[] = []
   priority: number | null = null
   dirty = false
@@ -401,6 +406,7 @@ export class Battle {
       ? 12 + Number(rules.split('.')[2])
       : Number(rules.split('.')[2])
     const { team, mission, reserve, start, route } = plan
+    this.pickup = route
     this.center = objective(mission.defend)
     this.duration = mission.defend ? 60 : limit
     this.boxes = arena(mission.map, plan.placements)
@@ -441,6 +447,22 @@ export class Battle {
       this.units.push(makeUnit(s, 1, i, mission.count, 0))
     }
     this.oppositionLeader = this.units[team.length]
+    if (mission.rescue && this.revision >= 15) {
+      this.duration = rescueLimit
+      for (let i = 0; i < convoy.length; i++) {
+        const s = crewMember(
+          i,
+          this.units.map((v) => v.s.face),
+        )
+        const p = makeUnit(s, 0, team.length + i, team.length + convoy.length, 0)
+        strand(p, i)
+        this.crew.push(p)
+        this.units.push(p)
+      }
+      for (const v of this.allies)
+        if (v.convoyIndex == null) for (const p of this.crew) v.squad.casualties.set(p.s.id, 0)
+      this.log('Convoy distress call · Both positions confirmed. Pickup at ' + this.pickup + '.')
+    }
     for (const u of this.units) {
       if (this.revision >= 13) {
         u.medic = !!u.s.medic
@@ -481,7 +503,27 @@ export class Battle {
     this.log(p ? 'Triage priority · ' + last(p.s) : 'Triage · automatic', 'neutral', p)
     return true
   }
+  divert(route: Route) {
+    if (
+      !this.crew.length ||
+      this.outcome ||
+      route === this.pickup ||
+      !['North', 'Center', 'South'].includes(route)
+    )
+      return false
+    this.pickup = route
+    this.orders.push({ order: 'Pickup', route, tick: this.tick })
+    for (const p of this.crew) {
+      const u = p.draggedBy
+      if (!u?.drag) continue
+      u.drag.exit = handoff(p, route)
+      u.path = []
+    }
+    this.log('Ambulance redirected · ' + route + ' pickup')
+    return true
+  }
   applyCommand(cmd: Command) {
+    if (cmd.order === 'Pickup') return this.divert(cmd.route)
     return cmd.order === 'Triage' ? this.prioritize(cmd.patient) : this.command(cmd.order)
   }
   command(order: Order) {
@@ -532,21 +574,24 @@ export class Battle {
     }
   }
   finish(o: Outcome) {
+    if (this.crew.length && rescued(this) === 1) o = 'Partial rescue'
     this.outcome = o
     for (const u of this.units) if (u.drag) releasePatient(this, u)
     for (const r of this.rounds) record(this, r, 'In flight', 'Battle ended', r.energy)
     this.rounds = []
     for (const u of this.units) finishResponse(this, u, 'Battle ended')
     this.log(
-      this.plan.triageDrill
-        ? drillResult(this)
-        : this.plan.adversary
-          ? o === 'Secured'
-            ? 'Gold wins'
-            : o === 'Defeated'
-              ? 'Red wins'
-              : 'Draw'
-          : 'Operation ended · ' + o,
+      this.crew.length
+        ? rescueTitle(this)
+        : this.plan.triageDrill
+          ? drillResult(this)
+          : this.plan.adversary
+            ? o === 'Secured'
+              ? 'Gold wins'
+              : o === 'Defeated'
+                ? 'Red wins'
+                : 'Draw'
+            : 'Operation ended · ' + o,
       o === 'Secured' ? 'good' : 'bad',
     )
   }
@@ -836,9 +881,21 @@ export class Battle {
       else if (this.time >= this.duration) this.finish('Timed out')
       return
     }
+    if (this.crew.length) {
+      if (this.crew.every((p) => p.dead || p.evacuatedAt != null)) {
+        this.finish(rescued(this) === this.crew.length ? 'Secured' : 'Defeated')
+        return
+      }
+      if (this.time >= this.duration) {
+        this.finish('Timed out')
+        return
+      }
+    }
     const alive = this.units.filter(active)
     const present = alive.filter((u) => distance(u, this.center) <= radius)
     for (const side of [0, 1] as const) {
+      // Clearing the patrol buys time. Only a handoff completes the contract.
+      if (this.crew.length && side) continue
       if (!alive.some((u) => u.side === side)) {
         if (!side && this.units.some((u) => u.reserve)) {
           for (const u of this.allies) u.reserve = false
@@ -848,7 +905,7 @@ export class Battle {
           return
         }
       }
-      if (this.plan.elimination || (!side && this.plan.mission.defend)) continue
+      if (this.crew.length || this.plan.elimination || (!side && this.plan.mission.defend)) continue
       if (present.some((u) => u.side === side) && !present.some((u) => u.side !== side)) {
         if (this.progress[side] === 0)
           this.log(

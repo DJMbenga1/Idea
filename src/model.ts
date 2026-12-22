@@ -235,6 +235,7 @@ export function random(seed: number) {
 export type Order = 'Balanced' | 'Advance' | 'Hold' | 'Withdraw' | 'Reinforce'
 export type Route = 'North' | 'Center' | 'South'
 export interface Mission {
+  rescue?: boolean
   defend: boolean
   name: string
   location: string
@@ -266,10 +267,22 @@ export interface Plan {
   start: Order
 }
 export type Command =
-  { order: Order; tick: number } | { order: 'Triage'; patient: number | null; tick: number }
+  | { order: 'Pickup'; route: Route; tick: number }
+  | { order: Order; tick: number }
+  | { order: 'Triage'; patient: number | null; tick: number }
 export type Rules =
-  '0.6.5' | '0.6.6' | '0.6.7' | '0.6.8' | '0.6.9' | '0.6.10' | '0.6.11' | '0.7.0' | '0.7.1' | '0.7.2'
-export const currentRules: Rules = '0.7.2'
+  | '0.6.5'
+  | '0.6.6'
+  | '0.6.7'
+  | '0.6.8'
+  | '0.6.9'
+  | '0.6.10'
+  | '0.6.11'
+  | '0.7.0'
+  | '0.7.1'
+  | '0.7.2'
+  | '0.7.3'
+export const currentRules: Rules = '0.7.3'
 export interface RecordBattle {
   rules?: Rules
   plan: Plan

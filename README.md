@@ -18,6 +18,15 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
+## v0.7.3 — Operation Lifeline
+
+Two wounded convoy crew are stranded west of Belov Mill. Get Luis Ortega and Daniel Park to the ambulance within 75 seconds while a patrol closes in. Taking the mill or clearing the patrol alone cannot win this contract.
+
+- **Practice in Playground → Operation Lifeline.** Start with **Play** or step through **Next stabilization** and **Next evacuation**. Leave the center pickup active and watch Hayes take over after fire interrupts Voss. Both crew reach the post by 00:30.75. Choose **Results → Rematch** and select **South** before you press Play. Park gets out sooner, but Ortega is left behind.
+- **Direct the rescue.** Press **T** for triage. The distress call reveals both positions. Prioritize a patient or choose **North**, **Center** or **South**. The green cross marks the active pickup. Even operators already dragging a patient change course. Anyone can help, and medics work faster. Save, rewind and replay preserve pickup orders.
+- **Deploy from Contracts → Review rescue.** The contract stays available until you take it, alongside the four regular offers. You have one attempt per campaign. The initial approach sets the pickup. The crew report, including treatment and evacuation times, stays available under **Contracts → View rescue report**. Crew members never join the company or its payroll.
+- **Each handoff pays half the fee**, even if you withdraw. Two earn a victory and the usual standing and reputation gains. One earns a partial rescue with unchanged standing and reputation. Zero earns no payment and counts as a loss. Field expenses and payroll still apply. The rescue leaves sector control unchanged.
+
 ## v0.7.2 — Triage
 
 ### One medic, two casualties
@@ -73,7 +82,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.11 examples below, choose **Simulation → v0.6.11 — Legacy replays** in Playground. Resetting the setup restores v0.7.2.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.11 examples below, choose **Simulation → v0.6.11 — Legacy replays** in Playground. Resetting the setup restores v0.7.3.
 
 ## Physical reality in 0.6.11
 
@@ -323,7 +332,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy physics**. Versioned v0.6.6 through v0.6.10 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.7.2. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy physics**. Versioned v0.6.6 through v0.6.10 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.7.3. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
