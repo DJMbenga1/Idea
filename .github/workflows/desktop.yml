@@ -1,0 +1,73 @@
+name: Blackridge desktop
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix desktop --ignore-scripts
+      - run: node --test desktop/updates.test.cjs
+      - run: npm run standalone
+      - run: node desktop/build.mjs
+      - name: Verify archives and generate checksums
+        working-directory: dist
+        run: |
+          unzip -tq Blackridge-Mac-Apple-Silicon.zip
+          unzip -tq Blackridge-Windows-x64.zip
+          shasum -a 256 Blackridge-*.zip Blackridge.html Blackridge.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloads
+          compression-level: 0
+          retention-days: 2
+          path: |
+            dist/Blackridge-*.zip
+            dist/Blackridge.html
+            dist/Blackridge.json
+            dist/SHA256SUMS
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'DJMbenga1/Idea'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+      - name: Publish both downloads together if main is still current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum --check SHA256SUMS
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then exit 0; fi
+          gh release create "desktop-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --target "$GITHUB_SHA" --latest \
+            --title "Blackridge · main ${GITHUB_SHA:0:7}" \
+            --notes "Extract the ZIP for your system. On Apple Silicon, move Blackridge.app to Applications. On Windows x64, keep the folder intact and run Blackridge.exe. These builds are not publisher-signed or notarized. The game checks for updates on launch and applies them the next time you open it." \
+            Blackridge-*.zip Blackridge.html Blackridge.json SHA256SUMS
