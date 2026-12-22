@@ -1,3 +1,4 @@
+import { beginFall } from './animation'
 import { criticalBlood } from './triage'
 import { speak } from './voice'
 import { releasePatient } from './evacuation'
@@ -24,6 +25,7 @@ import { cancelAid, bloodLossRate } from './care'
 import type { Battle, Unit, Round } from './sim'
 
 export type Impact = Point & {
+  ground?: boolean
   z: number
   time: number
   angle: number
@@ -48,6 +50,7 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   }
   u.human.response = undefined
   if (first) {
+    beginFall(b.terrain, u, b.time)
     cancelAid(b, u)
     u.fell = b.time
     u.moving = false
@@ -638,7 +641,15 @@ function resolve(b: Battle, s: Segment) {
   }
   if (ground) {
     record(b, r, 'Ground', 'Stopped')
-    b.effects.push({ time: b.time, x: r.x, y: r.y, z: r.z, type: 'dust', angle: Math.atan2(dy, dx) })
+    b.effects.push({
+      time: b.time,
+      x: r.x,
+      y: r.y,
+      z: r.z,
+      ground: true,
+      type: 'dust',
+      angle: Math.atan2(dy, dx),
+    })
     return false
   }
   if (box && hitSurface) {

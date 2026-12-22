@@ -1,3 +1,4 @@
+import { releaseFall } from './animation'
 import { clear, distance, type Point } from './arena'
 import { handoff } from './lifeline'
 import { changeStance } from './care'
@@ -138,6 +139,7 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
     return false
   }
   if (!drag.linked && !u.stair && !!u.lift === !!drag.pickup.lift && distance(u, drag.pickup) < 0.16) {
+    releaseFall(p)
     drag.linked = true
     drag.linkedAt = b.time
     p.state = 'Being evacuated'

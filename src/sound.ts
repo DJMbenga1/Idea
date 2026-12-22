@@ -1,6 +1,8 @@
-import { clamp } from './model'
-import type { Battle } from './sim'
-import type { Camera } from './view'
+import { altitude, type Point } from './arena'
+import { eyeHeight } from './body'
+import { gait } from './animation'
+import { hz, type Battle, type Unit } from './sim'
+import type { Camera } from './camera'
 import type { VoiceCue } from './voice'
 
 // Data URLs keep the same clips available from the standalone HTML file.
@@ -17,6 +19,9 @@ export class BattleAudio {
   bus = this.ctx.createGain()
   voices = new Map<string, AudioBuffer>()
   playing = new Set<AudioBufferSourceNode>()
+  private effects = new Set<AudioBufferSourceNode>()
+  private steps = new WeakMap<Unit, number>()
+  private ear = { x: 0, y: 0, z: 0 }
   constructor() {
     const c = this.ctx,
       data = this.buffer.getChannelData(0)
@@ -52,57 +57,118 @@ export class BattleAudio {
       // Keep captions and other sounds available if the browser lacks an MP3 decoder.
     }
   }
-  noise(x: number, y: number, cam: Camera, hz: number, strength: number, tail: number, delay = 0) {
+  // Convert east/south/height to Web Audio's right/up/back axes. The
+  // listener follows the selected soldier (including changes of floor).
+  listen(b: Battle, cam: Camera, focus?: Unit) {
+    const listener = this.ctx.listener
+    const x = focus?.x ?? cam.x,
+      y = focus?.y ?? cam.y * 1.4
+    const z =
+      altitude(b.terrain, focus ?? { x, y }) +
+      (focus ? (focus.down ? 0.26 : eyeHeight(focus, b.time)) : 1 + 9 / cam.zoom)
+    this.ear = { x, y, z }
+    if (listener.positionX) {
+      listener.positionX.value = x
+      listener.positionY.value = z
+      listener.positionZ.value = y
+    } else listener.setPosition(x, z, y)
+  }
+  private source(p: Point, z: number) {
+    const pan = this.ctx.createPanner()
+    pan.panningModel = 'HRTF'
+    pan.distanceModel = 'inverse'
+    pan.refDistance = 5
+    pan.rolloffFactor = 0.27
+    if (pan.positionX) {
+      pan.positionX.value = p.x
+      pan.positionY.value = z
+      pan.positionZ.value = p.y
+    } else pan.setPosition(p.x, z, p.y)
+    return pan
+  }
+  private noise(p: Point, z: number, frequency: number, strength: number, tail: number, delay = 0) {
+    if (this.effects.size >= 48) return
     const c = this.ctx,
       t = c.currentTime + delay
-    const d = Math.hypot(x - cam.x, y * 0.714 - cam.y)
+    const d = Math.hypot(p.x - this.ear.x, p.y - this.ear.y, z - this.ear.z)
     const src = c.createBufferSource(),
       filter = c.createBiquadFilter(),
-      gain = c.createGain(),
-      pan = c.createStereoPanner()
+      gain = c.createGain()
     src.buffer = this.buffer
-    filter.frequency.value = hz / (1 + d * 0.014)
-    gain.gain.setValueAtTime(strength / (1 + d * 0.013), t)
+    filter.frequency.value = frequency / (1 + d * 0.025)
+    gain.gain.setValueAtTime(strength, t)
     gain.gain.exponentialRampToValueAtTime(0.0001, t + tail)
-    pan.pan.value = clamp((x - cam.x) * cam.zoom * 0.021, -1, 1)
-    src.connect(filter).connect(gain).connect(pan).connect(this.bus)
+    src.connect(filter).connect(gain).connect(this.source(p, z)).connect(this.bus)
+    this.effects.add(src)
+    src.onended = () => this.effects.delete(src)
     src.start(t, Math.random())
     src.stop(t + tail)
   }
   silence() {
-    for (const voice of this.playing) voice.stop()
-    this.playing.clear()
+    for (const sources of [this.playing, this.effects]) {
+      for (const src of sources) src.stop()
+      sources.clear()
+    }
+    this.steps = new WeakMap()
   }
-  private voice(e: VoiceCue, cam: Camera) {
+  private voice(e: VoiceCue, z: number) {
     const buffer = this.voices.get('./voices/' + e.line + '.mp3')
     if (!buffer || this.playing.size >= 2) return
-    const c = this.ctx,
-      src = c.createBufferSource(),
-      pan = c.createStereoPanner(),
-      gain = c.createGain()
+    const src = this.ctx.createBufferSource()
     src.buffer = buffer
     src.playbackRate.value = 0.93 + ((e.id * 7) % 9) * 0.018
-    const d = Math.hypot(e.x - cam.x, e.y * 0.714 - cam.y)
-    gain.gain.value = 1.15 / (1 + d * 0.024)
-    pan.pan.value = clamp((e.x - cam.x) * cam.zoom * 0.023, -0.85, 0.85)
-    src.connect(gain).connect(pan).connect(this.bus)
+    src.connect(this.source(e, z)).connect(this.bus)
     this.playing.add(src)
     src.onended = () => this.playing.delete(src)
     src.start()
   }
-  play(b: Battle, cam: Camera, since: number) {
-    for (let i = b.voices.length - 1; i >= 0 && b.voices[i].time > since; i--)
-      this.voice(b.voices[i], cam)
-    for (const u of b.units)
-      if (u.lastShot > since) {
-        this.noise(u.x, u.y, cam, [3160, 4090, 2930, 2140][u.s.gun], 0.85, 0.26)
-        this.noise(u.x, u.y, cam, 490, 1.25, 0.51)
-        this.noise(100 - u.x, u.y, cam, 930, 0.23, 0.93, 0.135)
+  play(b: Battle, since: number) {
+    for (let i = b.voices.length - 1; i >= 0 && b.voices[i].time > since; i--) {
+      const e = b.voices[i]
+      const u = b.units.find((v) => v.s.id === e.id)
+      this.voice(e, altitude(b.terrain, u ?? e) + (u ? eyeHeight(u, b.time) : 1.5))
+    }
+    for (const u of b.units) {
+      if (u.reserve || u.evacuatedAt != null) continue
+      const foot = Math.floor(gait(u).phase * 2)
+      if (
+        u.moving &&
+        !u.down &&
+        this.steps.has(u) &&
+        this.steps.get(u) !== foot &&
+        Math.hypot(u.x - this.ear.x, u.y - this.ear.y) < 14
+      ) {
+        const z = altitude(b.terrain, u)
+        this.noise(u, z, 380, 0.35, 0.17)
+        this.noise(u, z, u.lift ? 1650 : 2600, 0.066, 0.12, 0.016)
       }
+      this.steps.set(u, foot)
+      for (let i = u.shotLog.length - 1; i >= 0 && u.shotLog[i].tick / hz > since; i--) {
+        const p = u.shotLog[i].muzzle
+        this.noise(p, p.z, [3160, 4090, 2930, 2140][u.s.gun], 0.85, 0.26)
+        this.noise(p, p.z, 490, 1.25, 0.51)
+        this.noise({ x: 100 - p.x, y: p.y }, p.z, 930, 0.23, 0.93, 0.135)
+      }
+    }
+    for (let i = b.weaponEvents.length - 1; i >= 0 && b.weaponEvents[i].tick / hz > since; i--) {
+      const e = b.weaponEvents[i]
+      const u = b.units.find((v) => v.s.id === e.soldier)
+      if (u && (e.kind === 'Inserted' || e.kind === 'Ready' || e.kind === 'Cleared')) {
+        const z = altitude(b.terrain, u) + eyeHeight(u, b.time) - 0.32
+        this.noise(u, z, 3400, 0.28, 0.082)
+        this.noise(u, z, 1850, 0.2, 0.11, 0.06)
+      }
+    }
     for (let i = b.effects.length - 1; i >= 0; i--) {
       const e = b.effects[i]
       if (e.time <= since) break
-      this.noise(e.x, e.y, cam, e.type === 'spark' ? 5300 : e.type === 'blood' ? 690 : 1680, 0.32, 0.29)
+      this.noise(
+        e,
+        e.z,
+        e.type === 'spark' || e.type === 'armor' ? 5300 : e.type === 'blood' ? 690 : 1680,
+        0.32,
+        0.29,
+      )
     }
   }
 }

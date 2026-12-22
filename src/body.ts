@@ -18,7 +18,7 @@ export const limb = (j: number, part: 'arm' | 'leg'): Limb =>
   j < 0 ? (('left ' + part) as Limb) : (('right ' + part) as Limb)
 const eye = { Standing: 1.64, Crouching: 1.15, Prone: 0.42 }
 const center = { Standing: 1.22, Crouching: 0.88, Prone: 0.27 }
-function progress(u: Unit, time: number) {
+export function stanceProgress(u: Unit, time: number) {
   if (!u.previousStance) return 1
   const t = clamp(
     (time - u.stanceAt) / (u.stance === 'Prone' || u.previousStance === 'Prone' ? 0.38 : 0.25),
@@ -29,7 +29,7 @@ function progress(u: Unit, time: number) {
 }
 function height(u: Unit, time: number, levels: Record<Stance, number>) {
   const start = levels[u.previousStance ?? u.stance]
-  return start + (levels[u.stance] - start) * progress(u, time)
+  return start + (levels[u.stance] - start) * stanceProgress(u, time)
 }
 export const eyeHeight = (u: Unit, time: number) => height(u, time, eye)
 export const aimHeight = (u: Unit, time: number) => height(u, time, center)
@@ -54,7 +54,7 @@ export function headPose(u: Unit, time: number) {
 // Collision, muzzle location, shadows and rendering use the same interpolated skeleton.
 export function pose(u: Unit, time: number) {
   const p = rig(u, time, u.stance)
-  const t = progress(u, time)
+  const t = stanceProgress(u, time)
   if (t === 1 || !u.previousStance) return p
   const a = rig(u, time, u.previousStance)
   const blend = (x: Vec, y: Vec) => mix(x, y, t)
@@ -79,7 +79,7 @@ export function pose(u: Unit, time: number) {
   }
 }
 // Two-link inverse kinematics. The pole determines where the elbow or knee bends.
-function joint(root: Vec, end: Vec, pole: Vec, upper: number, lower: number): Vec {
+export function joint(root: Vec, end: Vec, pole: Vec, upper: number, lower: number): Vec {
   const d = offset(end, -root[0], -root[1], -root[2])
   const len = Math.max(0.001, Math.hypot(...d))
   const axis: Vec = [d[0] / len, d[1] / len, d[2] / len]

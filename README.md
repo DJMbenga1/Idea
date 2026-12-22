@@ -18,6 +18,17 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
+## v0.9.0 · Visual realism
+
+**Follow a single engagement.** Press **P** → **Reset setup** → **Start battle**. Press **C** for Cinema, pick **Moussa Traoré** from the name menu, then choose **Resolve**. Select his first shot in **Events**. Playback pauses half a second before he fires at **00:08.35**. Choose **Close**, press **1** for quarter speed and **Space** to play. Switch to **Contact** to see both ends of the exchange. Use **From start** to watch his whole run.
+
+- **Follow** tracks the soldier through stance changes and falls. It widens to include a nearby rescuer or patient. Try **Operation Lifeline** and follow Marek Voss around **00:15**. **Close** frames the upper body and weapon. **Contact** shows more ground and includes the current target when there is one. These are spectator views. Use **Inspector → Perception** to check what a soldier knows.
+- **Controls.** Click a figure or choose a name to change subjects. Use the mouse wheel or **+ / −** for zoom. Press **C** again to restore the instruments, or **0** to reset the camera. **Director** switches between soldiers automatically. The speaker enables spatial voices, gunfire, impacts, nearby footfalls and reloads. The droplet still controls blood and limb loss.
+- **Timeline.** In the Playground and recorded replays, drag to seek or use the five-second rewind and quarter-second step. Events lists shots, injuries, care and weapon actions through the furthest observed tick. Rewinding retains the selected soldier. Changing a Playground order after a rewind clears the abandoned future. Live campaign orders remain irreversible.
+- **Animation.** The visible skeleton plants boots on slopes, solves arm and leg joints after blending stance targets, and moves the grip, rifle, sling and bolt with the action. Impact direction, injury and movement seed a fixed-step ragdoll with joint limits, ground friction and a separately falling weapon. The fall settles after 1.5 seconds. This is a visual simulation with terrain contact only. It does not change hit volumes, navigation, or the outcome of a recording.
+- **Battlefield.** Time of day affects lighting and shadows. Muzzle flashes illuminate nearby figures in WebGL. Dust and muzzle smoke drift with the wind. Brass ejects with each shot. Up to 160 recent ground strikes persist per campaign sector alongside existing wall, roof and rubble damage. Old saves start with no ground marks.
+- **Compatibility.** This release changes presentation. The Simulation menu continues to show **v0.8.0** for current combat rules. Earlier recordings keep their stored rules.
+
 ## v0.8.0 · The living battlefield
 
 Press **P** for Playground, choose **Reset setup**, then keep the same two four-person squads, Balanced orders, Capture and seed **42822**. Select a terrain, light and weather. Choose **Start battle → Map** for the whole field, or **Perception → Inspector → Contacts** for a soldier’s local light, elevation, brush and smoke. Use the mouse wheel to zoom.
@@ -327,7 +338,7 @@ Blackridge contractors wear mixed surplus fatigues, soft caps, bush hats and kni
 
 Select a soldier in the playground setup to rotate the same model used in battle. Click **Inspect equipment** for a close view.
 
-Terrain and figures share a camera feed of up to 352 × 288 pixels with a monochrome picture, scanlines and a separate full-resolution annotation layer. WebGL and software mode render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+Battlefield terrain and WebGL figures render in color at up to 2048 × 1280 with a separate full-resolution annotation layer. At map scale silhouettes are enlarged for readability. Close views use metre-scale figures with textured clothing, equipment and moving weapon parts. The software fallback uses the same poses with filtered textures, simpler lighting and a 1280-pixel cap on the figure layer. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -354,7 +365,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.7.3 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.8.0. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.7.3 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.8.0 simulation rules. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

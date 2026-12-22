@@ -329,6 +329,18 @@ function App() {
               mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
               The droplet button hides blood and limb loss without changing injuries.
             </p>
+            <h3>Cinema · v0.9</h3>
+            <p>
+              Press C in battle and choose a name at the upper left. Follow keeps the soldier in frame
+              during movement and field care. Close shows weapon handling. Contact widens the view to
+              include the current target. Turn on sound for spatial audio. Press C again for the
+              instruments or 0 for the map.
+            </p>
+            <p>
+              In the Playground or a replay, choose From start to follow the same person from deployment.
+              Drag the timeline to seek. Events lists moments observed so far for that soldier. Choose
+              one to pause half a second before it, then press 1 for quarter speed and Space to play.
+            </p>
             <h3>Battlefield playground</h3>
             <p>
               Test a matchup without risking your company. Edit cover on the map and choose each team's

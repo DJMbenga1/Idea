@@ -14,6 +14,7 @@ import {
   VolumeX,
   Crosshair as CrosshairIcon,
   Video,
+  Clapperboard,
   Droplets,
   ArrowLeft,
   Eye,
@@ -36,6 +37,8 @@ import { lines } from './voice'
 import { rescueTitle } from './lifeline'
 import { TriagePanel } from './triagePanel'
 import { needsAid, drillResult } from './triage'
+import { TrackingShot, type ShotStyle, closeZoom as shotZoom } from './camera'
+import { CinemaSlate, CinemaTimeline } from './cinema'
 import { BattleAudio } from './sound'
 
 const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
@@ -67,6 +70,10 @@ export function Live({
   const [confirm, ask] = useState(false),
     [focus, follow] = useState(() => b.units.find((u) => u.s.id === moment?.subject))
   const [audio, sound] = useState<BattleAudio>()
+  const [cinema, film] = useState(false)
+  const [style, setStyle] = useState<ShotStyle>('Follow')
+  const lens = useRef(1)
+  const shot = useRef(new TrackingShot())
   const [director, auto] = useState(false)
   const [gore, violence] = useState(() => {
     try {
@@ -249,7 +256,8 @@ export function Live({
     }
     mark({ tick, id: subject.s.id, index })
   }
-  const furthest = useRef(b.tick)
+  // Keep the known end and personal event list available while rewound.
+  const furthest = useRef(b)
   const { canvas: actors, figures, software } = useFigures()
   const tail = useRef(0)
   const opening = useRef(!exercise && !moment && b.tick === 0)
@@ -272,8 +280,21 @@ export function Live({
   function closeZoom() {
     const width = canvas.current?.clientWidth ?? 1100
     const height = canvas.current?.clientHeight ?? 700
-    const scale = Math.min(width / 100, height / 50)
-    return clamp(Math.min(height * 0.5, width * 0.52, 350) / (2 * scale), 8, 26)
+    return shotZoom(width, height)
+  }
+  function toggleCinema() {
+    if (cinema) {
+      film(false)
+      camera.current.zoom = closeZoom()
+      return
+    }
+    setPerception(false)
+    reportMiss(undefined)
+    lens.current = 1
+    setStyle('Follow')
+    shot.current = new TrackingShot()
+    track(focus ?? subject)
+    film(true)
   }
   function track(unit: Unit) {
     mark(undefined)
@@ -282,7 +303,7 @@ export function Live({
     inspect(unit.side)
     selectUnit(unit.s.id)
     follow(unit)
-    camera.current.zoom = closeZoom()
+    if (!cinema) camera.current.zoom = closeZoom()
     update()
   }
   function zoom(f: number) {
@@ -290,13 +311,15 @@ export function Live({
     const cam = camera.current
     auto(false)
     if (plotted != null || signal != null) mark(undefined)
-    cam.zoom = clamp(cam.zoom * f, 1, 30)
+    if (cinema) lens.current = clamp(lens.current * f, 0.33, 2.2)
+    else cam.zoom = clamp(cam.zoom * f, 1, 44)
     update()
   }
   function reset() {
     if (watchUntil != null) pause(true)
     opening.current = false
     auto(false)
+    film(false)
     follow(undefined)
     mark(undefined)
     camera.current = overview()
@@ -314,6 +337,7 @@ export function Live({
     setPerception(true)
   }
   function openCare() {
+    film(false)
     if (flight || collapse != null || plotted != null || signal != null) reset()
     openInspector(false)
     setPerception(false)
@@ -328,7 +352,7 @@ export function Live({
     // An edited playground run forks here. Discard later decisions on the old timeline.
     if (lab) {
       initial.current = { ...initial.current, commands: b.orders.slice() }
-      furthest.current = b.tick
+      furthest.current = b
     }
     checkpoint()
     update()
@@ -519,7 +543,7 @@ export function Live({
   }
   function advance(n: number) {
     for (let i = 0; i < n && !b.outcome; i++) tick(b, initial.current)
-    furthest.current = Math.max(furthest.current, b.tick)
+    if (b.tick >= furthest.current.tick) furthest.current = b
   }
   function skip() {
     if (flight || collapse != null || plotted != null || signal != null) reset()
@@ -549,6 +573,7 @@ export function Live({
       const cam = camera.current
       const scale = Math.min(el.clientWidth / 100, el.clientHeight / 50) * cam.zoom
       opening.current = false
+      film(false)
       follow(undefined)
       auto(false)
       cam.x -= dx / scale
@@ -570,7 +595,7 @@ export function Live({
     function keydown(e: KeyboardEvent) {
       if (
         confirm ||
-        b.outcome ||
+        (b.outcome && !['c', '0', 'escape'].includes(e.key.toLowerCase())) ||
         e.defaultPrevented ||
         e.ctrlKey ||
         e.metaKey ||
@@ -578,7 +603,9 @@ export function Live({
         (e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]'))
       )
         return
-      if (medical && e.key.toLowerCase() === 't') {
+      if (e.key.toLowerCase() === 'c' || (cinema && e.key === 'Escape')) {
+        if (!e.repeat) toggleCinema()
+      } else if (medical && e.key.toLowerCase() === 't') {
         if (!e.repeat) {
           if (triage) showTriage(false)
           else openCare()
@@ -612,6 +639,8 @@ export function Live({
     observer,
     inspecting,
     focus,
+    subject,
+    cinema,
     director,
     plotted,
     signal,
@@ -655,7 +684,10 @@ export function Live({
           pause(true)
           mark({ tick: b.tick, id: selected, signal, collapse })
         }
-        if (audio) audio.play(b, camera.current, before)
+        if (audio && b.time > before) {
+          audio.listen(b, camera.current, focus)
+          audio.play(b, before)
+        }
         if (b.tick - saved > 2 * hz || b.outcome) {
           checkpoint()
           saved = b.tick
@@ -679,7 +711,7 @@ export function Live({
         const weight = 1 - t * t * (3 - 2 * t)
         cam.zoom = 1 + (closeZoom() - 1) * weight
         cam.x = 50 + (leader.x + Math.cos(leader.face) * 0.42 - 50) * weight
-        cam.y = 25 + (screenY(b, leader, 1.27) - 25) * weight
+        cam.y = 25 + (screenY(b, leader, 0.96) - 25) * weight
         if (!weight || b.outcome) {
           opening.current = false
           cam.x = 50
@@ -726,6 +758,16 @@ export function Live({
           cam.zoom += (desired - cam.zoom) * 0.08
         }
       }
+      if (cinema && focus && canvas.current) {
+        shot.current.frame(
+          b,
+          focus,
+          b.time + tail.current,
+          cam,
+          lens.current * closeZoom() * 1.13,
+          style,
+        )
+      }
       if (canvas.current && hud.current) {
         const id = [
           b.tick,
@@ -754,6 +796,7 @@ export function Live({
             flight,
             collapse == null ? undefined : b.collapses[collapse],
             triage ? (lab && !drill ? side : 0) : undefined,
+            cinema,
           )
           lastDraw = id
           refreshAt = now + 650
@@ -773,6 +816,8 @@ export function Live({
     paused,
     confirm,
     focus,
+    cinema,
+    style,
     audio,
     director,
     gore,
@@ -814,7 +859,7 @@ export function Live({
       : undefined
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
-    <div className={reviewable ? 'live labLive' : 'live'}>
+    <div className={(reviewable ? 'live labLive' : 'live') + (cinema ? ' cinema' : '')}>
       <div className="liveHead">
         {leave && (
           <button className="icon" aria-label="Edit setup" title="Edit setup" onClick={leave}>
@@ -917,9 +962,21 @@ export function Live({
             <i />
             <i />
           </div>
+          {cinema && focus && (
+            <CinemaSlate
+              b={b}
+              focus={focus}
+              track={track}
+              style={style}
+              choose={(v) => {
+                lens.current = 1
+                setStyle(v)
+              }}
+            />
+          )}
           <small
             className="renderMode"
-            title={'v' + b.rules + (software ? ' · Software 3D' : ' · WebGL 3D')}
+            title={'Simulation v' + b.rules + (software ? ' · Software 3D' : ' · WebGL 3D')}
           >
             {b.environment
               ? b.environment.conditions.light +
@@ -930,14 +987,14 @@ export function Live({
               : b.rules !== currentRules && 'Legacy rules · '}
             <i />
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
-            {focus ? '02' : director ? '03' : '01'}
+            {cinema ? '04' : focus ? '02' : director ? '03' : '01'}
           </small>
           {speaker && cue && (
             <div className="battleCaption">
               <b className={speaker.side ? 'red' : 'gold'}>{last(speaker.s)}</b> {lines[cue.line]}
             </div>
           )}
-          {inspecting && (
+          {!cinema && inspecting && (
             <div className="fieldMode">
               <button
                 aria-pressed={!perception}
@@ -993,7 +1050,7 @@ export function Live({
               )}
             </div>
           )}
-          {focus && !inspecting && !triage && (
+          {!cinema && focus && !inspecting && !triage && (
             <div className="focusCard">
               <div className="profile">
                 {portrait(focus)}
@@ -1061,10 +1118,25 @@ export function Live({
           )}
           <div className="zoom">
             <button
-              className={'icon director ' + (focus ? 'gold' : '')}
-              aria-pressed={!!focus}
+              className={'icon director ' + (cinema ? 'gold' : '')}
+              aria-pressed={cinema}
+              aria-keyshortcuts="C"
+              title="Cinematic soldier camera [C]"
+              onClick={(e) => {
+                e.currentTarget.blur()
+                toggleCinema()
+              }}
+            >
+              <Clapperboard />
+              Cinema <kbd>C</kbd>
+            </button>
+            <button
+              className={'icon director ' + (focus && !cinema ? 'gold' : '')}
+              aria-pressed={!!focus && !cinema}
               title="Follow a soldier up close"
               onClick={() => {
+                film(false)
+                camera.current.zoom = closeZoom()
                 const soldier =
                   focus ??
                   (inspecting ? subject : undefined) ??
@@ -1086,6 +1158,7 @@ export function Live({
                 if (director) reset()
                 else {
                   opening.current = false
+                  film(false)
                   follow(undefined)
                   setPerception(false)
                   auto(true)
@@ -1382,7 +1455,20 @@ export function Live({
           </div>
         )}
         <span className="spacer" />
-        {(inspecting || (triage && reviewable)) && (
+        {cinema && reviewable && (
+          <CinemaTimeline
+            b={b}
+            end={furthest.current}
+            focus={subject}
+            recordedEnd={replay && !moment ? record.tick : undefined}
+            seek={seek}
+            restart={() => {
+              seek(0)
+              pause(false)
+            }}
+          />
+        )}
+        {!cinema && (inspecting || (triage && reviewable)) && (
           <StudyControls
             key={triage ? 'triage' : 'inspector'}
             medical={triage}
@@ -1390,7 +1476,7 @@ export function Live({
             u={subject}
             seek={seek}
             next={next}
-            furthest={furthest.current}
+            furthest={furthest.current.tick}
           />
         )}
         {!done && !replay && !lab && (

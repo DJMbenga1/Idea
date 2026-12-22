@@ -1,6 +1,6 @@
 import type { Soldier } from './model'
 
-// The render palette is chosen for tonal separation on a monochrome monitor.
+// Keep field silhouettes legible against shaded earth and concrete.
 // Plain cloth is tinted over the grey canvas swatch. Woodland is printed fabric.
 const khaki = 0xffe5ad
 const sand = 0xe6c58d

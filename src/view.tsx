@@ -1,3 +1,4 @@
+import { surfaceDetail, groundDamage } from './surface'
 import { Environment } from './environment'
 import { cutaway, undergrowth, lighting, weather, yard } from './atmosphere'
 import { pickupPoint, convoy } from './lifeline'
@@ -22,10 +23,13 @@ import {
   type Point,
 } from './arena'
 import { last, random, type Plan } from './model'
-import { type Battle, type Unit } from './sim'
+import { hz, type Battle, type Unit } from './sim'
 import { clamp, weapons } from './model'
 import { cameraScale, figureScale, type Figures } from './figures'
-import { limb, pose } from './body'
+import { limb, offset, mix } from './body'
+import { animatedPose } from './animation'
+import { framing, type Camera } from './camera'
+export type { Camera } from './camera'
 
 type Ctx = CanvasRenderingContext2D
 const scaleY = 5 / 7
@@ -274,7 +278,7 @@ function landscape(map: number, env?: Environment) {
     oval(g, i % 2 ? '#3e291123' : '#ffd79320', rand() * 100, rand() * 50, 0.04 + rand() * 0.095, 0.031)
   const vignette = g.createRadialGradient(50, 25, 18, 50, 25, 56)
   vignette.addColorStop(0, '#110d0b00')
-  vignette.addColorStop(1, '#0d1213aa')
+  vignette.addColorStop(1, '#0d12135f')
   g.fillStyle = vignette
   g.fillRect(0, 0, 100, 50)
   if (earth.naturalWidth && scenery.naturalWidth && material.naturalWidth)
@@ -316,7 +320,10 @@ function ground(
   time = 0,
 ) {
   g.drawImage(landscape(map, env), 0, 0, 100, 50)
-  if (g.getTransform().a > 24) grit(g)
+  if (g.getTransform().a > 24) {
+    grit(g)
+    surfaceDetail(g, map, env)
+  }
   const rng = random(map + 314)
   for (const o of boxes) if (!o.part && (o.integrity || o.shell)) structureShadow(g, o, map)
   for (const o of boxes) if (!o.part && (o.integrity || o.shell)) structure(g, o, rng, map)
@@ -449,7 +456,7 @@ export function Preview({ plan }: { plan: Plan }) {
     />
   )
 }
-export type Camera = { x: number; y: number; zoom: number }
+
 export const screenY = (b: Battle, p: Point, z = 0) => (p.y - altitude(b.terrain, p) - z) * scaleY
 
 export function pick(
@@ -488,7 +495,7 @@ export function pick(
 
 // Project the same rig onto the earth to anchor feet and follow the fall.
 function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: boolean) {
-  const p = pose(u, time),
+  const p = animatedPose(b.terrain, u, time),
     c = Math.cos(p.angle),
     s = Math.sin(p.angle)
   const project = ([x, y, z]: number[]) => [
@@ -508,21 +515,41 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
     g.arc(x, y, w, angle + Math.PI / 2, angle + Math.PI * 1.5)
     g.closePath()
   }
-  stroke(p.hip, p.shoulders, 0.27)
-  stroke(p.shoulders, p.head, 0.156)
-  stroke(p.barrel(0.1), p.barrel(1), 0.045)
+  stroke(p.hip, mix(p.hip, p.shoulders, 0.75), 0.179)
+  stroke(p.limbs[0].shoulder, p.limbs[1].shoulder, 0.104)
+  stroke(p.shoulders, p.head, 0.079)
+  stroke(p.head, offset(p.head, 0, 0, 0.09), 0.119)
+  stroke(offset(p.head, 0, 0, 0.09), offset(p.head, 0.13, 0, 0.08), 0.084)
+  stroke(p.barrel(0.025), p.barrel(0.67), 0.042)
+  stroke(p.barrel(0.4), p.barrel(0.43, -0.17), 0.032)
+  stroke(p.barrel(0.65), p.barrel(weapons[u.s.gun].length), 0.018)
+  if (!u.down && b.commander(u.side) === u)
+    stroke(offset(p.shoulders, -0.19, 0.14, -0.17), offset(p.shoulders, -0.25, 0.14, 0.34), 0.008)
   for (const l of p.limbs) {
     stroke(l.thigh, l.knee, 0.119)
-    if (!gore || u.lost !== limb(l.j, 'leg')) stroke(l.knee, l.boot, 0.096)
+    if (!gore || u.lost !== limb(l.j, 'leg')) {
+      stroke(l.knee, l.boot, 0.082)
+      stroke(l.boot, offset(l.boot, 0.13, 0, -0.032), 0.068)
+    }
     stroke(l.shoulder, l.elbow, 0.102)
     if (!gore || u.lost !== limb(l.j, 'arm')) stroke(l.elbow, l.hand, 0.076)
   }
-  g.fillStyle = '#170f0980'
+  const daylight = b.environment?.ambient(time) ?? 1
+  g.fillStyle = 'rgba(23,15,9,' + (0.14 + daylight * 0.31) + ')'
+  if (g.getTransform().a > 45) {
+    g.shadowColor = '#140e09a0'
+    g.shadowBlur = Math.min(14, g.getTransform().a * 0.04)
+  }
   g.fill()
+  g.shadowBlur = 0
   for (const l of p.limbs) {
     if (gore && u.lost === limb(l.j, 'leg')) continue
     const [x, y] = project(l.boot)
-    oval(g, '#17120b48', x, y, size * 0.16, size * 0.088)
+    const contact = g.createRadialGradient(x, y, 0, x, y, size * 0.22)
+    contact.addColorStop(0, '#17120b89')
+    contact.addColorStop(1, '#17120b00')
+    g.fillStyle = contact
+    g.fillRect(x - size * 0.22, y - size * 0.22, size * 0.44, size * 0.44)
   }
   g.restore()
 }
@@ -712,6 +739,41 @@ function flash(g: Ctx, x: number, y: number, r: number) {
   g.fillStyle = glow
   g.fillRect(x - r, y - r, r * 2, r * 2)
 }
+// A feathered, wind-advected puff in projected world space.
+function puff(g: Ctx, x: number, y: number, r: number, wind: number, age: number) {
+  x += wind * age * 0.42
+  const grad = g.createRadialGradient(x, y, 0, x, y, r)
+  grad.addColorStop(0, '#f5e8cd56')
+  grad.addColorStop(0.52, '#dccbb431')
+  grad.addColorStop(1, '#cbbda400')
+  g.fillStyle = grad
+  g.fillRect(x - r, y - r, r * 2, r * 2)
+}
+// Ejected brass is derived from each launch, so a burst keeps all its
+// casings in flight even if playback advances several ticks at once.
+function brass(g: Ctx, b: Battle, u: Unit, time: number) {
+  const gun = weapons[u.s.gun]
+  for (let i = u.shotLog.length - 1; i >= 0; i--) {
+    const shot = u.shotLog[i],
+      age = time - shot.tick / hz
+    if (age > 1.2) break
+    const { muzzle: m, aim } = shot
+    const yaw = Math.atan2(aim.y - m.y, aim.x - m.x)
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw)
+    const vx = 1.5 + 0.37 * Math.cos(shot.tick)
+    const dy = age * vx
+    const x = m.x - c * (gun.length - 0.4) - s * dy
+    const y = m.y - s * (gun.length - 0.4) + c * dy
+    const z = m.z + age * (1.45 - 4.905 * age)
+    if (z < elevation(b.terrain, x, y) + (u.lift ?? 0)) continue
+    const py = (y - z) * scaleY
+    const dx = 0.039 * Math.cos(42 * age + i),
+      dz = 0.039 * Math.sin(42 * age + i)
+    line(g, '#724414', 0.016, x, py, x + dx, py + dz)
+    line(g, '#ffda7b', 0.008, x, py - 0.005, x + dx, py + dz - 0.005)
+  }
+}
 function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
   for (const t of b.traces) {
     const age = time - t.when
@@ -720,7 +782,7 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
     line(
       g,
       t.side ? '#ffa561' : '#ffe08d',
-      0.044,
+      0.017,
       t.a.x,
       (t.a.y - t.z) * scaleY,
       t.b.x,
@@ -756,13 +818,13 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
             py - 0.11 * Math.sin(angle),
           )
       } else
-        oval(
+        puff(
           g,
-          '#d4c39c38',
-          e.x + (x - e.x) * 0.24,
-          cy * 0.16 + y * 0.84 - age,
-          0.21 + age * 0.66,
-          0.17 + age * 0.65,
+          e.x + (x - e.x) * 0.28,
+          cy * 0.16 + y * 0.84 - age * 0.77,
+          0.14 + age * 0.58,
+          b.environment?.wind ?? 0,
+          age,
         )
     }
   }
@@ -804,29 +866,17 @@ export function draw(
   flight?: FlightReview,
   collapse?: Collapse,
   triageSide?: number,
+  cinema = false,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
   if (!width || !height || !scenery.complete || !earth.complete || !material.complete) return
   const scale = Math.min(width / 100, height / 50) * cam.zoom
   const size = figureScale(cam.zoom)
-  if (focus) {
-    const partner =
-      focus.drag?.patient ??
-      focus.draggedBy ??
-      focus.aid?.patient ??
-      (focus.down ? b.units.find((u) => u.aid?.patient === focus) : undefined)
-    if (partner && partner !== focus && Math.abs(partner.x - focus.x) < 3) {
-      cam.x = (focus.x + partner.x) / 2
-      cam.y = (screenY(b, focus) + screenY(b, partner)) / 2 - 0.45 * size
-    } else {
-      cam.x = focus.x + Math.cos(focus.face) * (focus.down ? 0 : Math.min(1.18, 11 / cam.zoom))
-      cam.y = screenY(
-        b,
-        focus,
-        (focus.down && !focus.human.surrendered ? 0.25 : focus.stance === 'Prone' ? 0.42 : 0.9) * size,
-      )
-    }
+  if (focus && !cinema) {
+    const frame = framing(b, focus, time, size, false)
+    cam.x = frame.x
+    cam.y = frame.y
   }
   cam.x = width > scale * 100 ? 50 : clamp(cam.x, width / scale / 2, 100 - width / scale / 2)
   cam.y = height > scale * 50 ? 25 : clamp(cam.y, height / scale / 2, 50 - height / scale / 2)
@@ -839,7 +889,7 @@ export function draw(
     b.progress,
     b.center,
     b.boxes,
-    b.plan.elimination || !!b.crew.length,
+    cinema || b.plan.elimination || !!b.crew.length,
     b.environment,
     shown,
     time,
@@ -847,13 +897,16 @@ export function draw(
   if (observer) {
     if (signal == null) field(g, b, observer, scale, (p) => screenY(b, p))
   }
+  groundDamage(g, b, !observer)
   if (!observer || b.environment) stains(g, b, gore && !observer, time)
   if (b.environment) weather(overlay, b.environment, time)
   for (const u of shown) {
     const x = u.x,
       y = screenY(b, u),
       c = colors[u.side]
-    if (!u.down) {
+    if (Math.abs(x - cam.x) > width / (2 * scale) + 4 || Math.abs(y - cam.y) > height / (2 * scale) + 4)
+      continue
+    if (!cinema && !u.down) {
       oval(g, c + '18', x, y, size * 0.78, size * 0.55)
       g.lineWidth = 1.25 / scale
       g.strokeStyle = c + 'cc'
@@ -876,7 +929,7 @@ export function draw(
     overlay.restore()
   }
   if (!observer) effects(overlay, b, gore, time)
-  if (b.crew.length && !observer) {
+  if (!cinema && b.crew.length && !observer) {
     for (const route of ['North', 'Center', 'South'] as const) {
       const point = pickupPoint(route)
       const active = route === b.pickup
@@ -907,7 +960,7 @@ export function draw(
     }
   }
   for (const u of shown) {
-    if (!u.drag || (observer && observer.side !== u.side)) continue
+    if (cinema || !u.drag || (observer && observer.side !== u.side)) continue
     const q = u.drag.exit
     overlay.save()
     overlay.strokeStyle = '#91f5d2'
@@ -931,12 +984,12 @@ export function draw(
     overlay.fillText('+ EVAC', 0, 4)
     overlay.restore()
   }
-  if (signal == null && plot == null && selected && cam.zoom < 6)
+  if (!cinema && signal == null && plot == null && selected && cam.zoom < 6)
     annotate(overlay, b, selected, scale, (p) => screenY(b, p), !!observer)
   if (observer && routeIndex != null)
     routeMap(overlay, observer, scale, (p) => screenY(b, p), routeIndex)
   // The reticle marks the last contact this soldier knows about, even after it moves away.
-  if (!observer && focus && !focus.down && focus.memory && focus.source) {
+  if (!cinema && !observer && focus && !focus.down && focus.memory && focus.source) {
     const memory = focus.memory
     overlay.save()
     overlay.translate(memory.x, screenY(b, memory, 0.6))
@@ -954,22 +1007,28 @@ export function draw(
     const x = u.x,
       y = screenY(b, u)
     const age = time - u.lastShot
+    if (scale > 54 && age < 1.2 && !observer) brass(overlay, b, u, time)
     if (age < 1.13 && !u.down) {
-      const p = pose(u, time).barrel(weapons[u.s.gun].length)
+      const p = animatedPose(b.terrain, u, time).barrel(weapons[u.s.gun].length)
       const mx = x + size * (Math.cos(u.face) * p[0] - Math.sin(u.face) * p[1])
       const my = y + size * scaleY * (Math.sin(u.face) * p[0] + Math.cos(u.face) * p[1] - p[2])
       if (age < 0.1) flash(overlay, mx, my, size * 0.61)
-      for (let j = 0; j < 4; j++)
-        oval(
+      overlay.globalAlpha = (1 - age / 1.13) * 0.85
+      for (let j = 0; j < 6; j++) {
+        const drift = age * (0.21 + j * 0.095)
+        puff(
           overlay,
-          '#d6d2bd21',
-          mx + age * (0.33 + j * 0.14),
-          my - age * (0.74 + j * 0.24),
-          age * 0.5 + 0.12,
-          age * 0.49 + 0.17,
+          mx + Math.cos(u.face) * drift,
+          my + Math.sin(u.face) * drift * scaleY - age * (0.59 + j * 0.17),
+          age * 0.38 + 0.09,
+          b.environment?.wind ?? 0,
+          age,
         )
+      }
+      overlay.globalAlpha = 1
     }
-    if (signal != null || u.down || (observer && u.side !== observer.side && cam.zoom < 6)) continue
+    if (cinema || signal != null || u.down || (observer && u.side !== observer.side && cam.zoom < 6))
+      continue
     overlay.save()
     overlay.translate(x, y)
     overlay.scale(1 / scale, 1 / scale)
@@ -1000,7 +1059,7 @@ export function draw(
     }
     overlay.restore()
   }
-  if ((triageSide != null || b.crew.length) && !observer && !flight && !collapse) {
+  if (!cinema && (triageSide != null || b.crew.length) && !observer && !flight && !collapse) {
     for (const p of shown) {
       if (
         (p.side !== triageSide && p.convoyIndex == null) ||

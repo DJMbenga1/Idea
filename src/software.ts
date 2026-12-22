@@ -12,7 +12,7 @@ import {
 // A small orthographic renderer for browsers that cannot create a WebGL 2 context.
 // It reads the same instances, animated transforms, normals, UVs and textures as the GPU.
 type Batch = InstancedMesh<BufferGeometry, MeshStandardMaterial>
-const decoded = new WeakMap<HTMLImageElement, ImageData>()
+const decoded = new WeakMap<HTMLImageElement, ImageData[]>()
 function imageData(material: MeshStandardMaterial) {
   const image = material.map?.image as HTMLImageElement | undefined
   if (!image?.naturalWidth) return
@@ -22,8 +22,17 @@ function imageData(material: MeshStandardMaterial) {
   canvas.width = image.naturalWidth
   canvas.height = image.naturalHeight
   const ctx = canvas.getContext('2d')!
-  ctx.drawImage(image, 0, 0)
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const pixels: ImageData[] = []
+  // Downsample each swatch once. A single nearest texel from the original
+  // atlas would make woven cloth sparkle as a soldier moves.
+  for (let level = 0; level < 5; level++) {
+    const w = Math.max(1, canvas.width >> level),
+      h = Math.max(1, canvas.height >> level)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, 0, 0, w, h)
+    pixels.push(ctx.getImageData(0, 0, w, h))
+    if (w <= 32 || h <= 32) break
+  }
   decoded.set(image, pixels)
   return pixels
 }
@@ -78,9 +87,6 @@ export class SoftwareRenderer {
       texture = uv.array
     const shade = color?.array
     const map = imageData(mesh.material)
-    const pixels = map?.data,
-      tw = map?.width ?? 1,
-      th = map?.height ?? 1
     if (this.vertices.length < position.count * 6) this.vertices = new Float32Array(position.count * 6)
     const out = this.vertices
     for (let i = 0; i < mesh.count; i++) {
@@ -112,9 +118,9 @@ export class SoftwareRenderer {
         out[q + 3] = Math.sqrt(
           (0.305 + ny * inv * 0.165 + 0.92 * sun + 0.32 * rim) * (shade ? shade[p] : 1),
         )
-        if (pixels) {
-          out[q + 4] = texture[2 * k] * (tw - 1)
-          out[q + 5] = (1 - texture[2 * k + 1]) * (th - 1)
+        if (map) {
+          out[q + 4] = texture[2 * k]
+          out[q + 5] = 1 - texture[2 * k + 1]
         }
       }
       // The projected triangles are affine. Test pixel centers against their three edges
@@ -138,6 +144,18 @@ export class SoftwareRenderer {
         const bottom = Math.min(height - 1, Math.floor(y + Math.max(0, by, cy) - 0.5))
         if (top > bottom) continue
         const inv = 1 / area
+        let mip = map?.[0]
+        if (map && mip) {
+          const texels = Math.abs(
+            ((out[b + 4] - out[a + 4]) * (out[c + 5] - out[a + 5]) -
+              (out[c + 4] - out[a + 4]) * (out[b + 5] - out[a + 5])) *
+              mip.width *
+              mip.height *
+              inv,
+          )
+          const level = Math.floor(Math.log2(Math.max(1, texels)) * 0.5)
+          mip = map[Math.min(level, map.length - 1)]
+        }
         for (let py = top; py <= bottom; py++) {
           const dy = py + 0.5 - y
           for (let px = left; px <= right; px++) {
@@ -152,10 +170,15 @@ export class SoftwareRenderer {
             this.depth[offset] = z
             const intensity = w0 * out[a + 3] + w1 * out[b + 3] + w2 * out[c + 3]
             const p = offset * 4
-            if (pixels) {
-              const u = Math.round(w0 * out[a + 4] + w1 * out[b + 4] + w2 * out[c + 4])
-              const v = Math.round(w0 * out[a + 5] + w1 * out[b + 5] + w2 * out[c + 5])
-              const ix = (u + v * tw) * 4
+            if (mip) {
+              const pixels = mip.data
+              const u = Math.round(
+                (w0 * out[a + 4] + w1 * out[b + 4] + w2 * out[c + 4]) * (mip.width - 1),
+              )
+              const v = Math.round(
+                (w0 * out[a + 5] + w1 * out[b + 5] + w2 * out[c + 5]) * (mip.height - 1),
+              )
+              const ix = (u + v * mip.width) * 4
               data[p] = pixels[ix] * red * intensity
               data[p + 1] = pixels[ix + 1] * green * intensity
               data[p + 2] = pixels[ix + 2] * blue * intensity

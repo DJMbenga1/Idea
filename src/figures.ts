@@ -3,15 +3,17 @@ import { swapProgress } from './feed'
 import { observable } from './field'
 import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
-import { pose, limb, mix, offset, headPose, faceIndex, type Vec } from './body'
+import { animatedPose, localFloor } from './animation'
+import { limb, mix, offset, headPose, faceIndex, type Vec } from './body'
 import type { Unit, Battle } from './sim'
-import type { Camera } from './view'
+import type { Camera } from './camera'
 import { clamp, weapons } from './model'
 import { fabric, panel } from './tailoring'
 import { fieldKit, printed, type Kit } from './wardrobe'
 
-export const cameraScale = (width: number, height: number) => Math.min(0.75, 352 / width, 288 / height)
-export const figureScale = (zoom: number) => clamp(2.1 - zoom * 0.075, 1.35, 1.98)
+export const cameraScale = (width: number, height: number) =>
+  Math.min(globalThis.devicePixelRatio ?? 1, 2, 2048 / width, 1280 / height)
+export const figureScale = (zoom: number) => clamp(2.1 - zoom * 0.11, 1, 1.98)
 const up = new THREE.Vector3(0, 1, 0)
 const color = new THREE.Color()
 const fatigueBand = 0x525336,
@@ -39,6 +41,8 @@ export class Figures {
   private skinMaterial = new THREE.MeshStandardMaterial({ roughness: 0.82, vertexColors: true })
   private textiles = new THREE.TextureLoader().load('/art/fabric.webp', (texture) => {
     this.uniform.map = texture
+    this.uniform.bumpMap = texture
+    this.uniform.bumpScale = 0.008
     this.uniform.needsUpdate = true
   })
   private portraits = new THREE.TextureLoader().load('/art/faces.webp', (texture) => {
@@ -68,6 +72,7 @@ export class Figures {
   private bags = this.shape('pack', 3)
   private boots = this.shape('boot', 3)
   private faces = [0, 1, 2, 3].map((i) => this.shape('face', i))
+  private flare = new THREE.PointLight(0xffb45f, 0, 4)
   private sun = new THREE.DirectionalLight(0xffecd0, 2.85)
   private distant = false
   private detail = false
@@ -94,7 +99,7 @@ export class Figures {
     this.camera.lookAt(0, 0, 0)
     for (const texture of [this.textiles, this.portraits]) {
       texture.colorSpace = THREE.SRGBColorSpace
-      texture.anisotropy = 4
+      texture.anisotropy = 8
     }
     const sun = this.sun
     sun.shadow.mapSize.set(1024, 1024)
@@ -102,11 +107,11 @@ export class Figures {
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.normalBias = 0.012
     sun.shadow.bias = -0.00013
-    this.scene.add(sun.target)
+    this.scene.add(sun.target, this.flare)
     sun.position.set(8, 10, 3)
     const rim = new THREE.DirectionalLight(0xffe2ad, 1.13)
     rim.position.set(-4, 3, -8)
-    this.scene.add(new THREE.HemisphereLight(0xeaeffa, 0x785f42, 1.85), sun, rim)
+    this.scene.add(new THREE.HemisphereLight(0xeaeffa, 0x958569, 2.15), sun, rim)
     for (const m of this.batches) {
       m.castShadow = m.receiveShadow = true
       m.frustumCulled = false
@@ -263,7 +268,11 @@ export class Figures {
     gore: boolean,
     time: number,
   ) {
-    const { hip, head, shoulders, limbs, barrel, angle, fall } = pose(u, time)
+    const { hip, head, shoulders, limbs, barrel, angle, fall } = animatedPose(
+      b.environment ?? b.map,
+      u,
+      time,
+    )
     this.turn.setFromAxisAngle(up, -angle)
     this.base.set(
       u.x,
@@ -285,10 +294,27 @@ export class Figures {
     const spine = this.delta
       .set(shoulders[0] - hip[0], shoulders[2] - hip[2], shoulders[1] - hip[1])
       .normalize()
-    const pitch = Math.atan2(spine.x, spine.y)
-    const normal = [Math.cos(pitch), 0, -Math.sin(pitch)]
+    // Build a frame from the spine and the two shoulder sockets. The pack,
+    // webbing and flak jacket roll with the torso during a sideways fall.
+    const [left, right] = limbs.map((l) => l.shoulder)
+    const lateral = new THREE.Vector3(right[0] - left[0], right[2] - left[2], right[1] - left[1])
+    const forward = new THREE.Vector3().crossVectors(spine, lateral).normalize()
+    lateral.crossVectors(forward, spine).normalize()
+    const frame = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(forward, spine, lateral),
+    )
+    const dressed = (mesh: THREE.InstancedMesh, a: Vec, b: Vec, r: number, w: number, tint: number) => {
+      const length = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+      this.part(mesh, mix(a, b, 0.5), r, w, length, tint, frame)
+    }
+
     const body = (along: number, fwd: number, side = 0) =>
-      offset(mix(hip, shoulders, along), normal[0] * fwd, side, normal[2] * fwd)
+      offset(
+        mix(hip, shoulders, along),
+        forward.x * fwd + lateral.x * side,
+        forward.z * fwd + lateral.z * side,
+        forward.y * fwd + lateral.y * side,
+      )
     const pouch = (
       along: number,
       fwd: number,
@@ -298,26 +324,19 @@ export class Figures {
       length: number,
       tint: number,
     ) => {
-      this.fitted(
-        this.bags,
-        body(along + length, fwd, j),
-        body(along - length, fwd, j),
-        depth,
-        width,
-        tint,
-      )
+      dressed(this.bags, body(along + length, fwd, j), body(along - length, fwd, j), depth, width, tint)
     }
     // The shirt and flak vest have separate shapes. All load-bearing gear rides
     // on a waist belt, with a pair of shoulder braces over the outer layer.
-    this.fitted(tunic, body(1.083, 0), body(0.026, 0), 0.139, 0.198, shirt)
+    dressed(tunic, body(1.083, 0), body(0.026, 0), 0.139, 0.198, shirt)
     this.joint(hip, 0.132, 0.169, 0.113, trousers)
     if (armored) {
-      this.fitted(this.tunics[0], body(1.059, 0), body(0.137, 0), 0.168, 0.209, vest)
-      this.fitted(this.tunics[0], body(1.178, 0.022), body(0.988, 0), 0.121, 0.137, 0x949669)
+      dressed(this.tunics[0], body(1.059, 0), body(0.137, 0), 0.168, 0.209, vest)
+      dressed(this.tunics[0], body(1.178, 0.022), body(0.988, 0), 0.121, 0.137, 0x949669)
     }
     this.strap(body(0.94, 0), head, 0.079, skin)
     if (!armored) {
-      this.fitted(tunic, body(1.162, -0.006), body(1.008, 0), 0.092, 0.118, shirt)
+      dressed(tunic, body(1.162, -0.006), body(1.008, 0), 0.092, 0.118, shirt)
     }
     this.strap(body(0.065, 0), body(0.192, 0), 0.165, harness, false, 0.203)
     if (this.distant) {
@@ -413,14 +432,30 @@ export class Figures {
     } else {
       pouch(0.128, -0.118, 0.181, 0.057, 0.048, 0.121, canvas)
     }
+    if (this.detail) {
+      // Topstitched epaulettes and brass snaps over the shoulder seams.
+      for (const j of [-1, 1]) {
+        const a = body(1.082, 0, j * 0.085),
+          end = body(1.073, 0, j * 0.19)
+        this.strap(a, end, 0.027, harness, false, 0.012)
+        this.oval(body(1.109, 0, j * 0.105), 0.011, 0.011, 0.006, 0xc7a867)
+        for (let n = 0; n < 6; n++)
+          this.oval(body(0.407, front + 0.066, j * (0.079 + n * 0.019)), 0.004, 0.006, 0.003, 0xb8ad83)
+      }
+      if (u.medic) {
+        this.part(this.box, body(0.17, -0.288), 0.01, 0.106, 0.106, 0xdcd5b9, frame)
+        this.part(this.box, body(0.17, -0.295), 0.006, 0.076, 0.025, 0xa43221, frame)
+        this.part(this.box, body(0.17, -0.296), 0.006, 0.025, 0.076, 0xa43221, frame)
+      }
+    }
     this.headActive = true
     this.headPivot.set(head[0], head[2], head[1])
     const treating = u.aid?.started
     const { scan, tilt, size } = headPose(u, time)
     this.headSize = size
-    this.neck.setFromEuler(
-      new THREE.Euler(fall * 0.46, -scan, tilt + fall * (u.stance === 'Prone' ? -0.59 : 0.86), 'YXZ'),
-    )
+    this.neck.setFromEuler(new THREE.Euler(0, -scan, tilt, 'YXZ'))
+    if (fall > 0)
+      this.neck.slerp(frame.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, 0.55)), fall)
     this.headgear(kit, head, id)
     this.headActive = false
     if (gore) {
@@ -461,22 +496,28 @@ export class Figures {
           this.fitted(pants, start, mix(start, end, 0.765), 0.086, 0.081, trousers)
           this.strap(mix(start, end, 0.64), end, 0.074, leather)
           this.strap(mix(start, end, 0.61), mix(start, end, 0.66), 0.079, dim)
-          this.part(this.boots, offset(end, 0.049, 0, 0.003), 0.153, 0.065, 0.163, 0x867262)
-          this.oval(offset(end, 0.05, 0, -0.067), 0.152, 0.071, 0.021, black)
+          // The ankle follows the grade while planted and flexes when the
+          // heel lifts. Rotate the sole and laces around the same joint.
+          const floor = localFloor(b.environment ?? b.map, u)
+          const lift = Math.max(0, end[2] - floor(end) - 0.091)
+          const grade = (floor(offset(end, 0.15, 0, 0)) - floor(end)) / 0.15
+          const pitch = fall * 0.6 + (1 - fall) * (Math.atan(grade) - Math.min(0.43, lift * 3.3))
+          const ankle = new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(j * fall * 0.8, -j * (0.1 + fall * 0.49), pitch, 'YXZ'),
+          )
+          const foot = (x: number, y: number, z: number) => {
+            const v = this.delta.set(x, z, y).applyQuaternion(ankle)
+            return offset(end, v.x, v.z, v.y)
+          }
+          this.part(this.boots, foot(0.049, 0, 0.003), 0.153, 0.065, 0.163, 0x867262, ankle)
+          this.part(this.ball, foot(0.05, 0, -0.067), 0.152, 0.071, 0.021, black, ankle)
           if (this.detail)
             for (let n = 1; n <= 5; n++) {
-              this.strap(
-                offset(end, n * 0.018, -0.039, 0.083 - n * 0.01),
-                offset(end, n * 0.018 + 0.009, 0.039, 0.083 - n * 0.01),
-                0.005,
-                0x726659,
-              )
-              this.strap(
-                offset(end, n * 0.018 + 0.009, -0.039, 0.083 - n * 0.01),
-                offset(end, n * 0.018, 0.039, 0.083 - n * 0.01),
-                0.005,
-                0x726659,
-              )
+              const x = n * 0.018,
+                z = 0.083 - n * 0.01
+              this.strap(foot(x, -0.039, z), foot(x + 0.009, 0.039, z), 0.005, 0x726659)
+              this.strap(foot(x + 0.009, -0.039, z), foot(x, 0.039, z), 0.005, 0x726659)
+              this.part(this.box, foot(0.012 + n * 0.029, 0, -0.086), 0.017, 0.105, 0.008, black, ankle)
             }
         } else {
           if (rolled) {
@@ -543,9 +584,37 @@ export class Figures {
     const axis = barrel(0),
       tip = barrel(1)
     const direction = this.delta.set(tip[0] - axis[0], tip[2] - axis[2], tip[1] - axis[1]).normalize()
-    const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), direction)
+    const stockUp = barrel(0, 1)
+    const vertical = new THREE.Vector3(stockUp[0] - axis[0], stockUp[2] - axis[2], stockUp[1] - axis[1])
+    const side = new THREE.Vector3().crossVectors(direction, vertical).normalize()
+    vertical.crossVectors(side, direction)
+    const rotation = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(direction, vertical, side),
+    )
     const component = (pos: number, h: number, l: number, w: number, d: number, tint: number) => {
       this.part(this.box, barrel(pos, h), l, w, d, tint, rotation)
+    }
+    if (this.detail) {
+      // Ejection port, bolt and moving charging handle.
+      const slide = clamp(1 - (time - u.lastShot) / 0.095, 0, 1)
+      const bolt = 0.4 - 0.079 * Math.sin(Math.PI * slide)
+      this.part(this.box, offset(barrel(0.37, 0.014), 0, 0.034, 0), 0.13, 0.006, 0.031, black, rotation)
+      this.part(
+        this.box,
+        offset(barrel(bolt, 0.014), 0, 0.038, 0),
+        0.061,
+        0.004,
+        0.023,
+        0x7c817b,
+        rotation,
+      )
+      if (gun !== 1)
+        this.strap(
+          offset(barrel(bolt, 0.017), 0, 0.034, 0),
+          offset(barrel(bolt, 0.019), 0, 0.071, 0),
+          0.009,
+          steel,
+        )
     }
     component(0.026, -0.024, 0.047, 0.056, 0.112, black)
     component(0.084, -0.022, 0.135, 0.052, 0.086, stock)
@@ -663,7 +732,10 @@ export class Figures {
     time: number,
     observer?: Unit,
   ) {
-    const pixel = cameraScale(w, h)
+    const pixel = Math.min(
+      cameraScale(w, h),
+      this.renderer instanceof SoftwareRenderer ? Math.min(1, 1280 / w) : 2,
+    )
     if (
       this.renderer.domElement.width !== Math.floor(w * pixel) ||
       this.renderer.domElement.height !== Math.floor(h * pixel)
@@ -678,21 +750,40 @@ export class Figures {
     c.updateProjectionMatrix()
     this.size = figureScale(cam.zoom)
     // Lift the smallest silhouettes against shaded ground as the camera pulls back.
-    const brightness = 1.15 + 0.55 * clamp((65 - scale * this.size) / 45, 0, 1)
+    const brightness = 1.32 + 0.55 * clamp((65 - scale * this.size) / 45, 0, 1)
     this.distant = scale * this.size < 30
     this.detail = !this.distant && cam.zoom >= 4
-    this.light(cam.x, 1, cam.y * Math.SQRT2, Math.max(4.5, c.top * 0.95))
+    const ambient = b.environment?.ambient(time) ?? 1
+    this.sun.color.setHex(0x9cbff3).lerp(color.setHex(0xffecd0), ambient)
+    this.sun.intensity = 1.12 + 1.73 * ambient
+    this.flare.intensity = 0
+    const height = altitude(b.terrain, { x: cam.x, y: cam.y * 1.4 })
+    this.light(cam.x, height + 1, cam.y * Math.SQRT2 + height, Math.max(2.4, c.right * 1.1))
     for (const m of this.batches) m.count = 0
-    for (const u of b.units)
+    const visible = observer ? b.units.filter((u) => observable(u, observer)) : b.units
+    for (const u of visible)
       if (
-        observable(u, observer) &&
+        !u.reserve &&
+        u.evacuatedAt == null &&
         Math.abs(u.x - cam.x) < c.right + 4 &&
         Math.abs((u.y - altitude(b.terrain, u)) * 0.714 - cam.y) < c.top + 7
       ) {
         // The grip and casualty must stay in contact even at map zoom.
         const normal = this.size
         if (u.drag?.linked || u.draggedBy?.drag?.linked) this.size = 1
-        const light = b.environment?.illumination(u, time, b.units) ?? 1
+        const light = b.environment?.illumination(u, time, visible) ?? 1
+        const flash = 1 - (time - u.lastShot) / 0.12
+        if (this.detail && flash > 0 && !u.down && flash * 4 > this.flare.intensity) {
+          const muzzle = u.shotLog.at(-1)?.muzzle
+          if (muzzle) {
+            this.flare.position.set(
+              muzzle.x,
+              (muzzle.z * 5 * Math.SQRT2) / 7,
+              (muzzle.y * 5 * Math.SQRT2) / 7,
+            )
+            this.flare.intensity = flash * 4
+          }
+        }
         this.brightness = brightness * (0.32 + 0.68 * light)
         this.unit(u, b, gore, time)
         this.size = normal
