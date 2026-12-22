@@ -1,3 +1,4 @@
+import { sameLevel } from './evidence'
 import { clear, distance, sight, type Point } from './arena'
 import { clamp, last } from './model'
 import { experience, note } from './psychology'
@@ -65,7 +66,11 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
     const id = v.s.id
     const d = distance(u, v)
     const known = u.mind.team.mates.get(id)
-    const shared = known?.last && b.time - known.last.time < 4.2 && distance(c, known.last) < 6.5
+    const shared =
+      known?.last &&
+      b.time - known.last.time < 4.2 &&
+      sameLevel(c, known.last) &&
+      distance(c, known.last) < 6.5
     const nearby = d < 12 + u.s.stats.Leadership * 0.48 && clear(b.boxes, u, v, 1.55)
     // A request can also go to the last reporting teammate behind a wall.
     // Do not consult that teammate's private tracks or weapon readiness.
@@ -217,7 +222,7 @@ export function matching(u: Unit, point: Point, now: number, age = 2.6) {
     score = Infinity
   for (const c of u.mind.contacts) {
     const d = distance(c, point)
-    if (now - c.at > age || d > 6.5) continue
+    if (!sameLevel(c, point) || now - c.at > age || d > 6.5) continue
     const cost = d + (now - c.at) * 1.2 + (c.visible ? 0 : 2)
     if (cost < score) {
       best = c

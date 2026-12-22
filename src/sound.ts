@@ -1,4 +1,7 @@
 import { altitude, type Point } from './arena'
+import { rainNoise, soundPath } from './acoustics'
+import { reflection } from './echo'
+import { observable } from './field'
 import { eyeHeight } from './body'
 import { gait } from './animation'
 import { hz, type Battle, type Unit } from './sim'
@@ -17,10 +20,12 @@ export class BattleAudio {
   ctx = new AudioContext()
   buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 3, this.ctx.sampleRate)
   bus = this.ctx.createGain()
+  rain = this.ctx.createGain()
   voices = new Map<string, AudioBuffer>()
   playing = new Set<AudioBufferSourceNode>()
   private effects = new Set<AudioBufferSourceNode>()
   private steps = new WeakMap<Unit, number>()
+  private focus?: Unit
   private ear = { x: 0, y: 0, z: 0 }
   constructor() {
     const c = this.ctx,
@@ -46,6 +51,16 @@ export class BattleAudio {
     }
     wave.start()
     wind.start()
+    const rain = c.createBufferSource(),
+      hiss = c.createBiquadFilter()
+    rain.buffer = this.buffer
+    rain.loop = true
+    hiss.type = 'bandpass'
+    hiss.frequency.value = 2400
+    hiss.Q.value = 0.55
+    this.rain.gain.value = 0
+    rain.connect(hiss).connect(this.rain).connect(this.bus)
+    rain.start(0, 0.8)
   }
   private async loadVoice(path: string, src: string) {
     try {
@@ -60,6 +75,7 @@ export class BattleAudio {
   // Convert east/south/height to Web Audio's right/up/back axes. The
   // listener follows the selected soldier (including changes of floor).
   listen(b: Battle, cam: Camera, focus?: Unit) {
+    this.focus = focus
     const listener = this.ctx.listener
     const x = focus?.x ?? cam.x,
       y = focus?.y ?? cam.y * 1.4
@@ -122,43 +138,93 @@ export class BattleAudio {
     src.onended = () => this.playing.delete(src)
     src.start()
   }
-  play(b: Battle, since: number) {
+  private latch(p: Point, z: number, volume: number) {
+    this.noise(p, z, 3400, 0.32 * volume, 0.085)
+    this.noise(p, z, 530, 0.54 * volume, 0.24, 0.09)
+  }
+  play(b: Battle, since: number, observer?: Unit, hearing = false) {
+    const env = b.environment
+    const listener = this.focus
+    if (env?.conditions.weather === 'Rain') {
+      const exposed = !listener || rainNoise(env, listener)
+      this.rain.gain.setTargetAtTime(exposed ? 0.105 : 0.026, this.ctx.currentTime, 0.12)
+    }
+    // A heard-only contact has no reliable floor or emitter. Place it at
+    // the listener's best estimate, never at the hidden unit's coordinates.
+    if (hearing && observer && !observer.down) {
+      for (const cue of observer.mind.heard) {
+        if (cue.time <= since) break
+        const z = altitude(b.terrain, cue) + 1
+        const volume = cue.muffled ? 0.34 : 0.72
+        if (cue.cue === 'Door opening') this.latch(cue, z, volume)
+        else if (cue.cue === 'Footsteps') {
+          for (const delay of [0, 0.26]) this.noise(cue, z, 780, volume * 0.48, 0.21, delay)
+        } else {
+          this.noise(cue, z, cue.muffled ? 650 : 2850, volume, 0.27)
+          this.noise(cue, z, 400, volume, 0.52)
+        }
+      }
+    }
+    const muffled = (u: Unit) => env && listener && u !== listener && soundPath(env, listener, u).muffled
+    for (let i = b.events.length - 1; i >= 0 && b.events[i].time > since; i--) {
+      const e = b.events[i]
+      if (e.terrain !== 'door') continue
+      const u = b.units.find((v) => v.s.id === e.subject)
+      if (u && (!observer || observer.side === u.side))
+        this.latch(u, altitude(b.terrain, u) + 1, muffled(u) ? 0.3 : 1)
+    }
     for (let i = b.voices.length - 1; i >= 0 && b.voices[i].time > since; i--) {
       const e = b.voices[i]
+      if (observer && observer.side !== e.side) continue
       const u = b.units.find((v) => v.s.id === e.id)
       this.voice(e, altitude(b.terrain, u ?? e) + (u ? eyeHeight(u, b.time) : 1.5))
     }
     for (const u of b.units) {
-      if (u.reserve || u.evacuatedAt != null) continue
+      if (!observable(u, observer)) continue
       const foot = Math.floor(gait(u).phase * 2)
       if (
         u.moving &&
+        u.stance !== 'Prone' &&
         !u.down &&
         this.steps.has(u) &&
         this.steps.get(u) !== foot &&
         Math.hypot(u.x - this.ear.x, u.y - this.ear.y) < 14
       ) {
         const z = altitude(b.terrain, u)
-        this.noise(u, z, 380, 0.35, 0.17)
-        this.noise(u, z, u.lift ? 1650 : 2600, 0.066, 0.12, 0.016)
+        const weight = (u.stance === 'Crouching' ? 0.53 : 1) * (muffled(u) ? 0.24 : 1)
+        this.noise(u, z, 380, 0.35 * weight, 0.17)
+        this.noise(u, z, u.lift ? 1650 : 2600, 0.066 * weight, 0.12, 0.016)
       }
       this.steps.set(u, foot)
       for (let i = u.shotLog.length - 1; i >= 0 && u.shotLog[i].tick / hz > since; i--) {
         const p = u.shotLog[i].muzzle
-        this.noise(p, p.z, [3160, 4090, 2930, 2140][u.s.gun], 0.85, 0.26)
-        this.noise(p, p.z, 490, 1.25, 0.51)
-        this.noise({ x: 100 - p.x, y: p.y }, p.z, 930, 0.23, 0.93, 0.135)
+        const blocked = muffled(u)
+        this.noise(
+          p,
+          p.z,
+          blocked ? 750 : [3160, 4090, 2930, 2140][u.s.gun],
+          blocked ? 0.35 : 0.85,
+          0.26,
+        )
+        this.noise(p, p.z, 490, blocked ? 0.72 : 1.25, 0.51)
+        const echo = env && listener && !blocked && reflection(env, p, listener)
+        if (echo) this.noise(echo, echo.z, 1050, echo.gain, 0.64, echo.delay)
       }
     }
     for (let i = b.weaponEvents.length - 1; i >= 0 && b.weaponEvents[i].tick / hz > since; i--) {
       const e = b.weaponEvents[i]
       const u = b.units.find((v) => v.s.id === e.soldier)
-      if (u && (e.kind === 'Inserted' || e.kind === 'Ready' || e.kind === 'Cleared')) {
+      if (
+        u &&
+        observable(u, observer) &&
+        (e.kind === 'Inserted' || e.kind === 'Ready' || e.kind === 'Cleared')
+      ) {
         const z = altitude(b.terrain, u) + eyeHeight(u, b.time) - 0.32
         this.noise(u, z, 3400, 0.28, 0.082)
         this.noise(u, z, 1850, 0.2, 0.11, 0.06)
       }
     }
+    if (observer) return
     for (let i = b.effects.length - 1; i >= 0; i--) {
       const e = b.effects[i]
       if (e.time <= since) break

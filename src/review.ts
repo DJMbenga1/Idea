@@ -1,4 +1,16 @@
-import type { Battle, Unit } from './sim'
+import type { Battle, Unit, TerrainEvent } from './sim'
+
+const terrainStops = ['door', 'floor change', 'smoke'] as const satisfies readonly TerrainEvent[]
+export function terrainStop(stop: Stop): stop is TerrainEvent {
+  return terrainStops.some((s) => s === stop)
+}
+export function terrainActor(b: Battle, stop: TerrainEvent) {
+  // Only scan this tick. Event labels are display text and can change.
+  for (let i = b.events.length - 1; i >= 0 && b.events[i].time === b.time; i--) {
+    const event = b.events[i]
+    if (event.terrain === stop) return b.units.find((u) => u.s.id === event.subject)
+  }
+}
 
 export const stops = [
   'decision',
@@ -7,6 +19,7 @@ export const stops = [
   'rally',
   'repeat',
   'sighting',
+  'sound',
   'report',
   'radio',
   'request',
@@ -15,6 +28,7 @@ export const stops = [
   'assist',
   'handoff',
   'shot',
+  ...terrainStops,
   'breach',
   'collapse',
   'malfunction',
@@ -45,6 +59,7 @@ export function careEvent(b: Battle, stop: Stop) {
 }
 export function fieldEvent(stop: Stop) {
   return (
+    terrainStop(stop) ||
     medicalStops.includes(stop) ||
     stop === 'collapse' ||
     stop === 'breach' ||
@@ -66,6 +81,7 @@ export function weaponStop(b: Battle, stop: 'reload' | 'malfunction') {
 // changing the selected soldier's plans or observations.
 export function occurred(b: Battle, u: Unit, stop: Stop) {
   const m = u.mind
+  if (terrainStop(stop)) return !!terrainActor(b, stop)
   switch (stop) {
     case 'casualty':
     case 'pressure':
@@ -107,6 +123,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       return u.woundTime === b.time
     case 'cover':
       return m.coverReview?.at === b.time && m.coverReview.accepted
+    case 'sound':
+      return m.heard[0]?.time === b.time
     case 'sighting':
       return m.contacts.some((c) => c.recognizedAt === b.time)
     case 'peek':

@@ -1,4 +1,6 @@
 import {
+  currentRules,
+  type Rules,
   temperaments,
   attributes,
   missions,
@@ -71,15 +73,15 @@ export function defaults(conditions?: Conditions): Setup {
   })
   return { conditions, map: 3, objective: 0, seed: 42822, teams: [squad(0), squad(1)] }
 }
-export function lifelineDrill(conditions?: Conditions): Plan {
+export function lifelineDrill(conditions?: Conditions, rules: Rules = currentRules): Plan {
   const setup = defaults(conditions)
   setup.teams[0].roster.length = 2
   setup.teams[0].roster[0].medic = true
   setup.teams[1].roster.length = 2
   setup.teams[1].order = 'Balanced'
   const plan = toPlan(setup)
-  // The training run demonstrates both handoffs on the new terrain.
-  plan.mission = { ...lifeline(1, setup.seed), seed: conditions ? 736 : 734 }
+  // Keep each version’s demonstration reproducible as perception changes.
+  plan.mission = { ...lifeline(1, setup.seed), seed: !conditions ? 734 : rules === '0.8.2' ? 743 : 736 }
   return plan
 }
 export function triageDrill(): Plan {

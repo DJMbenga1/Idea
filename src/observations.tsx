@@ -13,14 +13,18 @@ import {
 import { distance } from './arena'
 import { last } from './model'
 import { bearing, certainty, currentContact, spread, tag, type Contact } from './perception'
-import { masking, footRange, type Observation } from './evidence'
+import { rainNoise, stepRange } from './acoustics'
+import { masking, footRange, levelLabel, type Observation } from './evidence'
 import { timecode } from './analysis'
 import { hz, type Unit, type Battle } from './sim'
 
 type Seek = (tick: number) => void
 const icons = { Radio, Sound: Ear, Sight: Eye }
-export function Listening({ u, now }: { u: Unit; now: number }) {
+export function Listening({ b, u, now, seek }: { b: Battle; u: Unit; now: number; seek: Seek }) {
+  const env = b.revision >= 18 ? b.environment : undefined
+  const wet = env && rainNoise(env, u)
   const loss = masking(u, now)
+  const hearing = env ? stepRange(env, u, now) : footRange(u, now)
   return (
     <div className="hearing">
       <div className="mindLine">
@@ -28,17 +32,52 @@ export function Listening({ u, now }: { u: Unit; now: number }) {
           <Ear size={14} />
           Hearing
         </label>
-        <span>{loss > 0.01 ? 'Masked by gunfire' : 'Clear'}</span>
+        <span>
+          {loss > 0.01 ? (wet ? 'Gunfire + rain' : 'Masked by gunfire') : wet ? 'Rain masking' : 'Clear'}
+        </span>
       </div>
       <div className="earScale">
         {Array.from({ length: 24 }, (_, i) => (
-          <i key={i} className={i < Math.round(24 * (1 - loss)) ? 'audible' : ''} />
+          <i key={i} className={i < Math.round(24 * (1 - loss) * (wet ? 0.68 : 1)) ? 'audible' : ''} />
         ))}
       </div>
       <div className="mindLine">
-        <span>Standing footsteps · open ground</span>
-        <b>~{footRange(u, now).toFixed(1)} m</b>
+        <span>Standing footsteps · {env ? 'unobstructed' : 'open ground'}</span>
+        <b>~{hearing.toFixed(1)} m</b>
       </div>
+      {env && (
+        <>
+          <p className="explain">
+            Press H for the amber footstep range on this floor. Sounds give an estimate until someone
+            sees the source.
+          </p>
+          {u.mind.heard.length > 0 && (
+            <div className="soundLog">
+              <label>Recent sounds</label>
+              {u.mind.heard.map((s, i) => (
+                <button
+                  key={i}
+                  title="Replay this sound estimate"
+                  onClick={() => seek(Math.round(s.time * hz))}
+                >
+                  <time>{timecode(s.time)}</time>
+                  <Ear size={14} />
+                  <span>
+                    <b>
+                      {s.cue} · {bearing(s.origin, s)}
+                    </b>
+                    <small>
+                      ~{Math.round(distance(s.origin, s))} m · ±{s.error.toFixed(1)} m
+                      {s.muffled && s.cue !== 'Muffled shots' ? ' · muffled' : ''}
+                      {s.rain ? ' · rain' : ''}
+                    </small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }
@@ -65,7 +104,10 @@ function Trail({
             <time>{timecode(e.time)}</time>
             <Icon size={14} />
             <div>
-              <b>{e.label}</b>
+              <b>
+                {e.label}
+                {levelLabel(e)}
+              </b>
               <small>
                 {e.precision
                   ? '±' + e.precision.toFixed(1) + ' m · ' + Math.round(e.confidence * 100) + '%'
@@ -172,7 +214,7 @@ export function ContactBook({
                   <span>
                     {c.source === 'Sight' && !visual ? 'Last seen' : c.source} · {bearing(u, c)} ·{' '}
                     {visual ? '' : '~'}
-                    {Math.round(distance(u, c))} m
+                    {Math.round(distance(u, c))} m{levelLabel(c)}
                   </span>
                   <span>{visual ? 'Confirmed' : '±' + spread(c, now).toFixed(1) + ' m'}</span>
                 </span>

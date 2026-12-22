@@ -1,6 +1,16 @@
+import { floors, nextFloor, type Floor } from './floors'
 import type { FlightReview, MapShot } from './ballistics'
 import { originCall, activeCall } from './cooperation'
-import { medicalStops, careEvent, fieldEvent, occurred, weaponStop, type Stop } from './review'
+import {
+  medicalStops,
+  careEvent,
+  fieldEvent,
+  occurred,
+  weaponStop,
+  terrainActor,
+  terrainStop,
+  type Stop,
+} from './review'
 import { useEffect, useState, useRef } from 'react'
 import {
   Pause,
@@ -20,6 +30,7 @@ import {
   Eye,
   UserRound,
   Users,
+  Ear,
   ScanEye,
   Brain,
 } from 'lucide-react'
@@ -75,6 +86,7 @@ export function Live({
   const lens = useRef(1)
   const shot = useRef(new TrackingShot())
   const [director, auto] = useState(false)
+  const [floor, setFloor] = useState<Floor>('Auto')
   const [gore, violence] = useState(() => {
     try {
       return localStorage.getItem('blackridge.gore') !== 'off'
@@ -87,7 +99,8 @@ export function Live({
   const reviewable = lab || replay
   const [inspecting, openInspector] = useState(reviewable && (!exercise || replay))
   const [selected, selectUnit] = useState(focus?.s.id ?? b.units[0].s.id)
-  const [perception, setPerception] = useState(false)
+  const [perception, setPerception] = useState<boolean | 'hearing'>(false)
+  const hearing = inspecting && perception === 'hearing'
   const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
   const observer = inspecting && perception ? subject : undefined
   const [reviewPath, mark] = useState<{
@@ -148,6 +161,15 @@ export function Live({
     ((paused && reviewPath.tick === b.tick) || watchUntil != null)
       ? reviewPath.signal
       : undefined
+  const canSelectFloor =
+    !cinema &&
+    b.paths.stairs.length > 0 &&
+    !flight &&
+    collapse == null &&
+    signal == null &&
+    plotted == null &&
+    !b.outcome
+  const displayedFloor = canSelectFloor ? floor : 'Auto'
   function trace(id?: number, at = b.time, watch = false) {
     if (id == null) {
       reset()
@@ -298,6 +320,7 @@ export function Live({
     film(true)
   }
   function track(unit: Unit) {
+    setFloor('Auto')
     mark(undefined)
     opening.current = false
     auto(false)
@@ -317,6 +340,7 @@ export function Live({
     update()
   }
   function reset() {
+    setFloor('Auto')
     if (watchUntil != null) pause(true)
     opening.current = false
     auto(false)
@@ -327,6 +351,7 @@ export function Live({
     update()
   }
   function choose(unit: Unit) {
+    setFloor('Auto')
     if (flight) reset()
     selectUnit(unit.s.id)
     inspect(unit.side)
@@ -336,6 +361,22 @@ export function Live({
   function showMap() {
     reset()
     setPerception(true)
+  }
+  function showHearing(listener = subject, now = b.time) {
+    reset()
+    setPerception('hearing')
+    requestReview((previous) => ({ tab: 'Contacts', sequence: (previous?.sequence ?? 0) + 1 }))
+    const cue = listener.mind.heard[0]
+    const clue = cue && now - cue.time < 2.5 ? cue : listener
+    camera.current = {
+      x: (listener.x + clue.x) / 2,
+      y: (screenY(b, listener) + screenY(b, clue)) / 2,
+      zoom: Math.min(
+        2.6,
+        84 / (Math.abs(listener.x - clue.x) + 20),
+        38 / (Math.abs(screenY(b, listener) - screenY(b, clue)) + 16),
+      ),
+    }
   }
   function openCare() {
     film(false)
@@ -464,6 +505,17 @@ export function Live({
       advance(1)
     } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
+    if (found && stop === 'sound') {
+      reportMiss(undefined)
+      showHearing()
+      return
+    }
+    if (found && terrainStop(stop)) {
+      reportMiss(undefined)
+      setPerception(false)
+      track(terrainActor(b, stop)!)
+      return
+    }
     if (found && (stop === 'reload' || stop === 'malfunction')) {
       reviewWeapon(weaponStop(b, stop)!.soldier, b.tick)
       return
@@ -586,7 +638,16 @@ export function Live({
       if (!p || p.id !== e.pointerId) return
       drag.current = null
       if (!p.moved && e.type === 'pointerup') {
-        const unit = pick(b, camera.current, el, e.clientX, e.clientY, observer)
+        const unit = pick(
+          b,
+          camera.current,
+          el,
+          e.clientX,
+          e.clientY,
+          observer,
+          displayedFloor,
+          focus ?? (inspecting ? subject : undefined),
+        )
         if (unit) {
           if (inspecting && !focus && camera.current.zoom < 4) choose(unit)
           else track(unit)
@@ -606,6 +667,10 @@ export function Live({
         return
       if (e.key.toLowerCase() === 'c' || (cinema && e.key === 'Escape')) {
         if (!e.repeat) toggleCinema()
+      } else if (inspecting && b.revision >= 18 && e.key.toLowerCase() === 'h') {
+        if (!e.repeat) hearing ? showMap() : showHearing()
+      } else if (canSelectFloor && e.key.toLowerCase() === 'f') {
+        if (!e.repeat) setFloor(nextFloor)
       } else if (medical && e.key.toLowerCase() === 't') {
         if (!e.repeat) {
           if (triage) showTriage(false)
@@ -637,10 +702,13 @@ export function Live({
   }, [
     confirm,
     b,
+    canSelectFloor,
+    hearing,
+    displayedFloor,
+    subject,
     observer,
     inspecting,
     focus,
-    subject,
     cinema,
     director,
     plotted,
@@ -686,8 +754,8 @@ export function Live({
           mark({ tick: b.tick, id: selected, signal, collapse })
         }
         if (audio && b.time > before) {
-          audio.listen(b, camera.current, focus)
-          audio.play(b, before)
+          audio.listen(b, camera.current, observer ?? focus)
+          audio.play(b, before, observer, hearing)
         }
         if (b.tick - saved > 2 * hz || b.outcome) {
           checkpoint()
@@ -799,6 +867,8 @@ export function Live({
             collapse == null ? undefined : b.collapses[collapse],
             triage ? (lab && !drill ? side : 0) : undefined,
             cinema,
+            displayedFloor,
+            hearing,
           )
           lastDraw = id
           refreshAt = now + 650
@@ -824,6 +894,8 @@ export function Live({
     director,
     gore,
     software,
+    hearing,
+    displayedFloor,
     b,
     subject,
     inspecting,
@@ -854,6 +926,11 @@ export function Live({
   const portrait = (u: Unit) =>
     !lab && u.side ? <span className="unitCode">{b.plan.mission.enemy}</span> : <Avatar s={u.s} />
   const done = b.outcome
+  const terrainMoment =
+    paused &&
+    focus &&
+    !observer &&
+    b.events.findLast((e) => e.terrain && e.time === b.time && e.subject === focus.s.id)
   const cue = b.voices.at(-1)
   const speaker =
     cue && b.time - cue.time < 1.85 && !flight && !collapse && (!observer || observer.side === cue.side)
@@ -992,6 +1069,11 @@ export function Live({
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
             {cinema ? '04' : focus ? '02' : director ? '03' : '01'}
           </small>
+          {terrainMoment && (
+            <div className="terrainMoment" role="status">
+              {terrainMoment.text}
+            </div>
+          )}
           {speaker && cue && (
             <div className="battleCaption">
               <b className={speaker.side ? 'red' : 'gold'}>{last(speaker.s)}</b> {lines[cue.line]}
@@ -1010,13 +1092,24 @@ export function Live({
                 All units
               </button>
               <button
-                aria-pressed={perception}
+                aria-pressed={perception === true}
                 onClick={showMap}
                 title="Show the selected soldier’s field of view, contacts and route"
               >
                 <ScanEye size={14} />
                 Perception
               </button>
+              {b.revision >= 18 && (
+                <button
+                  aria-pressed={hearing}
+                  aria-keyshortcuts="H"
+                  aria-label="Hearing"
+                  title="Map the selected soldier’s footstep range [H]"
+                  onClick={() => showHearing()}
+                >
+                  <Ear size={14} /> Hearing <kbd>H</kbd>
+                </button>
+              )}
             </div>
           )}
           {collapse != null && (
@@ -1119,6 +1212,32 @@ export function Live({
               )}
             </div>
           )}
+          {canSelectFloor && (
+            <div className="floorSwitch" role="group" aria-label="Building floor" aria-keyshortcuts="F">
+              <span>
+                Floor <kbd>F</kbd>
+              </span>
+              {floors.map((mode) => (
+                <button
+                  key={mode}
+                  aria-pressed={floor === mode}
+                  title={
+                    mode === 'Auto'
+                      ? 'Follow the selected soldier’s floor [F]'
+                      : mode === 'Ground'
+                        ? 'Show ground floors [F]'
+                        : 'Show upper floors [F]'
+                  }
+                  onClick={(e) => {
+                    setFloor(mode)
+                    e.currentTarget.blur()
+                  }}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="zoom">
             <button
               className={'icon director ' + (cinema ? 'gold' : '')}
@@ -1164,6 +1283,7 @@ export function Live({
                   film(false)
                   follow(undefined)
                   setPerception(false)
+                  setFloor('Auto')
                   auto(true)
                 }
               }}
@@ -1284,6 +1404,11 @@ export function Live({
             />
           ) : inspecting ? (
             <Inspector
+              reviewSound={(tick) => {
+                const snapshot = seek(tick)
+                const listener = snapshot?.units.find((v) => v.s.id === selected)
+                if (listener && snapshot) showHearing(listener, snapshot.time)
+              }}
               reviewCollapse={reviewCollapse}
               collapse={collapse}
               reviewHit={reviewHit}
@@ -1299,7 +1424,7 @@ export function Live({
               u={subject}
               choose={choose}
               seek={seek}
-              perception={perception}
+              perception={!!perception}
               showMap={showMap}
               marked={marked}
               plotted={plotted}

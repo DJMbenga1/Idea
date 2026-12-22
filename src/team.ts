@@ -13,6 +13,7 @@ import {
   type Partner,
   type Candidate,
 } from './cooperation'
+import { fix, sameLevel } from './evidence'
 import { inCommand } from './squad'
 import { distance, type Point } from './arena'
 import { last } from './model'
@@ -124,8 +125,8 @@ export function transmit(
     task,
     from: u.s.id,
     sent: b.time,
-    origin: xy(u),
-    point: xy(c),
+    origin: fix(b, u),
+    point: fix(b, c),
     track: c.number,
     recipients: [],
     until:
@@ -143,7 +144,7 @@ export function transmit(
   for (const v of listeners) {
     const expected = b.time + delay(u, v) + (kind === 'Cover' ? reaction(v) * 0.55 : 0)
     call.recipients.push({ to: v.s.id, expected })
-    enqueue(v, { at: expected, seen: b.time, sender: last(u.s), point: xy(c), call: call.id })
+    enqueue(v, { at: expected, seen: b.time, sender: last(u.s), point: fix(b, c), call: call.id })
   }
   return call
 }
@@ -171,6 +172,7 @@ export function contactCall(b: Battle, u: Unit, c: Contact) {
     previous &&
     b.time - previous.time < 6.2 &&
     distance(c, previous) < 3 &&
+    sameLevel(c, previous) &&
     (!firing || previous.firing)
   ) {
     u.nextCall = b.time + 0.65
@@ -183,7 +185,7 @@ export function contactCall(b: Battle, u: Unit, c: Contact) {
   const listeners = b.units.filter(
     (v) => v !== u && v.side === u.side && !v.down && !v.reserve && distance(u, v) <= reach,
   )
-  if (transmit(b, u, c, 'Contact', listeners)) t.lastReport = { ...xy(c), time: b.time, firing }
+  if (transmit(b, u, c, 'Contact', listeners)) t.lastReport = { ...fix(b, c), time: b.time, firing }
 }
 
 // A stationary shooter can promise a short period of support to one nearby
@@ -321,7 +323,7 @@ export function receive(
   }
   const r = call.recipients.find((r) => r.to === u.s.id)!
   r.arrived = b.time
-  r.position = xy(u)
+  r.position = fix(b, u)
   record(b, u, call)
   if (call.kind === 'Request') {
     t.requests.push(call.id)
@@ -335,14 +337,14 @@ export function receive(
   if (call.kind === 'Contact') {
     Object.assign(r, read())
     if (r.result === 'Already visible' || r.result === 'Updated estimate' || r.result === 'New estimate')
-      recall(u, call.from).last = { ...xy(msg.point), time: msg.seen }
+      recall(u, call.from).last = { ...fix(b, msg.point), time: msg.seen }
     if (
       (r.result === 'New estimate' ||
         r.result === 'Updated estimate' ||
         r.result === 'Already visible') &&
       (!t.lastReport || call.sent > t.lastReport.time)
     ) {
-      t.lastReport = { ...xy(msg.point), time: msg.seen, firing: false }
+      t.lastReport = { ...fix(b, msg.point), time: msg.seen, firing: false }
     }
   } else if (call.recalled != null) {
     r.result = 'Interrupted'
@@ -361,7 +363,7 @@ function sendNotice(
   if (!v || v.down || v.reserve) return
   const due = Math.max(u.stunnedUntil, b.time) + delay(u, v)
   const at = notice === 'Recall' ? Math.max(call.recipients[0].expected, due) : due
-  enqueue(v, { point: xy(call.point), sender: last(u.s), at, seen: b.time, call: call.id, notice })
+  enqueue(v, { point: fix(b, call.point), sender: last(u.s), at, seen: b.time, call: call.id, notice })
 }
 function reasonToStay(b: Battle, u: Unit, call: TeamCall, contact?: Contact) {
   const now = b.time
@@ -723,7 +725,10 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
   for (const q of queue) {
     const r = q.recipients[0]
     const mate = b.units.find((v) => v.s.id === q.from && v.side === u.side)!
-    const local = focus?.visible && distance(focus, q.point) <= 6.5 ? focus : matching(u, q.point, now)
+    const local =
+      focus?.visible && sameLevel(focus, q.point) && distance(focus, q.point) <= 6.5
+        ? focus
+        : matching(u, q.point, now)
     const why = refusal(b, u, mate, q, local, focus)
     // With a free moment, turn and check the sector before answering. A
     // single search at a time prevents bouncing between competing callers.

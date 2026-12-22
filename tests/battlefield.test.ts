@@ -4,7 +4,7 @@ import { altitude, clear, distance, inside, sight, storey, type Point } from '..
 import { createCompany, loadCompany, offers, settle } from '../src/campaign'
 import { onRubble } from '../src/collapse'
 import { daylight, Environment, forecast } from '../src/environment'
-import type { Conditions, Plan } from '../src/model'
+import { currentRules, type Conditions, type Plan } from '../src/model'
 import { moveUnit } from '../src/motion'
 import { launchPoint, shotHeight } from '../src/posture'
 import { defaults, toPlan } from '../src/scenario'
@@ -18,7 +18,7 @@ const outside = { x: 25, y: 35 },
 test('all doorways and upper rooms are reachable from both deployments', () => {
   for (const map of [0, 1, 2, 3]) {
     const b = new Battle(plan(map))
-    assert.equal(b.rules, '0.8.0')
+    assert.equal(b.rules, currentRules)
     for (const home of b.environment!.homes) {
       const destination = { x: home.x + home.w / 2, y: home.y + home.d / 2 }
       const stair = b.paths.stairs.find((s) => s.home === home)

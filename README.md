@@ -29,18 +29,42 @@ The 1986 field monitor shows muted colors and fine scanlines. Zoom in to see a s
 - **Timeline.** In the Playground and recorded replays, drag to seek or use the five-second rewind and quarter-second step. Events lists shots, injuries, care and weapon actions through the furthest observed tick. Rewinding retains the selected soldier. Changing a Playground order after a rewind clears the abandoned future. Live campaign orders remain irreversible.
 - **Animation.** The visible skeleton plants boots on slopes, solves arm and leg joints after blending stance targets, and moves the grip, rifle, sling and bolt with the action. Impact direction, injury and movement seed a fixed-step ragdoll with joint limits, ground friction and a separately falling weapon. The fall settles after 1.5 seconds. This is a visual simulation with terrain contact only. It does not change hit volumes, navigation, or the outcome of a recording.
 - **Battlefield.** Time of day affects lighting and shadows. Muzzle flashes illuminate nearby figures in WebGL. Dust and muzzle smoke drift with the wind. Brass ejects with each shot. Up to 160 recent ground strikes persist per campaign sector alongside existing wall, roof and rubble damage. Old saves start with no ground marks.
-- **Compatibility.** This release changes presentation. The Simulation menu continues to show **v0.8.0** for current combat rules. Earlier recordings keep their stored rules.
+- **Compatibility.** This release changes presentation. The Simulation menu shows **v0.8.2** for current combat rules. Earlier recordings keep their stored rules.
+## v0.8.2 · Battlefield acoustics
+
+Open **Playground → Reset setup**. Leave **Belov Mill**, **Day**, **Clear** and seed **42822** selected. Start the battle, pause and keep Marek Voss selected in the Inspector.
+
+1. Press **H** or click **Hearing** to see how far Voss could hear standing footsteps on his floor. The solid amber outline follows the current walls, doors, terrain and weather. Press **H** again to return to Perception.
+2. Choose **Next sound** in the playback menu. At **00:13.15** Voss estimates gunfire about 28 m east. The bright ring marks the estimate. The dashed areas are suspected contacts. A soldier still needs visual confirmation to fire.
+3. Open **Contacts → Recent sounds** and select a time to revisit one of the last six estimates. Rewind five seconds, enable battle sound and press Play. In Hearing, hidden enemy cues play from the estimated direction. The map and log work with sound muted.
+
+- **Listen for movement.** Standing footsteps carry farther than crouched steps. Crawling makes no footstep cue. Opening a nearby door can alert opponents even when they cannot see the person entering. Gunfire temporarily masks quiet sounds.
+- **Compare terrain.** Walls, floors, closed doors, brush and ridges reduce hearing range. Openings and stairwells let more sound through. Rain makes exposed sounds harder to place and reduces outdoor footstep range. The game estimates a direct sound path and does not simulate echoes around corners.
+- **Keep track of the floor.** Sightings, radio reports and their recorded positions distinguish **G** from **2F**. Checking a room downstairs will leave a reported upstairs contact unresolved. A sound alone carries no enemy identity or confirmed floor.
+- **Practice Lifeline.** The v0.8.2 drill uses seed **743**. In clear daylight the center pickup gets both crew out by 00:25.275. South gets Park out first and leaves Ortega behind. Saved missions and earlier Playground versions keep their own seeds and rules.
+
+## v0.8.1 · Floors and visibility
+
+Press **F** on a map with stairs to cycle through **Auto**, **Ground** and **2F**, or click a floor beside the zoom controls. Auto follows the selected soldier inside a building. An arrow counts known soldiers on the other floor. In Perception, switching floors keeps unseen enemies hidden. Select a name in the roster or press **0** to return to Auto.
+
+To follow a squad into Karsk Valley, open **Playground → Reset setup**, choose **Karsk Valley**, **Day** and **Clear**, and keep seed **42822**. Start the battle, pause and use the Inspector playback menu.
+
+1. **Next door** follows Hayes as he opens a door at 8.25 seconds.
+2. **Next floor change** follows Cole upstairs at 13.575 seconds. Switch to **Ground** to see the room below.
+3. **Next smoke** follows Costa as he deploys smoke at 15.25 seconds. Rewind five seconds to watch the throw again.
+
+Rain and fog reduce visibility along the exposed part of a sight line. Check **Inspector → Contacts** for shelter. A roof breach exposes the room beneath it. A solid floor still shelters the lower room, while an open stairwell can admit rain and smoke. Smoke thrown out of an upper window settles in the street. To replay the original weather and smoke rules in Playground, select **Simulation → v0.8.0**.
 
 ## v0.8.0 · The living battlefield
 
 Press **P** for Playground, choose **Reset setup**, then keep the same two four-person squads, Balanced orders, Capture and seed **42822**. Select a terrain, light and weather. Choose **Start battle → Map** for the whole field, or **Perception → Inspector → Contacts** for a soldier’s local light, elevation, brush and smoke. Use the mouse wheel to zoom.
 
-Gold’s first confirmed contact in a single run at each setting is shown below. Use `npm run battlefield` to reproduce all 36 terrain, light and weather combinations.
+The table shows Gold’s first confirmed contact in one v0.8.2 run at each setting. Use `npm run battlefield` to reproduce all 36 terrain, light and weather combinations. The `heard` column counts new and updated sound estimates across both squads.
 
 | Terrain | Day and clear | Night and fog | What to watch |
 | --- | ---: | ---: | --- |
 | Karsk Valley | 32 m | 9 m | Doors open along the village road. Watch the striped stairs and the upstairs guard. |
-| Lesna Depot | 28 m | 16 m | Raised banks and staggered rooms break up the approach. Try **Next collapse** in night fog. |
+| Lesna Depot | 28 m | 23 m | Raised banks and staggered rooms break up the approach. Try **Next breach** in daytime fog. |
 | Drava Pass | 33 m | 9 m | Ridges interrupt sight lines. The same brush that slows a crossing can conceal a low silhouette. |
 | Belov Mill | 53 m | 21 m | Long approaches lead through the mill entrances. Yard lamps expose the central lane at night. |
 
@@ -49,7 +73,7 @@ Gold’s first confirmed contact in a single run at each setting is shown below.
 - **Light and weather.** Dusk fades over 90 seconds. Walls and floors block room lights and brief muzzle flashes. A roof collapse cuts the building’s lights. Fog shortens identification range. Rain slows movement outdoors and disperses exposed smoke faster.
 - **Smoke.** Each side can deploy one screen under fire. Smoke drifts with the wind, passes through openings and rises through stairwells. Slabs and closed doors separate air volumes. The simulation uses six vertical layers over a one-metre grid. Smoke obscures sight while rounds can still pass through it.
 - **Campaign.** The briefing shows the forecast and damage from earlier visits. Open doors, weakened walls, roof damage and destroyed sections persist by sector. Fallen wall and roof fragments settle between fights. Later shots and collapses can move them again. Broken crates and stone barricades leave slowing rubble at their footprints. Smoke clears between operations. Reports replay the sector as it was at deployment. Playground rematches start fresh.
-- **Drills.** Operation Lifeline and the triage and medic drills work with v0.8 conditions. For the v0.8 Lifeline demonstration use **Day**, **Clear** and the center pickup. The exercise uses seed 736. For the archived walkthroughs below, choose **Simulation → v0.7.3** before opening Lifeline or Triage, or **v0.7.1** for the Medic drill.
+- **Drills.** Operation Lifeline and the triage and medic drills work with v0.8 conditions. For the v0.8 Lifeline demonstration use **Day**, **Clear** and the center pickup. Versions 0.8.0 and 0.8.1 use seed 736. For the archived walkthroughs below, choose **Simulation → v0.7.3** before opening Lifeline or Triage, or **v0.7.1** for the Medic drill.
 
 ## v0.7.3 — Operation Lifeline
 
@@ -115,7 +139,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.8.0.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.8.2.
 
 ## Physical reality in 0.6.12
 
@@ -367,7 +391,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.7.3 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.8.0 simulation rules. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.8.1 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.8.2. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -475,6 +499,8 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
 - `src/arena.ts` defines map layouts, elevation, line of sight and routes on both floors. `src/buildings.ts` constructs the rooms and handles doors, stairs and window assignments.
+- `src/acoustics.ts` computes how far sound carries. The simulation and the Hearing map use the same sound paths and listener thresholds.
+- `src/floors.ts` selects the visible floor of each building for map rendering and mouse selection.
 - `src/environment.ts` computes weather, light, vegetation, smoke transport and visibility. `src/atmosphere.ts` draws the corresponding layers. `src/sector.ts` saves and restores structural damage, open doors and settled fragments.
 - `src/triage.ts` ranks casualties and `src/evacuation.ts` manages pickup and extraction. `src/lifeline.ts` defines the convoy rescue and ambulance positions.
 - `src/sim.ts` advances the battle at 40 fixed steps per second. `src/tactics.ts` handles suppression, stance and reactions to incoming fire. `src/posture.ts` checks peeks and firing clearance.

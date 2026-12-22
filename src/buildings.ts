@@ -9,6 +9,7 @@ import {
   type Point,
   type Stair,
 } from './arena'
+import { hearDoor } from './perception'
 import type { Battle, Unit } from './sim'
 
 // The map editor reserves the entire footprint. In play the walls, sills,
@@ -184,7 +185,8 @@ export function openDoor(b: Battle, u: Unit, q: Point) {
     b.boxes.splice(b.boxes.indexOf(door), 1)
     b.environment!.open.push(door)
     b.environment!.changed()
-    b.log(b.name(u) + ' · Opened door', 'neutral', u)
+    b.log(b.name(u) + ' · Opened door', 'neutral', u, 'door')
+    hearDoor(b, u, door)
     return
   }
 }
@@ -214,7 +216,7 @@ export function climb(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   if (t === 1) {
     u.stair = undefined
     u.path = []
-    b.log(b.name(u) + (u.lift ? ' · Upstairs' : ' · Ground floor'), 'neutral', u)
+    b.log(b.name(u) + (u.lift ? ' · Upstairs' : ' · Ground floor'), 'neutral', u, 'floor change')
   }
   return true
 }

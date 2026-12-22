@@ -1,6 +1,5 @@
 import { altitude } from './arena'
 import { swapProgress } from './feed'
-import { observable } from './field'
 import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
 import { animatedPose, localFloor } from './animation'
@@ -733,7 +732,7 @@ export class Figures {
     scale: number,
     gore: boolean,
     time: number,
-    observer?: Unit,
+    shown: Unit[],
   ) {
     this.sizeFeed(w, h)
     const c = this.camera
@@ -755,18 +754,15 @@ export class Figures {
     const height = altitude(b.terrain, { x: cam.x, y: cam.y * 1.4 })
     this.light(cam.x, height + 1, cam.y * Math.SQRT2 + height, Math.max(2.4, c.right * 1.1))
     for (const m of this.batches) m.count = 0
-    const visible = observer ? b.units.filter((u) => observable(u, observer)) : b.units
-    for (const u of visible)
+    for (const u of shown)
       if (
-        !u.reserve &&
-        u.evacuatedAt == null &&
         Math.abs(u.x - cam.x) < c.right + 4 &&
         Math.abs((u.y - altitude(b.terrain, u)) * 0.714 - cam.y) < c.top + 7
       ) {
         // The grip and casualty must stay in contact even at map zoom.
         const normal = this.size
         if (u.drag?.linked || u.draggedBy?.drag?.linked) this.size = 1
-        const light = b.environment?.illumination(u, time, visible) ?? 1
+        const light = b.environment?.illumination(u, time, shown) ?? 1
         const flash = 1 - (time - u.lastShot) / 0.12
         if (this.detail && flash > 0 && !u.down && flash * 4 > this.flare.intensity) {
           const muzzle = u.shotLog.at(-1)?.muzzle

@@ -62,7 +62,7 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
       .slice(0, 3),
   ]
   const threats = contacts.map((c) => {
-    const future = projected(c, 1.25)
+    const future = projected(c, 1.25, b)
     return {
       c,
       weight: certainty(c, b.time),
