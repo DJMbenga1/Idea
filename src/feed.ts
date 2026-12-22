@@ -1,3 +1,4 @@
+import { eject } from './spent'
 import { weapons } from './model'
 import type { Battle, Unit } from './sim'
 
@@ -105,10 +106,6 @@ export function beginReload(b: Battle, u: Unit, duration: number) {
   return true
 }
 
-export function swapProgress(u: Unit) {
-  return u.swap ? 1 - u.reload / u.swap.duration : 0
-}
-
 // Use the running action timer. Stuns, panic and first aid pause the swap
 // without moving a magazine or inventing a new chambered cartridge.
 export function advanceReload(b: Battle, u: Unit, dt: number) {
@@ -120,6 +117,7 @@ export function advanceReload(b: Battle, u: Unit, dt: number) {
     const m = u.inserted!
     u.inserted = undefined
     if (m.rounds) u.spares.push(m)
+    else eject(b, u)
     b.weaponEvents.push({
       ...stamp,
       kind: m.rounds ? 'Stowed' : 'Dropped',

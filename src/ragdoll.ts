@@ -1,3 +1,4 @@
+import type { Contact } from './fallContacts'
 import { mix, offset, type Vec } from './body'
 import type { Skeleton } from './animation'
 import type { Unit } from './sim'
@@ -7,7 +8,13 @@ type Particle = { p: Vec; previous: Vec; radius: number; mobility: number }
 const dt = 1 / 80
 const distance = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
-export function collapse(initial: Skeleton, ground: (p: Vec) => number, u: Unit, start: number) {
+export function collapse(
+  initial: Skeleton,
+  ground: (p: Vec) => number,
+  u: Unit,
+  start: number,
+  contact?: Contact,
+) {
   const particles: Particle[] = []
   const constraints: { a: Particle; b: Particle; min: number; max: number }[] = []
   const hit = u.wounds.at(-1)
@@ -78,6 +85,36 @@ export function collapse(initial: Skeleton, ground: (p: Vec) => number, u: Unit,
   link(stock, muzzle, length)
   link(stock, hip, 0.27, Infinity)
   link(stock, chest, 0.26, Infinity)
+  // Sample long spans too. Endpoints alone let a dropped rifle straddle
+  // a thin wall with the entire receiver passing through the masonry.
+  const spans: { a: Particle; b: Particle; t: number; radius: number }[] = []
+  if (contact) {
+    spans.push({ a: hip, b: chest, t: 0.5, radius: 0.17 })
+    for (const l of limbs) {
+      for (const [a, b] of [
+        [l.thigh, l.knee],
+        [l.knee, l.boot],
+        [l.shoulder, l.elbow],
+        [l.elbow, l.hand],
+      ])
+        spans.push({ a, b, t: 0.5, radius: Math.min(a.radius, b.radius) })
+    }
+    const samples = Math.ceil(length / 0.095)
+    for (let i = 1; i < samples; i++) spans.push({ a: stock, b: muzzle, t: i / samples, radius: 0.043 })
+  }
+  // Correct penetration without adding the positional correction to the
+  // velocity. Absorb the inward component and damp sliding at a contact.
+  function resolve(node: Particle, d: Vec, weight = 1) {
+    const { p, previous } = node
+    const v: Vec = [p[0] - previous[0], p[1] - previous[1], p[2] - previous[2]]
+    const inward =
+      Math.min(0, v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) /
+      Math.max(1e-12, d[0] ** 2 + d[1] ** 2 + d[2] ** 2)
+    for (let i = 0; i < 3; i++) {
+      p[i] += d[i] * weight
+      previous[i] = p[i] - 0.91 * (v[i] - inward * d[i])
+    }
+  }
   const reset = particles.map(({ p, previous }) => ({
     p: [...p] as Vec,
     previous: [...previous] as Vec,
@@ -101,6 +138,19 @@ export function collapse(initial: Skeleton, ground: (p: Vec) => number, u: Unit,
           const delta = (b.p[k] - a.p[k]) * correction
           a.p[k] += delta * a.mobility
           b.p[k] -= delta * b.mobility
+        }
+      }
+      if (contact) {
+        for (const { a, b, t, radius } of spans) {
+          const d = contact(mix(a.p, b.p, t), radius)
+          if (!d) continue
+          const mass = a.mobility * (1 - t) ** 2 + b.mobility * t * t
+          resolve(a, d, (a.mobility * (1 - t)) / mass)
+          resolve(b, d, (b.mobility * t) / mass)
+        }
+        for (const node of particles) {
+          const d = contact(node.p, node.radius)
+          if (d) resolve(node, d)
         }
       }
       for (const { p, previous, radius } of particles) {

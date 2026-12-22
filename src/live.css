@@ -643,3 +643,84 @@
   color: #a6eddd;
   pointer-events: none;
 }
+.personalFeed {
+  padding: 6px 1px 0;
+  justify-content: space-between;
+  font: inherit;
+  text-transform: uppercase;
+  color: var(--trace);
+}
+.personalFeed span::before {
+  content: '[ ] ';
+}
+.personalFeed[aria-pressed='true'] span::before {
+  content: '[X] ';
+}
+.personalFeed:is(:hover, [aria-pressed='true']) {
+  color: var(--bright);
+}
+.personalFeed kbd {
+  font: 15px/1 var(--crt);
+  border: 1px solid currentColor;
+  padding: 0 4px;
+}
+.personalReport {
+  position: absolute;
+  top: 58px;
+  right: 20px;
+  display: grid;
+  width: 275px;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--trace);
+  background: #07110ded;
+  color: var(--screen);
+  pointer-events: none;
+  font:
+    12px/1.4 Terminal,
+    monospace;
+}
+.personalReport .readouts {
+  display: flex;
+  justify-content: space-between;
+  font: 17px/1 var(--crt);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.personalReport strong {
+  color: var(--bright);
+  font: 20px/1 var(--crt);
+}
+.filmStrip {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 100px;
+}
+.filmStrip input {
+  margin: 0;
+  min-width: 0;
+}
+.filmMarks {
+  position: absolute;
+  inset: -3px 4px auto;
+  pointer-events: none;
+}
+.filmMarks i {
+  position: absolute;
+  height: 5px;
+  width: 2px;
+  background: #d7b478;
+}
+.filmMarks i:is([data-kind='Sight'], [data-kind='Sound'], [data-kind='Radio']) {
+  background: #93e9de;
+}
+.filmMarks i[data-kind='Decision'] {
+  background: var(--trace);
+  height: 3px;
+}
+.filmMarks i:is([data-kind='Hit'], [data-kind='Down'], [data-kind='Killed']) {
+  background: #ff8967;
+  height: 7px;
+}

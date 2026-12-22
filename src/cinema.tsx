@@ -1,3 +1,6 @@
+import { intention } from './judgment'
+import { journal } from './psychology'
+import { upstairs } from './floors'
 import { useState } from 'react'
 import { RotateCcw, StepForward, Undo2 } from 'lucide-react'
 import type { ShotStyle } from './camera'
@@ -9,11 +12,15 @@ export function CinemaSlate({
   focus,
   track,
   style,
+  personal,
+  toggle,
   choose,
 }: {
   b: Battle
   focus: Unit
   style: ShotStyle
+  personal: boolean
+  toggle: () => void
   choose: (v: ShotStyle) => void
   track: (u: Unit) => void
 }) {
@@ -66,18 +73,109 @@ export function CinemaSlate({
           </button>
         ))}
       </div>
+      <button
+        className="personalFeed"
+        aria-label="Personal feed"
+        aria-keyshortcuts="V"
+        aria-pressed={personal}
+        title="Follow this soldier’s observations and estimated sounds [V]"
+        onClick={(e) => {
+          e.currentTarget.blur()
+          toggle()
+        }}
+      >
+        <span>Personal feed</span>
+        <kbd>V</kbd>
+      </button>
     </div>
   )
 }
 
+// Report only what has already happened at this tick. The end-of-tape
+// index is used for navigation and never for live observations.
+export function PersonalReport({ b, u }: { b: Battle; u: Unit }) {
+  const last = u.mind.journal.findLast(
+    (e) => e.kind === 'Sound' || e.kind === 'Sight' || e.kind === 'Radio',
+  )
+  const heard = u.mind.heard[0]
+  const sound = heard && heard.time >= (last?.time ?? -1) && b.time - heard.time < 4
+  const cue = last && b.time - last.time < 4 ? last : undefined
+  const end =
+    u.evacuatedAt != null
+      ? 'Evacuated'
+      : u.reserve
+        ? 'Awaiting deployment'
+        : u.dead
+          ? 'Killed'
+          : u.down
+            ? u.state
+            : undefined
+  return (
+    <aside className="personalReport" aria-label="Soldier report">
+      <div className="readouts">
+        <span>{u.stair ? 'Stairs' : upstairs(u) ? '2F' : 'Ground'}</span>
+        <span>{u.jam ? 'Jammed' : u.reload ? 'Reloading' : u.mag + ' rounds'}</span>
+        <span>
+          {u.dead
+            ? 'KIA'
+            : u.down
+              ? 'Down'
+              : u.pinned
+                ? 'Pinned'
+                : 'Stress ' + Math.round(u.stress) + '%'}
+        </span>
+      </div>
+      {end ? (
+        <strong>
+          {end}{' '}
+          {u.evacuatedAt != null ? timecode(u.evacuatedAt) : u.down ? timecode(u.deathAt ?? u.fell) : ''}
+        </strong>
+      ) : sound ? (
+        <>
+          <strong>Sound · {heard.cue}</strong>
+          <span>
+            Est. {Math.round(Math.hypot(heard.x - heard.origin.x, heard.y - heard.origin.y))} m{' '}
+            {
+              ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][
+                (Math.round(
+                  (Math.atan2(heard.y - heard.origin.y, heard.x - heard.origin.x) * 4) / Math.PI,
+                ) +
+                  8) %
+                  8
+              ]
+            }
+            {heard.muffled ? ' · muffled' : ''}
+          </span>
+        </>
+      ) : cue ? (
+        <>
+          <strong>
+            {cue.kind} · {cue.title}
+          </strong>
+          <span>{cue.detail}</span>
+        </>
+      ) : (
+        <strong>{intention(b, u).title}</strong>
+      )}
+    </aside>
+  )
+}
+
 // Events come from the farthest observed point, never a second simulation.
-export function highlights(b: Battle, id: number) {
+export function highlights(b: Battle, id: number, personal = false) {
   const u = b.units.find((v) => v.s.id === id)!
   const events: { tick: number; label: string }[] = []
   const add = (seconds: number | undefined, label: string) => {
     if (seconds != null && seconds >= 0) events.push({ tick: Math.round(seconds * hz), label })
   }
-  for (const s of u.shotLog) events.push({ tick: s.tick, label: 'Shot · ' + s.target })
+  for (const s of u.shotLog)
+    events.push({ tick: s.tick, label: personal ? 'Shot' : 'Shot · ' + s.target })
+  for (const e of b.events) if (e.subject === id && e.terrain) add(e.time, e.text.split(' · ').at(-1)!)
+  if (personal)
+    for (const e of journal(u)) {
+      if (e.kind === 'Sound' || e.kind === 'Radio' || e.kind === 'Sight' || e.kind === 'Decision')
+        add(e.time, e.kind + ' · ' + e.title)
+    }
   for (const w of u.wounds) add(w.time, w.blunt ? 'Armor impact' : 'Hit · ' + (w.limb ?? w.part))
   for (const v of b.weaponEvents)
     if (v.soldier === id && ['Reload', 'Feed jam', 'Misfire'].includes(v.kind))
@@ -96,6 +194,7 @@ export function highlights(b: Battle, id: number) {
 export function CinemaTimeline({
   b,
   end,
+  personal,
   focus,
   recordedEnd,
   seek,
@@ -103,6 +202,7 @@ export function CinemaTimeline({
 }: {
   b: Battle
   end: Battle
+  personal: boolean
   focus: Unit
   recordedEnd?: number
   seek: (tick: number) => void
@@ -110,7 +210,8 @@ export function CinemaTimeline({
 }) {
   // Rebuild only on release. Seeking on every mousemove would replay many
   // thousands of AI steps while dragging across a completed operation.
-  const events = highlights(end, focus.s.id)
+  const events = highlights(end, focus.s.id, personal)
+  const limit = end.outcome ? end.tick : recordedEnd || b.duration * hz
   const [preview, setPreview] = useState<number>()
   const commit = (at: number) => {
     setPreview(undefined)
@@ -160,23 +261,34 @@ export function CinemaTimeline({
         <Undo2 size={15} />
       </button>
       <time>{timecode((preview ?? b.tick) / hz)}</time>
-      <input
-        type="range"
-        aria-label="Cinema timeline"
-        min={0}
-        max={end.outcome ? end.tick : recordedEnd || b.duration * hz}
-        value={preview ?? b.tick}
-        onChange={(e) => setPreview(e.target.valueAsNumber)}
-        onPointerUp={(e) => {
-          commit(e.currentTarget.valueAsNumber)
-          e.currentTarget.blur()
-        }}
-        onPointerCancel={() => setPreview(undefined)}
-        onKeyUp={(e) => {
-          if (preview != null) commit(e.currentTarget.valueAsNumber)
-        }}
-        onBlur={() => setPreview(undefined)}
-      />
+      <div className="filmStrip">
+        <div aria-hidden className="filmMarks">
+          {events.map(({ tick, label }, i) => (
+            <i
+              key={i}
+              style={{ left: (100 * tick) / Math.max(1, limit) + '%' }}
+              data-kind={label.split(' · ')[0]}
+            />
+          ))}
+        </div>
+        <input
+          type="range"
+          aria-label="Cinema timeline"
+          min={0}
+          max={limit}
+          value={preview ?? b.tick}
+          onChange={(e) => setPreview(e.target.valueAsNumber)}
+          onPointerUp={(e) => {
+            commit(e.currentTarget.valueAsNumber)
+            e.currentTarget.blur()
+          }}
+          onPointerCancel={() => setPreview(undefined)}
+          onKeyUp={(e) => {
+            if (preview != null) commit(e.currentTarget.valueAsNumber)
+          }}
+          onBlur={() => setPreview(undefined)}
+        />
+      </div>
       <button
         className="icon"
         disabled={!!b.outcome}

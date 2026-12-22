@@ -1,4 +1,5 @@
 import { animatedPose } from './animation'
+import { observable } from './field'
 import { altitude } from './arena'
 import { clamp } from './model'
 import type { Battle, Unit } from './sim'
@@ -43,11 +44,25 @@ export function framing(b: Battle, u: Unit, time: number, size: number, cinema: 
 // Damp camera motion in simulation time. Pausing and seeking never leave
 // the camera drifting across the field toward the old subject.
 export class TrackingShot {
-  private last?: { unit: Unit; time: number; zoom: number; style: ShotStyle }
-  frame(b: Battle, u: Unit, time: number, cam: Camera, lens: number, style: ShotStyle = 'Follow') {
+  private last?: { unit: Unit; time: number; zoom: number; style: ShotStyle; personal: boolean }
+  frame(
+    b: Battle,
+    u: Unit,
+    time: number,
+    cam: Camera,
+    lens: number,
+    style: ShotStyle = 'Follow',
+    personal = false,
+  ) {
     const target = framing(b, u, time, 1, true)
     target.zoom *= lens
-    if (style === 'Contact' && !u.down && u.target && !u.target.down) {
+    if (
+      style === 'Contact' &&
+      !u.down &&
+      u.target &&
+      !u.target.down &&
+      (!personal || observable(u.target, u))
+    ) {
       // Compose a two-shot across the line of fire. Fit both subjects to
       // the guaranteed 100 by 50 metre field at 1x on any desktop aspect.
       const v = u.target
@@ -70,7 +85,12 @@ export class TrackingShot {
       target.zoom *= 1.72
     } else if (style === 'Contact' && !u.down) target.zoom *= 0.56
     const age = this.last?.unit === u ? time - this.last.time : Infinity
-    const cut = age < 0 || age > 0.3 || this.last?.zoom !== lens || this.last?.style !== style
+    const cut =
+      age < 0 ||
+      age > 0.3 ||
+      this.last?.zoom !== lens ||
+      this.last?.style !== style ||
+      this.last?.personal !== personal
     // A long cut while zoomed in would briefly lose both people.
     const t =
       cut || Math.abs(target.x - cam.x) * cam.zoom > 36 || Math.abs(target.y - cam.y) * cam.zoom > 17
@@ -79,6 +99,6 @@ export class TrackingShot {
     cam.x += (target.x - cam.x) * t
     cam.y += (target.y - cam.y) * t
     cam.zoom += (clamp(target.zoom, 1, 44) - cam.zoom) * (t === 1 ? 1 : 1 - Math.exp(-age * 5))
-    this.last = { unit: u, time, zoom: lens, style }
+    this.last = { unit: u, time, zoom: lens, style, personal }
   }
 }

@@ -329,12 +329,17 @@ function App() {
               mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
               The droplet button hides blood and limb loss without changing injuries.
             </p>
-            <h3>Cinema · v0.9</h3>
+            <h3>Cinema · v0.9.1</h3>
             <p>
               Press C in battle and choose a name at the upper left. Follow keeps the soldier in frame
               during movement and field care. Close shows weapon handling. Contact widens the view to
               include the current target. Turn on sound for spatial audio. Press C again for the
               instruments or 0 for the map.
+            </p>
+            <p>
+              Press V for the Personal feed. Follow your soldier’s sightings, radio reports, decisions
+              and estimates of where a sound came from. Contact only frames opponents they can see. The
+              camera and listener follow them upstairs. Press V again for the spectator view.
             </p>
             <p>
               In the Playground or a replay, choose From start to follow the same person from deployment.

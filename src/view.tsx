@@ -13,6 +13,7 @@ import { radioMap, annotate, field, hearingField, routeMap, evidenceMap } from '
 import { useRef, useEffect } from 'react'
 import {
   altitude,
+  sight,
   storey,
   arena,
   inside,
@@ -24,11 +25,12 @@ import {
   type Point,
 } from './arena'
 import { last, random, type Plan } from './model'
-import { hz, type Battle, type Unit } from './sim'
+import type { Battle, Unit } from './sim'
+import { items, flight as debrisFlight } from './spent'
 import { clamp, weapons } from './model'
 import { cameraScale, figureScale, type Figures } from './figures'
 import { limb, offset, mix } from './body'
-import { animatedPose } from './animation'
+import { animatedPose, gait } from './animation'
 import { framing, type Camera } from './camera'
 export type { Camera } from './camera'
 
@@ -502,9 +504,26 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
   const p = animatedPose(b.terrain, u, time),
     c = Math.cos(p.angle),
     s = Math.sin(p.angle)
+  const env = b.environment
+  const daylight = env?.ambient(time) ?? 1
+  let sx = 0.75,
+    sy = 0.36,
+    light = daylight
+  if (env && daylight < 0.85) {
+    for (const lamp of env.lights) {
+      const dx = lamp.x - u.x,
+        dy = lamp.y - u.y
+      const d = Math.hypot(dx, dy, altitude(env, lamp) - altitude(env, u))
+      const brightness = lamp.strength * (1 - d / lamp.radius)
+      if (brightness <= light || !sight(env.boxes, env, lamp, u, 1.5, 1.25)) continue
+      light = brightness
+      sx = dx / Math.max(2, d)
+      sy = dy / Math.max(2, d)
+    }
+  }
   const project = ([x, y, z]: number[]) => [
-    (x * c - y * s - z * 0.75) * size,
-    (x * s + y * c - z * 0.36) * size * scaleY,
+    (x * c - y * s - z * sx) * size,
+    (x * s + y * c - z * sy) * size * scaleY,
   ]
   g.save()
   g.translate(u.x, screenY(b, u))
@@ -538,17 +557,37 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
     stroke(l.shoulder, l.elbow, 0.102)
     if (!gore || u.lost !== limb(l.j, 'arm')) stroke(l.elbow, l.hand, 0.076)
   }
-  const daylight = b.environment?.ambient(time) ?? 1
-  g.fillStyle = 'rgba(23,15,9,' + (0.14 + daylight * 0.31) + ')'
+  g.fillStyle = 'rgba(23,15,9,' + (0.14 + light * 0.31) + ')'
   if (g.getTransform().a > 45) {
     g.shadowColor = '#140e09a0'
     g.shadowBlur = Math.min(14, g.getTransform().a * 0.04)
   }
   g.fill()
   g.shadowBlur = 0
+  const dust =
+    env &&
+    !u.down &&
+    u.moving &&
+    !u.lift &&
+    !u.stair &&
+    u.stance !== 'Prone' &&
+    env.conditions.weather !== 'Rain' &&
+    g.getTransform().a > 20 &&
+    !env.homes.some((room) => inside(room, u))
   for (const l of p.limbs) {
     if (gore && u.lost === limb(l.j, 'leg')) continue
-    const [x, y] = project(l.boot)
+    g.globalAlpha = 1
+    const [x, y] = project([l.boot[0], l.boot[1], 0])
+    if (dust) {
+      const step = (gait(u).phase + (l.j < 0 ? 0.5 : 0)) % 1
+      if (step < 0.38) {
+        const speed = Math.hypot(u.velocity.x, u.velocity.y)
+        g.globalAlpha = (1 - step / 0.38) * Math.min(1, speed / 3)
+        puff(g, x, y - step * 0.25, 0.11 + step * 0.56, env.wind, step)
+        g.globalAlpha = 1
+      }
+    }
+    g.globalAlpha = clamp(1 - (l.boot[2] - 0.09) * 4, 0, 1)
     const contact = g.createRadialGradient(x, y, 0, x, y, size * 0.22)
     contact.addColorStop(0, '#17120b89')
     contact.addColorStop(1, '#17120b00')
@@ -758,31 +797,37 @@ function puff(g: Ctx, x: number, y: number, r: number, wind: number, age: number
   g.fillStyle = grad
   g.fillRect(x - r, y - r, r * 2, r * 2)
 }
-// Ejected brass is derived from each launch, so a burst keeps all its
-// casings in flight even if playback advances several ticks at once.
-function brass(g: Ctx, b: Battle, u: Unit, time: number) {
-  const gun = weapons[u.s.gun]
-  for (let i = u.shotLog.length - 1; i >= 0; i--) {
-    const shot = u.shotLog[i],
-      age = time - shot.tick / hz
-    if (age > 1.2) break
-    const { muzzle: m, aim } = shot
-    const yaw = Math.atan2(aim.y - m.y, aim.x - m.x)
-    const s = Math.sin(yaw),
-      c = Math.cos(yaw)
-    const vx = 1.5 + 0.37 * Math.cos(shot.tick)
-    const dy = age * vx
-    const x = m.x - c * (gun.length - 0.4) - s * dy
-    const y = m.y - s * (gun.length - 0.4) + c * dy
-    const z = m.z + age * (1.45 - 4.905 * age)
-    if (z < elevation(b.terrain, x, y) + (u.lift ?? 0)) continue
-    const py = (y - z) * scaleY
-    const dx = 0.039 * Math.cos(42 * age + i),
-      dz = 0.039 * Math.sin(42 * age + i)
-    line(g, '#724414', 0.016, x, py, x + dx, py + dz)
-    line(g, '#ffda7b', 0.008, x, py - 0.005, x + dx, py + dz - 0.005)
+// Settled pieces are drawn below the figures. Only the airborne part of
+// each trajectory uses the particle layer. Hidden shooters leave no trail.
+function spentAmmo(g: Ctx, fx: Ctx, b: Battle, time: number, floors: FloorView, observer?: Unit) {
+  const draw = (x: number, y: number, lift: number, angle: number, magazine: boolean, z?: number) => {
+    if (!floors.onFloor({ x, y, lift })) return
+    const ground = altitude(b.terrain, { x, y, lift })
+    const py = (y - (z ?? ground)) * scaleY
+    const dx = (magazine ? 0.179 : 0.068) * Math.cos(angle),
+      dy = (magazine ? 0.179 : 0.068) * Math.sin(angle) * scaleY
+    const layer = z != null && z - ground > 0.001 ? fx : g
+    const base = (y - ground) * scaleY
+    line(g, '#100e0c80', magazine ? 0.09 : 0.038, x, base, x + dx, base + dy)
+    line(layer, magazine ? '#1e211b' : '#794514', magazine ? 0.075 : 0.026, x, py, x + dx, py + dy)
+    line(
+      layer,
+      magazine ? '#59594d' : '#ffe496',
+      magazine ? 0.027 : 0.016,
+      x,
+      py - 0.01,
+      x + dx,
+      py + dy - 0.01,
+    )
+  }
+  for (const piece of b.plan.sector?.spent ?? []) draw(...piece)
+  for (const e of items(b)) {
+    if (time < e.time || (observer && observer.side !== e.side)) continue
+    const p = debrisFlight(b.terrain, e, time)
+    draw(p.x, p.y, e.lift ?? 0, p.angle, e.magazine, p.z)
   }
 }
+
 function effects(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorView) {
   // Keep tracers visible on the field monitor even at map scale.
   const tracerWidth = Math.max(0.017, 0.85 / g.getTransform().a)
@@ -917,10 +962,18 @@ export function draw(
   )
   if (observer && shown.includes(observer) && !hearing && signal == null)
     field(g, b, observer, scale, (p) => screenY(b, p))
-  groundDamage(g, b, !observer)
+  groundDamage(g, b, !observer, floors)
+  if (scale > 42) spentAmmo(g, fx, b, time, floors, observer)
   if (!observer || b.environment) stains(g, b, gore && !observer, time, floors)
-  if (b.environment) weather(fx, b.environment, time, floors)
-  if (observer && shown.includes(observer) && hearing)
+  if (b.environment)
+    weather(
+      fx,
+      b.environment,
+      time,
+      floors,
+      cinema && focus && cam.zoom > 7 ? { back: g, subject: focus } : undefined,
+    )
+  if (!cinema && observer && shown.includes(observer) && hearing)
     hearingField(overlay, b, observer, scale, (p) => screenY(b, p))
   for (const u of shown) {
     const x = u.x,
@@ -1060,7 +1113,6 @@ export function draw(
     const x = u.x,
       y = screenY(b, u)
     const age = time - u.lastShot
-    if (scale > 54 && age < 1.2 && !observer) brass(fx, b, u, time)
     if (age < 1.13 && !u.down) {
       const p = animatedPose(b.terrain, u, time).barrel(weapons[u.s.gun].length)
       const mx = x + size * (Math.cos(u.face) * p[0] - Math.sin(u.face) * p[1])

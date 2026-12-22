@@ -3,8 +3,12 @@ import type { Environment } from './environment'
 
 // First wall reflection by the image-source method. A virtual path must
 // actually meet a finite wall face between its foundation and its top.
-export function reflection(env: Environment, source: Point & { z: number }, listener: Point) {
-  const ear = altitude(env, listener) + 1.4
+export function reflection(
+  env: Environment,
+  source: Point & { z: number },
+  listener: Point,
+  ear = altitude(env, listener) + 1.4,
+) {
   const direct = Math.hypot(listener.x - source.x, listener.y - source.y, ear - source.z)
   let shortest = direct + 62
   let hit: { x: number; y: number; z: number; delay: number; gain: number } | undefined

@@ -49,7 +49,7 @@ import { rescueTitle } from './lifeline'
 import { TriagePanel } from './triagePanel'
 import { needsAid, drillResult } from './triage'
 import { TrackingShot, type ShotStyle, closeZoom as shotZoom } from './camera'
-import { CinemaSlate, CinemaTimeline } from './cinema'
+import { CinemaSlate, CinemaTimeline, PersonalReport } from './cinema'
 import { BattleAudio } from './sound'
 
 const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
@@ -82,6 +82,7 @@ export function Live({
     [focus, follow] = useState(() => b.units.find((u) => u.s.id === moment?.subject))
   const [audio, sound] = useState<BattleAudio>()
   const [cinema, film] = useState(false)
+  const [personal, setPersonal] = useState(false)
   const [style, setStyle] = useState<ShotStyle>('Follow')
   const lens = useRef(1)
   const shot = useRef(new TrackingShot())
@@ -100,9 +101,9 @@ export function Live({
   const [inspecting, openInspector] = useState(reviewable && (!exercise || replay))
   const [selected, selectUnit] = useState(focus?.s.id ?? b.units[0].s.id)
   const [perception, setPerception] = useState<boolean | 'hearing'>(false)
-  const hearing = inspecting && perception === 'hearing'
+  const hearing = cinema ? personal : inspecting && perception === 'hearing'
   const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
-  const observer = inspecting && perception ? subject : undefined
+  const observer = (cinema ? personal : inspecting && perception) ? subject : undefined
   const [reviewPath, mark] = useState<{
     tick: number
     id: number
@@ -657,7 +658,7 @@ export function Live({
     function keydown(e: KeyboardEvent) {
       if (
         confirm ||
-        (b.outcome && !['c', '0', 'escape'].includes(e.key.toLowerCase())) ||
+        (b.outcome && !['c', 'v', '0', 'escape'].includes(e.key.toLowerCase())) ||
         e.defaultPrevented ||
         e.ctrlKey ||
         e.metaKey ||
@@ -667,7 +668,9 @@ export function Live({
         return
       if (e.key.toLowerCase() === 'c' || (cinema && e.key === 'Escape')) {
         if (!e.repeat) toggleCinema()
-      } else if (inspecting && b.revision >= 18 && e.key.toLowerCase() === 'h') {
+      } else if (cinema && e.key.toLowerCase() === 'v') {
+        if (!e.repeat) setPersonal((v) => !v)
+      } else if (!cinema && inspecting && b.revision >= 18 && e.key.toLowerCase() === 'h') {
         if (!e.repeat) hearing ? showMap() : showHearing()
       } else if (canSelectFloor && e.key.toLowerCase() === 'f') {
         if (!e.repeat) setFloor(nextFloor)
@@ -835,6 +838,7 @@ export function Live({
           cam,
           lens.current * closeZoom() * 1.13,
           style,
+          personal,
         )
       }
       if (canvas.current && particles.current && hud.current) {
@@ -916,6 +920,9 @@ export function Live({
     },
     [audio],
   )
+  useEffect(() => {
+    audio?.silence()
+  }, [audio, observer, hearing, focus])
   useEffect(() => {
     if (audio) {
       if (paused || confirm || b.outcome) audio.ctx.suspend()
@@ -1048,6 +1055,8 @@ export function Live({
               focus={focus}
               track={track}
               style={style}
+              personal={personal}
+              toggle={() => setPersonal((v) => !v)}
               choose={(v) => {
                 lens.current = 1
                 setStyle(v)
@@ -1069,6 +1078,7 @@ export function Live({
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
             {cinema ? '04' : focus ? '02' : director ? '03' : '01'}
           </small>
+          {cinema && focus && personal && <PersonalReport b={b} u={focus} />}
           {terrainMoment && (
             <div className="terrainMoment" role="status">
               {terrainMoment.text}
@@ -1587,6 +1597,7 @@ export function Live({
           <CinemaTimeline
             b={b}
             end={furthest.current}
+            personal={personal}
             focus={subject}
             recordedEnd={replay && !moment ? record.tick : undefined}
             seek={seek}

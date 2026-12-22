@@ -1,3 +1,4 @@
+import type { FloorView } from './floors'
 import { random } from './model'
 import type { Environment } from './environment'
 import { elevation } from './arena'
@@ -98,8 +99,9 @@ export function surfaceDetail(g: Context, map: number, env?: Environment) {
   g.restore()
 }
 
-export function groundDamage(g: Context, b: Battle, includeLive: boolean) {
+export function groundDamage(g: Context, b: Battle, includeLive: boolean, floors: FloorView) {
   const mark = (x: number, y: number, angle: number) => {
+    if (!floors.onFloor({ x, y })) return
     const rng = random(Math.round(x * 131 + y * 977))
     g.save()
     g.translate(x, ((y - elevation(b.terrain, x, y)) * 5) / 7)

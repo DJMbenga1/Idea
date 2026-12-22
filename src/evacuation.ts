@@ -151,7 +151,7 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
   }
   const target = drag.linked ? drag.exit : drag.pickup
   if (!u.stair && (!u.path.length || u.path.at(-1) !== target)) u.path = b.paths.find(u, target)
-  changeStance(u, drag.linked ? 'Crouching' : 'Standing', b.time)
+  changeStance(u, drag.linked ? 'Crouching' : 'Standing', b.time, b.terrain)
   moveUnit(b, u, u.path[0], dt)
   if (u.moving) drag.lastMove = b.time
   if (!drag.linked) {

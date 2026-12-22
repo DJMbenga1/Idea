@@ -207,7 +207,7 @@ export class BattleAudio {
           0.26,
         )
         this.noise(p, p.z, 490, blocked ? 0.72 : 1.25, 0.51)
-        const echo = env && listener && !blocked && reflection(env, p, listener)
+        const echo = env && listener && !blocked && reflection(env, p, listener, this.ear.z)
         if (echo) this.noise(echo, echo.z, 1050, echo.gain, 0.64, echo.delay)
       }
     }

@@ -50,15 +50,15 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   }
   u.human.response = undefined
   if (first) {
-    beginFall(b.terrain, u, b.time)
     cancelAid(b, u)
     u.fell = b.time
-    u.moving = false
-    u.velocity.x = u.velocity.y = 0
     if (u.stair) {
       const stop = u.stair.progress < 0.5 ? u.stair.from : u.stair.to
       Object.assign(u, { x: stop.x, y: stop.y, lift: stop.lift, stair: undefined })
     }
+    beginFall(b, u)
+    u.moving = false
+    u.velocity.x = u.velocity.y = 0
     u.down = true
     u.burst = 0
     u.target = undefined

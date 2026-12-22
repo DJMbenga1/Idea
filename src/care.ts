@@ -1,8 +1,9 @@
+import { changingStance } from './animation'
 import { triageScore, waiting } from './triage'
 import { collect } from './evacuation'
 import { speak } from './voice'
 import { note } from './psychology'
-import { clear, distance, type Point } from './arena'
+import { clear, distance, type Point, type Terrain } from './arena'
 import { last, clamp } from './model'
 import type { Limb, Part, Stance } from './body'
 import type { Unit, Battle } from './sim'
@@ -50,8 +51,9 @@ export function condition(u: Unit) {
   if (u.wounds.some((w) => w.dressed)) return 'Bandaged'
   return u.injury ? 'Bruised' : 'Fit'
 }
-export function changeStance(u: Unit, stance: Stance, now: number) {
+export function changeStance(u: Unit, stance: Stance, now: number, terrain: Terrain = 0) {
   if (stance === u.stance) return
+  changingStance(terrain, u, now)
   u.previousStance = u.stance
   u.stanceAt = now
   u.stance = stance
@@ -234,7 +236,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
   u.moving = false
   u.velocity.x = u.velocity.y = 0
   u.state = self ? 'Self-aid' : 'Treating ' + last(patient.s)
-  changeStance(u, self && u.stance === 'Prone' ? 'Prone' : 'Crouching', b.time)
+  changeStance(u, self && u.stance === 'Prone' ? 'Prone' : 'Crouching', b.time, b.terrain)
   aid.elapsed += dt
   if (b.revision >= 14 && aid.elapsed >= 0.4 && !patient.compression) {
     patient.compression = u

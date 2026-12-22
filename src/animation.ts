@@ -1,8 +1,9 @@
-import { elevation, type Terrain } from './arena'
-import { joint, mix, offset, pose, stanceProgress, type Vec } from './body'
+import { altitude, elevation, type Terrain } from './arena'
+import { blendPose, joint, mix, offset, pose, stanceProgress, type Vec } from './body'
 import { clamp } from './model'
 import { collapse } from './ragdoll'
-import type { Unit } from './sim'
+import { fallContacts } from './fallContacts'
+import type { Battle, Unit } from './sim'
 
 export type Skeleton = ReturnType<typeof pose>
 
@@ -11,8 +12,12 @@ export type Skeleton = ReturnType<typeof pose>
 const falls = new WeakMap<Unit, ReturnType<typeof collapse>>()
 export const releaseFall = (u: Unit) => falls.delete(u)
 
-export function beginFall(terrain: Terrain, u: Unit, time: number) {
-  falls.set(u, collapse(animatedPose(terrain, u, time), localFloor(terrain, u), u, time))
+export function beginFall(b: Battle, u: Unit) {
+  const { terrain, time } = b
+  falls.set(
+    u,
+    collapse(animatedPose(terrain, u, time), localFloor(terrain, u), u, time, fallContacts(b, u)),
+  )
 }
 
 // Pose coordinates are metres along the soldier's forward, right and up axes.
@@ -24,7 +29,28 @@ export function localFloor(terrain: Terrain, u: Unit) {
   return ([f, r]: Vec) => elevation(terrain, x + c * f - s * r, y + s * f + c * r) - base
 }
 
+// Freeze the in-between pose at the interruption tick. Capture the rifle
+// basis too so a later recoil or stance change can't move its old endpoints.
+// This keeps the cost constant through a run of rapid stance changes.
+const interrupted = new WeakMap<Unit, { time: number; from: Skeleton }>()
+export function changingStance(terrain: Terrain, u: Unit, time: number) {
+  if (stanceProgress(u, time) >= 1) {
+    interrupted.delete(u)
+    return
+  }
+  const from = animatedPose(terrain, u, time)
+  const stock = from.barrel(0),
+    tip = from.barrel(1),
+    up = from.barrel(0, 1)
+  from.barrel = (n, z = 0) =>
+    offset(mix(stock, tip, n), (up[0] - stock[0]) * z, (up[1] - stock[1]) * z, (up[2] - stock[2]) * z)
+  interrupted.set(u, { time, from })
+}
+
+export const risers = 10
 export function gait(u: Unit, stance = u.stance) {
+  if (u.stair) return { cycle: 0.5, phase: (u.stair.progress * risers) / 2 }
+
   const cycle = stance === 'Standing' ? 1.45 : stance === 'Crouching' ? 0.98 : 0.6
   return { cycle, phase: u.travel / cycle + u.slot * 0.25 }
 }
@@ -43,13 +69,15 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const upright = u.stance === 'Standing' ? progress : u.previousStance === 'Standing' ? 1 - progress : 0
   const crouched =
     u.stance === 'Crouching' ? progress : u.previousStance === 'Crouching' ? 1 - progress : 0
-  const speed = Math.hypot(u.velocity.x, u.velocity.y)
+  const speed = u.stair ? 1 : Math.hypot(u.velocity.x, u.velocity.y)
   const walking = u.moving ? clamp(speed * 1.8, 0, 1) * (upright + crouched) : 0
   const sway =
     ((1 - progress) * Math.sin(before.phase * Math.PI * 2) +
       progress * Math.sin(current.phase * Math.PI * 2)) *
     walking
-  const angle = u.heading - u.face
+  const stair = u.stair
+  const angle =
+    (stair ? Math.atan2(stair.to.y - stair.from.y, stair.to.x - stair.from.x) : u.heading) - u.face
   let lower = 0
   for (const l of p.limbs) {
     // During contact the boot travels back at exactly ground speed. Recover
@@ -57,12 +85,17 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
     const plant = ({ phase, cycle }: ReturnType<typeof gait>): Vec => {
       const step = (phase + (l.j < 0 ? 0.5 : 0)) % 1
       const swing = Math.max(0, step * 2 - 1)
-      const stride = cycle * (0.25 - Math.min(step, 0.5) + swing * swing * (1.5 - swing))
+      const recover = swing * swing * (3 - 2 * swing)
+      const stride = cycle * (0.25 - step + recover)
+      // Synchronize both planted soles to individual treads, including descent.
+      // Raise the leading boot before swinging it past the next riser.
+      const rise = stair ? ((stair.to.lift ?? 0) - (stair.from.lift ?? 0)) / risers : 0
+      const tread = rise * (0.5 - step * 2 + 2 * recover)
       const lift = Math.sin(Math.PI * swing) ** 2
       return [
         Math.cos(angle) * stride,
         l.j * 0.135 + Math.sin(angle) * stride,
-        0.09 + lift * (0.158 - 0.07 * crouched),
+        0.09 + tread + lift * (0.158 - 0.07 * crouched),
       ]
     }
     const weak = u.injuries.includes(l.j < 0 ? 'left leg' : 'right leg')
@@ -82,7 +115,8 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const spineLength = Math.hypot(...p.shoulders.map((x, i) => x - p.hip[i]))
   const extend = transition * Math.max(0, 0.495 / spineLength - 1)
   const arc = p.shoulders.map((x, i) => (x - p.hip[i]) * extend)
-  const shift = (v: Vec) => offset(v, 0, 0, walking * crouched * 0.085 - Math.min(0.17, lower))
+  const shift = (v: Vec) =>
+    offset(v, 0, 0, walking * crouched * 0.085 - Math.min(stair ? 0.28 : 0.17, lower))
   p.hip = shift(p.hip)
   const hit = u.wounds.at(-1)
   const age = time - u.woundTime
@@ -109,6 +143,10 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const pitch = weight * (Math.sin(time * 2.6 + u.s.id) * 0.009 - Math.abs(sway) * 0.079)
   p.barrel = (length, z = 0) =>
     offset(react(barrel(length, z)), 0, weight * length * sway * 0.045, pitch * length)
+  const patient = u.drag?.linked ? u.drag.patient : u.aid?.started ? u.aid.patient : undefined
+  // Transform the actual patient sockets into the helper's moving frame.
+  const partner = patient && patient !== u && patient.down ? patient : undefined
+  const casualty = partner && animatedPose(terrain, partner, time)
   for (const l of p.limbs) {
     l.thigh = shift(l.thigh)
     const knee = joint(l.thigh, l.boot, [1, l.j * 0.24, 0.2], 0.438, 0.433)
@@ -119,12 +157,34 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
     const delta = barrel(grip, -0.057)
     const held = free && Math.hypot(...l.hand.map((x, i) => x - delta[i])) < 0.001
     l.hand = held ? p.barrel(grip, -0.057) : shift(l.hand)
+    if (partner && casualty) {
+      const point = u.drag?.linked
+        ? casualty.limbs[l.j < 0 ? 0 : 1].shoulder
+        : mix(casualty.hip, casualty.shoulders, partner.injury === 'abdomen' ? 0.36 : 0.73)
+      const dx =
+        partner.x - u.x + Math.cos(casualty.angle) * point[0] - Math.sin(casualty.angle) * point[1]
+      const dy =
+        partner.y - u.y + Math.sin(casualty.angle) * point[0] + Math.cos(casualty.angle) * point[1]
+      const z = point[2] + altitude(terrain, partner) - altitude(terrain, u)
+      const contact: Vec = [
+        dx * Math.cos(u.face) + dy * Math.sin(u.face),
+        dy * Math.cos(u.face) - dx * Math.sin(u.face),
+        z,
+      ]
+      l.hand = u.drag?.linked
+        ? contact
+        : offset(contact, 0, l.j * 0.055, 0.135 + Math.sin(time * 8) * 0.017)
+    }
     // Limit the hand to the arm's reach when kneeling to give aid or
     // changing the magazine. This keeps the wrist attached during blends.
     const reach = Math.hypot(...l.hand.map((x, i) => x - l.shoulder[i]))
     if (!held && reach > 0.64) l.hand = mix(l.shoulder, l.hand, 0.64 / reach)
     l.elbow = joint(l.shoulder, l.hand, [-0.31, l.j * 0.6, -1], 0.306, 0.334)
     l.elbow[2] = Math.max(ground(l.elbow) + 0.085, l.elbow[2])
+  }
+  const interruptedAt = interrupted.get(u)
+  if (interruptedAt && progress < 1 && interruptedAt.time === u.stanceAt) {
+    return blendPose(interruptedAt.from, p, progress)
   }
   return p
 }

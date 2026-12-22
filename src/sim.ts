@@ -1,3 +1,4 @@
+import { eject } from './spent'
 import { restorePiles } from './sector'
 import { daylight, Environment } from './environment'
 import { overwatch, checkPost } from './buildings'
@@ -863,6 +864,7 @@ export class Battle {
       contacts: [],
     }
     u.shotLog.push(shot)
+    eject(this, u, muzzle)
     this.rounds.push({
       ...muzzle,
       intended: v,

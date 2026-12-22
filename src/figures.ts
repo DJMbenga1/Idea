@@ -1,9 +1,9 @@
+import { Cloth } from './cloth'
 import { altitude } from './arena'
-import { swapProgress } from './feed'
 import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
 import { animatedPose, localFloor } from './animation'
-import { limb, mix, offset, headPose, faceIndex, type Vec } from './body'
+import { swapProgress, limb, mix, offset, headPose, faceIndex, type Vec } from './body'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './camera'
 import { clamp, weapons } from './model'
@@ -201,6 +201,27 @@ export class Figures {
     const len = d.length()
     this.spin.setFromUnitVectors(up, d.normalize())
     this.part(mesh, mix(a, b, 0.5), r, w, len, tint, this.spin)
+  }
+  // Reuse a small pool across frames. Distant figures retain instancing.
+  private skins = new Map<number, { cloth: Cloth; mesh: THREE.InstancedMesh }[]>()
+  private skin(leg: boolean, start: Vec, pivot: Vec, end: Vec, tint: number) {
+    const key = Number(leg) * 2 + Number(printed(tint))
+    const pool = this.skins.get(key) ?? []
+    let entry = pool.find((v) => !v.mesh.count)
+    if (!entry) {
+      const cloth = new Cloth(leg, printed(tint))
+      const mesh = new THREE.InstancedMesh(cloth.geometry, this.uniform, 1)
+      mesh.frustumCulled = false
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.count = 0
+      this.batches.push(mesh)
+      this.scene.add(mesh)
+      entry = { cloth, mesh }
+      pool.push(entry)
+      this.skins.set(key, pool)
+    }
+    entry.cloth.bend(start, pivot, end)
+    this.part(entry.mesh, pivot, 1, 1, 1, tint)
   }
   private headgear(kit: Kit, head: Vec, id: number) {
     const crown = (x: number, y: number, z: number) => offset(head, x, y, z)
@@ -474,12 +495,15 @@ export class Figures {
       }
     }
     for (const { j, thigh, knee, boot, shoulder, elbow, hand } of limbs) {
-      this.fitted(pants, thigh, knee, 0.105, 0.099, trousers)
+      const skinLeg = this.detail && !(gore && u.lost === limb(j, 'leg'))
+      const skinArm = this.detail && !rolled && !(gore && u.lost === limb(j, 'arm'))
+      if (skinLeg) this.skin(true, thigh, knee, boot, trousers)
+      else this.fitted(pants, thigh, knee, 0.105, 0.099, trousers)
       const outer = (t: number) => offset(mix(thigh, knee, t), 0, j * 0.089, 0)
       const cargo = printed(trousers) ? 0x98956b : trousers
       this.fitted(this.bags, outer(0.31), outer(0.675), 0.076, 0.029, cargo)
       this.fitted(this.bags, outer(0.301), outer(0.41), 0.08, 0.036, cargo)
-      this.joint(knee, 0.089, 0.087, 0.092, trousers)
+      if (!skinLeg) this.joint(knee, 0.089, 0.087, 0.092, trousers)
       const lower = (kind: 'arm' | 'leg', start: Vec, end: Vec) => {
         const name = limb(j, kind)
         const lost = u.lost === name && gore
@@ -492,7 +516,7 @@ export class Figures {
           this.oval(start, 0.091, 0.092, 0.078, 0x65140f)
         }
         if (kind === 'leg') {
-          this.fitted(pants, start, mix(start, end, 0.765), 0.086, 0.081, trousers)
+          if (!skinLeg) this.fitted(pants, start, mix(start, end, 0.765), 0.086, 0.081, trousers)
           this.strap(mix(start, end, 0.64), end, 0.074, leather)
           this.strap(mix(start, end, 0.61), mix(start, end, 0.66), 0.079, dim)
           // The ankle follows the grade while planted and flexes when the
@@ -528,7 +552,7 @@ export class Figures {
               this.oval(offset(wrist, 0, -0.049, 0.006), 0.019, 0.006, 0.018, black)
             }
           } else {
-            this.fitted(jacket, start, mix(start, end, 0.885), 0.068, 0.067, shirt)
+            if (!skinArm) this.fitted(jacket, start, mix(start, end, 0.885), 0.068, 0.067, shirt)
             this.strap(mix(start, end, 0.844), mix(start, end, 0.947), 0.055, collar)
           }
           this.strap(mix(start, end, 0.87), end, 0.041, skin)
@@ -551,14 +575,16 @@ export class Figures {
       }
       lower('leg', knee, boot)
       this.joint(shoulder, 0.084, 0.083, 0.072, shirt)
-      this.fitted(
-        jacket,
-        offset(shoulder, 0, 0, 0.027),
-        mix(shoulder, elbow, rolled ? 0.711 : 1),
-        0.091,
-        0.087,
-        shirt,
-      )
+      if (skinArm) this.skin(false, shoulder, elbow, hand, shirt)
+      else
+        this.fitted(
+          jacket,
+          offset(shoulder, 0, 0, 0.027),
+          mix(shoulder, elbow, rolled ? 0.711 : 1),
+          0.091,
+          0.087,
+          shirt,
+        )
       if (rolled) {
         this.strap(mix(shoulder, elbow, 0.62), elbow, 0.061, skin)
         this.fitted(
@@ -572,7 +598,7 @@ export class Figures {
         this.strap(mix(shoulder, elbow, 0.695), mix(shoulder, elbow, 0.728), 0.096, collar)
       }
       if (rolled) this.oval(elbow, 0.061, 0.06, 0.061, skin)
-      else this.joint(elbow, 0.074, 0.073, 0.074, shirt)
+      else if (!skinArm) this.joint(elbow, 0.074, 0.073, 0.074, shirt)
       lower('arm', elbow, hand)
     }
     const gun = u.s.gun

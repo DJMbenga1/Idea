@@ -1,6 +1,5 @@
 import { applyResponses, deform, type Strain } from './deformation'
 import { contourEntry, contourFor, type Contour } from './contours'
-import { swapProgress } from './feed'
 import { plateAt, type Plate, type PlateContact } from './armor'
 import { clamp } from './model'
 import type { Unit } from './sim'
@@ -18,6 +17,9 @@ export const limb = (j: number, part: 'arm' | 'leg'): Limb =>
   j < 0 ? (('left ' + part) as Limb) : (('right ' + part) as Limb)
 const eye = { Standing: 1.64, Crouching: 1.15, Prone: 0.42 }
 const center = { Standing: 1.22, Crouching: 0.88, Prone: 0.27 }
+export function swapProgress(u: Unit) {
+  return u.swap ? 1 - u.reload / u.swap.duration : 0
+}
 export function stanceProgress(u: Unit, time: number) {
   if (!u.previousStance) return 1
   const t = clamp(
@@ -56,7 +58,9 @@ export function pose(u: Unit, time: number) {
   const p = rig(u, time, u.stance)
   const t = stanceProgress(u, time)
   if (t === 1 || !u.previousStance) return p
-  const a = rig(u, time, u.previousStance)
+  return blendPose(rig(u, time, u.previousStance), p, t)
+}
+export function blendPose(a: ReturnType<typeof rig>, p: ReturnType<typeof rig>, t: number) {
   const blend = (x: Vec, y: Vec) => mix(x, y, t)
   return {
     ...p,

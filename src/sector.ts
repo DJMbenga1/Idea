@@ -1,3 +1,4 @@
+import { settled, type Spent } from './spent'
 import type { Box, CoverState } from './arena'
 import type { Channel } from './channels'
 import { settledPiles, type Collapse, type Fragment } from './collapse'
@@ -26,6 +27,7 @@ type Pile = Pick<Collapse, 'cause' | 'area' | 'source' | 'section'> & { pieces: 
 export type Divot = [x: number, y: number, angle: number]
 export interface Sector {
   divots?: Divot[]
+  spent?: Spent[]
   doors: string[]
   walls: Wall[]
   scars: Record<string, Scar>
@@ -98,6 +100,7 @@ export function saveSector(b: Battle): Sector {
     roofs,
     piles,
     divots: divots.slice(-160),
+    spent: settled(b),
   })
 }
 
