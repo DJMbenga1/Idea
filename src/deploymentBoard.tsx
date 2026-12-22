@@ -110,6 +110,11 @@ export function DeploymentBoard({
   }
   function key(e: React.KeyboardEvent) {
     e.stopPropagation()
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault()
+      report('Positions are temporary until you start the battle.')
+      return
+    }
     if (e.altKey || e.ctrlKey || e.metaKey) return
     const k = e.key
     if (/^[1-9]$/.test(k) && +k <= squad.length) choose(+k - 1)

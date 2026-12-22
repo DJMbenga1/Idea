@@ -35,7 +35,7 @@ Keep using the same app or browser profile. Browser saves belong to the site or 
 
 **Return to familiar ground.** Each company gets a seeded version of each district. Karsk has orchard rows and field walls, Lesna has rail sidings and freight, Drava has wooded ridges, and Belov has brickworks and timber yards. The field grows with contract risk and company rank. Multi-stage operations can extend farther. A routine first-day Karsk patrol covers 120 × 82 m. A rank-five high-risk operation at Drava covers 160 × 128 m. A return visit keeps the sector’s buildings and damage. Earlier sectors retain their original structures, and ongoing deployments and recordings retain their signed plans.
 
-**Try a major operation.** Press P, choose **Drava Pass** and **Major operation**, and select **Deploy squad**. The Playground reveals both sides for testing. A new seed, field size or district clears custom cover. Choose **Original layout** for the earlier camera and combat demonstrations below. Scripted Lifeline and triage exercises keep their fixed setups.
+**Try a major operation.** Choose **Playground** from the main menu or press **P** at headquarters. Choose **Drava Pass** and **Major operation**, then select **Deploy squad**. The Playground reveals both sides for testing. A new seed, field size or district clears custom cover. Choose **Original layout** for the earlier camera and combat demonstrations below. Scripted Lifeline and triage exercises keep their fixed setups.
 
 ## Phase 5 · A living Vardania
 
@@ -176,7 +176,7 @@ Listen to any broadcast. The duty desk has time to follow up **one source per ca
 
 The stations, frequencies, dispatches and wartime events are fictional. All three broadcast in English. The 51 station IDs and news clips were synthesized locally from original scripts using FFmpeg and CMU Flite. The clips ship with the game, including the offline HTML. To rebuild them after changing `src/shortwave/bulletins.json`, run `node scripts/shortwave.mjs` with a Flite-enabled FFmpeg installation.
 
-Existing saves can continue. New contracts carry the patrol’s starting lane in the recorded mission. Older plans, the Playground and Operation Lifeline retain their original starting positions.
+Existing saves can continue. New contracts record the patrol’s approach and the seed for its starting positions. Older plans, the Playground’s **Original layout** and the scripted Lifeline exercise retain their original starting positions.
 
 ## v0.11.1 · Wartime supply
 
