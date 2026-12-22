@@ -305,3 +305,81 @@
   background: #d7ffdc;
   color: #0b1d0f;
 }
+.routeBrief {
+  padding: 10px 14px;
+  background: #10251b;
+  border-block: 1px solid #364e39;
+  color: #cae8cf;
+  font:
+    14px Terminal,
+    monospace;
+}
+.routeBrief header,
+.routeBrief div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.routeBrief header {
+  height: auto;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #92b99a;
+  text-transform: uppercase;
+  font:
+    19px Display,
+    monospace;
+  letter-spacing: 0.5px;
+  justify-content: space-between;
+}
+.routeBrief div {
+  margin-top: 7px;
+}
+.routeBrief strong {
+  display: grid;
+  place-items: center;
+  border: 1px solid;
+  width: 21px;
+  height: 21px;
+}
+.routeBrief small {
+  margin-left: auto;
+  font:
+    12px Terminal,
+    monospace;
+  color: #9abb9f;
+}
+.routeBrief time {
+  min-width: 28px;
+  text-align: right;
+  color: #ffda83;
+}
+.routeBrief footer {
+  margin-top: 8px;
+  color: #ffda83;
+}
+.surveyGoal.active {
+  border-radius: 50%;
+  color: #ffda83;
+  border-color: currentColor;
+  background: #29210f;
+}
+.surveyGoal.future {
+  border-style: dashed;
+}
+.routeBrief .conditional strong,
+.surveyGoal.conditional {
+  color: #ffda83;
+  border-color: currentColor;
+  border-style: dashed;
+}
+.deploymentPanel .routeBrief {
+  font-size: 12px;
+}
+.deploymentPanel .routeBrief div {
+  gap: 6px;
+}
+.deploymentPanel .routeBrief small {
+  font-size: 11px;
+}

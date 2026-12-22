@@ -4,13 +4,14 @@ import type { Plan } from './model'
 import type { Battle, Event, Unit } from './sim'
 
 type Side = Unit['side']
-type Zone = 'A' | 'B'
+type Zone = 'A' | 'B' | 'C' | 'F'
 export const reliefSize = (count: number) => Math.floor(count / 4)
 export const withdrawalSeconds = 8
 
 // A surviving approach belongs to the sector. The recording owns the pre-battle copy.
 export function openingZone(plan: Plan) {
-  return (!plan.mission.task || plan.mission.task === 'Reconnaissance') &&
+  return !plan.operation &&
+    (!plan.mission.task || plan.mission.task === 'Reconnaissance') &&
     !plan.mission.defend &&
     !plan.mission.rescue &&
     !plan.elimination &&
@@ -143,6 +144,9 @@ export class Warfare {
       const losses = team.some((u) => u.down)
       const pressed = field.some((u) => u.pinned || u.stress > 45 || u.human.fear > 55)
       if (waiting) {
+        // Fresh patrols hold their relief force for the first checkpoint.
+        // A returning garrison still follows its known reinforcement schedule.
+        if (b.plan.operation && !b.plan.mission.front && !b.leg) continue
         const reason = losses
           ? 'Casualty'
           : pressed
@@ -156,7 +160,7 @@ export class Warfare {
         continue
       }
       // A retreat must not award delivery, escort or observation credit.
-      if (b.plan.mission.task && !timedDefense(b.plan.mission.task)) continue
+      if (b.plan.operation || (b.plan.mission.task && !timedDefense(b.plan.mission.task))) continue
       const dry = field.every((u) => !u.mag && !u.ammo)
       const broken =
         field.length * 3 <= team.length &&
@@ -214,6 +218,12 @@ export class Warfare {
       }
     }
   }
+  nextStop(b: Battle, zone: Zone, text: string) {
+    this.phases.push(phase(zone, b.time))
+    this.occupancy.fill(0)
+    this.contestedSince = undefined
+    this.mark(b, 'Relocation', text, undefined, zone === 'F' ? 'bad' : 'good')
+  }
   private alternate(b: Battle): Point | undefined {
     if (this.current.zone === 'B') return objective(false)
     const sign = b.plan.mission.seed % 2 ? 1 : -1
@@ -245,7 +255,11 @@ export class Warfare {
       this.occupancy[side] = !contested && occupant ? claim + dt : 0
       if (!contested && occupant) {
         phaseNow.alone[side] += dt
-        if (!side && (b.plan.mission.task ? timedDefense(b.plan.mission.task) : b.plan.mission.defend))
+        if (
+          !side &&
+          !b.plan.operation &&
+          (b.plan.mission.task ? timedDefense(b.plan.mission.task) : b.plan.mission.defend)
+        )
           continue
         phaseNow.best[side] = Math.max(phaseNow.best[side], claim + dt)
         if (!claim)
@@ -256,7 +270,10 @@ export class Warfare {
             occupant,
             side ? 'bad' : 'good',
           )
-      } else if (claim > 0 && (side || !b.plan.mission.task || !timedDefense(b.plan.mission.task))) {
+      } else if (
+        claim > 0 &&
+        (side || b.plan.operation || !b.plan.mission.task || !timedDefense(b.plan.mission.task))
+      ) {
         phaseNow.breaks[side]++
         if (claim >= 1)
           this.mark(
@@ -267,6 +284,7 @@ export class Warfare {
           )
       }
     }
+    if (b.plan.operation) return
     // Only an unused listening post may move. Never erase recorded intelligence
     // or displace a physical pickup, delivery, shelter or protective detail.
     const task = b.plan.mission.task

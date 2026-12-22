@@ -10,12 +10,38 @@ import {
   type Intelligence,
 } from './deployment'
 import { groundPoint } from './flareView'
-import { campaignRules, clamp, last, places, weapons, type Plan } from './model'
+import { letters, type Operation } from './missionRoute'
+import { campaignRules, clock, clamp, last, places, weapons, type Plan } from './model'
 import { Battle } from './sim'
 import { sites } from './sites'
 import { playable } from './terrain'
 import { Preview, screenY } from './view'
 import './deploymentBoard.css'
+
+export function RouteBrief({ operation }: { operation: Operation }) {
+  return (
+    <div className="routeBrief" aria-label="Mission route">
+      <header>
+        Checkpoints <time>{clock(operation.limit)}</time>
+      </header>
+      {operation.stops.map((p, i) => (
+        <div key={i} className={i === 1 && operation.bypassBy ? 'conditional' : ''}>
+          <strong>{letters[i]}</strong>
+          <span>{p.name}</span>
+          <small>{p.landmark}</small>
+          <time>{p.seconds}s</time>
+        </div>
+      ))}
+      {operation.extractionSeconds && (
+        <footer>{operation.extractionSeconds}s to extract after arming</footer>
+      )}
+      {operation.flightSeconds && (
+        <footer>Aircraft arrives {operation.flightSeconds}s into final leg</footer>
+      )}
+      {operation.bypassBy && <footer>Finish A by {clock(operation.bypassBy)} to skip B</footer>}
+    </div>
+  )
+}
 
 export function FieldBrief({ plan }: { plan: Plan }) {
   const { width, height } = playable(plan)
@@ -281,9 +307,27 @@ export function DeploymentBoard({
                   <i key={i} className="patrolFix" style={project(p)} aria-label="Patrol position" />
                 ))}
               {!b.crew.length && !plan.elimination && (
-                <span className="surveyGoal" style={project(b.center)}>
+                <span
+                  className={plan.operation ? 'surveyGoal active' : 'surveyGoal'}
+                  style={project(b.center)}
+                >
                   {b.war?.current.zone ?? 'A'}
                 </span>
+              )}
+              {plan.operation?.stops.map(
+                (p, i) =>
+                  i > 0 && (
+                    <span
+                      key={i}
+                      className={
+                        'surveyGoal future' + (i === 1 && plan.operation?.bypassBy ? ' conditional' : '')
+                      }
+                      style={project(p)}
+                      title={p.name}
+                    >
+                      {letters[i]}
+                    </span>
+                  ),
               )}
               {placed.map(
                 (p, i) =>
@@ -336,6 +380,7 @@ export function DeploymentBoard({
           ))}
           {waiting > 0 && <small>{waiting} held in reserve</small>}
         </div>
+        {plan.operation && <RouteBrief operation={plan.operation} />}
         <div className="deployActions">
           <button
             onClick={() => {

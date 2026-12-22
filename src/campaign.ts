@@ -1,3 +1,4 @@
+import { planOperation, letters } from './missionRoute'
 import { forecast } from './environment'
 import { aftermath, roadReport, type Aftermath } from './frontline'
 import { captured as heldByOpponent, fieldReport } from './warfare'
@@ -599,7 +600,7 @@ export function campaignPlan(
 ) {
   const key = siteKey(mission)
   const { reserveTrigger, ...settings } = orders
-  return {
+  const plan = {
     ...settings,
     field: fieldSpec(
       c.seed,
@@ -622,6 +623,8 @@ export function campaignPlan(
         }
       : {}),
   } satisfies Plan
+  const operation = planOperation(plan)
+  return { ...plan, operation }
 }
 
 export function afterContract(standing: Standing, m: Mission, win: boolean): Standing {
@@ -712,6 +715,16 @@ function status(u: Unit, s: Soldier) {
 function battleReason(b: Battle) {
   const m = b.plan.mission
   const win = b.outcome === 'Secured'
+  if (b.plan.operation) {
+    const { task, stops } = b.plan.operation
+    const route = b.war?.phases.map((p) => p.zone).join(' → ') ?? 'A'
+    const result = win
+      ? 'Complete'
+      : b.droppedFilm
+        ? 'Film lost at F'
+        : 'Stopped at ' + letters[b.leg] + ' · ' + stops[b.leg].name
+    return operationReturn(task, win, b.leg) + ' ' + route + ' · ' + result + '.'
+  }
   if (m.task) return operationReturn(m.task, win, b.leg) + (m.rescue ? ' ' + b.pickup + ' pickup.' : '')
   if (m.rescue) return 'Operation ' + m.name + ' · ' + b.pickup + ' pickup.'
   const retreat = b.war?.retreat

@@ -12,7 +12,7 @@ import {
 } from '../src/campaign'
 import { issued, kitProblem } from '../src/logistics'
 import { campaignRules, places, ready, type ReserveTrigger, type Route } from '../src/model'
-import { fillPositions } from '../src/deployment'
+import { fillPositions, placementError } from '../src/deployment'
 import { Battle, hz, resume } from '../src/sim'
 import { fieldReport } from '../src/warfare'
 
@@ -44,11 +44,15 @@ for (const [map, row] of totals.entries()) {
     trigger,
     seed: 1986 + 101 * map + 37 * (variant - 1),
     rep: 0,
+    approach: false,
   }))
   // Include a rank-five deployment across the pass, with a manual starting
   // position outside the old map. Retain the original twelve campaigns.
-  if (map === 2) cases.push({ variant: 1, trigger: 'Casualty', seed: 2002, rep: 120 })
-  for (const { variant, trigger, seed, rep } of cases) {
+  if (map === 2) cases.push({ variant: 1, trigger: 'Casualty', seed: 2002, rep: 120, approach: false })
+  // Replay the mill return with a squad aligned to the new approach.
+  // Keep the original centre deployment as a comparison.
+  if (map === 3) cases.push({ variant: 1, trigger: 'Casualty', seed: 2289, rep: 0, approach: true })
+  for (const { variant, trigger, seed, rep, approach } of cases) {
     let c = createCompany(seed)
     c.rep = rep
     if (variant === 0) advance(c)
@@ -66,6 +70,18 @@ for (const [map, row] of totals.entries()) {
           deputies: [null, null],
         }),
       )
+      if (approach && returning) {
+        const setup = new Battle(plan, campaignRules)
+        assert(m.front?.closedThrough && plan.operation)
+        const positions = setup.allies
+          .filter((u) => !u.reserve)
+          .map((_, i) => ({
+            x: 14 - i,
+            y: setup.center.y + (i - 1) * 4,
+          }))
+        assert(positions.every((p, i) => !placementError(setup, p, positions.slice(0, i))))
+        plan.field.positions = positions
+      }
       if (rep && !returning) {
         const setup = new Battle(plan, campaignRules)
         assert.equal(plan.field.tier, 6)

@@ -102,6 +102,7 @@ export function saveSector(b: Battle): Sector {
     inherited: b.plan.field?.inherited ?? true,
     flank:
       b.war &&
+      !b.plan.operation &&
       (!b.plan.mission.task || b.plan.mission.task === 'Reconnaissance') &&
       !b.plan.mission.defend
         ? b.war.current.zone === 'B'

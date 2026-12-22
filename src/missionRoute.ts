@@ -1,0 +1,232 @@
+import { clear, distance, elevation, objective, type Point } from './arena'
+import { random, type Plan } from './model'
+import type { Task } from './operations'
+import { onRoute } from './siteTerrain'
+import { playable, terrainFor } from './terrain'
+
+type Assignment = Exclude<Task, 'Search and rescue'>
+type Ground = 'road' | 'shelter' | 'ridge' | 'cover' | 'clearing'
+type Work =
+  | 'secure'
+  | 'repair'
+  | 'listen'
+  | 'escort'
+  | 'board'
+  | 'collect'
+  | 'deliver'
+  | 'guard'
+  | 'cargo'
+  | 'extract'
+type Order = [name: string, ground: Ground, work: Work, seconds: number]
+type RouteOrders = {
+  first: Order
+  diversion: Order
+  last: Order
+  risk: string
+}
+const routes: Record<Assignment, RouteOrders> = {
+  'Supply drop': {
+    first: ['Mark approach', 'ridge', 'secure', 5],
+    diversion: ['Light beacon', 'cover', 'guard', 5],
+    last: ['Secure cargo', 'clearing', 'cargo', 7],
+    risk: 'Cover the drop zone for the incoming aircraft. Secure the crates without interruption after landing.',
+  },
+  'Demolition raid': {
+    first: ['Breach perimeter', 'cover', 'guard', 5],
+    diversion: ['Arm charges', 'shelter', 'guard', 8],
+    last: ['Reach transport', 'road', 'extract', 4],
+    risk: 'Arming the charges starts a second clock. Reach the western transport and secure the exit before it leaves.',
+  },
+  'Convoy escort': {
+    first: ['Form column', 'road', 'secure', 5],
+    diversion: ['Clear bypass', 'road', 'guard', 7],
+    last: ['Open crossing', 'road', 'guard', 9],
+    risk: 'Get the trucks east. A break in control restarts the clearance.',
+  },
+  'Facility protection': {
+    first: ['Start generator', 'shelter', 'repair', 6],
+    diversion: ['Splice cable', 'cover', 'repair', 6],
+    last: ['Restore exchange', 'shelter', 'repair', 14],
+    risk: 'Guard the linemen. Repairs decay at half speed when interrupted.',
+  },
+  'Village defense': {
+    first: ['Secure school', 'shelter', 'secure', 6],
+    diversion: ['Hold barricade', 'cover', 'guard', 6],
+    last: ['Hold exit road', 'road', 'guard', 14],
+    risk: 'Hold the escape route continuously. Enemy incursions add up across all stops.',
+  },
+  Recovery: {
+    first: ['Recover film', 'cover', 'collect', 5],
+    diversion: ['Clear retreat', 'ridge', 'secure', 5],
+    last: ['Deliver film', 'road', 'deliver', 5],
+    risk: 'Get the film carrier back west. If they fall, recover the film where it drops.',
+  },
+  'VIP protection': {
+    first: ['Meet envoy', 'cover', 'escort', 5],
+    diversion: ['Change cars', 'road', 'escort', 5],
+    last: ['Guard council', 'shelter', 'escort', 10],
+    risk: 'The original leader must survive and stay at each stop without interruption.',
+  },
+  Reconnaissance: {
+    first: ['Find signal', 'ridge', 'listen', 6],
+    diversion: ['Trace relay', 'shelter', 'listen', 5],
+    last: ['Triangulate', 'ridge', 'listen', 8],
+    risk: 'Record from separate bearings. Contested time counts. Success grants seven days of intel.',
+  },
+  Evacuation: {
+    first: ['Load bus 1', 'shelter', 'board', 7],
+    diversion: ['Load bus 2', 'road', 'board', 7],
+    last: ['Load bus 3', 'shelter', 'board', 7],
+    risk: 'Three pickups. Interruptions restart boarding. Each bus saves families. All three earn pay.',
+  },
+}
+
+export type Stop = Point & { name: string; work: Work; seconds: number; landmark: string }
+export type Operation = {
+  task: Assignment
+  stops: Stop[]
+  limit: number
+  bypassBy?: number
+  extractionSeconds?: number
+  flightSeconds?: number
+}
+
+export const letters = ['A', 'B', 'C'] as const
+export const routeRisk = (op: Operation) => routes[op.task].risk
+
+// Flood the survey with short walking segments, treating entire building
+// footprints as solid. Even a closed courtyard with an open centre is excluded.
+// The central crossing is reserved on all sixteen sites.
+function survey(plan: Plan) {
+  const bounds = playable(plan)
+  const { map, site } = plan.mission
+  const { boxes, banks, land } = terrainFor(plan)
+  const homes = boxes.filter((o) => o.shell)
+  const pending = [objective(false)]
+  const cell = (p: Point) => p.y * bounds.width + p.x
+  const visited = new Set([cell(pending[0])])
+  const points = []
+  for (let i = 0; i < pending.length; i++) {
+    const p = pending[i]
+    const { x, y } = p
+    for (const q of [
+      { x: x + 3, y },
+      { x: x - 3, y },
+      { x, y: y + 3 },
+      { x, y: y - 3 },
+    ]) {
+      const id = cell(q)
+      if (visited.has(id) || !bounds.contains(q, 3) || !clear(boxes, p, q, 0, 0.55)) continue
+      visited.add(id)
+      pending.push(q)
+    }
+    if (x < 20 || !bounds.contains(p, 10) || !clear(boxes, p, p, 0, 1.4)) continue
+    const road = land ? onRoute(land, { x, y, w: 0, d: 0 }) : Math.abs(y - 35) < 3
+    const rail = land?.rails.some((v) => Math.abs(v - y) <= 2)
+    const high = elevation({ map, site, banks }, x, y)
+    const home = !clear(homes, p, p, 0, 6)
+    const cover = !clear(boxes, p, p, 0, 5)
+    const landmark = rail
+      ? 'Tracks'
+      : road
+        ? 'Road'
+        : home
+          ? 'Buildings'
+          : high > 0.8
+            ? 'High ground'
+            : cover
+              ? 'Cover'
+              : 'Open ground'
+    points.push({
+      x,
+      y,
+      landmark,
+      value: {
+        clearing: clear(boxes, p, p, 0, 7) ? 24 : cover ? 0 : 10,
+        road: road ? 21 : 0,
+        shelter: home ? 19 : cover ? 6 : 0,
+        ridge: Math.min(18, high * 10) + (cover ? 3 : 0),
+        cover: cover ? 13 : 0,
+      },
+    })
+  }
+  return points
+}
+
+// Freeze all options at signing. Positioning, squad changes and replay must
+// never reroll a checkpoint or consume a draw from the combat random stream.
+export function planOperation(plan: Plan): Operation | undefined {
+  const { mission: m, field } = plan
+  const task = m.task
+  if (!field || !task || m.rescue || task === 'Search and rescue') return
+  const rng = random(m.seed ^ field.seed ^ 0x647b67dc)
+  const { first, diversion, last } = routes[task]
+  const { height } = playable(plan)
+  const raid = task === 'Demolition raid'
+  const extended = task === 'Evacuation' || m.level === 2 || m.stage === 2 || (raid && m.level === 1)
+  const optional = !raid && !extended && (m.level === 1 || rng() < 0.45)
+  const side = rng() < 0.5 ? -1 : 1
+  const spread = height * (0.16 + rng() * 0.09)
+  const tier = field.tier
+  const west = task === 'Recovery' || raid
+  const convoy = task === 'Convoy escort'
+  const points = survey(plan)
+  const stops: Stop[] = []
+  function add([name, ground, work, seconds]: Order, target: Point, lo: number, hi: number) {
+    const previous = stops.at(-1)
+    let best = -Infinity,
+      pick
+    for (const p of points) {
+      if (p.x < lo || p.x > hi || stops.some((s) => distance(s, p) < 28)) continue
+      const travel = previous ? distance(p, previous) : 0
+      const score =
+        p.value[ground] - distance(p, target) * 0.77 - Math.max(0, travel - 50) * 0.6 + rng() * 10
+      if (score > best) {
+        best = score
+        pick = p
+      }
+    }
+    // A narrow lane can be fully occupied by a settlement. Widen the search
+    // while keeping the starting distance and the gap between stops intact.
+    pick ??= points
+      .filter((p) => p.x >= (previous ? 20 : 45) && stops.every((s) => distance(s, p) >= 28))
+      .sort((a, b) => distance(a, target) - distance(b, target))[0]
+    if (!pick) throw new Error('No reachable ground for ' + name)
+    const { x, y, landmark } = pick
+    stops.push({ x, y, landmark, name, work, seconds })
+  }
+  add(
+    raid && !extended ? diversion : first,
+    { x: west ? 54 : 47, y: 35 + side * spread },
+    45 + Math.floor(tier / 2),
+    west ? 59 : 53,
+  )
+  if (extended || optional) {
+    add(
+      diversion,
+      { x: west && !raid ? 44 : 65, y: 35 - side * spread },
+      west && !raid ? 35 : 53,
+      west && !raid ? 59 : 74,
+    )
+  }
+  const finalY = stops.length > 1 ? 35 + side * spread * 0.5 : 35 - side * spread
+  add(
+    last,
+    { x: west ? 26 : convoy ? 82 + tier * 2 : 70 + tier * 2, y: finalY },
+    west ? 20 : convoy ? 80 : 44,
+    west ? 32 : 92 + tier * 3,
+  )
+  // Allow time for travel and treatment, including the longer contingency.
+  const length = stops.reduce((n, p, i) => n + distance(p, stops[i - 1] ?? { x: 12, y: 35 }), 0)
+  const work = stops.reduce((n, p) => n + p.seconds, 0)
+  const limit = 5 * Math.ceil((56 + work + length * 0.63) / 5)
+  const finalDistance = distance(stops.at(-2)!, stops.at(-1)!)
+  return {
+    task,
+    stops,
+    limit,
+    ...(optional ? { bypassBy: 31 + tier * 2 } : {}),
+    ...(raid ? { extractionSeconds: 20 + Math.ceil(finalDistance / 2) } : {}),
+    ...(task === 'Supply drop' ? { flightSeconds: 21 + tier } : {}),
+  }
+}

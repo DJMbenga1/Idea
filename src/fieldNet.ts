@@ -16,6 +16,10 @@ export const fieldLines = {
   Relief: ['Relief', 'First team is down. Reserve taking over.'],
   Securing: ['On station', 'On the objective. Cover me.'],
   Breach: ['Overrun risk', 'Patrol on the objective. We are losing ground.'],
+  Inbound: ['Drop inbound', 'Aircraft inbound. Move to the drop zone and keep it clear.'],
+  Landed: ['Cargo down', 'The cargo is down. Secure those crates.'],
+  Extract: ['Fall back', 'Charges set. Get to the transport before it pulls out.'],
+  Dropped: ['Film dropped', 'We have lost the carrier. Get that film back.'],
   Column: ['Escort east', 'The trucks are rolling. Stay with them to the crossing.'],
   Film: ['Return west', 'Film secure. Moving back to the handoff.'],
   BusOne: ['Bus one clear', 'First bus clear. Two more to go.'],
@@ -39,6 +43,8 @@ export type FieldCall = {
   subject?: number
   detail?: string
   sighting?: [number, number]
+  zone?: string
+  target?: [number, number]
   flank?: [number, number]
 }
 export const fieldClip = (cue: Cue) => 'field-' + cue.toLowerCase()

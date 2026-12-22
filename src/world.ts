@@ -148,6 +148,13 @@ function assignment(c: Company, m: Mission, assigned: Set<Task>): Task | undefin
     ],
     ['Search and rescue', Math.abs(r.pressure) / 4 + (r.lastAction === c.day - 1 ? 12 : 0)],
   ]
+  // Once the front has moved, isolated garrisons request air supply and
+  // both liaison offices start targeting the opposing supply network.
+  if (c.day >= 4)
+    needs.push(
+      ['Supply drop', 12 + Math.max(0, 55 - r.supply) * 0.55 + (policy === 'Rail strike' ? 9 : 0)],
+      ['Demolition raid', attacked ? 24 : map === 3 || map === 1 ? 13 : 6],
+    )
   return needs
     .filter(([task]) => !assigned.has(task))
     .map(([task, weight]) => ({ task, score: weight + rng() * 48 }))
@@ -261,12 +268,21 @@ export function fieldImpact(c: Company, m: Mission, outcome: Outcome, destructio
   const buses = m.task === 'Evacuation' ? leg : 0
   const trust = win ? (aid ? 13 : 4) : partial ? 5 : buses ? buses * 3 : -9
   r.trust = clamp(r.trust + trust - damage)
-  const relief = m.task === 'Convoy escort' ? 28 : m.task === 'Facility protection' ? 18 : 5
+  const relief =
+    m.task === 'Convoy escort'
+      ? 28
+      : m.task === 'Facility protection'
+        ? 18
+        : m.task === 'Supply drop'
+          ? 22
+          : 5
   r.supply = clamp(r.supply + (win ? relief : partial ? 0 : -12) - damage)
   const displaced = buses ? -80 * buses : win ? (aid ? -240 : -45) : partial ? -65 : 160
   moveFamilies(r, m.map, displaced + damage * 10)
   if (win) {
     r.intel = Math.max(r.intel, m.task === 'Reconnaissance' ? 8 : aid ? 4 : 2)
+    if (m.task === 'Demolition raid')
+      r.pressure = clamp(r.pressure + direction(m.client) * 14, -100, 100)
     if (m.task === 'VIP protection') w.guard = clamp(w.guard + 12 * direction(m.client))
   }
   let note =
@@ -278,6 +294,7 @@ export function fieldImpact(c: Company, m: Mission, outcome: Outcome, destructio
     signed(r.displaced - before.displaced)
   if (m.task === 'Evacuation') note += ' · Buses clear ' + buses + '/3'
   if (damage) note += ' · Includes structural damage'
+  if (win && m.task === 'Demolition raid') note += ' · Enemy supply line cut'
   if (win && m.task === 'VIP protection')
     note +=
       ' · Parliament shifts toward ' + (m.client === 'USA' ? 'the Home Guard' : 'the Workers’ Front')

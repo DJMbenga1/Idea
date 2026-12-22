@@ -1225,3 +1225,10 @@ button.frontTracker:hover {
   color: #201b14;
   padding: 3px 7px;
 }
+.capture .routeHint {
+  display: block;
+  color: #b3e5c3;
+  font:
+    12px/1.35 Terminal,
+    monospace;
+}

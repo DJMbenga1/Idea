@@ -1,5 +1,6 @@
 import { captureStep } from './playbackPose'
 import { stations, cable } from './liaison'
+import { currentStop, routeHint } from './routeBattle'
 import { objectiveLabel, timedDefense } from './operations'
 import { clearanceTeam, clearancePay } from './frontline'
 import { composition, type Cut } from './director'
@@ -2063,6 +2064,9 @@ export function Live({
             <div className="intel">
               <section className="capture">
                 <label>{objectiveTitle(b)}</label>
+                {b.plan.operation && !b.war?.retreat && (
+                  <small className="routeHint">{routeHint(b)}</small>
+                )}
                 {!exercise &&
                   b.progress.map((n, i) =>
                     b.plan.elimination ? (
@@ -2079,7 +2083,7 @@ export function Live({
                         {active(i)}
                       </div>
                     ) : (b.plan.mission.task
-                        ? timedDefense(b.plan.mission.task)
+                        ? !b.plan.operation && timedDefense(b.plan.mission.task)
                         : b.plan.mission.defend) && !i ? (
                       <div key={0} className="gold">
                         <span>Hold</span>
@@ -2094,9 +2098,11 @@ export function Live({
                         <span className="meter">
                           <i style={{ width: (100 * n) / captureTime + '%' }} />
                         </span>
-                        {i === 0 && b.plan.mission.task === 'Evacuation'
-                          ? (Math.min(captureTime, n) * 2).toFixed(1)
-                          : Math.min(captureTime, n).toFixed(1)}
+                        {i === 0 && b.plan.operation
+                          ? (Math.min(1, n / captureTime) * currentStop(b).seconds).toFixed(1)
+                          : i === 0 && b.plan.mission.task === 'Evacuation'
+                            ? (Math.min(captureTime, n) * 2).toFixed(1)
+                            : Math.min(captureTime, n).toFixed(1)}
                         s
                       </div>
                     ),

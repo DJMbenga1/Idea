@@ -79,6 +79,7 @@ function patrolPositions(b: Battle, count: number) {
   function assess(p: Point, cover: number) {
     if (p.x < west || p.x > right - 5 || !b.bounds.contains(p, 3) || !clear(b.boxes, p, p, 0, 0.55))
       return
+    if (b.plan.operation && distance(p, b.center) < 26) return
     const high = elevation(b.terrain, p.x, p.y)
     const watches = sight(b.boxes, b.terrain, p, b.center, 1.55, 1.3)
     candidates.push({ p, score: cover + Math.min(high, 3) * 1.2 + Number(watches) * 3 + rand() * 5 })
@@ -92,15 +93,21 @@ function patrolPositions(b: Battle, count: number) {
     assess({ x: west + rand() * (right - 5 - west), y: top + 4 + rand() * (height - 8) }, 0)
   const occupied: Point[] = []
   for (let i = 0; i < count; i++) {
+    // The lead element follows the approach reported on shortwave.
+    // Other patrols screen the checkpoints from cover.
+    const guard = b.plan.operation?.stops[i % 3]
     const targetY =
       i === 0
         ? lane
-        : i % 3 === 1
-          ? 35 + (flank || (rand() < 0.5 ? 1 : -1)) * height * 0.3
-          : i % 3 === 2
-            ? 70 - lane
-            : 35
-    const targetX = west + (right - 5 - west) * [0.25, 0.6, 0.85][i % 3]
+        : (guard?.y ??
+          (i % 3 === 1
+            ? 35 + (flank || (rand() < 0.5 ? 1 : -1)) * height * 0.3
+            : i % 3 === 2
+              ? 70 - lane
+              : 35))
+    const targetX = guard
+      ? Math.max(west + 5, guard.x + 18)
+      : west + (right - 5 - west) * [0.25, 0.6, 0.85][i % 3]
     const ranked = candidates
       .map(({ p, score }) => {
         const gap = occupied.reduce((n, q) => Math.min(n, distance(p, q)), height)

@@ -48,8 +48,8 @@ export function FieldReview({
               ))}
             </tbody>
           </table>
-          {report.phases.map((p) => (
-            <div className="fieldPhase" key={p.zone}>
+          {report.phases.map((p, i) => (
+            <div className="fieldPhase" key={i}>
               <label>
                 Zone {p.zone} · {timecode(p.start)} · contested {p.contested.toFixed(1)}s
               </label>
