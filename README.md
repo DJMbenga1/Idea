@@ -112,6 +112,10 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
+Blackridge contractors wear mixed surplus fatigues, soft caps, bush hats and knit watch caps. Each portrait has a consistent outfit across contracts and replays. The squad leader carries a radio with a whip antenna. Equipping armor adds a flak vest. American patrols wear woodland camouflage and covered helmets, while Soviet patrols wear khaki and plain steel helmets. Clothing and headgear are cosmetic.
+
+Select a soldier in the playground setup to rotate the same model used in battle. Click **Inspect equipment** for a close view.
+
 Terrain and figures share a camera feed of up to 352 × 288 pixels with a monochrome picture, scanlines and a separate full-resolution annotation layer. WebGL and software mode render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
