@@ -48,22 +48,45 @@ export function skull(head: Vec, oval: Oval, rod: Rod, far: boolean) {
 }
 
 export function stump(end: Vec, inside: Vec, leg: boolean, dressed: boolean, oval: Oval, rod: Rod) {
-  const r = leg ? 0.099 : 0.081
-  const tip = mix(end, inside, -0.12)
-  rod(mix(end, inside, 0.21), tip, r, dressed ? 0xbea481 : dark)
-  oval(tip, r, r, r * 0.79, dressed ? 0xc9b293 : blood)
-  if (dressed) return
-  rod(tip, mix(end, inside, -0.345), r * 0.29, bone)
-  for (let i = 0; i < 7; i++) {
-    const a = (i * 2 * Math.PI) / 7
-    const p = offset(tip, Math.cos(a) * r * 0.67, Math.sin(a) * r * 0.67, 0)
-    rod(
-      p,
-      offset(p, 0.018 * Math.sin(i), 0, -r * (0.41 + 0.59 * Math.cos(3 * i) ** 2)),
-      r * 0.24,
-      i % 2 ? muscle : dark,
+  const r = leg ? 0.095 : 0.073
+  const tip = mix(end, inside, -0.11)
+  rod(mix(end, inside, 0.19), tip, r, dressed ? 0xbea481 : dark)
+  if (dressed) {
+    oval(tip, r, r, r * 0.72, 0xc9b293)
+    return
+  }
+  // Build the torn cuff across the cut plane, including when a loose
+  // sleeve spins end over end. Use an uneven rim and a recessed core.
+  const dx = end[0] - inside[0],
+    dy = end[1] - inside[1],
+    dz = end[2] - inside[2]
+  const planar = Math.hypot(dx, dy)
+  const length = Math.hypot(planar, dz) || 1
+  const cx = planar ? dx / planar : 1,
+    cy = planar ? dy / planar : 0
+  function edge(a: number, radius: number, depth: number) {
+    const u = Math.cos(a) * radius,
+      v = Math.sin(a) * radius
+    return offset(
+      tip,
+      -cy * u + (cx * v * dz) / length + (dx * depth) / length,
+      cx * u + (cy * v * dz) / length + (dy * depth) / length,
+      (dz * depth - planar * v) / length,
     )
   }
+  oval(tip, r * 0.85, r * 0.85, r * 0.85, blood)
+  for (let i = 0; i < 11; i++) {
+    const a = (i * Math.PI * 2) / 11
+    const l = r * (0.34 + 0.56 * Math.cos(i * 7) ** 2)
+    const lip = edge(a, r * 0.72, l)
+    const c = [dark, 0x84201a, muscle, 0x6a0709][i % 4]
+    rod(edge(a, r * 0.79, -r * 0.57), lip, r * 0.28, c)
+    oval(lip, r * 0.24, r * 0.22, r * 0.23, c)
+    if (i % 4 === 1) rod(lip, offset(lip, 0.009, -0.003, -0.05), 0.009, 0x941416)
+  }
+  const core = edge(0.83, r * 0.16, r * 1.04)
+  rod(tip, core, r * 0.24, 0xbc6954)
+  rod(core, edge(0.86, r * 0.24, r * 1.28), r * 0.2, bone)
 }
 
 export function torsoWounds(

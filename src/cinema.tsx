@@ -43,6 +43,8 @@ export function CinemaSlate({
   rotate,
   toggleSweep,
   replay,
+  impact,
+  empty,
 }: {
   b: Battle
   focus: Unit
@@ -50,6 +52,8 @@ export function CinemaSlate({
   personal: boolean
   toggle: () => void
   replay?: () => void
+  impact?: () => void
+  empty?: boolean
   angles: Angles
   rotate: (dx: number, dy: number) => void
   toggleSweep: () => void
@@ -173,6 +177,22 @@ export function CinemaSlate({
         <kbd>V</kbd>
       </button>
       {replay && <ReplaySoldier start={replay} />}
+      {impact && (
+        <button
+          type="button"
+          className="replaySoldier impactReplay"
+          disabled={empty}
+          aria-keyshortcuts="J"
+          aria-label="Next impact"
+          title="Find the next major injury and follow the impact at half speed [J]"
+          onClick={(e) => {
+            e.currentTarget.blur()
+            impact()
+          }}
+        >
+          {empty ? 'No major injuries' : 'Next impact'} <kbd>J</kbd>
+        </button>
+      )}
     </div>
   )
 }

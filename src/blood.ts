@@ -1,60 +1,15 @@
-import { altitude, elevation, inside, storey, type Point } from './arena'
+import { altitude } from './arena'
+import type { Point } from './arena'
+import { winds } from './weather'
+import { droplets, surfaceMark } from './spatter'
 import { clamp, random } from './model'
 import type { FloorView } from './floors'
 import type { OrbitView } from './orbit'
 import type { Battle, Unit } from './sim'
-import { flightAt, pools, poolSize, releases, sprays, type Spray } from './trauma'
+import { flightAt, pools, poolSize, seepage, releases, sprays } from './trauma'
 
 type Ctx = CanvasRenderingContext2D
 const sy = 5 / 7
-type Drop = Point & {
-  delay: number
-  duration: number
-  dx: number
-  dy: number
-  dz: number
-  r: number
-  color: string
-}
-const cached = new WeakMap<Spray, Drop[]>()
-
-// Compute the arc and its landing together. Neither depends on the frame
-// rate, the selected camera, or whether anybody watched the impact live.
-export function droplets(b: Battle, e: Spray) {
-  const saved = cached.get(e)
-  if (saved) return saved
-  const drops: Drop[] = []
-  const rng = random(e.seed)
-  if (e.blood)
-    for (let i = 0; i < 24 + 84 * e.strength; i++) {
-      const back = i % 4 === 1
-      const a = e.angle + (back ? Math.PI : 0) + (rng() - 0.5) * (i % 3 ? 1.26 : 3.22)
-      const speed = (0.48 + rng() ** 2 * 4.27) * (back ? 0.52 : 1) * e.strength
-      const dx = Math.cos(a) * speed,
-        dy = Math.sin(a) * speed,
-        dz = (rng() * 4.52 - 1.02) * e.strength
-      const delay = rng() * 0.11
-      let x = e.x,
-        y = e.y,
-        duration = 0,
-        lift = e.lift
-      // Correct the landing for slopes and the edge of a second storey.
-      for (let pass = 0; pass < 4; pass++) {
-        const h = Math.max(0, e.z - elevation(b.terrain, x, y) - lift)
-        duration = (dz + Math.sqrt(dz * dz + 19.62 * h)) / 9.81
-        x = e.x + dx * duration
-        y = e.y + dy * duration
-        if (lift >= storey / 2 && !b.environment?.homes.some((home) => inside(home, { x, y }))) lift = 0
-      }
-      const tissue = e.strength > 1 && i % 13 === 0
-      const r = tissue ? 0.029 : (0.006 + rng() ** 2 * 0.021) * (0.64 + e.strength * 0.46)
-      const color = tissue ? (i % 2 ? '#f0b197' : '#c96356') : i % 3 ? '#ab1514' : '#690507'
-      drops.push({ delay, duration, x, y, lift, dx, dy, dz, r, color })
-    }
-  cached.set(e, drops)
-  return drops
-}
-
 function spot(g: Ctx, c: string, x: number, y: number, r: number, h = r * sy, angle = 0) {
   g.fillStyle = c
   g.beginPath()
@@ -62,10 +17,29 @@ function spot(g: Ctx, c: string, x: number, y: number, r: number, h = r * sy, an
   g.fill()
 }
 
-export function bloodGround(g: Ctx, b: Battle, time: number, floors: FloorView, observer?: Unit) {
+export function bloodGround(
+  g: Ctx,
+  b: Battle,
+  time: number,
+  floors: FloorView,
+  observer?: Unit,
+  orbit = false,
+) {
+  g.save()
+  const matrix = g.getTransform()
+  const visible = (x: number, py: number, pad: number) => {
+    const a = x * matrix.a + matrix.e,
+      b = py * matrix.d + matrix.f
+    return (
+      a > -pad * matrix.a &&
+      b > -pad * matrix.d &&
+      a < g.canvas.width + pad * matrix.a &&
+      b < g.canvas.height + pad * matrix.d
+    )
+  }
   const y = (p: Point) => (p.y - altitude(b.terrain, p)) * sy
   const pool = (p: Point, r: number, dry: boolean) => {
-    if (!floors.onFloor(p) || r <= 0) return
+    if ((orbit && p.lift) || r <= 0 || !visible(p.x, y(p), r * 1.8) || !floors.onFloor(p)) return
     const rand = random(Math.floor(p.x * 2427 + p.y * 8191))
     g.save()
     g.translate(p.x, y(p))
@@ -98,8 +72,32 @@ export function bloodGround(g: Ctx, b: Battle, time: number, floors: FloorView, 
     g.restore()
   }
   for (const [x, y0, lift, size] of b.plan.sector?.blood ?? []) pool({ x, y: y0, lift }, size, true)
+  const wetById = new Map<number, ReturnType<typeof pools>[number]>()
   for (const p of pools(b)) {
     if (p.time > time || (observer && p.side !== observer.side)) continue
+    const previous = wetById.get(p.id)
+    wetById.set(p.id, p)
+    if (
+      !(orbit && p.lift) &&
+      previous &&
+      previous.until === p.time &&
+      Math.hypot(p.x - previous.x, p.y - previous.y) < 1 &&
+      floors.onFloor(p) &&
+      floors.onFloor(previous)
+    ) {
+      const a = previous
+      const angle = Math.atan2(p.y - a.y, p.x - a.x)
+      for (let n = -2; n <= 2; n++) {
+        const dx = -Math.sin(angle) * 0.067 * n,
+          dy = Math.cos(angle) * 0.067 * n * sy
+        g.strokeStyle = n === 0 ? '#5a090bbe' : '#71100980'
+        g.lineWidth = n === 0 ? 0.19 : 0.036
+        g.beginPath()
+        g.moveTo(a.x + dx, y(a) + dy)
+        g.lineTo(p.x + dx, y(p) + dy)
+        g.stroke()
+      }
+    }
     pool(p, poolSize(p, time), time - (p.until ?? p.time) > 48)
   }
   const drip = random(92)
@@ -112,7 +110,22 @@ export function bloodGround(g: Ctx, b: Battle, time: number, floors: FloorView, 
   for (const e of sprays(b)) {
     if (!e.blood || e.time > time || (observer && e.side !== observer.side)) continue
     for (const d of droplets(b, e)) {
-      if (time < e.time + d.duration + d.delay || !floors.onFloor(d)) continue
+      const elapsed = time - e.time - d.duration - d.delay
+      if (elapsed < 0) continue
+      if (d.surface) {
+        if (orbit) continue
+        const m = surfaceMark(d, elapsed)
+        if (
+          !m ||
+          (m.face !== 'top' && m.face !== 'south') ||
+          !b.boxes.includes(m.box) ||
+          !floors.onFloor(d)
+        )
+          continue
+        spot(g, '#630807dd', m.x, (m.y - m.z) * sy, m.rx, (m.ry + m.rz) * sy)
+        continue
+      }
+      if ((orbit && d.lift) || !visible(d.x, y(d), 0.26) || !floors.onFloor(d)) continue
       const r = d.r * 1.8
       spot(
         g,
@@ -131,7 +144,7 @@ export function bloodGround(g: Ctx, b: Battle, time: number, floors: FloorView, 
     const a = { x: start[0], y: start[1], lift: p.lift }
     if (!floors.onFloor(a)) continue
     const height = start[2] - altitude(b.terrain, a)
-    if (height < 0.25) {
+    if (!(orbit && p.lift) && height < 0.25) {
       spot(
         g,
         '#160b086b',
@@ -142,8 +155,10 @@ export function bloodGround(g: Ctx, b: Battle, time: number, floors: FloorView, 
         Math.atan2((end[1] - a.y) * sy, end[0] - a.x),
       )
     }
-    if (p.kind !== 'helmet' && time > p.time + 2) pool(a, 0.235, false)
+    const stain = seepage(b, p, time)
+    if (stain) pool(stain, stain.radius, time - p.time > 48)
   }
+  g.restore()
 }
 
 export function bloodAir(
@@ -161,16 +176,20 @@ export function bloodAir(
     const age = time - e.time
     if (age < 0 || age > 2.1 || (observer && observer.side !== e.side) || !floors.onFloor(e)) continue
     if (e.burn) {
+      const wind = winds[b.environment?.wind ?? 'Calm']
       const rand = random(e.seed)
       for (let i = 0; i < 17; i++) {
         const t = age - rand() * 0.26
+        const x = rand() - 0.5,
+          rise = 0.7 + rand() * 0.53
         if (t < 0) continue
         const p = project(
-          e.x + (rand() - 0.5) * (t + 0.19),
-          e.y + 0.22 * t,
-          e.z + t * (0.7 + rand() * 0.53),
+          e.x + x * (t + 0.19) + wind.x * t * t * 0.27,
+          e.y + 0.22 * t + wind.y * t * t * 0.27,
+          e.z + t * rise,
         )
         const hot = t < 0.21
+        g.globalAlpha = clamp((1.82 - t) * 2, 0, 1)
         spot(
           g,
           hot ? (i % 2 ? '#ffbb407c' : '#ff5a134f') : '#332e2720',
@@ -181,13 +200,29 @@ export function bloodAir(
         )
       }
     }
+    g.globalAlpha = 1
     if (!e.blood) continue
-    if (age < 0.33) {
-      const p = project(e.x, e.y, e.z)
+    if (!e.pulse && age < 0.33) {
+      const rand = random(e.seed ^ 14793)
       g.globalAlpha = clamp(1 - age / 0.33, 0, 1)
-      spot(g, '#a1090e6e', p.x, p.y, (0.14 + age) * e.strength, (0.115 + age) * e.strength)
+      for (let i = 0; i < 9; i++) {
+        const a = e.angle + (rand() - 0.5) * 1.9
+        const d = (i % 4 ? 1 : -0.4) * age * rand() * 2.1 * e.strength
+        const p = project(
+          e.x + Math.cos(a) * d,
+          e.y + Math.sin(a) * d,
+          e.z + (rand() - 0.46) * age * 2.4,
+        )
+        const r = (0.09 + age * 1.26) * e.strength * (0.55 + rand() * 0.45)
+        const mist = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r)
+        mist.addColorStop(0, '#8c080942')
+        mist.addColorStop(1, '#86100e00')
+        g.fillStyle = mist
+        g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r)
+      }
       g.globalAlpha = 1
     }
+    if (view) continue
     for (const d of droplets(b, e)) {
       const t = age - d.delay
       if (t < 0 || t > d.duration) continue

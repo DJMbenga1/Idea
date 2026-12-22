@@ -1,3 +1,5 @@
+import { flightAt, releases, type TraumaCue } from './trauma'
+import { mix } from './body'
 import { animatedPose } from './animation'
 import { altitude, foundation, intersect, type Box, type Terrain } from './arena'
 import type { Position } from './ballistics'
@@ -55,6 +57,53 @@ export function orbitCenter(b: Battle, u: Unit, time: number, lens: number): Pos
   const x = u.x + Math.cos(p.angle) * (f + lead) - Math.sin(p.angle) * r
   const y = u.y + Math.sin(p.angle) * (f + lead) + Math.cos(p.angle) * r
   return { x, y, z: altitude(b.terrain, u) + z }
+}
+
+// A replay cut aims at the injured joint and eases back to include the
+// landing. Compute the whole move from tape time, even on a single step.
+export function impactFrame(b: Battle, u: Unit, time: number, cue: TraumaCue, center: Position) {
+  const age = time - cue.time
+  if (cue.id !== u.s.id || age < -0.85 || age > 3.5) return 1
+  const ease = (a: number, z: number) => {
+    const x = clamp((age - a) / (z - a), 0, 1)
+    return x * x * (3 - 2 * x)
+  }
+  const p = animatedPose(b.terrain, u, time)
+  const l = p.limbs[cue.limb?.startsWith('left') ? 0 : 1]
+  const head = cue.effect === 'Open skull'
+  const joint = cue.limb
+    ? cue.limb.endsWith('arm')
+      ? l.elbow
+      : l.knee
+    : head
+      ? p.head
+      : mix(p.hip, p.shoulders, cue.effect === 'Evisceration' ? 0.24 : 0.69)
+  const [f, r, z] = joint
+  const c = Math.cos(p.angle),
+    s = Math.sin(p.angle)
+  const weight = ease(-0.85, -0.45) * (1 - ease(0.12, 1.23)) * (head ? 0.79 : 0.66)
+  center.x += (u.x + c * f - s * r - center.x) * weight
+  center.y += (u.y + s * f + c * r - center.y) * weight
+  center.z += (altitude(b.terrain, u) + z - center.z) * weight
+  const tight = head ? 1.64 : cue.limb ? 1.32 : 1.44
+  let zoom = 1 + (tight - 1) * ease(-0.85, -0.08) * (1 - ease(0.09, 1.28))
+  if (cue.limb && age >= 0) {
+    const piece = releases(b).find(
+      (p) => p.owner === cue.id && p.time === cue.time && p.kind === cue.limb,
+    )
+    if (piece) {
+      const { start, end } = flightAt(piece, time)
+      const [x, y, z] = mix(start, end, 0.5)
+      const spread = Math.hypot(x - center.x, y - center.y)
+      const follow = ease(0.04, 0.86) * (1 - ease(1.95, 3.5))
+      const offset = Math.min(0.32, 0.9 / Math.max(0.01, spread)) * follow
+      center.x += (x - center.x) * offset
+      center.y += (y - center.y) * offset
+      center.z += (z - center.z) * offset
+      zoom *= 1 - follow * clamp((spread - 1.35) * 0.15, 0, 0.35)
+    }
+  }
+  return zoom
 }
 
 // Reduce only a foreground obstruction along the line to the subject.

@@ -1,3 +1,4 @@
+import { releases } from './trauma'
 import { altitude, type Point } from './arena'
 import { soundPath } from './acoustics'
 import { reflections } from './echo'
@@ -164,7 +165,7 @@ export class BattleAudio {
     this.noise(p, z, 3400, 0.32 * volume, 0.085)
     this.noise(p, z, 530, 0.54 * volume, 0.24, 0.09)
   }
-  play(b: Battle, since: number, observer?: Unit, hearing = false) {
+  play(b: Battle, since: number, observer?: Unit, hearing = false, gore = false) {
     const env = b.environment
     const listener = this.focus
     const c = env?.conditions
@@ -284,6 +285,25 @@ export class BattleAudio {
           this.noise(p, p.z, 4760 + Math.sin(p.angle) * 370, 0.27 * gain, 0.18, delay, 22)
       }
     }
+    if (gore)
+      for (const p of releases(b)) {
+        const hit = p.contact
+        if (!hit || hit.time <= since || hit.time > b.time || (observer && p.side !== observer.side))
+          continue
+        const [x, y, z] = hit.point
+        const delay = Math.hypot(x - this.ear.x, y - this.ear.y, z - this.ear.z) / 343
+        const strength = Math.min(1, hit.speed / 4)
+        const metal = p.kind === 'helmet'
+        this.noise({ x, y }, z, metal ? 1600 : 265, strength * (metal ? 0.19 : 0.54), 0.21, delay)
+        this.noise(
+          { x, y },
+          z,
+          metal ? 3340 : 970,
+          strength * 0.17,
+          0.12,
+          delay + (metal ? 0.074 : 0.013),
+        )
+      }
     if (observer) return
     for (let i = b.effects.length - 1; i >= 0; i--) {
       const e = b.effects[i]

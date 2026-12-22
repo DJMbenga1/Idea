@@ -884,6 +884,14 @@ button.frontTracker:hover {
   color: #fff3d8;
   background: #483d25;
 }
+.slate .impactReplay {
+  color: #ffb09a;
+  background: #2b1916;
+  border-color: #a06151;
+}
+.slate .impactReplay:hover {
+  background: #492621;
+}
 .replaySoldier kbd {
   font: inherit;
 }

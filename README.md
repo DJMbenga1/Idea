@@ -14,7 +14,9 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 
 **Graphic violence is on by default.** Use the droplet button above the battlefield to hide the effects. That setting also applies to the two personal monitors and Field tapes. It has no effect on the simulation.
 
-To review a hit, open **Playground → Reset setup → Start battle**, press **C** and choose **Resolve**. In **Events**, pick an entry under **Battlefield trauma**. The camera follows the casualty and pauses half a second before impact. Press **Space** for quarter speed, **H** for a clean picture, or **,** and **.** to step through the recording. The list covers both sides, so it appears only in the single observer view with graphic effects enabled. It uses events already simulated in the Playground or a recording.
+Open **Playground → Reset setup → Start battle**, press **C** for Cinema, then **J** for **Next impact**. The camera finds the next major injury, frames the affected joint or part of the torso, and plays through the fall at half speed. On limb loss it pulls back to include the landing. Press **J** again to move on. After the last injury the sequence wraps to the first.
+
+For frame-by-frame review, choose **Resolve** and pick a **Battlefield trauma** entry under **Events**. This pauses half a second before the hit. Press **Space** for quarter speed, **H** for a clean picture, or **,** and **.** to step through the recording. Both controls cover both sides and are available only in the single observer view of the Playground or a replay with graphic effects enabled.
 
 For these examples, use Belov Mill in clear daylight with the default squads. Change the seed after resetting the setup.
 
@@ -26,10 +28,15 @@ For these examples, use Belov Mill in clear daylight with the default squads. Ch
 | 42826 | 00:15.10 | Traoré takes an abdominal wound. The exposed tissue moves with his body as he falls. |
 | 42830 | 00:16.25 | A head impact dislodges Traoré’s headgear and fractures his skull. |
 | 42830 | 00:30.97 | Hayes suffers a chest wound. Turn the camera to inspect the torn vest and exposed ribs. |
+| 42830 | 00:34.50 | Nasser is hit upstairs. Watch the spatter strike the walls and floor as you turn the camera. |
 
 The simulation uses the hit region, deposited energy, bone and organ tracks, and previous injuries. Severe joint damage can take off a lower arm or leg. Major chest and abdominal wounds can cause a delayed collapse. A strong plate impact can cause a brief flash burn, pain and lasting scorch marks. These are local burns. There is no spreading fire.
 
-Detached parts start at the animated joints, tumble and settle independently of the casualty. Blood follows the impact, leaves droplets along the route and pools around downed casualties. Moving the casualty leaves a trail. Treatment stops further pooling. On a return to the same campaign sector, the most recent 32 detached parts and pieces of headgear and 96 dried pools can still be found. Individual droplets last for the engagement.
+Detached parts start at the animated joints, tumble and settle independently of the casualty. Headgear and boots keep their original shape. With sound on, the first landing is audible at the point of contact.
+
+Follow-up pulses move with the wound and weaken under compression. Droplets stop at cover and larger marks run down vertical surfaces. A moving casualty leaves a smear between pools. Treatment stops further pooling. Outdoors, each boot can pick up fresh blood and leave a fading tread. Rain shortens the trail.
+
+Each campaign sector retains up to 32 detached parts and pieces of headgear and 96 dried pools. Individual droplets and footprints last at most one engagement.
 
 New deployments use v0.9.5. Each existing recording retains its original simulation rules. The example veteran company keeps its v0.9.1 history so the field tape numbers below remain reproducible.
 

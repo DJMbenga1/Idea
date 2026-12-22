@@ -1,25 +1,29 @@
+import { droplets } from './spatter'
 import { animatedPose } from './animation'
 import { altitude, elevation, foundation, inside, intersect, storey, type Point } from './arena'
 import { mix, offset, type Limb, type Vec } from './body'
 import type { Wound } from './care'
 import { clamp, random } from './model'
 import type { Battle, Unit } from './sim'
-import { fieldKit } from './wardrobe'
+import { fieldKit, type Kit } from './wardrobe'
 
 // Cosmetic data is rebuilt from the impact tick on resume. It uses its
 // own random stream and never holds a reference to a mutable casualty.
 type Sample = { start: Vec; end: Vec }
 export type Remnant = Sample & {
   kind: Limb | 'helmet'
+  cover?: Kit['cover']
   tint: number
   skin: number
   rolled: boolean
   lift: number
 }
 interface Release extends Remnant {
+  owner: number
   time: number
   side: number
   frames: Sample[]
+  contact?: { time: number; point: Vec; speed: number }
 }
 export interface Spray extends Point {
   z: number
@@ -31,6 +35,7 @@ export interface Spray extends Point {
   seed: number
   burn: number
   blood: boolean
+  pulse?: boolean
 }
 export interface Pool extends Point {
   side: number
@@ -89,7 +94,8 @@ export type TraumaCue = ReturnType<typeof traumaCues>[number]
 const rate = 60
 // A lower limb is a short rigid link with two contact points. Integrate
 // once, while the walls and the release pose are still those of the hit.
-function toss(b: Battle, limb: Remnant, angle: number, toss: number): Sample[] {
+function toss(b: Battle, limb: Remnant, angle: number, speed: number) {
+  let contact: Release['contact']
   const { start, end, lift } = limb
   const length = Math.hypot(...start.map((v, i) => v - end[i]))
   const points = [
@@ -104,8 +110,8 @@ function toss(b: Battle, limb: Remnant, angle: number, toss: number): Sample[] {
   for (const [i, node] of points.entries()) {
     const spin = i === 0 ? 1 : -1
     node.v = [
-      Math.cos(angle) * toss - Math.sin(angle) * spin,
-      Math.sin(angle) * toss + Math.cos(angle) * spin,
+      Math.cos(angle) * speed - Math.sin(angle) * spin,
+      Math.sin(angle) * speed + Math.cos(angle) * spin,
       1.72 + spin * 0.83,
     ]
   }
@@ -141,6 +147,8 @@ function toss(b: Battle, limb: Remnant, angle: number, toss: number): Sample[] {
           else if (ex < ey) x += dx < 0 ? -ex : ex
           else y += dy < 0 ? -ey : ey
         }
+        if (!contact && z <= floor + radius && n.v[2] < -0.35)
+          contact = { time: b.time + step / rate, point: [x, y, floor], speed: -n.v[2] }
         n.p = [x, y, Math.max(z, floor + radius)]
       }
     }
@@ -156,7 +164,7 @@ function toss(b: Battle, limb: Remnant, angle: number, toss: number): Sample[] {
     frames.push({ start: points[0].p, end: points[1].p })
     if (step > 24 && points.every((n) => Math.hypot(...n.v) < 0.07)) break
   }
-  return frames
+  return { frames, contact }
 }
 
 export function flightAt(p: Release, time: number): Sample {
@@ -167,13 +175,58 @@ export function flightAt(p: Release, time: number): Sample {
   return c ? { start: mix(a.start, c.start, tick - i), end: mix(a.end, c.end, tick - i) } : a
 }
 
+function burst(b: Battle, e: Spray) {
+  scene(b).sprays.push(e)
+  droplets(b, e)
+}
+
+function toWorld(b: Battle, u: Unit, angle: number, [x, y, z]: Vec): Vec {
+  const c = Math.cos(angle),
+    s = Math.sin(angle)
+  return [u.x + c * x - s * y, u.y + s * x + c * y, altitude(b.terrain, u) + z]
+}
+
+// Each subsequent pulse starts at the stump in the falling pose. Pressure
+// drops with blood loss and compression. Never emit on a dressing or corpse.
+function pulse(b: Battle, u: Unit) {
+  if (u.dead || !u.lost || b.tick % 4 !== 0) return
+  for (const w of u.wounds) {
+    if (!w.severed || !w.limb || w.dressed) continue
+    const age = b.time - w.time
+    if (age < 0.25 || age >= 2.7) continue
+    const beat = Math.floor((age - 0.25 + 1e-6) / 0.54)
+    if (age - 0.25 - beat * 0.54 >= 0.1 - 1e-6) continue
+    const pose = animatedPose(b.terrain, u, b.time)
+    const limb = pose.limbs[w.limb.startsWith('left') ? 0 : 1]
+    const leg = w.limb.endsWith('leg')
+    const inner = leg ? limb.thigh : limb.shoulder
+    const tip = leg ? limb.knee : limb.elbow
+    const [x, y, z] = toWorld(b, u, pose.angle, mix(tip, inner, -0.18))
+    const angle = pose.angle + Math.atan2(tip[1] - inner[1], tip[0] - inner[0])
+    burst(b, {
+      x,
+      y,
+      z: Math.max(z, altitude(b.terrain, { x, y, lift: u.lift }) + 0.046),
+      angle,
+      time: b.time,
+      lift: u.lift ?? 0,
+      side: u.side,
+      blood: true,
+      pulse: true,
+      burn: 0,
+      seed: Math.imul(u.s.id + 47, b.tick + 1),
+      strength: (0.97 - beat * 0.155) * (u.blood / 100) * (u.compression ? 0.25 : 1),
+    })
+  }
+}
+
 export function recordInjury(b: Battle, u: Unit, w: Wound, hit: Point & { z: number }) {
   const state = scene(b)
   const seed = Math.imul(b.tick + 1, 8191) ^ Math.imul(u.s.id + 1, 197) ^ u.wounds.length
   const lift = u.lift ?? 0
   const kind = w.severed ? w.limb : injuryEffect(w) === 'Open skull' ? 'helmet' : undefined
   if (!w.blunt || w.burn)
-    state.sprays.push({
+    burst(b, {
       x: hit.x,
       y: hit.y,
       z: hit.z,
@@ -197,16 +250,11 @@ export function recordInjury(b: Battle, u: Unit, w: Wound, hit: Point & { z: num
   const p = animatedPose(b.terrain, u, b.time)
   const kit = fieldKit(u.s, u.side)
   const l = p.limbs[kind.startsWith('left') ? 0 : 1]
-  const c = Math.cos(p.angle),
-    s = Math.sin(p.angle)
-  const world = ([x, y, z]: Vec): Vec => [
-    u.x + c * x - s * y,
-    u.y + s * x + c * y,
-    altitude(b.terrain, u) + z,
-  ]
+  const world = (v: Vec) => toWorld(b, u, p.angle, v)
   const leg = kind.endsWith('leg')
   const piece: Remnant = {
     kind,
+    ...(kind === 'helmet' ? { cover: kit.cover } : {}),
     skin: u.s.face,
     rolled: kit.rolled,
     lift,
@@ -215,8 +263,8 @@ export function recordInjury(b: Battle, u: Unit, w: Wound, hit: Point & { z: num
     end: world(kind === 'helmet' ? offset(p.head, 0, 0, 0.18) : leg ? l.boot : l.hand),
   }
   const rng = random(seed)
-  const frames = toss(b, piece, w.angle + 0.9 * (rng() - 0.5), 1.9 + 1.65 * rng())
-  state.pieces.push({ ...piece, time: b.time, side: u.side, frames })
+  const flight = toss(b, piece, w.angle + 0.9 * (rng() - 0.5), 1.9 + 1.65 * rng())
+  state.pieces.push({ ...piece, owner: u.s.id, time: b.time, side: u.side, ...flight })
 }
 
 // Pools stop spreading at treatment and remain where they formed. A
@@ -228,6 +276,7 @@ export function recordPool(b: Battle, u: Unit) {
   const moving = prev && Math.hypot(prev.x - u.x, prev.y - u.y) > 0.29
   const stop =
     u.evacuatedAt != null || u.bleeding <= 0.05 || (u.treatedAt != null && u.treatedAt >= u.woundTime)
+  if (!stop) pulse(b, u)
   if (prev && (stop || moving)) prev.until ??= b.time
   if (stop || (prev && !moving) || !u.wounds.some((w) => !w.blunt)) return
   list.push({
@@ -244,6 +293,18 @@ export function poolSize(p: Pool, time: number) {
   return p.size * (0.18 + 0.82 * Math.sqrt(clamp((Math.min(p.until ?? time, time) - p.time) / 7, 0, 1)))
 }
 
+// Only leave a pool once the severed end has settled. Its position is
+// independent of the sliding shadow and of the casualty's evacuation.
+export function seepage(b: Battle, p: Release, time: number) {
+  if (p.kind === 'helmet' || !p.contact) return
+  const age = time - p.contact.time - 0.24
+  if (age <= 0) return
+  const [x, y, z] = p.frames.at(-1)!.start
+  const lift = z - elevation(b.terrain, x, y) > storey / 2 ? storey : 0
+  if (z - elevation(b.terrain, x, y) - lift > 0.19) return
+  return { x, y, lift, radius: (p.kind.endsWith('leg') ? 0.32 : 0.22) * Math.sqrt(clamp(age / 4, 0, 1)) }
+}
+
 export function remains(b: Battle) {
   const old = b.plan.sector
   const pieces: Remnant[] = [...(old?.remains ?? [])]
@@ -253,7 +314,10 @@ export function remains(b: Battle) {
     const { kind, skin, tint, rolled } = p
     const { start, end } = p.frames.at(-1)!
     const lift = start[2] - elevation(b.terrain, start[0], start[1]) > storey / 2 ? storey : 0
+    const endPool = seepage(b, p, b.time)
+    if (endPool) stains.push([round(endPool.x), round(endPool.y), endPool.lift, round(endPool.radius)])
     pieces.push({
+      ...(p.cover ? { cover: p.cover } : {}),
       kind,
       skin,
       tint,

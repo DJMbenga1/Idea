@@ -1,3 +1,5 @@
+import { droplets, surfaceMark } from './spatter'
+import { sprays, pools, poolSize, seepage, releases } from './trauma'
 import * as THREE from 'three'
 import { grassClump, foliageCluster } from './foliage'
 import { risers } from './animation'
@@ -23,6 +25,34 @@ function tile(x: number, y: number) {
     uv.setXY(i, x * 0.5 + 0.009 + uv.getX(i) * 0.482, y * 0.5 + 0.009 + uv.getY(i) * 0.482)
   return geometry
 }
+// A flat, dark centre and a lighter, broken rim for pools on a deck.
+// Reuse the same indexed mesh with a different orientation at each site.
+function stainGeometry() {
+  const geo = new THREE.BufferGeometry()
+  const vertices = [0, 0, 0],
+    colors = [0.16, 0.16, 0.16],
+    indices: number[] = []
+  const count = 44,
+    rand = random(686)
+  for (let i = 0; i < count; i++) {
+    const a = (2 * Math.PI * i) / count
+    const d = 0.89 + 0.09 * Math.sin(3 * a) + 0.095 * Math.cos(5 * a) + 0.16 * (rand() - 0.5)
+    vertices.push(Math.cos(a) * d, 0, Math.sin(a) * d)
+    const light = 0.57 + rand() * 0.43
+    colors.push(light, light, light)
+    indices.push(0, ((i + 1) % count) + 1, i + 1)
+  }
+  const uv: number[] = []
+  for (let i = 0; i < vertices.length; i += 3)
+    uv.push(vertices[i] * 0.45 + 0.5, vertices[i + 2] * 0.45 + 0.5)
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geo.setIndex(indices)
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+
 export class OrbitScene {
   private canvas = document.createElement('canvas')
   private surface = new THREE.CanvasTexture(this.canvas)
@@ -36,9 +66,11 @@ export class OrbitScene {
   private plank = new THREE.InstancedMesh(tile(0, 1), this.texture, 512)
   private block = new THREE.InstancedMesh(new THREE.BoxGeometry(), this.matte, 4096)
   private round = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 7, 5), this.matte, 2048)
-  private plant = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
-  private grass = new THREE.InstancedMesh(grassClump(), this.plant, 2048)
-  private leaves = new THREE.InstancedMesh(foliageCluster(), this.plant, 1024)
+  private drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 6, 4), this.matte, 2304)
+  private tinted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
+  private stains = new THREE.InstancedMesh(stainGeometry(), this.tinted, 384)
+  private grass = new THREE.InstancedMesh(grassClump(), this.tinted, 2048)
+  private leaves = new THREE.InstancedMesh(foliageCluster(), this.tinted, 1024)
   private bark = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.5, 1, 9), this.matte, 1024)
   readonly meshes = [
     this.ground,
@@ -47,6 +79,8 @@ export class OrbitScene {
     this.plank,
     this.block,
     this.round,
+    this.drops,
+    this.stains,
     this.grass,
     this.leaves,
     this.bark,
@@ -65,7 +99,8 @@ export class OrbitScene {
     for (const mesh of this.meshes) {
       mesh.count = 0
       mesh.frustumCulled = false
-      mesh.castShadow = mesh.receiveShadow = mesh !== this.ground
+      mesh.castShadow = mesh.receiveShadow =
+        mesh !== this.ground && mesh !== this.drops && mesh !== this.stains
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       scene.add(mesh)
     }
@@ -73,7 +108,7 @@ export class OrbitScene {
     this.ground.setColorAt(0, this.color.setHex(0xffffff))
   }
   dispose() {
-    for (const m of [this.texture, this.matte, this.plant, this.atlas, this.base, this.surface])
+    for (const m of [this.texture, this.matte, this.tinted, this.atlas, this.base, this.surface])
       m.dispose()
   }
   paint(b: Battle, view: OrbitView, width: number, height: number) {
@@ -253,6 +288,7 @@ export class OrbitScene {
     width: number,
     height: number,
     observer?: Unit,
+    gore = false,
   ) {
     const env = b.environment
     const near = (x: number, y: number, z: number, pad: number) => {
@@ -282,6 +318,113 @@ export class OrbitScene {
       )
         this.cover(b, view, box)
     }
+    if (gore && floors.above.size) {
+      // The floor texture follows the soil. Upstairs stains instead
+      // sit on the deck so they disappear in the downstairs cutaway.
+      const stain = (x: number, y: number, lift: number, r: number, dry: boolean) => {
+        if (lift < storey / 2 || !floors.onFloor({ x, y, lift })) return
+        const z = altitude(b.terrain, { x, y, lift }) + 0.009
+        if (!near(x, y, z, r * 1.5)) return
+        const seed = random(Math.floor(x * 2427 + y * 8191))
+        const tint = dry ? 0x582418 : 0x79090c
+        this.part(this.stains, x, y, z, r * 1.15, r, 1, tint, seed() * Math.PI)
+        for (let i = 0; i < 13; i++) {
+          const a = seed() * 2 * Math.PI,
+            d = r * (0.78 + 0.48 * seed())
+          const size = r * (0.014 + 0.076 * seed() ** 2)
+          this.part(
+            this.drops,
+            x + d * Math.cos(a),
+            y + d * Math.sin(a),
+            z,
+            2 * size,
+            1.4 * size,
+            0.004,
+            tint,
+            a,
+          )
+        }
+      }
+      for (const [x, y, lift, size] of b.plan.sector?.blood ?? []) stain(x, y, lift, size, true)
+      for (const p of pools(b))
+        if (p.time <= time && (!observer || p.side === observer.side))
+          stain(p.x, p.y, p.lift ?? 0, poolSize(p, time), time - (p.until ?? p.time) > 48)
+      for (const p of releases(b)) {
+        if (observer && p.side !== observer.side) continue
+        const s = seepage(b, p, time)
+        if (s) stain(s.x, s.y, s.lift, s.radius, time - p.time > 48)
+      }
+    }
+    // Use depth-tested geometry for the orbit lens. A red trace behind
+    // a sleeve or a wall should disappear as the viewer moves around it.
+    if (gore)
+      for (const e of sprays(b)) {
+        if (!e.blood || time < e.time || (observer && e.side !== observer.side)) continue
+        for (const d of droplets(b, e)) {
+          const age = time - e.time - d.delay
+          if (age < 0) continue
+          if (age >= d.duration) {
+            if (
+              !d.surface &&
+              (d.lift ?? 0) >= storey / 2 &&
+              near(d.x, d.y, d.z, 0.3) &&
+              floors.onFloor(d)
+            )
+              this.part(
+                this.drops,
+                d.x,
+                d.y,
+                d.z + 0.01,
+                4.2 * d.r,
+                2.3 * d.r,
+                0.01,
+                0x700806,
+                Math.atan2(d.dy, d.dx),
+              )
+            if (!d.surface || !near(d.x, d.y, d.z, 0.48) || !floors.onFloor(d)) continue
+            const m = surfaceMark(d, age - d.duration)
+            if (
+              !m ||
+              !b.boxes.includes(m.box) ||
+              m.z > m.base + cutHeight(m.box, b.terrain, view) + 0.009
+            )
+              continue
+            this.part(
+              this.drops,
+              m.x,
+              m.y,
+              m.z,
+              m.rx * 2,
+              m.ry * 2,
+              m.rz * 2,
+              age < 6 ? 0x991412 : 0x610c0b,
+            )
+            continue
+          }
+          if (!floors.onFloor(e)) continue
+          const blur = Math.min(0.018, age)
+          const t = age - blur / 2
+          const x = e.x + d.dx * t,
+            y = e.y + d.dy * t,
+            z = e.z + t * (d.dz - 4.905 * t)
+          if (!near(x, y, z, 0.2)) continue
+          const vz = d.dz - 9.81 * t,
+            run = Math.hypot(d.dx, d.dy)
+          const width = d.r * 1.85
+          this.part(
+            this.drops,
+            x,
+            y,
+            z,
+            width + blur * Math.hypot(vz, run),
+            width,
+            width,
+            Number.parseInt(d.color.slice(1), 16),
+            Math.atan2(d.dy, d.dx),
+            Math.atan2(vz, run),
+          )
+        }
+      }
     for (const { lower, home } of env?.stairs ?? []) {
       const run = 2.5 / risers,
         rise = storey / risers

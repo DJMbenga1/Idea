@@ -383,8 +383,9 @@ function App() {
               mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
               The droplet button hides blood, exposed organs, skull damage, severed limbs and burns
               without changing injuries. In Playground or a replay, choose Cinema and turn off the
-              personal feed. Resolve the fight, then choose a Battlefield trauma entry under Events to
-              pause half a second before impact. Press Play for a quarter-speed orbit.
+              personal feed. Press J for Next impact to follow a major injury at half speed. Press J
+              again for the next one. To step through a specific hit, resolve the fight and choose a
+              Battlefield trauma entry under Events. Press Play for a quarter-speed orbit.
             </p>
             <h3>Cinema · v0.9.5</h3>
             <p>

@@ -858,9 +858,39 @@ export class Figures {
       this.brightness = 0.38 + 0.79 * (b.environment?.illumination(p, time, floors.shown) ?? 1)
       const a = convert(start),
         z = convert(end)
+      // Recover a local frame from the tumbling link. Keep the boot
+      // sole, headwear and wrist attached throughout the bounce.
+      const shaft = new THREE.Vector3(z[0] - a[0], z[2] - a[2], z[1] - a[1]).normalize()
+      if (kind !== 'helmet') shaft.negate()
+      const front = new THREE.Vector3(-shaft.z, 0, shaft.x)
+      if (front.lengthSq() < 1e-8) front.set(1, 0, 0)
+      front.normalize()
+      const across = new THREE.Vector3().crossVectors(front, shaft)
+      const rot = new THREE.Quaternion().setFromRotationMatrix(
+        new THREE.Matrix4().makeBasis(front, shaft, across),
+      )
+      const local = (p: Vec, x: number, y: number, h: number) => {
+        const d = this.delta.set(x, h, y).applyQuaternion(rot)
+        return offset(p, d.x, d.z, d.y)
+      }
       if (kind === 'helmet') {
-        this.oval(a, 0.143, 0.128, 0.098, printed(tint) ? fatigueBand : tint)
-        this.oval(mix(a, z, -0.62), 0.155, 0.144, 0.022, dim)
+        const cap = piece.cover
+        if (cap === 'patrol') {
+          this.part(this.cap, a, 0.131, 0.108, 0.099, tint, rot)
+          this.part(this.peak, local(a, 0.123, 0, -0.029), 0.086, 0.096, 0.01, tint, rot)
+        } else if (cap === 'bush') this.part(this.bush, a, 0.21, 0.185, 0.114, tint, rot)
+        else if (cap === 'knit') this.part(this.knit, a, 0.123, 0.104, 0.118, tint, rot)
+        else this.part(this.helmets[cap === 'steel' ? 1 : 0], a, 0.155, 0.134, 0.157, tint, rot)
+        const deep = cap === 'covered' || cap === 'steel' || !cap
+        this.part(
+          this.ball,
+          local(a, 0, 0, deep ? -0.062 : -0.039),
+          deep ? 0.146 : 0.12,
+          deep ? 0.127 : 0.101,
+          0.018,
+          dim,
+          rot,
+        )
         return
       }
       const leg = kind.endsWith('leg')
@@ -868,17 +898,23 @@ export class Figures {
         this.fitted(this.legs[Number(printed(tint))], a, mix(a, z, 0.78), 0.086, 0.081, tint)
         this.strap(mix(a, z, 0.63), z, 0.077, leather)
         this.strap(mix(a, z, 0.62), mix(a, z, 0.69), 0.081, dim)
-        const toe = offset(z, (a[1] - z[1]) * 0.31, (z[0] - a[0]) * 0.31, 0.008)
-        this.strap(z, toe, 0.083, leather, true)
-        this.strap(offset(z, 0, 0, -0.056), offset(toe, 0, 0, -0.055), 0.039, black)
+        this.part(this.boots, local(z, 0.049, 0, 0.003), 0.153, 0.065, 0.163, 0x867262, rot)
+        this.part(this.ball, local(z, 0.05, 0, -0.067), 0.152, 0.071, 0.021, black, rot)
+        if (this.detail)
+          for (let i = 0; i < 5; i++) {
+            this.part(this.box, local(z, 0.007 + 0.032 * i, 0, -0.086), 0.018, 0.105, 0.009, black, rot)
+          }
       } else {
         if (rolled) this.fitted(this.forearm, a, z, 0.057, 0.055, flesh[skin])
         else this.fitted(this.arms[Number(printed(tint))], a, mix(a, z, 0.89), 0.068, 0.067, tint)
-        this.oval(z, 0.061, 0.049, 0.052, flesh[skin])
+        this.part(this.ball, z, 0.051, 0.03, 0.069, flesh[skin], rot)
+        this.strap(local(z, 0.03, 0, 0.017), local(z, 0.062, -0.012, -0.032), 0.016, flesh[skin])
         if (this.detail)
           for (let i = 0; i < 4; i++) {
-            const p = offset(z, 0, (i - 1.5) * 0.016, 0.012)
-            this.strap(p, offset(mix(a, p, 1.22), 0, 0, -0.027), 0.011, flesh[skin])
+            const p = local(z, (i - 1.5) * 0.019, 0, -0.041)
+            const mid = local(p, 0, -0.009, -0.039)
+            this.strap(p, mid, 0.011, flesh[skin])
+            this.strap(mid, local(mid, 0, -0.024, -0.01), 0.009, flesh[skin])
           }
       }
       stump(a, z, leg, false, this.oval.bind(this), this.strap.bind(this))
@@ -942,7 +978,7 @@ export class Figures {
     for (const m of this.batches) m.count = 0
     if (view && orbit.paint && this.orbit) {
       orbit.paint(this.orbit.paint(b, view, c.right * 2, c.top * 2))
-      this.orbit.build(b, view, orbit.floors, time, c.right * 2, c.top * 2, orbit.observer)
+      this.orbit.build(b, view, orbit.floors, time, c.right * 2, c.top * 2, orbit.observer, gore)
     }
     for (const u of shown) {
       const at = view?.project(u.x, u.y, altitude(b.terrain, u) + 0.85)

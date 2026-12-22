@@ -1,4 +1,4 @@
-import { graphicEffects, type TraumaCue } from './trauma'
+import { graphicEffects, traumaCues, injuryEffect, type TraumaCue } from './trauma'
 import { Channel, PartnerCamera, type SecondFeed } from './paired'
 import { pairedAngles, partnerFor, teammates } from './partners'
 import type { Playback } from './tapes'
@@ -144,6 +144,7 @@ export function Live({
   const [cinema, film] = useState(!!tape)
   const [personal, setPersonal] = useState(!!tape)
   const [style, setStyle] = useState<ShotStyle>(tape?.angles ? 'Orbit' : tape ? 'Auto' : 'Follow')
+  const impact = useRef<TraumaCue | undefined>(undefined)
   const lens = useRef(tape?.angles ? 1.18 : 1)
   const angles = useRef(tape?.angles ?? initialAngles())
   const [clean, hideControls] = useState(false)
@@ -152,6 +153,7 @@ export function Live({
   const [companion, pairWith] = useState<number | undefined>(tape?.paired?.id)
   const [listenRight, monitor] = useState(false)
   function chooseCamera(v: ShotStyle) {
+    impact.current = undefined
     lens.current = 1
     setStyle(v)
     if (v === 'Orbit') angles.current = initialAngles()
@@ -428,7 +430,39 @@ export function Live({
     track(focus ?? subject)
     film(true)
   }
-  function replayTrauma(cue: TraumaCue) {
+  // Only a recording or the sandbox can scan ahead. Never fork a live
+  // campaign or reveal the other squad on either personal monitor.
+  function nextImpact() {
+    if (!reviewable || paired || personal || !cinema || !gore) return
+    const before = b.tick
+    const end = furthest.current
+    const last = impact.current
+    const after = last && b.time >= last.time - 0.5 - 1e-6 ? Math.max(last.time, b.time) : b.time
+    let cues = traumaCues(end)
+    let next = cues.find((c) => c.time > after)
+    if (!next && !end.outcome) {
+      advance(end.tick - b.tick)
+      while (!b.outcome) {
+        advance(1)
+        if (
+          b.time > after &&
+          b.units.some((u) => u.wounds.some((w) => w.time === b.time && injuryEffect(w)))
+        )
+          break
+      }
+      cues = traumaCues(b)
+      next = cues.find((c) => c.time > after)
+    }
+    const cue = next ?? cues[0]
+    if (!cue) {
+      // Keep the completed index, but don't strand the viewer at the end
+      // of a quiet recording.
+      if (b.tick !== before) seek(before)
+      return
+    }
+    replayTrauma(cue, true)
+  }
+  function replayTrauma(cue: TraumaCue, autoPlay = false) {
     if (!reviewable || paired || !gore) return
     const start = seek(Math.round((cue.time - 0.5) * hz))
     const unit = start?.units.find((u) => u.s.id === cue.id)
@@ -437,12 +471,16 @@ export function Live({
     setPerception(false)
     setPersonal(false)
     setAutoPause(false)
-    setSpeed(0.25)
+    setSpeed(autoPlay ? 0.5 : 0.25)
+    if (autoPlay) pause(false)
     setStyle('Orbit')
-    lens.current = cue.limb ? 0.97 : cue.effect === 'Open skull' ? 1.41 : 1.29
+    impact.current = cue
+    lens.current = 1
     angles.current = {
-      yaw: 270 - (cue.angle * 180) / Math.PI + (cue.limb ? 48 : 24),
-      tilt: cue.effect === 'Open skull' ? 43 : 26,
+      yaw: cue.limb
+        ? (cue.limb.startsWith('left') ? 159 : 21) - (unit.face * 180) / Math.PI
+        : 294 - (cue.angle * 180) / Math.PI,
+      tilt: cue.effect === 'Open skull' ? 43 : cue.limb ? 35 : 26,
     }
     shot.current = new TrackingShot()
   }
@@ -465,6 +503,7 @@ export function Live({
     pause(false)
   }
   function track(unit: Unit) {
+    impact.current = undefined
     setFloor('Auto')
     mark(undefined)
     opening.current = false
@@ -853,6 +892,7 @@ export function Live({
             '.',
             'b',
             'x',
+            'j',
           ].includes(e.key.toLowerCase())) ||
         e.defaultPrevented ||
         e.ctrlKey ||
@@ -862,7 +902,9 @@ export function Live({
       )
         return
       const key = e.key.toLowerCase()
-      if (cinema && reviewable && key === 'b') {
+      if (cinema && reviewable && key === 'j' && gore && !personal && !paired) {
+        if (!e.repeat) nextImpact()
+      } else if (cinema && reviewable && key === 'b') {
         if (!e.repeat) togglePair()
       } else if (paired && key === 'x') {
         if (!e.repeat) monitor((v) => !v)
@@ -949,6 +991,8 @@ export function Live({
     listenRight,
     available,
     clean,
+    gore,
+    personal,
     director,
     plotted,
     signal,
@@ -1000,7 +1044,7 @@ export function Live({
             paired && listenRight && second.current ? second.current.camera : camera.current,
             ear ?? focus,
           )
-          audio.play(b, before, ear, hearing)
+          audio.play(b, before, ear, hearing, gore)
         }
         if (b.tick - saved > 2 * hz || b.outcome) {
           checkpoint()
@@ -1081,7 +1125,11 @@ export function Live({
           lens.current * closeZoom() * 1.13,
           style,
           personal,
-          { angles: angles.current, lens: lens.current },
+          {
+            angles: angles.current,
+            lens: lens.current,
+            cue: gore && !paired ? impact.current : undefined,
+          },
         )
       }
       if (canvas.current && particles.current && hud.current) {
@@ -1377,6 +1425,8 @@ export function Live({
               focus={focus}
               track={track}
               replay={reviewable ? replaySoldier : undefined}
+              impact={reviewable && !personal && gore ? nextImpact : undefined}
+              empty={!!furthest.current.outcome && !traumaCues(furthest.current).length}
               style={style}
               personal={personal}
               toggle={() => setPersonal((v) => !v)}
