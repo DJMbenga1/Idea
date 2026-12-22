@@ -1,3 +1,4 @@
+import { recordFlyby } from './experience'
 import { beginFall } from './animation'
 import { criticalBlood } from './triage'
 import { speak } from './voice'
@@ -466,6 +467,14 @@ function passUnit(b: Battle, s: Segment) {
     v.aimed *= 0.55
   }
   react(b, v, r.from, amt * 1.54, Math.atan2(r.vy, r.vx))
+  recordFlyby(
+    v,
+    b.time,
+    point,
+    altitude(b.terrain, v) + eyeHeight(v, b.time),
+    d,
+    Math.hypot(r.vx, r.vy, r.vz),
+  )
   r.near.add(v)
   r.from.pins += amt
   r.shot.closePasses.push({ name: b.name(v), gap: d, seconds: r.shot.seconds + s.dt * t, tick: b.tick })

@@ -1,3 +1,4 @@
+import { flex, sling } from './webbing'
 import { Cloth } from './cloth'
 import { altitude } from './arena'
 import * as THREE from 'three'
@@ -438,11 +439,23 @@ export class Figures {
       this.kit(body(0.201, x + 0.065, y), 0.012, 0.031, 0.021, steel)
     }
     this.strap(body(0.795, -front - 0.013, -0.11), body(0.795, -front - 0.013, 0.11), 0.018, harness)
+    const motion = flex(u, time)
     if (leader) {
       // A box radio with a whip aerial and a wired shoulder handset.
       const x = -front - 0.04
       pouch(0.536, x, 0.121, 0.064, 0.067, 0.266, 0x747457)
-      this.strap(body(0.735, x, 0.147), body(1.725, x - 0.066, 0.143), 0.006, black)
+      let antenna = body(0.735, x, 0.147)
+      const links = this.detail ? 5 : 1
+      for (let i = 1; i <= links; i++) {
+        const t = i / links
+        const point = body(
+          0.735 + 0.99 * t,
+          x - 0.066 * t - 0.051 * motion.bounce * t * t,
+          0.147 + 0.086 * motion.lateral * t * t,
+        )
+        this.strap(antenna, point, 0.006, black)
+        antenna = point
+      }
       this.strap(body(0.762, x, 0.147), body(0.895, x - 0.01, 0.147), 0.013, dim)
       this.strap(body(0.794, x, 0.083), body(1.107, -0.012, 0.129), 0.008, black)
       this.strap(body(1.107, -0.012, 0.129), body(0.942, front, 0.117), 0.008, black)
@@ -672,16 +685,8 @@ export class Figures {
         // Let the sling hang under gravity and take up slack close to the ground.
         const heel = barrel(0.065, -0.065)
         const swivel = barrel(0.672, -0.026)
-        const slack = clamp(Math.min(heel[2], swivel[2]) - 0.052, 0, 0.288)
-        const swing = Math.sin(u.travel * 4.33) * slack * 0.115
-        let last = heel
-        for (let i = 1; i <= 10; i++) {
-          const t = i / 10
-          const bend = 4 * t * (1 - t)
-          const point = offset(mix(heel, swivel, t), 0, bend * (swing - 0.064), -bend * slack)
-          this.strap(last, point, 0.011, harness)
-          last = point
-        }
+        const webbing = sling(heel, swivel, localFloor(b.environment ?? b.map, u), motion)
+        for (let i = 1; i < webbing.length; i++) this.strap(webbing[i - 1], webbing[i], 0.011, harness)
       }
       if (gun === 1)
         for (let n = 0; n < 8; n++) component(0.513 + n * 0.021, 0.005, 0.008, 0.071, 0.079, black)

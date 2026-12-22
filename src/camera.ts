@@ -1,10 +1,23 @@
+import { flybys } from './experience'
 import { animatedPose } from './animation'
 import { observable } from './field'
 import { altitude } from './arena'
 import { clamp } from './model'
 import type { Battle, Unit } from './sim'
 
-export type ShotStyle = 'Follow' | 'Close' | 'Contact'
+export type ShotStyle = 'Follow' | 'Close' | 'Contact' | 'Auto'
+
+// Compose the shot from information already available at this tick. A seek
+// or a slow machine cannot consume a different sequence of camera cues.
+export function autoFrame(u: Unit, time: number) {
+  const miss = flybys(u).at(-1)
+  const surprise = miss ? miss.strength * clamp(1 - (time - miss.time) / 0.94, 0, 1) : 0
+  if (u.down || u.drag || u.draggedBy || u.aid || u.stair || u.reserve) return { tight: 0, widen: 0 }
+  const fired = clamp(1 - (time - u.lastShot) / 1.18, 0, 1)
+  const working = u.reload > 0 || u.jam > 0
+  const close = working ? 0.86 : Math.max(fired * 0.78, surprise)
+  return { tight: close, widen: close ? 0 : u.moving ? 0.1 : 0 }
+}
 export type Camera = { x: number; y: number; zoom: number }
 export function closeZoom(w: number, h: number) {
   return clamp(Math.min(h * 0.34, w * 0.3) / Math.min(w / 100, h / 50), 9, 30)
@@ -74,15 +87,18 @@ export class TrackingShot {
       )
       target.x = (u.x + v.x) / 2
       target.y = (target.y + y) / 2
-    } else if (style === 'Close' && !u.down && !u.drag && !u.aid) {
+    } else if ((style === 'Close' || style === 'Auto') && !u.down && !u.drag && !u.aid) {
+      const { tight, widen } = style === 'Auto' ? autoFrame(u, time) : { tight: 1, widen: 0 }
       const p = animatedPose(b.terrain, u, time)
       const [f, r, z] = p.shoulders
-      target.x = u.x + Math.cos(p.angle) * (f + 0.22) - Math.sin(p.angle) * r
-      target.y =
+      const closeX = u.x + Math.cos(p.angle) * (f + 0.22) - Math.sin(p.angle) * r
+      const closeY =
         ((u.y - altitude(b.terrain, u) + Math.sin(p.angle) * (f + 0.22) + Math.cos(p.angle) * r - z) *
           5) /
         7
-      target.zoom *= 1.72
+      target.x += (closeX - target.x) * tight
+      target.y += (closeY - target.y) * tight
+      target.zoom *= 1 + 0.72 * tight - widen
     } else if (style === 'Contact' && !u.down) target.zoom *= 0.56
     const age = this.last?.unit === u ? time - this.last.time : Infinity
     const cut =

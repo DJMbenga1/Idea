@@ -1,3 +1,4 @@
+import { printLayer } from './footfalls'
 import { surfaceDetail, groundDamage } from './surface'
 import { winds } from './weather'
 import { flareAt, flareLight } from './flare'
@@ -983,6 +984,7 @@ export function draw(
   if (observer && shown.includes(observer) && !hearing && signal == null)
     field(g, b, observer, scale, (p) => screenY(b, p))
   groundDamage(g, b, !observer, floors)
+  if (g.getTransform().a > 20) printLayer(g, b, time, observer)
   if (scale > 42) spentAmmo(g, fx, b, time, floors, observer)
   if (!observer || b.environment) stains(g, b, gore && !observer, time, floors)
   if (b.environment) {

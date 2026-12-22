@@ -1,6 +1,7 @@
 import { altitude, type Point } from './arena'
 import { soundPath } from './acoustics'
-import { reflection } from './echo'
+import { reflections } from './echo'
+import { flybys } from './experience'
 import { observable } from './field'
 import { eyeHeight } from './body'
 import { gait } from './animation'
@@ -151,6 +152,17 @@ export class BattleAudio {
       const sheltered = listener && env.sheltered(listener)
       this.rain.gain.setTargetAtTime(rain * (sheltered ? 0.026 : 0.105), this.ctx.currentTime, 0.12)
     }
+    if (listener) {
+      const passes = flybys(listener)
+      for (let i = passes.length - 1; i >= 0 && passes[i].time > since; i--) {
+        const p = passes[i]
+        const gain = 0.16 + p.strength * 0.6
+        // The transient comes from the crossing itself. No hidden weapon
+        // location is needed even when the listener is inside smoke.
+        this.noise(p, p.z, p.fast ? 7800 : 2100, gain, p.fast ? 0.038 : 0.13)
+        this.noise(p, p.z, 1180, gain * 0.44, 0.15, 0.014)
+      }
+    }
     // A heard-only contact has no reliable floor or emitter. Place it at
     // the listener's best estimate, never at the hidden unit's coordinates.
     if (hearing && observer && !observer.down) {
@@ -201,16 +213,26 @@ export class BattleAudio {
       for (let i = u.shotLog.length - 1; i >= 0 && u.shotLog[i].tick / hz > since; i--) {
         const p = u.shotLog[i].muzzle
         const blocked = muffled(u)
+        const delay = Math.hypot(p.x - this.ear.x, p.y - this.ear.y, p.z - this.ear.z) / 343
         this.noise(
           p,
           p.z,
           blocked ? 750 : [3160, 4090, 2930, 2140][u.s.gun],
           blocked ? 0.35 : 0.85,
           0.26,
+          delay,
         )
-        this.noise(p, p.z, 490, blocked ? 0.72 : 1.25, 0.51)
-        const echo = env && listener && !blocked && reflection(env, p, listener, this.ear.z)
-        if (echo) this.noise(echo, echo.z, 1050, echo.gain, 0.64, echo.delay)
+        this.noise(p, p.z, 490, blocked ? 0.72 : 1.25, 0.51, delay)
+        if (env && listener && !blocked)
+          for (const echo of reflections(env, p, listener, this.ear.z))
+            this.noise(
+              echo,
+              echo.z,
+              echo.bounces === 1 ? 1560 : 860,
+              echo.gain,
+              0.52,
+              delay + echo.delay,
+            )
       }
     }
     for (let i = b.weaponEvents.length - 1; i >= 0 && b.weaponEvents[i].tick / hz > since; i--) {

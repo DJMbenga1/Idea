@@ -853,3 +853,103 @@ button.frontTracker:hover {
 .flareAim .launch:hover {
   background: #ffebbb;
 }
+
+.cinema .slate {
+  min-width: 268px;
+}
+.replaySoldier {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  color: #ffd695;
+  background: #272416ee;
+  border: 1px solid #ad9051;
+}
+.slate .replaySoldier {
+  margin-top: 4px;
+  justify-content: space-between;
+}
+.replaySoldier:hover {
+  color: #fff3d8;
+  background: #483d25;
+}
+.replaySoldier kbd {
+  font: inherit;
+}
+.routeMonitor {
+  position: absolute;
+  right: 20px;
+  bottom: 21px;
+  width: clamp(207px, 16vw, 260px);
+  background: #07110df2;
+  border: 1px solid var(--trace);
+  color: var(--screen);
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  padding: 0 7px;
+}
+.routeToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 1px;
+  font: inherit;
+  text-transform: uppercase;
+}
+.routeToggle span:last-child,
+.passAlert strong {
+  color: #ffbf79;
+}
+.routePlot {
+  display: block;
+  width: 100%;
+  background: #0e1f15;
+  border: 1px solid #38513a;
+  padding: 0;
+  cursor: crosshair;
+}
+.routePlot:hover,
+.routePlot:focus-visible {
+  border-color: var(--bright);
+}
+.routePlot svg {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+.stressPlot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 1px;
+  font-size: 16px;
+}
+.stressPlot svg {
+  min-width: 0;
+  width: 0;
+  flex: 1;
+  height: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.filmMarks i[data-kind='Near miss'] {
+  background: #ffa55e;
+  height: 9px;
+}
+.cinema .outcome {
+  bottom: 14px;
+  right: 50%;
+  transform: translateX(50%);
+  padding: 6px 10px;
+  pointer-events: none;
+}
+.cinema .outcome h2 {
+  font: 22px/1 var(--crt);
+  text-transform: uppercase;
+}
+.cinema .outcome button {
+  display: none;
+}

@@ -1,3 +1,4 @@
+import { footfall } from './footfalls'
 import { climb as takeStairs, openDoor } from './buildings'
 import { onRubble } from './collapse'
 import { clear, distance, elevation, type Point } from './arena'
@@ -111,6 +112,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   u.x = q.x
   u.y = q.y
   u.travel += step
+  footfall(b, u, step)
   u.moving = true
   u.movingTime += dt
   if (p && u.path[0] === p && distance(u, p) <= (b.environment ? 0.08 : 0.001)) u.path.shift()

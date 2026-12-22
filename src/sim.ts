@@ -1,3 +1,5 @@
+import { sampleContacts } from './fallContacts'
+import { recordFix } from './experience'
 import { eject } from './spent'
 import { flareEvent } from './flare'
 import { restorePiles } from './sector'
@@ -517,6 +519,7 @@ export class Battle {
     }
     this.log(this.name(this.leader) + ' in command', 'neutral', this.leader)
     if (this.revision >= 14 && plan.triageDrill) beginDrill(this)
+    for (const u of this.units) recordFix(u, 0)
     if (plan.adversary && this.oppositionLeader)
       this.log(this.name(this.oppositionLeader) + ' in command', 'neutral', this.oppositionLeader)
   }
@@ -945,12 +948,15 @@ export class Battle {
       this.paths = new Paths(this.boxes, this.environment?.stairs)
       for (const u of this.units) u.path = []
     }
+    sampleContacts(this)
     if (this.environment && this.tick % (hz / 4) === 0) this.environment.update(this)
     for (const u of this.units) {
       if (u.reserve) continue
       updateTeam(this, u)
       recordResponse(this, u)
       recordIntent(this, u)
+      if (this.tick % (hz / 4) === 0 || u.evacuatedAt === this.time || u.fell === this.time)
+        recordFix(u, this.tick)
       if (this.tick % (hz / 4) === 0 && !u.down)
         u.mind.samples.push({ tick: this.tick, confidence: u.mind.confidence, stress: u.stress })
     }

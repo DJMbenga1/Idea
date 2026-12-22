@@ -1,8 +1,9 @@
+import { startlePose } from './experience'
 import { altitude, elevation, type Terrain } from './arena'
 import { blendPose, joint, mix, offset, pose, stanceProgress, type Vec } from './body'
 import { clamp } from './model'
 import { collapse } from './ragdoll'
-import { fallContacts } from './fallContacts'
+import { trackContacts } from './fallContacts'
 import type { Battle, Unit } from './sim'
 
 export type Skeleton = ReturnType<typeof pose>
@@ -16,7 +17,7 @@ export function beginFall(b: Battle, u: Unit) {
   const { terrain, time } = b
   falls.set(
     u,
-    collapse(animatedPose(terrain, u, time), localFloor(terrain, u), u, time, fallContacts(b, u)),
+    collapse(animatedPose(terrain, u, time), localFloor(terrain, u), u, time, trackContacts(b, u)),
   )
 }
 
@@ -125,12 +126,18 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
       ? Math.min(hit.severity, 1) * Math.sin(age * 28) * Math.exp(-age * 9)
       : 0
   const dir = (hit?.angle ?? 0) - u.face
+  // Move shoulders and both grips together, with a slightly later recovery
+  // at the head. Leave the firing instant and care sockets undisturbed.
+  const reflex = !u.aid?.started && !u.drag?.linked && startlePose(u, time)
+  const settle = reflex ? clamp((time - u.lastShot) * 9, 0, 1) : 0
+  const duck = reflex ? reflex.bend * settle : 0
+  const lean = reflex ? reflex.lean * settle : 0
   const react = (v: Vec, strength = 1) =>
     offset(
       shift(v),
-      arc[0] + Math.cos(dir) * impulse * 0.14 * strength,
-      arc[1] + Math.sin(dir) * impulse * 0.12 * strength,
-      arc[2] - Math.abs(impulse) * 0.05,
+      arc[0] + duck * 0.042 * strength + Math.cos(dir) * impulse * 0.14 * strength,
+      arc[1] + lean * 0.086 * strength + Math.sin(dir) * impulse * 0.12 * strength,
+      arc[2] - duck * 0.084 * strength - Math.abs(impulse) * 0.05,
     )
   p.shoulders = react(p.shoulders)
   p.head = react(p.head, 1.4)

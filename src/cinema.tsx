@@ -1,3 +1,4 @@
+import { flybys } from './experience'
 import { burn, burnout, flareEvent, ignition } from './flare'
 import { crossing, weatherEvent } from './weather'
 import { intention } from './judgment'
@@ -9,6 +10,23 @@ import type { ShotStyle } from './camera'
 import { timecode, weapons } from './model'
 import { hz, type Unit, type Battle } from './sim'
 
+export function ReplaySoldier({ start }: { start: () => void }) {
+  return (
+    <button
+      className="replaySoldier"
+      aria-label="Replay soldier"
+      aria-keyshortcuts="R"
+      title="Follow this soldier from deployment with automatic framing and the personal feed"
+      onClick={(e) => {
+        e.currentTarget.blur()
+        start()
+      }}
+    >
+      Replay soldier <kbd>R</kbd>
+    </button>
+  )
+}
+
 export function CinemaSlate({
   b,
   focus,
@@ -17,12 +35,14 @@ export function CinemaSlate({
   personal,
   toggle,
   choose,
+  replay,
 }: {
   b: Battle
   focus: Unit
   style: ShotStyle
   personal: boolean
   toggle: () => void
+  replay?: () => void
   choose: (v: ShotStyle) => void
   track: (u: Unit) => void
 }) {
@@ -55,7 +75,7 @@ export function CinemaSlate({
         {!focus.down && !focus.reserve && ' · ' + focus.stance}
       </span>
       <div role="group" aria-label="Camera framing" className="framing">
-        {(['Follow', 'Close', 'Contact'] as const).map((v) => (
+        {(['Follow', 'Close', 'Contact', 'Auto'] as const).map((v) => (
           <button
             key={v}
             title={
@@ -63,7 +83,9 @@ export function CinemaSlate({
                 ? 'Track the soldier and nearby care'
                 : v === 'Close'
                   ? 'Frame the upper body and weapon'
-                  : 'Include the current target'
+                  : v === 'Auto'
+                    ? 'Follow this soldier, moving in for shots, reloads and near misses'
+                    : 'Include the current target'
             }
             aria-pressed={style === v}
             onClick={(e) => {
@@ -89,6 +111,7 @@ export function CinemaSlate({
         <span>Personal feed</span>
         <kbd>V</kbd>
       </button>
+      {replay && <ReplaySoldier start={replay} />}
     </div>
   )
 }
@@ -102,6 +125,8 @@ export function PersonalReport({ b, u }: { b: Battle; u: Unit }) {
   const heard = u.mind.heard[0]
   const sound = heard && heard.time >= (last?.time ?? -1) && b.time - heard.time < 4
   const cue = last && b.time - last.time < 4 ? last : undefined
+  const pass = flybys(u).at(-1)
+  const alarm = pass && b.time - pass.time < 0.82 && pass.time >= (last?.time ?? -1)
   const end =
     u.evacuatedAt != null
       ? 'Evacuated'
@@ -132,6 +157,13 @@ export function PersonalReport({ b, u }: { b: Battle; u: Unit }) {
           {end}{' '}
           {u.evacuatedAt != null ? timecode(u.evacuatedAt) : u.down ? timecode(u.deathAt ?? u.fell) : ''}
         </strong>
+      ) : alarm ? (
+        <div className="passAlert">
+          <strong>Near miss · {pass.side}</strong>
+          <div>
+            {pass.fast ? 'Sharp crack' : 'Passing round'} · {u.pinned ? 'Pinned down' : u.stance}
+          </div>
+        </div>
       ) : sound ? (
         <>
           <strong>Sound · {heard.cue}</strong>
@@ -184,6 +216,8 @@ export function highlights(b: Battle, id: number, personal = false) {
       if (at <= b.time) add(at, weatherEvent(env.conditions, at)!)
     }
   }
+  for (const p of flybys(u))
+    add(p.time, 'Near miss · ' + p.side + (personal ? '' : ' · ' + p.gap.toFixed(1) + ' m'))
   for (const s of u.shotLog)
     events.push({ tick: s.tick, label: personal ? 'Shot' : 'Shot · ' + s.target })
   for (const e of b.events) if (e.subject === id && e.terrain) add(e.time, e.text.split(' · ').at(-1)!)

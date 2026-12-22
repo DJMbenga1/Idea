@@ -329,7 +329,7 @@ function App() {
               mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
               The droplet button hides blood and limb loss without changing injuries.
             </p>
-            <h3>Cinema · v0.9.1</h3>
+            <h3>Cinema · v0.9.2</h3>
             <p>
               Press C in battle and choose a name at the upper left. Follow keeps the soldier in frame
               during movement and field care. Close shows weapon handling. Contact widens the view to
@@ -342,7 +342,16 @@ function App() {
               camera and listener follow them upstairs. Press V again for the spectator view.
             </p>
             <p>
-              In the Playground or a replay, choose From start to follow the same person from deployment.
+              In the Playground or a recording, press R to replay your selected soldier from deployment.
+              Auto keeps them in frame and moves in for firing, reloading and near misses. From start
+              restarts with the current camera settings. Live campaign battles cannot rewind.
+            </p>
+            <p>
+              Click a point on the personal track to rewind to that spot. With the map focused, use the
+              left and right arrows to select a time and Enter to jump. Amber dots show where rounds
+              passed close. The graph tracks stress. Click Track to fold the map away.
+            </p>
+            <p>
               Drag the timeline to seek. Events lists moments observed so far for that soldier. Choose
               one to pause half a second before it, then press 1 for quarter speed and Space to play.
             </p>

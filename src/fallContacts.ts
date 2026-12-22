@@ -7,8 +7,36 @@ type Capsule = { a: Vec; axis: Vec; length2: number; radius: number }
 type Solid = { min: Vec; max: Vec }
 export type Contact = (p: Vec, radius: number) => Vec | undefined
 
-// Take a local snapshot at the casualty tick. A later door opening, a
-// destroyed wall or a moving bystander must not rewrite an earlier fall.
+// Capture contact geometry in simulation time. The visual solver can then
+// run at a higher frequency, including after a seek or a skipped frame.
+export const settleTime = 1.5
+const frequency = 20
+type Track = { unit: Unit; start: number; frames: (Contact | undefined)[] }
+const active = new WeakMap<Battle, Set<Track>>()
+export function trackContacts(b: Battle, unit: Unit) {
+  const frames = [fallContacts(b, unit)]
+  const list = active.get(b) ?? new Set<Track>()
+  list.add({ unit, start: b.time, frames })
+  active.set(b, list)
+  return (elapsed: number) => frames[Math.min(frames.length - 1, Math.floor(elapsed * frequency + 1e-6))]
+}
+
+export function sampleContacts(b: Battle) {
+  const list = active.get(b)
+  if (!list) return
+  for (const t of list) {
+    const age = b.time - t.start
+    if (t.unit.draggedBy?.drag?.linked || t.unit.evacuatedAt != null || age > settleTime + 1e-6) {
+      list.delete(t)
+      continue
+    }
+    if (age * frequency + 1e-6 >= t.frames.length) t.frames.push(fallContacts(b, t.unit))
+  }
+  if (!list.size) active.delete(b)
+}
+
+// Local snapshots contain values only. Later motion and newly opened doors
+// cannot change the contacts that were present at an earlier tick.
 export function fallContacts(b: Battle, u: Unit): Contact | undefined {
   const x = u.x,
     y = u.y,

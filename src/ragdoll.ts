@@ -1,4 +1,4 @@
-import type { Contact } from './fallContacts'
+import { type Contact, settleTime } from './fallContacts'
 import { mix, offset, type Vec } from './body'
 import type { Skeleton } from './animation'
 import type { Unit } from './sim'
@@ -13,7 +13,7 @@ export function collapse(
   ground: (p: Vec) => number,
   u: Unit,
   start: number,
-  contact?: Contact,
+  contactAt: (elapsed: number) => Contact | undefined,
 ) {
   const particles: Particle[] = []
   const constraints: { a: Particle; b: Particle; min: number; max: number }[] = []
@@ -88,20 +88,18 @@ export function collapse(
   // Sample long spans too. Endpoints alone let a dropped rifle straddle
   // a thin wall with the entire receiver passing through the masonry.
   const spans: { a: Particle; b: Particle; t: number; radius: number }[] = []
-  if (contact) {
-    spans.push({ a: hip, b: chest, t: 0.5, radius: 0.17 })
-    for (const l of limbs) {
-      for (const [a, b] of [
-        [l.thigh, l.knee],
-        [l.knee, l.boot],
-        [l.shoulder, l.elbow],
-        [l.elbow, l.hand],
-      ])
-        spans.push({ a, b, t: 0.5, radius: Math.min(a.radius, b.radius) })
-    }
-    const samples = Math.ceil(length / 0.095)
-    for (let i = 1; i < samples; i++) spans.push({ a: stock, b: muzzle, t: i / samples, radius: 0.043 })
+  spans.push({ a: hip, b: chest, t: 0.5, radius: 0.17 })
+  for (const l of limbs) {
+    for (const [a, b] of [
+      [l.thigh, l.knee],
+      [l.knee, l.boot],
+      [l.shoulder, l.elbow],
+      [l.elbow, l.hand],
+    ])
+      spans.push({ a, b, t: 0.5, radius: Math.min(a.radius, b.radius) })
   }
+  const samples = Math.ceil(length / 0.095)
+  for (let i = 1; i < samples; i++) spans.push({ a: stock, b: muzzle, t: i / samples, radius: 0.043 })
   // Correct penetration without adding the positional correction to the
   // velocity. Absorb the inward component and damp sliding at a contact.
   function resolve(node: Particle, d: Vec, weight = 1) {
@@ -123,6 +121,7 @@ export function collapse(
   // Position-based dynamics. Project the bone lengths and joint limits,
   // then resolve ground contacts with tangential friction and restitution.
   function step() {
+    const contact = contactAt((frame + 1) * dt)
     for (const node of particles) {
       const { p, previous } = node
       node.previous = [...p]
@@ -164,7 +163,7 @@ export function collapse(
     frame++
   }
   return (time: number): Skeleton => {
-    const target = Math.round(clamp(time - start, 0, 1.5) / dt)
+    const target = Math.round(clamp(time - start, 0, settleTime) / dt)
     if (target < frame) {
       particles.forEach((node, i) => {
         node.p = [...reset[i].p]

@@ -1,3 +1,4 @@
+import { RouteMonitor } from './routeMonitor'
 import { FlareControl, FlareAim } from './flareControl'
 import { winds, crossing } from './weather'
 import { floors, nextFloor, type Floor } from './floors'
@@ -51,7 +52,7 @@ import { rescueTitle } from './lifeline'
 import { TriagePanel } from './triagePanel'
 import { needsAid, drillResult } from './triage'
 import { TrackingShot, type ShotStyle, closeZoom as shotZoom } from './camera'
-import { CinemaSlate, CinemaTimeline, PersonalReport } from './cinema'
+import { CinemaSlate, CinemaTimeline, PersonalReport, ReplaySoldier } from './cinema'
 import { BattleAudio } from './sound'
 
 function FrontTracker({ b, enabled, toggle }: { b: Battle; enabled: boolean; toggle: () => void }) {
@@ -379,6 +380,23 @@ export function Live({
     shot.current = new TrackingShot()
     track(focus ?? subject)
     film(true)
+  }
+  function replaySoldier() {
+    if (!reviewable) return
+    const id = (focus ?? subject).s.id
+    const start = seek(0)
+    if (!start) return
+    const unit = start.units.find((v) => v.s.id === id)!
+    setPerception(false)
+    setAutoPause(false)
+    showTriage(false)
+    lens.current = 1
+    shot.current = new TrackingShot()
+    track(unit)
+    film(true)
+    setPersonal(true)
+    setStyle('Auto')
+    pause(false)
   }
   function track(unit: Unit) {
     setFloor('Auto')
@@ -732,7 +750,7 @@ export function Live({
       if (
         confirm ||
         aiming ||
-        (b.outcome && !['c', 'v', '0', 'escape'].includes(e.key.toLowerCase())) ||
+        (b.outcome && !['c', 'v', 'r', '0', 'escape'].includes(e.key.toLowerCase())) ||
         e.defaultPrevented ||
         e.ctrlKey ||
         e.metaKey ||
@@ -742,6 +760,8 @@ export function Live({
         return
       if (e.key.toLowerCase() === 'c' || (cinema && e.key === 'Escape')) {
         if (!e.repeat) toggleCinema()
+      } else if (reviewable && e.key.toLowerCase() === 'r') {
+        if (!e.repeat) replaySoldier()
       } else if (cinema && e.key.toLowerCase() === 'v') {
         if (!e.repeat) setPersonal((v) => !v)
       } else if (showFlare && !replay && b.canFlare && e.key.toLowerCase() === 'l') {
@@ -1154,6 +1174,7 @@ export function Live({
               b={b}
               focus={focus}
               track={track}
+              replay={reviewable ? replaySoldier : undefined}
               style={style}
               personal={personal}
               toggle={() => setPersonal((v) => !v)}
@@ -1185,6 +1206,9 @@ export function Live({
           {cinema && focus && personal && <PersonalReport b={b} u={focus} />}
           {showTracker && !terrainMoment && (
             <FrontTracker b={b} enabled={displayFront} toggle={() => setMarkFront((v) => !v)} />
+          )}
+          {cinema && personal && focus && reviewable && (
+            <RouteMonitor key={focus.s.id} b={b} u={focus} seek={seek} />
           )}
           {terrainMoment && (
             <div className="terrainMoment" role="status">
@@ -1446,6 +1470,7 @@ export function Live({
                           : 'Draw'
                       : done}
               </h2>
+              {reviewable && !cinema && <ReplaySoldier start={replaySoldier} />}
               <button className="primary" onClick={() => finish(b)}>
                 {moment
                   ? 'Back to results'
