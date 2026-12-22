@@ -30,6 +30,7 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  medic?: boolean
   deputy?: boolean
   buddy?: number
   role?: TeamRole
@@ -66,6 +67,12 @@ export function defaults(): Setup {
   })
   return { map: 3, objective: 0, seed: 42822, teams: [squad(0), squad(1)] }
 }
+export function medicDrill() {
+  const setup = defaults()
+  setup.seed = 42826
+  for (const squad of setup.teams) squad.roster[1].medic = true
+  return setup
+}
 export function member(config: Slot, side: number) {
   const s = soldier(config.face)
   const rng = random(122 + config.face * 813)
@@ -74,6 +81,7 @@ export function member(config: Slot, side: number) {
   s.gun = config.gun
   s.plates = config.plates
   s.temperament = config.trait
+  if (config.medic) s.medic = true
   s.buddy = config.buddy
   s.role = config.role
   s.id += side * 100

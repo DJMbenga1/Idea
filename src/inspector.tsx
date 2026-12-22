@@ -77,6 +77,12 @@ function HumanCost({ b, u }: Props) {
       <Meter name="Fear" value={h.fear} color="var(--red)" />
       <Meter name="Adrenaline" value={h.adrenaline} color="var(--gold)" />
       <Meter name="Exhaustion" value={h.exhaustion} color="var(--gold)" />
+      {u.s.history && (
+        <p className="bondLine">
+          {u.s.history.ptsd ? 'PTSD · ' : ''}Trauma {u.s.history.trauma}% · Survivor’s guilt{' '}
+          {u.s.history.guilt}%
+        </p>
+      )}
       {friends.length > 0 && (
         <p className="bondLine">
           Close to {friends.map((v) => last(v.s) + ' (' + bond(b, u, v) + '%)').join(', ')}
@@ -106,6 +112,17 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         </div>
         <h2>{action.title}</h2>
         <p>{action.reason}</p>
+        {b.revision >= 13 && (
+          <small>
+            {u.medic ? 'Field medic' : 'Field kit'} · Dressings {Number(u.kit) + u.sparesMedical} ·
+            Evacuations {u.evacuations}
+          </small>
+        )}
+        {u.drag && (
+          <small>
+            Evacuation · {last(u.drag.patient.s)} · {Math.ceil(distance(u, u.drag.exit))} m to collection
+          </small>
+        )}
         {delayed && <small>Ready in {(m.readyAt - b.time).toFixed(2)}s</small>}
         {u.human.response && action.reason !== u.human.response.detail && (
           <p className="fieldReaction">
@@ -536,7 +553,13 @@ export function Inspector({
                     v.side === side && (
                       <option key={i} value={i}>
                         {v.s.name}
-                        {v.human.surrendered ? ' · Surrendered' : v.down ? ' · Down' : ''}
+                        {v.evacuatedAt != null
+                          ? ' · Evacuated'
+                          : v.human.surrendered
+                            ? ' · Surrendered'
+                            : v.down
+                              ? ' · Down'
+                              : ''}
                       </option>
                     ),
                 )}
@@ -692,11 +715,13 @@ export function StudyControls({
             value={stop}
             onChange={(e) => setStop(e.target.value as Stop)}
           >
-            {stops.map((s) => (
-              <option key={s} value={s}>
-                Next {s}
-              </option>
-            ))}
+            {stops
+              .filter((s) => s !== 'evacuation' || b.revision >= 13)
+              .map((s) => (
+                <option key={s} value={s}>
+                  Next {s}
+                </option>
+              ))}
           </select>
         </div>
       </div>

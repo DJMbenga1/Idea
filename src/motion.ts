@@ -20,6 +20,7 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
           ? 0.74
           : 1
   return (
+    (u.drag?.linked ? 0.64 : 1) *
     (2.34 + u.s.stats.Fitness * 0.081 - load * 0.061) *
     (1 - u.fatigue * 0.004) *
     (1 - u.human.shock * 0.005 - u.human.exhaustion * 0.002) *

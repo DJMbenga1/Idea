@@ -331,7 +331,14 @@ function facingAlong(u: Unit, c: Contact, angle: number) {
 // Distress is only registered when the fall can be seen or heard nearby.
 // An unwitnessed casualty can still be discovered on a subsequent scan.
 export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) {
-  if (u === mate || u.down || u.reserve || u.side !== mate.side || u.mind.witnessed.has(mate.s.id))
+  if (
+    mate.evacuatedAt != null ||
+    u === mate ||
+    u.down ||
+    u.reserve ||
+    u.side !== mate.side ||
+    u.mind.witnessed.has(mate.s.id)
+  )
     return
   const d = distance(u, mate)
   if (d > 24) return

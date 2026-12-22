@@ -92,6 +92,21 @@ export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: nu
   u.lastThreat = b.time
   u.stress = clamp(u.stress + amount + (jump && u.trait === 'Watchful' ? 5 : 0))
   if (b.revision >= 12) startle(u, amount * 0.52 + (jump ? 5 : 0))
+  if (b.revision >= 13 && jump && u.s.history?.ptsd && b.time >= u.nextTrigger) {
+    u.nextTrigger = b.time + 14
+    u.stress = clamp(u.stress + 12)
+    startle(u, 16)
+    u.duckUntil = Math.max(u.duckUntil, b.time + 0.85)
+    u.aimed = u.burst = 0
+    note(
+      b,
+      u,
+      'Judgment',
+      'Trauma reminder',
+      'Sudden fire brought back a previous incident. Aim interrupted.',
+    )
+    b.log(b.name(u) + ' · Trauma reminder', 'neutral', u)
+  }
   if (jump) {
     u.nextThink = Math.min(u.nextThink, b.time + 0.1)
     u.nextCover = 0

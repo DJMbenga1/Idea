@@ -25,10 +25,17 @@ export const stops = [
   'reaction',
   'wound',
   'aid',
+  'evacuation',
 ] as const
 export type Stop = (typeof stops)[number]
 export function fieldEvent(stop: Stop) {
-  return stop === 'collapse' || stop === 'breach' || stop === 'malfunction' || stop === 'reload'
+  return (
+    stop === 'evacuation' ||
+    stop === 'collapse' ||
+    stop === 'breach' ||
+    stop === 'malfunction' ||
+    stop === 'reload'
+  )
 }
 
 export function weaponStop(b: Battle, stop: 'reload' | 'malfunction') {
@@ -45,6 +52,8 @@ export function weaponStop(b: Battle, stop: 'reload' | 'malfunction') {
 export function occurred(b: Battle, u: Unit, stop: Stop) {
   const m = u.mind
   switch (stop) {
+    case 'evacuation':
+      return b.units.some((v) => v.drag?.linkedAt === b.time || v.evacuatedAt === b.time)
     case 'command':
       return b.handovers.some(
         (h) => h.side === u.side && (h.at === b.time || h.candidates.some((c) => c.received === b.time)),

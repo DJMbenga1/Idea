@@ -749,7 +749,10 @@ export function draw(
   const size = figureScale(cam.zoom)
   if (focus) {
     const partner =
-      focus.aid?.patient ?? (focus.down ? b.units.find((u) => u.aid?.patient === focus) : undefined)
+      focus.drag?.patient ??
+      focus.draggedBy ??
+      focus.aid?.patient ??
+      (focus.down ? b.units.find((u) => u.aid?.patient === focus) : undefined)
     if (partner && partner !== focus && Math.abs(partner.x - focus.x) < 3) {
       cam.x = (focus.x + partner.x) / 2
       cam.y = (screenY(b, focus) + screenY(b, partner)) / 2 - 0.45 * size
@@ -781,7 +784,7 @@ export function draw(
       g.strokeStyle = c + 'cc'
       g.stroke()
     }
-    shadow(g, u, b, size, time, gore)
+    shadow(g, u, b, u.drag?.linked || u.draggedBy?.drag?.linked ? 1 : size, time, gore)
   }
   figures?.render(b, cam, width, height, scale, gore, time, observer)
   if (flight) {
@@ -798,6 +801,27 @@ export function draw(
     overlay.restore()
   }
   if (!observer) effects(overlay, b, gore, time)
+  for (const u of shown) {
+    if (!u.drag || (observer && observer.side !== u.side)) continue
+    const q = u.drag.exit
+    overlay.save()
+    overlay.strokeStyle = '#91f5d2'
+    overlay.lineWidth = 1.5 / scale
+    overlay.beginPath()
+    overlay.moveTo(u.x, screenY(b, u))
+    for (const p of u.path) overlay.lineTo(p.x, screenY(b, p))
+    overlay.setLineDash([4 / scale, 4 / scale])
+    overlay.stroke()
+    overlay.translate(q.x, screenY(b, q))
+    overlay.scale(1 / scale, 1 / scale)
+    overlay.fillStyle = '#102721'
+    overlay.fillRect(-28, -10, 56, 20)
+    overlay.fillStyle = '#91f5d2'
+    overlay.font = 'bold 11px monospace'
+    overlay.textAlign = 'center'
+    overlay.fillText('+ EVAC', 0, 4)
+    overlay.restore()
+  }
   if (signal == null && plot == null && selected && cam.zoom < 6)
     annotate(overlay, b, selected, scale, (p) => screenY(b, p), !!observer)
   if (observer && routeIndex != null)

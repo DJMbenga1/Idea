@@ -14,6 +14,7 @@ import {
   type Soldier,
   type RecordBattle,
 } from './model'
+import { recoverHistory, recordService } from './history'
 import { injuryName } from './care'
 import { Battle, captureTime, type Unit, type Outcome } from './sim'
 
@@ -38,6 +39,7 @@ export type Result = {
   status: string
   rating: number
   improvement?: string
+  notes?: string[]
 }
 export type Report = {
   day: number
@@ -50,7 +52,11 @@ export type Report = {
   results: Result[]
   standing: Standing
 }
+export type Captive = { soldier: Soldier; by: Faction; since: number; returnDay: number }
+export type Prisoner = { id: string; name: string; army: Faction; since: number }
 export interface Company {
+  captives?: Captive[]
+  prisoners?: Prisoner[]
   day: number
   funds: number
   control: Partial<Record<number, Faction>>
@@ -91,10 +97,11 @@ export function loadCompany(raw: string | null): Company {
   )
 }
 export const maxTeam = 12
+export const strength = (c: Company) => c.team.length + (c.captives?.length ?? 0)
 export const payroll = (c: Company) => c.team.reduce((sum, s) => sum + s.pay + (s.training ? 40 : 0), 0)
 export const available = (c: Company) => c.pool.filter((s) => c.rep >= 30 || s.pay <= 150)
 export const bankrupt = (c: Company) =>
-  c.funds < 0 || (!c.team.length && !available(c).some((s) => s.fee <= c.funds))
+  c.funds < 0 || (!strength(c) && !available(c).some((s) => s.fee <= c.funds))
 export function createCompany(): Company {
   const founders = [soldier(0), soldier(1)]
   founders[0].bonds = { 1: 75 }
@@ -149,7 +156,7 @@ export function post(c: Company, text: string, amount: number) {
 }
 export function hire(c: Company, id: number) {
   const s = available(c).find((p) => p.id === id)
-  if (!s || c.funds < s.fee || c.team.length >= maxTeam) return
+  if (!s || c.funds < s.fee || strength(c) >= maxTeam) return
   if (!c.team.length) c.leader = id
   c.team.push(s)
   c.pool = c.pool.filter((p) => p !== s)
@@ -179,12 +186,59 @@ export function develop(s: Soldier, points: number) {
     return focus
   }
 }
+export const counsellingCost = 120
+export const releaseCost = 600
+export function counsel(c: Company, id: number) {
+  const s = c.team.find((t) => t.id === id)
+  if (!s?.history || s.history.counselledDay === c.day || c.funds < counsellingCost || c.battle) return
+  if (!s.history.trauma && !s.history.guilt && !Object.keys(s.history.resentment).length) return
+  post(c, 'Counselling · ' + last(s), -counsellingCost)
+  recoverHistory(s, true)
+  s.history.counselledDay = c.day
+}
+
+function repatriate(c: Company, entry: Captive) {
+  c.captives = c.captives!.filter((v) => v !== entry)
+  const s = entry.soldier
+  if (!c.team.length) c.leader = s.id
+  c.team.push(s)
+  mail(
+    c,
+    last(s) + ' returned from captivity',
+    s.name + ' is back with the company. Check fitness and medical leave before deployment.',
+    'Personnel',
+  )
+}
+
+export function releasePrisoner(c: Company, id: string) {
+  if (c.battle) return
+  const p = c.prisoners?.find((v) => v.id === id)
+  if (!p) return
+  c.prisoners = c.prisoners!.filter((v) => v !== p)
+  mail(c, 'Prisoner repatriated', p.name + ' returned to the ' + armies[p.army] + '.', 'Personnel')
+}
+
+export function secureReturn(c: Company, id: number, exchange?: string) {
+  const held = c.captives?.find((v) => v.soldier.id === id)
+  if (!held || c.battle) return
+  if (exchange != null) {
+    const p = c.prisoners?.find((v) => v.id === exchange && v.army === held.by)
+    if (!p) return
+    releasePrisoner(c, p.id)
+  } else {
+    if (c.funds < releaseCost) return
+    post(c, 'Negotiated release · ' + last(held.soldier), -releaseCost)
+  }
+  repatriate(c, held)
+}
+
 export function advance(c: Company, deployed: number[] = []) {
   const expense = payroll(c)
   if (expense) post(c, 'Daily pay & training', -expense)
   c.day++
   for (const s of c.team) {
     if (deployed.includes(s.id)) continue
+    recoverHistory(s)
     if (s.recovery) {
       s.recovery = s.recovery.filter((w) => --w.days > 0)
       if (!s.recovery.length) delete s.recovery
@@ -216,11 +270,18 @@ export function advance(c: Company, deployed: number[] = []) {
     s.fitness = clamp(s.fitness + (s.training && !s.days ? 15 : 35))
     s.morale = clamp(s.morale + 3)
   }
+  for (const entry of c.captives ?? []) if (c.day >= entry.returnDay) repatriate(c, entry)
+  for (const prisoner of c.prisoners ?? [])
+    if (c.day - prisoner.since >= 7) releasePrisoner(c, prisoner.id)
   if ((c.day - 1) % 4 === 0) {
     c.pool = []
     while (c.pool.length < 4) {
       const s = soldier(c.next++)
-      if (!c.team.some((p) => p.face === s.face) && !c.pool.some((p) => p.face === s.face))
+      if (
+        !c.team.some((p) => p.face === s.face) &&
+        !c.captives?.some((p) => p.soldier.face === s.face) &&
+        !c.pool.some((p) => p.face === s.face)
+      )
         c.pool.push(s)
     }
     mail(
@@ -247,7 +308,7 @@ export function bulletin(m: Mission, outcome: Outcome) {
   return 'The ' + armies[victor] + ' controls ' + m.location + '.'
 }
 function updateBonds(c: Company, deployed: Unit[]) {
-  for (const s of c.team) {
+  for (const s of [...c.team, ...(c.captives ?? []).map((v) => v.soldier)]) {
     const u = deployed.find((v) => v.s.id === s.id)
     for (const mate of deployed) {
       if (mate === u) continue
@@ -270,11 +331,17 @@ function updateBonds(c: Company, deployed: Unit[]) {
           )
         }
         if (s.bonds) delete s.bonds[id]
+        if (s.history) delete s.history.resentment[id]
       } else if (u) {
         const supported = u.mind.team.mates.get(id)?.helped ?? 0
         const aid = u.treatedBy === id || mate.treatedBy === u.s.id
         s.bonds ??= {}
-        s.bonds[id] = clamp(attachment + 12 + Math.min(8, supported * 2) + (aid ? 20 : 0))
+        s.bonds[id] = clamp(
+          attachment +
+            (s.history?.resentment[id] ? -6 : 12) +
+            Math.min(8, supported * 2) +
+            (aid ? 20 : 0),
+        )
       }
     }
   }
@@ -285,6 +352,7 @@ function status(u: Unit, s: Soldier) {
   if (u.dead) return 'Killed'
   if (u.lost) return 'Retired · ' + u.lost
   const injury = s.days ? s.injury + ' · ' + s.days + 'd' : ''
+  if (u.evacuatedAt != null) return 'Evacuated' + (injury ? ' · ' + injury : '')
   if (u.human.surrendered) return 'Surrendered' + (injury ? ' · ' + injury : '')
   return injury || (s.recovery?.length ? 'Recovering' : 'Unhurt')
 }
@@ -302,8 +370,26 @@ export function settle(c: Company, b: Battle) {
   const results: Result[] = []
   const deployed: number[] = []
   let cost = 0
-  for (const u of b.allies) {
+  const roster = b.allies
+  const field = roster.filter((u) => !u.reserve)
+  if (b.revision >= 13 && win) {
+    for (const v of b.units)
+      if (v.side && v.human.surrendered && !v.dead) {
+        c.prisoners ??= []
+        c.prisoners.push({ name: v.s.name, army: m.enemy, since: c.day, id: c.day + '-' + v.s.id })
+        mail(
+          c,
+          'Prisoner in custody',
+          v.s.name +
+            ' surrendered. Release or exchange him under Personnel. Automatic repatriation in seven days.',
+          'Personnel',
+        )
+      }
+  }
+  for (const u of roster) {
     const s = c.team.find((p) => p.id === u.s.id)!
+    const captured = b.revision >= 13 && !win && u.human.surrendered && !u.dead && !u.lost
+    const notes: string[] = []
     if (!u.reserve) {
       deployed.push(s.id)
       s.ops++
@@ -331,6 +417,7 @@ export function settle(c: Company, b: Battle) {
         )
       } else if (u.injury) {
         s.days = (u.down ? 3 : 1) + (u.bleeding > 0.7 || u.blood < 65 ? 1 : 0)
+        if (u.evacuatedAt != null) s.days = Math.max(1, s.days - 1)
         const worst = u.wounds.reduce<(typeof u.wounds)[number] | undefined>(
           (a, w) => (!a || w.severity > a.severity ? w : a),
           undefined,
@@ -352,7 +439,24 @@ export function settle(c: Company, b: Battle) {
         cost += u.down ? 225 : 85
       }
     }
-    const improvement = !u.dead && !u.lost && !u.reserve ? develop(s, win ? 50 : 30) : undefined
+    if (b.revision >= 13 && !u.reserve && !u.dead && !u.lost) {
+      if (u.evacuations) notes.push('Medical evacuations · ' + u.evacuations)
+      notes.push(...recordService(s, u, field, c.day, captured))
+      if (captured) {
+        s.training = false
+        c.captives ??= []
+        c.captives.push({ soldier: s, by: m.enemy, since: c.day, returnDay: c.day + 6 })
+        c.team = c.team.filter((v) => v !== s)
+        mail(
+          c,
+          last(s) + ' taken prisoner',
+          armies[m.enemy] + ' holds ' + s.name + '. Arrange release or an exchange under Personnel.',
+          'Personnel',
+        )
+      }
+    }
+    const improvement =
+      !captured && !u.dead && !u.lost && !u.reserve ? develop(s, win ? 50 : 30) : undefined
     results.push({
       id: s.id,
       name: s.name,
@@ -360,12 +464,14 @@ export function settle(c: Company, b: Battle) {
       shots: u.shots,
       hits: u.hits,
       kills: u.kills,
-      status: status(u, s),
+      status: captured ? 'POW · ' + armies[m.enemy] : status(u, s),
+      ...(notes.length ? { notes } : {}),
       rating: u.reserve
         ? 0
         : clamp(
             5.5 +
               u.helped * 0.9 +
+              u.evacuations * 0.6 +
               u.hits * 0.61 +
               u.pins * 0.004 +
               (win ? 1 : 0) +
@@ -377,11 +483,7 @@ export function settle(c: Company, b: Battle) {
       improvement,
     })
   }
-  if (b.revision >= 12)
-    updateBonds(
-      c,
-      b.allies.filter((u) => !u.reserve),
-    )
+  if (b.revision >= 12) updateBonds(c, field)
   if (!c.team.some((s) => s.id === c.leader)) c.leader = c.team[0]?.id ?? -1
   if (b.outcome === 'Timed out') delete c.control[m.map]
   else c.control[m.map] = win ? m.client : m.enemy

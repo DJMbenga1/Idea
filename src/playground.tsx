@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import {
   currentRules,
+  type Rules,
   attributes,
   last,
   clock,
@@ -54,6 +55,7 @@ import {
   teamName,
   slot,
   defaults,
+  medicDrill,
   member,
   toPlan,
 } from './scenario'
@@ -69,7 +71,17 @@ function restore() {
 function randomSeed() {
   return Math.floor(Math.random() * 999999) + 1
 }
-function Team({ squad, side, change }: { squad: Squad; side: number; change: (s: Squad) => void }) {
+function Team({
+  squad,
+  side,
+  change,
+  medical,
+}: {
+  medical: boolean
+  squad: Squad
+  side: number
+  change: (s: Squad) => void
+}) {
   const { roster, route, order } = squad
   const [editing, edit] = useState<number>()
   const selected = editing == null ? undefined : roster[editing]
@@ -184,6 +196,29 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
           </select>
         </div>
       )}
+      {medical && (
+        <div className="radioSetting">
+          <UserCheck size={15} />
+          <span>Field medic</span>
+          <select
+            aria-label={teamName[side] + ' medic'}
+            value={roster.findIndex((v) => v.medic)}
+            onChange={(e) =>
+              change({
+                ...squad,
+                roster: roster.map((v, i) => ({ ...v, medic: i === +e.target.value })),
+              })
+            }
+          >
+            <option value={-1}>None</option>
+            {roster.map((v, i) => (
+              <option key={i} value={i}>
+                {member(v, side).name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="radioSetting">
         <Radio size={15} />
         <span>Team radio</span>
@@ -207,6 +242,7 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
                 <b>{s.name}</b>
                 <small>
                   {i === 0 ? 'Leader · ' : squad.coordination !== 'Pairs' && p.deputy ? 'Deputy · ' : ''}
+                  {medical && p.medic ? 'Medic · ' : ''}
                   {levels[p.level]}
                   {p.role && p.role !== 'Flexible' ? ' · ' + p.role : ''}
                 </small>
@@ -553,6 +589,13 @@ function SoldierReport({
           <b>{u.helped}</b>
         </div>
       </div>
+      {b.revision >= 13 && (
+        <p>
+          {u.medic ? 'Field medic' : 'Field kit'} · Dressings left {Number(u.kit) + u.sparesMedical} ·
+          Evacuations {u.evacuations}
+          {u.evacuatedAt != null ? ' · Evacuated at ' + clock(u.evacuatedAt) : ''}
+        </p>
+      )}
       {b.revision >= 12 && (
         <p>
           Shock {Math.round(u.human.shock)}% · Fear {Math.round(u.human.fear)}% · Adrenaline{' '}
@@ -848,7 +891,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
   )
 }
 export function Playground() {
-  const [legacy, setLegacy] = useState(false)
+  const [version, setVersion] = useState<Rules>(currentRules)
   const [setup, set] = useState(restore),
     [live, run] = useState<Plan>(),
     [result, end] = useState<Battle>()
@@ -885,7 +928,7 @@ export function Playground() {
   if (live)
     return (
       <Live
-        record={{ rules: legacy ? '0.6.11' : currentRules, plan: live, tick: 0, commands: [] }}
+        record={{ rules: version, plan: live, tick: 0, commands: [] }}
         replay={false}
         save={() => {}}
         finish={(battle) => {
@@ -970,9 +1013,20 @@ export function Playground() {
                 </p>
               </div>
               <button
+                className="secondary"
+                onClick={() => {
+                  const drill = medicDrill()
+                  setVersion(currentRules)
+                  set(drill)
+                  type(String(drill.seed))
+                }}
+              >
+                Medic drill
+              </button>
+              <button
                 className="text"
                 onClick={() => {
-                  setLegacy(false)
+                  setVersion(currentRules)
                   set(defaults())
                   type(String(defaults().seed))
                 }}
@@ -987,11 +1041,12 @@ export function Playground() {
                 <label htmlFor="simulation">Simulation</label>
                 <select
                   id="simulation"
-                  value={legacy ? 'legacy' : 'current'}
-                  onChange={(e) => setLegacy(e.target.value === 'legacy')}
+                  value={version}
+                  onChange={(e) => setVersion(e.target.value as Rules)}
                 >
-                  <option value="current">v{currentRules} — The human cost</option>
-                  <option value="legacy">v0.6.11 — Legacy replays</option>
+                  <option value={currentRules}>v{currentRules} — After combat</option>
+                  <option value="0.7.0">v0.7.0 — The human cost</option>
+                  <option value="0.6.11">v0.6.11 — Legacy replays</option>
                 </select>
                 <label htmlFor="terrain">Terrain</label>
                 <select
@@ -1028,6 +1083,7 @@ export function Playground() {
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team
+                  medical={version === currentRules}
                   key={i}
                   squad={s}
                   side={i}

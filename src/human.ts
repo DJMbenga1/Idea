@@ -1,3 +1,4 @@
+import { speak } from './voice'
 import { distance } from './arena'
 import { clamp, last } from './model'
 import { cancelAid, changeStance } from './care'
@@ -38,7 +39,9 @@ export function breakingPoint(u: Unit) {
       experience(u) * 14 +
       (u.trait === 'Cautious' ? -5 : u.trait === 'Assertive' ? 4 : 0) -
       u.human.exhaustion * 0.22 -
-      u.human.shock * 0.16,
+      u.human.shock * 0.16 -
+      (u.s.history?.trauma ?? 0) * 0.1 -
+      (u.s.history?.guilt ?? 0) * 0.08,
     38,
     98,
   )
@@ -78,7 +81,10 @@ export function recover(b: Battle, u: Unit, dt: number) {
 export function bond(b: Battle, u: Unit, mate: Unit) {
   if (b.revision < 12 || u.side !== mate.side || u === mate) return 0
   const paired = mate.slot === (u.s.buddy ?? u.slot ^ 1)
-  return Math.max(u.s.bonds?.[mate.s.id] ?? 0, paired ? (b.plan.adversary || u.side ? 65 : 20) : 0)
+  return clamp(
+    Math.max(u.s.bonds?.[mate.s.id] ?? 0, paired ? (b.plan.adversary || u.side ? 65 : 20) : 0) -
+      (u.s.history?.resentment[mate.s.id] ?? 0),
+  )
 }
 
 function respond(b: Battle, u: Unit, kind: Reaction, duration: number, detail: string, mate?: Unit) {
@@ -103,6 +109,8 @@ function loseComposure(b: Battle, u: Unit, frozen: boolean, reason: string, mate
   u.pinned = true
   const kind = frozen ? 'Frozen' : 'Panicking'
   u.state = kind
+  u.breakdowns++
+  speak(b, u, 'panic')
   respond(b, u, kind, duration, reason, mate)
 }
 
@@ -110,6 +118,7 @@ export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
   const attachment = bond(b, u, mate)
   alarm(u, (seen ? 14 : 9) + attachment * 0.38)
   if (attachment < 50 || u.panickedUntil > b.time || u.human.surrendered) return
+  if (mate.dead) speak(b, u, 'loss')
   const detail = (seen ? 'Saw ' : 'Heard ') + last(mate.s) + ' go down. Bond ' + attachment + '%. '
   const veteran = experience(u)
   const steady = u.s.stats.Composure + veteran * 8 - u.human.exhaustion * 0.12
@@ -144,17 +153,27 @@ export function checkNerve(b: Battle, u: Unit) {
   if (u.down || u.reserve || u.panickedUntil || b.time <= u.ralliedAt + 4) return
   const margin = pressure(u) - breakingPoint(u)
   if (margin < 0) return
+  const isolated = !b.units.some(
+    (v) => v !== u && v.side === u.side && !v.reserve && !v.down && distance(u, v) < 14,
+  )
+  const opponentWithin = (range: number) =>
+    u.mind.contacts.some((c) => c.visible && distance(u, c) < range)
   const cornered =
-    u.mind.contacts.some((c) => c.visible && distance(u, c) < 15) &&
-    !b.units.some((v) => v !== u && v.side === u.side && !v.reserve && !v.down && distance(u, v) < 14)
-  if (
-    cornered &&
+    opponentWithin(15) &&
     ((!u.mag && !u.ammo) || (margin > 9 && (u.blood < 82 || u.human.exhaustion > 48 || u.s.morale < 50)))
-  ) {
+  // An isolated witness who has already broken once may give up on the next
+  // breakdown. A radio report alone cannot establish a captor's location.
+  const overwhelmed =
+    b.revision >= 13 &&
+    u.mind.witnessed.size > 0 &&
+    u.human.fear >= 75 &&
+    opponentWithin(u.breakdowns > 0 ? 30 : 18)
+  if (isolated && (cornered || overwhelmed)) {
     stop(b, u)
     u.down = u.human.surrendered = true
     u.fell = b.time
     u.state = 'Surrendered'
+    speak(b, u, 'surrender')
     u.target = undefined
     u.cover = undefined
     u.pinned = false

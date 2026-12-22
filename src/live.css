@@ -308,3 +308,20 @@
   background: #13171bc9;
   padding: 6px 9px;
 }
+.battleCaption {
+  position: absolute;
+  left: 50%;
+  bottom: 62px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: #f0f6ec;
+  background: #070f0dea;
+  padding: 7px 12px;
+  font-size: 13px;
+  border: 1px solid #b2d4ca40;
+  text-align: center;
+}
+.battleCaption b {
+  margin-right: 8px;
+  text-transform: uppercase;
+}

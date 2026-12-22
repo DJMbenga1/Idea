@@ -529,7 +529,7 @@ export class Figures {
     const gun = u.s.gun
     const stock = gun === 1 ? dim : gun === 2 ? 0x704023 : 0xa35e2c
     const length = weapons[gun].length
-    if (treating || u.human.surrendered || u.human.response?.kind === 'Frozen')
+    if (treating || u.drag?.linked || u.human.surrendered || u.human.response?.kind === 'Frozen')
       this.strap(offset(shoulders, -0.13, 0.102, 0.02), barrel(0.4), 0.016, harness)
     const axis = barrel(0),
       tip = barrel(1)
@@ -679,8 +679,13 @@ export class Figures {
         observable(u, observer) &&
         Math.abs(u.x - cam.x) < c.right + 4 &&
         Math.abs(u.y * 0.714 - cam.y) < c.top + 7
-      )
+      ) {
+        // The grip and casualty must stay in contact even at map zoom.
+        const normal = this.size
+        if (u.drag?.linked || u.draggedBy?.drag?.linked) this.size = 1
         this.unit(u, b, gore, time)
+        this.size = normal
+      }
     this.flush()
   }
 }

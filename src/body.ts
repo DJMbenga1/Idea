@@ -100,8 +100,10 @@ function rig(u: Unit, time: number, stance: Stance) {
   const fall = u.down && !surrender ? clamp(elapsed / (prone ? 0.36 : low ? 0.61 : 0.79), 0, 1) : 0
   const f = fall * fall * (3 - 2 * fall)
   const side = hit?.limb?.startsWith('left') ? -1 : hit?.limb ? 1 : u.s.id % 2 ? 1 : -1
-  const twist = u.down ? Math.sin(u.fell * 5 + u.s.id * 4.3) : 0
-  const fallenDirection = prone ? -1 : 1
+  const hauled = u.draggedBy?.drag?.linked
+  const pulling = u.drag?.linked
+  const twist = u.down && !hauled ? Math.sin(u.fell * 5 + u.s.id * 4.3) : 0
+  const fallenDirection = prone && !hauled ? -1 : 1
   const angle = u.face + f * twist * 0.93
   const leg =
     u.injuries.find((l) => l.endsWith('leg')) ?? u.s.recovery?.find((w) => w.part === 'leg')?.limb
@@ -128,7 +130,8 @@ function rig(u: Unit, time: number, stance: Stance) {
     [0, 0, 0.15],
     Math.min(1, f + drop),
   )
-  const lean = shock * 0.11 + (u.moving ? 0.09 : 0) + torso * 0.13 + (caring ? 0.15 : 0)
+  const lean =
+    (pulling ? 0.19 : 0) + shock * 0.11 + (u.moving ? 0.09 : 0) + torso * 0.13 + (caring ? 0.15 : 0)
   const del = u.threatAngle - u.face
   const shoulders = mix(
     prone
@@ -139,14 +142,14 @@ function rig(u: Unit, time: number, stance: Stance) {
           Math.sin(del) * reflex * 0.09 - guard * side * 0.05,
           0.485 + breath - lean * 0.44 - torso * 0.055,
         ),
-    [-0.49 * fallenDirection, side * 0.12, 0.18 + breath],
+    [-0.49 * fallenDirection, hauled ? 0 : side * 0.12, (hauled ? 0.39 : 0.18) + breath],
     f,
   )
   const head = mix(
     prone
       ? [0.41, 0, 0.42 + breath - flinch * 0.085]
       : offset(shoulders, 0.063 + lean * 0.33 + flinch * 0.081, 0, 0.216 - (flinch + guard) * 0.049),
-    [-0.735 * fallenDirection, side * 0.16, 0.147 + breath],
+    [-0.735 * fallenDirection, hauled ? 0 : side * 0.16, (hauled ? 0.42 : 0.147) + breath],
     f,
   )
   const gun = mix(
@@ -170,7 +173,7 @@ function rig(u: Unit, time: number, stance: Stance) {
     guard * (prone ? 0.095 : 0.53) -
     flinch * 0.23
   const barrel = (length: number, z = 0): Vec =>
-    caring || surrender || frozen
+    pulling || caring || surrender || frozen
       ? prone
         ? offset(hip, -0.5 + length, 0.42, 0.12 + z * 0.5)
         : offset(
@@ -234,7 +237,9 @@ function rig(u: Unit, time: number, stance: Stance) {
         Math.min(1, u.jam * 5),
       )
     }
-    if (surrender) {
+    if (pulling) {
+      hand = [0.55, j * 0.18, 0.42]
+    } else if (surrender) {
       hand = offset(shoulder, 0.13, j * 0.14, 0.37 + Math.sin(time * 6 + j) * 0.012)
     } else if (frozen) {
       hand = offset(head, 0.04, j * 0.132, 0.015)

@@ -7,6 +7,7 @@ import type { Battle, Unit } from './sim'
 
 export function observable(u: Unit, observer?: Unit) {
   return (
+    u.evacuatedAt == null &&
     !u.reserve &&
     (!observer ||
       u.side === observer.side ||

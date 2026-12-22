@@ -439,6 +439,13 @@ export function intention(b: Battle, u: Unit) {
       title: condition(u),
       reason: 'No further decisions. Review the last observations in History.',
     }
+  if (u.drag)
+    return {
+      title: u.state,
+      reason: u.drag.linked
+        ? 'Pull the casualty to the collection line. Both hands are occupied.'
+        : 'Reach the casualty for evacuation.',
+    }
   if (u.stunnedUntil > b.time)
     return {
       title: 'Recover from impact',

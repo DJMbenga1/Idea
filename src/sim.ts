@@ -1,3 +1,5 @@
+import { type VoiceCue } from './voice'
+import { advanceDrag, releasePatient, type Drag } from './evacuation'
 import { humanState, recover, type Human } from './human'
 import { settleStructures, type Collapse, type Pending } from './collapse'
 import { freshArmor, type Armor } from './armor'
@@ -163,6 +165,16 @@ export interface Unit extends Point, Feed {
   stunnedUntil: number
   pain: number
   kit: boolean
+  medic: boolean
+  sparesMedical: number
+  drag?: Drag
+  draggedBy?: Unit
+  evacuatedAt?: number
+  evacuations: number
+  spokeAt: number
+  friendlyHits: number[]
+  breakdowns: number
+  nextTrigger: number
   aid?: Aid
   nextAid: number
   duckUntil: number
@@ -170,6 +182,7 @@ export interface Unit extends Point, Feed {
   nextShift: number
   helped: number
   lastDrop: number
+  lastTreatment?: number
   treatedAt?: number
   treatedBy?: number
   injuries: Limb[]
@@ -292,6 +305,13 @@ export function makeUnit(
       (s.recovery ?? []).reduce((n, w) => n + w.severity * 48, 0),
     ),
     kit: true,
+    medic: false,
+    sparesMedical: 0,
+    evacuations: 0,
+    spokeAt: -10,
+    friendlyHits: [],
+    breakdowns: 0,
+    nextTrigger: 0,
     nextAid: 0,
     duckUntil: -1,
     threatAngle: 0,
@@ -329,6 +349,7 @@ export class Battle {
   rounds: Round[] = []
   traces: Streak[] = []
   events: Event[] = []
+  voices: VoiceCue[] = []
   weaponEvents: WeaponEvent[] = []
   orders: Command[] = []
   dirty = false
@@ -370,7 +391,9 @@ export class Battle {
     public rules: Rules = currentRules,
   ) {
     // Keep the existing sequential physics feature gates across minor releases.
-    this.revision = rules === '0.7.0' ? 12 : Number(rules.split('.')[2])
+    this.revision = rules.startsWith('0.7.')
+      ? 12 + Number(rules.split('.')[2])
+      : Number(rules.split('.')[2])
     const { team, mission, reserve, start, route } = plan
     this.center = objective(mission.defend)
     this.duration = mission.defend ? 60 : limit
@@ -413,6 +436,15 @@ export class Battle {
     }
     this.oppositionLeader = this.units[team.length]
     for (const u of this.units) {
+      if (this.revision >= 13) {
+        u.medic = !!u.s.medic
+        u.sparesMedical = u.medic ? 2 : 0
+        const history = u.s.history
+        if (history) {
+          u.human.fear = history.trauma * 0.2 + history.guilt * 0.12
+          u.human.exhaustion = history.trauma * 0.15
+        }
+      }
       u.squad.commander = this.commander(u.side)!.s.id
       u.goal.x += this.center.x - 50
       if (!clear(this.boxes, u, u, 0, 0.42)) u.x = u.side ? 97 : 3
@@ -482,6 +514,7 @@ export class Battle {
   }
   finish(o: Outcome) {
     this.outcome = o
+    for (const u of this.units) if (u.drag) releasePatient(this, u)
     for (const r of this.rounds) record(this, r, 'In flight', 'Battle ended', r.energy)
     this.rounds = []
     for (const u of this.units) finishResponse(this, u, 'Battle ended')
@@ -509,10 +542,15 @@ export class Battle {
     u.stress = clamp(u.stress - dt * (4 + Composure * 0.4 + leadership * 0.18))
     if (!u.moving && this.time - u.lastThreat > 1.4)
       u.fatigue = clamp(u.fatigue - dt * (0.75 + Fitness * 0.075))
+    if (u.drag) {
+      maintain(this, u)
+      if (advanceDrag(this, u, dt)) return
+    }
     if (u.nextThink <= this.time && u.stunnedUntil <= this.time) {
       think(this, u)
       if (u.down) return
       assess(this, u)
+      if (u.drag && advanceDrag(this, u, dt)) return
     } else maintain(this, u)
     if (u.stunnedUntil > this.time) {
       u.moving = false
@@ -661,7 +699,7 @@ export class Battle {
     u.cool = u.burst ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
   }
   fire(u: Unit, v: Unit) {
-    if (v.human.surrendered || u.panickedUntil > this.time) return
+    if (u.drag || v.evacuatedAt != null || v.human.surrendered || u.panickedUntil > this.time) return
     if (!u.chamber || !u.inserted || u.jam || u.reload || u.down || u.reserve) return
     const gun = weapons[u.s.gun]
     const muzzle = launchPoint(this, u, v)

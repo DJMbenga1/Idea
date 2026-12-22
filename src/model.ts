@@ -80,7 +80,20 @@ export interface Recovery {
   severity: number
   days: number
 }
+export interface ServiceHistory {
+  trauma: number
+  guilt: number
+  ptsd: boolean
+  exposures: number
+  lastLoss?: string
+  rescues?: number
+  counselledDay?: number
+  shift?: { from: Temperament; day: number; reason: string }
+  resentment: Record<number, number>
+}
 export interface Soldier {
+  history?: ServiceHistory
+  medic?: boolean
   bonds?: Record<number, number>
   recovery?: Recovery[]
   buddy?: number
@@ -195,6 +208,7 @@ export function soldier(id: number): Soldier {
   }
 }
 export function role(s: Soldier, leader: number) {
+  if (s.medic) return s.id === leader ? 'Leader · Medic' : 'Field medic'
   return s.id === leader ? 'Squad leader' : ['Rifleman', 'Assault', 'Marksman', 'Gunner'][s.gun]
 }
 export const ready = (s: Soldier) => !s.days && s.fitness >= 35
@@ -252,8 +266,9 @@ export interface Command {
   order: Order
   tick: number
 }
-export type Rules = '0.6.5' | '0.6.6' | '0.6.7' | '0.6.8' | '0.6.9' | '0.6.10' | '0.6.11' | '0.7.0'
-export const currentRules: Rules = '0.7.0'
+export type Rules =
+  '0.6.5' | '0.6.6' | '0.6.7' | '0.6.8' | '0.6.9' | '0.6.10' | '0.6.11' | '0.7.0' | '0.7.1'
+export const currentRules: Rules = '0.7.1'
 export interface RecordBattle {
   rules?: Rules
   plan: Plan

@@ -474,11 +474,11 @@ function App() {
             </p>
             <h3>Wounds and first aid</h3>
             <p>
-              Soldiers carry one dressing each. They can treat themselves or move to help nearby
-              casualties when they feel safe. Incoming fire may interrupt treatment. A stabilized
-              casualty stops bleeding and stays out of action. Select a name in playground results to
-              review wounds and replay treatment. Select a name before deployment in the playground to
-              rotate the figure and inspect its gear.
+              Medics carry three dressings. Other soldiers carry one. They can treat themselves or move
+              to help nearby casualties when they feel safe. Incoming fire may interrupt treatment. A
+              stabilized casualty stops bleeding and stays out of action. Select a name in playground
+              results to review wounds and replay treatment. Select a name before deployment in the
+              playground to rotate the figure and inspect its gear.
             </p>
             <h3>The human cost · v0.7</h3>
             <p>
@@ -495,6 +495,24 @@ function App() {
               Adrenaline speeds reactions but narrows vision with fear. Sustained combat lowers each
               soldier’s breaking point. An isolated soldier facing a nearby enemy can surrender and leave
               the fight alive. Use Inspector → Intent and Next reaction to follow these changes.
+            </p>
+            <h3>After combat · v0.7.1</h3>
+            <p>
+              Open a Personnel file to assign a medic. Medics treat wounds faster and can drag stable
+              casualties to the collection line. Fire can interrupt the rescue. Try Playground → Medic
+              drill, then open Inspector and choose Next evacuation. Sound enables spoken calls. Captions
+              stay on when muted.
+            </p>
+            <p>
+              Witnessing a death can leave survivor’s guilt. Repeated trauma can lead to PTSD symptoms,
+              and sudden fire may disrupt aim. Days off and counselling ease the burden. A lasting change
+              in temperament remains. Missed calls and friendly fire breed resentment. Helping each other
+              can rebuild trust.
+            </p>
+            <p>
+              When you secure the field, you hold surrendered opponents. Otherwise your surrendered
+              operators enter captivity. Personnel shows return dates and lets you release prisoners, pay
+              for a return or exchange prisoners with the same army.
             </p>
             <h3>Keep the company running</h3>
             <p>

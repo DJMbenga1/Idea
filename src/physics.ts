@@ -1,3 +1,5 @@
+import { speak } from './voice'
+import { releasePatient } from './evacuation'
 import { circulation } from './human'
 import { splitPieces } from './fragmentation'
 import { advanceFluid, initialFlow } from './fluid'
@@ -31,6 +33,8 @@ export type Impact = Point & {
 
 function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   const first = !u.down
+  if (u.drag) releasePatient(b, u)
+  if (u.draggedBy) releasePatient(b, u.draggedBy)
   if (killed && !u.dead) {
     u.dead = true
     u.conscious = 0
@@ -55,7 +59,7 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   b.log(b.name(u) + (u.dead ? ' killed' : ' down') + ' · ' + reason, u.side ? 'good' : 'bad', u)
 }
 export function vitals(b: Battle, u: Unit, dt: number) {
-  if (u.dead || !u.trauma) return
+  if (u.evacuatedAt != null || u.dead || !u.trauma) return
   const before = u.blood
   u.blood = Math.max(0, u.blood - bloodLossRate(u) * dt)
   const pressure = b.revision >= 11 ? advanceFluid(u, b.time, dt, before - u.blood) : 0
@@ -128,6 +132,14 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     r.from.hits++
     r.credited = true
   }
+  if (u.drag) releasePatient(b, u)
+  if (
+    b.revision >= 13 &&
+    u.side === r.from.side &&
+    u !== r.from &&
+    !u.friendlyHits.includes(r.from.s.id)
+  )
+    u.friendlyHits.push(r.from.s.id)
   u.attacker = r.from
   u.trauma += amount
   u.injury = part
@@ -201,6 +213,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const killed = amount >= 1.3 || u.trauma >= 1.65 || (amount >= 0.92 && b.rng() < 0.19)
   if (killed || sever || u.conscious <= 12 || u.trauma >= 1.05) casualty(b, u, killed, detail)
   else if (!u.down) {
+    speak(b, u, amount >= 0.5 ? 'cry' : bleed > 0.35 ? 'medic' : 'hurt')
     u.state = armor
       ? 'Winded'
       : part === 'leg'

@@ -1,3 +1,5 @@
+import { collect } from './evacuation'
+import { speak } from './voice'
 import { note } from './psychology'
 import { clear, distance, type Point } from './arena'
 import { last, clamp } from './model'
@@ -32,6 +34,8 @@ export function injuryName(w: Wound) {
 export const bloodLossRate = (u: Unit) => (u.dead ? 0 : u.bleeding * (u.moving ? 1.23 : 1))
 export function condition(u: Unit) {
   if (u.dead) return 'Killed'
+  if (u.evacuatedAt != null) return 'Evacuated'
+  if (u.draggedBy?.drag?.linked) return 'Being evacuated'
   if (u.human.surrendered) return 'Surrendered'
   if (u.down)
     return u.bleeding > 0.05
@@ -81,7 +85,8 @@ export function assess(b: Battle, u: Unit) {
   const now = b.time
   if (
     u.aid ||
-    !u.kit ||
+    u.drag ||
+    (!u.kit && !u.medic && !u.helped) ||
     u.down ||
     u.stunnedUntil > now ||
     u.nextAid > now ||
@@ -90,8 +95,9 @@ export function assess(b: Battle, u: Unit) {
   )
     return
   u.nextAid = now + 0.48
+  if (!u.kit) return collect(b, u)
   const rescue = u.human.response?.kind === 'Wants to help' ? u.human.response.mate : undefined
-  const protective = u.trait === 'Protective' || rescue != null
+  const protective = u.medic || u.trait === 'Protective' || rescue != null
   const danger = now - u.lastThreat
   if (danger < (protective ? 1.1 : 1.45)) return
   const self = u.bleeding > 0.15 && now - u.woundTime > 1.65
@@ -109,6 +115,8 @@ export function assess(b: Battle, u: Unit) {
         mate.side !== u.side ||
         mate.reserve ||
         mate.dead ||
+        mate.draggedBy ||
+        mate.evacuatedAt != null ||
         mate.human.surrendered ||
         !mate.down ||
         (!reported && !u.mind.witnessed.has(mate.s.id) && distance(u, mate) > 2.5) ||
@@ -118,7 +126,7 @@ export function assess(b: Battle, u: Unit) {
         continue
       const d = distance(u, mate)
       if (
-        d - (mate.s.id === rescue ? 5 : 0) >
+        d - (mate.s.id === rescue ? 5 : 0) - (u.medic ? 6 : 0) >
           (u.target
             ? protective
               ? 5
@@ -136,17 +144,18 @@ export function assess(b: Battle, u: Unit) {
       stop = { x: u.x + (mate.x - u.x) * t, y: u.y + (mate.y - u.y) * t }
     }
   }
-  if (!patient || !stop) return
+  if (!patient || !stop) return collect(b, u)
   if (u.human.response?.kind === 'Fighting back') u.human.response = undefined
   u.aid = {
     patient,
     stop,
     elapsed: 0,
     duration:
-      (patient === u ? 4.6 : 5.8) -
-      u.s.stats.Fieldcraft * 0.1 +
-      impairment(u, 'arm') * 2 +
-      u.human.shock * 0.025,
+      ((patient === u ? 4.6 : 5.8) -
+        u.s.stats.Fieldcraft * 0.1 +
+        impairment(u, 'arm') * 2 +
+        u.human.shock * 0.025) *
+      (u.medic ? 0.65 : 1),
     started: false,
   }
   u.burst = u.aimed = 0
@@ -173,6 +182,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
   const self = patient === u
   if (!aid.started) {
     aid.started = true
+    if (!self) speak(b, u, 'aid')
     b.log(b.name(u) + (self ? ' · Applying dressing' : ' · Treating ' + last(patient.s)), 'neutral', u)
   }
   u.moving = false
@@ -202,10 +212,13 @@ export function treat(b: Battle, u: Unit, dt: number) {
       'Dressing used. Bleeding stopped' +
         (patient.down ? ' but the casualty remains out of action.' : '.'),
     )
-    u.kit = false
+    if (u.sparesMedical) u.sparesMedical--
+    else u.kit = false
+    u.lastTreatment = b.time
     u.aid = undefined
     u.nextThink = 0
     u.path = []
+    if (!self) collect(b, u)
   }
   return true
 }

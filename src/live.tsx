@@ -32,6 +32,7 @@ import './live.css'
 import { condition, injuryName } from './care'
 import { useFigures } from './useFigures'
 import { Inspector, StudyControls, type ReviewRequest } from './inspector'
+import { lines } from './voice'
 import { BattleAudio } from './sound'
 
 const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
@@ -301,6 +302,7 @@ export function Live({
   // simulation step, including each soldier's evidence and choices.
   function seek(to: number) {
     if (!reviewable) return
+    audio?.silence()
     reportMiss(undefined)
     if (flight || collapse != null || plotted != null || signal != null) reset()
     mark(undefined)
@@ -393,6 +395,7 @@ export function Live({
     const global = teamWide || fieldEvent(stop)
     if (!reviewable || (!global && subject.down) || b.outcome) return
     if (flight) reset()
+    audio?.silence()
     mark(undefined)
     tail.current = 0
     pause(true)
@@ -418,7 +421,17 @@ export function Live({
       )
       return
     }
-    if (found && stop === 'reaction') {
+    if (found && stop === 'evacuation') {
+      const v = b.units.find((v) => v.drag?.linkedAt === b.time || v.evacuatedAt === b.time)!
+      setPerception(false)
+      if (v.drag) track(v)
+      else {
+        reset()
+        selectUnit(v.s.id)
+        inspect(v.side)
+      }
+    }
+    if (found && (stop === 'reaction' || stop === 'evacuation')) {
       requestReview((previous) => ({ tab: 'Intent', sequence: (previous?.sequence ?? 0) + 1 }))
     }
     if (found && (teamWide || stop === 'rally' || stop === 'shot')) {
@@ -456,7 +469,7 @@ export function Live({
         return
       }
     }
-    if (!focus && camera.current.zoom > 1.01) reset()
+    if (!(found && stop === 'evacuation') && !focus && camera.current.zoom > 1.01) reset()
     update()
   }
   function command(order: Order) {
@@ -621,18 +634,23 @@ export function Live({
               : u.down
                 ? -20
                 : (b.time - u.lastShot < 0.7 ? 9 : 0) +
-                  (u.aid ? 14 : 0) +
+                  (u.aid || u.drag ? 14 : 0) +
                   (u.pinned ? 6 : 0) +
                   (u.target ? 4 : 0) -
                   (subjectForCamera === u ? 5 : 0)
           subjectForCamera = b.units
-            .filter((u) => !u.reserve)
+            .filter((u) => !u.reserve && u.evacuatedAt == null)
             .sort((a, c) => priority(c) - priority(a))[0]
           cut = b.time
         }
         if (subjectForCamera) {
           const close = b.time - subjectForCamera.woundTime < 2
-          const desired = close || subjectForCamera.aid ? 9 : subjectForCamera.target ? 6.1 : 3.6
+          const desired =
+            close || subjectForCamera.aid || subjectForCamera.drag
+              ? 9
+              : subjectForCamera.target
+                ? 6.1
+                : 3.6
           cam.x +=
             (subjectForCamera.x +
               Math.cos(subjectForCamera.face) * (close || subjectForCamera.aid?.started ? 0.55 : 2.3) -
@@ -719,6 +737,11 @@ export function Live({
   const portrait = (u: Unit) =>
     !lab && u.side ? <span className="unitCode">{b.plan.mission.enemy}</span> : <Avatar s={u.s} />
   const done = b.outcome
+  const cue = b.voices.at(-1)
+  const speaker =
+    cue && b.time - cue.time < 1.85 && !flight && !collapse && (!observer || observer.side === cue.side)
+      ? b.units.find((v) => v.s.id === cue.id && v.side === cue.side)
+      : undefined
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
     <div className={reviewable ? 'live labLive' : 'live'}>
@@ -833,6 +856,11 @@ export function Live({
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
             {focus ? '02' : director ? '03' : '01'}
           </small>
+          {speaker && cue && (
+            <div className="battleCaption">
+              <b className={speaker.side ? 'red' : 'gold'}>{last(speaker.s)}</b> {lines[cue.line]}
+            </div>
+          )}
           {inspecting && (
             <div className="fieldMode">
               <button
@@ -896,7 +924,7 @@ export function Live({
                 <div>
                   <b className={focus.side ? 'red' : 'gold'}>{focus.s.name}</b>
                   <small>
-                    {weapons[focus.s.gun].name} · {focus.trait} ·{' '}
+                    {weapons[focus.s.gun].name} · {focus.trait} · {focus.medic ? 'Medic · ' : ''}
                     {focus.down ? focus.state : focus.stance}
                   </small>
                 </div>
@@ -1157,7 +1185,10 @@ export function Live({
                     >
                       {portrait(u)}
                       <div className="name">
-                        <b>{last(u.s)}</b>
+                        <b>
+                          {last(u.s)}
+                          {u.medic ? ' · Medic' : ''}
+                        </b>
                         <small className={u.down ? 'red' : ''}>
                           {u.state}
                           {u.lost

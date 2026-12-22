@@ -18,11 +18,31 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
+## v0.7.1 — After combat
+
+### Follow a rescue
+
+Choose **Playground → Medic drill → Start battle**. Pause, open **Inspector** and choose **Next evacuation** in the playback menu. The preset uses Belov Mill, seed **42826**, and the second soldier on each team as field medic.
+
+- At **00:44.875**, Traoré stabilizes Nasser. The first **Next evacuation** stops at **00:45.950** as Traoré takes hold of him. Follow the dotted line toward the collection point. Select **Play** to see incoming fire interrupt the rescue at **00:47.175**.
+- Traoré returns at **00:51.500**. At **00:54.925** Nasser reaches field care and leaves the map alive. Use the same button to jump to each pickup and the handoff. Rewind five seconds to watch the approach.
+- Turn on **battle sound** to hear calls for help, cries of pain, panic, grief, reassurance, evacuation and surrender. Nine AI-generated English recordings ship inside the offline build. Speech is positioned on the field. Captions work with sound off.
+
+### Manage the company
+
+- **Medics.** Open **Personnel** and select an operator to assign or stand down a medic. In Playground use the **Field medic** selector for each team. Medics carry three dressings and take 35% less time to treat an injury. Anyone can still give first aid. A medic can drag a stable casualty, and an operator can pull out a close friend they just treated. The rescuer moves more slowly and needs both hands. Fire can force them to let go. An evacuated operator stays out of the fight and needs one fewer day of medical leave, with at least one day remaining.
+- **Trauma and survivor’s guilt.** Injuries, breakdowns, captivity and witnessing a teammate fall and later die can affect future deployments. Losing a close friend leaves more guilt. Trauma and guilt lower the breaking point. Repeated exposure can bring on PTSD symptoms, including a startle response that interrupts aim. The percentages and thresholds are fictional game mechanics.
+- **Recovery and lasting change.** Check an operator’s **After combat** section for symptoms, the last loss and any permanent temperament change. Days off ease trauma and guilt. Counselling costs **$120** once per operator per day and also reduces resentment. A change in temperament from severe trauma, guilt or repeated rescues persists after recovery.
+- **Rivalries.** A missed request for support or a friendly-fire injury can build resentment toward a specific teammate. At 25% that person is listed as a rival. Resentment weakens trust and friendship from the affected operator’s perspective. Reliable support and first aid can repair the relationship.
+- **Prisoners of war.** Isolated soldiers who see an opponent can surrender when overwhelmed. Securing the field puts surrendered enemies in your custody. Otherwise your surrendered operators become prisoners and keep their roster slots. **Personnel → Prisoners of war** offers a one-for-one exchange with the holding army, a **$600** negotiated return or a voluntary release. Captured operators return six days after capture and held enemies go home after seven days if no earlier action is taken.
+
+The campaign records these changes in the debrief and personnel files. Existing replays use the version saved with the operation. To run the following examples, reset the Playground and select **Simulation → v0.7.0 — The human cost**.
+
 ## v0.7.0 — The human cost
 
 ### Watch two friends react
 
-Open **Playground**, reset the setup, keep **Belov Mill** and enter seed **42841**. Start the battle, pause and open **Inspector → Intent**. Select Noah Cole, choose **Next reaction** from the playback menu and press the button.
+With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start the battle, pause and open **Inspector → Intent**. Select Noah Cole, choose **Next reaction** from the playback menu and press the button.
 
 - At **00:14.85**, Cole hears Petric fall. He wants to help, but he is under fire. Scroll to **Under pressure** to see the bond, fear, adrenaline, exhaustion, field of view and individual breaking point. The marker on the bar shows how much pressure Cole can take.
 - Switch to Marek Voss and press **Next reaction** again. At **00:18.80**, Hayes goes down. Voss fights back. He gives more weight to engaging and advancing, and spends less time aiming. He still needs a confirmed target and a clear shot.
@@ -31,11 +51,11 @@ Open **Playground**, reset the setup, keep **Belov Mill** and enter seed **42841
 ### What changes in combat
 
 - **Wounds and shock.** The condition panel shows individual wound severity, blood loss, pain, shock and consciousness. Shock builds as blood volume falls and slows movement, aim and treatment. Arm injuries impair weapon handling. A leg injury shortens the stride on that side. Soldiers stoop as shock worsens. A dressing stops bleeding, but lost blood and impaired function remain. A stabilized casualty stays out of action.
-- **Fear and exhaustion.** Incoming fire raises fear and adrenaline. A short burst of adrenaline speeds reactions. Fear and adrenaline together narrow the actual viewing angle on the perception map. Sustained combat builds exhaustion. High fear or shock makes cover more attractive. Experience, temperament, morale, composure, exhaustion and shock affect the breaking point. Overwhelmed soldiers can panic or freeze. An isolated soldier facing a nearby, visible opponent can surrender if out of ammunition or severely distressed. He leaves the fight, raises his hands and no longer contests the objective. Surviving contractors return to the company after the operation.
+- **Fear and exhaustion.** Incoming fire raises fear and adrenaline. A short burst of adrenaline speeds reactions. Fear and adrenaline together narrow the actual viewing angle on the perception map. Sustained combat builds exhaustion. High fear or shock makes cover more attractive. Experience, temperament, morale, composure, exhaustion and shock affect the breaking point. Overwhelmed soldiers can panic or freeze. An isolated soldier facing a nearby, visible opponent can surrender if out of ammunition or severely distressed. He leaves the fight, raises his hands and no longer contests the objective. Under v0.7.0 rules surviving contractors return to the company after the operation.
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.11 examples below, choose **Simulation → v0.6.11 — Legacy replays** in Playground. Resetting the setup restores v0.7.0.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.11 examples below, choose **Simulation → v0.6.11 — Legacy replays** in Playground. Resetting the setup restores v0.7.1.
 
 ## Physical reality in 0.6.11
 
@@ -262,7 +282,7 @@ Terrain and figures share a camera feed of up to 352 × 288 pixels with a monoch
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
-- Each soldier starts with one dressing. When the danger subsides, soldiers may tend to themselves or move to a nearby casualty. Threats can interrupt treatment. Completing it stops current bleeding and consumes the dressing. Incapacitated soldiers remain out of action. Serious untreated injuries can add a day of campaign recovery. Helping a teammate contributes to the helper's rating.
+- Each soldier starts with one dressing, or three for a designated medic in v0.7.1. When the danger subsides, soldiers may tend to themselves or move to a nearby casualty. Threats can interrupt treatment. Completing it stops current bleeding and consumes the dressing. Incapacitated soldiers remain out of action. Serious untreated injuries can add a day of campaign recovery. Helping a teammate contributes to the helper's rating.
 - In the playground, click a name to inspect equipment. Drag or use the arrow keys to turn the model. Use the magnifier to see the upper body. After a match, individual reports show injury sites, treatment and replays.
 
 ## Battlefield playground
@@ -285,7 +305,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy physics**. Versioned v0.6.6 through v0.6.10 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.6.11. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy physics**. Versioned v0.6.6 through v0.6.10 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.7.1. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
