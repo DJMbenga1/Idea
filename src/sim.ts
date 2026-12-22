@@ -1,3 +1,5 @@
+import { daylight, Environment } from './environment'
+import { overwatch } from './buildings'
 import { settleStructures, type Collapse, type Pending } from './collapse'
 import { freshArmor, type Armor } from './armor'
 import { record, type Shot } from './ballistics'
@@ -41,7 +43,7 @@ import {
   Paths,
   distance,
   clear,
-  elevation,
+  altitude,
   sight,
   type Box,
   type Point,
@@ -101,6 +103,8 @@ export type Event = {
 }
 
 export interface Unit extends Point, Feed {
+  stair?: { from: Point; to: Point; progress: number }
+  post?: Point
   squad: SquadState
   s: Soldier
   side: Side
@@ -313,6 +317,7 @@ export class Battle {
   get time() {
     return this.tick / hz
   }
+  environment?: Environment
   boxes
   paths
   rng
@@ -360,14 +365,15 @@ export class Battle {
   }
   constructor(
     public plan: Plan,
-    public rules: Rules = currentRules,
+    public rules: Rules = plan.conditions ? currentRules : '0.6.12',
   ) {
-    this.revision = Number(rules.split('.')[2])
+    this.revision = rules === '0.8.0' ? 13 : Number(rules.split('.')[2])
     const { team, mission, reserve, start, route } = plan
     this.center = objective(mission.defend)
     this.duration = mission.defend ? 60 : limit
-    this.boxes = arena(mission.map, plan.placements)
-    this.paths = new Paths(this.boxes)
+    if (rules === '0.8.0') this.environment = new Environment(plan, plan.conditions ?? daylight)
+    this.boxes = this.environment?.boxes ?? arena(mission.map, plan.placements)
+    this.paths = new Paths(this.boxes, this.environment?.stairs)
     this.rng = random(mission.seed)
     this.order = start
     team.forEach((s, i) =>
@@ -409,6 +415,7 @@ export class Battle {
       u.goal.x += this.center.x - 50
       if (!clear(this.boxes, u, u, 0, 0.42)) u.x = u.side ? 97 : 3
       if (!clear(this.boxes, u.goal, u.goal, 0, 0.42)) u.goal = { ...this.center }
+      if (this.environment && u.slot === 2) u.post = overwatch(this.paths.stairs, u, this.center)
       u.advancing = this.mode(u) === 'Advance'
       u.cool = this.rng() * 0.2
     }
@@ -525,9 +532,12 @@ export class Battle {
       u.burst = 0
     }
     const v = u.target
+    // A supporting rifleman covers the approach from an upstairs window,
+    // then rejoins the squad. Aid, danger and explicit orders take priority.
+    const post = mode === 'Balanced' && this.time < 34 ? u.post : undefined
     const destination =
-      u.aid?.stop ?? u.cover ?? u.mind.team.leg?.point ?? formationPoint(this, u) ?? u.goal
-    const approach = distance(u, destination) > 0.14
+      u.aid?.stop ?? u.cover ?? post ?? u.mind.team.leg?.point ?? formationPoint(this, u) ?? u.goal
+    const approach = distance(u, destination) > 0.14 || !!u.lift !== !!destination.lift
     const push = !!u.aid || u.advancing || !!u.cover
     const move =
       approach &&
@@ -535,7 +545,7 @@ export class Battle {
       !u.pinned &&
       push &&
       u.panickedUntil <= this.time
-    if (move) {
+    if (move && !u.stair) {
       if (!u.path.length || u.path.at(-1) !== destination) {
         u.path = this.paths.find(u, destination)
         if (!u.path.length) {
@@ -545,6 +555,10 @@ export class Battle {
       }
     }
     moveUnit(this, u, move ? u.path[0] : undefined, dt)
+    if (u.stair) {
+      u.state = u.stair.to.lift ? 'Climbing stairs' : 'Descending stairs'
+      return
+    }
     if (u.aid) {
       u.state = 'Going to aid'
       return
@@ -665,7 +679,7 @@ export class Battle {
     const vertical = jitter() * error * 0.73 + u.rise
     const dir = Math.atan2(v.y - muzzle.y, v.x - muzzle.x) + lateral
     const aim = shotHeight(this, u, v) ?? aimHeight(v, this.time)
-    const dz = elevation(this.map, v.x, v.y) + aim - muzzle.z
+    const dz = altitude(this.map, v) + aim - muzzle.z
     const pitch =
       Math.atan2(dz, Math.max(range, 0.01)) + (4.905 * range) / (gun.speed * gun.speed) + vertical
     const speed = gun.speed * Math.cos(pitch)
@@ -679,7 +693,7 @@ export class Battle {
       },
       tick: this.tick,
       target: this.name(v),
-      aim: { x: v.x, y: v.y, z: elevation(this.map, v.x, v.y) + aim },
+      aim: { x: v.x, y: v.y, z: altitude(this.map, v) + aim },
       closePasses: [],
       stance: u.stance,
       moving: u.moving,
@@ -733,10 +747,12 @@ export class Battle {
     if (this.rounds.length) this.rounds = advanceRounds(this, this.rounds, 1 / hz)
     if (this.unstable.length || this.collapses.length) settleStructures(this, 1 / hz)
     if (this.dirty) {
+      this.environment?.changed()
       this.dirty = false
-      this.paths = new Paths(this.boxes)
+      this.paths = new Paths(this.boxes, this.environment?.stairs)
       for (const u of this.units) u.path = []
     }
+    if (this.environment && this.tick % (hz / 4) === 0) this.environment.update(this)
     for (const u of this.units) {
       if (u.reserve) continue
       updateTeam(this, u)
@@ -746,7 +762,7 @@ export class Battle {
         u.mind.samples.push({ tick: this.tick, confidence: u.mind.confidence, stress: u.stress })
     }
     const alive = this.units.filter(active)
-    const present = alive.filter((u) => distance(u, this.center) <= radius)
+    const present = alive.filter((u) => !u.lift && distance(u, this.center) <= radius)
     for (const side of [0, 1] as const) {
       if (!alive.some((u) => u.side === side)) {
         if (!side && this.units.some((u) => u.reserve)) {

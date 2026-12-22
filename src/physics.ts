@@ -10,7 +10,7 @@ import { traceAnatomy } from './anatomy'
 import { damageCover } from './destruction'
 import { removeSection, checkSupport } from './collapse'
 import { strikePlate } from './armor'
-import { distance, sight, type Point, type Box, elevation } from './arena'
+import { altitude, distance, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
 import { clamp, weapons } from './model'
 import { tissuePath, bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
@@ -247,11 +247,20 @@ function breakCover(b: Battle, r: Round, box: Box, deposited: number) {
     contact: r.shot.contacts.length,
   }
   if (result.fallen) {
+    if (!box.upper) b.environment?.emit(r, 12)
     b.rubble.push({ ...result.fallen, ...source })
     removeSection(b, box, result.survivors)
     const label =
       box.kind === 'masonry' ? 'Mill wall' : box.face ? box.face + ' house wall' : 'Stone barricade'
-    b.log(box.kind === 'wood' ? 'Crate shattered' : label + ' breached', 'neutral', r.from)
+    b.log(
+      box.part === 'door'
+        ? 'Door shattered'
+        : box.kind === 'wood'
+          ? 'Crate shattered'
+          : label + ' breached',
+      'neutral',
+      r.from,
+    )
   }
   if (b.rules !== '0.6.5' && (box.kind === 'masonry' || box.kind === 'house'))
     checkSupport(b, box, damage.section, source, result.fallen)
@@ -339,7 +348,7 @@ function segment(
     const t = clamp(closest, 0, end)
     const d = Math.hypot(x + t * dx, y + t * dy)
     if (d > 2.6 && v !== r.intended) continue
-    const z = r.z - elevation(b.map, v.x, v.y)
+    const z = r.z - altitude(b.map, v)
     if (d < 1.5) {
       const c = Math.cos(v.face),
         s = Math.sin(v.face)
@@ -394,7 +403,7 @@ function passUnit(b: Battle, s: Segment) {
   if (v.down) return
   const { r, dx, dy, dz } = s
   const point = { x: r.x + t * dx, y: r.y + t * dy, z: r.z + t * dz }
-  const height = point.z - elevation(b.map, v.x, v.y)
+  const height = point.z - altitude(b.map, v)
   // Record the intended target's offset even on a wide miss. This is
   // spectator data and never feeds the shooter's decisions.
   if (v === r.intended && !r.shot.pass) {

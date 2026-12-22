@@ -27,7 +27,7 @@ import {
   StepForward,
   Undo2,
 } from 'lucide-react'
-import { distance } from './arena'
+import { altitude, distance } from './arena'
 import { Avatar } from './ui'
 import { type Battle, type Unit, hz } from './sim'
 import { Analysis, timecode } from './analysis'
@@ -232,6 +232,30 @@ function Contacts({
             <b>{reaction(u).toFixed(2)}s</b>Base delay
           </div>
         </div>
+        {b.environment && !u.down && (
+          <>
+            <div className="mindLine">
+              <label>Ground + floor</label>
+              <span>
+                {altitude(b.map, u).toFixed(1)} m · {u.stair ? 'Stairs' : u.lift ? '2F' : 'Ground'}
+              </span>
+            </div>
+            <div className="mindLine">
+              <label>Local light</label>
+              <span>
+                {Math.round(b.environment.illumination(u, now, b.units) * 100)}% ·{' '}
+                {b.environment.conditions.weather}
+              </span>
+            </div>
+            <div className="mindLine">
+              <label>Concealment</label>
+              <span>
+                Brush {Math.round(b.environment.density(u) * 100)}% · Smoke{' '}
+                {Math.round(b.environment.smokeAt(u) * 100)}%
+              </span>
+            </div>
+          </>
+        )}
         <Listening u={u} now={now} />
       </div>
       <ContactBook u={u} now={now} list={list} seek={seek} plot={plot} plotted={plotted} />

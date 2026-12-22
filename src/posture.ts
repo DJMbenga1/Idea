@@ -1,4 +1,4 @@
-import { elevation, distance, sight, type Point } from './arena'
+import { altitude, elevation, distance, sight, type Point } from './arena'
 import { weapons } from './model'
 import { aimHeight, eyeHeight, pose } from './body'
 import { currentContact, note, tag } from './perception'
@@ -14,7 +14,7 @@ export function launchPoint(b: Battle, u: Unit, v: Unit) {
   return {
     x: u.x + (c * p[0] - s * p[1]) * scale,
     y: u.y + (s * p[0] + c * p[1]) * scale,
-    z: elevation(b.map, u.x, u.y) + p[2],
+    z: altitude(b.map, u) + p[2],
   }
 }
 export function shotHeight(b: Battle, u: Unit, v: Unit, z?: number, origin: Point = u) {
@@ -22,7 +22,7 @@ export function shotHeight(b: Battle, u: Unit, v: Unit, z?: number, origin: Poin
     const p = launchPoint(b, u, v)
     // Leave room for the bottom of the barrel and breathing above the lip.
     z = p.z - elevation(b.map, p.x, p.y) - 0.04
-    if (!sight(b.boxes, b.map, u, p, p.z - elevation(b.map, u.x, u.y) - 0.04, z)) return
+    if (!sight(b.boxes, b.map, u, p, p.z - altitude(b.map, u) - 0.04, z)) return
     origin = p
   }
   const center = aimHeight(v, b.time)

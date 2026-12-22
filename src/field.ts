@@ -1,6 +1,7 @@
 import { activeCall, taskName } from './cooperation'
 import { relevance } from './memory'
-import { elevation, intersect, distance, type Point } from './arena'
+import { visibleFraction } from './environment'
+import { elevation, sight, inside, intersect, distance, type Point } from './arena'
 import { eyeHeight } from './body'
 import { certainty, senses, spread, tag } from './perception'
 import type { Battle, Unit } from './sim'
@@ -62,6 +63,24 @@ export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) 
     if (dx < 0) end = Math.min(end, -u.x / dx)
     if (dy > 0) end = Math.min(end, (70 - u.y) / dy)
     if (dy < 0) end = Math.min(end, -u.y / dy)
+    if (b.environment) {
+      // Trace the standing target envelope with the same floors, sills,
+      // obscurants and lighting used for contact acquisition.
+      const home = u.lift && b.environment.homes.find((h) => inside(h, u))
+      let lo = 0,
+        hi = end
+      for (let j = 0; j < 7; j++) {
+        const t = (lo + hi) / 2
+        const q: Point = { x: u.x + dx * t, y: u.y + dy * t }
+        if (home && inside(home, q)) q.lift = u.lift
+        if (t <= visibleFraction(b, u, q, eye, 1.64) && sight(b.boxes, b.map, u, q, eye, 1.64)) lo = t
+        else hi = t
+      }
+      const p: Point = { x: u.x + dx * lo, y: u.y + dy * lo }
+      if (home && inside(home, p)) p.lift = u.lift
+      g.lineTo(p.x, sy(p))
+      continue
+    }
     for (const box of b.boxes) {
       const t = intersect(u, dx, dy, box)
       if (t >= end) continue

@@ -445,6 +445,7 @@ export function intention(b: Battle, u: Unit) {
       reason: 'Bleeding requires attention. Stop treatment if the danger returns.',
     }
   }
+  if (u.stair) return { title: u.state, reason: 'Changing floors through the stairwell.' }
   if (u.pinned)
     return { title: 'Stay low', reason: 'Pressure is too high to move or fire safely. Wait for a lull.' }
   if (b.time < u.duckUntil)
@@ -485,6 +486,13 @@ export function intention(b: Battle, u: Unit) {
     return u.mind.primary
       ? { title: 'Check contact', reason: 'Line of sight broken. Reassess the last known position.' }
       : { title: 'Scan', reason: 'No remaining contact. Check the surroundings.' }
+  if (u.post && !u.target && !u.cover && b.mode(u) === 'Balanced' && b.time < 34 && u.advancing)
+    return distance(u, u.post) < 0.2 && u.lift
+      ? {
+          title: 'Watch the approach',
+          reason: 'Cover the squad from the upper window before rejoining it.',
+        }
+      : { title: 'Reach upper window', reason: 'Take the stairs to watch the approach from above.' }
   if (u.mind.team.support != null && u.moving) {
     const c = b.signals[u.mind.team.support]
     const name = last(b.units.find((v) => v.s.id === c.from)!.s)

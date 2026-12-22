@@ -1,4 +1,10 @@
-export type Point = { x: number; y: number }
+export type Point = { x: number; y: number; lift?: number }
+export const storey = 3.15
+export type Stair = { lower: Point; upper: Point; home: Box }
+export const altitude = (map: number, p: Point) => elevation(map, p.x, p.y) + (p.lift ?? 0)
+export function inside(o: Pick<Box, 'x' | 'y' | 'w' | 'd'>, p: Point, inset = 0) {
+  return p.x >= o.x + inset && p.x <= o.x + o.w - inset && p.y >= o.y + inset && p.y <= o.y + o.d - inset
+}
 export interface CoverState extends Point {
   w: number
   d: number
@@ -10,6 +16,8 @@ export interface CoverState extends Point {
   marks: (Point & { height: number; section: number })[]
 }
 export interface Box extends Point {
+  part?: 'door' | 'sill' | 'lintel' | 'deck' | 'wall'
+  upper?: boolean
   // An unopened building uses its envelope for navigation. The projectile
   // solver checks its walls individually, including the far wall.
   shell?: Box[]
@@ -81,7 +89,7 @@ export function fits(boxes: Box[], b: Box) {
 export function building(map: number, cx: number, cy: number, w: number, d: number): Box {
   const x = cx - w / 2,
     y = cy - d / 2,
-    h = 3.15
+    h = storey
   const wall = 0.42
   const base = elevation(map, cx, cy)
   const roof = { y, d, released: new Set<number>(), dropped: new Set<number>() }
@@ -117,7 +125,7 @@ export function building(map: number, cx: number, cy: number, w: number, d: numb
   }
 }
 
-export function arena(map: number, extra: Placement[] = []) {
+export function arena(map: number, extra: Placement[] = [], living = false) {
   const boxes: Box[] = []
   function add(kind: Box['kind'], x: number, y: number, w: number, d: number, h: number) {
     boxes.push({
@@ -139,6 +147,10 @@ export function arena(map: number, extra: Placement[] = []) {
       add('stone', mirror(x), turn(y), w, d, 1.04)
     const crate = (x: number, y: number) => add('wood', mirror(x), turn(y), 2, 2, 1.29)
     if (map === 0) {
+      if (living) {
+        house(32, 35, 10, 9)
+        house(47, 22, 10, 9)
+      }
       house(30, 14, 11, 8)
       house(13, 54, 8, 6)
       wall(25, 28, 1, 7)
@@ -148,6 +160,7 @@ export function arena(map: number, extra: Placement[] = []) {
       crate(41, 26)
       crate(39, 24)
     } else if (map === 1) {
+      if (living) house(38, 37, 10, 9)
       house(24, 22, 10, 8)
       house(39, 54, 13, 8)
       house(47, 13, 7, 5)
@@ -158,6 +171,7 @@ export function arena(map: number, extra: Placement[] = []) {
       crate(29, 42)
       crate(41, 45)
     } else if (map === 3) {
+      if (living) house(33, 22, 10, 8)
       house(18, 13, 11, 9)
       house(32, 55, 14, 8)
       wall(25, 29, 1, 7)
@@ -178,7 +192,8 @@ export function arena(map: number, extra: Placement[] = []) {
       crate(52, 31)
       // Leave the center corridor clear.
     } else {
-      house(41, 17, 8, 6)
+      if (living) house(19, 19, 9, 7)
+      else house(41, 17, 8, 6)
       wall(30, 23, 1, 10)
       wall(25, 46, 1, 7)
       wall(29, 43, 8, 1)
@@ -222,6 +237,24 @@ export function arena(map: number, extra: Placement[] = []) {
       add('tree', x, y, 0.68, 0.68, 5)
     }
   }
+  if (living) {
+    // Keep trunks and props out of the rooms and their doorways.
+    const homes = boxes.filter((o) => o.shell)
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const o = boxes[i]
+      if (
+        !o.shell &&
+        homes.some(
+          (h) =>
+            o.x < h.x + h.w + 0.9 &&
+            o.x + o.w > h.x - 0.9 &&
+            o.y < h.y + h.d + 0.9 &&
+            o.y + o.d > h.y - 0.9,
+        )
+      )
+        boxes.splice(i, 1)
+    }
+  }
   for (const entry of extra.slice(0, 16)) {
     const box = piece(entry)
     if (fits(boxes, box)) boxes.push(box)
@@ -252,24 +285,78 @@ export function intersect(a: Point, dx: number, dy: number, b: Box, pad = 0) {
   return enter > exit ? Infinity : enter
 }
 export function clear(boxes: Box[], a: Point, b: Point, height: number, pad = 0) {
-  return !boxes.some((o) => o.h > height && intersect(a, b.x - a.x, b.y - a.y, o, pad) <= 1)
+  if (Math.abs((a.lift ?? 0) - (b.lift ?? 0)) > 1.5) return false
+  return !boxes.some(
+    (o) =>
+      o.part !== 'deck' &&
+      o.part !== 'lintel' &&
+      (height > 0 || o.part !== 'door') &&
+      !!o.upper === !!a.lift &&
+      o.h > height &&
+      intersect(a, b.x - a.x, b.y - a.y, o, pad) <= 1,
+  )
 }
 // Visibility graph around expanded footprints. Reused by all soldiers in a battle.
 export class Paths {
   nodes: Point[] = []
   links: number[][] = []
-  constructor(public boxes: Box[]) {
+  constructor(
+    public boxes: Box[],
+    public stairs: Stair[] = [],
+  ) {
+    const interior = boxes.some((o) => o.part)
+    if (interior) {
+      // A continuous run of wall and window sills needs only two ends
+      // in the walking graph. Preserve the independent ballistics boxes.
+      const walking: Box[] = []
+      for (const o of boxes) {
+        if (o.upper || o.part === 'deck' || o.part === 'lintel' || o.part === 'door') continue
+        const last = walking.at(-1)
+        if (
+          o.part &&
+          last?.part &&
+          last.x === o.x &&
+          last.w === o.w &&
+          Math.abs(last.y + last.d - o.y) < 1e-6
+        )
+          walking[walking.length - 1] = { ...last, d: last.d + o.d }
+        else walking.push(o)
+      }
+      this.boxes = boxes = walking
+    }
     for (const b of boxes)
       for (const x of [b.x - 0.6, b.x + b.w + 0.6])
         for (const y of [b.y - 0.6, b.y + b.d + 0.6]) {
           const p = { x, y }
           if (clear(boxes, p, p, 0, 0.4)) this.nodes.push(p)
         }
+    if (interior) {
+      this.links = this.nodes.map(() => [])
+      for (let i = 0; i < this.nodes.length; i++)
+        for (let j = 0; j < i; j++)
+          if (clear(boxes, this.nodes[i], this.nodes[j], 0, 0.4)) {
+            this.links[i].push(j)
+            this.links[j].push(i)
+          }
+      return
+    }
     this.links = this.nodes.map((p, i) =>
       this.nodes.flatMap((q, j) => (i !== j && clear(boxes, p, q, 0, 0.4) ? [j] : [])),
     )
   }
-  find(a: Point, b: Point) {
+  find(a: Point, b: Point): Point[] {
+    if (a.lift || b.lift) {
+      const start = a.lift ? this.stairs.find((s) => inside(s.home, a, 0.75)) : undefined
+      const end = b.lift ? this.stairs.find((s) => inside(s.home, b, 0.8)) : undefined
+      if ((a.lift && !start) || (b.lift && !end)) return []
+      // Upper rooms have an open plan. Only the matching stairs connect levels.
+      if (start === end) return [b]
+      const path = this.find(start?.lower ?? a, end?.lower ?? b)
+      if (!path.length) return []
+      if (start) path.unshift(start.upper, start.lower)
+      if (end) path.push(end.upper, b)
+      return path
+    }
     if (clear(this.boxes, a, b, 0, 0.38)) return [b]
     const score = this.nodes.map((p) => (clear(this.boxes, a, p, 0, 0.38) ? distance(a, p) : Infinity))
     const prev = this.nodes.map(() => -1)
@@ -322,8 +409,8 @@ export function foundation(map: number, box: Box) {
 export function sight(boxes: Box[], map: number, from: Point, to: Point, eye: number, aim: number) {
   // Test each footprint at the lowest point of the line inside it. Tracing
   // from the lower endpoint handles both faces and descending top strikes.
-  const start = elevation(map, from.x, from.y) + eye
-  const finish = elevation(map, to.x, to.y) + aim
+  const start = altitude(map, from) + eye
+  const finish = altitude(map, to) + aim
   const a = start <= finish ? from : to,
     b = start <= finish ? to : from
   const origin = Math.min(start, finish),
@@ -339,7 +426,12 @@ export function sight(boxes: Box[], map: number, from: Point, to: Point, eye: nu
   }
   for (const o of boxes) {
     const t = intersect(a, dx, dy, o)
-    if (t <= 1 && origin + dz * t < foundation(map, o) + o.h) return false
+    if (t > 1) continue
+    const base = foundation(map, o)
+    if (origin + dz * t >= base + o.h) continue
+    // An ascending ray can enter the footprint below a sill or a suspended floor.
+    if (o.part && origin + dz * (1 - intersect(b, -dx, -dy, o)) < base) continue
+    return false
   }
   return true
 }

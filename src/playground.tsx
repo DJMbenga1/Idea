@@ -1,3 +1,4 @@
+import { daylight } from './environment'
 import { originCall, taskName } from './cooperation'
 import { judgmentCount, timecode } from './analysis'
 import { useEffect, useState, type MouseEvent, type CSSProperties } from 'react'
@@ -16,6 +17,12 @@ import {
   Minus,
   RefreshCw,
   Radio,
+  Sun,
+  Moon,
+  Sunset,
+  CloudRain,
+  CloudFog,
+  CloudSun,
 } from 'lucide-react'
 import {
   attributes,
@@ -58,11 +65,18 @@ import {
 } from './scenario'
 import { personalities } from './judgment'
 const key = 'blackridge.playground.v2'
+const fieldSetup = () => defaults(daylight)
 function restore() {
   try {
-    return (JSON.parse(localStorage.getItem(key) ?? 'null') as Setup) ?? defaults()
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Setup | null
+    if (!saved) return fieldSetup()
+    // Missing in pre-0.8 setups. Explicit null remembers the Classic switch.
+    return {
+      ...saved,
+      conditions: saved.conditions === null ? undefined : (saved.conditions ?? daylight),
+    }
   } catch {
-    return defaults()
+    return fieldSetup()
   }
 }
 function randomSeed() {
@@ -391,7 +405,7 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
   const [notice, hint] = useState('')
   const placed = plan.placements ?? []
   const map = plan.mission.map
-  const boxes = arena(map, placed)
+  const boxes = arena(map, placed, !!plan.conditions)
   function position(e: MouseEvent<HTMLDivElement>): Placement {
     const bounds = e.currentTarget.getBoundingClientRect()
     const x = Math.round(((e.clientX - bounds.left) / bounds.width) * 100)
@@ -497,7 +511,13 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
           <small>
             {placed.length
               ? placed.length + ' placed · Changing terrain resets cover'
-              : 'Place crates and barricades on the map'}
+              : plan.conditions
+                ? 'Wind ' +
+                  (plan.mission.seed % 2 ? '→ E' : '← W') +
+                  (map === 2
+                    ? '  ·  Thick brush slows movement and conceals low stances'
+                    : '  ·  Striped stairs lead to upper windows')
+                : 'Place crates and barricades on the map'}
           </small>
         )}
       </div>
@@ -853,7 +873,7 @@ export function Playground() {
   }
   useEffect(() => {
     try {
-      localStorage.setItem(key, JSON.stringify(setup))
+      localStorage.setItem(key, JSON.stringify({ ...setup, conditions: setup.conditions ?? null }))
     } catch {}
   }, [setup])
   useEffect(() => {
@@ -955,15 +975,12 @@ export function Playground() {
             <div className="labTitle">
               <div>
                 <h2>Battlefield playground</h2>
-                <p>
-                  Inspect a soldier’s decisions, response times and cover choices during battle. Repeat a
-                  seed to compare changes.
-                </p>
+                <p>Keep the seed and squads fixed to compare terrain, weather and light.</p>
               </div>
               <button
                 className="text"
                 onClick={() => {
-                  set(defaults())
+                  set(fieldSetup())
                   type(String(defaults().seed))
                 }}
               >
@@ -974,7 +991,22 @@ export function Playground() {
             <section className="panel scenario">
               <Terrain key={setup.map} plan={plan} change={(placements) => update({ placements })} />
               <div className="scenarioControls">
-                <label htmlFor="terrain">Terrain</label>
+                <div className="terrainLabel">
+                  <label htmlFor="terrain">Terrain</label>
+                  <label
+                    className="archiveToggle"
+                    title="Reproduce the original physics studies with the 0.6.12 maps"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={!setup.conditions}
+                      onChange={(e) =>
+                        update({ conditions: e.target.checked ? undefined : daylight, placements: [] })
+                      }
+                    />
+                    Classic v0.6.12
+                  </label>
+                </div>
                 <select
                   id="terrain"
                   value={setup.map}
@@ -982,10 +1014,49 @@ export function Playground() {
                 >
                   {maps.map(([name, text], i) => (
                     <option key={i} value={i}>
-                      {name} — {text}
+                      {name}
+                      {setup.conditions && ' — ' + text}
                     </option>
                   ))}
                 </select>
+                {setup.conditions && (
+                  <>
+                    <label>Light</label>
+                    <div className="segments">
+                      {(['Day', 'Dusk', 'Night'] as const).map((light, i) => {
+                        const Icon = [Sun, Sunset, Moon][i]
+                        return (
+                          <button
+                            key={light}
+                            aria-pressed={light === setup.conditions?.light}
+                            className={light === setup.conditions?.light ? 'on' : ''}
+                            onClick={() => update({ conditions: { ...setup.conditions!, light } })}
+                          >
+                            <Icon size={15} />
+                            {light}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <label>Weather</label>
+                    <div className="segments">
+                      {(['Clear', 'Rain', 'Fog'] as const).map((weather, i) => {
+                        const Icon = [CloudSun, CloudRain, CloudFog][i]
+                        return (
+                          <button
+                            key={weather}
+                            aria-pressed={weather === setup.conditions?.weather}
+                            className={weather === setup.conditions?.weather ? 'on' : ''}
+                            onClick={() => update({ conditions: { ...setup.conditions!, weather } })}
+                          >
+                            <Icon size={15} />
+                            {weather}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
+                )}
                 <label>Objective</label>
                 <div className="segments">
                   {objectives.map((o, i) => (

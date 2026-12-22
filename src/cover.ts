@@ -45,7 +45,7 @@ function along(a: Point, b: Point, t: number) {
 }
 export function shelter(b: Battle, u: Unit, hurt: boolean) {
   const primary = currentContact(u)
-  if (!primary) return
+  if (!primary || u.lift) return
   const field = u.s.stats.Fieldcraft,
     mode = b.mode(u),
     cautious = u.trait === 'Cautious'
@@ -70,6 +70,7 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
   const old = u.mind.sectors.filter((s) => !contacts.some((c) => distance(c, s) < 8))
   const options: Shelter[] = []
   for (const box of b.boxes) {
+    if (box.upper || box.part === 'deck' || box.part === 'lintel' || box.part === 'door') continue
     const mid = box.x + box.w * 0.5,
       cy = box.y + box.d * 0.5
     if (distance(u, { x: mid, y: cy }) > reach + Math.max(box.w, box.d)) continue
@@ -139,6 +140,7 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
         mates.some((m) => distance(m, u) < 12) &&
         !mates.some((m) => distance(m, p) < 9)
       const factors = {
+        ...(b.environment ? { Vegetation: -b.environment.density(p) * 1.8 } : {}),
         Distance: length * (hurt ? 0.86 : 0.46),
         'Fragile cover': weakness,
         'Earlier sightings': Math.min(2, warning) * 1.4,

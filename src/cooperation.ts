@@ -115,6 +115,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
 // Pick a short reachable stretch, testing the intended line of fire against
 // the position sent by the guard. Only the mover's own contacts add exposure.
 export function planLeg(b: Battle, u: Unit, call: TeamCall): Leg | undefined {
+  if (u.lift) return
   const path = b.paths.find(u, u.goal)
   const next = path[0]
   if (!next) return

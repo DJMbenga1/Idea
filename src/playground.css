@@ -408,3 +408,30 @@
   line-height: 1.45;
   margin: 2px 0 0;
 }
+.terrainLabel,
+.archiveToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.terrainLabel .archiveToggle {
+  cursor: pointer;
+  text-transform: none;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.archiveToggle input {
+  accent-color: var(--gold);
+  margin: 0;
+}
+.scenarioControls .segments button {
+  gap: 7px;
+  min-height: 34px;
+}
+.scenarioControls {
+  gap: 8px;
+}
+.scenarioControls p {
+  min-height: 22px;
+}

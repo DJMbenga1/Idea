@@ -1,3 +1,4 @@
+import { visibleFraction } from './environment'
 import { callForAid } from './squad'
 import { station, contactCall, receive, type ReportResult } from './team'
 import {
@@ -25,7 +26,7 @@ import {
   type Bias,
 } from './psychology'
 export { experience, reaction, note, type Entry } from './psychology'
-import { clear, distance, elevation, sight, type Box, type Point } from './arena'
+import { altitude, clear, distance, sight, type Box, type Point } from './arena'
 import { eyeHeight, aimHeight } from './body'
 import { clamp, last } from './model'
 import type { Battle, Unit } from './sim'
@@ -333,6 +334,7 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
   if (d > 24) return
   const heard = falling && d < 5.5 && clear(b.boxes, u, mate, 1.95)
   const seen =
+    d <= 24 * visibleFraction(b, u, mate, eyeHeight(u, b.time), 0.35) &&
     (d < 2.5 || facing(u, mate, d) >= Math.cos(senses(u).half)) &&
     sight(b.boxes, b.map, u, mate, eyeHeight(u, b.time), falling ? eyeHeight(mate, b.time) : 0.35)
   if (!heard && !seen) return
@@ -379,17 +381,20 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
     u.mind.team.requests.some((id) => distance(b.signals[id].point, v) < 5) ||
     u.mind.contacts.some((c) => distance(c, v) < Math.max(4, c.precision))
   const checking = u.mind.recheck && distance(u.mind.recheck, v) < 8
+  const visibility = visibleFraction(b, u, v, eyeHeight(u, now), eyeHeight(v, now))
   const reach =
-    range +
-    (firing ? 19 : 0) +
-    (alerted ? 5 : 0) +
-    (v.moving ? 4 : 0) -
-    (v.stance === 'Prone' ? 15 : v.stance === 'Crouching' ? 6 : 0)
+    (range +
+      (firing ? 19 : 0) +
+      (alerted ? 5 : 0) +
+      (v.moving ? 4 : 0) -
+      (v.stance === 'Prone' ? 15 : v.stance === 'Crouching' ? 6 : 0)) *
+    visibility
   if (d > reach || !sight(b.boxes, b.map, u, v, eyeHeight(u, now), eyeHeight(v, now))) return false
   if (known?.visible || d <= 3 || (d <= 20 && dot > 0.78 && v.stance === 'Standing')) return true
   // Peripheral movement and partially concealed targets take multiple scans to resolve.
   const salience =
     (1.12 - (d / Math.max(1, reach)) * 0.62) *
+    Math.sqrt(visibility) *
     (0.64 + Math.max(0, dot) * 0.36) *
     (firing ? 1.9 : 1) *
     (v.moving ? 1.22 : 1) *
@@ -454,6 +459,7 @@ function observeMotion(c: Contact, v: Unit, now: number) {
     c.vx = c.vx * 0.7 + clamp((v.x - c.x) / dt, -4, 4) * 0.3
     c.vy = c.vy * 0.7 + clamp((v.y - c.y) / dt, -4, 4) * 0.3
   } else if (!c.visible) c.vx = c.vy = 0
+  c.lift = v.lift
   c.x = v.x
   c.y = v.y
   c.at = now
@@ -514,7 +520,7 @@ function prune(b: Battle, u: Unit) {
     const d = distance(u, c)
     // Require time to check a known position. A noise behind a wall remains unresolved.
     const clearView =
-      d < senses(u).range * 0.83 &&
+      d < senses(u).range * 0.83 * visibleFraction(b, u, c, eyeHeight(u, b.time), 0.48) &&
       facing(u, c, d) > 0.82 &&
       sight(b.boxes, b.map, u, c, eyeHeight(u, b.time), 0.48)
     if (!clearView) c.clearedSince = undefined
@@ -621,7 +627,7 @@ export function maintain(b: Battle, u: Unit) {
       u.mind.lastSeen = b.time
       c.expires = b.time + retention(u)
       if (c.number === u.mind.primary) {
-        u.memory = { x: c.x, y: c.y }
+        u.memory = { x: c.x, y: c.y, lift: c.lift }
         u.memoryTime = b.time
       }
     }
@@ -635,9 +641,8 @@ export function blocked(b: Battle, u: Unit, v: Unit, origin: Point = u) {
   if (range < 0.1) return false
   const c = (v.x - origin.x) / range,
     s = (v.y - origin.y) / range
-  const muzzle =
-    elevation(b.map, origin.x, origin.y) + eyeHeight(u, b.time) - (u.stance === 'Prone' ? 0.1 : 0.18)
-  const target = elevation(b.map, v.x, v.y) + aimHeight(v, b.time)
+  const muzzle = altitude(b.map, origin) + eyeHeight(u, b.time) - (u.stance === 'Prone' ? 0.1 : 0.18)
+  const target = altitude(b.map, v) + aimHeight(v, b.time)
   const allowance =
     (0.019 + (20 - u.s.stats.Marksmanship) * 0.0014 + u.stress * 0.00023) * (u.moving ? 1.55 : 1)
   for (const mate of b.units) {
@@ -648,8 +653,10 @@ export function blocked(b: Battle, u: Unit, v: Unit, origin: Point = u) {
     if (along < -0.12 || along > range + 5.5) continue
     const extent = 0.51 + along * allowance + (mate.stance === 'Prone' ? 0.52 : mate.moving ? 0.32 : 0)
     if (Math.abs(y * c - x * s) > extent) continue
-    const high = elevation(b.map, mate.x, mate.y) + eyeHeight(mate, b.time) + 0.25 + along * allowance
-    if (muzzle + (target - muzzle) * (along / range) < high) return true
+    const high = altitude(b.map, mate) + eyeHeight(mate, b.time) + 0.25 + along * allowance
+    const ray = muzzle + (target - muzzle) * (along / range)
+    if (ray < high && (!b.environment || ray >= altitude(b.map, mate) - 0.25 - along * allowance))
+      return true
   }
   return false
 }

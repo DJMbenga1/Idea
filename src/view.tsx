@@ -1,3 +1,5 @@
+import { Environment } from './environment'
+import { cutaway, undergrowth, lighting, weather, yard } from './atmosphere'
 import { solid } from './tumble'
 import { outline } from './prism'
 import type { Collapse } from './collapse'
@@ -5,7 +7,17 @@ import { sectionWidth, type CoverDamage } from './destruction'
 import { sampleFlight, type FlightReview, type Position, type Shot } from './ballistics'
 import { radioMap, annotate, field, observable, routeMap, evidenceMap } from './field'
 import { useRef, useEffect } from 'react'
-import { arena, elevation, foundation, objective, radius, type Box, type Point } from './arena'
+import {
+  altitude,
+  arena,
+  inside,
+  elevation,
+  foundation,
+  objective,
+  radius,
+  type Box,
+  type Point,
+} from './arena'
 import { last, random, type Plan } from './model'
 import { type Battle, type Unit } from './sim'
 import { clamp, weapons } from './model'
@@ -161,15 +173,15 @@ function structureShadow(g: Ctx, b: Box, map: number) {
   )
 }
 
-let cache: { map: number; canvas: HTMLCanvasElement } | undefined
-function landscape(map: number) {
-  if (cache?.map === map) return cache.canvas
+let cache: { living: boolean; map: number; canvas: HTMLCanvasElement } | undefined
+function landscape(map: number, env?: Environment) {
+  if (cache?.map === map && cache.living === !!env) return cache.canvas
   const canvas = document.createElement('canvas')
   canvas.width = 2400
   canvas.height = 1200
   const g = canvas.getContext('2d')!
   const rand = random(913 + map),
-    boxes = arena(map)
+    boxes = arena(map, [], !!env)
   g.scale(24, 24)
   g.filter = [
     'saturate(73%) brightness(88%)',
@@ -195,6 +207,7 @@ function landscape(map: number) {
       }
     g.putImageData(shade, 0, 0)
   }
+  if (env && (map === 1 || map === 3)) yard(g, map)
   if (map === 3) {
     g.save()
     g.translate(40, 26.5 * scaleY)
@@ -218,6 +231,7 @@ function landscape(map: number) {
     if (x > 4 && x < 96 && y > 5 && y < 47) continue
     tree(g, x, y, 1 + rand() * 2, rand)
   }
+  if (env) undergrowth(g, env)
   for (const b of boxes) {
     const { x, w } = b,
       y = (b.y - foundation(map, b)) * scaleY,
@@ -260,7 +274,8 @@ function landscape(map: number) {
   vignette.addColorStop(1, '#0d1213aa')
   g.fillStyle = vignette
   g.fillRect(0, 0, 100, 50)
-  if (earth.naturalWidth && scenery.naturalWidth && material.naturalWidth) cache = { map, canvas }
+  if (earth.naturalWidth && scenery.naturalWidth && material.naturalWidth)
+    cache = { map, canvas, living: !!env }
   return canvas
 }
 let dirt: HTMLCanvasElement | undefined
@@ -293,12 +308,34 @@ function ground(
   center: Point,
   boxes = arena(map),
   noZone = false,
+  env?: Environment,
+  shown: Unit[] = [],
+  time = 0,
 ) {
-  g.drawImage(landscape(map), 0, 0, 100, 50)
+  g.drawImage(landscape(map, env), 0, 0, 100, 50)
   if (g.getTransform().a > 24) grit(g)
   const rng = random(map + 314)
-  for (const o of boxes) if (o.integrity || o.shell) structureShadow(g, o, map)
-  for (const o of boxes) if (o.integrity || o.shell) structure(g, o, rng, map)
+  for (const o of boxes) if (!o.part && (o.integrity || o.shell)) structureShadow(g, o, map)
+  for (const o of boxes) if (!o.part && (o.integrity || o.shell)) structure(g, o, rng, map)
+  if (env) {
+    cutaway(g, env, shown)
+    // Lift the roof for visible occupants and nearby soldiers. Hidden enemies
+    // must never change the observer's cutaway.
+    for (const home of env.homes) {
+      if (
+        inside(home, center, -12) ||
+        env.ruins.some((o) => inside(home, o, -0.01)) ||
+        env.open.some((o) => inside(home, o)) ||
+        shown.some((u) => inside(home, u, -5)) ||
+        home.shell?.[0].roof?.dropped.size ||
+        env.boxes.some((o) => o.part && o.structure && inside(home, o, -0.01))
+      )
+        continue
+      structureShadow(g, home, map)
+      structure(g, home, rng, map)
+    }
+    lighting(g, env, time, shown)
+  }
   if (noZone) return
   g.save()
   g.translate(0, -elevation(map, center.x, center.y) * scaleY)
@@ -340,15 +377,18 @@ export function Preview({ plan }: { plan: Plan }) {
   useEffect(() => {
     const g = ref.current!.getContext('2d')!
     function paint() {
-      g.setTransform(4, 0, 0, 4, 0, 0)
+      g.setTransform(9, 0, 0, 9, 0, 0)
+      const env = plan.conditions && new Environment(plan, plan.conditions)
       ground(
         g,
         plan.mission.map,
         [0, 0],
         objective(plan.mission.defend),
-        arena(plan.mission.map, plan.placements),
+        env?.boxes ?? arena(plan.mission.map, plan.placements),
         plan.elimination,
+        env,
       )
+      if (env) weather(g, env, 0)
       const y = 25 + (plan.route === 'North' ? -8 : plan.route === 'South' ? 8 : 0)
       const other = plan.adversary?.route
       const enemyY = 25 + (other === 'North' ? -8 : other === 'South' ? 8 : 0)
@@ -380,15 +420,15 @@ export function Preview({ plan }: { plan: Plan }) {
   return (
     <canvas
       style={{ width: '100%', height: '100%' }}
-      width={400}
-      height={200}
+      width={900}
+      height={450}
       ref={ref}
       aria-label={plan.elimination ? 'Deployment preview' : 'Approach to junction A'}
     />
   )
 }
 export type Camera = { x: number; y: number; zoom: number }
-export const screenY = (b: Battle, p: Point, z = 0) => (p.y - elevation(b.map, p.x, p.y) - z) * scaleY
+export const screenY = (b: Battle, p: Point, z = 0) => (p.y - altitude(b.map, p) - z) * scaleY
 
 export function pick(
   b: Battle,
@@ -755,11 +795,13 @@ export function draw(
   cam.y = height > scale * 50 ? 25 : clamp(cam.y, height / scale / 2, 50 - height / scale / 2)
   const g = prepare(canvas, cam, scale, true),
     overlay = prepare(hud, cam, scale)
-  ground(g, b.map, b.progress, b.center, b.boxes, b.plan.elimination)
+  const shown = b.units.filter((u) => observable(u, observer))
+  ground(g, b.map, b.progress, b.center, b.boxes, b.plan.elimination, b.environment, shown, time)
   if (observer) {
     if (signal == null) field(g, b, observer, scale, (p) => screenY(b, p))
-  } else stains(g, b, gore, time)
-  const shown = b.units.filter((u) => observable(u, observer))
+  }
+  if (!observer || b.environment) stains(g, b, gore && !observer, time)
+  if (b.environment) weather(overlay, b.environment, time)
   for (const u of shown) {
     const x = u.x,
       y = screenY(b, u),
@@ -844,8 +886,8 @@ export function draw(
         Math.abs(v.x - u.x) * scale < 73 &&
         Math.abs(screenY(b, v) - y) * scale < 26,
     )
-    if (u === focus || (!crowded && (scale > 23 || (shown.length <= 5 && width > 610)))) {
-      const name = last(u.s).toUpperCase()
+    if (u.lift || u === focus || (!crowded && (scale > 23 || (shown.length <= 5 && width > 610)))) {
+      const name = last(u.s).toUpperCase() + (u.lift ? (u.stair ? ' · STAIRS' : ' · 2F') : '')
       overlay.textAlign = 'center'
       overlay.font = '600 12px Terminal, monospace'
       const w = overlay.measureText(name).width

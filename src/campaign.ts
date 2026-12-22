@@ -13,6 +13,7 @@ import {
   type Skill,
   type Soldier,
   type RecordBattle,
+  type Ruin,
 } from './model'
 import { injuryName } from './care'
 import { Battle, captureTime, type Outcome } from './sim'
@@ -53,6 +54,7 @@ export type Report = {
 export interface Company {
   day: number
   funds: number
+  ruins?: Partial<Record<number, Ruin[]>>
   control: Partial<Record<number, Faction>>
   standing: Standing
   seed: number
@@ -240,6 +242,14 @@ export function settle(c: Company, b: Battle) {
   if (!b.outcome || !c.battle || c.battle.plan.mission.seed !== b.plan.mission.seed) return
   const win = b.outcome === 'Secured',
     m = b.plan.mission
+  if (b.environment) {
+    const lost = [...b.rubble, ...b.collapses.filter((e) => e.cause === 'Support').map((e) => e.area)]
+    c.ruins ??= {}
+    c.ruins[m.map] = [
+      ...(b.plan.ruins ?? []),
+      ...lost.map(({ x, y, w, d, kind, part, upper }) => ({ x, y, w, d, kind, part, upper })),
+    ]
+  }
   const income = win ? m.pay : 0
   const old = rank(c.rep)
   const rep = win ? 10 + m.level * 5 : -Math.min(4, c.rep)

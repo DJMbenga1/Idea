@@ -89,6 +89,8 @@ export function splitSection(box: Box, section: number) {
         : { x: s.x + step * start, y: s.y, w: length, d: s.d }
     return {
       ...bounds,
+      part: box.part,
+      upper: box.upper,
       h,
       kind,
       structure: s,

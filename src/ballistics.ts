@@ -106,7 +106,7 @@ export function record(
 // the same material costs the same energy even across a tick boundary.
 function slab(map: number, r: Round, delta: Vec, box: Box, maxT: number) {
   const top = box.h + foundation(map, box)
-  const min = [box.x - r.x, box.y - r.y, -r.z]
+  const min = [box.x - r.x, box.y - r.y, (box.part ? foundation(map, box) : 0) - r.z]
   const max = [min[0] + box.w, min[1] + box.d, top - r.z]
   let enter = -Infinity,
     exit = Infinity,

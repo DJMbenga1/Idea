@@ -98,7 +98,7 @@ export function assess(b: Battle, u: Unit) {
     score = -1
   if (self && (!u.target || (u.cover && distance(u, u.cover) < 0.4) || danger > 2.8 || u.blood < 77)) {
     patient = u
-    stop = { x: u.x, y: u.y }
+    stop = { x: u.x, y: u.y, lift: u.lift }
   } else if (!u.target || danger > (protective ? 2.5 : 3.5)) {
     for (const mate of b.units) {
       const reported = now - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < 10
@@ -129,7 +129,7 @@ export function assess(b: Battle, u: Unit) {
       score = urgency
       patient = mate
       const t = Math.max(0, 1 - 1.18 / Math.max(0.01, d))
-      stop = { x: u.x + (mate.x - u.x) * t, y: u.y + (mate.y - u.y) * t }
+      stop = { lift: u.lift, x: u.x + (mate.x - u.x) * t, y: u.y + (mate.y - u.y) * t }
     }
   }
   if (!patient || !stop) return

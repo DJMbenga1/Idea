@@ -1,4 +1,4 @@
-import type { Placement } from './arena'
+import type { Box, Placement } from './arena'
 export const attributes = [
   'Marksmanship',
   'Composure',
@@ -226,7 +226,15 @@ export interface Mission {
 }
 export type RadioMode = 'Full' | 'Reports' | 'Silent'
 export type Coordination = 'Squad' | 'Pairs'
+// Persist the footprint and level, not live structural graphs or shot references.
+export type Ruin = Pick<Box, 'x' | 'y' | 'w' | 'd' | 'kind' | 'part' | 'upper'>
+export type Conditions = {
+  light: 'Day' | 'Dusk' | 'Night'
+  weather: 'Clear' | 'Rain' | 'Fog'
+}
 export interface Plan {
+  conditions?: Conditions
+  ruins?: Ruin[]
   deputies?: [number | null, number | null]
   coordination?: [Coordination, Coordination]
   radio?: [RadioMode, RadioMode]
@@ -243,8 +251,9 @@ export interface Command {
   order: Order
   tick: number
 }
-export type Rules = '0.6.5' | '0.6.6' | '0.6.7' | '0.6.8' | '0.6.9' | '0.6.10' | '0.6.11' | '0.6.12'
-export const currentRules: Rules = '0.6.12'
+export type Rules =
+  '0.6.5' | '0.6.6' | '0.6.7' | '0.6.8' | '0.6.9' | '0.6.10' | '0.6.11' | '0.6.12' | '0.8.0'
+export const currentRules: Rules = '0.8.0'
 export interface RecordBattle {
   rules?: Rules
   plan: Plan

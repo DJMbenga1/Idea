@@ -9,7 +9,7 @@ export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number
     closest = 2.35
   const nearby: Unit[] = []
   for (const v of b.units) {
-    if (v === u || v.side !== u.side || v.down || v.reserve) continue
+    if (v === u || !!v.lift !== !!u.lift || v.side !== u.side || v.down || v.reserve) continue
     const gap = distance(v, next)
     if (gap > 2.35) continue
     nearby.push(v)
@@ -19,6 +19,7 @@ export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number
     }
   }
   if (!mate) return next
+  if (u.lift) return closest >= Math.min(distance(u, mate), 0.86) ? next : undefined
   const heading = Math.atan2(p.y - u.y, p.x - u.x)
   const side = (mate.x - u.x) * Math.sin(heading) - (mate.y - u.y) * Math.cos(heading) > 0 ? 1 : -1
   const wait = u.mind.yieldSince < 0 ? 0 : b.time - u.mind.yieldSince
@@ -59,10 +60,10 @@ export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number
   }
   if (wait > 1.15 && !u.cover && u.path.length > 1) {
     // Replan around this person's footprint without modifying the shared graph.
-    const detour = new Paths([
-      ...b.boxes,
-      { kind: 'stone', x: mate.x - 0.18, y: mate.y - 0.18, w: 0.36, d: 0.36, h: 1 },
-    ])
+    const detour = new Paths(
+      [...b.boxes, { kind: 'stone', x: mate.x - 0.18, y: mate.y - 0.18, w: 0.36, d: 0.36, h: 1 }],
+      b.paths.stairs,
+    )
     const path = detour.find(u, u.path.at(-1)!)
     if (path.length) u.path = path
     u.mind.yieldSince = -1

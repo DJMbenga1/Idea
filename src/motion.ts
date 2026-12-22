@@ -1,3 +1,4 @@
+import { climb as takeStairs, openDoor } from './buildings'
 import { onRubble } from './collapse'
 import { clear, distance, elevation, type Point } from './arena'
 import { impairment } from './care'
@@ -29,13 +30,15 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
     (1 - clamp(grade, 0, 0.4)) *
     (b.mode(u) === 'Advance' ? 1.23 : 1) *
     pace *
-    (onRubble(b, u) ? 0.72 : 1)
+    (onRubble(b, u) ? 0.72 : 1) *
+    (b.environment?.pace(u) ?? 1)
   )
 }
 
 // The path planner requests a velocity. Braking and steering share a finite
 // acceleration budget. A collision overrides momentum, even between waypoints.
 export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
+  if ((u.stair || u.lift || p?.lift) && takeStairs(b, u, p, dt)) return
   const load = loadKg(u)
   const acceleration =
     ((14 + u.s.stats.Fitness * 0.25) / (1 + load * 0.042)) *
@@ -62,7 +65,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   const fraction = change ? Math.min(1, (acceleration * dt) / change) : 0
   const x = v.x + dx * fraction,
     y = v.y + dy * fraction
-  const q = { x: u.x + x * dt, y: u.y + y * dt }
+  const q = { x: u.x + x * dt, y: u.y + y * dt, lift: u.lift }
   u.moving = false
   if (p && d <= 0.001 && u.path[0] === p) u.path.shift()
   if (
@@ -77,6 +80,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
       (m) =>
         m !== u &&
         m.side === u.side &&
+        !!m.lift === !!u.lift &&
         !m.reserve &&
         !m.down &&
         distance(m, q) < Math.min(0.86, distance(m, u)),
@@ -85,6 +89,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
     v.x = v.y = 0
     return
   }
+  if (b.environment) openDoor(b, u, q)
   const step = distance(u, q)
   const climb = Math.max(0, elevation(b.map, q.x, q.y) - elevation(b.map, u.x, u.y))
   const effort =
@@ -95,7 +100,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   u.fatigue = clamp(u.fatigue + effort)
   u.balance = clamp(u.balance - change * fraction * (0.045 + load * 0.0015) - climb * 0.15, 0, 1)
   if (u.bleeding > 0.16 && u.travel - u.lastDrop > 0.58 / Math.min(1, u.bleeding)) {
-    b.drops.push({ x: u.x, y: u.y })
+    b.drops.push({ x: u.x, y: u.y, lift: u.lift })
     u.lastDrop = u.travel
   }
   v.x = x
@@ -106,5 +111,5 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   u.travel += step
   u.moving = true
   u.movingTime += dt
-  if (p && u.path[0] === p && distance(u, p) <= 0.001) u.path.shift()
+  if (p && u.path[0] === p && distance(u, p) <= (b.environment ? 0.08 : 0.001)) u.path.shift()
 }

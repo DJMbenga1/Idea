@@ -2,7 +2,16 @@ import { detachedLengths } from './rupture'
 import { footprintLocal, orient, rotate, solid, stopTurning } from './tumble'
 import { reach, sweepPrism, corners, thickness } from './prism'
 import { advanceDebris } from './debris'
-import { elevation, foundation, intersect, type Box, type CoverState, type Point } from './arena'
+import {
+  altitude,
+  inside,
+  elevation,
+  foundation,
+  intersect,
+  type Box,
+  type CoverState,
+  type Point,
+} from './arena'
 import { loadSnapshot, type LoadSnapshot } from './structure'
 import { bodyHit } from './body'
 import { cancelAid } from './care'
@@ -333,6 +342,7 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   // A fragment that encounters a wall falls down its face. Pieces landing
   // on the top of low cover come to rest there instead of tunnelling through.
   for (const o of b.boxes) {
+    if (o.part && p.z < foundation(b.map, o)) continue
     const at = precise ? sweepPrism(p, dx, dy, o) : intersect(p, dx, dy, o)
     if (at > t) continue
     const top = foundation(b.map, o) + o.h
@@ -352,7 +362,14 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   const next = { ...p, x, y }
   if (p.rotation) {
     rotate(next, dt)
-    if (b.boxes.some((o) => foundation(b.map, o) + o.h > p.z && sweepPrism(next, 0, 0, o) === 0)) {
+    if (
+      b.boxes.some(
+        (o) =>
+          (!o.part || foundation(b.map, o) <= p.z) &&
+          foundation(b.map, o) + o.h > p.z &&
+          sweepPrism(next, 0, 0, o) === 0,
+      )
+    ) {
       next.rotation = p.rotation
       stopTurning(p)
     }
@@ -387,7 +404,7 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
           const strike = bodyHit(
             u,
             b.time,
-            [a * c + d * s, d * c - a * s, sz - elevation(b.map, u.x, u.y)],
+            [a * c + d * s, d * c - a * s, sz - altitude(b.map, u)],
             [sx * c + sy * s, sy * c - sx * s, rise],
             hit?.t ?? 1,
             precise,
@@ -404,6 +421,7 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
       if (
         b.boxes.some(
           (o) =>
+            (!o.part || foundation(b.map, o) <= height) &&
             foundation(b.map, o) + o.h > height &&
             intersect(contact, u.x - contact.x, u.y - contact.y, o) <= 1,
         )
@@ -425,7 +443,12 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   if (
     precise &&
     !p.rotation &&
-    b.boxes.some((o) => foundation(b.map, o) + o.h > z && sweepPrism(p, 0, 0, o) === 0)
+    b.boxes.some(
+      (o) =>
+        (!o.part || foundation(b.map, o) <= z) &&
+        foundation(b.map, o) + o.h > z &&
+        sweepPrism(p, 0, 0, o) === 0,
+    )
   ) {
     p.angle = previous
     p.spin = 0
@@ -513,6 +536,12 @@ export function settleStructures(b: Battle, dt: number) {
 }
 
 export function onRubble(b: Battle, p: Point) {
+  if (
+    b.environment &&
+    (b.environment.ruins.some((o) => !!o.upper === !!p.lift && inside(o, p, -0.3)) ||
+      b.rubble.some((o) => (o.kind === 'wood' || o.kind === 'stone') && !p.lift && inside(o, p, -0.3)))
+  )
+    return true
   return b.collapses.some((e) =>
     e.fragments.some(
       (f) =>
@@ -527,7 +556,8 @@ export function onRubble(b: Battle, p: Point) {
               kind: e.area.kind,
             }) === 0
           : Math.abs(f.x - p.x) < 0.42 && Math.abs(f.y - p.y) < 0.42) &&
-        f.z <= elevation(b.map, f.x, f.y) + 0.01,
+        f.z <= elevation(b.map, f.x, f.y) + (p.lift ?? 0) + 0.01 &&
+        (!p.lift || f.z >= p.lift - 0.01),
     ),
   )
 }

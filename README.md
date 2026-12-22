@@ -18,7 +18,26 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
+## v0.8.0 · The living battlefield
+
+Press **P** for Playground, choose **Reset setup**, then keep the same two four-person squads, Balanced orders, Capture and seed **42822**. Select a terrain, light and weather. Choose **Start battle → Map** for the whole field, or **Perception → Inspector → Contacts** for a soldier’s local light, elevation, brush and smoke. Use the mouse wheel to zoom.
+
+Gold’s first confirmed contact in this example changes with the surroundings. Each column is a single run with the same seed.
+
+| Terrain | Day and clear | Night and fog | What to watch |
+| --- | ---: | ---: | --- |
+| Karsk Valley | 41 m | 9 m | Doors open along the village road. Watch Cole reach the upstairs window at about 13 seconds in daylight. |
+| Lesna Depot | 31 m | 19 m | The freight yard has staggered rooms and barricades. Use **Next collapse** in the daylight match. |
+| Drava Pass | 33 m | 9 m | Ridges interrupt sight lines. The same brush that slows a crossing can conceal a low silhouette. |
+| Belov Mill | 51 m | 20 m | Long approaches lead through the mill entrances. Yard lamps expose the central lane at night. |
+
+- **Interiors.** Doors open on approach and can shatter under fire. Window sills block walking and screen prone figures. The roof lifts for nearby soldiers. Stripes mark the stairs. In a Balanced squad, the third soldier can take an upstairs position for the opening phase, then rejoin the ground team. A **2F** marker identifies the upper floor. Only ground-level troops capture the zone.
+- **Light and weather.** Dusk fades over 90 seconds. Lamps and brief muzzle flashes can reveal silhouettes. Fog cuts identification range. Rain slows movement outdoors and disperses smoke faster. Each side can deploy one smoke screen under fire. Ground-level smoke drifts with the indicated wind, spreads through openings and dissipates. It obscures vision while rounds can still pass through it.
+- **Campaign.** Contracts have seeded conditions shown before deployment. Destroyed sections and slowing rubble carry over by sector. A return visit reconstructs rubble from the lost footprints. Individual moving fragments, partial damage, opened but intact doors and smoke belong to the original engagement. Reports replay the sector as it was at deployment. Playground rematches start fresh.
+
 ## Physical reality in 0.6.12
+
+Enable **Classic v0.6.12** beside Terrain in Playground for the archived examples below. Switching between map versions clears custom cover.
 
 ### Try the new physics
 
@@ -266,7 +285,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy physics**. Versioned v0.6.6 through v0.6.11 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.6.12. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy physics**. Versioned v0.6.6 through v0.6.12 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New campaign battles use v0.8.0. The Playground also offers v0.6.12 for historical comparisons. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

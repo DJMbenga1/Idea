@@ -1,3 +1,4 @@
+import { altitude } from './arena'
 import { swapProgress } from './feed'
 import { observable } from './field'
 import * as THREE from 'three'
@@ -5,7 +6,6 @@ import { SoftwareRenderer } from './software'
 import { pose, limb, mix, offset, headPose, faceIndex, type Vec } from './body'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './view'
-import { elevation } from './arena'
 import { clamp, weapons } from './model'
 import { fabric, panel } from './tailoring'
 import { fieldKit, printed, type Kit } from './wardrobe'
@@ -260,7 +260,7 @@ export class Figures {
   private unit(u: Unit, b: Pick<Battle, 'map' | 'commander'>, gore: boolean, time: number) {
     const { hip, head, shoulders, limbs, barrel, angle, fall } = pose(u, time)
     this.turn.setFromAxisAngle(up, -angle)
-    this.base.set(u.x, (elevation(b.map, u.x, u.y) * Math.SQRT2 * 5) / 7, (u.y * Math.SQRT2 * 5) / 7)
+    this.base.set(u.x, (altitude(b.map, u) * Math.SQRT2 * 5) / 7, (u.y * Math.SQRT2 * 5) / 7)
     const id = u.s.face
     const skin = flesh[id]
     const kit = fieldKit(u.s, u.side)

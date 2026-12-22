@@ -308,6 +308,18 @@ function App() {
               is to reach rank five while staying solvent. Every 30 reputation points unlock another rank
               and larger contracts. You can keep playing after rank five.
             </p>
+            <h3>The living battlefield</h3>
+            <p>
+              Doors open on approach. Windows give standing soldiers a view over the sill. With Balanced
+              orders, the third soldier can climb the striped stairs to cover the approach. Watch for 2F
+              above their name. Only the ground floor counts toward capture.
+            </p>
+            <p>
+              Brush slows movement and hides low silhouettes. Rain slows exposed troops and clears smoke
+              faster. Fog limits identification. At dusk the light fades, while lamps and muzzle flashes
+              can reveal soldiers at night. Each squad can deploy smoke once under fire. Breaches and
+              rubble stay in the sector on later contracts.
+            </p>
             <h3>Keyboard</h3>
             <p>
               Keys 1 through 9 open the corresponding menu. On Overview, use the up and down arrows to

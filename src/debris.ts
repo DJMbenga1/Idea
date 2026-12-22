@@ -10,7 +10,12 @@ export const radiusOf = (p: Fragment) => 0.38 * Math.sqrt(p.width * p.depth)
 // the fragment center. Current pieces sweep the full rotated footprint.
 function separate(b: Battle, p: Fragment, x: number, y: number, z: number) {
   const test = b.revision >= 8 ? sweepPrism : intersect
-  const clear = !b.boxes.some((o) => foundation(b.map, o) + o.h > p.z && test(p, x, y, o) <= 1)
+  const clear = !b.boxes.some(
+    (o) =>
+      (!o.part || foundation(b.map, o) <= p.z) &&
+      foundation(b.map, o) + o.h > p.z &&
+      test(p, x, y, o) <= 1,
+  )
   if (clear) {
     p.x += x
     p.y += y
@@ -51,7 +56,12 @@ export function collide(b: Battle, a: Fragment, c: Fragment) {
   const speed =
     vx * x + vy * y + vz * z + (turnLeft?.speed ?? a.spin * armA) - (turnRight?.speed ?? c.spin * armB)
   if (
-    b.boxes.some((o) => foundation(b.map, o) + o.h > Math.min(a.z, c.z) && intersect(a, dx, dy, o) <= 1)
+    b.boxes.some(
+      (o) =>
+        (!o.part || foundation(b.map, o) <= Math.min(a.z, c.z)) &&
+        foundation(b.map, o) + o.h > Math.min(a.z, c.z) &&
+        intersect(a, dx, dy, o) <= 1,
+    )
   )
     return 0
   const ia = 1 / a.mass,
@@ -109,6 +119,7 @@ function supported(b: Battle, p: Fragment, pieces: { p: Fragment; r: number }[])
     b.boxes.some(
       (o) =>
         (precise ? sweepPrism(p, 0, 0, o) : intersect(p, 0, 0, o)) === 0 &&
+        (!o.part || foundation(b.map, o) <= p.z) &&
         foundation(b.map, o) + o.h >= p.z - 1e-6,
     )
   )

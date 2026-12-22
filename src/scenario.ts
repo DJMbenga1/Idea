@@ -8,6 +8,7 @@ import {
   type TeamRole,
   type Temperament,
   type Plan,
+  type Conditions,
   type RadioMode,
   type Coordination,
 } from './model'
@@ -15,10 +16,10 @@ import type { Placement } from './arena'
 import type { modes } from './ui'
 
 export const maps = [
-  ['Karsk Valley', 'Open fields · Farmhouses'],
+  ['Karsk Valley', 'Village · Two-storey homes'],
   ['Lesna Depot', 'Freight yard · Barricades'],
   ['Drava Pass', 'Woodland · Elevated ridges'],
-  ['Belov Mill', 'Interior · Multiple entrances'],
+  ['Belov Mill', 'Industrial compound · Mill floor'],
 ]
 export const objectives = ['Capture', 'Defense', 'Elimination'] as const
 export const rules = [
@@ -47,6 +48,7 @@ export type Squad = {
   order: (typeof modes)[number]
 }
 export interface Setup {
+  conditions?: Conditions
   placements?: Placement[]
   map: number
   objective: number
@@ -58,13 +60,14 @@ export function slot(i: number, side: number): Slot {
   const face = (side * 8 + i) % 16
   return { face, level: 1, gun: [1, 0, 3, 2][i % 4], plates: i === 0, trait: traits[i % 3] }
 }
-export function defaults(): Setup {
+// The original study presets omit conditions to reproduce the 0.6.12 tables.
+export function defaults(conditions?: Conditions): Setup {
   const squad = (side: number): Squad => ({
     roster: Array.from({ length: 4 }, (_, i) => slot(i, side)),
     route: 'Center',
     order: 'Balanced',
   })
-  return { map: 3, objective: 0, seed: 42822, teams: [squad(0), squad(1)] }
+  return { conditions, map: 3, objective: 0, seed: 42822, teams: [squad(0), squad(1)] }
 }
 export function member(config: Slot, side: number) {
   const s = soldier(config.face)
@@ -91,6 +94,7 @@ export function toPlan(settings: Setup): Plan {
     deputies: [deputy(a, 0), deputy(b, 1)],
     coordination: [a.coordination ?? 'Squad', b.coordination ?? 'Squad'],
     radio: [a.radio ?? 'Full', b.radio ?? 'Full'],
+    conditions: settings.conditions,
     placements: settings.placements,
     mission: {
       ...missions(1, 0, seed)[0],

@@ -1,3 +1,4 @@
+import { forecast } from './environment'
 import { type ReactNode, useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
@@ -433,6 +434,10 @@ export function Board({ ui }: { ui: UI }) {
                 <h2>Operation {m.name}</h2>
               </div>
               <p>{m.story}</p>
+              <small>
+                Field conditions · {forecast(m).light} · {forecast(m).weather} · Wind to the{' '}
+                {m.seed % 2 ? 'east' : 'west'}
+              </small>
               <Details m={m} />
               <button className="secondary wide" onClick={() => ui.brief(m)}>
                 Review contract <ArrowRight />
@@ -467,7 +472,17 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
   const [deputy, setDeputy] = useState<number | null>(null)
   const choices = team.slice(1, team.length - res)
   const appointed = choices.some((v) => v.id === deputy) ? deputy : null
-  const plan: Plan = { team, route, start, reserve: res, mission: m, deputies: [appointed, null] }
+  const conditions = forecast(m)
+  const plan: Plan = {
+    conditions,
+    ruins: c.ruins?.[m.map],
+    team,
+    route,
+    start,
+    reserve: res,
+    mission: m,
+    deputies: [appointed, null],
+  }
   const size = team.length
   return (
     <div className="grid planning">
@@ -478,6 +493,10 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             <Parties m={m} />
             <Location m={m} c={c} />
             <p>{m.story}</p>
+            <small>
+              Field conditions · {conditions.light} · {conditions.weather} · Wind to the{' '}
+              {m.seed % 2 ? 'east' : 'west'}
+            </small>
             <Details m={m} />
             <small>
               {m.adjustment === 0
@@ -486,6 +505,12 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
               Rates if {m.client} wins
             </small>
             <Rates standing={afterContract(c.standing, m, true)} />
+            {!!plan.ruins?.length && (
+              <small>
+                Previous fighting · {plan.ruins.length} destroyed sections. Watch for rubble and open
+                approaches.
+              </small>
+            )}
             <div className="mapPreview">
               <Preview plan={plan} />
             </div>

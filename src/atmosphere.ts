@@ -1,0 +1,275 @@
+import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
+import type { Environment } from './environment'
+import { random } from './model'
+import type { Unit } from './sim'
+
+type Ctx = CanvasRenderingContext2D
+const sy = 5 / 7
+// Background detail is painted once per map. The same clumps generate
+// the density grid used by movement and perception.
+export function undergrowth(g: Ctx, env: Environment) {
+  const rand = random(4312)
+  for (const p of env.brush) {
+    const r = p.radius
+    g.save()
+    g.translate(p.x, (p.y - elevation(env.map, p.x, p.y)) * sy)
+    g.scale(1, sy)
+    const shadow = g.createRadialGradient(0, 0, 0, 0, 0, r * 1.4)
+    shadow.addColorStop(0, '#14220be8')
+    shadow.addColorStop(1, '#19211600')
+    g.fillStyle = shadow
+    g.fillRect(-r * 1.4, -r * 1.4, r * 2.8, r * 2.8)
+    for (let i = 0; i < 45; i++) {
+      const a = rand() * Math.PI * 2,
+        d = r * Math.sqrt(rand()),
+        x = d * Math.cos(a),
+        y = d * Math.sin(a)
+      const w = 0.12 + rand() * 0.49,
+        h = w * (1.1 + rand())
+      g.fillStyle = '#182716b0'
+      g.beginPath()
+      g.ellipse(x, y, w, h, a, 0, Math.PI * 2)
+      g.fill()
+      for (let j = 0; j < 6; j++) {
+        g.fillStyle = ['#495334', '#79804b', '#62703c', '#949452', '#35492d'][Math.floor(rand() * 5)]
+        g.beginPath()
+        g.ellipse(
+          x + (rand() - 0.38) * w * 1.65,
+          y + (rand() - 0.74) * h,
+          w * 0.4,
+          h * 0.32,
+          rand() * Math.PI,
+          0,
+          Math.PI * 2,
+        )
+        g.fill()
+      }
+    }
+    g.restore()
+  }
+}
+
+export function cutaway(g: Ctx, env: Environment, shown: Unit[]) {
+  const above = env.homes.filter((h) => shown.some((u) => u.lift && u.lift > storey / 2 && inside(h, u)))
+  g.save()
+  g.scale(1, sy)
+  for (const { home, lower } of env.stairs) {
+    const lift = above.includes(home) ? storey : 0
+    const y = lower.y - lift - 0.74
+    if (lift) {
+      g.fillStyle = '#524637'
+      g.fillRect(home.x, home.y - lift, home.w, home.d)
+      for (let row = 0; row < home.d; row += 0.4) {
+        g.fillStyle = '#ab8d6a60'
+        g.fillRect(home.x, home.y - lift + row, home.w, 0.33)
+      }
+    }
+    g.fillStyle = '#1d1813'
+    g.fillRect(lower.x - 0.12, y - 0.12, 2.74, 1.72)
+    for (let i = 0; i < 7; i++) {
+      g.fillStyle = 'hsl(39 28% ' + (35 + i * 7) + '%)'
+      g.fillRect(lower.x + i * 0.36, y, 0.26, 1.48)
+    }
+    g.strokeStyle = '#e8cd9e'
+    g.lineWidth = 0.09
+    g.strokeRect(lower.x - 0.13, y - 0.13, 2.76, 1.74)
+  }
+  const active = (o: Pick<Box, 'x' | 'y' | 'upper'>) =>
+    !!o.upper === above.some((h) => inside(h, o, -0.01))
+  for (const o of env.boxes) {
+    if (!o.part || o.part === 'deck' || o.part === 'lintel' || !active(o)) continue
+    const x = o.x,
+      y = o.y - foundation(env.map, o)
+    const door = o.part === 'door',
+      sill = o.part === 'sill'
+    const h = door ? 0.45 : sill ? 0.18 : 0.72
+    g.fillStyle = '#17130e48'
+    g.fillRect(x - 0.37, y - h - 0.31, o.w + 0.43, o.d + h + 0.36)
+    g.fillStyle = '#211f19'
+    g.fillRect(x - 0.06, y - h - 0.08, o.w + 0.12, o.d + h + 0.13)
+    g.fillStyle = door ? '#e2a452' : sill ? '#aedce1' : o.structure?.marks.length ? '#a09378' : '#dfd2b7'
+    g.fillRect(x, y - h, o.w, o.d)
+    if (door || sill) {
+      g.fillStyle = door ? '#d89d48' : '#e9f8ff'
+      g.fillRect(x - 0.09, y - h, o.w + 0.18, 0.12)
+      g.fillRect(x - 0.09, y - h + o.d - 0.12, o.w + 0.18, 0.12)
+    } else {
+      g.fillStyle = '#6b5b47'
+      g.fillRect(x, y + o.d - h, o.w, h - 0.08)
+      g.fillStyle = '#2c211995'
+      for (const mark of o.structure?.marks ?? []) {
+        if (inside(o, mark, -0.001))
+          g.fillRect(mark.x - 0.06, mark.y - foundation(env.map, o) - h, 0.13, 0.12)
+      }
+    }
+  }
+  for (const o of env.ruins) {
+    if (!active(o)) continue
+    const rand = random(Math.floor(o.x * 327 + o.y * 237))
+    for (let i = 0; i < 55; i++) {
+      const x = o.x - 0.4 + rand() * (o.w + 0.8),
+        y = o.y - 0.4 + rand() * (o.d + 0.8) - (o.upper ? storey : 0)
+      const w = 0.06 + rand() * 0.4
+      g.fillStyle = '#1c1816'
+      g.fillRect(x - 0.06, y + 0.04, w + 0.05, 0.18)
+      g.fillStyle = o.kind === 'wood' ? '#b88b58' : i % 3 ? '#b1a58c' : '#797364'
+      g.fillRect(x, y, w, 0.15)
+    }
+  }
+  for (const o of env.open) {
+    if (!active(o)) continue
+    const y = o.y - foundation(env.map, o)
+    g.fillStyle = '#dea956'
+    g.fillRect(o.x, y, o.face === 'West' ? o.d : -o.d, 0.21)
+  }
+  g.restore()
+}
+
+function glow(g: Ctx, x: number, y: number, r: number, color: string, opacity: number) {
+  const grad = g.createRadialGradient(x, y, 0, x, y, r)
+  grad.addColorStop(0, color)
+  grad.addColorStop(1, color + '00')
+  g.globalAlpha = opacity
+  g.fillStyle = grad
+  g.fillRect(x - r, y - r, 2 * r, 2 * r)
+}
+
+export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[]) {
+  const shade = 1 - env.ambient(time)
+  g.save()
+  g.fillStyle = '#071326'
+  g.globalAlpha = shade * 0.82
+  g.fillRect(0, 0, 100, 50)
+  g.scale(1, sy)
+  g.globalCompositeOperation = 'screen'
+  if (shade)
+    for (const p of env.lights) {
+      const y = p.y - altitude(env.map, p)
+      glow(g, p.x, y, p.radius, '#ffdf8a', shade * p.strength * 0.87)
+      glow(g, p.x, y, 0.55, '#ffffcf', shade)
+    }
+  for (const u of shown) {
+    const age = time - u.lastShot
+    if (age >= 0 && age < 0.45)
+      glow(
+        g,
+        u.x,
+        u.y - altitude(env.map, u) - 1,
+        8,
+        '#ffe394',
+        (1 - age / 0.45) * (0.24 + shade * 0.68),
+      )
+  }
+  g.restore()
+}
+
+export function weather(g: Ctx, env: Environment, time: number) {
+  const weather = env.conditions.weather
+  g.save()
+  g.beginPath()
+  g.rect(0, 0, 100, 50)
+  g.clip()
+  const rand = random(7925)
+  if (weather === 'Fog') {
+    g.fillStyle = '#c0ccd043'
+    g.fillRect(0, 0, 100, 50)
+    for (let i = 0; i < 56; i++) {
+      const x = ((rand() * 140 + 140 + env.wind * (time % 280) * 0.5) % 140) - 20
+      glow(g, x, rand() * 56 - 3, 6 + rand() * 13, '#d8e2df', 0.18)
+    }
+  }
+  if (weather === 'Rain') {
+    g.fillStyle = '#20343c30'
+    g.fillRect(0, 0, 100, 50)
+    g.lineWidth = Math.max(0.012, 0.8 / g.getTransform().a)
+    g.strokeStyle = '#c5d8e383'
+    g.beginPath()
+    for (let i = 0; i < 620; i++) {
+      const x = (rand() * 100 + 100 + env.wind * (time % 20) * 5) % 100
+      const y = (rand() * 50 + time * 22) % 50
+      const h = 0.25 + rand() * 0.8
+      if (env.homes.some((o) => inside(o, { x, y: y / sy }))) continue
+      g.moveTo(x, y)
+      g.lineTo(x + 0.23 * h * env.wind, y + h)
+    }
+    g.stroke()
+  }
+  g.scale(1, sy)
+  for (const [k, mass] of env.smoke) {
+    const x = (k % 100) + 0.5,
+      y = Math.floor(k / 100) + 0.5
+    const z = elevation(env.map, x, y)
+    glow(
+      g,
+      x + 0.24 * Math.sin(time * 2 + k),
+      y - z - 0.9 + 0.17 * Math.cos(time * 2 + k),
+      1.95,
+      '#c8c9bc',
+      Math.min(0.81, mass * 1.5),
+    )
+  }
+  g.restore()
+}
+
+// Worn concrete, drainage channels, rail sleepers and faded loading marks.
+// Keep these in the static landscape cache and off the combat RNG stream.
+export function yard(g: Ctx, map: number) {
+  const rand = random(1384 + map)
+  g.save()
+  g.scale(1, sy)
+  if (map === 3) {
+    for (let i = 0; i < 12; i++)
+      for (let j = 0; j < 6; j++) {
+        const x = 20 + 5 * i,
+          y = 20 + j * 5
+        if ((j === 0 || j === 5) && (i < 4 || i >= 8)) continue
+        g.fillStyle = '#302f28a0'
+        g.fillRect(x, y, 5, 5)
+        g.fillStyle = 'hsla(46 7% ' + (42 + rand() * 17) + '% / 0.69)'
+        g.fillRect(x + 0.05, y + 0.05, 4.89, 4.89)
+        for (let k = 0; k < 72; k++) {
+          g.fillStyle = rand() > 0.6 ? '#f9ebda25' : '#25241a34'
+          g.fillRect(x + rand() * 5, y + rand() * 5, rand() * 0.35, rand() * 0.13)
+        }
+        if (rand() < 0.23) glow(g, x + rand() * 5, y + rand() * 5, 1 + rand() * 3, '#28251b', 0.75)
+        g.globalAlpha = 1
+      }
+    for (const x of [21, 63]) {
+      for (const y of [26, 43]) {
+        g.fillStyle = '#2a261e90'
+        g.fillRect(x, y, 16, 1.1)
+        for (let k = 0; k < 12; k++) {
+          g.fillStyle = '#f7d488ba'
+          const a = x + k * 1.29
+          g.beginPath()
+          g.moveTo(a, y)
+          g.lineTo(a + 0.56, y)
+          g.lineTo(a + 1.25, y + 1.1)
+          g.lineTo(a + 0.69, y + 1.1)
+          g.fill()
+        }
+      }
+      for (const y of [32, 37]) {
+        g.fillStyle = '#fae1a0a8'
+        g.fillRect(x, y, 16, 0.18)
+      }
+    }
+  }
+  for (const y of map === 1 ? [9, 28, 42, 61] : [6, 64]) {
+    g.fillStyle = '#28251990'
+    g.fillRect(0, y - 1.45, 100, 2.9)
+    for (let i = 0; i < 100; i++) {
+      g.fillStyle = '#1d1b15'
+      g.fillRect(i, y - 1.19, 0.39, 2.43)
+      g.fillStyle = rand() > 0.5 ? '#756453' : '#594e3f'
+      g.fillRect(i + 0.08, y - 1.19, 0.31, 2.31)
+    }
+    for (const side of [-1, 1]) {
+      g.fillStyle = '#171612'
+      g.fillRect(0, y + side * 0.74, 100, 0.28)
+      g.fillStyle = '#bcb4a0'
+      g.fillRect(0, y + side * 0.74, 100, 0.12)
+    }
+  }
+  g.restore()
+}
