@@ -1,6 +1,7 @@
+import { fixtures, verge, scars } from './wallDetail'
 import type { FieldLens } from './fieldLens'
 import { doorLeaves } from './doorMotion'
-import { CoverFaces } from './coverFaces'
+import { CoverFaces, spallGeometry } from './coverFaces'
 import { lampHeight } from './fieldLight'
 import { impactFragments } from './impactArt'
 import { boughs } from './canopy'
@@ -81,6 +82,7 @@ export class OrbitScene {
   private spray = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 4, 3), this.matte, 1024)
   private drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 6, 4), this.matte, 2304)
   private tinted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
+  private holes = new THREE.InstancedMesh(spallGeometry(), this.tinted, 256)
   private stains = new THREE.InstancedMesh(stainGeometry(), this.tinted, 384)
   private ferns = new THREE.InstancedMesh(bracken(), this.tinted, 180)
   private grass = new THREE.InstancedMesh(grassClump(), this.tinted, 2048)
@@ -101,6 +103,7 @@ export class OrbitScene {
     this.chips,
     this.roots,
     this.shingle,
+    this.holes,
     this.stains,
     this.grass,
     this.ferns,
@@ -246,6 +249,83 @@ export class OrbitScene {
     }
   }
 
+  private hardware(o: Box, base: number, h: number) {
+    for (const sign of [-1, 1])
+      fixtures(o, sign, (kind, axis, at, digits) => {
+        const edge = axis ? o.y + (sign > 0 ? o.d : 0) : o.x + (sign > 0 ? o.w : 0)
+        const fit = (
+          offset: number,
+          low: number,
+          high: number,
+          width: number,
+          depth: number,
+          out: number,
+          tint: number,
+          round = false,
+        ) => {
+          const top = Math.min(high, h)
+          if (top <= low) return
+          const cross = edge + sign * out
+          this.part(
+            round ? this.bark : this.block,
+            axis ? at + offset : cross,
+            axis ? cross : at + offset,
+            base + (low + top) / 2,
+            axis ? width : depth,
+            axis ? depth : width,
+            top - low,
+            tint,
+          )
+        }
+        if (kind === 'post') {
+          fit(0, 0, 1.31, 0.138, 0.046, 0.018, 0x392f26)
+          fit(0, 0.03, 1.29, 0.105, 0.02, 0.043, 0x864a2d)
+          for (let i = 0; i < 4; i++)
+            fit(0, 0.1 + 0.34 * i, 0.143 + 0.34 * i, 0.045, 0.025, 0.064, 0xb29969)
+        } else if (kind === 'pipe') {
+          fit(0, 0, o.h, 0.107, 0.107, 0.076, 0x704733, true)
+          for (let i = 0.14; i < o.h; i += 0.93) {
+            fit(0, i, i + 0.11, 0.138, 0.138, 0.076, 0x403c31, true)
+            fit(0, i + 0.09, i + 0.115, 0.146, 0.146, 0.076, 0x95846a, true)
+          }
+        } else if (kind === 'fuse') {
+          // Raised steel cabinet with a folded rain hood, vents and paired
+          // conduit. Hardware is cut at the same plane as its supporting wall.
+          for (const j of [-1, 1]) {
+            fit(j * 0.118, 0.035, 0.99, 0.04, 0.04, 0.052, 0x564b3a, true)
+            for (const z of [0.22, 0.7, 0.88])
+              fit(j * 0.118, z, z + 0.048, 0.065, 0.065, 0.055, 0x9d8f71, true)
+          }
+          fit(0, 0.91, 1.59, 0.51, 0.14, 0.069, 0x292e29)
+          fit(0, 0.94, 1.58, 0.477, 0.024, 0.149, 0x556b60)
+          fit(0, 1.59, 1.624, 0.57, 0.2, 0.092, 0x7d5937)
+          for (let j = 0; j < 3; j++)
+            fit(0, 1 + j * 0.042, 1.021 + j * 0.042, 0.28, 0.025, 0.168, 0x28352f)
+          fit(0.2, 1.18, 1.29, 0.047, 0.035, 0.17, 0xc2b389)
+          if (h >= 1.48) this.faces.plate(axis, sign, at, edge + sign * 0.166, base + 1.34, 0.265, 0.265)
+        } else if (kind === 'address') {
+          fit(0, 1.51, 1.86, 0.43, 0.048, 0.032, 0x362b21)
+          if (h >= 1.86)
+            this.faces.plate(axis, sign, at, edge + sign * 0.06, base + 1.686, 0.405, 0.34, digits)
+        } else {
+          // A folded-back louvred shutter, kept clear of the actual window.
+          fit(0, 0.94, 2.31, 0.508, 0.067, 0.044, 0x203934)
+          for (const j of [-1, 1]) fit(0.219 * j, 0.94, 2.31, 0.052, 0.046, 0.081, 0x648374)
+          for (let n = 0; n < 12; n++)
+            fit(
+              0,
+              0.99 + n * 0.108,
+              1.065 + n * 0.108,
+              0.38,
+              0.038,
+              0.076,
+              n % 3 === 0 ? 0x517365 : 0x466b5d,
+            )
+          for (const z of [1.11, 2.11]) fit(0.076, z, z + 0.052, 0.34, 0.042, 0.113, 0x48382a)
+        }
+      })
+  }
+
   private cover(b: Battle, view: OrbitView, o: Box, time: number) {
     if (o.part === 'door') return this.doors(b, view, o, false, time)
     const h = cutHeight(o, b.terrain, view)
@@ -335,24 +415,23 @@ export class OrbitScene {
           tint,
         )
     if (!deck) this.faces.add(o, view, base, h)
-    if (o.kind === 'masonry') {
-      // Rusted corner guards and seam pipes on the exposed mill entrances.
-      // Key the fittings to their original attachment so detached panels take
-      // the fixtures with them.
-      const alongX = w > d
-      const original = o.structure ?? o
-      const axis = original.w > original.d
-      if (alongX === axis) {
-        const px = axis ? original.x + 0.43 : x + w / 2 + 0.036
-        const py = axis ? y + d / 2 + 0.036 : original.y + 0.43
-        if (inside(o, { x: px, y: py }, -0.055)) {
-          this.part(this.bark, px, py, z, 0.096, 0.096, h, 0x62432a)
-          for (let k = 0.14; k + 0.05 < h; k += 0.71) {
-            this.part(this.bark, px, py, base + k, 0.133, 0.133, 0.06, 0x443a31)
-          }
-        }
-      }
-    }
+    if (o.kind === 'masonry' || o.part === 'wall') this.hardware(o, base, h)
+    verge(o, (x, y, size, yaw, grass) => {
+      const z = elevation(b.terrain, x, y)
+      if (grass) this.part(this.grass, x, y, z, size * 2.9, size * 2, size * 1.45, 0x73753e, yaw)
+      else
+        this.part(
+          this.shingle,
+          x,
+          y,
+          z + size * 0.12,
+          size,
+          size * 0.78,
+          size * 0.57,
+          o.kind === 'masonry' && yaw < 1.4 ? 0x984b32 : yaw < 2 ? 0x61503a : 0xbba786,
+          yaw,
+        )
+    })
     if (wood) {
       for (const t of [-1, 1]) {
         // Raised metal straps, nail heads and recessed lifting handles.
@@ -401,26 +480,20 @@ export class OrbitScene {
         this.part(this.block, x, y + t * (d / 2 - 0.055), top, w, 0.084, 0.025, 0x937250)
       }
     } else if (!deck) {
-      // The coping and wall used to share a plane, producing alternating
-      // rows of brick and concrete in the low-resolution depth buffer.
-      const alongX = w >= d
-      const count = Math.min(20, Math.ceil(Math.max(w, d) / 0.82))
-      const rand = random(cellSeed(Math.round(x * 100), Math.round(y * 100)))
-      for (let i = 0; i < count; i++) {
-        const offset = (i + 0.5) / count - 0.5
-        this.part(
-          this.block,
-          x + (alongX ? offset * w : 0),
-          y + (alongX ? 0 : offset * d),
-          top - 0.018,
-          alongX ? Math.max(0.01, w / count - 0.016) : w + 0.035,
-          alongX ? d + 0.035 : Math.max(0.01, d / count - 0.016),
-          0.058,
-          o.part === 'sill'
-            ? 0xc1b599
-            : [0x908b79, 0x8b8373, 0x99927f, 0x847f70][Math.floor(rand() * 4)],
-        )
-      }
+      // A separate lip catches the sun. The weathered top is cropped
+      // against the original joints even when only one section survives.
+      const thickness = Math.min(0.056, h)
+      this.part(
+        this.block,
+        x,
+        y,
+        top - thickness / 2 + 0.008,
+        w + 0.028,
+        d + 0.028,
+        thickness,
+        o.part === 'sill' ? 0xc1b599 : 0x736751,
+      )
+      this.faces.cap(o, top + 0.012)
       if (o.part === 'sill' && h === o.h) {
         // A painted reveal, drip lip and bare timber on the worn edges.
         this.part(this.plank, x, y, top + 0.04, w + 0.17, d + 0.025, 0.068, 0xb3a589)
@@ -441,18 +514,25 @@ export class OrbitScene {
       if (o.part === 'wall' && h > 0.45)
         this.part(this.plank, x, y, base + 0.072, w + 0.027, d + 0.027, 0.145, 0x89725d)
     }
-    for (const m of o.structure?.marks ?? []) {
-      if (m.height > h || !inside(o, m, -0.001) || !o.structure?.health[m.section]) continue
-      // Chips sit on the recorded face and remain there when viewed from the other side.
-      const mz = base + m.height
-      this.part(this.round, m.x, m.y, mz, 0.139, 0.142, 0.115, 0xceb58d)
-      const edge =
-        Math.min(Math.abs(m.x - o.x), Math.abs(m.x - o.x - w)) <
-        Math.min(Math.abs(m.y - o.y), Math.abs(m.y - o.y - d))
-      const dx = edge ? Math.sign(m.x - x) * 0.028 : 0,
-        dy = edge ? 0 : Math.sign(m.y - y) * 0.028
-      this.part(this.round, m.x + dx, m.y + dy, mz, 0.102, 0.102, 0.088, 0x342b23)
-    }
+    scars(o, h, (axis, sign, at, level, radius, spin) => {
+      const dx = axis === 'x' ? x + sign * (w / 2 + 0.006) : o.x + at
+      const dy = axis === 'top' ? o.y + level : axis === 'y' ? y + sign * (d / 2 + 0.006) : o.y + at
+      const yaw = axis === 'x' ? (-sign * Math.PI) / 2 : sign < 0 ? Math.PI : 0
+      const tint = wood ? 0xe2ae6e : o.kind === 'masonry' ? 0xd49c77 : 0xecd4ad
+      this.part(
+        this.holes,
+        dx,
+        dy,
+        axis === 'top' ? top + 0.016 : base + level,
+        radius,
+        0.014,
+        radius,
+        tint,
+        axis === 'top' ? spin : yaw,
+        axis === 'top' ? 0 : spin,
+        axis === 'top' ? -Math.PI / 2 : 0,
+      )
+    })
   }
   build(
     b: Battle,

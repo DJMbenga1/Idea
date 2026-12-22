@@ -164,6 +164,217 @@ function shippingCase(g: Context, rng: Stream) {
   }
 }
 
+// Paint several scales of wear. The large stains survive the field monitor's
+// downsampling. Only the closest views resolve the gravel and hairline cracks.
+function stain(g: Context, rng: Stream, x: number, y: number, w: number, h: number, color: string) {
+  g.fillStyle = color
+  g.beginPath()
+  for (let i = 0; i < 23; i++) {
+    const t = (i * 2 * Math.PI) / 23
+    const r = 0.55 + 0.57 * rng()
+    g.lineTo(x + w * r * Math.cos(t), y + h * r * Math.sin(t))
+  }
+  g.closePath()
+  g.fill()
+}
+
+function split(g: Context, rng: Stream, x: number, y: number, n: number) {
+  g.beginPath()
+  g.moveTo(x, y)
+  const drift = rng() * 11 - 5.5
+  for (let i = 0; i < n; i++) {
+    x += drift + 12 * rng() - 6
+    y += 2 + rng() * 9
+    g.lineTo(x, y)
+    if (i === 4) {
+      g.lineTo(x + 15, y + 7)
+      g.lineTo(x + 17, y + 15)
+      g.moveTo(x, y)
+    }
+  }
+  g.strokeStyle = '#f1ddad99'
+  g.lineWidth = 3
+  g.stroke()
+  g.translate(1.5, 0)
+  g.strokeStyle = '#241b16d4'
+  g.lineWidth = 2.7
+  g.stroke()
+  g.translate(-1.5, 0)
+}
+
+function weathering(g: Context, tile: number, rng: Stream) {
+  const block = tile === finish.block
+  const brick = tile === finish.brick
+  const top = block ? 346 : 0
+  // Limewash has peeled away in islands, exposing the old brick courses.
+  for (let i = 0; i < 19; i++) {
+    const x = rng() * side,
+      y = top + rng() * (side - top),
+      r = 14 + 44 * rng()
+    stain(g, rng, x, y, r, r * 0.79, i % 3 ? '#392f1e22' : '#e4c6a235')
+    if (tile !== finish.plaster || i % 3) continue
+    for (let j = 0; j < 24; j++) {
+      const v = Math.floor((y + (rng() - 0.5) * r * 1.6) / 16)
+      const a = Math.round((x + (rng() - 0.5) * r * 2) / 42.66) * 42.66 + (v % 2) * 21.33
+      if (Math.hypot(a - x, v * 16 - y) > r) continue
+      const width = 12 + 28 * rng()
+      stain(g, rng, a, v * 16, width * 0.68, 12, '#6f583fa7')
+      g.fillStyle = rng() < 0.5 ? '#82412f' : '#9b5840'
+      g.fillRect(a - width / 2, v * 16 - 6, width, 12)
+      g.fillStyle = '#472a1c'
+      g.fillRect(a - width / 2, v * 16 - 6, width, 2.5)
+    }
+  }
+  if (block) {
+    // A chipped ochre safety band and rust running from the form ties.
+    g.fillStyle = '#ad6b20bd'
+    g.fillRect(0, 383, side, 17)
+    g.fillStyle = '#fcd98a96'
+    g.fillRect(0, 383, side, 3)
+    g.fillStyle = '#3b2e1ca3'
+    g.fillRect(0, 401, side, 3)
+    for (let j = 0; j < 145; j++)
+      stain(
+        g,
+        rng,
+        rng() * side,
+        383 + rng() * 19,
+        2 + rng() * 8,
+        1 + rng() * 6,
+        j % 3 ? '#69665dc1' : '#e0cba5c2',
+      )
+    for (const x of [39, 211, 379]) {
+      for (const y of [368, 451]) {
+        const rust = g.createLinearGradient(0, y, 0, y + 54)
+        rust.addColorStop(0, '#7c351cc9')
+        rust.addColorStop(1, '#62290e00')
+        g.fillStyle = rust
+        g.fillRect(x - 5, y, 9, 55)
+        g.fillStyle = '#c4b598'
+        g.fillRect(x - 5, y - 4, 11, 12)
+        g.fillStyle = '#30291d'
+        g.fillRect(x - 5, y - 5, 10, 10)
+      }
+    }
+  }
+  for (let i = 0; i < 6; i++) split(g, rng, 25 + 450 * rng(), top + (side - top) * rng(), 4 + rng() * 10)
+  for (let i = 0; i < 130; i++) {
+    const x = rng() * side,
+      y = side - rng() ** 2 * (block ? 60 : 32)
+    stain(g, rng, x, y, 4 + 19 * rng(), 6 + 17 * rng(), i % 4 ? '#262c17a6' : '#7f804e91')
+  }
+  // Soot under the cap and a damp, dark line where the wall meets earth.
+  const drip = g.createLinearGradient(0, top, 0, top + 38)
+  drip.addColorStop(0, '#160f08be')
+  drip.addColorStop(1, '#201b1000')
+  g.fillStyle = drip
+  g.fillRect(0, top, side, 38)
+  if (brick) {
+    for (let i = 0; i < 10; i++) stain(g, rng, rng() * side, 290 + rng() * 30, 18, 9, '#a15b3d9c')
+  }
+}
+
+// Use the unused upper half of the low-wall tile. The left quarter is
+// reserved for the mill jamb, the centre for coping and the right for signs.
+function fittings(g: Context, rng: Stream) {
+  g.save()
+  g.beginPath()
+  g.rect(128, 0, 256, 256)
+  g.clip()
+  g.translate(128, 0)
+  g.fillStyle = '#978f7b'
+  g.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 120; i++) {
+    const x = rng() * 256,
+      y = rng() * 256
+    stain(g, rng, x, y, 4 + rng() * 25, 6 + rng() * 30, i % 3 ? '#3d3b302c' : '#efe3b237')
+  }
+  for (let i = 0; i < 4; i++) {
+    g.save()
+    g.translate(128, 128)
+    g.rotate((i * Math.PI) / 2)
+    g.translate(-128, -128)
+    g.fillStyle = '#d5c6a3'
+    g.fillRect(0, 0, 256, 12)
+    g.fillStyle = '#352f28'
+    g.fillRect(0, 0, 256, 6)
+    for (let j = 0; j < 42; j++)
+      stain(
+        g,
+        rng,
+        rng() * 256,
+        5,
+        1 + 12 * rng(),
+        2 + 18 * rng() ** 3,
+        j % 3 ? '#494437ad' : '#b69b74e0',
+      )
+    split(g, rng, 46 + rng() * 160, 0, 4 + rng() * 10)
+    g.restore()
+  }
+  for (let i = 0; i < 530; i++) {
+    g.fillStyle = i % 2 ? '#15191961' : '#fac5916c'
+    g.fillRect(rng() * 256, rng() * 256, 1 + rng() * 6, 1 + rng() * 4)
+  }
+  g.restore()
+  g.save()
+  g.translate(384, 0)
+  g.fillStyle = '#254746'
+  g.fillRect(0, 0, 128, 256)
+  // Baked enamel address plates. Hand-painted bars keep all digits
+  // legible on machines with different fonts in the offline build.
+  for (let i = 0; i < 4; i++) {
+    g.save()
+    g.translate((i % 2) * 64, Math.floor(i / 2) * 64)
+    g.strokeStyle = '#d9c9a3'
+    g.lineWidth = 2.8
+    g.strokeRect(5, 8, 54, 48)
+    g.fillStyle = '#f3e6c2'
+    const bars = [
+      [0, 0, 16, 5],
+      [11, 0, 5, 17],
+      [11, 15, 5, 17],
+      [0, 27, 16, 5],
+      [0, 15, 5, 17],
+      [0, 0, 5, 17],
+      [0, 13, 16, 5],
+    ]
+    for (const [j, digit] of [
+      [0x06, 0x5b],
+      [0x4f, 0x66],
+      [0x6d, 0x7d],
+      [0x07, 0x7f],
+    ][i].entries()) {
+      for (const [n, [x, y, w, h]] of bars.entries())
+        if (digit & (1 << n)) g.fillRect(13 + j * 22 + x, 16 + y, w, h)
+    }
+    g.restore()
+  }
+  g.translate(0, 128)
+  g.fillStyle = '#353328'
+  g.fillRect(0, 0, 128, 128)
+  g.fillStyle = '#ca9238'
+  g.beginPath()
+  g.moveTo(64, 7)
+  g.lineTo(121, 112)
+  g.lineTo(7, 112)
+  g.fill()
+  g.fillStyle = '#272317'
+  g.beginPath()
+  for (const [x, y] of [
+    [70, 35],
+    [47, 75],
+    [64, 69],
+    [55, 100],
+    [84, 56],
+    [65, 60],
+    [80, 35],
+  ])
+    g.lineTo(x, y)
+  g.fill()
+  for (let i = 0; i < 110; i++) stain(g, rng, 128 * rng(), 128 * rng(), 4, 2, '#77401f89')
+  g.restore()
+}
+
 export function coverSheet() {
   if (sheet) return sheet
   const c = document.createElement('canvas')
@@ -178,7 +389,11 @@ export function coverSheet() {
     g.clip()
     if (tile === finish.case) shippingCase(g, rng)
     else masonry(g, tile, rng)
-    if (tile === finish.block) guard(g, rng)
+    if (tile !== finish.case) weathering(g, tile, random(553 + tile))
+    if (tile === finish.block) {
+      guard(g, rng)
+      fittings(g, rng)
+    }
     g.restore()
   }
   const pixels = g.getImageData(0, 0, c.width, c.height)

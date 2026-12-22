@@ -1,5 +1,6 @@
+import { verge } from './wallDetail'
 import { loadingBays } from './millYard'
-import { paintFace } from './coverFaces'
+import { paintFace, paintCoping } from './coverFaces'
 import { objectiveLabel } from './operations'
 import { wetness } from './precipitation'
 import { treeShadows } from './canopy'
@@ -161,7 +162,8 @@ function structure(g: Ctx, b: Box, rand: () => number, map: number) {
   }
   g.restore()
   g.translate(-k, -h)
-  drawFace(w, d, 0.02)
+  if (wood) drawFace(w, d, 0.02)
+  else paintCoping(g, b, w, d)
   line(g, '#ffe7c374', 0.043, 0, d, w, d)
   line(g, '#ffe7c347', 0.03, w, 0, w, d)
   // The top projection keeps each chip anchored to its actual impact.
@@ -199,6 +201,45 @@ function structureShadow(g: Ctx, b: Box, map: Battle['terrain']) {
       y + d / 2 - 0.36 * h * scaleY,
     )
     return
+  }
+  // Soft contact around the footing, separate from the directional
+  // shadow. This stays in place when cloud or a blackout removes the sun.
+  const m = g.getTransform()
+  if (
+    !b.upper &&
+    !b.shell &&
+    m.a * (x + w + 1) + m.e >= 0 &&
+    m.a * (x - 1) + m.e < g.canvas.width &&
+    m.d * (y + d + 1) + m.f >= 0 &&
+    m.d * (y - 1) + m.f < g.canvas.height
+  ) {
+    g.save()
+    g.lineJoin = 'round'
+    g.strokeStyle = '#1a160f2a'
+    for (const width of [0.64, 0.34, 0.15, 0.075]) {
+      g.lineWidth = width
+      g.strokeRect(x, y, w, d)
+    }
+    if (m.a > 20)
+      verge(b, (x, y, size, yaw, grass) => {
+        const py = (y - elevation(map, x, y)) * scaleY
+        oval(g, '#160e0894', x - size * 0.18, py, size * 0.74, size * 0.38)
+        oval(
+          g,
+          grass
+            ? '#706d39'
+            : b.kind === 'masonry' && yaw < 1.4
+              ? '#985641'
+              : yaw < 2
+                ? '#7e6d55'
+                : '#ae9975',
+          x,
+          py - size * 0.14,
+          size * 0.46,
+          size * 0.29,
+        )
+      })
+    g.restore()
   }
   const shadow = b.integrity ? '#211b0e29' : '#211b0e77'
   poly(
