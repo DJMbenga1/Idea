@@ -1,3 +1,4 @@
+import { rapport, exchange, signed } from './social'
 import { sameLevel } from './evidence'
 import { clear, distance, sight, type Point } from './arena'
 import { clamp, last } from './model'
@@ -94,10 +95,18 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       : 0
     const role = v.s.role === 'Guard' ? 1 : v.s.role === 'Mover' ? -1 : 0
     const previous = familiarity(u, id)
+    const link = rapport(u, id)
     const score =
-      (v === pair ? 5 : 0) + role * (asking ? 5 : -5) + (shared ? 7 : 0) + suitable + previous - d * 0.31
+      (v === pair ? 5 : 0) +
+      role * (asking ? 5 : -5) +
+      (shared ? 7 : 0) +
+      suitable +
+      previous +
+      link -
+      d * 0.31
     const reason = [
       v === pair && 'Partner',
+      link !== 0 && 'Relationship ' + signed(link),
       role !== 0 && v.s.role,
       shared && 'Reported this area',
       nearby && (v.moving ? 'Moving' : 'Stationary'),
@@ -124,6 +133,26 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
   // Store the evidence at dispatch. The inspector must not re-evaluate
   // these scores against a teammate's future movements or condition.
   ranking.sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity))
+  if (u.social) {
+    const other = ranking.find(
+      (v) =>
+        v.id !== mate!.s.id &&
+        v.score != null &&
+        v.score - rapport(u, v.id) > best - rapport(u, mate!.s.id),
+    )
+    if (other)
+      exchange(
+        b,
+        u,
+        mate.s.id,
+        'Partner chosen',
+        'Chose ' +
+          last(mate.s) +
+          ' over ' +
+          partnerName(b, other.id) +
+          ' for cover after weighing trust and friendship.',
+      )
+  }
   return { mate, ranking }
 }
 // Pick a short reachable stretch, testing the intended line of fire against

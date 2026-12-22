@@ -341,7 +341,7 @@ function TeamStatus({ u, b, choose }: Props) {
               </b>
               <small>
                 {v.s.role ?? 'Flexible'} · {status(v)}
-                {coordinated(b, u) && ' · Trust ' + trust(u, v.s.id)}
+                {coordinated(b, u) && ' · Trust ' + trust(u, v.s.id) + '%'}
               </small>
               {m && m.helped + m.missed > 0 && (
                 <small>

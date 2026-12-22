@@ -1,10 +1,11 @@
-import { armies, date, places, weapons, last, type Soldier } from './model'
+import { dimensions, dispositionText, type ExchangeKind } from './social'
+import { armies, clock, date, places, weapons, last, type Soldier } from './model'
 import { biography, disciplines, labelOf, rating } from './attributes'
 import { everyone, historyText, personality, ranks, type File, type Tour } from './career'
 import type { Company } from './campaign'
 
 // Base the story on the surviving entries. Gaps in imported records are explicit.
-export function chapters(f: File, s: Soldier) {
+export function chapters(f: File, s: Soldier, peers?: ReadonlyMap<number, string>) {
   const result: { title: string; text: string; day: number }[] = []
   for (let i = 0; i < f.tours.length; i += 10) {
     const group = f.tours.slice(i, i + 10),
@@ -44,9 +45,58 @@ export function chapters(f: File, s: Soldier) {
         5,
       )
     }
+    // Keep a personal moment in each chapter when there is evidence of one.
+    // Draw only on this soldier's own observations, even if the other file
+    // has a more detailed account of the same battle.
+    const memories = group.flatMap((t) => (t.exchanges ?? []).map((e) => ({ t, e })))
+    const scene = [
+      'Received aid',
+      'Gave aid',
+      'Reassured',
+      'Steadied teammate',
+      'Caught panic',
+      'Cover held',
+      'Cover lost',
+      'Partner chosen',
+    ]
+      .map((kind) => memories.find((m) => m.e.kind === kind))
+      .find((m) => m != null)
+    if (scene && peers?.has(scene.e.peer)) {
+      const { e, t } = scene
+      const peer = peers.get(e.peer)!
+      const quote = e.text.match(/“[^”]+”/)?.[0]
+      const timing = ' during ' + t.name
+      const comment = quote ? ' ' + quote : ''
+      const descriptions: Partial<Record<ExchangeKind, string>> = {
+        'Received aid': peer + ' stopped his bleeding' + timing + '.',
+        'Gave aid': name + ' dressed ' + peer + '’s wound' + timing + '.',
+        'Steadied teammate': name + ' steadied ' + peer + timing + '.' + comment,
+        Reassured: peer + ' helped him regain his composure' + timing + '.' + comment,
+        'Caught panic': 'Seeing ' + peer + ' break' + timing + ' shook him.',
+        'Cover held': name + ' and ' + peer + ' followed through on a call for cover' + timing + '.',
+        'Cover lost': peer + ' withdrew cover while ' + name + ' still needed it' + timing + '.',
+        'Partner chosen':
+          'On ' + t.name + ', his trust in ' + peer + ' influenced his choice of partner for cover.',
+      }
+      const text = descriptions[e.kind]
+      if (text) note(t.day, text, 4)
+    }
     for (const e of events) {
       const t = group.find((v) => v.day === e.day)
       const where = t ? ' on Operation ' + t.name : ''
+      if (e.title === 'Promise kept' || e.title === 'Promise broken') {
+        const request = f.events.findLast((v) => v.day <= e.day && v.title === 'Asked for a meeting')
+        if (request)
+          note(
+            e.day,
+            name +
+              ' asked command for a meeting. ' +
+              request.detail +
+              ' ' +
+              (e.title === 'Promise kept' ? 'Command kept its word.' : 'Command broke its promise.'),
+            4,
+          )
+      }
       if (e.kind === 'Promotion')
         note(
           e.day,
@@ -94,9 +144,11 @@ export function chapters(f: File, s: Soldier) {
         if (e.title.startsWith('Close friends'))
           note(
             e.day,
-            'He grew close to ' +
+            (f.events.some((v) => v.day < e.day && v.title === e.title)
+              ? 'He renewed his friendship with '
+              : 'He grew close to ') +
               e.title.slice('Close friends with '.length) +
-              ' during their time in the field.',
+              '.',
             2,
           )
         if (e.title.startsWith('Rivalry')) {
@@ -239,7 +291,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
         : c.team.includes(s)
           ? 'Serving'
           : 'Applicant'
-  const chaptersList = chapters(f, s)
+  const chaptersList = chapters(f, s, peers)
   const code = 'BR–' + String(s.id + 1).padStart(4, '0')
   const group = new Map<number, Tour>(f.tours.map((t) => [t.day, t]))
   const days = [...new Set([...group.keys(), ...f.events.map((e) => e.day)])].sort((a, b) => a - b)
@@ -322,7 +374,22 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
               '</p>'
             : '') +
           (buddies.length ? '<p>Alongside ' + escapeText(buddies.join(', ')) + '</p>' : '') +
-          notes.map((n) => '<p>' + escapeText(n) + '</p>').join('')
+          (tour.exchanges ?? [])
+            .map(
+              (e) =>
+                '<p><strong>' +
+                clock(e.time) +
+                ' · ' +
+                escapeText(e.kind) +
+                '</strong> · ' +
+                escapeText(e.text) +
+                '</p>',
+            )
+            .join('') +
+          notes
+            .filter((n) => !tour.exchanges?.some((e) => e.text === n))
+            .map((n) => '<p>' + escapeText(n) + '</p>')
+            .join('')
       }
       return (
         '<div id="d' +
@@ -358,6 +425,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
  <h1>${name}</h1><h3>${ranks[f.grade]} · ${status} · ${escapeText(s.origin)} · Age ${s.age} · ${escapeText(personality(s))}</h3>
  <p>${bg.posting} · ${f.serviceYears} years of prior service. ${bg.bio}</p>
  <p>${intro}</p>${miss}
+ ${s.character ? '<h3>Personality</h3><p>' + escapeText(dispositionText(s.character)) + '</p><p>' + dimensions.map((k) => k + ' ' + s.character![k]).join(' · ') + '</p>' : ''}
  <main>${table}</main>
  <h3>${counted(s.ops, 'deployment')} · ${counted(s.kills, 'career kill')} · ${counted(f.scars.length, 'scar')}</h3>
  ${f.qualifications.length ? '<p><strong>Qualifications</strong> · ' + escapeText(f.qualifications.join(', ')) + '</p>' : ''}

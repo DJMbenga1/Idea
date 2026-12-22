@@ -238,6 +238,39 @@
   grid-template-columns: 1fr 1fr;
   align-items: stretch;
 }
+.playground .dialog:has(.personalityEdit) {
+  width: min(1200px, 100%);
+  --aqua: #88d8cc;
+}
+.playground .dialog .flow:has(.personalityEdit) {
+  grid-template-columns: 1fr 2fr;
+}
+.editSettings:has(.personalityEdit) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24px;
+  row-gap: 10px;
+}
+.editSettings:has(.personalityEdit) > :not(.editTeam) {
+  grid-column: 1;
+}
+.editSettings:has(.personalityEdit) .field {
+  margin: 0;
+}
+.editSettings:has(.personalityEdit) .personalityNote {
+  margin: 0;
+}
+.editSettings:has(.personalityEdit) .stats {
+  align-self: start;
+}
+.editTeam:has(.personalityEdit) {
+  grid-column: 2;
+  grid-row: 1 / span 9;
+}
+.editTeam .primary {
+  margin-top: auto;
+}
+.editTeam,
 .editSettings {
   display: flex;
   flex-direction: column;
@@ -447,4 +480,41 @@
   flex: 1;
   min-width: 80px;
   accent-color: var(--aqua);
+}
+.personalityEdit {
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+  display: grid;
+  gap: 5px;
+}
+.personalityEdit > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.personalityEdit > div button {
+  font-size: 12px;
+  text-decoration: underline;
+}
+.personalityEdit label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 125px 1fr 30px;
+  gap: 9px;
+  margin: 0;
+}
+.personalityEdit input[type='range'] {
+  accent-color: var(--aqua);
+  width: 100%;
+  min-width: 0;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+}
+.personalityEdit b {
+  color: var(--aqua);
+}
+.personalityEdit small {
+  line-height: 1.4;
+  font-size: 12px;
 }

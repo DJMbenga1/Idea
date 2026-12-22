@@ -1,3 +1,4 @@
+import { confirmReport } from './social'
 import { edge } from './attributes'
 import { soundPath, stepRange, type Heard } from './acoustics'
 import { visibleFraction } from './environment'
@@ -647,6 +648,7 @@ export function perceive(b: Battle, u: Unit) {
           sameLevel(t, seen) &&
           distance(t, v) < Math.min(4, Math.max(3, t.precision)),
       )
+      if (u.social) confirmReport(b, u, [c.number, ...matched.map((t) => t.number)])
       if (matched.length) {
         c.cued = true
         c.trail = [...c.trail, ...matched.flatMap((t) => t.trail)]

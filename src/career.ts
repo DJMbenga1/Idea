@@ -1,3 +1,5 @@
+import { disposition, type Exchange } from './social'
+import type { Growth } from './growth'
 import {
   cash,
   clamp,
@@ -52,6 +54,7 @@ export type Entry = {
   delta?: number
 }
 export interface Tour {
+  exchanges?: Exchange[]
   day: number
   number: number
   name: string
@@ -89,6 +92,9 @@ type Nature = {
   coping: number
 }
 export interface File {
+  growth?: Growth
+  request?: import('./conversations').Request
+  lastTalk?: number
   joined?: number
   serviceYears: number
   grade: number
@@ -126,6 +132,10 @@ export function entry(f: File, day: number, kind: Category, title: string, detai
   f.events.push(row)
   return row
 }
+function initCharacter(c: Company, s: Soldier, f: File) {
+  s.character ??= disposition(s, c.seed)
+  f.growth ??= { initial: { ...s.character }, practice: {}, sessions: {} }
+}
 export function register(c: Company, s: Soldier) {
   if (c.files[s.id]) return c.files[s.id]
   issueSkills(s)
@@ -152,6 +162,7 @@ export function register(c: Company, s: Soldier) {
     progress: {},
     contract: { base: s.pay, due: 5, until: 0 },
   }
+  initCharacter(c, s, f)
   c.files[s.id] = f
   return f
 }
@@ -191,7 +202,11 @@ function fromReport(r: Report, row: Result, number: number): Tour {
 // Retain the company totals even when some older details have aged out.
 // Do not invent missing contracts or apply the outcomes a second time.
 export function restoreCareers(c: Company) {
-  if (c.files) return c
+  if (c.files) {
+    for (const s of everyone(c))
+      if (c.files[s.id] && !c.files[s.id].growth) initCharacter(c, s, c.files[s.id])
+    return c
+  }
   c.files = {}
   const reports = [...c.reports]
   if (c.lifeline && !reports.some((r) => r.day === c.lifeline!.day)) reports.push(c.lifeline)
@@ -561,6 +576,14 @@ export function recordTour(c: Company, s: Soldier, u: Unit, b: Battle, report: R
     if (mate.dead && u.mind.witnessed.has(mate.s.id))
       t.notes.push('Witnessed the death of ' + mate.s.name)
   }
+  if (u.social?.events.length) {
+    t.exchanges = u.social.events.map((e) => ({ ...e }))
+    const moment =
+      t.exchanges.find(
+        (e) => e.kind === 'Reassured' || e.kind === 'Steadied teammate' || e.kind === 'Caught panic',
+      ) ?? t.exchanges.find((e) => e.delta || e.kind === 'Partner chosen')
+    if (moment) (row.notes ??= []).push(moment.text)
+  }
   f.tours.push(t)
   if (s.ops === 1 || s.ops % 10 === 0)
     entry(
@@ -622,7 +645,7 @@ export function bondChange(
       c.day,
       'Relationship',
       'Close friends with ' + mate.name,
-      'Trust grew through shared service.',
+      'Grew closer through shared service.',
     )
   else if (prior >= 50 && now < 50)
     entry(

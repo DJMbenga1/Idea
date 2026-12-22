@@ -1,3 +1,4 @@
+import { confidenceIn } from './social'
 import { recordDirection, succession } from './command'
 import { adjustSlot } from './formation'
 export { formationPoint } from './formation'
@@ -64,7 +65,8 @@ export function squadState(): SquadState {
 }
 
 export const coordinated = (b: Battle, u: Unit) => b.plan.coordination?.[u.side] !== 'Pairs'
-export const trust = (u: Unit, id: number) => clamp(60 + familiarity(u, id) * 8)
+export const trust = (u: Unit, id: number) =>
+  u.social ? confidenceIn(u, id) : clamp(60 + familiarity(u, id) * 8)
 export function inCommand(b: Battle, u: Unit) {
   return (
     !u.down &&
@@ -182,7 +184,8 @@ function dispatch(b: Battle, leader: Unit) {
         leader.stress * 0.002 +
         d * 0.003 -
         leader.s.stats.Leadership * 0.006 -
-        familiarity(v, leader.s.id) * 0.018,
+        familiarity(v, leader.s.id) * 0.018 -
+        (v.social ? (trust(v, leader.s.id) - 50) * 0.0015 : 0),
       0,
       0.65,
     )

@@ -1,3 +1,4 @@
+import { last } from './model'
 import { forecastText } from './weather'
 import { changeFocus, ranks, suspended, trainingLimit } from './career'
 import { disciplines, labelOf, rating, type Attribute } from './attributes'
@@ -220,6 +221,11 @@ function SoldierRow({ s, ui, full = false }: { s: Soldier; ui: UI; full?: boolea
         <small>
           {full ? ranks[ui.c.files[s.id].grade] + ' · ' : ''}
           {role(s, ui.c.leader)}
+          {ui.c.files[s.id]?.request && (
+            <span className="gold">
+              {ui.c.files[s.id].request?.promised ? ' · Promise' : ' · Wants a word'}
+            </span>
+          )}
         </small>
       </div>
       {full && (
@@ -630,6 +636,15 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
       <div className="flow">
         <section className="panel">
           <PanelTitle title="Deployment" count={size} />
+          {c.team.map((v) => {
+            const r = c.files[v.id]?.request
+            if (!r?.promised) return null
+            return (
+              <p className="promiseBrief" key={v.id}>
+                {last(v)} · Due {date(r.deadline)} · {r.terms}
+              </p>
+            )
+          })}
           {c.team.map((s) => {
             const i = selected.indexOf(s.id)
             return (
@@ -651,6 +666,22 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                   <small>
                     {s.medic && 'Medic · '}
                     {weapons[s.gun].name} · {Math.round(s.fitness)}% fit
+                    {s.partner != null && (
+                      <span
+                        className={
+                          selected.includes(s.partner) && selected.indexOf(s.partner) < size - res
+                            ? 'green'
+                            : 'gold'
+                        }
+                      >
+                        {' '}
+                        · Partner{' '}
+                        {c.team
+                          .find((v) => v.id === s.partner)
+                          ?.name.split(' ')
+                          .at(-1) ?? 'away'}
+                      </span>
+                    )}
                   </small>
                 </div>
                 <span className="spacer" />

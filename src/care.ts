@@ -1,4 +1,5 @@
 import { changingStance } from './animation'
+import { careExchange, aidReach } from './social'
 import { edge } from './attributes'
 import { triageScore, waiting } from './triage'
 import { collect } from './evacuation'
@@ -137,7 +138,7 @@ export function assess(b: Battle, u: Unit) {
       const d = distance(u, mate)
       if (
         !crew &&
-        (d - (mate.s.id === rescue ? 5 : 0) - (u.medic ? 6 : 0) >
+        (d - aidReach(u, mate) - (mate.s.id === rescue ? 5 : 0) - (u.medic ? 6 : 0) >
           (u.target
             ? protective
               ? 5
@@ -251,7 +252,10 @@ export function treat(b: Battle, u: Unit, dt: number) {
     patient.bleeding = 0
     patient.treatedAt = b.time
     patient.treatedBy = u.s.id
-    if (!self) u.helped++
+    if (!self) {
+      u.helped++
+      careExchange(b, u, patient)
+    }
     patient.pain *= 0.7
     patient.stress = clamp(patient.stress - 15)
     if (patient.down) patient.state = 'Stabilized'

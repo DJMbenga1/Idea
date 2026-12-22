@@ -2198,3 +2198,66 @@
 .soundLog b {
   color: #ffda89;
 }
+.inspector .mindTabs.moreTabs {
+  padding: 0 7px;
+  gap: 3px;
+}
+.moreTabs button {
+  font-size: 11px;
+}
+.moreTabs button span {
+  display: none;
+}
+.peopleReview p {
+  line-height: 1.5;
+  margin: 7px 0 0;
+  color: #b4c5c4;
+  font-size: 12px;
+}
+.tendencyGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 18px;
+  margin: 11px 0;
+}
+.tendencyGrid span,
+.perspective {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.perspective,
+.interactionRow {
+  border-bottom: 1px solid #ffffff20;
+  width: 100%;
+  padding: 9px 5px;
+  gap: 6px;
+  text-align: left;
+}
+.perspective small {
+  margin-left: auto;
+  color: var(--gold);
+}
+.peopleReview b {
+  color: var(--aqua);
+}
+.interactionRow {
+  display: grid;
+  grid-template-columns: 75px 1fr;
+  font-size: 12px;
+}
+.interactionRow span {
+  grid-column: 1/-1;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: normal;
+}
+.perspective:hover,
+.interactionRow:hover {
+  background: #24403b;
+}
+.interactionRow time {
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}

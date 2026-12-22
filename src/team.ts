@@ -1,3 +1,4 @@
+import { exchange, signed, supportBias, supportResult, weighReport } from './social'
 import { edge } from './attributes'
 import {
   recall,
@@ -248,6 +249,7 @@ export function offerCover(b: Battle, u: Unit) {
     now -
     (initiative ? 2 : 0) +
     (u.s.role === 'Guard' ? 4.7 : u.s.role === 'Mover' ? 8.4 : 6.8) -
+    ((u.social?.values.Cooperation ?? 50) - 50) * 0.035 -
     experience(u)
   note(
     b,
@@ -276,7 +278,8 @@ export function receive(
       const r = call.recipients[0]
       r.closeHeard = b.time
       const good = r.completedAt != null
-      learn(u, r.to, b.time, good)
+      if (!u.social || good) learn(u, r.to, b.time, good)
+      if (good) supportResult(b, u, r.to, true)
       note(b, u, 'Radio', msg.sender + (good ? ' ready' : ' stopped'), r.stopReason ?? 'Task ended.')
       if (t.covering === call.id) release(b, u, good ? 'Teammate ready' : 'Move stopped', false)
       return
@@ -286,7 +289,9 @@ export function receive(
       r.replyAt = b.time
       if (t.requesting === call.id) {
         t.requesting = undefined
-        learn(u, r.to, b.time, false)
+        // An explicit refusal is information, not a broken promise.
+        if (u.social) recall(u, r.to).busyUntil = b.time + 2
+        else learn(u, r.to, b.time, false)
       }
       note(
         b,
@@ -311,7 +316,7 @@ export function receive(
       const r = call.recipients[0]
       r.replyAt = b.time
       const moving = r.result === 'Moving' || r.result === 'Assisted'
-      if (!moving) learn(u, r.to, b.time, false)
+      if (!moving && !u.social) learn(u, r.to, b.time, false)
       note(
         b,
         u,
@@ -338,6 +343,8 @@ export function receive(
   }
   if (call.kind === 'Contact') {
     Object.assign(r, read())
+    if (r.track != null && (r.result === 'New estimate' || r.result === 'Updated estimate'))
+      weighReport(b, u, call.from, r.track, msg.seen)
     if (r.result === 'Already visible' || r.result === 'Updated estimate' || r.result === 'New estimate')
       recall(u, call.from).last = { ...fix(b, msg.point), time: msg.seen }
     if (
@@ -500,7 +507,11 @@ function stopMoving(b: Battle, u: Unit, reason: string) {
         t.settleUntil = b.time + 0.9 + experience(u) * 0.3
         u.advancing = false
         learn(u, call.from, b.time, true)
-      } else if (reason === 'Support withdrawn') learn(u, call.from, b.time, false)
+        supportResult(b, u, call.from, true)
+      } else if (reason === 'Support withdrawn') {
+        learn(u, call.from, b.time, false)
+        supportResult(b, u, call.from, false)
+      }
       if (reason !== 'Support withdrawn') sendNotice(b, u, call, 'Done')
       note(b, u, 'Action', 'End covered move', reason + '.')
     }
@@ -667,7 +678,8 @@ export function requestCover(b: Battle, u: Unit, contact?: Contact) {
   t.nextRequest =
     now +
     (u.s.role === 'Guard' ? 10 : u.s.role === 'Mover' ? 4.8 : 6.2) +
-    (u.trait === 'Cautious' ? -0.7 : 0)
+    (u.trait === 'Cautious' ? -0.7 : 0) -
+    ((u.social?.values.Cooperation ?? 50) - 50) * 0.04
   if (task !== 'Move') t.nextService = now + (task === 'Reload' ? 3.6 : 5)
   q.reason =
     task === 'Move'
@@ -698,7 +710,8 @@ function refusal(b: Battle, u: Unit, mate: Unit, q: TeamCall, local?: Contact, f
   if (t.covering != null || t.support != null || t.duty != null || u.aid || u.drag)
     return 'Already committed'
   if (u.reload || u.jam || u.mag < 2) return 'Weapon unavailable'
-  const limit = u.trait === 'Protective' && q.task === 'Aid' ? 49 : 37
+  const base = u.trait === 'Protective' && q.task === 'Aid' ? 49 : 37
+  const limit = base + supportBias(u, mate.s.id)
   if (
     u.stress > limit ||
     u.pinned ||
@@ -732,6 +745,32 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
         ? focus
         : matching(u, q.point, now)
     const why = refusal(b, u, mate, q, local, focus)
+    const base = u.trait === 'Protective' && q.task === 'Aid' ? 49 : 37
+    const bias = supportBias(u, mate.s.id)
+    if (
+      u.social &&
+      ((!why && u.stress > base) ||
+        (why === 'Under pressure' &&
+          u.stress <= base &&
+          u.stress > base + bias &&
+          !u.pinned &&
+          u.panickedUntil <= now &&
+          now - u.woundTime >= 2 &&
+          u.bleeding <= 0.25))
+    ) {
+      exchange(
+        b,
+        u,
+        mate.s.id,
+        'Discretion',
+        (why ? 'Declined' : 'Accepted') +
+          ' cover for ' +
+          last(mate.s) +
+          '. Trust and cooperation changed stress tolerance by ' +
+          signed(bias) +
+          '.',
+      )
+    }
     // With a free moment, turn and check the sector before answering. A
     // single search at a time prevents bouncing between competing callers.
     if (
@@ -786,9 +825,12 @@ function endDuty(b: Battle, u: Unit, reason: string) {
     if (reason.endsWith('finished')) {
       r.completedAt = b.time
       learn(u, call.from, b.time, true)
+      supportResult(b, u, call.from, true)
     }
-    if (reason === 'Support withdrawn') learn(u, call.from, b.time, false)
-    else sendNotice(b, u, call, 'Done')
+    if (reason === 'Support withdrawn') {
+      learn(u, call.from, b.time, false)
+      supportResult(b, u, call.from, false)
+    } else sendNotice(b, u, call, 'Done')
     note(b, u, 'Action', 'End support', reason + '.')
   }
 }

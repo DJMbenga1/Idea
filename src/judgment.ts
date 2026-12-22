@@ -8,6 +8,7 @@ import { searchPoint } from './memory'
 import { clear, distance, radius, sight } from './arena'
 import { clamp, last, weapons, type Temperament } from './model'
 import { condition } from './care'
+import { rapport } from './social'
 import { bearing, certainty, currentContact, experience, note, tag, type Option } from './perception'
 import type { Battle, Unit } from './sim'
 
@@ -141,6 +142,17 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     }
     if (fighting && contact && (title.startsWith('Engage') || title === 'Advance'))
       factors['Fighting back'] = 22
+    if (u.social && contact) {
+      const initiative = (u.social.values.Initiative - 50) * 0.25
+      if (title === 'Advance' && !injured && !lowAmmo && !u.pinned) {
+        factors['Personal initiative'] = initiative
+        if (support) factors['Trust in cover'] = rapport(u, support.from)
+      }
+      if ((title === 'Seek cover' || title === 'Use cover') && !injured && !incoming)
+        factors['Personal caution'] = -initiative * 0.76
+      if (title === 'Check contact' && contact.source === 'Radio')
+        factors['Trust in report'] = u.social.reports.get(contact.number)?.weight ?? 0
+    }
     const sum = Object.values(factors).reduce((a, b) => a + b, 0)
     weights.push({ title, reason, factors, score: Math.round(clamp(sum, 1, 100)) })
   }

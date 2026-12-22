@@ -49,7 +49,16 @@ export function recordService(s: Soldier, u: Unit, team: Unit[], day: number, ca
       u.treatedBy === id || mate.treatedBy === s.id || u.evacuatedBy === id || mate.evacuatedBy === s.id
     const prior = h.resentment[id] ?? 0
     const hit = u.friendlyHits.includes(id)
-    const tension = clamp(prior + (hit ? 40 : 0) + missed * 13 - helped * 9 - (rescued ? 28 : 0))
+    const cooperation =
+      u.social?.events.filter((e) => e.peer === id && e.kind === 'Reassured').length ?? 0
+    const tension = clamp(
+      prior +
+        (hit ? 40 : 0) +
+        missed * (u.social ? 7 : 13) -
+        helped * 9 -
+        (rescued ? 28 : 0) -
+        cooperation * 4,
+    )
     if (tension > 0) h.resentment[id] = tension
     else delete h.resentment[id]
     if (tension >= 25 && prior < 25)

@@ -1,3 +1,4 @@
+import { affinity } from './social'
 import { edge } from './attributes'
 import { speak } from './voice'
 import { distance } from './arena'
@@ -39,12 +40,14 @@ export function breakingPoint(u: Unit) {
       edge(u.s, 'Resilience') * 0.45 +
       u.s.stats.Composure * 1.35 +
       u.s.morale * 0.14 +
+      (u.social ? (u.s.promiseEffect?.nerve ?? 0) : 0) +
       experience(u) * 14 +
       (u.trait === 'Cautious' ? -5 : u.trait === 'Assertive' ? 4 : 0) -
       u.human.exhaustion * 0.22 -
       u.human.shock * 0.16 -
       (u.s.history?.trauma ?? 0) * 0.1 -
-      (u.s.history?.guilt ?? 0) * 0.08,
+      (u.s.history?.guilt ?? 0) * 0.08 -
+      ((u.social?.values.Sensitivity ?? 50) - 50) * 0.09,
     38,
     98,
   )
@@ -83,6 +86,8 @@ export function recover(b: Battle, u: Unit, dt: number) {
 // independent of roster order or a subsequent change of command.
 export function bond(b: Battle, u: Unit, mate: Unit) {
   if (b.revision < 12 || u.side !== mate.side || u === mate) return 0
+  if (u.social && ((!b.plan.adversary && !u.side) || u.s.bonds?.[mate.s.id] != null))
+    return affinity(u.s, mate.s.id)
   const paired = mate.slot === (u.s.buddy ?? u.slot ^ 1)
   return clamp(
     Math.max(u.s.bonds?.[mate.s.id] ?? 0, paired ? (b.plan.adversary || u.side ? 65 : 20) : 0) -
@@ -124,16 +129,20 @@ export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
   if (mate.dead) speak(b, u, 'loss')
   const detail = (seen ? 'Saw ' : 'Heard ') + last(mate.s) + ' go down. Bond ' + attachment + '%. '
   const veteran = experience(u)
-  const steady = u.s.stats.Composure + veteran * 8 - u.human.exhaustion * 0.12
+  const steady =
+    u.s.stats.Composure +
+    veteran * 8 -
+    u.human.exhaustion * 0.12 -
+    ((u.social?.values.Sensitivity ?? 50) - 50) * 0.11
   if (steady < (u.trait === 'Cautious' ? 18 : 10) || pressure(u) >= breakingPoint(u)) {
     loseComposure(b, u, true, detail + 'Unable to move or fire.', mate)
   } else if (
-    u.trait !== 'Assertive' &&
+    (u.trait !== 'Assertive' || (u.social?.values.Empathy ?? 0) >= 70) &&
     u.kit &&
     !mate.dead &&
     mate.bleeding > 0.05 &&
     !u.aid &&
-    (u.trait === 'Protective' || steady >= 15)
+    (u.trait === 'Protective' || steady + ((u.social?.values.Empathy ?? 50) - 50) * 0.14 >= 15)
   ) {
     u.nextAid = b.time
     respond(b, u, 'Wants to help', 10, detail + 'Looking for a safe route to give first aid.', mate)

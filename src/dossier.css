@@ -852,3 +852,176 @@ time.tapeBurn {
   flex: 1;
   border: 1px solid var(--rule);
 }
+
+/* Personal assessments and field partnerships */
+.personalityPage .fileLink,
+.relations .fileLink {
+  margin-top: 6px;
+}
+.personalityPage h3:not(:first-child),
+.relations h3:not(:first-child) {
+  margin-top: 17px;
+}
+.characterScale {
+  border-top: 1px solid #30503a;
+  padding: 12px 0;
+}
+.characterScale > div {
+  display: grid;
+  grid-template-columns: 102px 1fr 108px 1fr 23px;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+}
+.characterScale span {
+  font-size: 11px;
+  text-align: right;
+  color: var(--dim);
+}
+.characterScale span:last-of-type {
+  text-align: left;
+}
+.characterScale strong {
+  color: var(--lit);
+  text-align: right;
+}
+.characterScale > div > i {
+  position: relative;
+  background: linear-gradient(90deg, #46644e, #283d32 50%, #46644e);
+  height: 6px;
+}
+.characterScale i > i,
+.characterScale em {
+  position: absolute;
+  top: -3px;
+  width: 6px;
+  height: 12px;
+  background: var(--lit);
+  transform: translateX(-50%);
+}
+.characterScale em {
+  width: 2px;
+  top: -6px;
+  height: 5px;
+  background: var(--amber);
+}
+.fileGoal,
+.coachNote {
+  padding: 10px 13px;
+  border-left: 2px solid var(--amber);
+  background: #19271b;
+  margin: 9px 0;
+}
+.fileGoal strong,
+.pairDecision span {
+  color: var(--amber);
+}
+.fileGoal p,
+.coachNote p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.lessonRow {
+  padding: 9px 0;
+  border-bottom: 1px solid #2b4933;
+}
+.lessonRow > div,
+.pairDecision {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: space-between;
+}
+.lessonRow span {
+  color: var(--lit);
+  font-size: 12px;
+}
+.lessonRow strong {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--dim);
+}
+.lessonRow strong i {
+  height: 7px;
+  width: 14px;
+  background: #294330;
+}
+.lessonRow strong i.done {
+  background: var(--lit);
+}
+.lessonRow + small {
+  margin-top: 12px;
+}
+.relations .friend {
+  text-align: left;
+}
+.relations .friend[aria-pressed='true'] {
+  background: #1b4228;
+  box-shadow: inset 3px 0 var(--lit);
+}
+.trustTable {
+  display: grid;
+  grid-template-columns: 1.55fr repeat(3, 1fr);
+  align-items: center;
+  gap: 10px 13px;
+  margin-block: 14px;
+}
+.trustTable > div {
+  display: contents;
+}
+.trustTable span {
+  position: relative;
+  padding-bottom: 5px;
+  box-shadow: inset 0 -3px #254532;
+}
+.trustTable span i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--lit);
+}
+.trustTable span:last-child i {
+  background: var(--amber);
+}
+.pairDecision {
+  margin: 16px 0 9px;
+}
+.fieldMemory {
+  display: grid;
+  text-align: left;
+  width: 100%;
+  justify-content: stretch;
+  gap: 3px;
+  padding: 8px 7px;
+  border-bottom: 1px solid var(--rule);
+  white-space: normal;
+}
+.fieldMemory:hover {
+  background: #183c27;
+}
+.fieldMemory span {
+  font-size: 12px;
+  color: var(--amber);
+}
+.fieldMemory small {
+  font-size: 12px;
+}
+.meeting > div {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 9px;
+}
+.meeting small {
+  margin-top: 6px;
+}
+.promiseBrief {
+  border-left: 2px solid var(--gold);
+  margin: 10px;
+  padding: 6px 9px;
+  font-size: 12px;
+  color: var(--gold);
+}

@@ -1,3 +1,4 @@
+import { campaignRules, type Rules } from '../src/model'
 import { pairsReplay } from './fixtures'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -22,12 +23,12 @@ import { occurred } from '../src/review'
 
 // Two potential guards at the same distance. Keep the second in reserve
 // except in tests of partner selection.
-function sector() {
+function sector(rules?: Rules) {
   const s = defaults()
   s.teams[0].roster.length = 3
   s.teams[1].roster.length = 1
   s.map = 0
-  const b = new Battle(toPlan(s))
+  const b = new Battle(toPlan(s), rules)
   b.boxes = []
   b.paths = new Paths([])
   b.tick = 2 * hz
@@ -134,6 +135,30 @@ test('a request can turn the guard toward the sector but cannot create a contact
   assert.equal(u.mind.team.mates.get(g.s.id)?.missed, 1)
   assert.equal(r.replyAt, b.time)
   assert.equal(g.shots, 0)
+})
+
+test('an honest decline when the guard cannot see the target leaves trust and resentment untouched', () => {
+  const { b, u, g, c } = sector(campaignRules)
+  b.boxes = [{ x: 17, y: 26, w: 2, d: 14, h: 3, kind: 'stone' }]
+  g.trait = 'Watchful'
+  g.mind.contacts = []
+  g.target = undefined
+  g.mind.primary = 0
+  const q = transmit(b, u, c, 'Request', [g], 'Move')!
+  u.mind.team.requesting = q.id
+  b.tick += hz / 2
+  perceive(b, g)
+  decide(b, g, true)
+  b.tick += hz
+  perceive(b, g)
+  considerSupport(b, g)
+  b.tick += hz / 2
+  perceive(b, u)
+  assert.equal(q.recipients[0].reason, 'No visual confirmation')
+  assert.equal(u.mind.team.requesting, undefined)
+  assert.equal(u.mind.team.mates.get(g.s.id)?.missed, 0)
+  assert.ok(u.mind.team.mates.get(g.s.id)!.busyUntil > b.time)
+  assert.equal(u.social!.trust[g.s.id], undefined)
 })
 
 test('a late decline does not double count a timed-out request', () => {

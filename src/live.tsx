@@ -605,6 +605,10 @@ export function Live({
       advance(1)
     } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
+    if (found && stop === 'interaction') {
+      mark(undefined)
+      requestReview((previous) => ({ tab: 'People', sequence: (previous?.sequence ?? 0) + 1 }))
+    }
     if (found && stop === 'flare') {
       reset()
       camera.current = { x: 50, y: 25, zoom: 1 }
