@@ -60,13 +60,13 @@
     padding-inline: 2px;
   }
 }
-.telex,
+.inboxTelex,
 .commandOffice,
 .rota,
 .financeDesk {
   --amber: #ffd18c;
 }
-.telex {
+.inboxTelex {
   display: grid;
   grid-template-columns: 31% minmax(0, 1fr);
   min-height: 468px;
@@ -75,7 +75,7 @@
   border: 1px solid var(--trace);
   background: var(--panel);
 }
-.telex button,
+.inboxTelex button,
 .deskMenu button,
 .weekDays button {
   transition: none;
@@ -109,13 +109,13 @@
   flex: 1;
   padding: 6px;
 }
-.telex button:hover,
+.inboxTelex button:hover,
 .deskMenu button:hover,
 .weekDays button:hover {
   color: #edfff3;
   background: #203929;
 }
-.telex button[aria-pressed='true'],
+.inboxTelex button[aria-pressed='true'],
 .deskMenu button[aria-pressed='true'],
 .weekDays button[aria-pressed='true'] {
   color: var(--bg);
@@ -401,7 +401,7 @@
   color: var(--bright);
 }
 @media (max-height: 850px) {
-  .telex {
+  .inboxTelex {
     height: calc(100dvh - 224px);
     min-height: 466px;
   }

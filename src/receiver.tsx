@@ -77,10 +77,14 @@ function Receiver({
   khz,
   tune,
   headline,
+  muted,
+  notice,
 }: {
+  muted?: boolean
   khz: number
   tune: (n: number) => void
   headline: ReturnType<typeof broadcast>['key']
+  notice: ReturnType<typeof broadcast>['notice']
 }) {
   const { strength, station } = reception(khz)
   const [sound, play] = useState<ReceiverAudio>()
@@ -89,8 +93,8 @@ function Receiver({
   const rail = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; khz: number } | null>(null)
   useEffect(() => () => sound?.close(), [sound])
-  useEffect(() => sound?.tune(khz, headline), [sound, khz, headline])
-  useEffect(() => sound?.volume(volume), [sound, volume])
+  useEffect(() => sound?.tune(khz, headline, notice), [sound, khz, headline, notice])
+  useEffect(() => sound?.volume(muted ? 0 : volume), [sound, volume, muted])
   useEffect(() => {
     const node = rail.current!
     function wheel(e: WheelEvent) {
@@ -103,7 +107,7 @@ function Receiver({
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
-        document.querySelector('[role=dialog]:not(:has(.receiver))')
+        document.querySelector('dialog[open], [role=dialog]:not(:has(.receiver))')
       )
         return
       if (e.target instanceof HTMLInputElement && e.target.classList.contains('speakerVolume')) return
@@ -267,8 +271,10 @@ function DutyWatch({
                 {target === 'Orna'
                   ? 'Get a road crew’s patrol count and approach at ' +
                     local.location +
-                    ', plus wind and front forecasts for all four sectors.'
-                  : 'Check enemy numbers, weapons and approach on both ' + target + ' contracts.'}
+                    ', plus wind and front forecasts across the district.'
+                  : files.length
+                    ? 'Check enemy numbers, weapons and approach for ' + target + ' assignments.'
+                    : 'No contracts from this office during your current commitment.'}
               </p>
             )}
             {files.map((m) => (
@@ -282,9 +288,7 @@ function DutyWatch({
                 <ArrowUpRight size={17} />
               </button>
             ))}
-            {watch === 'Orna' && (
-              <p>District forecast received. See all four reports in Contracts [3].</p>
-            )}
+            {watch === 'Orna' && <p>District forecast received. See reports in Contracts [3].</p>}
             {watch && watch !== station && (
               <button className="returnWatch" onClick={() => retune(stations[watch].frequency)}>
                 Retune to {stations[watch].name} ↗
@@ -295,7 +299,7 @@ function DutyWatch({
                 Inbox · The line to Orna Hill ↗
               </button>
             )}
-            {!watch && (
+            {!watch && files.length > 0 && (
               <button className="logWatch" onClick={() => ui.change((d) => listen(d, khz, offers(d)))}>
                 Assign today’s watch · {target === 'Orna' ? 'Orna' : target} <ArrowUpRight size={17} />
               </button>
@@ -309,7 +313,7 @@ function DutyWatch({
   )
 }
 
-export function Shortwave({ ui, initial }: { ui: UI; initial?: Station }) {
+export function Shortwave({ ui, initial, muted }: { ui: UI; initial?: Station; muted?: boolean }) {
   const { c } = ui
   const [khz, set] = useState(() => stations[onAir(c) ?? initial ?? 'Orna'].frequency)
   const tune = (v: number) => set(clamp(v, lower, upper))
@@ -318,7 +322,14 @@ export function Shortwave({ ui, initial }: { ui: UI; initial?: Station }) {
   const report = broadcast(c, nearest)
   return (
     <div className="shortwave">
-      <Receiver khz={khz} tune={tune} headline={report.key} />
+      <Receiver
+        key={c.day}
+        muted={muted}
+        khz={khz}
+        tune={tune}
+        headline={report.key}
+        notice={report.notice}
+      />
       <div className="monitorLog">
         <section className="stationText">
           <div className="watchTop">
@@ -379,7 +390,7 @@ export function ReceptionNote({ ui, m }: { ui: UI; m: Mission }) {
         ) : onAir(c) ? (
           <small>Patrol approach unknown · Watch assigned elsewhere</small>
         ) : (
-          <button onClick={() => ui.go('Shortwave')}>[R] Shortwave · Check patrol reports ↗</button>
+          <button onClick={() => ui.go('Shortwave')}>[T] Shortwave · Check patrol reports ↗</button>
         ))}
     </div>
   )

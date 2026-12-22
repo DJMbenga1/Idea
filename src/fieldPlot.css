@@ -1,0 +1,203 @@
+.plotReturn {
+  display: grid;
+  grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+}
+.plotReturn .heroInfo {
+  align-self: center;
+}
+.fieldPlot {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: radial-gradient(ellipse at 34% 50%, #173124, #07130f);
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+}
+.fieldPlot header,
+.callReview header {
+  height: auto;
+  background: #0e2319;
+}
+.fieldPlot header,
+.callReview header,
+.callCounter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fieldPlot header {
+  padding: 9px 16px;
+  border-bottom: 1px dashed var(--line);
+  justify-content: space-between;
+  color: var(--gold);
+  letter-spacing: 0.7px;
+}
+.fieldPlot time,
+.callCounter span {
+  color: #ffcd84;
+}
+.plotSheet {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 114px;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 10px 8px 14px;
+}
+.tacticalSheet {
+  display: block;
+  width: 100%;
+  max-height: min(36vh, 355px);
+  filter: drop-shadow(0 0 2px #76ca9425);
+}
+.plotRoster {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  max-height: min(31vh, 350px);
+  overflow: auto;
+}
+.plotRoster small {
+  color: var(--muted);
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 7px;
+  margin-bottom: 4px;
+  font: 17px/1 var(--crt);
+}
+.plotRoster small:not(:first-child) {
+  margin: 5px 0 0;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px dashed var(--line);
+  color: #ffcd84;
+}
+.plotRoster small + small {
+  margin-top: 0;
+  border-top: 0;
+}
+.plotRoster button {
+  padding: 5px 2px;
+  justify-content: flex-start;
+  text-transform: uppercase;
+  gap: 7px;
+  font: 17px/1 var(--crt);
+}
+.plotRoster button:hover,
+.plotRoster button[aria-pressed='true'] {
+  background: #244435;
+}
+.plotRoster i {
+  font-style: normal;
+  border: 1px solid;
+  text-align: center;
+  width: 18px;
+}
+.callReview {
+  border-top: 1px solid var(--line);
+  background: linear-gradient(to right, #142d1e, #0c2017);
+  font: 19px/1.03 var(--crt);
+}
+.callReview header {
+  padding: 9px 18px;
+  min-height: 64px;
+}
+.callReview .callCounter {
+  text-transform: uppercase;
+  padding-right: 18px;
+  margin-right: 6px;
+  border-right: 1px solid var(--line);
+  gap: 10px;
+  height: 38px;
+  color: var(--gold);
+}
+.callWords {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+  flex-direction: column;
+  color: #d6e5d4;
+}
+.callWords b {
+  color: var(--gold);
+  font: 17px/1 var(--crt);
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+.debrief.hero .callReview .secondary {
+  height: 35px;
+  font: 18px/1 var(--crt);
+  color: var(--gold);
+  padding-inline: 12px;
+  min-width: 106px;
+  background: #0c191180;
+}
+.debrief.hero .callReview .secondary:hover,
+.callReview .secondary[aria-pressed='true'] {
+  background: #264832;
+}
+.tapeTransport,
+.tapeStrip {
+  display: flex;
+}
+.tapeTransport {
+  background: #07130f;
+  border-top: 1px solid var(--line);
+}
+.tapeTransport > button {
+  width: 40px;
+  flex-shrink: 0;
+}
+.tapeTransport button {
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+}
+.tapeStrip {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-right: 1px solid var(--line);
+}
+.tapeStrip button {
+  display: flex;
+  flex: 1 0 135px;
+  flex-direction: column;
+  padding: 9px;
+  gap: 4px;
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+  background: repeating-linear-gradient(to right, #83b69455 0px 1px, transparent 1px 7px) top left/100%
+    4px no-repeat;
+}
+.tapeStrip time {
+  color: var(--gold);
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+.tapeTransport button:enabled:hover {
+  background-color: #254431;
+  color: var(--gold);
+}
+.tapeStrip button[aria-pressed='true'],
+.tapeStrip button[aria-pressed='true']:hover {
+  background-color: #a9dfb4;
+  color: #0b1e15;
+  text-shadow: none;
+}
+.tapeStrip button[aria-pressed='true'] time {
+  color: inherit;
+}
+@media (max-height: 790px) {
+  .debrief .plotReturn .heroInfo {
+    padding: 16px 20px;
+  }
+  .debrief .plotReturn .details {
+    margin-block: 15px;
+  }
+  .debrief .plotReturn .location p {
+    margin-top: 9px;
+    padding-top: 8px;
+  }
+}

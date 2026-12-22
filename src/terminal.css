@@ -1,6 +1,5 @@
 .rates,
-.rates > div,
-.parties {
+.rates > div {
   display: flex;
   align-items: center;
   gap: 13px;
@@ -15,15 +14,78 @@
 .rates > div b {
   margin-left: auto;
 }
-.parties b,
 .rates span {
   font-weight: 600;
   text-transform: uppercase;
 }
-.parties span,
 .rates b {
   font-size: 13px;
   color: var(--light);
+}
+.rates strong {
+  font: 19px/1 var(--crt);
+  letter-spacing: 1px;
+}
+.planning .missionOrder {
+  border-left: 2px solid #e3c789;
+  background: #212919;
+  padding: 9px 12px;
+  color: #d2cbab;
+  font: 19px/1.12 var(--crt);
+}
+.planning .missionOrder b {
+  color: #ffe29b;
+  font-weight: 400;
+}
+.planning .rates strong {
+  display: none;
+}
+.telex {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 21px/1.05 var(--crt);
+  text-transform: uppercase;
+  padding: 11px 16px;
+  background: linear-gradient(90deg, color-mix(in srgb, currentColor 9%, transparent), transparent 75%);
+  border-left: 4px solid currentColor;
+  border-bottom: 1px dashed var(--line);
+}
+.telex b {
+  font-weight: 400;
+}
+.telex span {
+  display: block;
+  color: var(--muted);
+  font-size: 18px;
+  margin-top: 3px;
+}
+.telex strong {
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 400;
+  border: 1px solid;
+  padding: 4px 7px;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+.debrief.hero {
+  display: block;
+}
+.debrief .location {
+  display: block;
+}
+.debrief .location p {
+  font: 19px/1.16 var(--crt);
+  color: var(--screen);
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+  margin-top: 14px;
+}
+.debrief .location p b {
+  font-weight: 400;
+  color: var(--gold);
+  text-transform: uppercase;
 }
 .job,
 .job > .padding {
@@ -69,7 +131,8 @@
   font-size: 12px;
 }
 .liveHead .sponsor {
-  color: var(--muted);
+  font: 19px/1 var(--crt);
+  white-space: nowrap;
 }
 .live .viewport {
   background: #060c08;
@@ -335,17 +398,103 @@ body::after {
   align-self: stretch;
   min-height: 235px;
 }
-.sitrep img,
 .avatar {
   image-rendering: pixelated;
   filter: sepia(1) hue-rotate(87deg) saturate(0.75) contrast(0.95) brightness(0.89);
 }
-.sitrep img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.systemLine .tuneIn {
+  font-size: 19px;
+  padding: 2px 14px;
+  border-inline: 1px solid #427657;
+}
+.tuneIn i {
+  width: 23px;
+  height: 16px;
+  background: currentColor;
+  clip-path: polygon(
+    0 45%,
+    12% 45%,
+    20% 12%,
+    33% 80%,
+    44% 0,
+    57% 76%,
+    69% 27%,
+    78% 45%,
+    100% 45%,
+    100% 58%,
+    74% 58%,
+    69% 51%,
+    55% 100%,
+    44% 31%,
+    34% 100%,
+    20% 39%,
+    16% 58%,
+    0 58%
+  );
+}
+.exposure {
+  image-rendering: pixelated;
   position: absolute;
-  display: block;
+  inset: 0;
+  background-image: url('/art/orna.webp');
+  background-size: auto 404%;
+  background-repeat: no-repeat;
+  filter: sepia(1) hue-rotate(85deg) saturate(0.78) contrast(1.16) brightness(0.88);
+}
+.filmTarget {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 76px;
+  height: 48px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #ecffdc;
+  filter: drop-shadow(1px 1px #09140f);
+  clip-path: polygon(
+    0 0,
+    14% 0,
+    14% 38%,
+    86% 38%,
+    86% 0,
+    100% 0,
+    100% 22%,
+    85% 22%,
+    85% 78%,
+    100% 78%,
+    100% 100%,
+    86% 100%,
+    86% 70%,
+    14% 70%,
+    14% 100%,
+    0 100%,
+    0 78%,
+    15% 78%,
+    15% 22%,
+    0 22%
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exposure {
+    animation: receiveFrame 0.25s ease-out;
+  }
+  @keyframes receiveFrame {
+    from {
+      opacity: 0.64;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+.photoRef {
+  position: absolute;
+  top: 11px;
+  left: 19px;
+  background: #07110de3;
+  color: var(--bright);
+  padding: 3px 7px;
+  font: 17px/1 var(--crt);
+  letter-spacing: 1px;
 }
 .sitrep figcaption {
   position: absolute;
@@ -380,12 +529,29 @@ body::after {
 .columns {
   display: grid;
   align-items: center;
-  grid-template-columns: 1.5ch 9ch minmax(14ch, 1fr) 10ch 9ch;
+  grid-template-columns: 1.5ch 8ch 15ch minmax(0, 1fr) 9ch 7ch;
   gap: 6px;
   padding: 0 9px;
   width: 100%;
   min-height: 40px;
   justify-content: start;
+}
+.clientCode {
+  color: var(--client);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.clientCode svg {
+  width: 23px;
+  height: 18px;
+}
+.offer.cursor .clientCode {
+  color: inherit;
+  --inset: var(--screen);
+}
+.columns span:nth-child(4) {
+  font-size: 18px;
 }
 .columns span:last-child {
   text-align: right;
@@ -402,11 +568,7 @@ body::after {
   color: var(--bg);
   text-shadow: none;
 }
-.register:has(.offer:hover) .cursor:not(:hover) {
-  background: none;
-  color: inherit;
-}
-.register .offer:hover {
+.register .offer.cursor:hover {
   background: var(--bright);
   color: var(--bg);
 }
@@ -501,7 +663,6 @@ body::after {
   font-weight: 400;
 }
 .body .job p,
-.body .job .parties,
 .body .rates span,
 .debrief .location {
   font: 21px/1.14 var(--crt);
@@ -678,4 +839,19 @@ body::after {
   .roster .tag {
     font-size: 17px;
   }
+}
+.deployRow {
+  display: flex;
+  gap: 10px;
+}
+.deployRow .primary {
+  flex: 1;
+}
+.deployRow .secondary {
+  min-width: 122px;
+  padding-inline: 8px;
+}
+.deployRow .secondary[aria-pressed='true'] {
+  background: #24432b;
+  color: var(--gold);
 }

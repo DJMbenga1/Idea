@@ -186,6 +186,7 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
     if (b.revision >= 14) p.evacuatedBy = u.s.id
     p.state = 'Evacuated'
     u.evacuations++
+    b.net('Evacuated', u, last(p.s))
     b.log(b.name(p) + ' · Evacuated by ' + last(u.s), u.side ? 'neutral' : 'good', p)
     note(
       b,

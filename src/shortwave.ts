@@ -1,5 +1,7 @@
+import { warning, requisition } from './civilDefence'
 import type { Company, Report } from './campaign'
 import { patrolKit, type Mission, type Route, clamp, random, weapons } from './model'
+import { orders } from './operations'
 import { forecast } from './environment'
 import { forecastText } from './weather'
 import { dispatch, openCase } from './management'
@@ -50,7 +52,7 @@ export function headline(c: Company): Exclude<keyof typeof scripts.USA, 'id'> {
     return c.day % 2 ? 'quiet' : 'night'
   }
   const m = r.record.plan.mission
-  if (m.rescue)
+  if (m.rescue && !m.task)
     return r.outcome === 'Secured' ? 'rescue' : r.outcome === 'Partial rescue' ? 'partial' : 'lost'
   if (r.outcome === 'Timed out') return 'disputed'
   if (c.captives?.some((p) => p.since === r.day)) return 'detainees'
@@ -62,35 +64,61 @@ export function headline(c: Company): Exclude<keyof typeof scripts.USA, 'id'> {
     prior?.day === r.day - 1 &&
     last &&
     !last.rescue &&
+    (!last.task || orders[last.task].territorial) &&
     prior.outcome !== 'Timed out' &&
     victor === (prior.outcome === 'Secured' ? last.client : last.enemy)
-  return victor === 'USA' ? (repeated ? 'westAgain' : 'west') : repeated ? 'eastAgain' : 'east'
+  // A second success can make the district news even if this particular
+  // assignment took no territory. Otherwise report the local garrison.
+  if (repeated && !m.rescue) return victor === 'USA' ? 'westAgain' : 'eastAgain'
+  if (m.task && !orders[m.task].territorial) {
+    const held = c.control[m.map]
+    return held === 'USA' ? 'west' : held === 'USSR' ? 'east' : 'disputed'
+  }
+  return victor === 'USA' ? 'west' : 'east'
+}
+
+function localNotice(c: Company) {
+  const w = warning(c)
+  if (w) return (['warning0', 'warning1', 'warning2', 'warning3'] as const)[w.map]
+  const prior = requisition(c, c.day - 1)
+  if (prior) return prior.dispatch?.choice === 'shelter' ? 'thanks' : 'lamps'
 }
 
 export function broadcast(c: Company, station: Station) {
   const key = headline(c)
-  return { key, id: scripts[station].id, text: scripts[station][key] }
+  const notice = station === 'Orna' ? localNotice(c) : undefined
+  const text = scripts[station][key] + (notice ? ' ' + scripts.Orna[notice] : '')
+  return { key, id: scripts[station].id, text, notice }
 }
 
 // An independent draw fixes the actual starting lane before the player picks
 // a listening watch. Weather, field RNG and the original quoted fees are unchanged.
-export function patrol(m: Mission): Mission {
-  if (m.rescue) return m
+export function patrol(m: Mission, intel = false): Mission {
+  if (m.rescue && !m.task) return m
   const rng = random(m.seed ^ Math.imul(m.map + 1, 0x9e3779b1) ^ Math.imul(m.day, 0x85ebca6b))
   const lanes: Route[] = ['North', 'Center', 'South']
   const approach = lanes[Math.floor(rng() * lanes.length)]
   const count = m.level ? clamp(m.count + Math.floor(rng() * 3) - 1, 3, 14) : m.count
-  return { ...m, patrol: approach, estimate: m.count, count }
+  const guide = intel && m.level ? 1 : 0
+  return {
+    ...m,
+    patrol: approach,
+    estimate: m.count - guide,
+    count: count - guide,
+    ...(guide ? { guided: true } : {}),
+  }
 }
 
 export const localSpot = (c: Company, list: Mission[]) => {
   const routine = list.filter((m) => !m.rescue && m.level === 0)
-  return routine[(c.day - 1) % routine.length]
+  // A two-day assignment can leave just one non-routine file on the desk.
+  return routine.length ? routine[(c.day - 1) % routine.length] : list[0]
 }
 
 export function listen(c: Company, khz: number, list: Mission[]) {
   const station = reception(khz).station
   if (!station || onAir(c) || c.battle) return
+  if (station !== 'Orna' && !list.some((m) => m.client === station)) return
   const local = localSpot(c, list)
   if (!local || local.day !== c.day) return
   const h = c.management
@@ -113,7 +141,7 @@ export function listen(c: Company, khz: number, list: Mission[]) {
   }
 }
 export function sourceFor(c: Company, m: Mission): Station | undefined {
-  if (!m.patrol || m.rescue || m.day !== c.day) return
+  if (!m.patrol || m.day !== c.day) return
   const station = onAir(c)
   if (station === m.client || (station === 'Orna' && c.management.watch?.sector === m.map))
     return station
@@ -121,7 +149,8 @@ export function sourceFor(c: Company, m: Mission): Station | undefined {
 
 export function strengthLabel(m: Mission, source?: Station) {
   if (source || !m.estimate || m.level === 0) return String(m.count)
-  return Math.max(3, m.estimate - 1) + '–' + Math.min(14, m.estimate + 1)
+  const guide = m.guided ? 1 : 0
+  return Math.max(3 - guide, m.estimate - 1) + '–' + Math.min(14 - guide, m.estimate + 1)
 }
 
 export function outlook(c: Company, m: Mission) {

@@ -1214,3 +1214,14 @@ button.frontTracker:hover {
   margin-top: 3px;
   cursor: pointer;
 }
+.renderMode .powerState {
+  color: #ffcd7b;
+  text-transform: uppercase;
+  border-right: 1px solid #ffcd7b80;
+  padding-right: 9px;
+}
+.renderMode .powerState[data-alert='true'] {
+  background: #ffcd7b;
+  color: #201b14;
+  padding: 3px 7px;
+}

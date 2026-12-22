@@ -30,7 +30,7 @@ export function forecast(m: Mission): Conditions {
   const wind = windNames[Math.floor(rand() * windNames.length)]
   const next = weathers.filter((w) => w !== initial)
   return {
-    light: hour < 0.48 ? 'Day' : hour < 0.72 ? 'Dusk' : 'Night',
+    light: m.blackout ? 'Night' : hour < 0.48 ? 'Day' : hour < 0.72 ? 'Dusk' : 'Night',
     weather: initial,
     wind,
     ...(rand() < 0.5
@@ -81,6 +81,9 @@ export class Environment {
   private sources: (Point & { until: number })[] = []
   private deployed = [false, false]
   lights: Light[] = []
+  // Keep the housings in the scene even after their bulbs go dark.
+  yard: Light[] = []
+  private standby?: Box
   flare?: Flare
   readonly wind: Wind
   private readonly windStep: number
@@ -149,8 +152,19 @@ export class Environment {
       if (home.d >= 8) this.lights.push({ ...lamp, lift: storey })
     }
     this.changed()
-    if (map === 3 || map === 1)
-      for (const x of [38, 62]) this.lights.push({ x, y: 35, radius: 12, strength: 0.95 })
+    if (map === 3 || map === 1) {
+      this.yard = [38, 62].map((x) => ({ x, y: 35, radius: 12, strength: 0.95 }))
+      this.lights.push(...this.yard)
+    }
+    if (plan.mission.blackout?.circuit === 'Hall') {
+      const center = { x: 50, y: 35 }
+      this.standby = this.lights.toSorted((a, b) => distance(a, center) - distance(b, center))[0]?.home
+    }
+  }
+  cutPower(circuit: NonNullable<Mission['blackout']>['circuit']) {
+    this.lights = this.lights.filter((lamp) =>
+      lamp.home ? circuit === 'Hall' && lamp.home === this.standby : circuit === 'Yard',
+    )
   }
   ambient(time: number) {
     return this.conditions.light === 'Day'

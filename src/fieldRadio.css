@@ -1,0 +1,95 @@
+.fieldRadio {
+  pointer-events: none;
+  position: absolute;
+  bottom: 70px;
+  left: 20px;
+  width: min(410px, 54%);
+  background: linear-gradient(105deg, #0e211bf7, #07100ee8);
+  padding: 10px 14px 11px 12px;
+  border: 1px solid #9bcfb665;
+  border-left: 3px solid;
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 2px 12px #0006;
+  text-shadow: 0 0 5px #b0f3c53d;
+}
+.fieldRadio > svg {
+  justify-self: center;
+}
+.fieldRadio .avatar {
+  width: 40px;
+}
+.fieldRadio header,
+.fieldLogSwitch {
+  height: auto;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.fieldRadio header {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  text-transform: uppercase;
+  font: 18px/1 var(--crt);
+  letter-spacing: 0.7px;
+  margin-bottom: 4px;
+}
+.fieldRadio header b {
+  font-weight: 400;
+}
+.fieldRadio header span,
+.fieldRadio time {
+  font-size: 16px;
+  color: #bfd4c9;
+}
+.fieldRadio .signalBars {
+  height: 9px;
+  width: 48px;
+  align-self: center;
+  margin-left: auto;
+  background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px);
+  clip-path: inset(0 var(--cut, 100%) 0 0);
+}
+.fieldRadio time {
+  margin-left: auto;
+}
+.fieldRadio .signalBars + time {
+  margin-left: 0;
+}
+.fieldRadio div div {
+  color: #f2f7e6;
+  font: 19px/1 var(--crt);
+}
+.fieldRadio:has(+ .battleCaption) {
+  bottom: 110px;
+}
+.fieldLogSwitch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.fieldLogSwitch button {
+  color: var(--muted);
+  text-transform: uppercase;
+  font-size: 11px;
+  line-height: 22px;
+  border-bottom: 1px solid transparent;
+}
+.fieldLogSwitch button[aria-pressed='true'] {
+  color: var(--gold);
+  border-bottom-color: currentColor;
+}
+.events .netLine {
+  align-items: baseline;
+  line-height: 1.45;
+}
+.netLine b {
+  color: var(--gold);
+  display: block;
+  text-transform: uppercase;
+  font-size: 11px;
+}

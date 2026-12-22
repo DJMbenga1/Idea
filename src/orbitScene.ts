@@ -479,8 +479,7 @@ export class OrbitScene {
     this.brightness = 0.25 + 0.71 * light
     // The yard lights hang above the path. No post in the walking lane.
     if (env)
-      for (const lamp of env.lights) {
-        if (lamp.home) continue
+      for (const lamp of env.yard) {
         const { x, y } = lamp
         const z = altitude(env, lamp) + lampHeight
         if (!near(x, y, z, 3.5)) continue
@@ -489,8 +488,9 @@ export class OrbitScene {
         this.part(this.bark, x, y, z + 0.115, 0.44, 0.44, 0.124, 0x47514c)
         this.part(this.bark, x, y, z + 0.05, 0.48, 0.48, 0.033, 0x30352d)
         const level = this.brightness
-        this.brightness += (1 - env.ambient(time)) * 12
-        this.part(this.round, x, y, z, 0.186, 0.186, 0.24, 0xffeab2)
+        const on = env.lights.includes(lamp)
+        if (on) this.brightness += (1 - env.ambient(time)) * 12
+        this.part(this.round, x, y, z, 0.186, 0.186, 0.24, on ? 0xffeab2 : 0x393c3b)
         this.brightness = level
         this.part(this.bark, x, y, z - 0.128, 0.12, 0.12, 0.03, 0x292922)
         for (let i = 0; i < 6; i++) {

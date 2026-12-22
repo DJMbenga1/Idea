@@ -189,10 +189,16 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
           </div>
         </div>
       )}
-      {(!active(m) || m.link === 'HQ' || m.link === 'Freight') && (
-        <button className="text" onClick={() => go(m.link)}>
-          Open {m.link} <ArrowUpRight size={16} />
+      {d?.kind === 'blackout' && m.day === c.day ? (
+        <button className="text" onClick={ui.civil}>
+          [C] District exchange <ArrowUpRight size={16} />
         </button>
+      ) : (
+        (!active(m) || m.link === 'HQ' || m.link === 'Freight') && (
+          <button className="text" onClick={() => go(m.link)}>
+            Open {m.link} <ArrowUpRight size={16} />
+          </button>
+        )
       )}
     </article>
   )
@@ -216,7 +222,7 @@ export function Inbox({ ui }: { ui: UI }) {
     if (row && !row.m.read) change((d) => (d.inbox[row.i].read = true))
   }, [row?.i])
   return (
-    <div className="telex">
+    <div className="inboxTelex">
       <section className="telexRegister">
         <div className="telexTabs">
           {['All', 'Pending', 'Saved', 'Archive'].map((v) => (

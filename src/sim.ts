@@ -1,6 +1,8 @@
 import { recordStride } from './locomotion'
+import { duration, updateObjective } from './operations'
 import { fieldOutlook, observePressure, type FieldOutlook } from './outlook'
 import { sampleContacts } from './fallContacts'
+import type { Cue, FieldCall } from './fieldNet'
 import { recordFix } from './experience'
 import { recordPool } from './trauma'
 import { eject } from './spent'
@@ -11,10 +13,19 @@ import { flareEvent } from './flare'
 import { edge } from './attributes'
 import { restorePiles } from './sector'
 import { fieldConditions, weatherEvent } from './weather'
-import { daylight, Environment } from './environment'
+import { daylight, Environment, forecast } from './environment'
 import { overwatch, checkPost } from './buildings'
 import { beginDrill, drillResult, needsAid } from './triage'
-import { convoy, crewMember, handoff, rescueLimit, rescued, rescueTitle, strand } from './lifeline'
+import {
+  beacon,
+  convoy,
+  crewMember,
+  handoff,
+  rescueLimit,
+  rescued,
+  rescueTitle,
+  strand,
+} from './lifeline'
 import { type VoiceCue } from './voice'
 import { advanceDrag, releasePatient, type Drag } from './evacuation'
 import { humanState, recover, type Human } from './human'
@@ -389,6 +400,24 @@ export class Battle {
   rounds: Round[] = []
   traces: Streak[] = []
   events: Event[] = []
+  fieldCalls: FieldCall[] = []
+  net(cue: Cue, u?: Unit, detail?: string, sighting?: Point) {
+    if (this.plan.adversary || this.plan.triageDrill || u?.side) return
+    if (
+      ['Breach', 'Securing', 'Recording', 'Envoy'].includes(cue) &&
+      this.fieldCalls.some((c) => c.cue === cue)
+    )
+      return
+    this.fieldCalls.push({
+      tick: this.tick,
+      cue,
+      ...(u ? { subject: u.s.id } : {}),
+      ...(detail ? { detail } : {}),
+      ...(sighting
+        ? { sighting: [Math.round(sighting.x), Math.round(sighting.y)] as [number, number] }
+        : {}),
+    })
+  }
   voices: VoiceCue[] = []
   weaponEvents: WeaponEvent[] = []
   crew: Unit[] = []
@@ -429,6 +458,7 @@ export class Battle {
   order: Order
   pending?: { order: Order; due: number }
   outcome?: Outcome
+  leg = 0
   progress = [0, 0]
   leader?: Unit
   contact = false
@@ -480,11 +510,11 @@ export class Battle {
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
     this.center = objective(mission.defend)
-    this.duration = mission.defend ? 60 : limit
+    this.duration = mission.task ? duration(mission.task) : mission.defend ? 60 : limit
     if (livingRules(rules))
       this.environment = new Environment(
         plan,
-        fieldConditions(plan.conditions ?? daylight, rules),
+        fieldConditions(plan.conditions ?? (mission.blackout ? forecast(mission) : daylight), rules),
         rules === '0.8.0',
       )
     if (this.environment && plan.sector) this.piles = restorePiles(plan.sector)
@@ -551,6 +581,12 @@ export class Battle {
           i,
           this.units.map((v) => v.s.face),
         )
+        if (mission.task) {
+          s.name = (
+            mission.client === 'USA' ? ['Aaron Mills', 'Owen Drake'] : ['Lev Antonov', 'Ivan Melnik']
+          )[i]
+          s.origin = mission.client === 'USA' ? 'United States' : 'Soviet Union'
+        }
         const p = makeUnit(
           s,
           0,
@@ -561,18 +597,25 @@ export class Battle {
           this.revision < 29,
         )
         strand(p, i)
+        if (mission.task) Object.assign(p, beacon(mission, i))
         this.crew.push(p)
         this.units.push(p)
       }
       generateLooks(
         this.crew.map((p) => p.s),
-        'USA',
+        mission.client,
         mission.seed,
         this.units.filter((u) => u.convoyIndex == null).map((u) => u.s),
       )
       for (const v of this.allies)
         if (v.convoyIndex == null) for (const p of this.crew) v.squad.casualties.set(p.s.id, 0)
-      this.log('Convoy distress call · Both positions confirmed. Pickup at ' + this.pickup + '.')
+      this.log(
+        (mission.task
+          ? 'Aircrew beacons · Pickup at '
+          : 'Convoy distress call · Both positions confirmed. Pickup at ') +
+          this.pickup +
+          '.',
+      )
     }
     for (const u of this.units) {
       if (this.revision >= 22 && u.convoyIndex == null) {
@@ -608,6 +651,7 @@ export class Battle {
       overwatch(this, 0)
       overwatch(this, 1)
     }
+    this.net(mission.client === 'USA' ? 'Cedar' : 'Volna', this.leader, mission.location)
     this.log(this.name(this.leader) + ' in command', 'neutral', this.leader)
     if (this.revision >= 14 && plan.triageDrill) beginDrill(this)
     for (const u of this.units) recordFix(u, 0)
@@ -713,6 +757,7 @@ export class Battle {
           u.state = 'Deploying'
         }
     } else this.order = o
+    this.net(o, this.leader)
     this.log(o === 'Reinforce' ? 'Reserves deployed' : o + ' acknowledged', 'good')
     for (const u of this.allies) {
       if (!u.down && !u.reserve) {
@@ -735,6 +780,17 @@ export class Battle {
   finish(o: Outcome) {
     if (this.crew.length && rescued(this) === 1) o = 'Partial rescue'
     this.outcome = o
+    this.net(
+      o === 'Secured'
+        ? this.plan.mission.client === 'USA'
+          ? 'SuccessUS'
+          : 'SuccessSU'
+        : o === 'Partial rescue'
+          ? 'Partial'
+          : o === 'Timed out'
+            ? 'Expired'
+            : o,
+    )
     for (const u of this.units) if (u.drag) releasePatient(this, u)
     for (const r of this.rounds) record(this, r, 'In flight', 'Battle ended', r.energy)
     this.rounds = []
@@ -1024,6 +1080,16 @@ export class Battle {
     this.tick++
     if (this.environment) {
       this.environment.time = this.time
+      const order = this.plan.mission.blackout
+      if (order && this.time === order.siren)
+        this.log('Air warning · Blackout in ' + (order.cut - order.siren) + ' seconds')
+      if (order && this.time === order.cut) {
+        this.environment.cutPower(order.circuit)
+        this.log(
+          'Blackout · Mains off' +
+            (this.environment.lights.length ? ' · ' + order.circuit + ' on generator' : ''),
+        )
+      }
       const change = weatherEvent(this.environment.conditions, this.time)
       if (change) this.log(change)
       const flare = this.environment.flare
@@ -1087,27 +1153,37 @@ export class Battle {
     const alive = this.units.filter(active)
     const present = alive.filter((u) => !u.lift && distance(u, this.center) <= radius)
     for (const side of [0, 1] as const) {
-      // Clearing the patrol buys time. Only a handoff completes the contract.
-      if (this.crew.length && side) continue
+      // Clearing a patrol alone cannot complete a rescue, delivery or observation.
+      if (side && (this.crew.length || this.plan.mission.task)) continue
       if (!alive.some((u) => u.side === side)) {
         if (!side && this.units.some((u) => u.reserve)) {
           for (const u of this.allies) u.reserve = false
+          this.net('Relief')
           this.log('Reserves taking over')
         } else {
           this.finish(side ? 'Secured' : 'Defeated')
           return
         }
       }
-      if (this.crew.length || this.plan.elimination || (!side && this.plan.mission.defend)) continue
+      if (
+        this.plan.mission.task ||
+        this.crew.length ||
+        this.plan.elimination ||
+        (!side && this.plan.mission.defend)
+      )
+        continue
       if (present.some((u) => u.side === side) && !present.some((u) => u.side !== side)) {
-        if (this.progress[side] === 0)
+        if (this.progress[side] === 0) {
+          if (!side) this.net('Securing', present[0])
           this.log(
             (this.plan.adversary ? (side ? 'Red' : 'Gold') : side ? this.plan.mission.enemy : 'PMC') +
               ' securing zone A',
             side ? 'bad' : 'good',
             present.find((u) => u.side === side),
           )
+        }
         this.progress[side] += 1 / hz
+        if (side && Math.round(this.progress[side] * hz) === 6 * hz) this.net('Breach')
         for (const u of present) u.hold += 1 / hz
         if (this.progress[side] >= captureTime - 1e-8) {
           this.finish(side ? 'Defeated' : 'Secured')
@@ -1115,9 +1191,14 @@ export class Battle {
         }
       } else this.progress[side] = 0
     }
+    if (this.plan.mission.task && !this.crew.length) {
+      updateObjective(this, present, 1 / hz)
+      if (this.outcome) return
+    }
     if (this.oppositionLeader?.down) this.oppositionLeader = succeed(this, this.oppositionLeader)
     if (this.leader?.down) this.leader = succeed(this, this.leader)
-    if (this.time >= this.duration) this.finish(this.plan.mission.defend ? 'Secured' : 'Timed out')
+    if (!this.plan.mission.task && this.time >= this.duration)
+      this.finish(this.plan.mission.defend ? 'Secured' : 'Timed out')
   }
 }
 

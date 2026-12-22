@@ -28,6 +28,25 @@ export function lifeline(day: number, seed: number, standing = 0): Mission {
       'A convoy was hit west of Belov Mill. You have one attempt to evacuate Ortega and Park before the ambulance leaves in 75 seconds.',
   }
 }
+// The beacon fixes are shared by the briefing and the live recovery team.
+// Leave the two original Lifeline casualties in their recorded positions.
+export function beacon(m: Mission, i: number) {
+  if (!m.task) return convoy[i]
+  const fixes =
+    i === 0
+      ? [
+          [22, 32],
+          [23, 29],
+          [21, 37],
+        ]
+      : [
+          [20, 43],
+          [24, 39],
+          [20, 43],
+        ]
+  const [x, y] = fixes[m.seed % fixes.length]
+  return { x, y }
+}
 export function pickupPoint(route: Route) {
   return { x: 12, y: route === 'North' ? 24 : route === 'South' ? 46 : 35 }
 }

@@ -1,7 +1,15 @@
+import { PowerNote } from './civilDesk'
+import { warning } from './civilDefence'
 import { openFreight } from './freight'
 import { Agencies, FinanceDesk, Rota } from './headquarters'
 import { Deadline } from './telex'
 import { active, bunks, supplements } from './management'
+import { FieldPlot, type PlotControls } from './fieldPlot'
+import { stations, gridRef } from './liaison'
+import { morning } from './broadcast'
+import { Recon } from './recon'
+import { Insignia, Telex } from './liaisonTelex'
+import { orders, duration, timedDefense } from './operations'
 import { issued, kitProblem, outfitted, roundCount } from './logistics'
 import { tired, debt } from './nights'
 import { priority } from './outlookFile'
@@ -10,12 +18,19 @@ import { teaching } from './school'
 import { canReview } from './debrief'
 import { last, campaignRules } from './model'
 import { ReceptionNote } from './receiver'
-import { fieldNote, onAir, sourceFor, stations, strengthLabel, type Station } from './shortwave'
+import {
+  fieldNote,
+  onAir,
+  sourceFor,
+  stations as broadcasters,
+  strengthLabel,
+  type Station,
+} from './shortwave'
 import { changeFocus, ranks, suspended, trainingLimit } from './career'
 import { disciplines, labelOf, rating, type Attribute } from './attributes'
 import { forecast } from './environment'
 import { portraitPosition, type Portrait } from './wardrobe'
-import { type ReactNode, useState, useEffect, useRef } from 'react'
+import { type CSSProperties, type ReactNode, useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
   ChevronRight,
@@ -26,6 +41,8 @@ import {
   X,
   HeartPulse,
   ShieldCheck,
+  VolumeX,
+  Volume2,
   Play,
 } from 'lucide-react'
 import {
@@ -63,25 +80,29 @@ import {
   afterContract,
   bulletin,
 } from './campaign'
-import { lifeline } from './lifeline'
+import { lifeline, rescueLimit } from './lifeline'
 import { captureTime, hz } from './sim'
 import { Preview } from './view'
 
 export type UI = {
   message?: number
+  sector: number
+  selectSector: (map: number) => void
   quartermaster?: number
   facilities: boolean
   depot: () => void
   network?: number
   armory: (id?: number, network?: number) => void
   c: Company
-  go: (page: Page) => void
+  go: (page: Page, network?: number) => void
   change: (fn: (draft: Company) => void) => void
   reminder?: import('./outlook').Recall
   watchOutlook: (r: Report, id: number, e: import('./outlook').Recall) => void
   watchLesson: (r: Report, id: number, e: import('./drills').Lesson) => void
   student?: { id: number; drill?: import('./drills').Drill }
   train: (id: number, drill?: import('./drills').Drill) => void
+  radio: () => void
+  civil: () => void
   rest: () => void
   barracks: (id?: number) => void
   offDuty: (a?: number, b?: number) => void
@@ -267,6 +288,7 @@ function Rates({ standing }: { standing: Standing }) {
         return (
           <div key={country}>
             <span>{armies[country]}</span>
+            <strong style={{ color: stations[country].color }}>{stations[country].call}</strong>
             <b className={pct > 0 ? 'green' : pct < 0 ? 'red' : ''}>
               {pct === 0 ? 'Neutral' : (pct > 0 ? '+' : '') + pct + '% pay'}
             </b>
@@ -280,23 +302,23 @@ function Location({ c, m }: { c: Company; m: Mission }) {
   const army = c.control[m.map]
   return (
     <label className="gold">
-      {m.location} · {m.rescue ? 'Rescue' : m.defend ? 'Defense' : 'Capture'} ·{' '}
-      {army ? army + ' control' : 'Contested'}
+      {m.task ?? (m.rescue ? 'Rescue' : m.defend ? 'Defense' : 'Capture')} ·{' '}
+      {army ? army + ' control' : 'Contested'} · {armies[m.enemy]} patrol
+      {m.stage && ' · Day ' + m.stage + '/2'}
     </label>
   )
 }
-function Parties({ m }: { m: Mission }) {
-  return (
-    <div className="parties">
-      <b>{armies[m.client]}</b>
-      <small>vs</small>
-      <span>{armies[m.enemy]}</span>
-    </div>
-  )
-}
-function Register({ ui }: { ui: UI }) {
-  const list = offers(ui.c)
-  const [index, select] = useState(0)
+function Register({
+  ui,
+  list,
+  index,
+  select,
+}: {
+  ui: UI
+  list: Mission[]
+  index: number
+  select: (i: number) => void
+}) {
   const register = useRef<HTMLElement>(null)
   useEffect(() => {
     function choose(e: KeyboardEvent) {
@@ -321,6 +343,7 @@ function Register({ ui }: { ui: UI }) {
         <span />
         <span>Client</span>
         <span>Location</span>
+        <span>Operation</span>
         <span>Risk</span>
         <span>Fee</span>
       </div>
@@ -328,22 +351,45 @@ function Register({ ui }: { ui: UI }) {
         <button
           className={'offer columns' + (j === index ? ' cursor' : '')}
           key={m.name}
+          onMouseEnter={(e) => {
+            if (document.activeElement?.matches('.offer')) e.currentTarget.focus({ preventScroll: true })
+            else select(j)
+          }}
           onFocus={() => select(j)}
           onClick={() => ui.brief(m)}
           aria-label={
-            armies[m.client] + ', ' + m.location + ', ' + risk[m.level] + ' risk, ' + cash(m.pay)
+            armies[m.client] +
+            ', ' +
+            m.location +
+            ', ' +
+            (m.task ?? 'Capture') +
+            ', ' +
+            risk[m.level] +
+            ' risk, ' +
+            cash(m.pay) +
+            (m.blackout ? ', blackout' : '')
           }
         >
           <span>{j === index ? '>' : ''}</span>
-          <span>{m.client}</span>
-          <span>{m.location}</span>
+          <span className="clientCode" style={{ '--client': stations[m.client].color } as CSSProperties}>
+            <Insignia side={m.client} />
+            {m.client}
+          </span>
+          <span>
+            {m.location}
+            {m.blackout && <b className="cdMark" title="Blackout"> ⚡</b>}
+          </span>
+          <span>
+            {m.task ?? (m.defend ? 'Defense' : 'Capture')}
+            {m.stage ? ' ' + m.stage + '/2' : ''}
+          </span>
           <span>{risk[m.level]}</span>
           <span>{cash(m.pay)}</span>
         </button>
       ))}
       <div className="fileEnd">
         <button onClick={() => ui.brief(list[index])}>[Enter] Review</button>
-        {!ui.c.lifeline && (
+        {!ui.c.lifeline && !ui.c.world.commitment && (
           <button
             className="gold"
             onClick={() => ui.brief(lifeline(ui.c.day, ui.c.seed, ui.c.standing.USA))}
@@ -359,11 +405,16 @@ function Register({ ui }: { ui: UI }) {
 
 export function Overview({ ui }: { ui: UI }) {
   const { c, go } = ui
-  const last = c.reports[0]
+  const sector = warning(c)
   const station = onAir(c)
-  const radio = stations[station ?? 'Orna']
-  const held = Object.values(c.control)
-  const us = held.filter((side) => side === 'USA').length
+  const radio = broadcasters[station ?? 'Orna']
+  const list = offers(c)
+  const index = Math.max(
+    0,
+    list.findIndex((m) => m.map === ui.sector),
+  )
+  const select = (i: number) => ui.selectSector(list[i].map)
+  const map = list[index].map
   const unread = c.inbox.filter((m) => !m.read).length
   const pending = c.inbox.findIndex(active)
   const selected =
@@ -376,25 +427,12 @@ export function Overview({ ui }: { ui: UI }) {
   return (
     <div className="home">
       <section className="file sitrep">
-        <h2>Situation report</h2>
+        <h2>Morning report · 0600Z</h2>
         <div className="summaryText">
           <h1>
             Vardania <span>/</span> Northern district
           </h1>
-          <p>
-            {last
-              ? bulletin(last.record.plan.mission, last.outcome) +
-                ' ' +
-                (held.length === places.length
-                  ? 'All sectors under military control.'
-                  : places.length - held.length + ' of ' + places.length + ' sectors contested.') +
-                ' U.S. control ' +
-                us +
-                ', Soviet control ' +
-                (held.length - us) +
-                '.'
-              : 'Soviet units crossed the Orna River on 14 Mar. U.S. forces report contact east of Karsk. Both commands have requested local contractors.'}
-          </p>
+          <p>{morning(c)}</p>
           <div className="accounts">
             <button onClick={() => go('Finances')}>
               Funds<b>{cash(c.funds)}</b>
@@ -411,18 +449,29 @@ export function Overview({ ui }: { ui: UI }) {
           </div>
         </div>
         <figure>
-          <img
-            src="/art/valley.webp"
-            alt="Four trucks approaching the Orna River crossing in Karsk Valley"
-          />
+          <Recon map={map} />
+          {sector && (
+            <button aria-keyshortcuts="C" className="cdFlag" onClick={ui.civil}>
+              [C] Blackout · {sector.location} ↗
+            </button>
+          )}
           <figcaption>
-            <span>Orna bridge</span>
-            <span>14 MAR 86 &nbsp; 0540Z</span>
+            <span>
+              {places[map]} · Grid {gridRef(map)}
+            </span>
+            <button
+              onClick={() => {
+                ui.selectSector(map)
+                go('Map')
+              }}
+            >
+              [0] Campaign map &gt;
+            </button>
           </figcaption>
         </figure>
       </section>
       <div className="homeGrid">
-        <Register ui={ui} />
+        <Register ui={ui} index={index} select={select} list={list} />
         <section className="file roster">
           <h2>Duty roster</h2>
           {[...c.team]
@@ -457,7 +506,7 @@ export function Overview({ ui }: { ui: UI }) {
         </button>
         <button className="radioWire" onClick={() => go('Shortwave')}>
           <i aria-hidden="true" />
-          {radio.frequency} kHz · {radio.name} <b>{station ? 'Watch logged' : 'Tune [R]'} ↗</b>
+          {radio.frequency} kHz · {radio.name} <b>{station ? 'Watch logged' : 'Tune [T]'} ↗</b>
         </button>
       </div>
     </div>
@@ -479,50 +528,55 @@ export function Board({ ui }: { ui: UI }) {
         Paid operations · USA {ui.c.management.work.USA} / USSR {ui.c.management.work.USSR} · The top bar
         counts paid work. Standing above sets rates separately.
       </small>
-      <section className="panel rescueOffer">
-        <HeartPulse size={30} />
-        {archive ? (
-          <>
-            <div>
-              <label className="gold">Belov Mill · {date(archive.day)}</label>
-              <h2>Operation Lifeline</h2>
-              <p>
-                {archive.outcome} · {cash(archive.income)} earned
-              </p>
-            </div>
-            <button className="secondary" onClick={() => ui.report(archive)}>
-              View rescue report <ArrowRight />
-            </button>
-          </>
-        ) : (
-          <>
-            <div>
-              <label className="gold">U.S. Army · Belov Mill · One-time rescue</label>
-              <h2>Operation Lifeline</h2>
-              <p>Evacuate two wounded convoy crew. Earn {cash(rescue.pay / 2)} per survivor.</p>
-            </div>
-            <button className="secondary" onClick={() => ui.brief(rescue)}>
-              Review rescue <ArrowRight />
-            </button>
-          </>
-        )}
-      </section>
+      {!ui.c.world.commitment && (
+        <section className="panel rescueOffer">
+          <HeartPulse size={30} />
+          {archive ? (
+            <>
+              <div>
+                <label className="gold">Belov Mill · {date(archive.day)}</label>
+                <h2>Operation Lifeline</h2>
+                <p>
+                  {archive.outcome} · {cash(archive.income)} earned
+                </p>
+              </div>
+              <button className="secondary" onClick={() => ui.report(archive)}>
+                View rescue report <ArrowRight />
+              </button>
+            </>
+          ) : (
+            <>
+              <div>
+                <label className="gold">CEDAR · U.S. Army · Belov Mill · One-time rescue</label>
+                <h2>Operation Lifeline</h2>
+                <p>Evacuate two wounded convoy crew. Earn {cash(rescue.pay / 2)} per survivor.</p>
+              </div>
+              <button className="secondary" onClick={() => ui.brief(rescue)}>
+                Review rescue <ArrowRight />
+              </button>
+            </>
+          )}
+        </section>
+      )}
       <p>
-        Choose one contract today. A win raises your client’s rates by 10% of base pay and cuts the
-        enemy’s by 5%. Failure costs 5% with your client. Rates stay within 20% of base pay.
+        {ui.c.world.commitment
+          ? 'Second deployment due today. Resting breaks the contract.'
+          : 'Choose one contract today.'}{' '}
+        A win raises your client’s rates by 10% of base pay and cuts the enemy’s by 5%. Failure costs 5%
+        with your client. Rates stay within 20% of base pay.
       </p>
       <div className="grid">
         {offers(ui.c).map((m) => (
           <section key={m.name} className="panel job">
-            <div className="panelTitle">
-              <Parties m={m} />
-            </div>
+            <Telex m={m} />
             <div className="padding flow">
               <div>
                 <Location m={m} c={ui.c} />
                 <h2>Operation {m.name}</h2>
               </div>
               <p>{m.story}</p>
+              <ContractTerms c={ui.c} m={m} />
+              <PowerNote ui={ui} m={m} />
               <ReceptionNote ui={ui} m={m} />
               <Details m={m} source={sourceFor(ui.c, m)} />
               <button className="secondary wide" onClick={() => ui.brief(m)}>
@@ -535,6 +589,26 @@ export function Board({ ui }: { ui: UI }) {
     </div>
   )
 }
+function ContractTerms({ c, m }: { c: Company; m: Mission }) {
+  const r = c.world.regions[m.map]
+  return (
+    <>
+      {m.stage && (
+        <strong className="gold">
+          {m.stage === 1
+            ? 'Day 1 of 2 · Win to commit to ' +
+              (m.task === 'Convoy escort' ? 'facility protection' : 'convoy escort') +
+              ' here tomorrow. Resting then costs 1 standing.'
+            : 'Final day · Includes $1,600 completion premium before standing.'}
+        </strong>
+      )}
+      <small>
+        Supply {r.supply}% · {r.displaced} displaced · Trust {r.trust}%
+        {r.intel && m.level && m.task ? ' · Local guide bypasses one sentry' : ''}
+      </small>
+    </>
+  )
+}
 export const modes = ['Balanced', 'Advance', 'Hold'] as const
 export const explanation: Record<Order, string> = {
   Balanced: 'Move toward the objective. Stop to engage contacts and seek nearby cover.',
@@ -543,7 +617,16 @@ export const explanation: Record<Order, string> = {
   Withdraw: 'End the contract and extract surviving operators without payment.',
   Reinforce: 'Send in all reserves under the current orders.',
 }
-export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Plan) => void }) {
+export function Planning({
+  ui,
+  m,
+  launch,
+}: {
+  ui: UI
+  m: Mission
+  launch: (p: Plan, audio: boolean) => void
+}) {
+  const [audio, enableAudio] = useState(false)
   const { c } = ui
   const [selected, set] = useState(
     c.team
@@ -600,11 +683,40 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
     <div className="grid planning">
       <div className="flow">
         <section className="panel">
-          <PanelTitle title="Mission briefing" />
+          <Telex m={m} />
           <div className="padding flow">
-            <Parties m={m} />
             <Location m={m} c={c} />
             <p>{m.story}</p>
+            <p className="missionOrder">
+              {m.rescue ? (
+                <>
+                  <b>Stabilize the crew and get both to the green cross within {rescueLimit}s.</b> Each
+                  handoff earns {cash(m.pay / 2)}. One rescue keeps standing and reputation unchanged.
+                  Sector control is unaffected.
+                </>
+              ) : m.task ? (
+                <>
+                  <b>{orders[m.task].goal}</b>{' '}
+                  {!timedDefense(m.task) && (
+                    <>Time limit {duration(m.task)}s. The patrol wins after 12s alone in A. </>
+                  )}
+                  {orders[m.task].territorial ? 'Sector control at stake.' : 'Sector control unchanged.'}
+                </>
+              ) : m.defend ? (
+                <>
+                  <b>Defend the depot.</b> Keep the patrol from controlling the marked zone alone for{' '}
+                  {captureTime} seconds. Hold out until 01:00 or neutralize the patrol to win.
+                </>
+              ) : (
+                <>
+                  <b>Secure the {m.map === 3 ? 'mill' : 'junction'}.</b> Hold the marked zone uncontested
+                  for {captureTime} seconds or take all hostiles out of action. If neither side wins by
+                  02:15 the contract expires.
+                </>
+              )}
+            </p>
+            <ContractTerms c={ui.c} m={m} />
+            <PowerNote ui={ui} m={m} />
             <ReceptionNote ui={ui} m={m} />
             {conditions.light !== 'Day' && (
               <small>One illumination flare available · Press L during battle</small>
@@ -646,27 +758,6 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             <div className="mapPreview">
               <Preview plan={plan} identified={!!sourceFor(c, m)} />
             </div>
-            <p>
-              {m.rescue ? (
-                <>
-                  {' '}
-                  <b>A patrol is closing in. Stabilize the crew and get them to the green cross.</b> Each
-                  handoff earns {cash(m.pay / 2)}. Bring both back to win. One rescue keeps standing and
-                  reputation unchanged. Sector control is unaffected.
-                </>
-              ) : m.defend ? (
-                <>
-                  <b>Defend the depot.</b> Keep the patrol from controlling the marked zone alone for{' '}
-                  {captureTime} seconds. Hold out until 01:00 or neutralize the patrol to win.
-                </>
-              ) : (
-                <>
-                  <b>Secure the {m.map === 3 ? 'mill' : 'junction'}.</b> Hold the marked zone uncontested
-                  for {captureTime} seconds or take all hostiles out of action. If neither side wins by
-                  02:15 the contract expires.
-                </>
-              )}
-            </p>
           </div>
         </section>
         <section className="panel">
@@ -882,9 +973,19 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                   ? 'Issue a functioning weapon and loaded magazine before deployment.'
                   : 'Select a fit operator. Rest the company or recruit if nobody is available.'}
             </p>
-            <button className="primary wide" disabled={!size} onClick={() => launch(plan)}>
-              Deploy squad <ArrowRight />
-            </button>
+            <div className="deployRow">
+              <button className="primary" disabled={!size} onClick={() => launch(plan, audio)}>
+                Deploy squad <ArrowRight />
+              </button>
+              <button
+                className="secondary"
+                aria-pressed={audio}
+                title="Battle sound and squad radio for this deployment"
+                onClick={() => enableAudio(!audio)}
+              >
+                {audio ? <Volume2 size={16} /> : <VolumeX size={16} />} Sound {audio ? 'on' : 'off'}
+              </button>
+            </div>
             <button className="secondary wide" onClick={() => ui.go(size ? 'Personnel' : 'Recruitment')}>
               {size ? 'Manage personnel' : 'Recruit operators'}
             </button>
@@ -1248,7 +1349,13 @@ export function Reports({ ui }: { ui: UI }) {
     </div>
   )
 }
-export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => void }) {
+export function Debrief({
+  ui,
+  r,
+  replay,
+  watch,
+  initial,
+}: PlotControls & { ui: UI; r: Report; replay: () => void }) {
   const m = r.record.plan.mission
   const talks = ui.c.team.filter((s) => {
     const f = ui.c.files[s.id]
@@ -1257,42 +1364,59 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
   return (
     <div className="flow">
       <section className="panel hero debrief">
-        <div className="heroInfo">
-          <label className="eyebrow">
-            {date(r.day)} · {clock(r.record.tick / hz)} · {m.name} · {m.client}
-          </label>
-          <h1>{r.outcome}</h1>
-          <div className="location">
-            {r.reason} {bulletin(m, r.outcome)}
-            {m.patrol && (
-              <div className="patrolDebrief">
-                {r.source ? r.source + ' watch' : 'Unconfirmed at departure'} · {fieldNote(m)}
-              </div>
-            )}
-          </div>
-          <div className="details">
-            <Metric title="Payout">{cash(r.income)}</Metric>
-            <Metric title="Field costs">{cash(r.cost)}</Metric>
-            <Metric title="Reputation">
-              {r.rep > 0 ? '+' : ''}
-              {r.rep}
-            </Metric>
-          </div>
-          <div className="actions">
-            <button className="primary" onClick={() => ui.go('Overview')}>
-              Continue <ArrowRight />
-            </button>
-            {(ui.c.team.length >= 2 || !!ui.c.encounters?.length) && (
-              <button className="secondary" onClick={() => ui.offDuty()}>
-                Off duty
+        <Telex m={m} filing />
+        <FieldPlot record={r.record} tape={r.fieldTape} watch={watch} initial={initial}>
+          <div className="heroInfo">
+            <label className="eyebrow">
+              {date(r.day)} · Operation {m.name} · {clock(r.record.tick / hz)} in action
+            </label>
+            <h1>{r.outcome}</h1>
+            <div className="location">
+              {r.reason} {bulletin(m, r.outcome)}
+              {m.patrol && (
+                <div className="patrolDebrief">
+                  {r.source ? r.source + ' watch' : 'Unconfirmed at departure'} · {fieldNote(m)}
+                </div>
+              )}
+              {r.impact && (
+                <p>
+                  <b>District report</b> · {r.impact}
+                </p>
+              )}
+            </div>
+            <div className="details">
+              <Metric title="Payout">{cash(r.income)}</Metric>
+              <Metric title="Field costs">{cash(r.cost)}</Metric>
+              <Metric title="Reputation">
+                {r.rep > 0 ? '+' : ''}
+                {r.rep}
+              </Metric>
+            </div>
+            <div className="actions">
+              <button className="primary" onClick={() => ui.go('Overview')}>
+                Continue <ArrowRight />
               </button>
-            )}
-            <button className="secondary" onClick={replay}>
-              <Play size={14} />
-              Replay
-            </button>
+              <button
+                className="secondary"
+                onClick={() => {
+                  ui.selectSector(m.map)
+                  ui.go('Map')
+                }}
+              >
+                Sector map
+              </button>
+              {(ui.c.team.length >= 2 || !!ui.c.encounters?.length) && (
+                <button className="secondary" onClick={() => ui.offDuty()}>
+                  Off duty
+                </button>
+              )}
+              <button className="secondary" onClick={replay}>
+                <Play size={14} />
+                Replay
+              </button>
+            </div>
           </div>
-        </div>
+        </FieldPlot>
       </section>
       {r.supplies && (
         <section className="panel">
@@ -1309,7 +1433,7 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
       )}
       {r.crew && (
         <section className="panel">
-          <PanelTitle title="Convoy crew" />
+          <PanelTitle title={m.task ? 'Aircrew' : 'Convoy crew'} />
           {r.crew.map((p) => (
             <div className="row" key={p.name}>
               <Avatar s={p} />
