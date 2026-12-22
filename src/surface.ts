@@ -1,3 +1,4 @@
+import { original } from './bounds'
 import { wornYard } from './millYard'
 import type { FloorView } from './floors'
 import { random } from './model'
@@ -104,6 +105,7 @@ function gravelTile() {
   return { gravel: tile, dust, litter }
 }
 export function surfaceDetail(g: Context, map: number, env?: Environment) {
+  const grid = env?.bounds ?? original
   const { gravel, dust, litter } = (tiles ??= gravelTile())
   const pattern = g.createPattern(gravel, 'repeat')!
   pattern.setTransform(new DOMMatrix().scale(0.0057, 0.0057))
@@ -112,11 +114,11 @@ export function surfaceDetail(g: Context, map: number, env?: Environment) {
   grit.setTransform(new DOMMatrix().scale(0.0057, 0.0057))
   g.fillStyle = grit
   g.globalAlpha = Math.min(0.8, (g.getTransform().a - 24) / 90)
-  g.fillRect(0, 0, 100, 50)
+  g.fillRect(grid.left, (grid.top * 5) / 7, grid.width, (grid.height * 5) / 7)
   // Don't grow grass through the raised floors or the paved mill yard.
   const exclude = (x: number, y: number, w: number, d: number) => {
     g.beginPath()
-    g.rect(0, 0, 100, 50)
+    g.rect(grid.left, (grid.top * 5) / 7, grid.width, (grid.height * 5) / 7)
     g.rect(x, (y * 5) / 7, w, (d * 5) / 7)
     g.clip('evenodd')
   }
@@ -134,12 +136,12 @@ export function surfaceDetail(g: Context, map: number, env?: Environment) {
     g.fillStyle = leaves
     g.save()
     g.globalAlpha = Math.min(0.78, (g.getTransform().a - 24) / 42)
-    g.fillRect(0, 0, 100, 50)
+    g.fillRect(grid.left, (grid.top * 5) / 7, grid.width, (grid.height * 5) / 7)
     g.restore()
   }
   g.fillStyle = pattern
   g.globalAlpha *= 0.75
-  g.fillRect(0, 0, 100, 50)
+  g.fillRect(grid.left, (grid.top * 5) / 7, grid.width, (grid.height * 5) / 7)
   g.restore()
 }
 

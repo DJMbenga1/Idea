@@ -1,5 +1,6 @@
 import { useMemo, useState, type MouseEvent } from 'react'
-import { arena, type Point } from './arena'
+import { terrainFor } from './terrain'
+import { type Point } from './arena'
 import { flybys, onRoute, route } from './experience'
 import { clamp, timecode } from './model'
 import { hz, type Battle, type Unit } from './sim'
@@ -9,7 +10,8 @@ export function RouteMonitor({ b, u, seek }: { b: Battle; u: Unit; seek: (tick: 
   const [open, setOpen] = useState(true)
   const [cursor, preview] = useState<Cursor>()
   // Use the original map, never the positions or movements of other units.
-  const cover = useMemo(() => arena(b.map, b.plan.placements, !!b.environment), [b])
+  const { left, top, width, height } = b.bounds
+  const cover = useMemo(() => terrainFor(b.plan, !!b.environment).boxes, [b])
   const path = route(u)
   const first = path[0],
     last = path.at(-1)
@@ -18,8 +20,8 @@ export function RouteMonitor({ b, u, seek }: { b: Battle; u: Unit; seek: (tick: 
   const point = (e: MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
     return onRoute(path, {
-      x: (100 * (e.clientX - rect.left)) / rect.width,
-      y: (70 * (e.clientY - rect.top)) / rect.height,
+      x: left + (width * (e.clientX - rect.left)) / rect.width,
+      y: top + (height * (e.clientY - rect.top)) / rect.height,
     })
   }
   if (!first || !last) return null
@@ -79,13 +81,17 @@ export function RouteMonitor({ b, u, seek }: { b: Battle; u: Unit; seek: (tick: 
               e.currentTarget.blur()
             }}
           >
-            <svg viewBox="0 0 100 70" aria-hidden="true">
+            <svg
+              viewBox={[left, top, width, height].join(' ')}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
               <defs>
                 <pattern id="fieldGrid" width="10" height="10" patternUnits="userSpaceOnUse">
                   <path d="M10 0H0V10" fill="none" stroke="#42624a" strokeWidth=".38" />
                 </pattern>
               </defs>
-              <rect width="100" height="70" fill="url(#fieldGrid)" />
+              <rect x={left} y={top} width={width} height={height} fill="url(#fieldGrid)" />
               <g stroke="#6a8664" strokeWidth=".3" fill="#374b37">
                 {cover.map((o, i) =>
                   o.kind === 'tree' ? (

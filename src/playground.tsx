@@ -1,3 +1,5 @@
+import { DeploymentBoard, FieldBrief } from './deploymentBoard'
+import { canBuild, fieldSpec, playable, terrainFor } from './terrain'
 import { FieldReview } from './fieldReview'
 import { fieldReport } from './warfare'
 import { patterns, responses } from './outlook'
@@ -53,7 +55,7 @@ import { Avatar, Modal, modes } from './ui'
 import { Live } from './live'
 import { Inspection } from './inspection'
 import { Preview } from './view'
-import { arena, elevation, fits, piece, type Placement } from './arena'
+import { elevation, fits, piece, type Placement } from './arena'
 import { rescueTitle } from './lifeline'
 import { drillResult, careHistory } from './triage'
 import { condition, injuryName } from './care'
@@ -776,12 +778,15 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
   const [notice, hint] = useState('')
   const placed = plan.placements ?? []
   const map = plan.mission.map
-  const terrain = plan.conditions ? { map } : map
-  const boxes = arena(map, placed, !!plan.conditions)
+  const { boxes, banks } = terrainFor(plan, !!plan.conditions)
+  const terrain = plan.conditions ? { map, banks } : map
+  const bounds = playable(plan)
+  const accepts = (p: Placement) =>
+    plan.field ? canBuild(boxes, piece(p), plan) : fits(boxes, piece(p))
   function position(e: MouseEvent<HTMLDivElement>): Placement {
-    const bounds = e.currentTarget.getBoundingClientRect()
-    const x = Math.round(((e.clientX - bounds.left) / bounds.width) * 100)
-    const raw = ((e.clientY - bounds.top) / bounds.height) * 70
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = Math.round(bounds.left + ((e.clientX - rect.left) / rect.width) * bounds.width)
+    const raw = bounds.top + ((e.clientY - rect.top) / rect.height) * bounds.height
     let y = raw
     for (let i = 0; i < 9; i++) y = raw + elevation(terrain, x, y)
     return { x, y: Math.round(y), shape: tool! }
@@ -789,10 +794,10 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
   function marker(p: Placement): CSSProperties {
     const box = piece(p)
     return {
-      left: p.x + '%',
-      top: ((p.y - elevation(terrain, p.x, p.y)) * 100) / 70 + '%',
-      width: box.w + '%',
-      height: (box.d * 100) / 70 + '%',
+      left: ((p.x - bounds.left) * 100) / bounds.width + '%',
+      top: ((p.y - bounds.top - elevation(terrain, p.x, p.y)) * 100) / bounds.height + '%',
+      width: (box.w * 100) / bounds.width + '%',
+      height: (box.d * 100) / bounds.height + '%',
     }
   }
   function place(p: Placement) {
@@ -800,7 +805,7 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
       hint('Remove an object to make space.')
       return
     }
-    if (!fits(boxes, piece(p))) {
+    if (!accepts(p)) {
       hint('Leave room around cover, spawns and objective centers.')
       return
     }
@@ -836,7 +841,7 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
         {tool && cursor && cursor.shape === tool && (
           <div
             style={marker(cursor)}
-            className={'ghost ' + (placed.length === 16 || !fits(boxes, piece(cursor)) ? 'blocked' : '')}
+            className={'ghost ' + (placed.length === 16 || !accepts(cursor) ? 'blocked' : '')}
           />
         )}
       </div>
@@ -898,7 +903,10 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
         ) : (
           <small>
             {placed.length
-              ? placed.length + ' placed · Changing terrain resets cover'
+              ? placed.length +
+                (plan.field
+                  ? ' placed · Changing seed, size or terrain resets cover'
+                  : ' placed · Changing terrain resets cover')
               : plan.conditions
                 ? 'Wind ' +
                   winds[windTo(plan.conditions, plan.mission.seed)].label +
@@ -1278,13 +1286,21 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
   )
 }
 export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
+  const [draftPlan, deploy] = useState<Plan>()
   const [version, setVersion] = useState<Rules>(campaignRules)
   const [setup, set] = useState(restore),
     [live, run] = useState<Plan>(),
     [result, end] = useState<Battle>()
   const [moment, review] = useState<Event>()
   const [draft, type] = useState(String(setup.seed))
-  const update = (patch: Partial<Setup>) => set({ ...setup, ...patch })
+  const update = (patch: Partial<Setup>) => {
+    const reroll =
+      version === campaignRules &&
+      setup.fieldTier !== 0 &&
+      patch.seed != null &&
+      patch.seed !== setup.seed
+    set({ ...setup, ...(reroll ? { placements: [] } : {}), ...patch })
+  }
   function seed(n: number) {
     type(String(n))
     update({ seed: n })
@@ -1358,6 +1374,12 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           ? version
           : nights,
   )
+  const tier = setup.fieldTier ?? 4
+  if (version === campaignRules && tier) plan.field = fieldSpec(plan.mission.seed, setup.map, tier)
+  function prepare(order: Plan) {
+    if (order.field) deploy(order)
+    else run(order)
+  }
   function exercise(drill: Plan) {
     if (livingRules(version)) run({ ...drill, conditions: plan.conditions })
     else {
@@ -1369,6 +1391,16 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
   const drill = rescue || !!result?.plan.triageDrill
   return (
     <div className="playground">
+      {draftPlan && (
+        <DeploymentBoard
+          plan={draftPlan}
+          close={() => deploy(undefined)}
+          start={(p) => {
+            deploy(undefined)
+            run(p)
+          }}
+        />
+      )}
       <header>
         <button
           className="text"
@@ -1414,16 +1446,21 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
             onClick={() => {
               const n = randomSeed()
               seed(n)
-              run({ ...plan, mission: { ...plan.mission, seed: n } })
+              prepare({
+                ...plan,
+                placements: plan.field ? [] : plan.placements,
+                field: plan.field && fieldSpec(n, setup.map, tier),
+                mission: { ...plan.mission, seed: n },
+              })
             }}
           >
             <Shuffle />
             New seed
           </button>
         )}
-        <button className="primary" onClick={() => run(result?.plan ?? plan)}>
+        <button className="primary" onClick={() => prepare(result?.plan ?? plan)}>
           {result ? <RotateCcw /> : <Play />}
-          {result ? 'Rematch' : 'Start battle'}
+          {result ? 'Rematch' : plan.field ? 'Deploy squad' : 'Start battle'}
         </button>
       </header>
       <main>
@@ -1653,6 +1690,22 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                       </label>
                     </div>
                   )}
+                {version === campaignRules && (
+                  <>
+                    <label htmlFor="fieldSize">Battlefield</label>
+                    <select
+                      id="fieldSize"
+                      value={tier}
+                      onChange={(e) => update({ fieldTier: +e.target.value, placements: [] })}
+                    >
+                      <option value={1}>Local patrol</option>
+                      <option value={4}>District operation</option>
+                      <option value={6}>Major operation</option>
+                      <option value={0}>Original layout</option>
+                    </select>
+                    {plan.field && <FieldBrief plan={plan} />}
+                  </>
+                )}
                 <label>Objective</label>
                 <div className="segments">
                   {objectives.map((o, i) => (

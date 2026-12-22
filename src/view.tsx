@@ -1,3 +1,4 @@
+import { original } from './bounds'
 import { verge } from './wallDetail'
 import { openingZone } from './warfare'
 import { loadingBays } from './millYard'
@@ -261,32 +262,40 @@ function structureShadow(g: Ctx, b: Box, map: Battle['terrain']) {
   )
 }
 
-let cache: { living: boolean; map: number; canvas: HTMLCanvasElement } | undefined
+let cache: { signature: string; canvas: HTMLCanvasElement } | undefined
 function landscape(map: number, env?: Environment) {
-  if (cache?.map === map && cache.living === !!env) return cache.canvas
+  const grid = env?.bounds ?? original
+  const signature = [map, !!env, env?.field?.seed, env?.field?.tier, env?.field?.inherited].join('/')
+  if (cache?.signature === signature) return cache.canvas
+  const { left, width } = grid
+  const top = grid.top * scaleY,
+    height = grid.height * scaleY
   const canvas = document.createElement('canvas')
   canvas.width = 2400
   canvas.height = 1200
   const g = canvas.getContext('2d')!
   const rand = random(913 + map),
-    boxes = arena(map, [], !!env)
-  g.scale(24, 24)
+    boxes = env ? env.landmarks.slice() : arena(map)
+  g.scale(2400 / width, 1200 / height)
+  g.translate(-left, -top)
   g.filter = [
     'saturate(73%) brightness(88%)',
     'saturate(52%) brightness(82%)',
     'saturate(64%) brightness(82%)',
     'saturate(42%) brightness(74%)',
   ][map]
-  if (earth.naturalWidth) g.drawImage(earth, 0, 0, 100, 50)
+  if (earth.naturalWidth) g.drawImage(earth, left, top, width, height)
   g.filter = 'none'
   if (map === 2 || env) {
     const shade = g.getImageData(0, 0, 2400, 1200)
     const src = shade.data.slice()
     for (let x = 0; x < 2400; x += 1)
       for (let y = 0; y < 1200; y += 3) {
-        const h = elevation(env ?? map, x / 24, (y / 1200) * 70),
-          slope = elevation(env ?? map, x / 24 + 1, (y / 1200) * 70 + 1) - h
-        const delta = y - Math.round(h * scaleY * 24)
+        const east = left + (x * width) / 2400,
+          south = grid.top + (y * grid.height) / 1200
+        const h = elevation(env ?? map, east, south),
+          slope = elevation(env ?? map, east + 1, south + 1) - h
+        const delta = y - Math.round((h * 1200) / grid.height)
         for (let j = 0; j < 4; j++) {
           const index = ((delta + j) * 2400 + x) * 4
           const source = ((y + j) * 2400 + x) * 4
@@ -295,7 +304,7 @@ function landscape(map: number, env?: Environment) {
       }
     g.putImageData(shade, 0, 0)
   }
-  if (env && (map === 1 || map === 3)) yard(g, map)
+  if (env && (map === 1 || map === 3)) yard(g, map, grid)
   if (map === 3) {
     g.save()
     g.translate(40, 26.5 * scaleY)
@@ -307,17 +316,17 @@ function landscape(map: number, env?: Environment) {
   }
   if (map === 3 && env) loadingBays(g)
   for (let i = 0; i < 800; i++) {
-    const x = rand() * 100,
-      y = rand() * 50
+    const x = left + rand() * width,
+      y = top + rand() * height
     if (Math.abs(y - 25) < 3 || Math.abs(x - 50) < 2) continue
     const w = rand() * 0.105
     oval(g, '#20171042', x - 0.16, y - 0.05, w * 1.5, w * 0.75)
     oval(g, '#ac9e7a', x, y, w, w * 0.76)
   }
   for (let i = 0; i < 340; i++) {
-    const x = rand() * 100,
-      y = rand() * 50
-    if (x > 4 && x < 96 && y > 5 && y < 47) continue
+    const x = left + rand() * width,
+      y = top + rand() * height
+    if (x > left + 4 && x < grid.right - 4 && y > top + 5 && y < top + height - 3) continue
     tree(g, x, y, 1 + rand() * 2, rand)
   }
   if (env) undergrowth(g, env)
@@ -369,18 +378,28 @@ function landscape(map: number, env?: Environment) {
   for (const b of boxes.sort((a, b) => a.y + a.d - b.y - b.d))
     if (!b.integrity && !b.shell) structure(g, b, rand, map)
   for (let i = 0; i < 44000; i++)
-    oval(g, i % 2 ? '#3e291123' : '#ffd79320', rand() * 100, rand() * 50, 0.04 + rand() * 0.095, 0.031)
-  const vignette = g.createRadialGradient(50, 25, 18, 50, 25, 56)
+    oval(
+      g,
+      i % 2 ? '#3e291123' : '#ffd79320',
+      left + rand() * width,
+      top + rand() * height,
+      0.04 + rand() * 0.095,
+      0.031,
+    )
+  const vignette = g.createRadialGradient(50, 25, width * 0.18, 50, 25, width * 0.56)
   vignette.addColorStop(0, '#110d0b00')
   vignette.addColorStop(1, '#0d1213aa')
   g.fillStyle = vignette
-  g.fillRect(0, 0, 100, 50)
-  if (earth.naturalWidth && scenery.naturalWidth && material.naturalWidth)
-    cache = { map, canvas, living: !!env }
+  g.fillRect(left, top, width, height)
+  if (earth.naturalWidth && scenery.naturalWidth && material.naturalWidth) cache = { signature, canvas }
   return canvas
 }
 let dirt: HTMLCanvasElement | undefined
-function grit(g: Ctx) {
+function paintLandscape(g: Ctx, map: number, env?: Environment) {
+  const grid = env?.bounds ?? original
+  g.drawImage(landscape(map, env), grid.left, grid.top * scaleY, grid.width, grid.height * scaleY)
+}
+function grit(g: Ctx, grid = original) {
   if (!material.naturalWidth) return
   if (!dirt) {
     dirt = document.createElement('canvas')
@@ -399,7 +418,7 @@ function grit(g: Ctx) {
   g.fillStyle = pattern
   g.globalCompositeOperation = 'soft-light'
   g.globalAlpha = 0.49
-  g.fillRect(0, 0, 100, 50)
+  g.fillRect(grid.left, grid.top * scaleY, grid.width, grid.height * scaleY)
   g.restore()
 }
 function ground(
@@ -415,9 +434,9 @@ function ground(
   wetSurface?: () => void,
   zone = 'A',
 ) {
-  g.drawImage(landscape(map, env), 0, 0, 100, 50)
+  paintLandscape(g, map, env)
   if (g.getTransform().a > 24) {
-    grit(g)
+    grit(g, env?.bounds)
     surfaceDetail(g, map, env)
   }
   wetSurface?.()
@@ -486,17 +505,23 @@ export function Preview({
   plan,
   time = 0,
   identified = false,
+  survey = false,
 }: {
   plan: Plan
   time?: number
   identified?: boolean
+  survey?: boolean
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const g = ref.current!.getContext('2d')!
     function paint() {
-      g.setTransform(9, 0, 0, 9, 0, 0)
-      const env = plan.conditions && new Environment(plan, plan.conditions)
+      const env =
+        plan.conditions &&
+        new Environment(plan, survey ? { light: 'Day', weather: 'Clear' } : plan.conditions)
+      const grid = env?.bounds ?? original
+      g.setTransform(g.canvas.width / grid.width, 0, 0, g.canvas.height / (grid.height * scaleY), 0, 0)
+      g.translate(-grid.left, -grid.top * scaleY)
       const flank = openingZone(plan)
       const center = flank ?? objective(plan.mission.defend)
       ground(
@@ -516,10 +541,13 @@ export function Preview({
         weather(g, env, time)
         frontLine(g, env, time, 9)
       }
-      const y = 25 + (plan.route === 'North' ? -8 : plan.route === 'South' ? 8 : 0)
+      const offset = plan.field ? grid.height * 0.2 * scaleY : 8
+      const west = grid.left + 7,
+        east = grid.right - 7
+      const y = 25 + (plan.route === 'North' ? -offset : plan.route === 'South' ? offset : 0)
       const unknown = !!plan.mission.patrol && !identified && !plan.adversary
       const other = plan.adversary?.route ?? (identified ? plan.mission.patrol : undefined)
-      const enemyY = 25 + (other === 'North' ? -8 : other === 'South' ? 8 : 0)
+      const enemyY = 25 + (other === 'North' ? -offset : other === 'South' ? offset : 0)
       g.setLineDash([1, 1])
       if (plan.mission.rescue) {
         const q = pickupPoint(plan.route)
@@ -542,17 +570,22 @@ export function Preview({
           g.textAlign = 'center'
           g.fillText('2', second.x, 25.8)
         }
-        if (other) line(g, colors[1], 0.42, 93, enemyY, center.x + 2, center.y * scaleY)
-        line(g, colors[0], 0.42, 7, y, center.x - 2, center.y * scaleY)
+        if (survey) {
+          g.setLineDash([])
+          return
+        }
+        if (other) line(g, colors[1], 0.42, east, enemyY, center.x + 2, center.y * scaleY)
+        line(g, colors[0], 0.42, west, y, center.x - 2, center.y * scaleY)
       }
       g.setLineDash([])
+      if (survey) return
       if (unknown) {
         g.setLineDash([1, 1])
-        line(g, colors[1], 0.38, 93, 14, 93, 36)
+        line(g, colors[1], 0.38, east, 14, east, 36)
         g.setLineDash([])
       }
       for (let i = 0; i < 2; i++) {
-        const x = i ? 93 : 7,
+        const x = i ? east : west,
           cy = i ? enemyY : y
         oval(g, '#14191c', x, cy, 3.6, 3.6)
         g.strokeStyle = colors[i]
@@ -575,12 +608,12 @@ export function Preview({
     return () => {
       mounted = false
     }
-  }, [plan, time, identified])
+  }, [plan, time, identified, survey])
   return (
     <canvas
       style={{ width: '100%', height: '100%' }}
-      width={900}
-      height={450}
+      width={survey ? 2000 : 900}
+      height={survey ? 1000 : 450}
       ref={ref}
       aria-label={
         plan.mission.rescue
@@ -611,13 +644,14 @@ export function pick(
   observer?: Unit,
   floor: Floor = 'Auto',
   priority?: Unit,
+  squadView = false,
 ) {
   const rect = el.getBoundingClientRect()
   const scale = Math.min(rect.width / 100, rect.height / 50) * cam.zoom
   const size = figureScale(cam.zoom)
   let closest: Unit | undefined,
     distance = Infinity
-  for (const u of floorView(b, floor, observer, priority).shown) {
+  for (const u of floorView(b, floor, observer, priority, squadView).shown) {
     const height =
       u.down && !u.human.surrendered
         ? 0.16
@@ -1034,6 +1068,7 @@ export function draw(
   floor: Floor = 'Auto',
   hearing = false,
   showFront = false,
+  squadView = false,
 ) {
   const time = Math.max(b.time, poseTime)
   const width = canvas.clientWidth,
@@ -1041,7 +1076,7 @@ export function draw(
   if (!width || !height || !scenery.complete || !earth.complete || !material.complete) return
   const scale = Math.min(width / 100, height / 50) * cam.zoom
   const size = figureScale(cam.zoom)
-  const floors = floorView(b, floor, observer, focus ?? selected)
+  const floors = floorView(b, floor, observer, focus ?? selected, squadView)
   const { shown } = floors
   const wetSurface = (g: Ctx, scale: number) => {
     if (b.environment)
@@ -1074,9 +1109,9 @@ export function draw(
       focus,
       observer,
       paint: (g) => {
-        g.drawImage(landscape(b.map, b.environment), 0, 0, 100, 50)
+        paintLandscape(g, b.map, b.environment)
         if (g.getTransform().a > 24) {
-          grit(g)
+          grit(g, b.bounds)
           surfaceDetail(g, b.map, b.environment)
         }
         if (b.environment) treeShadows(g, b.environment, time)
@@ -1107,8 +1142,18 @@ export function draw(
     cam.x = frame.x
     cam.y = frame.y
   }
-  cam.x = width > scale * 100 ? 50 : clamp(cam.x, width / scale / 2, 100 - width / scale / 2)
-  cam.y = height > scale * 50 ? 25 : clamp(cam.y, height / scale / 2, 50 - height / scale / 2)
+  cam.x =
+    width >= scale * b.bounds.width
+      ? 50
+      : clamp(cam.x, b.bounds.left + width / scale / 2, b.bounds.right - width / scale / 2)
+  cam.y =
+    height >= scale * b.bounds.height * scaleY
+      ? 25
+      : clamp(
+          cam.y,
+          b.bounds.top * scaleY + height / scale / 2,
+          b.bounds.bottom * scaleY - height / scale / 2,
+        )
   const g = prepare(canvas, cam, scale, true),
     fx = prepare(particles, cam, scale, true),
     overlay = prepare(hud, cam, scale)

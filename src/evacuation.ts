@@ -79,13 +79,15 @@ export function collect(b: Battle, u: Unit) {
       !clear(b.boxes, p, pickup, 0, 0.32)
     )
       continue
-    const x = u.side ? Math.min(98, Math.max(78, p.x + 4)) : Math.max(2, Math.min(22, p.x - 4))
+    const x = u.side
+      ? Math.min(b.bounds.right - 2, Math.max(78, p.x + 4))
+      : Math.max(b.bounds.left + 2, Math.min(22, p.x - 4))
     if ((x - pickup.x) * back < 0) continue
     const exit =
       p.convoyIndex != null
         ? handoff(p, b.pickup)
         : [0, 3, -3, 6, -6]
-            .map((dy) => ({ x, y: clamp(p.y + dy, 2, 68) }))
+            .map((dy) => ({ x, y: clamp(p.y + dy, b.bounds.top + 2, b.bounds.bottom - 2) }))
             .find((q) => clear(b.boxes, q, q, 0, 0.42) && b.paths.find(pickup, q).length)
     if (!exit) continue
     u.drag = { patient: p, pickup, exit, linked: false, lastMove: b.time }

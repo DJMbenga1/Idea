@@ -44,7 +44,7 @@ function patrol(b: Battle, u: Unit) {
       : { x: u.side ? 100 - x : x, y: 35 + lane * 12 }
   m.patrol++
   m.nextPatrol = b.time + 2
-  if (clear(b.boxes, p, p, 0, 0.43) && p.x >= 1 && p.x <= 99 && p.y >= 1 && p.y <= 69) u.goal = p
+  if (clear(b.boxes, p, p, 0, 0.43) && b.bounds.contains(p)) u.goal = p
 }
 
 export function decide(b: Battle, u: Unit, supported: boolean) {

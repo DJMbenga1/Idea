@@ -62,7 +62,7 @@ export function flareLight(env: Environment, p: Point, source: Source) {
   }
   if (!sight(env.boxes, env, p, source, 1.25, source.altitude - elevation(env, source.x, source.y)))
     return 0
-  const fog = intensity(env.conditions, env.wind, p, source.time, 'Fog')
-  const rain = intensity(env.conditions, env.wind, p, source.time, 'Rain')
+  const fog = intensity(env.conditions, env.wind, p, source.time, 'Fog', env.bounds)
+  const rain = intensity(env.conditions, env.wind, p, source.time, 'Rain', env.bounds)
   return source.power * (1 - r2) ** 2 * (1 - 0.55 * fog - 0.22 * rain) * (1 - env.smokeAt(p) * 0.85)
 }

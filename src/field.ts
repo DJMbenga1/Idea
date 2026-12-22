@@ -63,10 +63,10 @@ export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) 
     const dx = range * Math.cos(a),
       dy = range * Math.sin(a)
     let end = 1
-    if (dx > 0) end = Math.min(end, (100 - u.x) / dx)
-    if (dx < 0) end = Math.min(end, -u.x / dx)
-    if (dy > 0) end = Math.min(end, (70 - u.y) / dy)
-    if (dy < 0) end = Math.min(end, -u.y / dy)
+    if (dx > 0) end = Math.min(end, (b.bounds.right - u.x) / dx)
+    if (dx < 0) end = Math.min(end, (b.bounds.left - u.x) / dx)
+    if (dy > 0) end = Math.min(end, (b.bounds.bottom - u.y) / dy)
+    if (dy < 0) end = Math.min(end, (b.bounds.top - u.y) / dy)
     if (b.environment) {
       // Trace the standing target envelope with the same floors, sills,
       // obscurants and lighting used for contact acquisition.
@@ -136,10 +136,10 @@ export function hearingField(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: 
       const r = (lo + hi) / 2,
         p = at(r)
       if (
-        p.x < 0 ||
-        p.y < 0 ||
-        p.x >= 100 ||
-        p.y >= 70 ||
+        p.x < b.bounds.left ||
+        p.y < b.bounds.top ||
+        p.x >= b.bounds.right ||
+        p.y >= b.bounds.bottom ||
         (home && !inside(home, p)) ||
         soundPath(env, u, p).quietCost > range
       )

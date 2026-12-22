@@ -5,10 +5,7 @@ import type { Battle, Unit } from './sim'
 // terrain at receipt, but must still make progress toward their own goal.
 function reachable(b: Battle, u: Unit, p: Point) {
   return (
-    p.x >= 1 &&
-    p.x <= 99 &&
-    p.y >= 1 &&
-    p.y <= 69 &&
+    b.bounds.contains(p) &&
     distance(u, p) >= 0.8 &&
     distance(p, u.goal) < distance(u, u.goal) - 0.6 &&
     clear(b.boxes, u, p, 0, 0.42)

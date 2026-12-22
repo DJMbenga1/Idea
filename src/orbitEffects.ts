@@ -138,7 +138,7 @@ export function orbitWeather(
   const fogLayer = env.smoke.size ? smokeLayer(g) : undefined
   const lights = fogLayer ? fieldLights(env, floors, time, u) : []
   for (const [k, mass] of env.smoke) {
-    const p = smokePosition(k, env.legacyAir)
+    const p = smokePosition(k, env.legacyAir, env.bounds)
     if (!floors.onFloor(p, p.lift >= storey)) continue
     const q = view.project(
       p.x + 0.24 * Math.sin(time * 2 + k),

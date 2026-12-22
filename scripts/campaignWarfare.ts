@@ -12,6 +12,7 @@ import {
 } from '../src/campaign'
 import { issued, kitProblem } from '../src/logistics'
 import { campaignRules, places, ready, type ReserveTrigger, type Route } from '../src/model'
+import { fillPositions } from '../src/deployment'
 import { Battle, hz, resume } from '../src/sim'
 import { fieldReport } from '../src/warfare'
 
@@ -38,9 +39,18 @@ function squad(c: Company) {
   return team.slice(0, 3)
 }
 for (const [map, row] of totals.entries()) {
-  for (const [variant, trigger] of triggers.entries()) {
-    const seed = 1986 + 101 * map + 37 * (variant - 1)
+  const cases = triggers.map((trigger, variant) => ({
+    variant,
+    trigger,
+    seed: 1986 + 101 * map + 37 * (variant - 1),
+    rep: 0,
+  }))
+  // Include a rank-five deployment across the pass, with a manual starting
+  // position outside the old map. Retain the original twelve campaigns.
+  if (map === 2) cases.push({ variant: 1, trigger: 'Casualty', seed: 2002, rep: 120 })
+  for (const { variant, trigger, seed, rep } of cases) {
     let c = createCompany(seed)
+    c.rep = rep
     if (variant === 0) advance(c)
     for (const returning of [false, true]) {
       const team = squad(c)
@@ -56,6 +66,13 @@ for (const [map, row] of totals.entries()) {
           deputies: [null, null],
         }),
       )
+      if (rep && !returning) {
+        const setup = new Battle(plan, campaignRules)
+        assert.equal(plan.field.tier, 6)
+        const positions = fillPositions(setup, [{ x: setup.bounds.left + 6, y: 35 }])
+        assert.ok(positions.every((p) => !!p))
+        plan.field.positions = positions
+      }
       c.battle = { plan, commands: [], tick: 0, rules: campaignRules }
       const b = new Battle(plan, campaignRules)
       while (!b.outcome && b.tick < hz * b.duration) {

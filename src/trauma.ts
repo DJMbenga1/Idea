@@ -134,8 +134,8 @@ function toss(b: Battle, limb: Remnant, angle: number, speed: number) {
       c.p = mix(q, p, correction)
       for (const n of points) {
         let [x, y, z] = n.p
-        x = clamp(x, 0.04, 99.96)
-        y = clamp(y, 0.04, 69.96)
+        x = clamp(x, b.bounds.left + 0.04, b.bounds.right - 0.04)
+        y = clamp(y, b.bounds.top + 0.04, b.bounds.bottom - 0.04)
         const ground = elevation(b.terrain, x, y)
         const deck = lift >= storey / 2 && b.environment?.homes.some((h) => inside(h, { x, y }))
         let floor = ground + (deck ? storey : 0)

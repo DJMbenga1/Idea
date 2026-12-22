@@ -354,8 +354,8 @@ function segment(
     dy = r.vy * dt,
     dz = (r.vz - 4.905 * dt) * dt
   const boundary = Math.min(
-    dx > 0 ? (100 - r.x) / dx : dx < 0 ? -r.x / dx : Infinity,
-    dy > 0 ? (70 - r.y) / dy : dy < 0 ? -r.y / dy : Infinity,
+    dx > 0 ? (b.bounds.right - r.x) / dx : dx < 0 ? (b.bounds.left - r.x) / dx : Infinity,
+    dy > 0 ? (b.bounds.bottom - r.y) / dy : dy < 0 ? (b.bounds.top - r.y) / dy : Infinity,
   )
   let end = clamp(boundary, 0, 1),
     box: Box | undefined,

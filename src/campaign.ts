@@ -2,6 +2,7 @@ import { forecast } from './environment'
 import { aftermath, roadReport, type Aftermath } from './frontline'
 import { captured as heldByOpponent, fieldReport } from './warfare'
 import { requisition, warning } from './civilDefence'
+import { fieldSpec, missionTier } from './terrain'
 import { sourceFor, type Station } from './shortwave'
 import { openFreight, type Manifest } from './freight'
 import {
@@ -598,6 +599,13 @@ export function campaignPlan(
   const { reserveTrigger, ...settings } = orders
   return {
     ...settings,
+    field: fieldSpec(
+      c.seed,
+      mission.map,
+      missionTier(mission, c.rep),
+      c.sectors?.[mission.map]?.inherited ??
+        !!(c.sectors?.[mission.map] || c.ruins?.[mission.map]?.length),
+    ),
     mission,
     conditions: forecast(mission),
     ruins: c.ruins?.[mission.map],

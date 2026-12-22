@@ -18,8 +18,8 @@ export function directSun(env: Environment | undefined, view: OrbitView, time: n
   if (!env) return 1
   const daylight = clamp(1 - (1 - env.ambient(time)) / 0.68, 0, 1)
   if (!daylight) return 0
-  const rain = intensity(env.conditions, env.wind, view, time, 'Rain')
-  const fog = intensity(env.conditions, env.wind, view, time, 'Fog')
+  const rain = intensity(env.conditions, env.wind, view, time, 'Rain', env.bounds)
+  const fog = intensity(env.conditions, env.wind, view, time, 'Fog', env.bounds)
   return daylight * (1 - 0.84 * rain - 0.67 * fog)
 }
 

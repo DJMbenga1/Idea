@@ -27,6 +27,16 @@ Select **New game** to form a company. Use the mouse or **↑ / ↓** and **Ente
 
 Keep using the same app or browser profile. Browser saves belong to the site or local file, so moving or renaming a standalone HTML file may change which saves are available. The regular and Veteran editions each have their own autosave and manual save.
 
+## Battlefield expansion
+
+**Choose your ground.** Review a contract to see the field dimensions. **Deploy squad** opens a survey before the clock starts. Pick an operator from the roster or press their number, then click in the gold strip. Select an operator again to move them. Keep two metres between positions and leave a route to the objective. The wheel zooms the map. Use the arrows and Enter to place by keyboard, Delete to remove one position and Esc to return to the briefing. **Auto-fill** places the remaining operators along your chosen approach. Reserves wait behind the line. **Start battle** confirms the formation.
+
+**Read the patrol.** The patrol chooses positions before you place your squad. It weighs cover, high ground, open views of the objective and routes around the flanks. A local source or a matching Shortwave watch reveals occupied 20 m squares. Combine both sources for exact starting positions. Enemy reserves stay unmarked. In a live contract, the tactical map shows the enemies your team can see. Use the wheel or + / − to zoom, drag to pan and press 0 to see the whole field.
+
+**Return to familiar ground.** Each company gets a seeded version of each district. Karsk has orchard rows and field walls, Lesna has rail sidings and freight, Drava has wooded ridges, and Belov has brickworks and timber yards. The field grows with contract risk and company rank. Multi-stage operations can extend farther. A routine first-day Karsk patrol covers 120 × 82 m. A rank-five high-risk operation at Drava covers 160 × 128 m. A return visit keeps the sector’s buildings and damage. Earlier sectors retain their original structures, and ongoing deployments and recordings retain their signed plans.
+
+**Try a major operation.** Choose **Playground** from the main menu or press **P** at headquarters. Choose **Drava Pass** and **Major operation**, then select **Deploy squad**. The Playground reveals both sides for testing. A new seed, field size or district clears custom cover. Choose **Original layout** for the earlier camera and combat demonstrations below. Scripted Lifeline and triage exercises keep their fixed setups.
+
 ## Phase 5 · A living Vardania
 
 **On the morning watch**, point to a contract or use **↑ / ↓** on Overview to bring up the corresponding reconnaissance photograph. These are four archived frames from 14 March. The morning report and sector file track current conditions. Signed figures include yesterday’s deployment and the night that followed. A hollow marker on the pressure bar shows yesterday’s front.
@@ -83,7 +93,7 @@ After a battle, choose **Review return contract** in the after-action report whe
 
 Existing recordings keep their original plans. New deployments record the sector briefing, standing order and any Engineers eligible for clearance. Replaying a fight never pays the company again.
 
-Run `npm run campaign-warfare` for 12 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 24 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
+Run `npm run campaign-warfare` for 13 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 26 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
 
 ## Combat v0.10.0 · Emergent warfare
 
@@ -166,7 +176,7 @@ Listen to any broadcast. The duty desk has time to follow up **one source per ca
 
 The stations, frequencies, dispatches and wartime events are fictional. All three broadcast in English. The 51 station IDs and news clips were synthesized locally from original scripts using FFmpeg and CMU Flite. The clips ship with the game, including the offline HTML. To rebuild them after changing `src/shortwave/bulletins.json`, run `node scripts/shortwave.mjs` with a Flite-enabled FFmpeg installation.
 
-Existing saves can continue. New contracts carry the patrol’s starting lane in the recorded mission. Older plans, the Playground and Operation Lifeline retain their original starting positions.
+Existing saves can continue. New contracts record the patrol’s approach and the seed for its starting positions. Older plans, the Playground’s **Original layout** and the scripted Lifeline exercise retain their original starting positions.
 
 ## v0.11.1 · Wartime supply
 

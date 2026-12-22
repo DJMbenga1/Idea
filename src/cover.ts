@@ -33,7 +33,7 @@ function route(b: Battle, u: Unit, p: Point, reach: number) {
   let length = reach + 0.001
   for (const corner of b.paths.nodes) {
     const d = distance(u, corner) + distance(corner, p)
-    if (d >= length || corner.x < 1 || corner.x > 99 || corner.y < 1 || corner.y > 69) continue
+    if (d >= length || !b.bounds.contains(corner)) continue
     if (!clear(b.boxes, u, corner, 0, 0.39) || !clear(b.boxes, corner, p, 0, 0.39)) continue
     length = d
     via = corner
@@ -92,7 +92,7 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
         if (!inside(room, p, 0.8)) continue
         p.lift = u.lift
       }
-      if (distance(u, p) > reach || p.x < 1 || p.x > 99 || p.y < 1 || p.y > 69) continue
+      if (distance(u, p) > reach || !b.bounds.contains(p)) continue
       const forward = distance(p, b.center) - here
       if (!hurt && mode === 'Advance' && forward > -0.6) continue
       if (!hurt && !b.plan.elimination && here < radius && distance(p, b.center) > radius) continue

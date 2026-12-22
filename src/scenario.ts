@@ -75,6 +75,7 @@ export type Squad = {
   order: (typeof modes)[number]
 }
 export interface Setup {
+  fieldTier?: number
   relief?: boolean
   conditions?: Conditions
   placements?: Placement[]

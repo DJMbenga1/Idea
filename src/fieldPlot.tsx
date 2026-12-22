@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Radio, Square, Video, Volume2 } from 'lucide-react'
-import { arena, objective, radius } from './arena'
+import { playable, terrainFor } from './terrain'
+import { objective, radius } from './arena'
 import { fieldClip, fieldLines, sender, type FieldCall, type FieldTape } from './fieldNet'
 import { beacon, pickupPoint } from './lifeline'
 import { clock, last, livingRules, timecode, type RecordBattle } from './model'
@@ -13,8 +14,9 @@ const colors = ['#c0fad0', '#81dafa', '#fbca79', '#e9a6ed', '#f99c89', '#d6ea81'
 function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; index: number }) {
   const { plan, commands, rules } = record
   const { mission: m, team } = plan
+  const bounds = playable(plan)
   const boxes = useMemo(
-    () => arena(m.map, plan.placements, livingRules(rules ?? '0.6.5')),
+    () => terrainFor(plan, livingRules(rules ?? '0.6.5')).boxes,
     [plan, m.map, rules],
   )
   const { tick, subject, sighting, flank } = tape.calls[index]
@@ -42,13 +44,20 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
       </header>
       <div className="plotSheet">
         <svg
-          viewBox="-5 -5 110 80"
+          viewBox={[bounds.left - 5, bounds.top - 5, bounds.width + 10, bounds.height + 10].join(' ')}
           className="tacticalSheet"
           role="img"
           aria-label={'Friendly routes through ' + clock(tick / hz) + ' at ' + m.location}
         >
           <defs>
-            <pattern id="plotGrid" width="10" height="10" patternUnits="userSpaceOnUse">
+            <pattern
+              id="plotGrid"
+              x={bounds.left}
+              y={bounds.top}
+              width="10"
+              height="10"
+              patternUnits="userSpaceOnUse"
+            >
               <path d="M10 0H0V10" stroke="#508765" strokeWidth=".23" fill="none" />
               <path d="M2 0H0V2" stroke="#70b284" fill="none" strokeWidth=".4" />
             </pattern>
@@ -63,16 +72,30 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
               <path d="M0 0V1.5" stroke="#679076" strokeWidth=".5" />
             </pattern>
           </defs>
-          <rect width="100" height="70" fill="#0b211b" />
-          <rect width="100" height="70" fill="url(#plotGrid)" stroke="#7bab89" strokeWidth=".27" />
+          <rect
+            x={bounds.left}
+            y={bounds.top}
+            width={bounds.width}
+            height={bounds.height}
+            fill="#0b211b"
+          />
+          <rect
+            x={bounds.left}
+            y={bounds.top}
+            width={bounds.width}
+            height={bounds.height}
+            fill="url(#plotGrid)"
+            stroke="#7bab89"
+            strokeWidth=".27"
+          />
           <g fontFamily="Display" fontSize="4" fill="#88bd95" textAnchor="middle">
-            {Array.from({ length: 10 }, (_, i) => (
-              <text key={i} x={i * 10 + 5} y="-1.4">
+            {Array.from({ length: Math.floor(bounds.width / 10) }, (_, i) => (
+              <text key={i} x={bounds.left + i * 10 + 5} y={bounds.top - 1.4}>
                 {String.fromCharCode(65 + i)}
               </text>
             ))}
-            {Array.from({ length: 7 }, (_, i) => (
-              <text key={i} x="-2.7" y={i * 10 + 6}>
+            {Array.from({ length: Math.floor(bounds.height / 10) }, (_, i) => (
+              <text key={i} x={bounds.left - 2.7} y={bounds.top + i * 10 + 6}>
                 {i + 1}
               </text>
             ))}

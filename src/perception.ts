@@ -301,8 +301,8 @@ function noise(
     Math.max(1.8, range * (muffled ? 0.26 : 0.14) * (1.32 - u.s.stats.Awareness * 0.025)) *
     (1 + masking(u, b.time) * 0.65 + (rain ? 0.35 : 0))
   const point = {
-    x: clamp(from.x + (b.rng() - 0.5) * error * 1.65, 0, 100),
-    y: clamp(from.y + (b.rng() - 0.5) * error * 1.65, 0, 70),
+    x: clamp(from.x + (b.rng() - 0.5) * error * 1.65, b.bounds.left, b.bounds.right),
+    y: clamp(from.y + (b.rng() - 0.5) * error * 1.65, b.bounds.top, b.bounds.bottom),
   }
   const result = report(b, u, point, 'Sound', cue, error)
   if (b.revision >= 18 && (result.result === 'New estimate' || result.result === 'Updated estimate')) {
@@ -363,7 +363,10 @@ export function incoming(b: Battle, u: Unit, from: Unit, angle?: number) {
   report(
     b,
     u,
-    { x: clamp(u.x + Math.cos(a) * d, 0, 100), y: clamp(u.y + Math.sin(a) * d, 0, 70) },
+    {
+      x: clamp(u.x + Math.cos(a) * d, b.bounds.left, b.bounds.right),
+      y: clamp(u.y + Math.sin(a) * d, b.bounds.top, b.bounds.bottom),
+    },
     'Sound',
     'Incoming fire',
     13,

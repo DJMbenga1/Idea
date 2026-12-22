@@ -29,11 +29,12 @@ export function illuminateGround(g: Ctx, env: Environment, time: number, floors?
   if (!flare) return
   const source = flareAt(flare, env.wind, time)
   if (!source) return
+  const grid = env.bounds
   let texture = textures.get(env)
   if (!texture) {
     const canvas = document.createElement('canvas')
-    canvas.width = 100
-    canvas.height = 70
+    canvas.width = grid.width
+    canvas.height = grid.height
     texture = { canvas, stamp: '' }
     textures.set(env, texture)
   }
@@ -43,11 +44,11 @@ export function illuminateGround(g: Ctx, env: Environment, time: number, floors?
   )
   if (texture.stamp !== stamp) {
     const ctx = texture.canvas.getContext('2d')!
-    const pixels = ctx.createImageData(100, 70)
-    const left = Math.max(0, Math.floor(source.x - radius))
-    const top = Math.max(0, Math.floor(source.y - radius - 4))
-    for (let row = top; row < Math.min(70, source.y + radius); row++) {
-      for (let col = left; col < Math.min(100, source.x + radius); col++) {
+    const pixels = ctx.createImageData(grid.width, grid.height)
+    const left = Math.max(grid.left, Math.floor(source.x - radius))
+    const top = Math.max(grid.top, Math.floor(source.y - radius - 4))
+    for (let row = top; row < Math.min(grid.bottom, source.y + radius); row++) {
+      for (let col = left; col < Math.min(grid.right, source.x + radius); col++) {
         const p: Point = groundPoint(env, col + 0.5, row + 0.5)
         for (const home of upper) {
           const above = { x: p.x, y: row + 0.5 + home.base! + storey }
@@ -59,7 +60,7 @@ export function illuminateGround(g: Ctx, env: Environment, time: number, floors?
         }
         const light = flareLight(env, p, source)
         if (!light) continue
-        const i = (row * 100 + col) * 4
+        const i = ((row - grid.top) * grid.width + col - grid.left) * 4
         pixels.data[i] = 255
         pixels.data[i + 1] = 230
         pixels.data[i + 2] = 174
@@ -72,7 +73,7 @@ export function illuminateGround(g: Ctx, env: Environment, time: number, floors?
   g.save()
   g.globalAlpha = 1 - env.ambient(time)
   g.imageSmoothingEnabled = true
-  g.drawImage(texture.canvas, 0, 0)
+  g.drawImage(texture.canvas, grid.left, grid.top)
   g.restore()
 }
 

@@ -4,6 +4,7 @@ import { flashAt } from './fieldLight'
 import { risers } from './animation'
 import { illuminateGround } from './flareView'
 import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
+import { original } from './bounds'
 import { smokePosition, type Environment } from './environment'
 import { intensity, winds, frontPosition } from './weather'
 import { random } from './model'
@@ -196,7 +197,7 @@ export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[], 
   g.save()
   g.fillStyle = '#091c36'
   g.globalAlpha = shade * 0.96
-  g.fillRect(0, 0, 100, 50)
+  g.fillRect(env.bounds.left, env.bounds.top * sy, env.bounds.width, env.bounds.height * sy)
   g.scale(1, sy)
   g.globalAlpha = 0.28 * (1 - shade)
   for (const home of env.homes) {
@@ -254,9 +255,12 @@ export function frontLine(g: Ctx, env: Environment, time: number, scale: number)
   if (pos == null) return
   const { x, y } = winds[env.wind]
   g.save()
-  g.translate(x ? 100 * pos : 50, y ? 50 * pos : 25)
+  g.translate(
+    x ? env.bounds.left + env.bounds.width * pos : 50,
+    y ? (env.bounds.top + env.bounds.height * pos) * sy : 25,
+  )
   g.rotate(Math.atan2(y, x))
-  const span = x ? 25 : 50
+  const span = (x ? env.bounds.height * sy : env.bounds.width) / 2
   g.beginPath()
   g.moveTo(0, -span)
   g.lineTo(0, span)
@@ -285,29 +289,37 @@ export function weather(
   floors?: FloorView,
   close?: { back: Ctx; subject: Unit },
 ) {
-  const { conditions, wind } = env
+  const { conditions, wind, bounds } = env
+  const { left, width } = bounds,
+    top = bounds.top * sy,
+    height = bounds.height * sy
   const { x: wx, y: wy } = winds[wind]
   g.save()
   g.beginPath()
-  g.rect(0, 0, 100, 50)
+  g.rect(env.bounds.left, env.bounds.top * sy, env.bounds.width, env.bounds.height * sy)
   g.clip()
   if (conditions.weather !== 'Clear' || conditions.front) {
     // The projection and the local simulation share one moving gradient.
     const amount = (kind: 'Rain' | 'Fog', x: number, y: number) =>
-      intensity(conditions, wind, { x, y: y / sy }, time, kind)
+      intensity(conditions, wind, { x, y: y / sy }, time, kind, env.bounds)
     const veil = (kind: 'Rain' | 'Fog', color: string, alpha: number) => {
-      const gradient = g.createLinearGradient(0, 0, wy ? 0 : 100, wy ? 50 : 0)
+      const gradient = g.createLinearGradient(
+        left,
+        top,
+        wy ? left : left + width,
+        wy ? top + height : top,
+      )
       for (let i = 0; i <= 20; i++) {
         const t = i / 20
-        const k = amount(kind, t * 100, t * 50)
+        const k = amount(kind, left + t * width, top + t * height)
         gradient.addColorStop(t, 'rgba(' + color + ',' + k * alpha + ')')
       }
       g.fillStyle = gradient
-      g.fillRect(0, 0, 100, 50)
+      g.fillRect(env.bounds.left, env.bounds.top * sy, env.bounds.width, env.bounds.height * sy)
     }
     g.save()
     g.beginPath()
-    g.rect(0, 0, 100, 50)
+    g.rect(env.bounds.left, env.bounds.top * sy, env.bounds.width, env.bounds.height * sy)
     g.save()
     g.scale(1, sy)
     for (const home of env.homes) shelterPath(g, env, home, floors?.above.has(home) ? storey : 0)
@@ -317,8 +329,10 @@ export function weather(
       const rand = random(7925)
       veil('Fog', '192,204,208', 0.263)
       for (let i = 0; i < 56; i++) {
-        const x = ((rand() * 140 + 140 + wx * (time % 280) * 0.5) % 140) - 20
-        const y = ((rand() * 56 + 56 + wy * (time % 112) * 0.5) % 56) - 3
+        const x =
+          left + ((rand() * (width + 40) + width + 40 + wx * (time % 280) * 0.5) % (width + 40)) - 20
+        const y =
+          top + ((rand() * (height + 6) + height + 6 + wy * (time % 112) * 0.5) % (height + 6)) - 3
         const r = 6 + rand() * 13
         const fog = amount('Fog', x, y)
         if (fog) glow(g, x, y, r, '#d8e2df', 0.18 * fog)
@@ -332,8 +346,8 @@ export function weather(
       g.strokeStyle = '#c5d8e383'
       g.beginPath()
       for (let i = 0; i < 620; i++) {
-        const x = (rand() * 100 + 100 + wx * (time % 20) * 5) % 100
-        const y = (rand() * 50 + time * (22 + wy * 5)) % 50
+        const x = left + ((rand() * width + width + wx * (time % 20) * 5) % width)
+        const y = top + ((rand() * height + time * (22 + wy * 5)) % height)
         const h = 0.25 + rand() * 0.8
         // Stable thinning keeps streaks coherent as the front advances.
         if ((i * 0.61803398875) % 1 >= amount('Rain', x, y)) continue
@@ -352,7 +366,7 @@ export function weather(
   rear?.scale(1, sy)
   const depth = close ? close.subject.y + altitude(env, close.subject) + 1 : 0
   for (const [k, mass] of env.smoke) {
-    const p = smokePosition(k, env.legacyAir)
+    const p = smokePosition(k, env.legacyAir, env.bounds)
     if (floors && !floors.onFloor(p, p.lift >= storey)) continue
     const { x, y } = p
     const z = altitude(env, p)
@@ -372,7 +386,7 @@ export function weather(
 
 // Worn concrete, drainage channels, rail sleepers and faded loading marks.
 // Keep these in the static landscape cache and off the combat RNG stream.
-export function yard(g: Ctx, map: number) {
+export function yard(g: Ctx, map: number, grid = original) {
   const rand = random(1384 + map)
   g.save()
   g.scale(1, sy)
@@ -416,8 +430,8 @@ export function yard(g: Ctx, map: number) {
   }
   for (const y of map === 1 ? [9, 28, 42, 61] : [6, 64]) {
     g.fillStyle = '#28251990'
-    g.fillRect(0, y - 1.45, 100, 2.9)
-    for (let i = 0; i < 100; i++) {
+    g.fillRect(grid.left, y - 1.45, grid.width, 2.9)
+    for (let i = grid.left; i < grid.right; i++) {
       g.fillStyle = '#1d1b15'
       g.fillRect(i, y - 1.19, 0.39, 2.43)
       g.fillStyle = rand() > 0.5 ? '#756453' : '#594e3f'
@@ -425,9 +439,9 @@ export function yard(g: Ctx, map: number) {
     }
     for (const side of [-1, 1]) {
       g.fillStyle = '#171612'
-      g.fillRect(0, y + side * 0.74, 100, 0.28)
+      g.fillRect(grid.left, y + side * 0.74, grid.width, 0.28)
       g.fillStyle = '#bcb4a0'
-      g.fillRect(0, y + side * 0.74, 100, 0.12)
+      g.fillRect(grid.left, y + side * 0.74, grid.width, 0.12)
     }
   }
   g.restore()

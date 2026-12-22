@@ -33,7 +33,7 @@ export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number
       x: u.x + step * Math.cos(heading + side * angle),
       y: u.y + step * Math.sin(heading + side * angle),
     }
-    if (q.x < 1 || q.x > 99 || q.y < 1 || q.y > 69 || !free(q)) return
+    if (!b.bounds.contains(q) || !free(q)) return
     if (clear(b.boxes, u, q, 0, 0.38) && clear(b.boxes, q, p, 0, 0.38)) return q
   }
   if (d > 2.5) {
@@ -74,8 +74,7 @@ export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number
     for (const turn of [1.45, -1.45, 2.1, -2.1, 0.9, -0.9]) {
       const a = heading + side * turn
       const via = { x: mate.x + Math.cos(a) * 1.85, y: mate.y + Math.sin(a) * 1.85 }
-      if (via.x < 1 || via.y < 1 || via.x > 99 || via.y > 69 || distance(u, via) < 0.4 || !free(via))
-        continue
+      if (!b.bounds.contains(via) || distance(u, via) < 0.4 || !free(via)) continue
       if (
         u.path.length < 8 &&
         clear(b.boxes, u, via, 0, 0.39) &&

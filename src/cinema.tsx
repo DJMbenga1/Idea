@@ -79,18 +79,20 @@ export function CinemaSlate({
           e.currentTarget.blur()
         }}
       >
-        {b.units.map((u) => (
-          <option key={u.s.id} value={u.s.id}>
-            {u.s.name} ·{' '}
-            {u.side
-              ? b.plan.adversary
-                ? 'Red'
-                : b.plan.mission.enemy
-              : b.plan.adversary
-                ? 'Gold'
-                : 'PMC'}
-          </option>
-        ))}
+        {b.units
+          .filter((u) => !b.plan.field || replay || !u.side)
+          .map((u) => (
+            <option key={u.s.id} value={u.s.id}>
+              {u.s.name} ·{' '}
+              {u.side
+                ? b.plan.adversary
+                  ? 'Red'
+                  : b.plan.mission.enemy
+                : b.plan.adversary
+                  ? 'Gold'
+                  : 'PMC'}
+            </option>
+          ))}
       </select>
       <span>
         {weapons[focus.s.gun].name} · {focus.state}
