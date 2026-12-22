@@ -9,8 +9,11 @@ import {
   type Temperament,
   type Plan,
   type RadioMode,
+  type Appearance,
+  type Force,
   type Coordination,
 } from './model'
+import { generateLooks, identity } from './wardrobe'
 import type { Placement } from './arena'
 import type { modes } from './ui'
 
@@ -40,6 +43,9 @@ export type Slot = {
   trait: Temperament
 }
 export type Squad = {
+  force?: Force
+  appearanceSeed?: number
+  cast?: Record<number, Appearance>
   coordination?: Coordination
   radio?: RadioMode
   roster: Slot[]
@@ -82,6 +88,32 @@ export function member(config: Slot, side: number) {
 export function toPlan(settings: Setup): Plan {
   const { teams, map, objective, seed } = settings
   const [a, b] = teams
+  const gold = a.roster.map((s) => member(s, 0)),
+    red = b.roster.map((s) => member(s, 1))
+  // Keep existing identities when adding a soldier or regenerating just one team.
+  const original = !a.appearanceSeed && (!a.force || a.force === 'PMC')
+  const assigned = original ? [...gold] : []
+  const squads = [
+    { squad: a, people: gold, force: a.force ?? ('PMC' as const) },
+    { squad: b, people: red, force: b.force ?? ('USSR' as const) },
+  ].slice(original ? 1 : 0)
+  for (const { squad, people, force } of squads) {
+    for (const s of people) {
+      const saved = squad.cast?.[s.id]
+      if (
+        saved?.force === force &&
+        !assigned.some((other) => identity(other).portrait === saved.portrait)
+      ) {
+        s.appearance = saved
+        assigned.push(s)
+      }
+    }
+  }
+  for (const { squad, people, force } of squads) {
+    const fresh = people.filter((s) => !s.appearance)
+    generateLooks(fresh, force, squad.appearanceSeed ?? 0, assigned)
+    assigned.push(...fresh)
+  }
   const deputy = (team: Squad, side: number) => {
     if (team.coordination === 'Pairs') return null
     const assigned = team.roster.find((v, i) => i > 0 && v.deputy)
@@ -100,13 +132,29 @@ export function toPlan(settings: Setup): Plan {
       count: b.roster.length,
       name: maps[map][0],
     },
-    team: a.roster.map((s) => member(s, 0)),
+    team: gold,
     reserve: 0,
     route: a.route,
     start: a.order,
-    adversary: { team: b.roster.map((s) => member(s, 1)), route: b.route, start: b.order },
+    adversary: { team: red, route: b.route, start: b.order },
     elimination: objective === 2,
   }
+}
+
+// Save the unchanged men by permanent ID, including the other team.
+// A new appearance seed discards only that squad's previous cast.
+export function changeSquad(setup: Setup, plan: Plan, side: number, next: Squad): Setup['teams'] {
+  const teams: Setup['teams'] = [...setup.teams]
+  teams[side] = next
+  for (const [i, people] of [plan.team, plan.adversary!.team].entries()) {
+    const squad = teams[i],
+      old = setup.teams[i]
+    const regenerate = squad.force !== old.force || squad.appearanceSeed !== old.appearanceSeed
+    const cast: Record<number, Appearance> = {}
+    if (!regenerate) for (const man of people) if (man.appearance) cast[man.id] = man.appearance
+    teams[i] = { ...squad, cast }
+  }
+  return teams
 }
 
 // Pairing is mutual. Reconnect the two former partners, preserving everyone

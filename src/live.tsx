@@ -712,8 +712,6 @@ export function Live({
     }
   }, [audio, paused, confirm, b.outcome])
   const treatment = focus && (focus.aid ?? b.units.find((v) => v.aid?.patient === focus)?.aid)
-  const portrait = (u: Unit) =>
-    !lab && u.side ? <span className="unitCode">{b.plan.mission.enemy}</span> : <Avatar s={u.s} />
   const done = b.outcome
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
@@ -888,7 +886,7 @@ export function Live({
           {focus && !inspecting && (
             <div className="focusCard">
               <div className="profile">
-                {portrait(focus)}
+                <Avatar s={focus.s} />
                 <div>
                   <b className={focus.side ? 'red' : 'gold'}>{focus.s.name}</b>
                   <small>
@@ -1134,7 +1132,7 @@ export function Live({
                       }}
                       className={'row ' + (u === focus ? 'watch' : '')}
                     >
-                      {portrait(u)}
+                      <Avatar s={u.s} />
                       <div className="name">
                         <b>{last(u.s)}</b>
                         <small className={u.down ? 'red' : ''}>

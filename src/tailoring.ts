@@ -1,9 +1,10 @@
+import type { Kit } from './wardrobe'
 import * as THREE from 'three'
 
 // Each row describes a cross section running from the bottom to the top.
 // Axes are forward, up and right. The seam always closes down the back.
 type Ring = [number, number, number, number?, number?]
-function form(rows: Ring[], detail: number, folds = 0, square = 1, face = false) {
+function form(rows: Ring[], detail: number, folds = 0, square = 1, face?: Kit) {
   const geometry = new THREE.BufferGeometry()
   const vertices: number[] = [],
     uv: number[] = [],
@@ -17,7 +18,7 @@ function form(rows: Ring[], detail: number, folds = 0, square = 1, face = false)
         Math.sin(3 * angle + row * 0.59) * Math.cos(row * 0.22) + 0.6 * Math.cos(angle * 7 - row)
       const wrinkle = folds * crinkle
       let forward = power(Math.cos(angle)) * x * (1 + wrinkle) + offset
-      const lateral = power(Math.sin(angle)) * z * (1 + wrinkle)
+      let lateral = power(Math.sin(angle)) * z * (1 + wrinkle)
       let s = k / detail,
         t = y + 0.5
       if (face) {
@@ -25,12 +26,26 @@ function form(rows: Ring[], detail: number, folds = 0, square = 1, face = false)
         const gaussian = (a: number, b: number, w: number, h: number) =>
           Math.exp(-(((Math.abs(lateral) - a) / w) ** 2 + ((y - b) / h) ** 2))
         if (Math.cos(angle) > 0) {
-          forward += 0.145 * gaussian(0, -0.065, 0.185, 0.123) + 0.055 * gaussian(0, 0.028, 0.135, 0.18)
+          forward +=
+            face.nose * 0.145 * gaussian(0, -0.065, 0.185, 0.123) +
+            0.055 * gaussian(0, 0.028, 0.135, 0.18)
+          forward += (face.brow - 1) * 0.14 * gaussian(0.37, 0.116, 0.39, 0.054)
           forward -= 0.049 * gaussian(0.38, 0.068, 0.21, 0.065)
           forward += 0.031 * gaussian(0.48, -0.043, 0.33, 0.085)
         }
-        s = 0.5 + 0.46 * lateral
-        t = 0.5 + (y + 0.068) * 1.27
+        // Project before widening the jaw so the skin follows the mesh.
+        // Keep the ear and the background of the photograph off the temples.
+        const side = Math.abs(lateral)
+        const wrap = 0.33 * lateral * (1 - 0.196 * THREE.MathUtils.smoothstep(side, 0.5, 1))
+        s =
+          ((face.portrait % 4) + 0.5 + wrap * (1 - 0.24 * THREE.MathUtils.smoothstep(-y, 0.17, 0.45))) /
+          4
+        t =
+          (7 - Math.floor(face.portrait / 4) + THREE.MathUtils.clamp(0.47 + y * 0.955, 0.015, 0.985)) / 8
+        lateral *=
+          1 +
+          (face.jaw - 1) * THREE.MathUtils.smoothstep(-y, 0.1, 0.4) +
+          (face.cheeks - 1) * gaussian(0.76, -0.04, 0.5, 0.12)
       }
       vertices.push(forward, y + wrinkle * 0.28, lateral)
       const value = shade * (1 + wrinkle * 1.45)
@@ -60,11 +75,13 @@ export function fabric(
     | 'sleeve'
     | 'trousers'
     | 'shell'
+    | 'coveredShell'
+    | 'band'
+    | 'goggles'
     | 'vest'
     | 'pack'
-    | 'boot'
-    | 'face',
-) {
+    | 'boot',
+): THREE.BufferGeometry {
   switch (shape) {
     case 'joint':
       return form(
@@ -225,6 +242,56 @@ export function fabric(
         ],
         16,
       )
+    case 'band':
+      return form(
+        [
+          [-0.5, 1, 1, 0, 0.6],
+          [-0.43, 1.01, 1.01],
+          [0.43, 0.99, 0.99],
+          [0.5, 0.98, 0.98, 0, 0.65],
+        ],
+        32,
+        0,
+        0.94,
+      )
+    case 'goggles': {
+      // One curved lens with a notch around the nose.
+      const lens = form(
+        [
+          [-0.5, 0.65, 0.87],
+          [-0.37, 1, 0.96],
+          [0.24, 1, 1],
+          [0.46, 0.89, 0.94],
+          [0.5, 0.51, 0.89],
+        ],
+        32,
+        0,
+        0.38,
+      )
+      const p = lens.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const z = p.getZ(i),
+          y = p.getY(i)
+        p.setX(i, p.getX(i) - z * z * 2.15)
+        p.setY(i, y + Math.max(0, -y) * 0.61 * Math.exp(-z * z * 18))
+      }
+      lens.computeVertexNormals()
+      return lens
+    }
+    case 'coveredShell': {
+      // The fabric-covered U.S. helmet extends over the ears and nape.
+      const shell = fabric('shell')
+      const p = shell.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i),
+          y = p.getY(i)
+        const lower = THREE.MathUtils.smoothstep(-y, 0.025, 0.48)
+        p.setY(i, y - 0.37 * lower * (1 - THREE.MathUtils.smoothstep(x, 0.25, 0.67)))
+        p.setX(i, x + 0.065 * lower * Math.max(0, x))
+      }
+      shell.computeVertexNormals()
+      return shell
+    }
     case 'shell':
       return form(
         [
@@ -295,41 +362,42 @@ export function fabric(
         0.009,
         0.73,
       )
-    case 'face':
-      return form(
-        [
-          [-0.5, 0.15, 0.29, 0.34],
-          [-0.455, 0.564, 0.563, 0.289],
-          [-0.386, 0.82, 0.706, 0.083],
-          [-0.291, 0.962, 0.83],
-          [-0.21, 1, 0.88],
-          [-0.13, 1, 0.918],
-          [-0.08, 0.994, 0.963],
-          [-0.052, 0.99, 0.973],
-          [-0.025, 0.963, 1],
-          [0.016, 0.981, 0.993],
-          [0.063, 0.942, 0.968],
-          [0.118, 0.978, 0.943],
-          [0.173, 1, 0.94],
-          [0.24, 0.997, 0.927],
-          [0.37, 0.78, 0.8],
-          [0.48, 0.41, 0.45],
-          [0.5, 0.05, 0.05],
-        ],
-        36,
-        0,
-        0.87,
-        true,
-      )
   }
 }
-export function panel(geo: THREE.BufferGeometry, index: number) {
+export function sculptFace(face: Kit) {
+  return form(
+    [
+      [-0.5, 0.15, 0.29, 0.34],
+      [-0.455, 0.564, 0.563, 0.289],
+      [-0.386, 0.82, 0.706, 0.083],
+      [-0.291, 0.962, 0.83],
+      [-0.21, 1, 0.88],
+      [-0.13, 1, 0.918],
+      [-0.08, 0.994, 0.963],
+      [-0.052, 0.99, 0.973],
+      [-0.025, 0.963, 1],
+      [0.016, 0.981, 0.993],
+      [0.063, 0.942, 0.968],
+      [0.118, 0.978, 0.943],
+      [0.173, 1, 0.94],
+      [0.24, 0.997, 0.927],
+      [0.37, 0.78, 0.8],
+      [0.48, 0.41, 0.45],
+      [0.5, 0.05, 0.05],
+    ],
+    36,
+    0,
+    0.87,
+    face,
+  )
+}
+export function panel(geo: THREE.BufferGeometry, index: number, pattern = 0) {
   const coords = geo.getAttribute('uv')
   for (let i = 0; i < coords.count; i++) {
     const x = coords.getX(i),
       y = coords.getY(i)
-    const s = THREE.MathUtils.clamp(x, 0.014, 0.986)
-    const t = THREE.MathUtils.clamp(y, 0.02, 0.98)
+    const s = THREE.MathUtils.clamp(pattern & 1 ? 1 - x : x, 0.014, 0.986)
+    const t = THREE.MathUtils.clamp(pattern & 2 ? 1 - y : y, 0.02, 0.98)
     coords.setXY(i, ((index % 2) + s) * 0.5, ((index < 2 ? 1 : 0) + t) * 0.5)
   }
   return geo

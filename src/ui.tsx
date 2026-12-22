@@ -1,3 +1,4 @@
+import { identity, type Identity } from './wardrobe'
 import { type ReactNode, useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
@@ -63,12 +64,13 @@ export type UI = {
   report: (r: Report) => void
 }
 export const risk = ['Low', 'Moderate', 'High']
-export function Avatar({ s }: { s: { face: number } }) {
+export function Avatar({ s }: { s: Identity }) {
+  const face = identity(s).portrait
   return (
     <span
       className="avatar"
       style={{
-        backgroundPosition: ((s.face % 4) * 100) / 3 + '% ' + (Math.floor(s.face / 4) * 100) / 3 + '%',
+        backgroundPosition: ((face % 4) * 100) / 3 + '% ' + (Math.floor(face / 4) * 100) / 7 + '%',
       }}
     />
   )

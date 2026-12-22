@@ -6,7 +6,7 @@ A single-player browser game about running an independent private military compa
 
 ## Field terminal
 
-The overview combines the morning report, a dithered aerial photograph of the Orna crossing, the contract register and up to two personnel files, with available staff listed first. The 16 fictional identification photos are digitized at 40 × 40 pixels each.
+The overview combines the morning report, a dithered aerial photograph of the Orna crossing, the contract register and up to two personnel files, with available staff listed first. The 32 fictional identification photos are digitized at 40 × 40 pixels each.
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
@@ -17,6 +17,16 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 - **Manage both rates.** Winning adds two standing points with the client and subtracts one with the enemy. Every other result costs one point with the client. Each point changes that army’s payout by 5% of base pay, capped at ±20%. Resting leaves both rates unchanged. The briefing previews a win and each report preserves its own rates.
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
+
+## Soldier appearances
+
+Open a **Personnel** file to see a contractor in his current gear. Drag him or focus the model and use the arrow keys to turn him. Choose **Inspect equipment** for a closer view.
+
+In **Playground**, choose **PMC**, **U.S. Army** or **Soviet Army** under **Appearance** for each team. **Generate** gives that team new appearances. Select a name to inspect the result. The operator names, skills, weapons, armor and battle seed stay the same, so you can compare runs. The browser saves your setup automatically.
+
+The generator uses 32 male face textures and matching dithered ID photos. It assigns faces without replacement across a battle, then varies the jaw, cheekbones, brow, nose, build, grooming and equipment. Contractors mix private and surplus clothing. U.S. troops wear woodland uniforms and fabric-covered helmets with ear protection. Soviet troops wear khaki uniforms, round steel helmets and leather webbing.
+
+Voss and Hayes keep their signature kit. The other original applicants keep their photos and draw gear at the start of each campaign or when their shortlist arrives. Later candidates draw from the full portrait library. Patrols use the contract seed. The appearance generator runs independently of the simulation, so changing a model leaves collision volumes, random draws and replay timing intact.
 
 ## Physical reality in 0.6.10
 

@@ -18,6 +18,8 @@ import {
   Radio,
 } from 'lucide-react'
 import {
+  armies,
+  type Soldier,
   attributes,
   last,
   clock,
@@ -55,6 +57,7 @@ import {
   defaults,
   member,
   toPlan,
+  changeSquad,
 } from './scenario'
 import { personalities } from './judgment'
 const key = 'blackridge.playground.v2'
@@ -68,11 +71,23 @@ function restore() {
 function randomSeed() {
   return Math.floor(Math.random() * 999999) + 1
 }
-function Team({ squad, side, change }: { squad: Squad; side: number; change: (s: Squad) => void }) {
+const forceNames = { PMC: 'PMC', ...armies }
+function Team({
+  squad,
+  people,
+  side,
+  change,
+}: {
+  squad: Squad
+  people: Soldier[]
+  side: number
+  change: (s: Squad) => void
+}) {
   const { roster, route, order } = squad
   const [editing, edit] = useState<number>()
   const selected = editing == null ? undefined : roster[editing]
-  const operator = selected && member(selected, side)
+  const operator = editing == null ? undefined : people[editing]
+  const force = squad.force ?? (side ? 'USSR' : 'PMC')
   function update(index: number, values: Partial<Slot>) {
     change({ ...squad, roster: roster.map((p, i) => (i === index ? { ...p, ...values } : p)) })
   }
@@ -104,6 +119,28 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
           }}
         >
           <Plus />
+        </button>
+      </div>
+      <div className="radioSetting appearanceSetting">
+        <Users size={15} />
+        <span>Appearance</span>
+        <select
+          aria-label={teamName[side] + ' appearance'}
+          value={force}
+          onChange={(e) => change({ ...squad, force: e.target.value as Squad['force'] })}
+        >
+          {Object.entries(forceNames).map(([key, name]) => (
+            <option key={key} value={key}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <button
+          className="secondary"
+          aria-label={'Generate ' + teamName[side] + ' appearances'}
+          onClick={() => change({ ...squad, appearanceSeed: randomSeed() })}
+        >
+          <Shuffle size={14} /> Generate
         </button>
       </div>
       <div className="forceSettings">
@@ -197,7 +234,7 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
         </select>
       </div>
       {roster.map((p, i) => {
-        const s = member(p, side)
+        const s = people[i]
         return (
           <div key={i} className="row">
             <button className="member" onClick={() => edit(i)}>
@@ -244,7 +281,8 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
               <div>
                 <h3>{operator.name}</h3>
                 <p>
-                  {operator.origin} · {operator.ops} deployments
+                  {operator.appearance ? forceNames[force] : operator.origin} · {operator.ops}{' '}
+                  deployments
                 </p>
               </div>
             </div>
@@ -1003,8 +1041,8 @@ export function Playground() {
             </section>
             <div className="labHelp">
               <Users size={15} />
-              Select a soldier to change their identity, training or leadership. <Shield size={14} />
-              Toggle body armor.
+              Generate changes faces and field gear only. Select a soldier to inspect or edit him.
+              <Shield size={14} /> Toggle body armor.
             </div>
             <div className="grid">
               {setup.teams.map((s, i) => (
@@ -1012,11 +1050,8 @@ export function Playground() {
                   key={i}
                   squad={s}
                   side={i}
-                  change={(team) => {
-                    const teams: [Squad, Squad] = [...setup.teams]
-                    teams[i] = team
-                    update({ teams })
-                  }}
+                  people={i === 0 ? plan.team : plan.adversary!.team}
+                  change={(team) => update({ teams: changeSquad(setup, plan, i, team) })}
                 />
               ))}
             </div>

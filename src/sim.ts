@@ -51,6 +51,7 @@ import { createMind, maintain, type Message, type Source } from './perception'
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
 import { assess, impairment, treat, type Aid, type Wound } from './care'
+import { generateLooks } from './wardrobe'
 import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
   limit = 135,
@@ -403,6 +404,13 @@ export class Battle {
       s.plates = mission.level === 2 && i % 3 === 1
       this.units.push(makeUnit(s, 1, i, mission.count, 0))
     }
+    if (!plan.adversary)
+      generateLooks(
+        this.units.slice(team.length).map((u) => u.s),
+        mission.enemy,
+        mission.seed,
+        team,
+      )
     this.oppositionLeader = this.units[team.length]
     for (const u of this.units) {
       u.squad.commander = this.commander(u.side)!.s.id

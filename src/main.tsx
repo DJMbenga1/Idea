@@ -32,6 +32,7 @@ import {
 } from './ui'
 import { Live } from './live'
 import './style.css'
+import { Inspection } from './inspection'
 import { Playground } from './playground'
 
 import './terminal.css'
@@ -266,7 +267,17 @@ function App() {
           </button>
         </footer>
       </div>
-      {modal === 'profile' && s && dialog('Personnel file', <Profile ui={ui} s={s} />)}
+      {modal === 'profile' &&
+        s &&
+        dialog(
+          'Personnel file',
+          <>
+            <Inspection operator={s} leader={s.id === c.leader} side={0} />
+            <div className="flow">
+              <Profile ui={ui} s={s} />
+            </div>
+          </>,
+        )}
       {modal === 'read' &&
         msg &&
         dialog(
@@ -332,11 +343,12 @@ function App() {
             <h3>Battlefield playground</h3>
             <p>
               Test a matchup without risking your company. Edit cover on the map and choose each team's
-              approach, training and equipment. Select a soldier to change their temperament, assign a
-              partner or choose a preferred role. The inspector opens with the leader selected. Pick
-              another name, click a map figure or use the arrows to switch soldiers. In Intent, choose a
-              second soldier under Compare to see both at the same time. Switch to Roster for the field
-              log and score.
+              approach, training and equipment. Under Appearance, choose PMC, U.S. Army or Soviet Army.
+              Generate gives the squad new faces and field gear while keeping its weapons and battle
+              seed. Select a soldier to inspect him, change his temperament, assign a partner or choose a
+              preferred role. The inspector opens with the leader selected. Pick another name, click a
+              map figure or use the arrows to switch soldiers. In Intent, choose a second soldier under
+              Compare to see both at the same time. Switch to Roster for the field log and score.
             </p>
             <h3>Squad coordination</h3>
             <p>

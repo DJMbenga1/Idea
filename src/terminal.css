@@ -561,10 +561,6 @@ body::after {
 .debrief .details {
   margin: 22px 0;
 }
-.unitCode {
-  font: 18px var(--crt);
-  color: var(--red);
-}
 .renderMode {
   font: 18px/1 var(--crt);
 }

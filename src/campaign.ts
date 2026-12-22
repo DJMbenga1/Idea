@@ -14,6 +14,7 @@ import {
   type Soldier,
   type RecordBattle,
 } from './model'
+import { dressApplicants } from './wardrobe'
 import { injuryName } from './care'
 import { Battle, captureTime, type Outcome } from './sim'
 
@@ -29,6 +30,7 @@ export type Page =
   | 'Reports'
 export type Mail = { day: number; title: string; body: string; link: Page; read: boolean }
 export type Result = {
+  appearance?: Soldier['appearance']
   id: number
   name: string
   face: number
@@ -96,6 +98,10 @@ export const available = (c: Company) => c.pool.filter((s) => c.rep >= 30 || s.p
 export const bankrupt = (c: Company) =>
   c.funds < 0 || (!c.team.length && !available(c).some((s) => s.fee <= c.funds))
 export function createCompany(): Company {
+  const seed = Math.floor(Math.random() * 4294967296)
+  const team = [soldier(0), soldier(1)]
+  const pool = [2, 3, 4, 5].map(soldier)
+  dressApplicants(pool, team, seed)
   return {
     day: 1,
     funds: 8000,
@@ -103,13 +109,13 @@ export function createCompany(): Company {
     standing: { USA: 0, USSR: 0 },
     rep: 0,
     leader: 0,
-    team: [soldier(0), soldier(1)],
-    pool: [2, 3, 4, 5].map(soldier),
+    team,
+    pool,
     next: 6,
     fallen: [],
     reports: [],
     victories: 0,
-    seed: Math.floor(Math.random() * 4294967296),
+    seed,
     ledger: [{ day: 1, text: 'Founding capital', amount: 8000 }],
     inbox: [
       {
@@ -213,6 +219,7 @@ export function advance(c: Company, deployed: number[] = []) {
       if (!c.team.some((p) => p.face === s.face) && !c.pool.some((p) => p.face === s.face))
         c.pool.push(s)
     }
+    dressApplicants(c.pool, c.team, c.seed ^ c.day)
     mail(
       c,
       'New candidates available',
@@ -290,6 +297,7 @@ export function settle(c: Company, b: Battle) {
       id: s.id,
       name: s.name,
       face: s.face,
+      appearance: s.appearance,
       shots: u.shots,
       hits: u.hits,
       kills: u.kills,

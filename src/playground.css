@@ -230,10 +230,10 @@
 .placing .mark:hover {
   background: #a63f33;
 }
-.playground .dialog:has(.inspection) {
+.dialog:has(.inspection) {
   width: min(960px, 100%);
 }
-.playground .dialog .flow:has(.inspection) {
+.dialog .flow:has(> .inspection) {
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: stretch;
@@ -352,6 +352,16 @@
 .radioSetting select {
   margin-left: auto;
   max-width: 60%;
+}
+.appearanceSetting {
+  padding: 14px 20px 0;
+}
+.appearanceSetting select {
+  min-width: 145px;
+}
+.appearanceSetting button {
+  min-height: 34px;
+  padding: 0 12px;
 }
 .teamRecap {
   padding: 12px 20px 14px;

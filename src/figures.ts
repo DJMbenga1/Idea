@@ -2,12 +2,12 @@ import { swapProgress } from './feed'
 import { observable } from './field'
 import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
-import { pose, limb, mix, offset, headPose, faceIndex, type Vec } from './body'
+import { pose, limb, mix, offset, headPose, type Vec } from './body'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './view'
 import { elevation } from './arena'
 import { clamp, weapons } from './model'
-import { fabric, panel } from './tailoring'
+import { fabric, panel, sculptFace } from './tailoring'
 import { fieldKit, printed, type Kit } from './wardrobe'
 
 export const cameraScale = (width: number, height: number) => Math.min(0.75, 352 / width, 288 / height)
@@ -19,12 +19,6 @@ const fatigueBand = 0x525336,
   leather = 0x3b3026
 const dim = 0x272a24,
   steel = 0x484b46
-const flesh = [
-  0x996749, 0xac825e, 0x714733, 0xac7658, 0xad876b, 0xb18a73, 0xa67954, 0xb7845d, 0x91603f, 0x71462e,
-  0xb8946c, 0x94603d, 0xb7805a, 0x75442b, 0xb37655, 0xab7d65,
-]
-
-const complexion = (id: number) => (id === 2 || id === 13 ? 0xa87962 : id === 9 ? 0xe4ab86 : 0xfff7e9)
 // Geometry and materials are instanced across every visible character.
 export class Figures {
   private renderer: THREE.WebGLRenderer | SoftwareRenderer
@@ -33,7 +27,11 @@ export class Figures {
   private material = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.05 })
   private ball = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), this.material, 4200)
   private box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.material, 4200)
-  private tube = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.91, 1, 1, 10), this.material, 4200)
+  private tube = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.91, 1, 1, 10),
+    this.material,
+    26 * 270,
+  )
   private batches: THREE.InstancedMesh[] = [this.box, this.ball, this.tube]
   private uniform = new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true })
   private skinMaterial = new THREE.MeshStandardMaterial({ roughness: 0.82, vertexColors: true })
@@ -45,21 +43,33 @@ export class Figures {
     this.skinMaterial.map = texture
     this.skinMaterial.needsUpdate = true
   })
-  private shape(name: Parameters<typeof fabric>[0], tile: number) {
+  private shape(name: Parameters<typeof fabric>[0] | 'face', tile = 3, pattern = 0) {
     const batch = new THREE.InstancedMesh(
-      panel(fabric(name), tile),
+      name === 'face' ? new THREE.BufferGeometry() : panel(fabric(name), tile, pattern),
       name === 'face' ? this.skinMaterial : name === 'forearm' ? this.material : this.uniform,
-      // Pockets, collars, flaps and belt kit can share up to 20 instances per man.
-      name === 'pack' ? 26 * 20 : 256,
+      name === 'face' ? 1 : name === 'pack' ? 26 * 24 : 256,
     )
     this.batches.push(batch)
     return batch
   }
-  private joints = [this.shape('joint', 3), this.shape('joint', 0)]
-  private arms = [this.shape('sleeve', 3), this.shape('sleeve', 0)]
-  private legs = [this.shape('trousers', 3), this.shape('trousers', 0)]
-  private helmets = [this.shape('shell', 0), this.shape('shell', 3)]
-  private tunics = [this.shape('vest', 3), this.shape('vest', 0)]
+  private cloth(name: Parameters<typeof fabric>[0]) {
+    return [this.shape(name), ...Array.from({ length: 4 }, (_, pattern) => this.shape(name, 0, pattern))]
+  }
+  private joints = this.cloth('joint')
+  private arms = this.cloth('sleeve')
+  private legs = this.cloth('trousers')
+  private steelHelmet = this.shape('shell')
+  private coveredHelmets = Array.from({ length: 4 }, (_, pattern) =>
+    this.shape('coveredShell', 0, pattern),
+  )
+  private band = this.shape('band')
+  private goggles = this.shape('goggles')
+  private tunics = this.cloth('vest')
+  private pattern = 0
+  private tint = 0xffffff
+  private swatch(cloth: number) {
+    return printed(cloth) ? 1 + this.pattern : 0
+  }
   private cap = this.shape('cap', 3)
   private peak = this.shape('peak', 3)
   private bush = this.shape('bush', 3)
@@ -67,7 +77,10 @@ export class Figures {
   private forearm = this.shape('forearm', 3)
   private bags = this.shape('pack', 3)
   private boots = this.shape('boot', 3)
-  private faces = [0, 1, 2, 3].map((i) => this.shape('face', i))
+  // A bounded set of sculpted meshes for up to 12 operators and 14 opponents.
+  // Slots are stable even when a man leaves the camera or enters from reserve.
+  private faces = Array.from({ length: 26 }, () => this.shape('face'))
+  private looks: { s: Unit['s']; kit: Kit }[] = []
   private sun = new THREE.DirectionalLight(0xffecd0, 2.85)
   private distant = false
   private detail = false
@@ -167,13 +180,14 @@ export class Figures {
     if (rotation) o.quaternion.multiply(rotation)
     o.updateMatrix()
     m.setMatrixAt(m.count, o.matrix)
+    if (m.material === this.uniform && printed(c)) c = this.tint
     m.setColorAt(m.count++, color.setHex(c).multiplyScalar(this.brightness))
   }
   private oval(p: Vec, x: number, y: number, z: number, c: number) {
     this.part(this.ball, p, x, y, z, c)
   }
   private joint(p: Vec, x: number, y: number, z: number, cloth: number) {
-    this.part(this.joints[Number(printed(cloth))], p, x, y, z * 2, cloth)
+    this.part(this.joints[this.swatch(cloth)], p, x, y, z * 2, cloth)
   }
   private strap(a: Vec, b: Vec, r: number, c: number, round = false, depth = r) {
     const d = this.delta.set(b[0] - a[0], b[2] - a[2], b[1] - a[1])
@@ -198,16 +212,15 @@ export class Figures {
     this.spin.setFromUnitVectors(up, d.normalize())
     this.part(mesh, mix(a, b, 0.5), r, w, len, tint, this.spin)
   }
-  private headgear(kit: Kit, head: Vec, id: number) {
+  private headgear(kit: Kit, head: Vec, face: THREE.InstancedMesh) {
     const crown = (x: number, y: number, z: number) => offset(head, x, y, z)
-    const { hat, cover } = kit
-    this.part(this.faces[id === 3 ? 0 : faceIndex(id)], head, 0.11, 0.091, 0.256, complexion(id))
-    const hair = [1, 7, 10, 14].includes(id) ? 0x76563b : 0x30251c
-    this.oval(crown(-0.052, 0, 0.025), 0.089, 0.098, 0.11, hair)
-    this.oval(crown(-0.047, 0, -0.045), 0.071, 0.082, 0.066, flesh[id])
+    const { hat, cover, skin, hair, width, height, helmetTrim } = kit
+    this.part(face, head, 0.11, 0.091 * width, 0.256 * height, kit.complexion)
+    this.oval(crown(-0.052, 0, 0.025), 0.089, 0.098 * width, 0.11, kit.portrait === 9 ? skin : hair)
+    this.oval(crown(-0.047, 0, -0.045), 0.071, 0.082 * width, 0.066, skin)
     if (cover === 'patrol') {
       this.part(this.cap, crown(-0.009, 0, 0.114), 0.131, 0.108, 0.099, hat)
-      this.part(this.peak, crown(0.12, 0, 0.085), 0.086, 0.096, 0.01, hat)
+      this.part(this.peak, crown(0.12, 0, 0.085), 0.086 * kit.brim, 0.096, 0.01, hat)
       if (this.detail) {
         this.oval(crown(-0.008, 0, 0.164), 0.012, 0.012, 0.006, kit.harness)
         for (const j of [-1, 1]) {
@@ -217,7 +230,7 @@ export class Figures {
         }
       }
     } else if (cover === 'bush') {
-      this.part(this.bush, crown(-0.014, 0, 0.115), 0.21, 0.185, 0.114, hat)
+      this.part(this.bush, crown(-0.014, 0, 0.115), 0.21 * kit.brim, 0.185 * kit.brim, 0.114, hat)
       this.strap(crown(-0.014, 0, 0.081), crown(-0.014, 0, 0.111), 0.142, 0x383d27, false, 0.128)
       if (this.detail)
         for (const j of [-1, 1]) {
@@ -237,23 +250,84 @@ export class Figures {
       this.part(this.knit, crown(-0.011, 0, 0.116), 0.123, 0.104, 0.118, hat)
     } else {
       const steelShell = cover === 'steel'
-      this.part(this.helmets[steelShell ? 1 : 0], crown(-0.01, 0, 0.128), 0.155, 0.134, 0.157, hat)
-      this.oval(crown(-0.012, 0, 0.061), 0.159, 0.138, 0.012, steelShell ? 0x525739 : dim)
-      if (!steelShell)
-        this.strap(crown(-0.008, 0, 0.068), crown(-0.008, 0, 0.089), 0.157, fatigueBand, false, 0.14)
+      const shell = steelShell ? this.steelHelmet : this.coveredHelmets[kit.pattern]
+      this.part(shell, crown(-0.01, 0, 0.128), 0.155, 0.134, 0.157, hat)
+      if (steelShell) this.oval(crown(-0.012, 0, 0.061), 0.159, 0.138, 0.012, 0x525739)
+      if (!steelShell || helmetTrim === 'band')
+        this.part(
+          this.band,
+          crown(-0.01, 0, 0.079),
+          0.159,
+          0.138,
+          0.022,
+          steelShell ? kit.canvas : fatigueBand,
+        )
+      if (helmetTrim === 'goggles') {
+        this.part(this.band, crown(-0.012, 0, 0.107), 0.154, 0.134, 0.026, dim)
+        this.part(this.goggles, crown(0.139, 0, 0.108), 0.023, 0.114, 0.083, black)
+        this.part(this.goggles, crown(0.147, 0, 0.108), 0.018, 0.102, 0.062, 0x687167)
+      }
+      if (helmetTrim === 'tape') {
+        for (const j of [-1, 1]) this.kit(crown(-0.165, 0.036 * j, 0.078), 0.009, 0.019, 0.018, 0xccc6a2)
+      }
+      if (this.detail && (helmetTrim === 'net' || helmetTrim === 'scrim')) {
+        // Follow the dome with strips of folded cloth or cord.
+        const point = (angle: number, t: number) =>
+          crown(
+            -0.01 - 0.013 * t + 0.156 * Math.cos(angle) * Math.cos(t),
+            0.138 * Math.sin(angle) * Math.cos(t),
+            0.09 + 0.119 * Math.sin(t),
+          )
+        for (let i = 0; i < 12; i++) {
+          const a = ((i + kit.pattern * 0.2) * Math.PI) / 6
+          for (let k = 0; k < 5; k++) {
+            const t = (k * Math.PI) / 10
+            if (helmetTrim === 'net') {
+              this.strap(point(a, t), point(a, t + Math.PI / 10), 0.0025, kit.harness)
+              this.strap(point(a, t), point(a + Math.PI / 6, t), 0.0025, kit.harness)
+            } else if ((i * 3 + k + kit.pattern) % 4 === 0)
+              this.strap(point(a, t), point(a + 0.16, t + 0.38), 0.011, i % 2 ? kit.canvas : kit.harness)
+          }
+        }
+      }
       for (const j of [-1, 1]) {
         this.strap(crown(0.045, j * 0.126, 0.059), crown(0.014, j * 0.093, -0.055), 0.008, kit.harness)
         this.strap(crown(0.014, j * 0.093, -0.055), crown(0.063, j * 0.036, -0.117), 0.009, kit.harness)
       }
     }
     if (this.distant) return
+    if (kit.eyewear) this.strap(crown(0.116, -0.014, 0.02), crown(0.116, 0.014, 0.02), 0.0025, steel)
     for (const j of [-1, 1]) {
-      this.oval(crown(-0.019, j * 0.073, 0.047), 0.068, 0.026, 0.053, hair)
-      this.oval(crown(0.013, j * 0.088, 0.01), 0.016, 0.009, 0.042, hair)
-      this.oval(crown(-0.024, j * 0.094, -0.011), 0.03, 0.018, 0.038, flesh[id])
-      this.oval(crown(-0.023, j * 0.106, -0.008), 0.016, 0.005, 0.024, (flesh[id] >> 1) & 0x7f7f7f)
-      if ([0, 3, 5, 7].includes(id)) {
-        this.strap(crown(0.116, 0, -0.048), crown(0.099, j * 0.044, -0.057), 0.008, hair, true, 0.009)
+      if (kit.portrait !== 9) {
+        this.oval(crown(-0.019, j * 0.073 * width, 0.047), 0.068, 0.026, 0.053, hair)
+        this.oval(
+          crown(0.013, j * 0.088 * width, 0.044 - kit.sideburn),
+          0.016,
+          0.009,
+          kit.sideburn,
+          hair,
+        )
+      }
+      this.oval(crown(-0.024, j * 0.094 * width, -0.011), 0.03, 0.018, 0.038, skin)
+      this.oval(crown(-0.023, j * 0.106 * width, -0.008), 0.016, 0.005, 0.024, (skin >> 1) & 0x7f7f7f)
+      if (kit.beard)
+        this.strap(
+          crown(0.005, j * 0.077 * width, -0.067),
+          crown(0.063, j * 0.027, -0.119),
+          0.018,
+          hair,
+          true,
+        )
+      if (kit.eyewear) {
+        const rim = (t: number) =>
+          crown(
+            0.111 + 0.007 * Math.cos(t),
+            j * width * (0.044 - 0.034 * Math.cos(t)),
+            0.015 + 0.025 * Math.sin(t),
+          )
+        for (let i = 0; i < 12; i++)
+          this.strap(rim((i * Math.PI) / 6), rim(((i + 1) * Math.PI) / 6), 0.0024, dim)
+        this.strap(rim(Math.PI), crown(-0.023, j * 0.096 * width, 0.024), 0.0027, dim)
       }
     }
   }
@@ -261,15 +335,23 @@ export class Figures {
     const { hip, head, shoulders, limbs, barrel, angle, fall } = pose(u, time)
     this.turn.setFromAxisAngle(up, -angle)
     this.base.set(u.x, (elevation(b.map, u.x, u.y) * Math.SQRT2 * 5) / 7, (u.y * Math.SQRT2 * 5) / 7)
-    const id = u.s.face
-    const skin = flesh[id]
-    const kit = fieldKit(u.s, u.side)
-    const { shirt, trousers, harness, canvas, rolled } = kit
-    const tunic = this.tunics[Number(printed(shirt))]
-    const jacket = this.arms[Number(printed(shirt))]
-    const pants = this.legs[Number(printed(trousers))]
+    const slot = u.slot + (u.side ? 12 : 0)
+    const face = this.faces[slot]
+    if (this.looks[slot]?.s !== u.s) {
+      const kit = fieldKit(u.s, u.side)
+      this.looks[slot] = { s: u.s, kit }
+      face.geometry.dispose()
+      face.geometry = sculptFace(kit)
+    }
+    const { kit } = this.looks[slot]
+    const { shirt, trousers, harness, canvas, rolled, skin, frame, vest } = kit
+    this.pattern = kit.pattern
+    this.tint = kit.tint
+    const tunic = this.tunics[this.swatch(shirt)]
+    const jacket = this.arms[this.swatch(shirt)]
+    const pants = this.legs[this.swatch(trousers)]
+    const soviet = kit.force === 'USSR'
     const leader = b.commander(u.side) === u
-    const vest = u.side ? 0xa3a381 : 0x80805a
     const armored = u.s.plates
     const front = armored ? 0.167 : 0.14
     // Rotate the equipment with the spine, including when prone and falling.
@@ -279,7 +361,7 @@ export class Figures {
     const pitch = Math.atan2(spine.x, spine.y)
     const normal = [Math.cos(pitch), 0, -Math.sin(pitch)]
     const body = (along: number, fwd: number, side = 0) =>
-      offset(mix(hip, shoulders, along), normal[0] * fwd, side, normal[2] * fwd)
+      offset(mix(hip, shoulders, along), normal[0] * fwd, side * frame, normal[2] * fwd)
     const pouch = (
       along: number,
       fwd: number,
@@ -300,25 +382,38 @@ export class Figures {
     }
     // The shirt and flak vest have separate shapes. All load-bearing gear rides
     // on a waist belt, with a pair of shoulder braces over the outer layer.
-    this.fitted(tunic, body(1.083, 0), body(0.026, 0), 0.139, 0.198, shirt)
-    this.joint(hip, 0.132, 0.169, 0.113, trousers)
+    this.fitted(tunic, body(1.083, 0), body(0.026, 0), 0.139, 0.198 * frame, shirt)
+    this.joint(hip, 0.132, 0.169 * frame, 0.113, trousers)
     if (armored) {
-      this.fitted(this.tunics[0], body(1.059, 0), body(0.137, 0), 0.168, 0.209, vest)
+      this.fitted(this.tunics[0], body(1.059, 0), body(0.137, 0), 0.168, 0.209 * frame, vest)
       this.fitted(this.tunics[0], body(1.178, 0.022), body(0.988, 0), 0.121, 0.137, 0x949669)
     }
     this.strap(body(0.94, 0), head, 0.079, skin)
     if (!armored) {
       this.fitted(tunic, body(1.162, -0.006), body(1.008, 0), 0.092, 0.118, shirt)
     }
-    this.strap(body(0.065, 0), body(0.192, 0), 0.165, harness, false, 0.203)
+    this.strap(body(0.065, 0), body(0.192, 0), 0.165, harness, false, 0.203 * frame)
+    if (kit.scarf) {
+      this.fitted(this.tunics[0], body(1.196, 0.012), body(1.049, 0), 0.128, 0.148, kit.scarfColor)
+      for (const j of [-1, 1])
+        this.strap(body(1.126, 0.048, j * 0.112), body(1.028, 0.14, 0.017), 0.029, kit.scarfColor)
+    }
+    if (kit.pack === 'roll' && !leader) {
+      this.strap(body(0.447, -0.214, -0.177), body(0.447, -0.214, 0.177), 0.069, kit.scarfColor)
+      for (const j of [-1, 1])
+        this.strap(body(0.447, -0.214, 0.097 * j), body(0.447, -0.214, 0.119 * j), 0.075, harness)
+    } else if (kit.pack === 'side') {
+      pouch(0.078, -0.049, 0.209, 0.088, 0.053, 0.193, canvas)
+      pouch(0.18, -0.048, 0.223, 0.091, 0.055, 0.068, harness)
+    }
     if (this.distant) {
       // Keep the same headwear, sleeve length and low belt line at map scale.
-      this.headgear(kit, head, id)
+      this.headgear(kit, head, face)
       this.fitted(this.bags, body(0.34, -0.18), body(-0.04, -0.18), 0.078, 0.14, canvas)
       for (const l of limbs) {
         this.strap(body(1.055, 0, l.j * 0.124), body(0.18, front, l.j * 0.089), 0.033, harness)
-        this.fitted(pants, l.thigh, l.knee, 0.105, 0.099, trousers)
-        this.fitted(jacket, l.shoulder, l.elbow, 0.091, 0.087, shirt)
+        this.fitted(pants, l.thigh, l.knee, 0.105 * frame, 0.099 * frame, trousers)
+        this.fitted(jacket, l.shoulder, l.elbow, 0.091 * frame, 0.087 * frame, shirt)
         if (!gore || u.lost !== limb(l.j, 'leg')) {
           this.fitted(pants, l.knee, l.boot, 0.082, 0.082, trousers)
           this.oval(offset(l.boot, 0.05, 0, -0.016), 0.142, 0.082, 0.081, leather)
@@ -330,11 +425,11 @@ export class Figures {
       this.strap(barrel(0.63), barrel(weapons[u.s.gun].length), 0.027, black)
       return
     }
-    this.fitted(pants, body(0.12, 0), body(-0.14, 0), 0.14, 0.177, trousers)
+    this.fitted(pants, body(0.12, 0), body(-0.14, 0), 0.14, 0.177 * frame, trousers)
     // Approximate the fabric swatch on untextured seams.
     const collar = printed(shirt) ? 0x484831 : (shirt >> 1) & 0x7f7f7f
     this.strap(body(0.19, front), body(0.96, front), 0.006, armored ? harness : collar)
-    this.kit(body(0.128, 0.164), 0.023, 0.084, 0.048, steel)
+    this.kit(body(0.128, 0.164), 0.023, 0.084, 0.048, soviet ? 0xb79651 : steel)
     this.kit(body(0.128, 0.178), 0.01, 0.045, 0.026, dim)
     if (!armored) {
       this.oval(body(1.035, 0.065), 0.054, 0.061, 0.062, skin)
@@ -371,8 +466,13 @@ export class Figures {
       const back = body(0.83, -front - 0.003, j * 0.111)
       const frontFold = body(1.066, front * 0.74, j * 0.123)
       const backFold = body(1.073, -front * 0.69, j * 0.125)
-      this.strap(top, frontFold, 0.021, harness, false, 0.031)
-      this.strap(top, backFold, 0.021, harness, false, 0.031)
+      if (soviet && !armored) {
+        this.strap(body(1.096, 0, j * 0.105), body(1.076, 0, j * 0.213), 0.026, canvas)
+        this.oval(body(1.135, 0, j * 0.146), 0.009, 0.009, 0.006, 0xa29062)
+      }
+      const shoulderWidth = kit.force === 'USA' ? 0.04 : soviet ? 0.02 : 0.031
+      this.strap(top, frontFold, 0.021, harness, false, shoulderWidth)
+      this.strap(top, backFold, 0.021, harness, false, shoulderWidth)
       this.strap(frontFold, chest, 0.02, harness, false, 0.03)
       this.strap(backFold, back, 0.02, harness, false, 0.03)
       this.strap(chest, body(0.162, front - 0.01, j * 0.089), 0.019, harness, false, 0.024)
@@ -381,7 +481,13 @@ export class Figures {
         this.kit(body(0.698, front + 0.017, j * 0.105), 0.017, 0.052, 0.03, steel)
         this.kit(body(0.698, front + 0.026, j * 0.105), 0.01, 0.031, 0.017, black)
       }
-      // Tall, lidded magazine cases sit either side of the buckle.
+      // The Soviet belt carries a shorter utility pouch opposite the magazine bag.
+      if (soviet && j < 0) {
+        pouch(0.127, front + 0.011, -0.141, 0.049, 0.068, 0.125, canvas)
+        pouch(0.191, front + 0.019, -0.141, 0.051, 0.07, 0.058, canvas)
+        this.strap(body(0.21, front + 0.069, -0.141), body(0.103, front + 0.067, -0.141), 0.011, leather)
+        continue
+      }
       const x = front + 0.015
       const y = j * 0.127
       pouch(0.212, x, y, 0.056, 0.07, 0.197, canvas)
@@ -412,7 +518,7 @@ export class Figures {
     this.neck.setFromEuler(
       new THREE.Euler(fall * 0.46, -scan, tilt + fall * (u.stance === 'Prone' ? -0.59 : 0.86), 'YXZ'),
     )
-    this.headgear(kit, head, id)
+    this.headgear(kit, head, face)
     this.headActive = false
     if (gore) {
       for (const w of u.wounds) {
@@ -431,8 +537,8 @@ export class Figures {
       }
     }
     for (const { j, thigh, knee, boot, shoulder, elbow, hand } of limbs) {
-      this.fitted(pants, thigh, knee, 0.105, 0.099, trousers)
-      const outer = (t: number) => offset(mix(thigh, knee, t), 0, j * 0.089, 0)
+      this.fitted(pants, thigh, knee, 0.105 * frame, 0.099 * frame, trousers)
+      const outer = (t: number) => offset(mix(thigh, knee, t), 0, j * 0.089 * frame, 0)
       const cargo = printed(trousers) ? 0x98956b : trousers
       this.fitted(this.bags, outer(0.31), outer(0.675), 0.076, 0.029, cargo)
       this.fitted(this.bags, outer(0.301), outer(0.41), 0.08, 0.036, cargo)
@@ -452,7 +558,14 @@ export class Figures {
           this.fitted(pants, start, mix(start, end, 0.765), 0.086, 0.081, trousers)
           this.strap(mix(start, end, 0.64), end, 0.074, leather)
           this.strap(mix(start, end, 0.61), mix(start, end, 0.66), 0.079, dim)
-          this.part(this.boots, offset(end, 0.049, 0, 0.003), 0.153, 0.065, 0.163, 0x867262)
+          this.part(
+            this.boots,
+            offset(end, 0.049, 0, 0.003),
+            0.153,
+            0.065,
+            0.163,
+            kit.force === 'PMC' ? 0x867262 : 0x414240,
+          )
           this.oval(offset(end, 0.05, 0, -0.067), 0.152, 0.071, 0.021, black)
           if (this.detail)
             for (let n = 1; n <= 5; n++) {
@@ -472,7 +585,7 @@ export class Figures {
         } else {
           if (rolled) {
             this.fitted(this.forearm, start, end, 0.057, 0.055, skin)
-            if (j < 0) {
+            if (j < 0 && kit.watch) {
               const wrist = mix(start, end, 0.824)
               this.strap(mix(start, end, 0.785), mix(start, end, 0.864), 0.048, leather)
               this.oval(offset(wrist, 0, -0.043, 0.006), 0.025, 0.009, 0.023, steel)
@@ -506,8 +619,8 @@ export class Figures {
         jacket,
         offset(shoulder, 0, 0, 0.027),
         mix(shoulder, elbow, rolled ? 0.711 : 1),
-        0.091,
-        0.087,
+        0.091 * frame,
+        0.087 * frame,
         shirt,
       )
       if (rolled) {
@@ -516,11 +629,11 @@ export class Figures {
           jacket,
           mix(shoulder, elbow, 0.566),
           mix(shoulder, elbow, 0.796),
-          0.095,
-          0.093,
+          0.095 * frame,
+          0.093 * frame,
           shirt,
         )
-        this.strap(mix(shoulder, elbow, 0.695), mix(shoulder, elbow, 0.728), 0.096, collar)
+        this.strap(mix(shoulder, elbow, 0.695), mix(shoulder, elbow, 0.728), 0.096 * frame, collar)
       }
       if (rolled) this.oval(elbow, 0.061, 0.06, 0.061, skin)
       else this.joint(elbow, 0.074, 0.073, 0.074, shirt)
@@ -614,6 +727,8 @@ export class Figures {
   }
   private flush() {
     for (const m of this.batches) {
+      m.visible = m.count > 0
+      if (!m.visible) continue
       m.instanceMatrix.needsUpdate = true
       if (m.instanceColor) m.instanceColor.needsUpdate = true
     }
