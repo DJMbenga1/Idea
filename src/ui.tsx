@@ -1,3 +1,4 @@
+import { FieldPlot, type PlotControls } from './fieldPlot'
 import { stations, gridRef } from './liaison'
 import { morning } from './broadcast'
 import { Recon } from './recon'
@@ -30,6 +31,8 @@ import {
   X,
   HeartPulse,
   ShieldCheck,
+  VolumeX,
+  Volume2,
   ChevronsUp,
   Play,
 } from 'lucide-react'
@@ -607,7 +610,16 @@ export const explanation: Record<Order, string> = {
   Withdraw: 'End the contract and extract surviving operators without payment.',
   Reinforce: 'Send in all reserves under the current orders.',
 }
-export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Plan) => void }) {
+export function Planning({
+  ui,
+  m,
+  launch,
+}: {
+  ui: UI
+  m: Mission
+  launch: (p: Plan, audio: boolean) => void
+}) {
+  const [audio, enableAudio] = useState(false)
   const { c } = ui
   const [selected, set] = useState(
     c.team
@@ -931,9 +943,19 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                   ? 'Issue a functioning weapon and loaded magazine before deployment.'
                   : 'Select a fit operator. Rest the company or recruit if nobody is available.'}
             </p>
-            <button className="primary wide" disabled={!size} onClick={() => launch(plan)}>
-              Deploy squad <ArrowRight />
-            </button>
+            <div className="deployRow">
+              <button className="primary" disabled={!size} onClick={() => launch(plan, audio)}>
+                Deploy squad <ArrowRight />
+              </button>
+              <button
+                className="secondary"
+                aria-pressed={audio}
+                title="Battle sound and squad radio for this deployment"
+                onClick={() => enableAudio(!audio)}
+              >
+                {audio ? <Volume2 size={16} /> : <VolumeX size={16} />} Sound {audio ? 'on' : 'off'}
+              </button>
+            </div>
             <button className="secondary wide" onClick={() => ui.go(size ? 'Personnel' : 'Recruitment')}>
               {size ? 'Manage personnel' : 'Recruit operators'}
             </button>
@@ -1290,7 +1312,13 @@ export function Reports({ ui }: { ui: UI }) {
     </div>
   )
 }
-export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => void }) {
+export function Debrief({
+  ui,
+  r,
+  replay,
+  watch,
+  initial,
+}: PlotControls & { ui: UI; r: Report; replay: () => void }) {
   const m = r.record.plan.mission
   const talks = ui.c.team.filter((s) => {
     const f = ui.c.files[s.id]
@@ -1300,51 +1328,53 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
     <div className="flow">
       <section className="panel hero debrief">
         <Telex m={m} filing />
-        <div className="heroInfo">
-          <label className="eyebrow">
-            {date(r.day)} · Operation {m.name} · {clock(r.record.tick / hz)} in action
-          </label>
-          <h1>{r.outcome}</h1>
-          <div className="location">
-            {r.reason} {bulletin(m, r.outcome)}
-            {r.impact && (
-              <p>
-                <b>District report</b> · {r.impact}
-              </p>
-            )}
-          </div>
-          <div className="details">
-            <Metric title="Payout">{cash(r.income)}</Metric>
-            <Metric title="Field costs">{cash(r.cost)}</Metric>
-            <Metric title="Reputation">
-              {r.rep > 0 ? '+' : ''}
-              {r.rep}
-            </Metric>
-          </div>
-          <div className="actions">
-            <button className="primary" onClick={() => ui.go('Overview')}>
-              Continue <ArrowRight />
-            </button>
-            <button
-              className="secondary"
-              onClick={() => {
-                ui.selectSector(m.map)
-                ui.go('Map')
-              }}
-            >
-              Sector map
-            </button>
-            {(ui.c.team.length >= 2 || !!ui.c.encounters?.length) && (
-              <button className="secondary" onClick={() => ui.offDuty()}>
-                Off duty
+        <FieldPlot record={r.record} tape={r.fieldTape} watch={watch} initial={initial}>
+          <div className="heroInfo">
+            <label className="eyebrow">
+              {date(r.day)} · Operation {m.name} · {clock(r.record.tick / hz)} in action
+            </label>
+            <h1>{r.outcome}</h1>
+            <div className="location">
+              {r.reason} {bulletin(m, r.outcome)}
+              {r.impact && (
+                <p>
+                  <b>District report</b> · {r.impact}
+                </p>
+              )}
+            </div>
+            <div className="details">
+              <Metric title="Payout">{cash(r.income)}</Metric>
+              <Metric title="Field costs">{cash(r.cost)}</Metric>
+              <Metric title="Reputation">
+                {r.rep > 0 ? '+' : ''}
+                {r.rep}
+              </Metric>
+            </div>
+            <div className="actions">
+              <button className="primary" onClick={() => ui.go('Overview')}>
+                Continue <ArrowRight />
               </button>
-            )}
-            <button className="secondary" onClick={replay}>
-              <Play size={14} />
-              Replay
-            </button>
+              <button
+                className="secondary"
+                onClick={() => {
+                  ui.selectSector(m.map)
+                  ui.go('Map')
+                }}
+              >
+                Sector map
+              </button>
+              {(ui.c.team.length >= 2 || !!ui.c.encounters?.length) && (
+                <button className="secondary" onClick={() => ui.offDuty()}>
+                  Off duty
+                </button>
+              )}
+              <button className="secondary" onClick={replay}>
+                <Play size={14} />
+                Replay
+              </button>
+            </div>
           </div>
-        </div>
+        </FieldPlot>
       </section>
       {r.supplies && (
         <section className="panel">

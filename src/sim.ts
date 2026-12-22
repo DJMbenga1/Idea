@@ -1,6 +1,7 @@
 import { duration, updateObjective } from './operations'
 import { fieldOutlook, observePressure, type FieldOutlook } from './outlook'
 import { sampleContacts } from './fallContacts'
+import type { Cue, FieldCall } from './fieldNet'
 import { recordFix } from './experience'
 import { recordPool } from './trauma'
 import { eject } from './spent'
@@ -395,6 +396,24 @@ export class Battle {
   rounds: Round[] = []
   traces: Streak[] = []
   events: Event[] = []
+  fieldCalls: FieldCall[] = []
+  net(cue: Cue, u?: Unit, detail?: string, sighting?: Point) {
+    if (this.plan.adversary || this.plan.triageDrill || u?.side) return
+    if (
+      ['Breach', 'Securing', 'Recording', 'Envoy'].includes(cue) &&
+      this.fieldCalls.some((c) => c.cue === cue)
+    )
+      return
+    this.fieldCalls.push({
+      tick: this.tick,
+      cue,
+      ...(u ? { subject: u.s.id } : {}),
+      ...(detail ? { detail } : {}),
+      ...(sighting
+        ? { sighting: [Math.round(sighting.x), Math.round(sighting.y)] as [number, number] }
+        : {}),
+    })
+  }
   voices: VoiceCue[] = []
   weaponEvents: WeaponEvent[] = []
   crew: Unit[] = []
@@ -608,6 +627,7 @@ export class Battle {
       overwatch(this, 0)
       overwatch(this, 1)
     }
+    this.net(mission.client === 'USA' ? 'Cedar' : 'Volna', this.leader, mission.location)
     this.log(this.name(this.leader) + ' in command', 'neutral', this.leader)
     if (this.revision >= 14 && plan.triageDrill) beginDrill(this)
     for (const u of this.units) recordFix(u, 0)
@@ -713,6 +733,7 @@ export class Battle {
           u.state = 'Deploying'
         }
     } else this.order = o
+    this.net(o, this.leader)
     this.log(o === 'Reinforce' ? 'Reserves deployed' : o + ' acknowledged', 'good')
     for (const u of this.allies) {
       if (!u.down && !u.reserve) {
@@ -735,6 +756,17 @@ export class Battle {
   finish(o: Outcome) {
     if (this.crew.length && rescued(this) === 1) o = 'Partial rescue'
     this.outcome = o
+    this.net(
+      o === 'Secured'
+        ? this.plan.mission.client === 'USA'
+          ? 'SuccessUS'
+          : 'SuccessSU'
+        : o === 'Partial rescue'
+          ? 'Partial'
+          : o === 'Timed out'
+            ? 'Expired'
+            : o,
+    )
     for (const u of this.units) if (u.drag) releasePatient(this, u)
     for (const r of this.rounds) record(this, r, 'In flight', 'Battle ended', r.energy)
     this.rounds = []
@@ -1089,6 +1121,7 @@ export class Battle {
       if (!alive.some((u) => u.side === side)) {
         if (!side && this.units.some((u) => u.reserve)) {
           for (const u of this.allies) u.reserve = false
+          this.net('Relief')
           this.log('Reserves taking over')
         } else {
           this.finish(side ? 'Secured' : 'Defeated')
@@ -1103,14 +1136,17 @@ export class Battle {
       )
         continue
       if (present.some((u) => u.side === side) && !present.some((u) => u.side !== side)) {
-        if (this.progress[side] === 0)
+        if (this.progress[side] === 0) {
+          if (!side) this.net('Securing', present[0])
           this.log(
             (this.plan.adversary ? (side ? 'Red' : 'Gold') : side ? this.plan.mission.enemy : 'PMC') +
               ' securing zone A',
             side ? 'bad' : 'good',
             present.find((u) => u.side === side),
           )
+        }
         this.progress[side] += 1 / hz
+        if (side && Math.round(this.progress[side] * hz) === 6 * hz) this.net('Breach')
         for (const u of present) u.hold += 1 / hz
         if (this.progress[side] >= captureTime - 1e-8) {
           this.finish(side ? 'Defeated' : 'Secured')

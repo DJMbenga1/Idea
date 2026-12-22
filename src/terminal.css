@@ -840,3 +840,18 @@ body::after {
     font-size: 17px;
   }
 }
+.deployRow {
+  display: flex;
+  gap: 10px;
+}
+.deployRow .primary {
+  flex: 1;
+}
+.deployRow .secondary {
+  min-width: 122px;
+  padding-inline: 8px;
+}
+.deployRow .secondary[aria-pressed='true'] {
+  background: #24432b;
+  color: var(--gold);
+}

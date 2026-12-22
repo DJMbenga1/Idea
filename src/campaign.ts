@@ -50,7 +50,8 @@ import { dressApplicants } from './wardrobe'
 import { settleOutlook, unwind, hasBurden } from './aftercare'
 import { recoverHistory, recordService, service } from './history'
 import { injuryName } from './care'
-import { Battle, captureTime, type Unit, type Outcome } from './sim'
+import { archiveNet, type FieldTape } from './fieldNet'
+import { Battle, captureTime, hz, type Unit, type Outcome } from './sim'
 
 export type Page =
   | 'Map'
@@ -79,6 +80,7 @@ export type Result = {
 }
 export type Report = {
   impact?: string
+  fieldTape?: FieldTape
   supplies?: ReturnSheet
   crew?: ReturnType<typeof rescueReport>
   day: number
@@ -713,6 +715,7 @@ export function settle(c: Company, b: Battle) {
   if (cost) post(c, m.name + (supplies ? ' · treatment' : ' · medical & ammunition'), -cost)
   c.reports.unshift({
     impact,
+    fieldTape: archiveNet(b, hz),
     ...(supplies ? { supplies } : {}),
     ...(m.rescue ? { crew: rescueReport(b) } : {}),
     day: c.day,

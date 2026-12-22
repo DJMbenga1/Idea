@@ -93,6 +93,7 @@ function change(b: Battle, u: Unit, status: SquadState['status'], title: string,
 export function succeed(b: Battle, fallen: Unit) {
   const next = succession(b, fallen)
   if (!next) return
+  b.net('Takeover', next, 'Relieved ' + last(fallen.s))
   b.log(b.name(next) + ' takes command', 'neutral', next)
   if (coordinated(b, next)) {
     const pause = next.squad.ready - b.time

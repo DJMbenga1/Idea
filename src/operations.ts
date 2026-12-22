@@ -165,12 +165,15 @@ export function updateObjective(b: Battle, present: Unit[], dt: number) {
   }
   if (enemy && !allies.length) b.progress[1] += dt
   else if (task !== 'Village defense') b.progress[1] = 0
+  if (enemy && !allies.length && b.progress[1] >= 6 && b.progress[1] - dt < 6) b.net('Breach')
   if (b.progress[1] >= 12 - 1e-8) {
     b.log('Patrol overran A', 'bad')
     b.finish('Defeated')
     return
   }
   if (timedDefense(task)) {
+    if (b.time >= b.duration / 2 && b.time - dt < b.duration / 2)
+      b.net(task === 'Village defense' ? 'School' : 'Switchboard', b.leader)
     if (b.time >= b.duration || !b.units.some((u) => u.side && !u.down)) b.finish('Secured')
     return
   }
@@ -181,15 +184,26 @@ export function updateObjective(b: Battle, present: Unit[], dt: number) {
         ? allies.includes(b.units[0]) && !enemy
         : allies.length && !enemy
   if (securing) {
+    if (!b.progress[0]) {
+      if (task === 'Reconnaissance')
+        b.net(
+          'Recording',
+          allies.find((u) => !u.pinned),
+        )
+      else if (task === 'VIP protection') b.net('Envoy', b.units[0])
+      else b.net('Securing', allies[0])
+    }
     for (const u of allies) u.hold += dt
     // Both the map ring and the squad monitor use a 12-unit scale.
     b.progress[0] += task === 'Evacuation' ? dt / 2 : dt
     if (task === 'Evacuation' && b.progress[0] >= (b.leg + 1) * 4 - 1e-8) {
       b.leg++
+      if (b.leg <= 2) b.net(b.leg === 1 ? 'BusOne' : 'BusTwo', allies[0])
       b.log('Bus ' + b.leg + ' clear', 'good')
     }
     if ((task === 'Convoy escort' || task === 'Recovery') && !b.leg && b.progress[0] >= 6 - 1e-8) {
       b.leg = 1
+      b.net(task === 'Recovery' ? 'Film' : 'Column', allies[0])
       b.center = objective(task === 'Recovery')
       b.log(
         task === 'Recovery' ? 'Film recovered · Return west to A' : 'Column rolling · Escort east to A',

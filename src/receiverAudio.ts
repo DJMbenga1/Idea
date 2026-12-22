@@ -8,8 +8,9 @@ const signals = import.meta.glob<string>('./airwaves/*.mp3', {
 export function receive(
   ctx: AudioContext,
   id: string,
-  needle: SVGLineElement,
+  needle: SVGLineElement | null,
   done: (ok: boolean) => void,
+  levelMeter?: HTMLElement | null,
 ) {
   const out = ctx.createGain()
   out.gain.value = 0.68
@@ -21,10 +22,12 @@ export function receive(
     peak = 0,
     stopped = false
   function read() {
+    if (!needle && !levelMeter) return
     meter.getFloatTimeDomainData(bytes)
     const level = Math.sqrt(bytes.reduce((sum, n) => sum + n * n, 0) / bytes.length)
     peak = Math.max(peak * 0.87, Math.min(1, level * 6))
-    needle.style.transform = 'rotate(' + (-38 + peak * 76) + 'deg)'
+    levelMeter?.style.setProperty('--cut', Math.round(10 * (1 - peak)) * 10 + '%')
+    if (needle) needle.style.transform = 'rotate(' + (-38 + peak * 76) + 'deg)'
     frame = requestAnimationFrame(read)
   }
   // Opening the squelch lets through a short burst of band-limited noise.
@@ -46,18 +49,20 @@ export function receive(
   gain.gain.exponentialRampToValueAtTime(0.013, t + 0.23)
   noise.start()
   const voice = ctx.createBufferSource()
+  let started = false
   function stop() {
     if (stopped) return
     stopped = true
     cancelAnimationFrame(frame)
-    needle.style.transform = ''
+    levelMeter?.style.removeProperty('--cut')
+    if (needle) needle.style.transform = ''
     out.disconnect()
     noise.stop()
-    if (voice.buffer) voice.stop()
+    if (started) voice.stop()
   }
   async function tune() {
     try {
-      await ctx.resume()
+      if (needle) await ctx.resume()
       if (stopped) return
       read()
       const path = signals['./airwaves/' + id + '.mp3']
@@ -79,6 +84,7 @@ export function receive(
       }
       noise.stop(end + 0.2)
       voice.start(start)
+      started = true
     } catch {
       if (!stopped) {
         stop()

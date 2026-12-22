@@ -1,3 +1,4 @@
+import { fieldLines } from './fieldNet'
 import { Receiver } from './receiver'
 import { CampaignMap } from './campaignMap'
 import { Barracks } from './barracks'
@@ -94,11 +95,13 @@ function App() {
   const [dealer, selectDealer] = useState<number>()
   const [quartermaster, selectOperator] = useState<number>()
   const [student, chooseStudent] = useState<UI['student']>()
+  const [played, rememberCall] = useState<{ report: Report; index: number }>()
+  const [startSound, armSound] = useState(false)
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
     [replay, setReplay] = useState<{
       record: RecordBattle
-      moment?: BattleEvent & { lesson?: true; outlook?: true; barracks?: boolean }
+      moment?: BattleEvent & { field?: true; lesson?: true; outlook?: true; barracks?: boolean }
     }>()
   useEffect(() => {
     try {
@@ -240,6 +243,7 @@ function App() {
     return (
       <Live
         record={{ ...record, rules: record.rules ?? '0.6.5' }}
+        startSound={startSound}
         replay={!!replay || !!tape}
         tape={tape}
         moment={replay?.moment}
@@ -362,7 +366,8 @@ function App() {
                   .join(',')
               }
               m={job}
-              launch={(plan) => {
+              launch={(plan, audio) => {
+                armSound(audio)
                 brief(undefined)
                 change(
                   (d) =>
@@ -376,7 +381,25 @@ function App() {
               }}
             />
           ) : r ? (
-            <Debrief ui={ui} r={r} replay={() => setReplay({ record: r.record })} />
+            <Debrief
+              ui={ui}
+              r={r}
+              replay={() => setReplay({ record: r.record })}
+              initial={played?.report === r ? played.index : undefined}
+              watch={(call, index) => {
+                rememberCall({ report: r, index })
+                setReplay({
+                  record: { ...r.record, tick: Math.max(0, call.tick - 2 * hz) },
+                  moment: {
+                    field: true,
+                    time: call.tick / hz,
+                    subject: call.subject,
+                    text: fieldLines[call.cue][1],
+                    tone: 'neutral',
+                  },
+                })
+              }}
+            />
           ) : (
             <Screen key={page === 'Training' ? page : c.day} ui={ui} />
           )}
@@ -476,6 +499,18 @@ function App() {
             <p>
               On Overview, point to a contract or use the up and down arrows to see the sector’s
               reconnaissance photograph. Photographs are from the opening morning of the war.
+            </p>
+            <h3>Squad radio and after-action plot</h3>
+            <p>
+              Switch on Sound beside Deploy squad to hear the opening call. In the live roster, R
+              switches between the field log and radio traffic. Orders take time to reach the squad.
+              Listen for the leader’s reply. First contact gives range and bearing from the observer.
+            </p>
+            <p>
+              In a new report, select a call along the bottom of the plot. Use the left and right arrows
+              to step through calls. Select a name to trace that operator. The red diamond marks the
+              first sighting. Play call repeats the message. Watch starts just before the call at half
+              speed. Back to results leaves the deployment and its costs unchanged.
             </p>
             <h3>Campaign map · 0</h3>
             <p>
