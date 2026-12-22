@@ -42,6 +42,7 @@ export const stops = [
   'judgment',
   'reaction',
   'interaction',
+  'bond',
   'memory',
   'habit',
   'wound',
@@ -151,6 +152,14 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
         !!u.social?.events.some(
           (e) => e.time === b.time && e.kind === (stop === 'memory' ? 'Remembered' : 'Field habit'),
         )
+      )
+    case 'bond':
+      return !!u.social?.events.some(
+        (e) =>
+          e.time === b.time &&
+          ['Buddy check', 'Short calls', 'Friction', 'Familiar voice', 'Returned favour'].includes(
+            e.kind,
+          ),
       )
     case 'interaction':
       return u.social?.events.at(-1)?.time === b.time

@@ -1,3 +1,4 @@
+import { linkLabel, linkText } from './links'
 import { habits, memories, origin } from './impressions'
 import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
 import { flareAge, burnout, radius as flareRadius, flareAt } from './flare'
@@ -767,6 +768,30 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
             </button>
           ))}
       </div>
+      {state.links && allies.some((v) => linkLabel(state.links?.[v.s.id])) && (
+        <div className="mindSection">
+          <div className="mindLine">
+            <label>Working relationships</label>
+            <span>At deployment</span>
+          </div>
+          {allies.map((v) => {
+            const link = state.links?.[v.s.id]
+            const kind = linkLabel(link)
+            return (
+              kind && (
+                <p key={v.s.id}>
+                  <b>
+                    {last(v.s)} · {kind}
+                  </b>
+                  {link?.plan && ' · ' + link.plan.left + ' left'}
+                  <br />
+                  {linkText[kind]}
+                </p>
+              )
+            )
+          })}
+        </div>
+      )}
       {!!u.impressions?.memories.length && (
         <div className="mindSection">
           <div className="mindLine">
@@ -881,6 +906,7 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter((s) => s !== 'bond' || !!u.social?.links)
               .filter((s) => s !== 'interaction' || !!u.social)
               .filter((s) => s !== 'memory' || !!u.impressions)
               .filter((s) => s !== 'habit' || !!u.impressions)

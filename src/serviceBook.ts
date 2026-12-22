@@ -177,6 +177,29 @@ export function chapters(f: File, s: Soldier, peers?: ReadonlyMap<number, string
             3,
           )
         }
+        if (e.title.startsWith('An empty chair · ')) {
+          const words = e.detail.match(/“[^”]+”/g)
+          if (words)
+            note(
+              e.day,
+              name +
+                ' and ' +
+                e.title.slice('An empty chair · '.length) +
+                ' remembered a friend at base. ' +
+                words.join(' '),
+              5,
+            )
+        }
+        if (e.title.startsWith('A second chance · '))
+          note(
+            e.day,
+            'After a disagreement, ' +
+              name +
+              ' and ' +
+              e.title.slice('A second chance · '.length) +
+              ' began to trust each other again.',
+            3,
+          )
         if (e.title.startsWith('Reconciled'))
           note(e.day, 'He made peace with ' + e.title.slice('Reconciled with '.length) + where + '.', 4)
       }

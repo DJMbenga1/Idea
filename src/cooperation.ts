@@ -1,5 +1,5 @@
 import { coverMemory, strength } from './impressions'
-import { rememberDuring, rapport, exchange, signed } from './social'
+import { favour, rememberDuring, rapport, exchange, signed } from './social'
 import { sameLevel } from './evidence'
 import { clear, distance, sight, type Point } from './arena'
 import { clamp, last } from './model'
@@ -99,12 +99,14 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
     const link = rapport(u, id)
     const memory = coverMemory(u, id, asking)
     const history = strength(memory)
+    const owed = asking ? 0 : favour(u, id)
     const score =
       (v === pair ? 5 : 0) +
       role * (asking ? 5 : -5) +
       (shared ? 7 : 0) +
       suitable +
       previous +
+      owed +
       link +
       history -
       d * 0.31
@@ -112,6 +114,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       v === pair && 'Partner',
       link !== 0 && 'Relationship ' + signed(link),
       memory && memory.kind + ' ' + signed(history),
+      owed > 0 && 'Returning a favour ' + signed(owed),
       role !== 0 && v.s.role,
       shared && 'Reported this area',
       nearby && (v.moving ? 'Moving' : 'Stationary'),

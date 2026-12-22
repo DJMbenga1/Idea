@@ -89,7 +89,15 @@ export function AfterAction({ s, f, ui, active, open }: Props) {
   const examples = f.tours
     .flatMap((op) =>
       (op.exchanges ?? [])
-        .filter((e) => e.kind === 'Remembered' || e.kind === 'Field habit')
+        .filter(
+          (e) =>
+            e.kind === 'Remembered' ||
+            e.kind === 'Field habit' ||
+            e.kind === 'Buddy check' ||
+            e.kind === 'Returned favour' ||
+            e.kind === 'Short calls' ||
+            e.kind === 'Friction',
+        )
         .map((e) => ({ op, e })),
     )
     .reverse()

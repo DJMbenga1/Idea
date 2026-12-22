@@ -1,3 +1,4 @@
+import { offDuty, settleLinks, type Encounter } from './companyLife'
 import { reflect, recoverMemories, archiveDepartures } from './debrief'
 import { affinity } from './social'
 import { invite, checkPromises } from './conversations'
@@ -79,6 +80,7 @@ export type Report = {
 export type Captive = { soldier: Soldier; by: Faction; since: number; returnDay: number }
 export type Prisoner = { id: string; name: string; army: Faction; since: number }
 export interface Company {
+  encounters?: Encounter[]
   files: Record<number, File>
   captives?: Captive[]
   prisoners?: Prisoner[]
@@ -283,12 +285,13 @@ export function secureReturn(c: Company, id: number, exchange?: string) {
   repatriate(c, held)
 }
 
-export function advance(c: Company, deployed: number[] = []) {
+export function advance(c: Company, deployed: number[] = [], social = true) {
   const expense = payroll(c)
   if (expense) post(c, 'Daily pay & training', -expense)
   c.day++
   for (const message of checkPromises(c, deployed)) mail(c, 'Personnel follow-up', message, 'Personnel')
   const lessons = studyPairs(c, deployed)
+  if (social) offDuty(c, deployed)
   for (const held of c.captives ?? []) anniversary(c, held.soldier)
   for (const s of c.team) {
     const file = register(c, s)
@@ -676,12 +679,13 @@ export function settle(c: Company, b: Battle) {
         'Personnel',
       )
   }
+  if (b.revision >= 24) settleLinks(c, field, results)
   if (b.revision >= 23) archiveDepartures(c)
   // Keep the one-time rescue available after it ages out of the recent reports.
   if (m.rescue) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)
   delete c.battle
-  advance(c, deployed)
+  advance(c, deployed, b.revision >= 24)
   if (b.revision >= 22) {
     const caller = invite(c)
     if (caller)

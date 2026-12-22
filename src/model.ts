@@ -92,6 +92,7 @@ export interface ServiceHistory {
   resentment: Record<number, number>
 }
 export interface Soldier {
+  links?: Record<number, import('./links').Link>
   habit?: import('./impressions').Habit
   recollections?: import('./impressions').Recollection[]
   character?: import('./social').Character
@@ -312,7 +313,8 @@ export type Rules =
   | '0.9.0'
   | '0.9.1'
   | '0.9.2'
-export const campaignRules: Rules = '0.9.2'
+  | '0.9.3'
+export const campaignRules: Rules = '0.9.3'
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||
@@ -322,6 +324,7 @@ export const livingRules = (rules: Rules) =>
   rules === '0.8.4' ||
   rules === '0.9.0' ||
   rules === '0.9.1' ||
+  rules === '0.9.2' ||
   rules === campaignRules
 export interface RecordBattle {
   rules?: Rules

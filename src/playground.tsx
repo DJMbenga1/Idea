@@ -1,3 +1,4 @@
+import { routines, linkText } from './links'
 import { habits, habitNames, memories, memoryNames } from './impressions'
 import { disposition, dimensions, qualities } from './social'
 import { fieldConditions, windNames, windTo, winds, weathers, crossing } from './weather'
@@ -98,7 +99,9 @@ function Team({
   medical,
   personal,
   lived,
+  relations,
 }: {
+  relations: boolean
   lived: boolean
   personal: boolean
   medical: boolean
@@ -402,7 +405,7 @@ function Team({
                 {remembered && (
                   <>
                     <div className="field">
-                      <label htmlFor="memoryPeer">Memory of</label>
+                      <label htmlFor="memoryPeer">{relations ? 'Teammate' : 'Memory of'}</label>
                       <select
                         id="memoryPeer"
                         value={remembered.face}
@@ -439,6 +442,35 @@ function Team({
                           ))}
                       </select>
                     </div>
+                    {relations && (
+                      <div className="field">
+                        <label htmlFor="routine">Off duty</label>
+                        <select
+                          id="routine"
+                          title={
+                            selected.routine
+                              ? linkText[selected.routine]
+                              : 'Choose a relationship with this teammate'
+                          }
+                          value={
+                            selected.rememberFace == null || selected.rememberFace === remembered.face
+                              ? (selected.routine ?? '')
+                              : ''
+                          }
+                          onChange={(e) =>
+                            update(editing, {
+                              routine: (e.target.value || undefined) as Slot['routine'],
+                              rememberFace: remembered.face,
+                            })
+                          }
+                        >
+                          <option value="">None</option>
+                          {routines.map((r) => (
+                            <option key={r}>{r}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     {selected.memory &&
                       (selected.rememberFace == null || selected.rememberFace === remembered.face) && (
                         <small>{memories[selected.memory].effect}</small>
@@ -472,6 +504,7 @@ function Team({
                           attachment: undefined,
                           habit: undefined,
                           memory: undefined,
+                          routine: undefined,
                           rememberFace: undefined,
                         })
                       }
@@ -1158,7 +1191,7 @@ export function Playground() {
         ? fieldConditions(setup.conditions ?? daylight, version)
         : undefined,
     },
-    version === '0.9.1' ? version : version === campaignRules,
+    version === '0.9.1' || version === '0.9.2' ? version : version === campaignRules,
   )
   function exercise(drill: Plan) {
     if (livingRules(version)) run({ ...drill, conditions: plan.conditions })
@@ -1289,7 +1322,8 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Field memories</option>
+                  <option value={campaignRules}>v{campaignRules} — Relationships</option>
+                  <option value="0.9.2">v0.9.2 — Field memories</option>
                   <option value="0.9.1">v0.9.1 — Personalities</option>
                   <option value={currentRules}>v{currentRules} — Illumination flares</option>
                   <option value="0.8.3">v0.8.3 — Shifting weather</option>
@@ -1367,6 +1401,7 @@ export function Playground() {
                 )}
                 {(version === campaignRules ||
                   version === '0.9.1' ||
+                  version === '0.9.2' ||
                   version === currentRules ||
                   version === '0.8.3') &&
                   plan.conditions && (
@@ -1468,8 +1503,9 @@ export function Playground() {
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team
-                  lived={version === campaignRules}
-                  personal={version === campaignRules || version === '0.9.1'}
+                  lived={version === campaignRules || version === '0.9.2'}
+                  relations={version === campaignRules}
+                  personal={version === campaignRules || version === '0.9.2' || version === '0.9.1'}
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

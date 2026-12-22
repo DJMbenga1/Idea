@@ -34,6 +34,7 @@ import './style.css'
 import { Playground } from './playground'
 
 import './terminal.css'
+import { OffDuty } from './offDuty'
 import { Dossier } from './dossier'
 import { memberById } from './career'
 import './dossier.css'
@@ -49,7 +50,7 @@ const pages = {
   Reports,
 }
 const programs = Object.keys(pages) as Page[]
-type Dialog = 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
+type Dialog = 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
 // The optional veteran edition opens a simulated squad in its own save slot.
 const example = document.getElementById('example-company')?.textContent
 const storageKey = example ? key + '.veteran' : key
@@ -69,7 +70,9 @@ function App() {
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog | undefined>(example ? 'profile' : undefined),
     [index, setIndex] = useState(0)
-  const [initialTab, showTab] = useState<'Debrief'>()
+  const [initialTab, showTab] = useState<'Debrief' | 'Relationships'>()
+  const [other, showOther] = useState<number>()
+  const [pair, choosePair] = useState<number[]>()
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
     [replay, setReplay] = useState<RecordBattle>()
@@ -109,7 +112,13 @@ function App() {
       setIndex(i)
       show('read')
     },
-    profile: (id, tab) => {
+    offDuty: (a, b) => {
+      if (c.team.length < 2 && !c.encounters?.length) return
+      choosePair(a != null && b != null ? [a, b] : undefined)
+      show('offDuty')
+    },
+    profile: (id, tab, withId) => {
+      showOther(withId)
       showTab(tab)
       setIndex(id)
       show('profile')
@@ -133,6 +142,7 @@ function App() {
         report(undefined)
       } else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
       else if (key === '+' && !end) go('Recruitment')
+      else if (key === 'o') ui.offDuty()
       else if (key === 'm') show('manual')
       else if (key === 's') show('settings')
       else if (key === 'n' && !end) show('advance')
@@ -178,7 +188,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.2</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.3</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -279,8 +289,9 @@ function App() {
           </button>
         </footer>
       </div>
+      {modal === 'offDuty' && <OffDuty ui={ui} initial={pair} close={close} />}
       {modal === 'profile' && s && (
-        <Dossier initial={initialTab} key={s.id} ui={ui} s={s} close={close} />
+        <Dossier peer={other} initial={initialTab} key={s.id} ui={ui} s={s} close={close} />
       )}
       {modal === 'read' &&
         msg &&
@@ -329,7 +340,25 @@ function App() {
               select a contract and Enter to review it. Escape closes a file. M opens this manual, P
               opens the playground, S opens settings and N opens the next-day confirmation.
             </p>
-            <h3>Personnel files · v0.9.2</h3>
+            <h3>Off duty · v0.9.3</h3>
+            <p>
+              Press O at base or open Off duty in Personnel. Pairs compares both sides of every
+              relationship. Company keeps their conversations. Soldiers at base can make their own plans,
+              visit a wounded friend or confront a colleague. You can arrange one meeting a day. Allow
+              three days between appointments for the same pair.
+            </p>
+            <p>
+              Rehearse calls to recognise each other's messages sooner. Watch each other lets a nearby
+              soldier spot distress earlier, briefly holding fire. Either replaces the pair’s earlier
+              routine for three shared deployments. A dispute delays calls for two shared deployments.
+              Clear the air to ease it, or share a meal to build a bond without changing a routine.
+            </p>
+            <p>
+              Real help, verified reports and reliable cover earn one step per operation. At three steps
+              a familiar voice speeds up radio exchanges even without rehearsal. Friendly fire or lost
+              cover costs a step. In a replay use Inspector → People and Next bond to see these effects.
+            </p>
+            <h3>Personnel files · v0.9.3</h3>
             <p>
               Open a name in Personnel or a field report. Career keeps each operation and major event.
               Search for a name or operation and select an entry to read it. Read in order groups the

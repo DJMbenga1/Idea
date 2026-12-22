@@ -1,3 +1,5 @@
+import { perspective, together } from './companyLife'
+import { PairRoutine, Transcript } from './offDuty'
 import { AfterAction, MemoryCard } from './afterAction'
 import { canReview } from './debrief'
 import { answer } from './conversations'
@@ -835,7 +837,7 @@ function Temperament({ s, f, open, ui, active }: Props) {
     </div>
   )
 }
-function Relations({ s, f, ui, active, open }: Props) {
+function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) {
   const c = ui.c
   const peers = everyone(c)
     .filter((v) => v.id !== s.id && !c.pool.includes(v))
@@ -869,10 +871,11 @@ function Relations({ s, f, ui, active, open }: Props) {
         b.shared.length - a.shared.length ||
         b.bond - a.bond,
     )
-  const [id, choose] = useState<number>()
+  const [id, choose] = useState<number | undefined>(peer)
   const focus = peers.find((p) => p.v.id === id) ?? peers[0]
   const v = focus?.v
   const linked = !!v && s.partner === v.id
+  const visits = v ? (c.encounters?.filter((e) => together(e, s.id, v.id)) ?? []) : []
   const lessonsGiven = v ? (c.files[v.id]?.growth?.sessions[s.id] ?? 0) : 0
   const lessonsTaken = v ? (f.growth?.sessions[v.id] ?? 0) : 0
   return (
@@ -971,6 +974,11 @@ function Relations({ s, f, ui, active, open }: Props) {
                 </div>
               ))}
             </div>
+            {((active && c.team.includes(v)) || !!visits.length) && (
+              <button className="fileLink messArchive" onClick={() => ui.offDuty(s.id, v.id)}>
+                Off duty · {visits.length} talks · {perspective(s, v)} ↗
+              </button>
+            )}
             {active && c.team.includes(v) && (
               <>
                 <div className="pairDecision">
@@ -1008,6 +1016,13 @@ function Relations({ s, f, ui, active, open }: Props) {
                 End partnership
               </button>
             )}
+            {active && c.team.includes(v) && (
+              <>
+                <PairRoutine s={s} v={v} />
+                <PairRoutine s={v} v={s} />
+              </>
+            )}
+            {visits.length > 0 && <Transcript ui={ui} e={visits.at(-1)!} />}
             {s.recollections
               ?.filter((m) => m.peer === v.id)
               .map((m) => (
@@ -1362,11 +1377,13 @@ export function Dossier({
   s,
   close,
   initial,
+  peer,
 }: {
+  peer?: number
   ui: UI
   s: Soldier
   close: () => void
-  initial?: 'Debrief'
+  initial?: 'Debrief' | 'Relationships'
 }) {
   const c = ui.c,
     f = c.files[s.id]
@@ -1447,7 +1464,7 @@ export function Dossier({
           ) : tab === 'Statistics' ? (
             <Statistics {...p} />
           ) : tab === 'Relationships' ? (
-            <Relations {...p} />
+            <Relations {...p} peer={peer} />
           ) : tab === 'Medical' ? (
             <Medical {...p} />
           ) : tab === 'Development' ? (

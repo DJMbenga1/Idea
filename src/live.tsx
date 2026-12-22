@@ -539,7 +539,7 @@ export function Live({
       advance(1)
     } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
-    if (found && (stop === 'interaction' || stop === 'memory' || stop === 'habit')) {
+    if (found && (stop === 'bond' || stop === 'interaction' || stop === 'memory' || stop === 'habit')) {
       mark(undefined)
       requestReview((previous) => ({ tab: 'People', sequence: (previous?.sequence ?? 0) + 1 }))
     }

@@ -68,7 +68,8 @@ export type UI = {
   c: Company
   go: (page: Page) => void
   change: (fn: (draft: Company) => void) => void
-  profile: (id: number, tab?: 'Debrief') => void
+  offDuty: (a?: number, b?: number) => void
+  profile: (id: number, tab?: 'Debrief' | 'Relationships', withId?: number) => void
   brief: (m: Mission) => void
   read: (i: number) => void
   report: (r: Report) => void
@@ -424,6 +425,11 @@ export function Overview({ ui }: { ui: UI }) {
           {c.team.length === 0 && <p>No personnel assigned.</p>}
           <div className="fileEnd">
             {strength(c) < maxTeam && <button onClick={() => go('Recruitment')}>[+] Recruit</button>}
+            {(c.team.length >= 2 || !!c.encounters?.length) && (
+              <button onClick={() => ui.offDuty()}>
+                [O] Off duty{c.encounters?.at(-1)?.day === c.day ? ' •' : ''}
+              </button>
+            )}
             <button onClick={() => go('Personnel')}>Personnel ({c.team.length}) &gt;</button>
           </div>
         </section>
@@ -548,6 +554,28 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
     deputies: [appointed, null],
   }
   const size = team.length
+  const active = team.slice(0, size - res)
+  const routines = active.flatMap((a, i) =>
+    active.slice(i + 1).flatMap((b) => {
+      const av = a.links?.[b.id]?.plan,
+        bv = b.links?.[a.id]?.plan
+      if (!av && !bv) return []
+      const line =
+        av && av.kind === bv?.kind
+          ? last(a) + ' & ' + last(b) + ' · ' + av.kind + ' · ' + av.left + ' left'
+          : [
+              av && last(a) + ' → ' + last(b) + ' · ' + av.kind,
+              bv && last(b) + ' → ' + last(a) + ' · ' + bv.kind,
+            ]
+              .filter(Boolean)
+              .join(' / ')
+      return [
+        <button key={a.id + '-' + b.id} className="briefPair" onClick={() => ui.offDuty(a.id, b.id)}>
+          {line} ↗
+        </button>,
+      ]
+    }),
+  )
   return (
     <div className="grid planning">
       <div className="flow">
@@ -637,6 +665,7 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
       <div className="flow">
         <section className="panel">
           <PanelTitle title="Deployment" count={size} />
+          {!!routines.length && <div className="briefLinks">{routines}</div>}
           {c.team.map((v) => {
             const r = c.files[v.id]?.request
             if (!r?.promised) return null
@@ -780,6 +809,13 @@ export function Personnel({ ui }: { ui: UI }) {
         </Metric>
         <Metric title="Ready">{c.team.filter(ready).length}</Metric>
         <Metric title="Daily cost">{cash(payroll(c))}</Metric>
+        <button
+          className="secondary"
+          onClick={() => ui.offDuty()}
+          disabled={c.team.length < 2 && !c.encounters?.length}
+        >
+          [O] Off duty
+        </button>
         <button className="primary" disabled={bankrupt(c)} onClick={() => ui.go('Recruitment')}>
           <UserPlus />
           Recruit
@@ -839,6 +875,12 @@ export function Personnel({ ui }: { ui: UI }) {
         </section>
       )}
       <section className="panel">
+        {c.encounters?.length ? (
+          <button className="row archiveName" onClick={() => ui.offDuty()}>
+            <b>Off duty · {date(c.encounters.at(-1)!.day)}</b>
+            <span>{c.encounters.at(-1)!.title} ↗</span>
+          </button>
+        ) : null}
         <PanelTitle title="Company roster" />
         {c.team.map((s) => (
           <SoldierRow full s={s} key={s.id} ui={ui} />
@@ -1176,6 +1218,11 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
             <button className="primary" onClick={() => ui.go('Overview')}>
               Continue <ArrowRight />
             </button>
+            {(ui.c.team.length >= 2 || !!ui.c.encounters?.length) && (
+              <button className="secondary" onClick={() => ui.offDuty()}>
+                Off duty
+              </button>
+            )}
             <button className="secondary" onClick={replay}>
               <Play size={14} />
               Replay

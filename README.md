@@ -10,6 +10,29 @@ The overview combines the morning report, a dithered aerial photograph of the Or
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
+## v0.9.3 · Off duty
+
+Press **O** at base or choose **Off duty** on the duty roster. **Company** lists conversations in date order. **Pairs** puts the most strained relationships first. Select any two people to compare trust, bond and tension in each direction. Use **File ↗** to open that soldier's view of the relationship.
+
+### At base
+
+- Soldiers can seek each other out while off deployment and away from training. A medic recovering in the infirmary might get a visit, or two old hands might talk about a friend they lost. Who approaches whom depends on temperament, shared events and recent conversations. They may argue, apologise or put in a good word for a third colleague. A recommendation can raise trust a little. Only direct experience earns credit for reliability.
+- You can arrange **one meeting per company per day**. Wait three days between appointments with the same pair. The soldiers’ own conversations leave this slot available. Sharing a meal helps morale and friendship. Clearing the air eases tension. A serious rivalry can take several talks to resolve.
+- **Rehearse calls** or **Watch each other** to set a pair's routine for their next three shared deployments. Choosing one replaces their previous routine. Both must be fit and willing. The arrangement is independent of their assigned field partners. Keep one at base or in reserve to preserve the remaining uses.
+- Each conversation stays in both service files. Look below a conversation for the time the pair first used their agreement. **Open report** leads to the original battle while its replay is available. The written record survives after that.
+
+### In combat
+
+| Relationship | What changes |
+| --- | --- |
+| Short calls | The listener recognises the other soldier’s radio messages 35% faster. The original sighting still ages in transit. |
+| Buddy check | A soldier looks for signs of distress earlier, even a little farther away. He must be able to see the other man nearby on the same level. He pauses fire for 0.45 seconds when he checks in. |
+| Friction | A dispute, lost cover or friendly fire can add 0.35 seconds to the listener’s radio delay for two shared operations. Mediation or reliable support can end it sooner. |
+| Familiar voice | Verified calls, kept cover, reassurance and rescue can earn one step per deployment. Three steps reduce radio delay by 12% without rehearsal. Losing cover or suffering friendly fire costs a step. |
+| Returning a favour | A soldier who received help gives his benefactor more weight when choosing whom to cover. Empathy affects the choice. A pinned or unavailable teammate can still be ruled out. |
+
+**Try this in Playground.** Reset setup, keep Belov Mill in clear daylight with seed **42822**, edit Gold's Marek Voss and select **Teammate → Andrej Petric**. Set **Off duty → Buddy check**, start the battle and choose **Next bond**. At 9.60 seconds Voss checks on Petric. Compare the same setup with **Off duty → None**. Petric has yet to receive that check at ten seconds. **Inspector → People** shows each soldier’s perspective. The Playground editor changes the selected soldier’s side of a relationship. A campaign meeting can affect both people.
+
 ## v0.9.2 · Field memories and coaching
 
 Open **Personnel → Debrief** after a battle. A soldier can trust Petric's radio calls and still hesitate to cross a street under his cover. Select a card under **What he remembers** to read the original incident. **Decisions in the field** shows when a memory or habit influenced a later choice. During playback, select the soldier and open **Inspector → People**. **Next memory** and **Next habit** stop at those decisions.
@@ -20,7 +43,7 @@ Open **Personnel → Debrief** after a battle. A soldier can trust Petric's radi
 
 ### Watch one memory change a decision
 
-Open **Playground → Reset setup**. Leave Belov Mill, daylight, seed **42822** and both squads unchanged. Set Marek Voss's **Initiative** to **50**. At 7.325 seconds he rates **Advance** at 71 and **Check contact** at 68.
+Open **Playground → Reset setup** and choose **Simulation → v0.9.2 — Field memories**. Leave Belov Mill, daylight, seed **42822** and both squads unchanged. Set Marek Voss's **Initiative** to **50**. At 7.325 seconds he rates **Advance** at 71 and **Check contact** at 68.
 
 Run again with **Memory of → Andrej Petric** and **Past incident → Verified call**. Use **Next memory** with Voss selected. He rates **Check contact** at 75 and turns to verify Petric's report. He still needs his own sighting. If the same memory belongs to Evan Hayes, Voss advances as before.
 
@@ -67,11 +90,10 @@ Select a name in **Personnel**, a debrief or the duty roster. Applicants have a 
 
 The regular standalone edition starts a new company when there is no saved game. The optional veteran edition opens Marek Voss's file after 50 simulated deployments. It uses its own browser save slot. **Settings → Restore veteran campaign** resets only that example.
 
-In the v0.9.2 veteran edition, try these before advancing the day.
+In the v0.9.3 veteran edition, open Voss’s **Relationships** tab and choose **Andrej Petric → Off duty**. Read their conversations from **An empty chair** through **Clearing the air** and **A second chance**. After losing Hayes they disagreed over a lapse in cover. A later report that Petric verified helped rebuild trust.
 
-1. Open Voss's **Debrief** and select **Petric · Verified call**. The card leads back to Hollow Pine on 10 June. Voss drew on that experience during Crosswind, his 50th deployment. **Career → Read in order** shows his five chapters.
-2. From Voss's **Relationships**, choose **Andrej Petric → Open file → Debrief**. Petric normally looks after others. Choose **Checks reports** or **Takes the lead** and select **Give feedback** to change his active habit. Both choices come from what he did on Crosswind.
-3. In Voss's **Personality** tab, select **Make a promise**. Pair him with Petric under **Relationships**. Close the file, use **N** and **Confirm** to rest for a day, then deploy both on the next contract. Check Voss's **Career** for the result.
+- To follow an agreement into combat, open **Company** and select Parker and Petric’s **Talking it through** on 12 June. Their first short call is recorded under **Cold Front** at 25.40 seconds. Open the report to replay the battle.
+- Before advancing the day, visit Voss’s **Personality** and choose **Make a promise**. Assign Petric as his partner under **Relationships**. Arrange a radio rehearsal through **Off duty**. Close the file, rest the company for a day with **N** and **Confirm**, then deploy them together. Check the briefing, the replay’s **Next bond** control and Voss’s **Career**.
 
 To build both editions from source after installing dependencies, run the following commands.
 
@@ -225,7 +247,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.2.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.3.
 
 ## Physical reality in 0.6.12
 
@@ -477,7 +499,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.1 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.2. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.2 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.3. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -587,6 +609,7 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
 - `src/social.ts` tracks individual tendencies, trust, reports and nearby interactions. `src/growth.ts` connects those events to friendships, coaching and learning. `src/conversations.ts` handles meetings and checks promises against actual assignments.
+- `src/companyLife.ts` selects off-duty conversations, handles appointments and records how an agreement played out. `src/links.ts` holds the small amount of relationship history needed during combat. `src/offDuty.tsx` presents both perspectives and links them to field reports.
 - `src/impressions.ts` defines personal memories and field habits. `src/debrief.ts` turns recorded incidents into memories, tracks practice and applies feedback. `src/afterAction.tsx` connects conversations to the service file.
 - `src/career.ts` maintains service files. `src/dossier.tsx` displays them and `src/serviceBook.ts` writes the chapters and printable records.
 - `src/arena.ts` defines map layouts, elevation, line of sight and routes on both floors. `src/buildings.ts` constructs the rooms and handles doors, stairs and window assignments.
