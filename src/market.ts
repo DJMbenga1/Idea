@@ -1,3 +1,4 @@
+import { freight } from './world'
 import type { Company } from './campaign'
 import { post } from './ledger'
 import { addAsset, caliber, slots, spec, type Product, type Asset, loadRounds } from './logistics'
@@ -51,7 +52,9 @@ export function listings(c: Company, network: number) {
     const factor = surplus ? 0.44 + 0.17 * rng() : 1 + (rng() - 0.5) * 0.24 - standing * 0.04
     const base = spec({ slot, model }).price
     const opening = c.day === 1 && !surplus
-    const price = opening ? base : Math.max(1, Math.round(base * factor))
+    const price = opening
+      ? base
+      : Math.max(1, Math.round(base * factor * (1 + freight(c, network) / 100)))
     const common = ['Ammo', 'Magazine', 'Dressing'].includes(slot)
     const unavailable = !opening && network !== 0 && rng() < (surplus ? 0.48 : 0.23 - standing * 0.04)
     const quantity = unavailable

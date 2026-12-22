@@ -254,6 +254,8 @@ export function random(seed: number) {
 export type Order = 'Balanced' | 'Advance' | 'Hold' | 'Withdraw' | 'Reinforce'
 export type Route = 'North' | 'Center' | 'South'
 export interface Mission {
+  task?: import('./operations').Task
+  stage?: 1 | 2
   rescue?: boolean
   defend: boolean
   name: string

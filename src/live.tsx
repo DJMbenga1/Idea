@@ -1,3 +1,4 @@
+import { objectiveLabel, timedDefense } from './operations'
 import { rescueCases, nextCase } from './rescue'
 import { graphicEffects, traumaCues, injuryEffect, type TraumaCue } from './trauma'
 import { Channel, PartnerCamera, type SecondFeed } from './paired'
@@ -1992,9 +1993,13 @@ export function Live({
                       ? drillResult(b)
                       : b.plan.elimination
                         ? 'Elimination · active'
-                        : b.plan.mission.defend
-                          ? 'Defend A · 60s'
-                          : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') + captureTime + 's'}
+                        : b.plan.mission.task
+                          ? objectiveLabel(b)
+                          : b.plan.mission.defend
+                            ? 'Defend A · 60s'
+                            : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') +
+                              captureTime +
+                              's'}
                 </label>
                 {!exercise &&
                   b.progress.map((n, i) =>
@@ -2011,7 +2016,9 @@ export function Live({
                         </span>
                         {active(i)}
                       </div>
-                    ) : b.plan.mission.defend && !i ? (
+                    ) : (b.plan.mission.task
+                        ? timedDefense(b.plan.mission.task)
+                        : b.plan.mission.defend) && !i ? (
                       <div key={0} className="gold">
                         <span>Hold</span>
                         <span className="meter">
@@ -2025,7 +2032,10 @@ export function Live({
                         <span className="meter">
                           <i style={{ width: (100 * n) / captureTime + '%' }} />
                         </span>
-                        {Math.min(captureTime, n).toFixed(1)}s
+                        {i === 0 && b.plan.mission.task === 'Evacuation'
+                          ? (Math.min(captureTime, n) * 2).toFixed(1)
+                          : Math.min(captureTime, n).toFixed(1)}
+                        s
                       </div>
                     ),
                   )}
@@ -2110,7 +2120,9 @@ export function Live({
           <div className="radio">
             <CrosshairIcon size={18} />
             {rescue ? (
-              <span>Lifeline · {b.pickup} pickup</span>
+              <span>
+                {b.plan.mission.name} · {b.pickup} pickup
+              </span>
             ) : drill ? (
               <span>Evacuate both casualties · 60s</span>
             ) : (

@@ -1,3 +1,4 @@
+import { CampaignMap } from './campaignMap'
 import { Barracks } from './barracks'
 import { tired } from './nights'
 import { priority } from './outlookFile'
@@ -55,6 +56,7 @@ const pages = {
   Training,
   Finances: Finance,
   Reports,
+  Map: CampaignMap,
 }
 const programs = Object.keys(pages) as Page[]
 type Dialog = 'barracks' | 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
@@ -76,6 +78,7 @@ function start(): Company {
 }
 function App() {
   const [c, setCompany] = useState(start),
+    [sector, selectSector] = useState(c.world.commitment?.map ?? 0),
     [saved, setSaved] = useState(true),
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog | undefined>(example ? 'profile' : undefined),
@@ -86,6 +89,7 @@ function App() {
   const [bookmark, mark] = useState<Bookmark>()
   const [other, showOther] = useState<number>()
   const [pair, choosePair] = useState<number[]>()
+  const [dealer, selectDealer] = useState<number>()
   const [quartermaster, selectOperator] = useState<number>()
   const [student, chooseStudent] = useState<UI['student']>()
   const [job, brief] = useState<Mission>(),
@@ -112,7 +116,8 @@ function App() {
       return draft
     })
   }
-  function go(p: Page) {
+  function go(p: Page, network?: number) {
+    selectDealer(network)
     setPage(p)
     show(undefined)
     brief(undefined)
@@ -120,6 +125,9 @@ function App() {
     window.scrollTo(0, 0)
   }
   const ui: UI = {
+    sector,
+    selectSector,
+    dealer,
     c,
     change,
     go,
@@ -207,7 +215,7 @@ function App() {
       if (key === 'escape') {
         brief(undefined)
         report(undefined)
-      } else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
+      } else if (/^[0-9]$/.test(key)) go(programs[(Number(key) || 10) - 1])
       else if (key === '+' && !end) go('Recruitment')
       else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
       else if (key === 'b') ui.barracks()
@@ -264,7 +272,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.7</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · Phase 5</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -275,17 +283,17 @@ function App() {
           {programs.map((p, i) => (
             <button
               key={p}
-              aria-keyshortcuts={String(i + 1)}
+              aria-keyshortcuts={String((i + 1) % 10)}
               aria-current={(r ? 'Reports' : job ? 'Contracts' : page) === p ? 'page' : undefined}
               onClick={() => go(p)}
             >
-              <span>{i + 1}</span>
+              <span>{(i + 1) % 10}</span>
               {p}
             </button>
           ))}
         </nav>
         <main>
-          {(job || r || page !== 'Overview' || end) && (
+          {(job || r || (page !== 'Overview' && page !== 'Map') || end) && (
             <div className="heading">
               {(job || r) && (
                 <button
@@ -409,18 +417,33 @@ function App() {
             <h3>Vardania, March 1986</h3>
             <p>
               War broke out when the Soviet Army crossed the Orna. U.S. troops are fighting back.
-              Blackridge is an independent private military company. Each day each army offers two jobs,
-              including one small patrol. Pick one client per day. You can switch sides tomorrow.
+              Blackridge is an independent private military company. Each army normally offers two jobs,
+              including one small patrol. A two-day agreement reserves tomorrow if you win the first
+              stage. Refit and deploy again for a completion premium, or rest to break the agreement at a
+              cost of one point of standing.
             </p>
             <p>
               A win adds two points of standing with your client and costs one with the enemy. Failure or
               withdrawal costs one with the client. Each point changes that army’s offers by 5%, up to
-              20% in either direction. Rest leaves standing unchanged.
+              20% in either direction. Rest leaves standing unchanged unless you abandon a second stage.
             </p>
             <p>
-              Victory puts the sector under your client’s control. Defeat or withdrawal gives it to the
-              enemy. A timeout leaves the sector contested. Check the contract board to see who holds
-              each sector.
+              Capture, convoy, recovery, village and facility jobs decide control. Victory gives the
+              sector to your client. Defeat or withdrawal gives it to the other army. Timeouts leave
+              contested ground. Other jobs affect local conditions while leaving the flag in place.
+            </p>
+            <h3>Campaign map · 0</h3>
+            <p>
+              Use the arrows or click a sector. The bar tracks the front. Rival companies, neighbouring
+              garrisons and Parliament shift it every night, even when Blackridge rests. A push into
+              either coloured end takes the sector. A garrison losing most of its advantage withdraws.
+              Newly visited sectors get two nights of respite.
+            </p>
+            <p>
+              Shortages and displacement raise larger contracts’ fees. Supply and trust cut dealer
+              freight costs. Shelter civilians to earn trust and contacts. Structural damage drives
+              families out and harms trust. Recruit sources on the map or complete reconnaissance to
+              reveal rival moves and face one fewer hostile on larger jobs.
             </p>
             <h3>Build Blackridge</h3>
             <p>
@@ -999,7 +1022,14 @@ function App() {
           'Advance to ' + date(c.day + 1) + '?',
           <>
             <p>
-              Rest the company for one day. The four daily offers will expire.
+              Rest the company for one day. The front will move and daily offers expire.
+              {c.world.commitment && (
+                <strong className="red">
+                  {' '}
+                  This abandons {c.world.commitment.name} and costs one point of{' '}
+                  {c.world.commitment.client} standing.
+                </strong>
+              )}
               {!c.lifeline && ' Operation Lifeline will remain available.'} Wounded operators recover a
               day and healthy trainees progress toward their next improvement.
             </p>
@@ -1029,7 +1059,7 @@ function App() {
                 className="primary"
                 onClick={() => {
                   change((d) => advance(d))
-                  go(page === 'Training' && !job && !r ? 'Training' : 'Overview')
+                  go((page === 'Training' || page === 'Map') && !job && !r ? page : 'Overview')
                 }}
               >
                 Confirm <ChevronsRight />

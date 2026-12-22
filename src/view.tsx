@@ -1,3 +1,4 @@
+import { objectiveLabel } from './operations'
 import { wetness } from './precipitation'
 import { treeShadows } from './canopy'
 import { bloodGround, bloodAir } from './blood'
@@ -12,7 +13,7 @@ import { flareMarker } from './flareView'
 import { Environment } from './environment'
 import { floorView, type Floor, type FloorView } from './floors'
 import { cutaway, undergrowth, lighting, weather, yard, frontLine } from './atmosphere'
-import { pickupPoint, convoy } from './lifeline'
+import { pickupPoint, convoy, beacon } from './lifeline'
 import { needsAid, urgency, untreatedSeconds } from './triage'
 import { solid } from './tumble'
 import { outline } from './prism'
@@ -440,7 +441,8 @@ export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
       g.setLineDash([1, 1])
       if (plan.mission.rescue) {
         const q = pickupPoint(plan.route)
-        for (const p of convoy) {
+        for (const i of convoy.keys()) {
+          const p = beacon(plan.mission, i)
           line(g, '#ffc966', 0.35, p.x, p.y * scaleY, q.x, q.y * scaleY)
           oval(g, '#ffc966', p.x, p.y * scaleY, 1.4, 1.4)
         }
@@ -449,6 +451,15 @@ export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
         g.fillRect(q.x - 1.65, q.y * scaleY - 0.48, 3.3, 0.96)
         g.fillRect(q.x - 0.48, q.y * scaleY - 1.65, 0.96, 3.3)
       } else {
+        if (plan.mission.task === 'Convoy escort' || plan.mission.task === 'Recovery') {
+          const second = objective(!plan.mission.defend)
+          line(g, '#88efbf', 0.35, 27, 25, 50, 25)
+          oval(g, '#0b2b1c', second.x, 25, 1.9, 1.9)
+          g.fillStyle = '#88efbf'
+          g.font = 'bold 2.5px monospace'
+          g.textAlign = 'center'
+          g.fillText('2', second.x, 25.8)
+        }
         if (plan.adversary)
           line(g, colors[1], 0.42, 93, enemyY, objective(plan.mission.defend).x + 2, 25)
         line(g, colors[0], 0.42, 7, y, objective(plan.mission.defend).x - 2, 25)
@@ -483,7 +494,9 @@ export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
       ref={ref}
       aria-label={
         plan.mission.rescue
-          ? 'Convoy positions and ' + plan.route + ' pickup'
+          ? (plan.mission.task ? 'Aircrew positions and ' : 'Convoy positions and ') +
+            plan.route +
+            ' pickup'
           : plan.elimination
             ? 'Deployment preview'
             : 'Approach to junction A'
@@ -1068,6 +1081,28 @@ export function draw(
       overlay.fillText((upper ? '↓ G' : '↑ 2F') + ' · ' + count, 0, -10)
       overlay.restore()
     }
+  if (!cinema && !observer && b.plan.mission.task && !b.crew.length) {
+    const task = b.plan.mission.task
+    overlay.save()
+    if (task === 'Convoy escort' || task === 'Recovery') {
+      const other = objective(b.center.x === 50)
+      overlay.setLineDash([5 / scale, 5 / scale])
+      line(overlay, '#91f5d2', 1.5 / scale, other.x, screenY(b, other), b.center.x, screenY(b, b.center))
+      overlay.setLineDash([])
+      oval(overlay, '#91f5d2', other.x, screenY(b, other), 4 / scale, 4 / scale)
+    }
+    overlay.translate(b.center.x, screenY(b, b.center) - radius * scaleY)
+    overlay.scale(1 / scale, 1 / scale)
+    const caption = objectiveLabel(b).toUpperCase()
+    overlay.font = '600 12px Terminal, monospace'
+    overlay.textAlign = 'center'
+    const w = overlay.measureText(caption).width + 16
+    overlay.fillStyle = '#0b1d17ee'
+    overlay.fillRect(-w / 2, -19, w, 20)
+    overlay.fillStyle = '#ffe29b'
+    overlay.fillText(caption, 0, -5)
+    overlay.restore()
+  }
   if (!cinema && b.crew.length && !observer) {
     for (const route of ['North', 'Center', 'South'] as const) {
       const point = pickupPoint(route)

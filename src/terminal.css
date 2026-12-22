@@ -380,12 +380,15 @@ body::after {
 .columns {
   display: grid;
   align-items: center;
-  grid-template-columns: 1.5ch 9ch minmax(14ch, 1fr) 10ch 9ch;
+  grid-template-columns: 1.5ch 8ch 15ch minmax(0, 1fr) 9ch 7ch;
   gap: 6px;
   padding: 0 9px;
   width: 100%;
   min-height: 40px;
   justify-content: start;
+}
+.columns span:nth-child(4) {
+  font-size: 18px;
 }
 .columns span:last-child {
   text-align: right;

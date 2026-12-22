@@ -1,3 +1,4 @@
+import { duration, updateObjective } from './operations'
 import { fieldOutlook, observePressure, type FieldOutlook } from './outlook'
 import { sampleContacts } from './fallContacts'
 import { recordFix } from './experience'
@@ -13,7 +14,16 @@ import { fieldConditions, weatherEvent } from './weather'
 import { daylight, Environment } from './environment'
 import { overwatch, checkPost } from './buildings'
 import { beginDrill, drillResult, needsAid } from './triage'
-import { convoy, crewMember, handoff, rescueLimit, rescued, rescueTitle, strand } from './lifeline'
+import {
+  beacon,
+  convoy,
+  crewMember,
+  handoff,
+  rescueLimit,
+  rescued,
+  rescueTitle,
+  strand,
+} from './lifeline'
 import { type VoiceCue } from './voice'
 import { advanceDrag, releasePatient, type Drag } from './evacuation'
 import { humanState, recover, type Human } from './human'
@@ -425,6 +435,7 @@ export class Battle {
   order: Order
   pending?: { order: Order; due: number }
   outcome?: Outcome
+  leg = 0
   progress = [0, 0]
   leader?: Unit
   contact = false
@@ -474,7 +485,7 @@ export class Battle {
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
     this.center = objective(mission.defend)
-    this.duration = mission.defend ? 60 : limit
+    this.duration = mission.task ? duration(mission.task) : mission.defend ? 60 : limit
     if (livingRules(rules))
       this.environment = new Environment(
         plan,
@@ -535,20 +546,33 @@ export class Battle {
           i,
           this.units.map((v) => v.s.face),
         )
+        if (mission.task) {
+          s.name = (
+            mission.client === 'USA' ? ['Aaron Mills', 'Owen Drake'] : ['Lev Antonov', 'Ivan Melnik']
+          )[i]
+          s.origin = mission.client === 'USA' ? 'United States' : 'Soviet Union'
+        }
         const p = makeUnit(s, 0, team.length + i, team.length + convoy.length, 0)
         strand(p, i)
+        if (mission.task) Object.assign(p, beacon(mission, i))
         this.crew.push(p)
         this.units.push(p)
       }
       generateLooks(
         this.crew.map((p) => p.s),
-        'USA',
+        mission.client,
         mission.seed,
         this.units.filter((u) => u.convoyIndex == null).map((u) => u.s),
       )
       for (const v of this.allies)
         if (v.convoyIndex == null) for (const p of this.crew) v.squad.casualties.set(p.s.id, 0)
-      this.log('Convoy distress call · Both positions confirmed. Pickup at ' + this.pickup + '.')
+      this.log(
+        (mission.task
+          ? 'Aircrew beacons · Pickup at '
+          : 'Convoy distress call · Both positions confirmed. Pickup at ') +
+          this.pickup +
+          '.',
+      )
     }
     for (const u of this.units) {
       if (this.revision >= 22 && u.convoyIndex == null) {
@@ -1060,8 +1084,8 @@ export class Battle {
     const alive = this.units.filter(active)
     const present = alive.filter((u) => !u.lift && distance(u, this.center) <= radius)
     for (const side of [0, 1] as const) {
-      // Clearing the patrol buys time. Only a handoff completes the contract.
-      if (this.crew.length && side) continue
+      // Clearing a patrol alone cannot complete a rescue, delivery or observation.
+      if (side && (this.crew.length || this.plan.mission.task)) continue
       if (!alive.some((u) => u.side === side)) {
         if (!side && this.units.some((u) => u.reserve)) {
           for (const u of this.allies) u.reserve = false
@@ -1071,7 +1095,13 @@ export class Battle {
           return
         }
       }
-      if (this.crew.length || this.plan.elimination || (!side && this.plan.mission.defend)) continue
+      if (
+        this.plan.mission.task ||
+        this.crew.length ||
+        this.plan.elimination ||
+        (!side && this.plan.mission.defend)
+      )
+        continue
       if (present.some((u) => u.side === side) && !present.some((u) => u.side !== side)) {
         if (this.progress[side] === 0)
           this.log(
@@ -1088,9 +1118,14 @@ export class Battle {
         }
       } else this.progress[side] = 0
     }
+    if (this.plan.mission.task && !this.crew.length) {
+      updateObjective(this, present, 1 / hz)
+      if (this.outcome) return
+    }
     if (this.oppositionLeader?.down) this.oppositionLeader = succeed(this, this.oppositionLeader)
     if (this.leader?.down) this.leader = succeed(this, this.leader)
-    if (this.time >= this.duration) this.finish(this.plan.mission.defend ? 'Secured' : 'Timed out')
+    if (!this.plan.mission.task && this.time >= this.duration)
+      this.finish(this.plan.mission.defend ? 'Secured' : 'Timed out')
   }
 }
 

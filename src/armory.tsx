@@ -1,3 +1,4 @@
+import { freight, supplyRoute } from './world'
 import { useState } from 'react'
 import {
   Backpack,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react'
 import { Avatar, type UI } from './ui'
 import { Inspection } from './inspection'
-import { cash, weapons, last } from './model'
+import { cash, weapons, last, places } from './model'
 import {
   caliber,
   calibers,
@@ -130,9 +131,9 @@ function AssetRow({
 export function Armory({ ui }: { ui: UI }) {
   const { c, change } = ui
   const [selected, select] = useState(ui.quartermaster)
-  const [view, open] = useState<View>('Stores')
+  const [view, open] = useState<View>(ui.dealer == null ? 'Stores' : 'Dealers')
   const [filter, focus] = useState<Filter>('All')
-  const [network, choose] = useState(-1)
+  const [network, choose] = useState(ui.dealer ?? -1)
   const [receipt, notify] = useState<{ name: string; slot: Filter }>()
   const s = c.team.find((v) => v.id === selected) ?? c.team[0]
   const items = s ? issued(c, s.id) : []
@@ -353,7 +354,9 @@ export function Armory({ ui }: { ui: UI }) {
                     {offers[index - 1]?.n !== n && (
                       <div className="network">
                         <b>{dealer.name}</b>
-                        <small>{dealer.note}</small>
+                        <small>
+                          {dealer.note} · {places[supplyRoute[n]]} freight {freight(c, n)}%
+                        </small>
                       </div>
                     )}
                     <article className="supplyRow">

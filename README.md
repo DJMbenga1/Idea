@@ -4,6 +4,29 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## Phase 5 · A living Vardania
+
+Press **0** at base for the campaign map. Click a sector or use the arrow keys, turn the wheel to zoom and click the zoom readout to reset. Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Check the district wire for rival activity and compare the next morning’s front, freight rate and contracts.
+
+- **The war advances one day per deployment or rest.** Northstar works for the U.S. Army and Vympel Group works for the Soviet Army. They attempt to open supply routes and move to neighbouring sectors. Taking a job where a rival is active blocks its operation. Control changes when pressure reaches a coloured end of the bar. Neighbouring garrisons reinforce each other, but a long front stretches an army’s reserves. A weakening garrison can withdraw before the other army takes over. A sector you visit gets two nights of respite.
+- **Politics and trade affect the field.** Parliament changes policy every three days. The Home Guard backs the Americans and the Workers’ Front favours the Soviets. Control, shortages and VIP missions influence their strength. Strikes, curfews, levies and relief corridors affect supplies or civilian movements. Each sector supplies a dealer. Better stocks and trust lower freight costs after opening day.
+- **People remember.** Local trust, displaced residents and supply change after operations. Structural damage can offset a victory. The debrief records the immediate effects, then overnight trade and population movements appear on the map. Sources cost less where Blackridge is trusted. They report rival movements and let a larger deployment bypass one hostile without reducing pay.
+- **Contracts reflect local needs.** Shortages and displacement raise larger fees. Moderate contracts cover two consecutive deployments. Winning the first reserves the second day for the same client in that sector. Refit or change personnel overnight. Winning the second earns a $1,600 premium before the standing adjustment. Resting instead forfeits that stage and costs one standing point. A field loss ends the agreement. Both liaison offices resume normal offers afterward.
+- **Saves and recordings.** Existing companies keep their sector flags, battlefield damage, operation history and live orders. Local conditions start on the day of migration. Replays use the signed objective and leave the campaign alone. Time stops when the game is closed.
+
+| Assignment | Field objective |
+| --- | --- |
+| Convoy escort | Cover the western checkpoint for six seconds, then follow the column east for six more. |
+| Facility protection | Prevent a continuous 12-second enemy occupation for one minute or clear the patrol. |
+| Search and rescue | Recover two wounded aircrew at their beacon positions in 75 seconds. Each handoff pays half. Operation Lifeline remains a separate one-time rescue. |
+| Reconnaissance | Accumulate 12 seconds with an unpinned scout in the listening zone, even under contest. Success gives seven days of local intelligence. |
+| Evacuation | Cover three bus departures within 90 seconds. Each takes eight uninterrupted seconds and shelters up to 80 residents, even if the contract fails. |
+| Recovery | Hold the crash site for six seconds, then return the recorder to the western handoff for six seconds. |
+| Village defense | Protect the shelter for 75 seconds or clear the patrol. Enemy incursions add up to a 12-second limit. |
+| VIP protection | Keep the original leader on their feet and secure the meeting site with that leader for 12 consecutive seconds. |
+
+The field monitor models trucks, buses, the recorder and the envoy through zone objectives, checkpoint changes and the protective detail. The two wounded aircrew are individual casualties. Use **Advance** to push on to a second checkpoint.
+
 ## v0.9.7 · Field camera
 
 The v0.9.7 camera and simulation run alongside the v0.10.0 logistics preview, Barracks and combat psychology. The package version retains the logistics version with the camera release in its build metadata. The field monitor still uses muted colour at a maximum of 352 × 288 pixels.
@@ -18,7 +41,7 @@ Regular and Veteran campaigns have separate save slots. The combined build opens
 
 The overview combines the morning report, a dithered aerial photograph of the Orna crossing, the contract register and up to two personnel files, with available staff listed first. The 32 fictional identification photos are digitized at 40 × 40 pixels each.
 
-Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
+Use **0** for the campaign map, **1–9** for company sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
 ## v0.9.6 · Battlefield camera
 
@@ -269,9 +292,9 @@ The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring
 
 ## Cold War campaign
 
-- **Pick a client each morning.** Each army offers two contracts, including one against a two-person patrol. On day one, choose Dustfall for the U.S. Army or Sawmill for the Soviet Army. You can switch clients the next day. The four sectors rotate through the risk levels, with 12 named operations in total.
-- **Watch the front.** Victory puts the sector under the client's control. Defeat or withdrawal gives it to the opposing army. A timeout leaves it contested. The overview reports the latest outcome and the board tracks sector control. Control records the front line and leaves all contracts available.
-- **Manage both rates.** Winning adds two standing points with the client and subtracts one with the enemy. Every other result costs one point with the client. Each point changes that army’s payout by 5% of base pay, capped at ±20%. Resting leaves both rates unchanged. The briefing previews a win and each report preserves its own rates.
+- **Pick a client each morning.** Outside a second-stage commitment each army offers two contracts, including one against a two-person patrol. On day one, choose Dustfall for the U.S. Army or Sawmill for the Soviet Army. You can switch clients the next day. The four sectors rotate through the risk levels, with 12 named operations in total.
+- **Watch the front.** On capture, escort, facility, recovery and village assignments, victory puts the sector under the client's control. Defeat or withdrawal gives it to the opposing army. A timeout leaves it contested. Other tasks leave control unchanged.
+- **Manage both rates.** Winning adds two standing points with the client and subtracts one with the enemy. Losses cost one point with the client. A partial rescue preserves standing. Each point changes that army’s payout by 5% of base pay, capped at ±20%. Resting leaves both rates unchanged unless you abandon a second stage. The briefing previews a win and each report preserves its own rates.
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
@@ -821,6 +844,7 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 - `src/nights.ts` tracks sleep, the morning watch and relationship changes at base. `src/alertness.ts` applies response delays to new sightings. `src/barracks.tsx` connects the duty roster and morning log to replay evidence.
 - `src/outlook.ts` handles reminders in combat. `src/aftercare.ts` turns each soldier’s experiences into memories, changes in personality and recovery between operations. `src/outlookFile.tsx` links those records to replays and support choices.
 - `src/school.ts` handles teaching eligibility, daily forecasts, field experience, setbacks and instructor records. `src/drills.ts` evaluates prepared drills and local coaching during combat. `src/fieldSchool.tsx` connects the training plan and both service files to recorded decisions.
+- `src/world.ts` advances regional conditions, handles intelligence and generates campaign contracts. `src/campaignMap.tsx` displays the front. `src/operations.ts` resolves the new objectives.
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
 - `src/social.ts` tracks individual tendencies, trust, reports and nearby interactions. `src/growth.ts` connects those events to friendships, coaching and learning. `src/conversations.ts` handles meetings and checks promises against actual assignments.
@@ -853,6 +877,6 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 
 ## Scope
 
-Campaign contracts use four maps and two objectives, with up to 12 company operators and 14 opponents. Elimination is a playground option. The mill has open doorways. Soldiers can enter houses after a wall section falls. Crates, low barricades and mill walls can also break. Vegetation at the edges is decorative. Figures are enlarged for readability. The 16 roster identities use four shared facial textures with variation in skin tone, equipment and camouflage. Injury, ballistics and behavior are game approximations.
+Campaign contracts use four maps and a rotating set of objectives, with up to 12 company operators and 14 opponents. Elimination is a playground option. The mill has open doorways. Soldiers can enter houses after a wall section falls. Crates, low barricades and mill walls can also break. Vegetation at the edges is decorative. Figures are enlarged for readability. The 16 roster identities use four shared facial textures with variation in skin tone, equipment and camouflage. Injury, ballistics and behavior are game approximations.
 
 Generated artwork is under `public/art`. Third-party font, icon and runtime notices are in `public/notices.txt` and included in the standalone build.
