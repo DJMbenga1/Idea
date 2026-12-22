@@ -1,5 +1,5 @@
 import { recordRescue } from './rescue'
-import { changingStance } from './animation'
+import { changingAction, changingStance } from './animation'
 import { recallDrill, applied, witnessed } from './drills'
 import { memoryOf, strength } from './impressions'
 import { rememberDuring, careExchange, aidReach } from './social'
@@ -81,6 +81,7 @@ export function cancelAid(b: Battle, u: Unit) {
   if (!u.aid) return
   if (u.aid.patient.compression === u) u.aid.patient.compression = undefined
   if (u.aid.started) {
+    changingAction(b, u)
     recordRescue(b, u, u.aid.patient, 'Treatment interrupted')
     b.log(b.name(u) + ' · Treatment interrupted', 'neutral', u)
     const reason = u.aid.patient.dead
@@ -254,6 +255,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
     return false
   const self = patient === u
   if (!aid.started) {
+    changingAction(b, u)
     aid.started = true
     const use = recallDrill(b, u, 'First aid')
     if (use) {
@@ -318,6 +320,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
     if (supply.sparesMedical) supply.sparesMedical--
     else supply.kit = false
     if (aid.usePatientKit) b.log(b.name(u) + ' · Used ' + last(patient.s) + '’s dressing', 'neutral', u)
+    changingAction(b, u)
     u.lastTreatment = b.time
     u.aid = undefined
     u.nextThink = 0

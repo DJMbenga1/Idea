@@ -1,7 +1,7 @@
 import type { TraumaCue } from './trauma'
 import { rescueFrame, impactFrame, orbitCenter, orbitView, type Angles, type OrbitView } from './orbit'
 import { flybys } from './experience'
-import { animatedPose } from './animation'
+import { displayPose } from './playbackPose'
 import { observable } from './field'
 import { altitude } from './arena'
 import { clamp } from './model'
@@ -28,7 +28,7 @@ export function closeZoom(w: number, h: number) {
 // Track the actual torso rather than jumping to a different camera height
 // on the first frame of a stance change or fall.
 export function framing(b: Battle, u: Unit, time: number, size: number, cinema: boolean) {
-  const p = animatedPose(b.terrain, u, time)
+  const p = displayPose(b.terrain, u, time)
   const partner =
     u.drag?.patient ??
     u.draggedBy ??
@@ -42,7 +42,7 @@ export function framing(b: Battle, u: Unit, time: number, size: number, cinema: 
       y: ((ground(u) + ground(partner) - 1.13 * size) * 5) / 14,
       zoom: 0.69,
     }
-  const lead = u.down ? 0 : cinema ? 0.49 : 0.25
+  const lead = (1 - p.fall) * (cinema ? 0.49 : 0.25)
   const f = p.hip[0] * 0.6 + p.shoulders[0] * 0.4 + lead
   const r = p.hip[1] * 0.6 + p.shoulders[1] * 0.4
   const z = p.hip[2] * 0.68 + p.shoulders[2] * 0.32
@@ -52,7 +52,7 @@ export function framing(b: Battle, u: Unit, time: number, size: number, cinema: 
   return {
     x: u.x + size * (c * f - s * r),
     y: ((ground(u) + size * (s * f + c * r - z)) * 5) / 7,
-    zoom: u.down ? 0.89 : 1 + impact * 0.16 + 0.08 * Math.sin(time * 0.52 + u.slot),
+    zoom: 0.89 + (1 - p.fall) * (0.11 + impact * 0.16 + 0.08 * Math.sin(time * 0.52 + u.slot)),
   }
 }
 
@@ -124,7 +124,7 @@ export class TrackingShot {
       target.y = (target.y + y) / 2
     } else if ((style === 'Close' || style === 'Auto') && !u.down && !u.drag && !u.aid) {
       const { tight, widen } = style === 'Auto' ? autoFrame(u, time) : { tight: 1, widen: 0 }
-      const p = animatedPose(b.terrain, u, time)
+      const p = displayPose(b.terrain, u, time)
       const [f, r, z] = p.shoulders
       const closeX = u.x + Math.cos(p.angle) * (f + 0.22) - Math.sin(p.angle) * r
       const closeY =

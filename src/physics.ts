@@ -1,6 +1,6 @@
 import { recordInjury, injuryEffect } from './trauma'
 import { recordFlyby } from './experience'
-import { beginFall } from './animation'
+import { changingAction, beginFall } from './animation'
 import { criticalBlood } from './triage'
 import { speak } from './voice'
 import { releasePatient } from './evacuation'
@@ -157,6 +157,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   // A completely open path without plate work makes no new injury or accuracy credit.
   if (b.revision >= 10 && track && deposited <= 1e-10 && incident === penetrating) return
   const amount = factor * (deposited * transfer + (track?.trauma ?? 0) + (incident - penetrating) * 0.38)
+  changingAction(b, u, 0.092)
   u.balance = Math.max(0, u.balance - amount * (part === 'leg' ? 1.3 : 0.75))
   // Accuracy counts successful shots. A through shot may produce several wounds.
   if (r.from.side !== u.side && !r.credited) {

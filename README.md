@@ -4,6 +4,16 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## Watching a soldier move
+
+From **P → Reset setup**, choose **Day** and **Clear**. Start a battle, press **C** and select a soldier. Press **O** for Orbit, use the wheel to frame the boots and shoulders, and set **0.25×** for slow motion.
+
+- **Drava Pass, Marek Voss, 8–10 seconds.** Watch the planted boot as he turns. His hips shift over it while the shoulders turn back to steady the rifle.
+- **Karsk Valley, Rafael Costa, 15–17 seconds.** Watch the right arm draw in after the hit. Follow him again at 26 seconds to see how a fatal hit interrupts the stride.
+- **Belov Mill, Andrej Petric, 8–10 seconds.** Follow the leg wound through the fall. Stay with him to see the medic kneel, dress the wound and lift him.
+
+Playback at normal speed and below fills in movement between simulation ticks. Pause or step through the timeline to inspect the exact recorded tick. The movement pass keeps the existing combat rules and tape format.
+
 ## Camera v0.9.9 · Through the doorway
 
 Choose **P → Reset setup → Karsk Valley → Day → Clear** and start the battle. Press **C**, select **Evan Hayes**, then press **O** for Orbit. Slow to **0.5×** and press **H** to hide the controls. From 11 to 13 seconds, follow Hayes past the stairs and out of the house. Watch the patch of sunlight spread across the floor as the double doors swing open. Turn with **Q / E** to see the same moment from the other side.

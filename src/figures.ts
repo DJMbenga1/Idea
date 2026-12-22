@@ -5,7 +5,7 @@ import { airAt, fieldLights, lightLimit, orbitRange } from './fieldLight'
 import { canopyLight } from './canopy'
 import { wetness } from './precipitation'
 import { dressingSite, rollHand } from './aidMotion'
-import { mainWound, wrapping } from './rescue'
+import { mainWound, smooth, wrapping } from './rescue'
 import type { Wound } from './care'
 import { skull, stump, torsoWounds } from './injuryArt'
 import { flightAt, injuryEffect, releases, type Remnant } from './trauma'
@@ -17,7 +17,8 @@ import { Cloth } from './cloth'
 import { altitude } from './arena'
 import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
-import { animatedPose, localFloor } from './animation'
+import { displayPose } from './playbackPose'
+import { localFloor } from './animation'
 import { boltTravel, carriedMagazine, charging } from './weaponMotion'
 import { missing, limb, mix, offset, headPose, type Vec } from './body'
 import type { Unit, Battle } from './sim'
@@ -428,7 +429,7 @@ export class Figures {
     time: number,
     orbit = false,
   ) {
-    const skeleton = animatedPose(b.environment ?? b.map, u, time)
+    const skeleton = displayPose(b.environment ?? b.map, u, time)
     const { hip, head, shoulders, limbs, barrel, angle, fall } = skeleton
     this.turn.setFromAxisAngle(up, -angle)
     const factor = orbit ? 1 : (Math.SQRT2 * 5) / 7
@@ -671,17 +672,24 @@ export class Figures {
     this.headPivot.set(head[0], head[2], head[1])
     const treating = u.aid?.started
     const { scan, tilt, size } = headPose(u, time)
+    // Let the chin dip after the shoulders react. Blend the stunned tilt
+    // in and out while keeping the collision head on the recorded tick.
+    const hurt = smooth((time - u.woundTime) / 0.14) * smooth((u.stunnedUntil - time) / 0.18)
+    const nod = !treating && u.stunnedUntil > time ? tilt * hurt : tilt
     this.headSize = size
     this.neck.setFromEuler(
       new THREE.Euler(
         0,
         -scan + (signal && !signal.s.local ? signal.weight * 0.17 : 0),
-        tilt + (signal?.nod ?? 0),
+        nod + (signal?.nod ?? 0),
         'YXZ',
       ),
     )
-    if (fall > 0)
-      this.neck.slerp(frame.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, 0.55)), fall)
+    if (fall > 0) {
+      // Roll toward the lower shoulder as the torso settles.
+      const yaw = 0.51 * Math.tanh((right[2] - left[2]) * 7) + 0.18 * Math.sin(u.s.id + u.fell)
+      this.neck.slerp(frame.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, yaw)), fall)
+    }
     this.headgear(kit, head, face, open)
     if (radio) {
       this.oval(offset(head, -0.009, -0.112, 0.01), 0.049, 0.025, 0.061, black)
@@ -741,10 +749,20 @@ export class Figures {
           const floor = localFloor(b.environment ?? b.map, u)
           const lift = Math.max(0, end[2] - floor(end) - 0.091)
           const grade = (floor(offset(end, 0.15, 0, 0)) - floor(end)) / 0.15
-          const pitch = fall * 0.6 + (1 - fall) * (Math.atan(grade) - Math.min(0.43, lift * 3.3))
-          const ankle = new THREE.Quaternion().setFromEuler(
-            new THREE.Euler(j * fall * 0.8, -j * (0.1 + fall * 0.49), pitch, 'YXZ'),
-          )
+          // The heel rises first on toe-off, then the toes lift for landing.
+          // Once unsupported the ankle rolls with the individual shin.
+          const swing = clamp(lift / 0.105, 0, 1)
+          const flex = clamp((end[0] - start[0]) * 1.42 - 0.05, -0.42, 0.19)
+          const pitch = Math.atan(grade) + swing * flex
+          const ankle = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -j * 0.1, pitch, 'YXZ'))
+          if (fall > 0) {
+            const roll = clamp((start[1] - end[1]) * 2.5 + j * 0.33, -1.18, 1.18)
+            const toe = clamp(0.35 + (end[0] - start[0]) * 2, 0.04, 1.2)
+            ankle.slerp(
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(roll, -j * 0.55, toe, 'YXZ')),
+              fall,
+            )
+          }
           const foot = (x: number, y: number, z: number) => {
             const v = this.delta.set(x, z, y).applyQuaternion(ankle)
             return offset(end, v.x, v.z, v.y)
@@ -1186,7 +1204,7 @@ export class Figures {
     h: number,
     scale: number,
     gore: boolean,
-    time: number,
+    poseTime: number,
     shown: Unit[],
     orbit: {
       floors: FloorView
@@ -1195,6 +1213,7 @@ export class Figures {
       paint?: (g: CanvasRenderingContext2D) => void
     },
   ) {
+    const time = Math.max(b.time, poseTime)
     this.sizeFeed(w, h)
     const c = this.camera
     c.left = -w / (2 * scale)
@@ -1283,7 +1302,7 @@ export class Figures {
         const light = env?.illumination(u, time, shown) ?? 1
         this.brightness = brightness * (0.32 + 0.68 * light) * (env ? canopyLight(env, u, time) : 1)
         this.fabricLight = env && !env.sheltered(u) ? 1 - 0.27 * wetness(env, u, time) : 1
-        this.unit(u, b, gore, time, !!view)
+        this.unit(u, b, gore, poseTime, !!view)
         this.fabricLight = 1
         this.size = normal
       }

@@ -1,5 +1,5 @@
 import { recordRescue } from './rescue'
-import { transferPose } from './animation'
+import { changingAction, transferPose } from './animation'
 import { clear, distance, type Point } from './arena'
 import { handoff } from './lifeline'
 import { changeStance } from './care'
@@ -102,6 +102,7 @@ export function collect(b: Battle, u: Unit) {
 export function releasePatient(b: Battle, u: Unit) {
   if (!u.drag) return
   const p = u.drag.patient
+  if (u.drag.linked) changingAction(b, u)
   if (u.drag.linked && p.evacuatedAt == null) transferPose(b, p)
   // If the grip breaks mid-flight, the patient comes to rest on a landing.
   if (u.drag.linked && u.stair) {
@@ -142,6 +143,7 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
     return false
   }
   if (!drag.linked && !u.stair && !!u.lift === !!drag.pickup.lift && distance(u, drag.pickup) < 0.16) {
+    changingAction(b, u, 0.36)
     transferPose(b, p)
     recordRescue(b, u, p, 'Lift')
     drag.linked = true

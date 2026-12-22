@@ -1,3 +1,4 @@
+import { recordStride } from './locomotion'
 import { fieldOutlook, observePressure, type FieldOutlook } from './outlook'
 import { sampleContacts } from './fallContacts'
 import { recordFix } from './experience'
@@ -1033,7 +1034,10 @@ export class Battle {
     if (this.outcome) return
     for (const u of this.units) {
       vitals(this, u, 1 / hz)
-      if (active(u)) this.update(u)
+      if (active(u)) {
+        this.update(u)
+        recordStride(u, this.time, 1 / hz)
+      }
     }
     this.traces = this.traces.filter((t) => this.time - t.when < 0.52)
     if (this.rounds.length) this.rounds = advanceRounds(this, this.rounds, 1 / hz)

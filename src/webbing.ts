@@ -1,4 +1,4 @@
-import { gait } from './animation'
+import { gait, locomotion } from './locomotion'
 import { mix, offset, type Vec } from './body'
 import { clamp } from './model'
 import type { Unit } from './sim'
@@ -7,7 +7,7 @@ import type { Unit } from './sim'
 // analytically keeps the gear in sync even when replaying frame by frame.
 export function flex(u: Unit, time: number) {
   const phase = 2 * Math.PI * gait(u).phase
-  const run = u.moving ? clamp(Math.hypot(u.velocity.x, u.velocity.y) / 3, 0, 1) : 0
+  const run = u.down ? 0 : clamp(locomotion(u, time).speed / 3, 0, 1)
   const age = Math.max(0, time - u.lastShot)
   const kick = Math.sin(age * 27) * Math.exp(-age * 5)
   return { lateral: run * Math.sin(phase - 0.85), bounce: run * Math.cos(phase * 2 - 0.4) + 1.25 * kick }

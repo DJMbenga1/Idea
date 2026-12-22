@@ -1,3 +1,4 @@
+import { captureStep } from './playbackPose'
 import { rescueCases, nextCase } from './rescue'
 import { graphicEffects, traumaCues, injuryEffect, type TraumaCue } from './trauma'
 import { Channel, PartnerCamera, type SecondFeed } from './paired'
@@ -107,6 +108,7 @@ function FrontTracker({ b, enabled, toggle }: { b: Battle; enabled: boolean; tog
   )
 }
 
+const finishTime = 1.55
 const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
 
 export function Live({
@@ -874,8 +876,11 @@ export function Live({
       update()
     }
   }
-  function advance(n: number) {
-    for (let i = 0; i < n && !b.outcome; i++) tick(b, initial.current)
+  function advance(n: number, capture = false) {
+    for (let i = 0; i < n && !b.outcome; i++) {
+      if (capture && i === n - 1) captureStep(b, hz)
+      tick(b, initial.current)
+    }
     if (b.tick >= furthest.current.tick) furthest.current = b
   }
   function skip() {
@@ -1087,6 +1092,7 @@ export function Live({
     let frame = 0,
       t = performance.now(),
       acc = 0,
+      interpolating = false,
       lastUI = -1000,
       saved = b.tick
     const watched = inspecting ? subject : undefined
@@ -1102,9 +1108,10 @@ export function Live({
         acc -= n
         const before = b.time
         const steps = watchUntil == null ? n : Math.min(n, watchUntil - b.tick)
+        if (steps > 0) interpolating = speed <= 1
         if (autoPause && !flight && watchUntil == null) {
           for (let i = 0; i < steps && !b.outcome; i++) {
-            advance(1)
+            advance(1, interpolating && i === steps - 1)
             if (b.units.some((u) => !u.side && u.fell === b.time && needsAid(u))) {
               pause(true)
               inspect(0)
@@ -1114,7 +1121,7 @@ export function Live({
               break
             }
           }
-        } else advance(steps)
+        } else advance(steps, interpolating)
         if (watchUntil != null && (b.tick >= watchUntil || b.outcome)) {
           pause(true)
           mark({ tick: b.tick, id: selected, signal, collapse })
@@ -1134,9 +1141,12 @@ export function Live({
           if (b.outcome) update()
         }
       }
-      // Let the last hit and fall finish without advancing the recorded result.
-      if (b.outcome && !flight)
-        tail.current = Math.min(1.55, tail.current + clamp((now - t) / 1000, 0, 0.15))
+      // Keep the last landing at playback speed. Showing the results bar
+      // mid-fall would resize both lenses and jump the subject up the frame.
+      if (b.outcome && !flight && !paused && !document.hidden && tail.current < finishTime) {
+        tail.current = Math.min(finishTime, tail.current + speed * clamp((now - t) / 1000, 0, 0.15))
+        if (tail.current === finishTime) update()
+      }
       t = now
       if (now - lastUI > 95 && ((!paused && !b.outcome) || lastUI < 0)) {
         update()
@@ -1198,11 +1208,15 @@ export function Live({
           cam.zoom += (desired - cam.zoom) * 0.08
         }
       }
+      // Show the interval between the last two completed ticks. Pausing,
+      // stepping or seeking always displays the exact selected tick.
+      const between = interpolating && !paused && !b.outcome && !confirm && !document.hidden
+      const renderTime = b.time + tail.current - (between ? (1 - acc) / hz : 0)
       if (cinema && focus && canvas.current) {
         shot.current.frame(
           b,
           focus,
-          b.time + tail.current,
+          renderTime,
           cam,
           lens.current * closeZoom() * 1.13,
           style,
@@ -1218,7 +1232,7 @@ export function Live({
       if (canvas.current && particles.current && hud.current) {
         const id = [
           b.tick,
-          tail.current,
+          renderTime,
           cam.x,
           cam.y,
           cam.zoom,
@@ -1241,7 +1255,7 @@ export function Live({
             aiming ? { x: 50, y: 25, zoom: 1 } : cam,
             gore,
             aiming ? undefined : focus,
-            b.time + tail.current,
+            renderTime,
             watched,
             observer,
             marked,
@@ -1257,7 +1271,7 @@ export function Live({
           )
           if (paired)
             second.current?.paint(
-              b.time + tail.current,
+              renderTime,
               lens.current * closeZoom() * 1.13,
               lens.current,
               reverse.current,
@@ -1324,6 +1338,7 @@ export function Live({
   }, [audio, paused, confirm, b.outcome])
   const treatment = focus && (focus.aid ?? b.units.find((v) => v.aid?.patient === focus)?.aid)
   const done = b.outcome
+  const finishing = done && !paused && !flight && tail.current < finishTime
   const terrainMoment =
     paused &&
     focus &&
@@ -1341,7 +1356,7 @@ export function Live({
         (reviewable ? 'live labLive' : 'live') +
         (cinema ? ' cinema' : '') +
         (paired ? ' paired' : '') +
-        (cinema && clean && !aiming && !confirm && !done ? ' cleanFilm' : '')
+        (cinema && clean && !aiming && !confirm && (!done || finishing) ? ' cleanFilm' : '')
       }
     >
       <div className="liveHead">

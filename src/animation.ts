@@ -1,3 +1,5 @@
+import { gait, locomotion, stepTarget } from './locomotion'
+export { gait, risers } from './locomotion'
 import { kneel, selfAid } from './aidMotion'
 import { smooth } from './rescue'
 import { gesture, signalHand } from './signals'
@@ -52,6 +54,14 @@ export function localFloor(terrain: Terrain, u: Unit) {
   return ([f, r]: Vec) => elevation(terrain, x + c * f - s * r, y + s * f + c * r) - base
 }
 
+export function freezeBarrel(from: Skeleton) {
+  const stock = from.barrel(0),
+    tip = from.barrel(1),
+    up = from.barrel(0, 1)
+  from.barrel = (n, z = 0) =>
+    offset(mix(stock, tip, n), (up[0] - stock[0]) * z, (up[1] - stock[1]) * z, (up[2] - stock[2]) * z)
+}
+
 // Freeze the in-between pose at the interruption tick. Capture the rifle
 // basis too so a later recoil or stance change can't move its old endpoints.
 // This keeps the cost constant through a run of rapid stance changes.
@@ -62,20 +72,19 @@ export function changingStance(terrain: Terrain, u: Unit, time: number) {
     return
   }
   const from = animatedPose(terrain, u, time)
-  const stock = from.barrel(0),
-    tip = from.barrel(1),
-    up = from.barrel(0, 1)
-  from.barrel = (n, z = 0) =>
-    offset(mix(stock, tip, n), (up[0] - stock[0]) * z, (up[1] - stock[1]) * z, (up[2] - stock[2]) * z)
+  freezeBarrel(from)
   interrupted.set(u, { time, from })
 }
 
-export const risers = 10
-export function gait(u: Unit, stance = u.stance) {
-  if (u.stair) return { cycle: 0.5, phase: (u.stair.progress * risers) / 2 }
-
-  const cycle = stance === 'Standing' ? 1.45 : stance === 'Crouching' ? 0.98 : 0.6
-  return { cycle, phase: u.travel / cycle + u.slot * 0.25 }
+// Save the moving pose before a wound, treatment or pickup changes the
+// hands and stance. The first interruption owns the pose for the whole tick.
+// Resolve the gun basis now, since rig.barrel may read the operator's drift.
+const transitions = new WeakMap<Unit, { time: number; from: Skeleton; duration: number }>()
+export function changingAction(b: Battle, u: Unit, duration = 0.28) {
+  if (u.down || transitions.get(u)?.time === b.time) return
+  const from = animatedPose(b.terrain, u, b.time)
+  freezeBarrel(from)
+  transitions.set(u, { time: b.time, from, duration })
 }
 
 // Keep the old hit volumes and launch positions for every rules version. Solve
@@ -83,8 +92,11 @@ export function gait(u: Unit, stance = u.stance) {
 export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton {
   if (u.down && !u.draggedBy?.drag?.linked && !u.human.surrendered)
     return falls.get(u)?.(time) ?? carryPose(u, time, pose(u, time))
-  const p = pose(u, time, actionWeight(u))
-  if (u.down) return carryPose(u, time, p)
+  if (u.down) return carryPose(u, time, pose(u, time, actionWeight(u)))
+  const action = transitions.get(u)
+  if (action?.time === time) return action.from
+  const motion = locomotion(u, time)
+  const p = pose(u, time, actionWeight(u), motion)
   const ground = localFloor(terrain, u)
   const current = gait(u),
     before = gait(u, u.previousStance)
@@ -92,44 +104,52 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const upright = u.stance === 'Standing' ? progress : u.previousStance === 'Standing' ? 1 - progress : 0
   const crouched =
     u.stance === 'Crouching' ? progress : u.previousStance === 'Crouching' ? 1 - progress : 0
-  const speed = u.stair ? 1 : Math.hypot(u.velocity.x, u.velocity.y)
-  const walking = u.moving ? clamp(speed * 1.8, 0, 1) * (upright + crouched) : 0
-  const sway =
-    ((1 - progress) * Math.sin(before.phase * Math.PI * 2) +
-      progress * Math.sin(current.phase * Math.PI * 2)) *
-    walking
+  const { speed, drive } = motion
+  const walking = drive * (upright + crouched)
+  const crawl = drive * (1 - upright - crouched)
+  const wave = (phase: number, n = 1) =>
+    (1 - progress) * Math.sin(before.phase * 2 * Math.PI * n + phase) +
+    progress * Math.sin(current.phase * 2 * Math.PI * n + phase)
+  const sway = wave(0) * walking
+  const rotate = wave(Math.PI / 2) * walking
   const stair = u.stair
   const angle =
-    (stair ? Math.atan2(stair.to.y - stair.from.y, stair.to.x - stair.from.x) : u.heading) - u.face
+    (stair ? Math.atan2(stair.to.y - stair.from.y, stair.to.x - stair.from.x) : motion.heading) - u.face
+  const hit = u.wounds.at(-1)
+  const age = time - u.woundTime
+  const leg =
+    u.injuries.find((l) => l.endsWith('leg')) ?? u.s.recovery?.find((w) => w.part === 'leg')?.limb
+  const weak = leg ? (leg === 'left leg' ? -1 : 1) : 0
+  const favor = weak * Math.max(0, weak * sway)
+  const guard = hit ? smooth(age / 0.18) * smooth((u.stunnedUntil - time + 0.36) / 0.45) : 0
+  const side = hit?.limb?.startsWith('left') ? -1 : 1
+  const brace = hit?.part === 'leg' ? side * guard * (upright + crouched) : 0
+  // Compress on loading, rise through mid-stance and let the pelvis
+  // advance over the support foot. The upper body counters this rotation.
+  const bob = (-0.024 - 0.027 * wave(Math.PI * 0.74, 2)) * walking - 0.041 * Math.abs(favor)
+  const lateral = 0.036 * sway - 0.045 * favor - 0.087 * brace
+  const shiftHip: Vec = [0.018 * wave(0, 2) * walking, lateral, bob + walking * crouched * 0.085]
   let lower = 0
   for (const l of p.limbs) {
-    // During contact the boot travels back at exactly ground speed. Recover
-    // on a raised arc and shorten the stride of an injured leg.
-    const plant = ({ phase, cycle }: ReturnType<typeof gait>): Vec => {
-      const step = (phase + (l.j < 0 ? 0.5 : 0)) % 1
-      const swing = Math.max(0, step * 2 - 1)
-      const recover = swing * swing * (3 - 2 * swing)
-      const stride = cycle * (0.25 - step + recover)
-      // Synchronize both planted soles to individual treads, including descent.
-      // Raise the leading boot before swinging it past the next riser.
-      const rise = stair ? ((stair.to.lift ?? 0) - (stair.from.lift ?? 0)) / risers : 0
-      const tread = rise * (0.5 - step * 2 + 2 * recover)
-      const lift = Math.sin(Math.PI * swing) ** 2
-      return [
-        Math.cos(angle) * stride,
-        l.j * 0.135 + Math.sin(angle) * stride,
-        0.09 + tread + lift * (0.158 - 0.07 * crouched),
-      ]
+    const target = stepTarget(u, motion, u.stance, l.j, weak === l.j)
+    const foot =
+      progress === 1
+        ? target
+        : mix(stepTarget(u, motion, u.previousStance!, l.j, weak === l.j), target, progress)
+    l.boot = mix(l.boot, foot, walking)
+    if (crawl) {
+      const pull = l.j * wave(0) * crawl
+      l.boot = offset(l.boot, 0.14 * pull, l.j * 0.07 * Math.max(pull, 0), 0.037 * Math.max(pull, 0))
+      l.knee = offset(l.knee, 0.14 * pull, l.j * 0.114 * Math.max(pull, 0), 0)
     }
-    const weak = u.injuries.includes(l.j < 0 ? 'left leg' : 'right leg')
-    const target = progress === 1 ? plant(current) : mix(plant(before), plant(current), progress)
-    l.boot = mix(l.boot, target, walking * (weak ? 0.4 : 1))
     l.boot[2] += ground(l.boot)
-    // Lower the pelvis on a downhill step rather than extending the shin.
-    const span = (l.boot[0] - l.thigh[0]) ** 2 + (l.boot[1] - l.thigh[1]) ** 2
+    l.thigh = offset(l.thigh, l.j * (0.036 * rotate + 0.042 * wave(0) * crawl), 0, -0.009 * l.j * sway)
+    // Leave some flex at full extension. A smooth minimum avoids a
+    // straight-knee snap when the other leg takes over on a slope.
+    const span = (l.boot[0] - l.thigh[0] - shiftHip[0]) ** 2 + (l.boot[1] - l.thigh[1] - lateral) ** 2
     lower = Math.max(
       lower,
-      (l.thigh[2] - l.boot[2] - Math.sqrt(Math.max(0, 0.87 ** 2 - span))) * upright,
+      (l.thigh[2] + shiftHip[2] - l.boot[2] - Math.sqrt(Math.max(0, 0.85 ** 2 - span))) * upright,
     )
   }
   // Arc the upper body through the change of stance instead of compressing
@@ -139,13 +159,11 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const extend = transition * Math.max(0, 0.495 / spineLength - 1)
   const arc = p.shoulders.map((x, i) => (x - p.hip[i]) * extend)
   const shift = (v: Vec) =>
-    offset(v, 0, 0, walking * crouched * 0.085 - Math.min(stair ? 0.28 : 0.17, lower))
+    offset(v, shiftHip[0], lateral, shiftHip[2] - Math.min(stair ? 0.28 : 0.17, lower))
   p.hip = shift(p.hip)
-  const hit = u.wounds.at(-1)
-  const age = time - u.woundTime
   const impulse =
-    hit && age >= 0 && age < 0.5
-      ? Math.min(hit.severity, 1) * Math.sin(age * 28) * Math.exp(-age * 9)
+    hit && age >= 0 && age < 0.56
+      ? Math.min(hit.severity + 0.12, 1) * Math.sin(age * 22) * Math.exp(-age * 7.8)
       : 0
   const dir = (hit?.angle ?? 0) - u.face
   // Move shoulders and both grips together, with a slightly later recovery
@@ -158,21 +176,28 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   // through the shoulders, with the motion damped when acquiring a target.
   const free =
     !u.aid?.started && !u.drag?.linked && u.human.response?.kind !== 'Frozen' && !u.human.surrendered
-  const weight = free ? clamp((time - u.lastShot) * 5, 0, 1) * (u.target ? 0.18 : 1) : 0
+  const weight = free ? clamp((time - u.lastShot) * 5, 0, 1) * (1 - 0.82 * motion.ready) : 0
   const carry = walking * weight * clamp(speed / 3, 0, 1) * (0.032 + 0.0022 * loadKg(u))
   const breath = weight * clamp(u.fatigue / 100, 0, 1) * 0.023 * Math.sin(time * 3.9 + u.slot)
+  const shrug = hit?.part === 'arm' ? guard * side : 0
+  const fold = hit?.part === 'abdomen' ? 0.082 * guard * (upright + crouched) : 0
+  const counter = weight * (0.039 * rotate + 0.056 * wave(0) * crawl)
   const react = (v: Vec, strength = 1) =>
     offset(
       shift(v),
       arc[0] +
         carry * Math.cos(angle) +
-        duck * 0.042 * strength +
+        (duck * 0.042 + fold) * strength +
         Math.cos(dir) * impulse * 0.14 * strength,
       arc[1] +
         carry * Math.sin(angle) +
-        lean * 0.086 * strength +
+        (lean * 0.086 - 0.016 * sway - 0.042 * brace + 0.033 * shrug) * strength +
         Math.sin(dir) * impulse * 0.12 * strength,
-      arc[2] + breath - duck * 0.084 * strength - Math.abs(impulse) * 0.05,
+      arc[2] +
+        breath -
+        (duck * 0.084 + fold) * strength -
+        Math.abs(impulse) * 0.05 -
+        bob * 0.32 * strength,
     )
   p.shoulders = react(p.shoulders)
   p.head = react(p.head, 1.4)
@@ -180,9 +205,10 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   // Pivot the rifle at the stock. Apply less sway while sighting, and lock
   // the procedural offset out at discharge to meet the recorded muzzle.
   const barrel = p.barrel
-  const pitch = weight * (Math.sin(time * 2.6 + u.s.id) * 0.009 - Math.abs(sway) * 0.079)
-  p.barrel = (length, z = 0) =>
-    offset(react(barrel(length, z)), 0, weight * length * sway * 0.045, pitch * length)
+  const pitch =
+    weight * (Math.sin(time * 2.6 + u.s.id) * 0.009 - walking * (0.043 + 0.036 * wave(-0.86, 2)))
+  const swing = weight * (0.048 * sway + 0.042 * wave(-0.8) * crawl)
+  p.barrel = (length, z = 0) => offset(react(barrel(length, z)), 0, length * swing, pitch * length)
   // Bring the cheek to the comb while acquiring the sight picture. Rotate
   // around the muzzle so the stock, sights and both grips move as a rigid
   // assembly. The collision pose and recorded launch point stay independent.
@@ -220,12 +246,20 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
     const knee = joint(l.thigh, l.boot, [1, l.j * 0.24, 0.2], 0.438, 0.433)
     l.knee = mix(l.knee, knee, Math.max(walking, upright))
     l.knee[2] = Math.max(l.knee[2], ground(l.knee) + 0.09)
-    l.shoulder = react(l.shoulder)
+    l.shoulder = offset(react(l.shoulder), -l.j * counter, 0, l.j * (0.017 * sway - 0.056 * shrug))
     const grip = l.j < 0 ? 0.46 : 0.256
     const delta = barrel(grip, -0.057)
     const working = free && l.j < 0 && (u.swap || u.jam)
     const held = free && !working && Math.hypot(...l.hand.map((x, i) => x - delta[i])) < 0.001
     l.hand = held ? p.barrel(grip, -0.057) : shift(l.hand)
+    // Retain one firm grip while the struck arm folds against the body.
+    if (free && !working && guard && hit?.part === 'arm' && l.j !== side) l.hand = p.barrel(grip, -0.057)
+    if (held && crawl && l.j < 0) {
+      const pull = smooth((wave(0.54) + 1) / 2) * crawl
+      const brace = offset(l.shoulder, 0.29 - 0.11 * wave(0), -0.091, -0.22)
+      brace[2] = ground(brace) + 0.073
+      l.hand = mix(l.hand, brace, pull)
+    }
     if (working) l.hand = workingHand(u, p.barrel, p.hip, 1 - upright - crouched)
     const cue = l.j < 0 && held && gesture(u, time)
     if (cue) l.hand = signalHand(cue, l.hand, l.shoulder, p.head, 1 - upright - crouched)
@@ -257,8 +291,16 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   if (patient === u) selfAid(u, p)
   else if (casualty && u.aid?.started) kneel(terrain, u, p, casualty)
   const interruptedAt = interrupted.get(u)
-  if (interruptedAt && progress < 1 && interruptedAt.time === u.stanceAt) {
-    return blendPose(interruptedAt.from, p, progress)
+  const stancePose =
+    interruptedAt && progress < 1 && interruptedAt.time === u.stanceAt
+      ? blendPose(interruptedAt.from, p, progress)
+      : p
+  if (action && time >= action.time && time < action.time + action.duration) {
+    const t = smooth((time - action.time) / action.duration)
+    const changed = blendPose(action.from, stancePose, t)
+    const turn = p.angle - action.from.angle
+    changed.angle = action.from.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * t
+    return changed
   }
-  return p
+  return stancePose
 }

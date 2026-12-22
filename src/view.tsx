@@ -43,7 +43,8 @@ import { items, flight as debrisFlight } from './spent'
 import { clamp, weapons } from './model'
 import { cameraScale, figureScale, type Figures } from './figures'
 import { missing, limb, offset, mix } from './body'
-import { animatedPose, gait } from './animation'
+import { displayPose } from './playbackPose'
+import { gait } from './animation'
 import { framing, type Camera } from './camera'
 export type { Camera } from './camera'
 
@@ -579,7 +580,7 @@ export function pick(
 
 // Project the same rig onto the earth to anchor feet and follow the fall.
 function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: boolean, mirror?: Point) {
-  const p = animatedPose(b.terrain, u, time),
+  const p = displayPose(b.terrain, u, time),
     c = Math.cos(p.angle),
     s = Math.sin(p.angle)
   const env = b.environment
@@ -960,7 +961,7 @@ export function draw(
   cam: Camera,
   gore: boolean,
   focus?: Unit,
-  time = b.time,
+  poseTime = b.time,
   selected?: Unit,
   observer?: Unit,
   routeIndex?: number,
@@ -974,6 +975,7 @@ export function draw(
   hearing = false,
   showFront = false,
 ) {
+  const time = Math.max(b.time, poseTime)
   const width = canvas.clientWidth,
     height = canvas.clientHeight
   if (!width || !height || !scenery.complete || !earth.complete || !material.complete) return
@@ -989,7 +991,15 @@ export function draw(
         time,
         floors,
         (u, slope) =>
-          shadow(g, u, b, u.drag?.linked || u.draggedBy?.drag?.linked ? 1 : scale, time, gore, slope),
+          shadow(
+            g,
+            u,
+            b,
+            u.drag?.linked || u.draggedBy?.drag?.linked ? 1 : scale,
+            poseTime,
+            gore,
+            slope,
+          ),
         cam.orbit,
       )
   }
@@ -999,7 +1009,7 @@ export function draw(
     prepare(canvas, center, scale, true)
     const fx = prepare(particles, center, scale, true)
     prepare(hud, center, scale)
-    figures?.render(b, cam, width, height, scale, gore, time, shown, {
+    figures?.render(b, cam, width, height, scale, gore, poseTime, shown, {
       floors,
       focus,
       observer,
@@ -1019,7 +1029,7 @@ export function draw(
         printLayer(g, b, time, observer, gore, true)
         if (!observer || b.environment) stains(g, b, floors, true)
         if (gore) bloodGround(g, b, time, floors, observer, true)
-        for (const u of shown) if (!u.lift) shadow(g, u, b, 1, time, gore)
+        for (const u of shown) if (!u.lift) shadow(g, u, b, 1, poseTime, gore)
       },
     })
     if (!observer) effects(fx, b, time, floors, view)
@@ -1087,9 +1097,9 @@ export function draw(
       g.strokeStyle = c + 'cc'
       g.stroke()
     }
-    shadow(g, u, b, u.drag?.linked || u.draggedBy?.drag?.linked ? 1 : size, time, gore)
+    shadow(g, u, b, u.drag?.linked || u.draggedBy?.drag?.linked ? 1 : size, poseTime, gore)
   }
-  figures?.render(b, cam, width, height, scale, gore, time, shown, { floors, observer })
+  figures?.render(b, cam, width, height, scale, gore, poseTime, shown, { floors, observer })
   if (flight) {
     flightMap(overlay, flight, scale, cam, width, height)
     return
@@ -1217,7 +1227,7 @@ export function draw(
       y = screenY(b, u)
     const age = time - u.lastShot
     if (!detailedSmoke && age < 1.13 && !u.down) {
-      const p = animatedPose(b.terrain, u, time).barrel(weapons[u.s.gun].length)
+      const p = displayPose(b.terrain, u, poseTime).barrel(weapons[u.s.gun].length)
       const mx = x + size * (Math.cos(u.face) * p[0] - Math.sin(u.face) * p[1])
       const my = y + size * scaleY * (Math.sin(u.face) * p[0] + Math.cos(u.face) * p[1] - p[2])
       if (age < 0.1) flash(fx, mx, my, size * 0.61)

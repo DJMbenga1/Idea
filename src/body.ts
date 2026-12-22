@@ -57,11 +57,12 @@ export function headPose(u: Unit, time: number) {
 
 // Collision, muzzle location, shadows and rendering use the same interpolated skeleton.
 // The display can ease the pitch during reloads without changing hit volumes.
-export function pose(u: Unit, time: number, actionWeight = 1) {
-  const p = rig(u, time, u.stance, actionWeight)
+type Movement = { drive: number; ready: number; duck: number; speed: number }
+export function pose(u: Unit, time: number, actionWeight = 1, movement?: Movement) {
+  const p = rig(u, time, u.stance, actionWeight, movement)
   const t = stanceProgress(u, time)
   if (t === 1 || !u.previousStance) return p
-  return blendPose(rig(u, time, u.previousStance, actionWeight), p, t)
+  return blendPose(rig(u, time, u.previousStance, actionWeight, movement), p, t)
 }
 export function blendPose(a: ReturnType<typeof rig>, p: ReturnType<typeof rig>, t: number) {
   const blend = (x: Vec, y: Vec) => mix(x, y, t)
@@ -97,7 +98,7 @@ export function joint(root: Vec, end: Vec, pole: Vec, upper: number, lower: numb
     Math.sqrt(Math.max(0.00025, upper * upper - along * along)) / Math.max(0.001, Math.hypot(...side))
   return offset(mix(root, end, along / len), side[0] * bend, side[1] * bend, side[2] * bend)
 }
-function rig(u: Unit, time: number, stance: Stance, actionWeight: number) {
+function rig(u: Unit, time: number, stance: Stance, actionWeight: number, movement?: Movement) {
   const prone = stance === 'Prone',
     low = stance === 'Crouching'
   const hit = u.wounds.at(-1)
@@ -115,13 +116,15 @@ function rig(u: Unit, time: number, stance: Stance, actionWeight: number) {
   const leg =
     u.injuries.find((l) => l.endsWith('leg')) ?? u.s.recovery?.find((w) => w.part === 'leg')?.limb
   const phase = u.travel * (prone ? 10.5 : low ? 6.4 : 4.33) + u.slot * 1.57
-  const step = u.moving ? Math.sin(phase) : 0
+  const step = movement ? 0 : u.moving ? Math.sin(phase) : 0
   const weak = leg ? (leg === 'right leg' ? 1 : -1) : 0
   const limp = Math.max(0, step * weak)
   const recoil = clamp(1 - (time - u.lastShot) * 7, 0, 1)
-  const flinch = clamp((u.duckUntil - time) * 4, 0, 1)
+  const flinch = movement?.duck ?? clamp((u.duckUntil - time) * 4, 0, 1)
   const reflex = Math.sin(Math.min(1, age / 0.46) * Math.PI)
-  const guard = (u.down ? 0 : clamp((u.stunnedUntil - time + 0.4) * 2.2, 0, 1)) * Math.min(1, age * 8)
+  const guard = movement
+    ? clamp((u.stunnedUntil - time + 0.36) / 0.45, 0, 1) * Math.min(1, age * 5.6) ** 2
+    : (u.down ? 0 : clamp((u.stunnedUntil - time + 0.4) * 2.2, 0, 1)) * Math.min(1, age * 8)
   const buckle = u.injury === 'leg' ? guard : 0
   const torso = u.injury === 'abdomen' || u.injury === 'torso' ? guard : 0
   const caring = u.aid?.started
@@ -138,7 +141,11 @@ function rig(u: Unit, time: number, stance: Stance, actionWeight: number) {
     Math.min(1, f + drop),
   )
   const lean =
-    (pulling ? 0.19 : 0) + shock * 0.11 + (u.moving ? 0.09 : 0) + torso * 0.13 + (caring ? 0.15 : 0)
+    (pulling ? 0.19 : 0) +
+    shock * 0.11 +
+    (movement ? movement.drive * 0.033 : u.moving ? 0.09 : 0) +
+    torso * 0.13 +
+    (caring ? 0.15 : 0)
   const del = u.threatAngle - u.face
   const shoulders = mix(
     prone
@@ -166,7 +173,11 @@ function rig(u: Unit, time: number, stance: Stance, actionWeight: number) {
   )
   const handsDown = frozen || u.reload > 0 || u.jam > 0
   const actionPitch = prone ? 0.07 : -0.42
-  const readyPitch = u.target?.down || !u.target ? -0.205 : 0.018
+  const readyPitch = movement
+    ? -0.205 + 0.223 * movement.ready
+    : u.target?.down || !u.target
+      ? -0.205
+      : 0.018
   const pitch =
     (u.down
       ? 0
@@ -196,7 +207,8 @@ function rig(u: Unit, time: number, stance: Stance, actionWeight: number) {
         )
   const limbs = [-1, 1].map((j) => {
     const stride = j * step * (weak === j ? 0.147 : low ? 0.179 : 0.338)
-    const lift = u.moving ? Math.max(0, Math.cos(phase) * j) * (weak === j ? 0.047 : 0.125) : 0
+    const lift =
+      u.moving && !movement ? Math.max(0, Math.cos(phase) * j) * (weak === j ? 0.047 : 0.125) : 0
     const thigh = offset(hip, 0, j * 0.107, 0)
     const shoulder = offset(shoulders, j === -1 ? 0.049 : -0.04, j * 0.186, 0)
     const dx = Math.cos(u.heading - u.face) * stride

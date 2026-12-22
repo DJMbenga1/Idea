@@ -2,7 +2,7 @@ import { rescueMarks, smooth } from './rescue'
 import { socket } from './aidMotion'
 import { flightAt, releases, type TraumaCue } from './trauma'
 import { mix } from './body'
-import { animatedPose } from './animation'
+import { displayPose } from './playbackPose'
 import { altitude, foundation, intersect, type Box, type Terrain } from './arena'
 import type { Position } from './ballistics'
 import { clamp } from './model'
@@ -51,11 +51,11 @@ export type OrbitView = ReturnType<typeof orbitView>
 // Rotate the world about a point on the animated body. As the lens tightens,
 // shift up from the belt towards the cheek and the shoulder stock.
 export function orbitCenter(b: Battle, u: Unit, time: number, lens: number): Position {
-  const p = animatedPose(b.terrain, u, time)
-  const tight = u.down ? 0 : clamp((lens - 1) / 0.85, 0, 1)
+  const p = displayPose(b.terrain, u, time)
+  const tight = (1 - p.fall) * clamp((lens - 1) / 0.85, 0, 1)
   const weight = 0.17 + 0.81 * tight
   const [f, r, z] = p.hip.map((v, i) => v + (p.shoulders[i] - v) * weight)
-  const lead = u.down ? 0 : 0.13 + 0.07 * tight
+  const lead = (1 - p.fall) * (0.13 + 0.07 * tight)
   const x = u.x + Math.cos(p.angle) * (f + lead) - Math.sin(p.angle) * r
   const y = u.y + Math.sin(p.angle) * (f + lead) + Math.cos(p.angle) * r
   return { x, y, z: altitude(b.terrain, u) + z }
@@ -70,7 +70,7 @@ export function impactFrame(b: Battle, u: Unit, time: number, cue: TraumaCue, ce
     const x = clamp((age - a) / (z - a), 0, 1)
     return x * x * (3 - 2 * x)
   }
-  const p = animatedPose(b.terrain, u, time)
+  const p = displayPose(b.terrain, u, time)
   const l = p.limbs[cue.limb?.startsWith('left') ? 0 : 1]
   const head = cue.effect === 'Open skull'
   const joint = cue.limb
@@ -138,7 +138,7 @@ export function rescueFrame(b: Battle, u: Unit, time: number, center: Position) 
   if (!helper) return 1
   if (helper === u) {
     if (!u.aid?.started) return 1
-    const rig = animatedPose(b.terrain, u, time)
+    const rig = displayPose(b.terrain, u, time)
     const mid = socket(b.terrain, u, rig.angle, mix(rig.limbs[0].hand, rig.limbs[1].hand, 0.5))
     const t = smooth(u.aid.elapsed / 0.55) * smooth((u.aid.duration - u.aid.elapsed) / 0.45)
     for (const axis of ['x', 'y', 'z'] as const) center[axis] += (mid[axis] - center[axis]) * 0.72 * t
@@ -152,7 +152,7 @@ export function rescueFrame(b: Battle, u: Unit, time: number, center: Position) 
     ? 1
     : smooth((3.7 - d) / 1.7) * (aid || drag ? 1 : smooth(1 - (time - (mark?.time ?? 0)) / 1.4))
   if (!weight) return 1
-  const rig = animatedPose(b.terrain, helper, time)
+  const rig = displayPose(b.terrain, helper, time)
   const torso = socket(b.terrain, helper, rig.angle, mix(rig.hip, rig.shoulders, 0.55))
   const working = aid?.started
     ? smooth((aid.elapsed - 0.12) / 0.88) * smooth((aid.duration - aid.elapsed) / 0.72)
