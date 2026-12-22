@@ -1,7 +1,7 @@
 {
   "name": "blackridge",
   "private": true,
-  "version": "0.8.2",
+  "version": "0.8.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
     "battlefield": "tsx scripts/battlefield.ts",
+    "fronts": "tsx scripts/fronts.ts",
     "standalone": "npm run build && node scripts/standalone.mjs",
     "study": "tsx scripts/study.ts",
     "physics": "tsx scripts/physics.ts",

@@ -412,3 +412,39 @@
   gap: 7px;
   min-height: 34px;
 }
+.weatherSetup {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 0.8fr;
+  gap: 12px;
+}
+.weatherSetup label {
+  display: grid;
+  gap: 6px;
+}
+.weatherSetup select {
+  font-size: 12px;
+  min-height: 34px;
+  margin: 0;
+}
+.weatherSetup select:disabled {
+  opacity: 0.45;
+}
+.weatherScrubber {
+  display: flex;
+  align-items: center;
+  padding: 12px 18px;
+  gap: 12px;
+  background: #111e1c;
+  color: #b7d7d5;
+  font-size: 12px;
+}
+.weatherScrubber label {
+  min-width: 112px;
+  color: var(--aqua);
+}
+.weatherScrubber input {
+  cursor: pointer;
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--aqua);
+}

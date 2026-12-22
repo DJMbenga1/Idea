@@ -1,3 +1,4 @@
+import { winds, crossing } from './weather'
 import { floors, nextFloor, type Floor } from './floors'
 import type { FlightReview, MapShot } from './ballistics'
 import { originCall, activeCall } from './cooperation'
@@ -49,6 +50,51 @@ import { TriagePanel } from './triagePanel'
 import { needsAid, drillResult } from './triage'
 import { BattleAudio } from './sound'
 
+function FrontTracker({ b, enabled, toggle }: { b: Battle; enabled: boolean; toggle: () => void }) {
+  const env = b.environment
+  const front = env?.conditions.front
+  if (!front || !env) return null
+  const elapsed = b.time - front.start
+  const progress = clamp(elapsed / crossing, 0, 1)
+  const label =
+    elapsed < 0
+      ? 'in ' + Math.ceil(-elapsed) + 's'
+      : progress === 1
+        ? 'settled'
+        : Math.floor(progress * 100) + '%'
+  const readout = (
+    <>
+      <span>
+        {env.conditions.weather} → {front.weather}
+      </span>
+      <b>{label}</b>
+      <i style={{ width: progress * 100 + '%' }} />
+    </>
+  )
+  if (env.wind === 'Calm' || progress === 1)
+    return (
+      <div className="frontTracker" role="status">
+        {readout}
+      </div>
+    )
+  return (
+    <button
+      className="frontTracker"
+      aria-pressed={enabled}
+      aria-keyshortcuts="W"
+      title="Toggle the weather front marker [W]"
+      aria-label="Weather front marker"
+      onClick={(e) => {
+        toggle()
+        e.currentTarget.blur()
+      }}
+    >
+      <kbd>W</kbd>
+      {readout}
+    </button>
+  )
+}
+
 const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
 
 export function Live({
@@ -92,6 +138,7 @@ export function Live({
   const reviewable = lab || replay
   const [inspecting, openInspector] = useState(reviewable && (!exercise || replay))
   const [selected, selectUnit] = useState(focus?.s.id ?? b.units[0].s.id)
+  const [markFront, setMarkFront] = useState(false)
   const [perception, setPerception] = useState<boolean | 'hearing'>(false)
   const hearing = inspecting && perception === 'hearing'
   const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
@@ -161,6 +208,11 @@ export function Live({
     signal == null &&
     plotted == null &&
     !b.outcome
+  const front = b.environment?.conditions.front
+  const showTracker =
+    !!front && !b.outcome && !flight && collapse == null && signal == null && plotted == null
+  const frontAvailable = showTracker && b.environment?.wind !== 'Calm' && b.time < front.start + crossing
+  const displayFront = frontAvailable && markFront
   const displayedFloor = canSelectFloor ? floor : 'Auto'
   function trace(id?: number, at = b.time, watch = false) {
     if (id == null) {
@@ -479,6 +531,13 @@ export function Live({
       advance(1)
     } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
+    if (found && stop === 'weather change') {
+      reset()
+      if (perception === 'hearing') setPerception(true)
+      setMarkFront(true)
+      reportMiss(undefined)
+      return
+    }
     if (found && stop === 'sound') {
       reportMiss(undefined)
       showHearing()
@@ -638,7 +697,9 @@ export function Live({
         (e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]'))
       )
         return
-      if (inspecting && b.revision >= 18 && e.key.toLowerCase() === 'h') {
+      if (frontAvailable && e.key.toLowerCase() === 'w') {
+        if (!e.repeat) setMarkFront((v) => !v)
+      } else if (inspecting && b.revision >= 18 && e.key.toLowerCase() === 'h') {
         if (!e.repeat) hearing ? showMap() : showHearing()
       } else if (canSelectFloor && e.key.toLowerCase() === 'f') {
         if (!e.repeat) setFloor(nextFloor)
@@ -674,6 +735,7 @@ export function Live({
     confirm,
     b,
     canSelectFloor,
+    frontAvailable,
     hearing,
     displayedFloor,
     subject,
@@ -824,6 +886,7 @@ export function Live({
             triage ? (lab && !drill ? side : 0) : undefined,
             displayedFloor,
             hearing,
+            displayFront,
           )
           lastDraw = id
           refreshAt = now + 650
@@ -847,6 +910,7 @@ export function Live({
     director,
     gore,
     software,
+    displayFront,
     hearing,
     displayedFloor,
     b,
@@ -1001,14 +1065,21 @@ export function Live({
             {b.environment
               ? b.environment.conditions.light +
                 ' · ' +
-                b.environment.conditions.weather +
+                (front && b.time >= front.start + crossing
+                  ? front.weather
+                  : front && b.time >= front.start
+                    ? 'Changing'
+                    : b.environment.conditions.weather) +
                 ' · ' +
-                (b.environment.wind > 0 ? 'E →' : '← W')
+                winds[b.environment.wind].label
               : b.rules !== currentRules && 'Legacy rules · '}
             <i />
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
             {focus ? '02' : director ? '03' : '01'}
           </small>
+          {showTracker && !terrainMoment && (
+            <FrontTracker b={b} enabled={displayFront} toggle={() => setMarkFront((v) => !v)} />
+          )}
           {terrainMoment && (
             <div className="terrainMoment" role="status">
               {terrainMoment.text}

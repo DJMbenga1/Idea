@@ -1,3 +1,4 @@
+import { crossing } from './weather'
 import { sameLevel, levelLabel } from './evidence'
 import { bond, breakingPoint, pressure, tunnelVision } from './human'
 import type { ReviewCollapse } from './collapseReview'
@@ -334,7 +335,7 @@ function Contacts({
               <label>Local light</label>
               <span>
                 {Math.round(b.environment.illumination(u, now, b.units) * 100)}% ·{' '}
-                {b.environment.sheltered(u) ? 'Sheltered' : b.environment.conditions.weather}
+                {b.environment.sheltered(u) ? 'Sheltered' : b.environment.localWeather(u)}
               </span>
             </div>
             <div className="mindLine">
@@ -729,7 +730,12 @@ export function StudyControls({
       </button>
       <div className="studyNext">
         <button
-          disabled={!!b.outcome || (u.down && stop !== 'command' && !fieldEvent(stop))}
+          disabled={
+            !!b.outcome ||
+            (stop === 'weather change' &&
+              b.time >= (b.environment?.conditions.front?.start ?? 0) + crossing) ||
+            (u.down && stop !== 'command' && !fieldEvent(stop))
+          }
           onClick={() => next(stop)}
           title={
             fieldEvent(stop)
@@ -749,6 +755,7 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter((s) => s !== 'weather change' || b.environment?.conditions.front)
               .filter((s) => s !== 'sound' || b.revision >= 18)
               .filter(
                 (s) =>

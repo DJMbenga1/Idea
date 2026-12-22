@@ -1,6 +1,6 @@
 import { Environment } from './environment'
 import { floorView, type Floor, type FloorView } from './floors'
-import { cutaway, undergrowth, lighting, weather, yard } from './atmosphere'
+import { cutaway, undergrowth, lighting, weather, yard, frontLine } from './atmosphere'
 import { pickupPoint, convoy } from './lifeline'
 import { needsAid, urgency, untreatedSeconds } from './triage'
 import { solid } from './tumble'
@@ -378,7 +378,7 @@ function ground(
   g.restore()
   g.restore()
 }
-export function Preview({ plan }: { plan: Plan }) {
+export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const g = ref.current!.getContext('2d')!
@@ -393,8 +393,13 @@ export function Preview({ plan }: { plan: Plan }) {
         env?.boxes ?? arena(plan.mission.map, plan.placements),
         plan.elimination || plan.mission.rescue,
         env,
+        undefined,
+        time,
       )
-      if (env) weather(g, env, 0)
+      if (env) {
+        weather(g, env, time)
+        frontLine(g, env, time, 9)
+      }
       const y = 25 + (plan.route === 'North' ? -8 : plan.route === 'South' ? 8 : 0)
       const other = plan.adversary?.route
       const enemyY = 25 + (other === 'North' ? -8 : other === 'South' ? 8 : 0)
@@ -435,7 +440,7 @@ export function Preview({ plan }: { plan: Plan }) {
     return () => {
       mounted = false
     }
-  }, [plan])
+  }, [plan, time])
   return (
     <canvas
       style={{ width: '100%', height: '100%' }}
@@ -816,6 +821,7 @@ export function draw(
   triageSide?: number,
   floor: Floor = 'Auto',
   hearing = false,
+  showFront = false,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -864,7 +870,10 @@ export function draw(
   if (observer && shown.includes(observer) && !hearing && signal == null)
     field(g, b, observer, scale, (p) => screenY(b, p))
   if (!observer || b.environment) stains(g, b, gore && !observer, time, floors)
-  if (b.environment) weather(overlay, b.environment, time, floors)
+  if (b.environment) {
+    weather(overlay, b.environment, b.time, floors)
+    if (showFront) frontLine(overlay, b.environment, b.time, scale)
+  }
   if (observer && shown.includes(observer) && hearing)
     hearingField(overlay, b, observer, scale, (p) => screenY(b, p))
   for (const u of shown) {

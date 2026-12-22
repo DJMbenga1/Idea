@@ -1,5 +1,6 @@
 import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
 import { smokePosition, type Environment } from './environment'
+import { intensity, winds, frontPosition } from './weather'
 import { random } from './model'
 import type { Unit } from './sim'
 import type { FloorView } from './floors'
@@ -189,15 +190,58 @@ export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[], 
   g.restore()
 }
 
+export function frontLine(g: Ctx, env: Environment, time: number, scale: number) {
+  const front = env.conditions.front
+  if (!front) return
+  const pos = frontPosition(env.wind, time - front.start)
+  if (pos == null) return
+  const { x, y } = winds[env.wind]
+  g.save()
+  g.translate(x ? 100 * pos : 50, y ? 50 * pos : 25)
+  g.rotate(Math.atan2(y, x))
+  const span = x ? 25 : 50
+  g.beginPath()
+  g.moveTo(0, -span)
+  g.lineTo(0, span)
+  g.setLineDash([8 / scale, 6 / scale])
+  g.strokeStyle = '#0a1a21db'
+  g.lineWidth = 3.6 / scale
+  g.stroke()
+  g.lineWidth = 1.6 / scale
+  g.strokeStyle = '#a3f2ff'
+  g.stroke()
+  g.setLineDash([])
+  for (let d = -span + 4; d < span; d += 8) {
+    g.beginPath()
+    g.moveTo(3 / scale, d - 5 / scale)
+    g.lineTo(9 / scale, d)
+    g.lineTo(3 / scale, d + 5 / scale)
+    g.stroke()
+  }
+  g.restore()
+}
+
 export function weather(g: Ctx, env: Environment, time: number, floors?: FloorView) {
-  const weather = env.conditions.weather
+  const { conditions, wind } = env
+  const { x: wx, y: wy } = winds[wind]
   g.save()
   g.beginPath()
   g.rect(0, 0, 100, 50)
   g.clip()
-  const rand = random(7925)
-  if (weather !== 'Clear') {
-    // Subtract sheltered roof strips from the projected weather layer.
+  if (conditions.weather !== 'Clear' || conditions.front) {
+    // The projection and the local simulation share one moving gradient.
+    const amount = (kind: 'Rain' | 'Fog', x: number, y: number) =>
+      intensity(conditions, wind, { x, y: y / sy }, time, kind)
+    const veil = (kind: 'Rain' | 'Fog', color: string, alpha: number) => {
+      const gradient = g.createLinearGradient(0, 0, wy ? 0 : 100, wy ? 50 : 0)
+      for (let i = 0; i <= 20; i++) {
+        const t = i / 20
+        const k = amount(kind, t * 100, t * 50)
+        gradient.addColorStop(t, 'rgba(' + color + ',' + k * alpha + ')')
+      }
+      g.fillStyle = gradient
+      g.fillRect(0, 0, 100, 50)
+    }
     g.save()
     g.beginPath()
     g.rect(0, 0, 100, 50)
@@ -206,31 +250,37 @@ export function weather(g: Ctx, env: Environment, time: number, floors?: FloorVi
     for (const home of env.homes) shelterPath(g, env, home, floors?.above.has(home) ? storey : 0)
     g.restore()
     g.clip('evenodd')
-  }
-  if (weather === 'Fog') {
-    g.fillStyle = '#c0ccd043'
-    g.fillRect(0, 0, 100, 50)
-    for (let i = 0; i < 56; i++) {
-      const x = ((rand() * 140 + 140 + env.wind * (time % 280) * 0.5) % 140) - 20
-      glow(g, x, rand() * 56 - 3, 6 + rand() * 13, '#d8e2df', 0.18)
+    if (conditions.weather === 'Fog' || conditions.front?.weather === 'Fog') {
+      const rand = random(7925)
+      veil('Fog', '192,204,208', 0.263)
+      for (let i = 0; i < 56; i++) {
+        const x = ((rand() * 140 + 140 + wx * (time % 280) * 0.5) % 140) - 20
+        const y = ((rand() * 56 + 56 + wy * (time % 112) * 0.5) % 56) - 3
+        const r = 6 + rand() * 13
+        const fog = amount('Fog', x, y)
+        if (fog) glow(g, x, y, r, '#d8e2df', 0.18 * fog)
+      }
+      g.globalAlpha = 1
     }
-  }
-  if (weather === 'Rain') {
-    g.fillStyle = '#20343c30'
-    g.fillRect(0, 0, 100, 50)
-    g.lineWidth = Math.max(0.012, 0.8 / g.getTransform().a)
-    g.strokeStyle = '#c5d8e383'
-    g.beginPath()
-    for (let i = 0; i < 620; i++) {
-      const x = (rand() * 100 + 100 + env.wind * (time % 20) * 5) % 100
-      const y = (rand() * 50 + time * 22) % 50
-      const h = 0.25 + rand() * 0.8
-      g.moveTo(x, y)
-      g.lineTo(x + 0.23 * h * env.wind, y + h)
+    if (conditions.weather === 'Rain' || conditions.front?.weather === 'Rain') {
+      const rand = random(7925)
+      veil('Rain', '32,52,60', 0.19)
+      g.lineWidth = Math.max(0.012, 0.8 / g.getTransform().a)
+      g.strokeStyle = '#c5d8e383'
+      g.beginPath()
+      for (let i = 0; i < 620; i++) {
+        const x = (rand() * 100 + 100 + wx * (time % 20) * 5) % 100
+        const y = (rand() * 50 + time * (22 + wy * 5)) % 50
+        const h = 0.25 + rand() * 0.8
+        // Stable thinning keeps streaks coherent as the front advances.
+        if ((i * 0.61803398875) % 1 >= amount('Rain', x, y)) continue
+        g.moveTo(x, y)
+        g.lineTo(x + 0.23 * h * wx, y + h * (1 + 0.23 * wy))
+      }
+      g.stroke()
     }
-    g.stroke()
+    g.restore()
   }
-  if (weather !== 'Clear') g.restore()
   g.scale(1, sy)
   for (const [k, mass] of env.smoke) {
     const p = smokePosition(k, env.legacyAir)

@@ -1,3 +1,4 @@
+import { weatherEvent } from './weather'
 import type { Battle, Unit, TerrainEvent } from './sim'
 
 const terrainStops = ['door', 'floor change', 'smoke'] as const satisfies readonly TerrainEvent[]
@@ -29,6 +30,7 @@ export const stops = [
   'handoff',
   'shot',
   ...terrainStops,
+  'weather change',
   'breach',
   'collapse',
   'malfunction',
@@ -59,6 +61,7 @@ export function careEvent(b: Battle, stop: Stop) {
 }
 export function fieldEvent(stop: Stop) {
   return (
+    stop === 'weather change' ||
     terrainStop(stop) ||
     medicalStops.includes(stop) ||
     stop === 'collapse' ||
@@ -123,6 +126,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       return u.woundTime === b.time
     case 'cover':
       return m.coverReview?.at === b.time && m.coverReview.accepted
+    case 'weather change':
+      return !!b.environment && !!weatherEvent(b.environment.conditions, b.time)
     case 'sound':
       return m.heard[0]?.time === b.time
     case 'sighting':

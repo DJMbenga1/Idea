@@ -18,6 +18,18 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
+## v0.8.3 · Shifting weather
+
+Open **Playground → Reset setup** and choose **Karsk Valley**. Keep **Day**, **Clear** and seed **42822**. Set **Wind to → East**, **Changes to → Fog** and **Starts → 5 s**.
+
+1. Drag **Forecast** to 15 seconds. The western half of the village is filling with fog while the eastern approach is still clear. Use **Home** and **End** on the slider to compare the two extremes.
+2. Start the battle and pause. In the Inspector playback menu choose **Next weather change** three times to stop at 5, 15 and 25 seconds. Press **W** or click the forecast to toggle the dashed marker. Its arrows show which way the front travels.
+3. At the halfway stop, select a soldier on each side and compare **Contacts → Local light**. Try the same crossing with rain and press **H** to compare outdoor hearing. Rain also slows exposed soldiers and clears outdoor smoke faster. Roofs and intact floors still provide shelter.
+
+Each battle can have one change starting at 5, 10, 20 or 40 seconds. A front takes 20 seconds to cross the map. Conditions at any one point change over four seconds. With **Calm**, the whole map changes gradually over 20 seconds and smoke spreads without a preferred direction. Wind also controls smoke drift in **Steady** weather.
+
+Playground defaults to **Steady** with the original seed-based east or west wind. Campaign contracts show the forecast before deployment. The same mission keeps its forecast through saves and replays. Select **Simulation → v0.8.2** for the earlier rules. Run `npm run fronts` to compare all five wind settings on each of the four maps.
+
 ## v0.8.2 · Battlefield acoustics
 
 Open **Playground → Reset setup**. Leave **Belov Mill**, **Day**, **Clear** and seed **42822** selected. Start the battle, pause and keep Marek Voss selected in the Inspector.
@@ -29,7 +41,7 @@ Open **Playground → Reset setup**. Leave **Belov Mill**, **Day**, **Clear** an
 - **Listen for movement.** Standing footsteps carry farther than crouched steps. Crawling makes no footstep cue. Opening a nearby door can alert opponents even when they cannot see the person entering. Gunfire temporarily masks quiet sounds.
 - **Compare terrain.** Walls, floors, closed doors, brush and ridges reduce hearing range. Openings and stairwells let more sound through. Rain makes exposed sounds harder to place and reduces outdoor footstep range. The game estimates a direct sound path and does not simulate echoes around corners.
 - **Keep track of the floor.** Sightings, radio reports and their recorded positions distinguish **G** from **2F**. Checking a room downstairs will leave a reported upstairs contact unresolved. A sound alone carries no enemy identity or confirmed floor.
-- **Practice Lifeline.** The v0.8.2 drill uses seed **743**. In clear daylight the center pickup gets both crew out by 00:25.275. South gets Park out first and leaves Ortega behind. Saved missions and earlier Playground versions keep their own seeds and rules.
+- **Practice Lifeline.** The v0.8.2 and v0.8.3 drills use seed **743**. In clear daylight the center pickup gets both crew out by 00:25.275. South gets Park out first and leaves Ortega behind. Saved missions and earlier Playground versions keep their own seeds and rules.
 
 ## v0.8.1 · Floors and visibility
 
@@ -47,7 +59,7 @@ Rain and fog reduce visibility along the exposed part of a sight line. Check **I
 
 Press **P** for Playground, choose **Reset setup**, then keep the same two four-person squads, Balanced orders, Capture and seed **42822**. Select a terrain, light and weather. Choose **Start battle → Map** for the whole field, or **Perception → Inspector → Contacts** for a soldier’s local light, elevation, brush and smoke. Use the mouse wheel to zoom.
 
-The table shows Gold’s first confirmed contact in one v0.8.2 run at each setting. Use `npm run battlefield` to reproduce all 36 terrain, light and weather combinations. The `heard` column counts new and updated sound estimates across both squads.
+The table shows Gold’s first confirmed contact in one v0.8.3 run with steady weather at each setting. Use `npm run battlefield` to reproduce all 36 terrain, light and weather combinations. The `heard` column counts new and updated sound estimates across both squads.
 
 | Terrain | Day and clear | Night and fog | What to watch |
 | --- | ---: | ---: | --- |
@@ -127,7 +139,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.8.2.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.8.3.
 
 ## Physical reality in 0.6.12
 
@@ -379,7 +391,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.8.1 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.8.2. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.8.2 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.8.3. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

@@ -81,7 +81,10 @@ export function lifelineDrill(conditions?: Conditions, rules: Rules = currentRul
   setup.teams[1].order = 'Balanced'
   const plan = toPlan(setup)
   // Keep each version’s demonstration reproducible as perception changes.
-  plan.mission = { ...lifeline(1, setup.seed), seed: !conditions ? 734 : rules === '0.8.2' ? 743 : 736 }
+  plan.mission = {
+    ...lifeline(1, setup.seed),
+    seed: !conditions ? 734 : rules === '0.8.0' || rules === '0.8.1' ? 736 : 743,
+  }
   return plan
 }
 export function triageDrill(): Plan {

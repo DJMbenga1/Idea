@@ -380,6 +380,18 @@ function App() {
               must see the enemy before firing. Radio reports and sighting histories mark the ground
               floor with G and the upper floor with 2F.
             </p>
+            <h3>Shifting weather · v0.8.3</h3>
+            <p>
+              In Playground, choose Wind to for the direction smoke drifts. Leave Changes to on Steady or
+              pick a second weather condition and a start time. Drag Forecast to preview the next 20
+              seconds of changing weather. In calm air the whole map changes together.
+            </p>
+            <p>
+              Press W or click the forecast during a battle to toggle the moving front marker. In the
+              Inspector, Next weather change pauses at the start, midpoint and end of the crossing.
+              Compare Contacts and Hearing on either side. Rain slows exposed soldiers, masks footsteps
+              and disperses smoke faster. The contract briefing shows the forecast before deployment.
+            </p>
             <h3>Squad coordination</h3>
             <p>
               Open Team and choose Next formation to follow a soldier’s instructions. Leaders call for a

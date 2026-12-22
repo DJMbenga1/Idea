@@ -12,10 +12,11 @@ import {
   type Point,
   type Stair,
 } from './arena'
+import { windTo, winds, windNames, weathers, intensity, frontMix } from './weather'
 import { damageCover } from './destruction'
 import { restoreSector } from './sector'
 import { interiors } from './buildings'
-import { clamp, random, type Conditions, type Mission, type Plan, type Ruin } from './model'
+import { clamp, random, type Conditions, type Mission, type Plan, type Ruin, type Wind } from './model'
 import type { Battle, Unit } from './sim'
 
 export const daylight: Conditions = { light: 'Day', weather: 'Clear' }
@@ -24,15 +25,23 @@ export function forecast(m: Mission): Conditions {
   const rand = random(m.seed ^ Math.imul(m.day, 19343))
   const hour = rand(),
     weather = rand()
+  const initial = weather < 0.5 ? 'Clear' : weather < 0.8 ? 'Rain' : 'Fog'
+  const wind = windNames[Math.floor(rand() * windNames.length)]
+  const next = weathers.filter((w) => w !== initial)
   return {
     light: hour < 0.48 ? 'Day' : hour < 0.72 ? 'Dusk' : 'Night',
-    weather: weather < 0.5 ? 'Clear' : weather < 0.8 ? 'Rain' : 'Fog',
+    weather: initial,
+    wind,
+    ...(rand() < 0.5
+      ? { front: { weather: next[Math.floor(rand() * next.length)], start: rand() < 0.5 ? 5 : 10 } }
+      : {}),
   }
 }
 
 type Brush = Point & { radius: number }
 type Light = Point & { radius: number; strength: number; home?: Box }
 
+const ranges = { Clear: 1, Rain: 0.76, Fog: 0.43 }
 const cell = (x: number, y: number) => Math.floor(x) + 100 * Math.floor(y)
 // Six air layers, three per storey. The lowest sample represents the whole
 // breathing zone, including prone soldiers. Keep integer keys for replay order.
@@ -71,7 +80,9 @@ export class Environment {
   private sources: (Point & { until: number })[] = []
   private deployed = [false, false]
   lights: Light[] = []
-  wind: number
+  readonly wind: Wind
+  private readonly windStep: number
+  time = 0
   map: number
   constructor(
     plan: Plan,
@@ -103,7 +114,9 @@ export class Environment {
     }
     if (plan.sector) restoreSector(this, plan.sector)
     this.stairs = stairs
-    this.wind = plan.mission.seed % 2 ? 1 : -1
+    this.wind = windTo(conditions, plan.mission.seed)
+    const { x, y } = winds[this.wind]
+    this.windStep = x + y * 100
     // Vegetation belongs to the terrain, independent of team and combat RNG.
     const rand = random(map + 51439)
     for (let i = 0; i < [45, 21, 258, 12][map]; i++) {
@@ -215,9 +228,23 @@ export class Environment {
   density(p: Point) {
     return p.lift ? 0 : (this.foliage[cell(p.x, p.y)] ?? 0)
   }
+  rain(p: Point) {
+    return intensity(this.conditions, this.wind, p, this.time, 'Rain')
+  }
+  exposedRain(p: Point) {
+    const rain = this.rain(p)
+    return rain && !this.sheltered(p) ? rain : 0
+  }
+  localWeather(p: Point) {
+    const { weather, front } = this.conditions
+    if (!front) return weather
+    const mix = frontMix(this.wind, p, this.time - front.start)
+    if (mix <= 0) return weather
+    if (mix >= 1) return front.weather
+    return weather + ' → ' + front.weather + ' ' + Math.round(mix * 100) + '%'
+  }
   pace(p: Point) {
-    const wet = this.conditions.weather === 'Rain' && !this.sheltered(p)
-    return (wet ? 0.87 : 1) * (1 - this.density(p) * 0.32)
+    return (1 - 0.13 * this.exposedRain(p)) * (1 - this.density(p) * 0.32)
   }
   // Integrate obscurants along the actual sloped eye ray. A distant
   // observer above a hedge can still lose a crouching target inside it.
@@ -228,7 +255,9 @@ export class Environment {
     const n = Math.ceil(d)
     let depth = 0,
       covered = 0
-    const traceWeather = !this.legacyAir && this.conditions.weather !== 'Clear'
+    const front = this.conditions.front
+    let changed = 0
+    const traceWeather = !this.legacyAir && (front || this.conditions.weather !== 'Clear')
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n
       const x = from.x + (to.x - from.x) * t,
@@ -238,14 +267,19 @@ export class Environment {
       if (!leaves && !this.smoke.size && !traceWeather) continue
       const z = start + (end - start) * t - elevation(this, x, y)
       if (traceWeather && this.sheltered({ x, y, lift: z })) covered++
+      else if (front) changed += frontMix(this.wind, { x, y }, time - front.start)
       const smoke =
         this.smoke.get(airCell(x, y, this.legacyAir ? Math.max(step, z - 0.22) : z, this.legacyAir)) ?? 0
       depth += leaves * clamp(2.22 - z, 0, 1.3) * 0.126 + Math.min(1, smoke) * 0.94
     }
-    const weather = this.conditions.weather
-    const outside = weather === 'Rain' ? 0.76 : weather === 'Fog' ? 0.43 : 1
-    // Sum the range cost of the exposed and sheltered segments.
-    const haze = covered ? n / (covered + (n - covered) / outside) : outside
+    const outside = ranges[this.conditions.weather]
+    // Each section of the sight line can be sheltered or in different weather.
+    const haze =
+      changed && front
+        ? n / (covered + (n - covered - changed) / outside + changed / ranges[front.weather])
+        : covered
+          ? n / (covered + (n - covered) / outside)
+          : outside
     const light = this.illumination(to, time, units)
     return Math.max(0.02, (0.19 + 0.81 * light) * haze * Math.exp(-depth))
   }
@@ -289,7 +323,12 @@ export class Environment {
     const add = (k: number, v: number) => next.set(k, (next.get(k) ?? 0) + v)
     for (const [key, mass] of this.smoke) {
       const { exits, indoor } = this.airflow(key)
-      const remaining = mass * (!indoor && this.conditions.weather === 'Rain' ? 0.88 : 0.95)
+      const wet = indoor
+        ? 0
+        : this.conditions.front
+          ? this.rain(smokePosition(key))
+          : Number(this.conditions.weather === 'Rain')
+      const remaining = mass * (wet === 1 ? 0.88 : 0.95 - 0.07 * wet)
       let held = remaining
       for (const delta of exits) {
         const share =
@@ -298,7 +337,7 @@ export class Environment {
             ? 0.115
             : delta === -layer
               ? 0.035
-              : delta === this.wind && !indoor
+              : delta === this.windStep && !indoor
                 ? 0.23
                 : 0.095)
         add(key + delta, share)

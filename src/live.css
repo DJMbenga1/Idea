@@ -542,3 +542,39 @@
   color: #a6eddd;
   pointer-events: none;
 }
+.frontTracker {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  right: 20px;
+  top: 53px;
+  gap: 10px;
+  background: #0b181bea;
+  border: 1px solid #89c9c254;
+  color: #dbe9e8;
+  font:
+    600 11px Terminal,
+    monospace;
+  padding: 7px 10px;
+}
+.frontTracker[aria-pressed='true'],
+button.frontTracker:hover {
+  background: #173437f2;
+  border-color: #9be6ec;
+}
+.frontTracker kbd {
+  font: inherit;
+  padding: 1px 4px;
+  border: 1px solid #a7d6d999;
+}
+.frontTracker b {
+  color: #a5e4ed;
+  font: inherit;
+}
+.frontTracker i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: #a3f2ff;
+}

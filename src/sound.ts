@@ -1,5 +1,4 @@
 import { clamp } from './model'
-import { rainNoise } from './acoustics'
 import type { Battle, Unit } from './sim'
 import type { Camera } from './view'
 import type { VoiceCue } from './voice'
@@ -107,9 +106,11 @@ export class BattleAudio {
     this.noise(x, y, cam, 530, 0.54 * volume, 0.24, 0.09)
   }
   play(b: Battle, cam: Camera, since: number, listener?: Unit) {
-    if (b.revision >= 18 && b.environment?.conditions.weather === 'Rain') {
-      const exposed = !listener || rainNoise(b.environment, listener)
-      this.rain.gain.setTargetAtTime(exposed ? 0.105 : 0.026, this.ctx.currentTime, 0.12)
+    const c = b.environment?.conditions
+    if (b.revision >= 18 && b.environment && (c?.weather === 'Rain' || c?.front?.weather === 'Rain')) {
+      const rain = b.environment.rain(listener ?? { x: cam.x, y: (cam.y * 7) / 5 })
+      const sheltered = listener && b.environment.sheltered(listener)
+      this.rain.gain.setTargetAtTime(rain * (sheltered ? 0.026 : 0.105), this.ctx.currentTime, 0.12)
     }
     // In Hearing, pan unknown sounds to the listener's estimate. Playing
     // the normal enemy and impact mix would reveal hidden positions.

@@ -1,4 +1,5 @@
 import { restorePiles } from './sector'
+import { fieldConditions, weatherEvent } from './weather'
 import { daylight, Environment } from './environment'
 import { overwatch, checkPost } from './buildings'
 import { beginDrill, drillResult, needsAid } from './triage'
@@ -431,7 +432,11 @@ export class Battle {
     this.center = objective(mission.defend)
     this.duration = mission.defend ? 60 : limit
     if (livingRules(rules))
-      this.environment = new Environment(plan, plan.conditions ?? daylight, rules === '0.8.0')
+      this.environment = new Environment(
+        plan,
+        fieldConditions(plan.conditions ?? daylight, rules),
+        rules === '0.8.0',
+      )
     if (this.environment && plan.sector) this.piles = restorePiles(plan.sector)
     this.boxes = this.environment?.boxes ?? arena(mission.map, plan.placements)
     this.paths = new Paths(this.boxes, this.environment?.stairs)
@@ -889,6 +894,11 @@ export class Battle {
   step() {
     if (this.outcome) return
     this.tick++
+    if (this.environment) {
+      this.environment.time = this.time
+      const change = weatherEvent(this.environment.conditions, this.time)
+      if (change) this.log(change)
+    }
     if (this.pending && this.tick >= this.pending.due) this.transmit()
     if (this.outcome) return
     for (const u of this.units) {
