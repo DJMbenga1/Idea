@@ -1,3 +1,4 @@
+import { lampHeight } from './fieldLight'
 import { impactFragments } from './impactArt'
 import { boughs } from './canopy'
 import { paved } from './millYard'
@@ -322,16 +323,26 @@ export class OrbitScene {
       if (h > 1)
         this.part(this.round, x + w * 0.35, y + d * 0.33, base + 0.98, 0.2, 0.077, 0.077, 0xa98747)
     } else if (!deck) {
-      this.part(
-        this.block,
-        x,
-        y,
-        top - 0.026,
-        w + 0.03,
-        d + 0.03,
-        0.052,
-        o.part === 'sill' ? 0xc1b599 : 0x908b79,
-      )
+      // The coping and wall used to share a plane, producing alternating
+      // rows of brick and concrete in the low-resolution depth buffer.
+      const alongX = w >= d
+      const count = Math.min(20, Math.ceil(Math.max(w, d) / 0.82))
+      const rand = random(cellSeed(Math.round(x * 100), Math.round(y * 100)))
+      for (let i = 0; i < count; i++) {
+        const offset = (i + 0.5) / count - 0.5
+        this.part(
+          this.block,
+          x + (alongX ? offset * w : 0),
+          y + (alongX ? 0 : offset * d),
+          top - 0.018,
+          alongX ? Math.max(0.01, w / count - 0.016) : w + 0.035,
+          alongX ? d + 0.035 : Math.max(0.01, d / count - 0.016),
+          0.058,
+          o.part === 'sill'
+            ? 0xc1b599
+            : [0x908b79, 0x8b8373, 0x99927f, 0x847f70][Math.floor(rand() * 4)],
+        )
+      }
       if (o.part === 'wall' && h > 0.45)
         this.part(this.plank, x, y, base + 0.072, w + 0.027, d + 0.027, 0.145, 0x89725d)
     }
@@ -370,6 +381,36 @@ export class OrbitScene {
         floors.shown,
       ) ?? 1
     this.brightness = 0.25 + 0.71 * light
+    // The yard lights hang above the path. No post in the walking lane.
+    if (env)
+      for (const lamp of env.lights) {
+        if (lamp.home) continue
+        const { x, y } = lamp
+        const z = altitude(env, lamp) + lampHeight
+        if (!near(x, y, z, 3.5)) continue
+        this.part(this.block, x, y, z + 1.98, 0.017, 0.017, 3.5, 0x211f1a)
+        this.part(this.bark, x, y, z + 0.22, 0.15, 0.15, 0.21, 0x373b36)
+        this.part(this.bark, x, y, z + 0.115, 0.44, 0.44, 0.124, 0x47514c)
+        this.part(this.bark, x, y, z + 0.05, 0.48, 0.48, 0.033, 0x30352d)
+        const level = this.brightness
+        this.brightness += (1 - env.ambient(time)) * 12
+        this.part(this.round, x, y, z, 0.186, 0.186, 0.24, 0xffeab2)
+        this.brightness = level
+        this.part(this.bark, x, y, z - 0.128, 0.12, 0.12, 0.03, 0x292922)
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3
+          this.part(
+            this.block,
+            x + 0.094 * Math.cos(a),
+            y + 0.094 * Math.sin(a),
+            z - 0.04,
+            0.009,
+            0.009,
+            0.18,
+            0x262720,
+          )
+        }
+      }
     for (const box of b.boxes) {
       if (box.integrity === 0) continue
       if (box.part === 'deck') {

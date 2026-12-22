@@ -1,3 +1,4 @@
+import { lampHeight, flashAt } from './fieldLight'
 import { elevation, inside, type Point } from './arena'
 import type { Environment } from './environment'
 import type { FloorView } from './floors'
@@ -90,17 +91,18 @@ export function water(
   g.stroke(ponds)
   g.fillStyle = '#131e2366'
   g.fill(ponds)
-  g.strokeStyle = '#c3c9bb6e'
+  const light = env.ambient(time)
+  const dark = 1 - light
+  g.strokeStyle = light > 0.9 ? '#c3c9bb6e' : '#7f9da956'
   g.lineWidth = 0.018
   g.stroke(ponds)
   g.clip(ponds)
   g.lineWidth = 0.16
   g.strokeStyle = '#18150f42'
   g.stroke(ponds)
-  const light = env.ambient(time)
   // A more grazing view catches more sky.
   g.globalAlpha = 0.21 + 0.34 * (1 - (view?.rise ?? 0.707))
-  g.fillStyle = light > 0.9 ? '#bbcecd' : '#98b3c1'
+  g.fillStyle = light > 0.9 ? '#bbcecd' : '#476478'
   g.fill(ponds)
   g.globalAlpha = 1
   g.fillStyle = '#c6d9d619'
@@ -113,43 +115,59 @@ export function water(
   }
   g.restore()
   const shine = (x: number, y: number, radius: number, alpha: number) => {
-    const flare = g.createRadialGradient(x, y, 0, x, y, radius)
+    // Ripples break the reflected lamp into a streak running towards
+    // the lens. The shallow viewing angle stretches it along that axis.
+    g.save()
+    g.translate(x, y)
+    g.rotate(view ? -Math.atan2(view.sx, view.sy) : 0)
+    const stretch = 1 / (view?.rise ?? 0.707)
+    g.scale(0.62, stretch)
+    const flare = g.createRadialGradient(0, 0, 0, 0, 0, radius)
     flare.addColorStop(0, '#fff1a7')
     flare.addColorStop(0.32, '#ffb45c9c')
     flare.addColorStop(1, '#ff804000')
     g.globalAlpha = clamp(alpha, 0, 1)
     g.fillStyle = flare
-    g.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
+    g.fillRect(-radius, -radius, 2 * radius, 2 * radius)
+    g.fillStyle = '#ffe5a9'
+    for (let i = -12; i <= 12; i++) {
+      const t = time * 5 + i * 7.4
+      const w = (0.11 + 0.37 * Math.cos(t) ** 2) * radius
+      const v = i / 12
+      g.globalAlpha = (1 - v * v) * alpha
+      g.fillRect(-w / 2 + 0.12 * Math.sin(t), v * radius, w, 0.045 / stretch)
+    }
+    g.restore()
   }
   for (const lamp of env.lights) {
     if (lamp.home || light > 0.9) continue
     shine(
-      lamp.x + slope.x * 1.5,
-      lamp.y - elevation(env, lamp.x, lamp.y) + slope.y * 1.5,
+      lamp.x + slope.x * lampHeight,
+      lamp.y - elevation(env, lamp.x, lamp.y) + slope.y * lampHeight,
       1.1,
       1 - light,
     )
   }
   for (const u of floors.shown) {
     const muzzle = u.shotLog.at(-1)?.muzzle
-    const age = time - u.lastShot
-    if (!muzzle || u.lift || age < 0 || age >= 0.12 || env.sheltered(u)) continue
+    const energy = flashAt(u, time)
+    if (!muzzle || u.lift || !energy || env.sheltered(u)) continue
     const ground = elevation(env, muzzle.x, muzzle.y)
     const height = muzzle.z - ground
-    shine(muzzle.x + height * slope.x, muzzle.y - ground + height * slope.y, 0.9, 1 - age / 0.12)
+    shine(muzzle.x + height * slope.x, muzzle.y - ground + height * slope.y, 0.9, energy)
   }
-  g.globalAlpha = 1
+  g.globalAlpha = 1 - dark * 0.47
   g.fillStyle = '#eefffe54'
   g.fill(glints)
   g.strokeStyle = '#e2f4f5'
-  g.lineWidth = 0.019
+  g.lineWidth = 0.028
   rainField(
     env,
     time,
     bounds,
     ({ x, y, z, age }) => {
       if (age < 0) return
-      g.globalAlpha = (1 - age / 0.42) * 0.77
+      g.globalAlpha = (1 - age / 0.42) * (0.77 - 0.26 * dark)
       g.beginPath()
       g.arc(x, y - z, 0.014 + age * 0.48, 0, turn)
       g.stroke()

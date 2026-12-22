@@ -1306,12 +1306,15 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
       )}
       {(r.record.rules === '0.9.5' ||
         r.record.rules === '0.9.6' ||
+        r.record.rules === '0.9.7' ||
         r.record.rules === campaignRules) && (
         <section className="panel talkQueue">
           <label>Combat strain</label>
           {r.day === ui.c.day - 1 &&
             ui.c.team.length > 0 &&
-            (r.record.rules === '0.9.6' || r.record.rules === campaignRules) && (
+            (r.record.rules === '0.9.6' ||
+              r.record.rules === '0.9.7' ||
+              r.record.rules === campaignRules) && (
               <button className="secondary" onClick={() => ui.barracks()}>
                 [B] Barracks · {ui.c.team.filter(tired).length} tired
               </button>

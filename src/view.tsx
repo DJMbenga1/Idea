@@ -11,6 +11,7 @@ import { flareAt, flareLight } from './flare'
 import { flareMarker } from './flareView'
 import { Environment } from './environment'
 import { floorView, type Floor, type FloorView } from './floors'
+import { lampHeight } from './fieldLight'
 import { cutaway, undergrowth, lighting, weather, yard, frontLine } from './atmosphere'
 import { pickupPoint, convoy } from './lifeline'
 import { needsAid, urgency, untreatedSeconds } from './triage'
@@ -539,6 +540,7 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
   const daylight = env?.ambient(time) ?? 1
   let sx = 0.75,
     sy = 0.36,
+    sourceHeight = Infinity,
     light = daylight
   if (mirror) {
     sx = -mirror.x
@@ -551,24 +553,28 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
       const brightness = lamp.strength * (1 - d / lamp.radius)
       if (brightness <= light || !sight(env.boxes, env, lamp, u, 1.5, 1.25)) continue
       light = brightness
-      sx = dx / Math.max(2, d)
-      sy = dy / Math.max(2, d)
+      sourceHeight = Math.max(1, lampHeight + altitude(env, lamp) - altitude(env, u))
+      sx = dx / sourceHeight
+      sy = dy / sourceHeight
     }
   }
-  const flare = env?.flare && flareAt(env.flare, env.wind, b.time)
+  const flare = env?.flare && flareAt(env.flare, env.wind, time)
   if (!mirror && env && flare) {
     const strength = flareLight(env, u, flare)
     if (strength > light) {
       const height = Math.max(1, flare.altitude - altitude(env, u))
+      sourceHeight = height
       sx = (flare.x - u.x) / height
       sy = (flare.y - u.y) / height
       light = strength
     }
   }
-  const project = ([x, y, z]: number[]) => [
-    (x * c - y * s - z * sx) * size,
-    (x * s + y * c - z * sy) * size * scaleY,
-  ]
+  const project = ([x, y, z]: number[]) => {
+    // The helmet lies farther from the boots' contact patch as the
+    // soldier leaves a pool of light. Limit grazing rays at stair edges.
+    const spread = 1 / Math.max(0.48, 1 - z / sourceHeight)
+    return [(x * c - y * s - z * sx) * size * spread, (x * s + y * c - z * sy) * size * scaleY * spread]
+  }
   g.save()
   g.translate(u.x, screenY(b, u))
   g.beginPath()
@@ -607,7 +613,14 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
     g.restore()
     return
   }
-  g.fillStyle = 'rgba(23,15,9,' + (0.14 + light * 0.31) + ')'
+  if (Number.isFinite(sourceHeight)) {
+    const shade = g.createRadialGradient(0, 0, 0.15, 0, 0, 4.2 * size)
+    shade.addColorStop(0, '#0c121ede')
+    shade.addColorStop(0.43, '#10172391')
+    shade.addColorStop(1, '#181d2b00')
+    g.fillStyle = shade
+    g.globalAlpha = 0.34 + 0.48 * light
+  } else g.fillStyle = 'rgba(23,15,9,' + (0.14 + light * 0.31) + ')'
   if (g.getTransform().a > 45) {
     g.shadowColor = '#140e09a0'
     g.shadowBlur = Math.min(14, g.getTransform().a * 0.04)
@@ -942,6 +955,7 @@ export function draw(
     prepare(hud, center, scale)
     figures?.render(b, cam, width, height, scale, gore, time, shown, {
       floors,
+      focus,
       observer,
       paint: (g) => {
         g.drawImage(landscape(b.map, b.environment), 0, 0, 100, 50)
@@ -949,11 +963,12 @@ export function draw(
           grit(g)
           surfaceDetail(g, b.map, b.environment)
         }
-        wetSurface(g, 1)
         if (b.environment) treeShadows(g, b.environment, time)
         for (const o of b.boxes)
           if (o.kind !== 'tree' && (!o.part || o.part === 'wall')) structureShadow(g, o, b.terrain)
         if (b.environment) lighting(g, b.environment, time, shown, floors)
+        // Reflected sky and lamp light sit on top of the shaded pavement.
+        wetSurface(g, 1)
         groundDamage(g, b, !observer, floors)
         printLayer(g, b, time, observer, gore, true)
         if (!observer || b.environment) stains(g, b, floors, true)

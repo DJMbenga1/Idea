@@ -1,3 +1,4 @@
+import { airAt, fieldLights, lightLimit, orbitRange } from './fieldLight'
 import { canopyLight } from './canopy'
 import { wetness } from './precipitation'
 import { dressingSite, rollHand } from './aidMotion'
@@ -93,7 +94,10 @@ export class Figures {
   // Slots are stable even when a man leaves the camera or enters from reserve.
   private faces = Array.from({ length: 28 }, () => this.shape('face'))
   private looks: { s: Unit['s']; kit: Kit }[] = []
-  private flare = new THREE.PointLight(0xffb45f, 0, 4)
+  private sources = Array.from({ length: lightLimit }, () => new THREE.PointLight(0xffffff, 0, 4))
+  private air = new THREE.Fog(0xffffff)
+  private rim = new THREE.DirectionalLight(0xffe2ad, 1.13)
+  private sky = new THREE.HemisphereLight(0xeaeffa, 0x958569, 2.15)
   private sun = new THREE.DirectionalLight(0xffecd0, 2.85)
   private orbit?: OrbitScene
   private distant = false
@@ -130,11 +134,10 @@ export class Figures {
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.normalBias = 0.012
     sun.shadow.bias = -0.00013
-    this.scene.add(sun.target, this.flare)
+    this.scene.add(sun.target, ...this.sources)
     sun.position.set(8, 10, 3)
-    const rim = new THREE.DirectionalLight(0xffe2ad, 1.13)
-    rim.position.set(-4, 3, -8)
-    this.scene.add(new THREE.HemisphereLight(0xeaeffa, 0x958569, 2.15), sun, rim)
+    this.rim.position.set(-4, 3, -8)
+    this.scene.add(this.sky, sun, this.rim)
     for (const m of this.batches) {
       m.castShadow = m.receiveShadow = true
       m.frustumCulled = false
@@ -1133,7 +1136,12 @@ export class Figures {
     gore: boolean,
     time: number,
     shown: Unit[],
-    orbit: { floors: FloorView; observer?: Unit; paint?: (g: CanvasRenderingContext2D) => void },
+    orbit: {
+      floors: FloorView
+      focus?: Unit
+      observer?: Unit
+      paint?: (g: CanvasRenderingContext2D) => void
+    },
   ) {
     this.sizeFeed(w, h)
     const c = this.camera
@@ -1148,9 +1156,9 @@ export class Figures {
         this.batches.push(...this.orbit.meshes)
       }
       c.position.set(
-        view.x + view.sx * view.run * 150,
-        view.z + view.rise * 150,
-        view.y + view.sy * view.run * 150,
+        view.x + view.sx * view.run * orbitRange,
+        view.z + view.rise * orbitRange,
+        view.y + view.sy * view.run * orbitRange,
       )
       c.lookAt(view.x, view.z, view.y)
     } else {
@@ -1164,9 +1172,34 @@ export class Figures {
     this.distant = scale * this.size < 30
     this.detail = !this.distant && cam.zoom >= 4
     const ambient = b.environment?.ambient(time) ?? 1
-    this.sun.color.setHex(0x9cbff3).lerp(color.setHex(0xffecd0), ambient)
-    this.sun.intensity = 1.12 + 1.73 * ambient
-    this.flare.intensity = 0
+    const night = (1 - ambient) / 0.76
+    this.sun.color.setHex(0xffecd0).lerp(color.setHex(0x86abe1), night)
+    this.sun.intensity = 2.85 - 1.44 * night
+    this.sky.color.setHex(0xeaeffa).lerp(color.setHex(0x97bcdf), night)
+    this.sky.groundColor.setHex(0x958569).lerp(color.setHex(0x4e5f79), night)
+    this.rim.color.setHex(0xffe2ad).lerp(color.setHex(0x98cdff), night)
+    this.rim.intensity = 1.13 + 1.2 * night
+    const env = b.environment
+    const air = env && orbit.focus && airAt(env, orbit.focus, time)
+    this.scene.fog = air ? this.air : null
+    if (air) {
+      this.air.color
+        .setHex(0xc2cabc)
+        .lerp(color.setHex(0x8098a2), air.rain)
+        .lerp(color.setHex(0x354e63), night)
+      this.air.near = air.near
+      this.air.far = air.far
+    }
+    const sources = this.detail ? fieldLights(env, orbit.floors, time, orbit.focus) : []
+    const factor = view ? 1 : (5 * Math.SQRT2) / 7
+    for (const [i, lamp] of this.sources.entries()) {
+      const p = sources[i]
+      lamp.intensity = p?.power ?? 0
+      if (!p) continue
+      lamp.position.set(p.x, p.z * factor, p.y * factor)
+      lamp.distance = p.range
+      lamp.color.setHex(p.color)
+    }
     const height = altitude(b.terrain, { x: cam.x, y: cam.y * 1.4 })
     this.light(
       cam.x,
@@ -1190,19 +1223,8 @@ export class Figures {
         // The grip and casualty must stay in contact even at map zoom.
         const normal = this.size
         if (u.drag?.linked || u.draggedBy?.drag?.linked || u.aid?.started || u.compression) this.size = 1
-        const light = b.environment?.illumination(u, time, shown) ?? 1
-        const flash = 1 - (time - u.lastShot) / 0.12
-        if (this.detail && flash > 0 && !u.down && flash * 4 > this.flare.intensity) {
-          const muzzle = u.shotLog.at(-1)?.muzzle
-          if (muzzle) {
-            const factor = view ? 1 : (5 * Math.SQRT2) / 7
-            this.flare.position.set(muzzle.x, muzzle.z * factor, muzzle.y * factor)
-            this.flare.intensity = flash * 4
-          }
-        }
-        this.brightness =
-          brightness * (0.32 + 0.68 * light) * (b.environment ? canopyLight(b.environment, u, time) : 1)
-        const env = b.environment
+        const light = env?.illumination(u, time, shown) ?? 1
+        this.brightness = brightness * (0.32 + 0.68 * light) * (env ? canopyLight(env, u, time) : 1)
         this.fabricLight = env && !env.sheltered(u) ? 1 - 0.27 * wetness(env, u, time) : 1
         this.unit(u, b, gore, time, !!view)
         this.fabricLight = 1

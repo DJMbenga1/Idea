@@ -4,9 +4,17 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## v0.9.8 · Field lighting
+
+- **Follow a soldier through the mill yard.** Press **P → Reset setup**, choose **Belov Mill → Night → Rain** and start the battle. Press **C**, select **Evan Hayes**, then **O** for Orbit and **H** for a clean frame. At **0.5×**, watch the yard lights catch on his helmet and rifle just before he opens fire around 13.7 seconds. Turn with **Q / E** and zoom with the wheel to see the reflections shift in the puddles.
+- **Look down a foggy trail.** Reset the setup and choose **Drava Pass → Day → Fog**. Follow **Marek Voss** in Orbit from eight to eleven seconds. The trail disappears into haze behind him while branches pass close to the lens. The view clears under a roof.
+- **Step through a burst.** The muzzle jet, light on nearby surfaces, warm smoke and brief exposure recovery follow the recorded shot. The camera uses up to three nearby lights, including drifting flares. The WebGL and software renderers both use the depth of the visible surface for haze.
+
+This is a visual update. v0.9.7 and v0.9.8 share the same combat rules. Earlier recordings keep their original simulation version and play through the updated camera.
+
 ## v0.9.7 · Field camera
 
-The v0.9.7 camera and simulation run alongside the v0.10.0 logistics preview, Barracks and combat psychology. The package version retains the logistics version with the camera release in its build metadata. The field monitor still uses muted colour at a maximum of 352 × 288 pixels.
+The camera and simulation run alongside the v0.10.0 logistics preview, Barracks and combat psychology. The package version retains the logistics version with the camera release in its build metadata. The field monitor still uses muted colour at a maximum of 352 × 288 pixels.
 
 - **Watch the woodland crossing.** Press **P → Reset setup**, select **Drava Pass** and start the battle. Press **C**, select **Marek Voss**, then press **O** for Orbit. Choose **0.5×** and press **H** to fill the screen. Between eight and ten seconds, branches pass in front of the lens. Leaves move with the wind and cast broken shade across the trail. The cutaway keeps the soldier in view.
 - **Check the issued kit.** At base, press **6** and issue a helmet in Stores. Inspect the soldier with the wheel and arrow keys. The battlefield camera carries the same face, build, uniform, helmet, radio, pack and weapon fittings through the action. Clothing follows bent joints, including when a casualty is being moved.
@@ -106,7 +114,7 @@ The **Quartermaster return** lists spent ammunition, used dressings, recovered a
 
 **Service** lists worn items, including issued equipment. Wear increases the chance of a jam. At zero condition a weapon needs repair before deployment. Repairs restore full condition, including damaged plate zones. Older companies start recording wear when their equipment enters service.
 
-Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the v0.9.7 simulation rules. The playground and older replays retain their original equipment.
+Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the v0.9.8 simulation rules. The playground and older replays retain their original equipment.
 
 ## v0.9.6 · Barracks
 
@@ -457,7 +465,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.7.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.8.
 
 ## Physical reality in 0.6.12
 
@@ -709,7 +717,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.6 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.7. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.7 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.8. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

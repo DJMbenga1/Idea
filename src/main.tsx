@@ -264,7 +264,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.7</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.8</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -593,7 +593,13 @@ function App() {
               again for the next one. To step through a specific hit, resolve the fight and choose a
               Battlefield trauma entry under Events. Press Play for a quarter-speed orbit.
             </p>
-            <h3>Cinema · v0.9.7</h3>
+            <h3>Cinema · v0.9.8</h3>
+            <p>
+              For a night patrol, reset the Playground and choose Belov Mill, Night and Rain. Start the
+              battle, press C, select Evan Hayes and press O for Orbit. Watch the lamps and reflections
+              as he opens fire around 13.7 seconds. Use Q and E to turn, the wheel to zoom and H to hide
+              the controls.
+            </p>
             <p>
               Press K for Next rescue in the Playground or a recording. Use the single observer view.
               Press K during the search to cancel it, or after playback starts to follow another patient.

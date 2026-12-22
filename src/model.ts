@@ -331,7 +331,8 @@ export type Rules =
   | '0.9.5-visual'
   | '0.9.6-visual'
   | '0.9.7'
-export const campaignRules: Rules = '0.9.7'
+  | '0.9.8'
+export const campaignRules: Rules = '0.9.8'
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||
@@ -348,6 +349,7 @@ export const livingRules = (rules: Rules) =>
   rules === '0.9.6' ||
   rules === '0.9.5-visual' ||
   rules === '0.9.6-visual' ||
+  rules === '0.9.7' ||
   rules === campaignRules
 export interface RecordBattle {
   rules?: Rules

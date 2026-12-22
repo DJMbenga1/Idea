@@ -1323,7 +1323,7 @@ export function Playground() {
         }}
       />
     )
-  const nights = version === campaignRules || version === '0.9.6'
+  const nights = version === campaignRules || version === '0.9.7' || version === '0.9.6'
   const outlook = nights || version === '0.9.5'
   const school = outlook || version === '0.9.4' || version === '0.9.6-visual'
   const plan = toPlan(
@@ -1474,7 +1474,8 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Field camera</option>
+                  <option value={campaignRules}>v{campaignRules} — Field lighting</option>
+                  <option value="0.9.7">v0.9.7 — Field camera</option>
                   <option value="0.9.6">v0.9.6 — Barracks</option>
                   <option value="0.9.6-visual">v0.9.6 — Field rescue</option>
                   <option value="0.9.5">v0.9.5 — Combat psychology</option>
