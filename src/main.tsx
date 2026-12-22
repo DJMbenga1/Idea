@@ -473,7 +473,7 @@ function App({
                   .map((s) => s.id)
                   .join(',')
               }
-              m={job.blackout ? (offers(c).find((m) => m.seed === job.seed) ?? job) : job}
+              m={job.blackout || job.front ? (offers(c).find((m) => m.seed === job.seed) ?? job) : job}
               launch={(plan, audio) => {
                 armSound(audio)
                 brief(undefined)
@@ -492,7 +492,20 @@ function App({
             <Debrief
               ui={ui}
               r={r}
-              replay={() => setReplay({ record: r.record })}
+              replay={(moment) =>
+                setReplay({
+                  record: moment
+                    ? {
+                        ...r.record,
+                        tick: Math.max(
+                          0,
+                          Math.round((moment.time - (moment.cue === 'Reserves' ? 0 : 3)) * hz),
+                        ),
+                      }
+                    : r.record,
+                  moment,
+                })
+              }
               initial={played?.report === r ? played.index : undefined}
               watch={(call, index) => {
                 rememberCall({ report: r, index })

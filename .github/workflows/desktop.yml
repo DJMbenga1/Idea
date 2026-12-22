@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +37,10 @@ jobs:
           unzip -tq Blackridge-Mac-Apple-Silicon.zip
           unzip -tq Blackridge-Windows-x64.zip
           shasum -a 256 Blackridge-*.zip Blackridge.html Blackridge.json > SHA256SUMS
+      - name: Launch the packaged Apple Silicon game
+        run: |
+          unzip -q dist/Blackridge-Mac-Apple-Silicon.zip
+          node desktop/smoke.mjs Blackridge-darwin-arm64/Blackridge.app/Contents/MacOS/Blackridge
       - uses: actions/upload-artifact@v4
         with:
           name: downloads
@@ -48,9 +52,28 @@ jobs:
             dist/Blackridge.json
             dist/SHA256SUMS
 
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix desktop --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+      - name: Launch the packaged Windows game
+        run: |
+          Expand-Archive Blackridge-Windows-x64.zip -DestinationPath .
+          node desktop/smoke.mjs Blackridge-win32-x64/Blackridge.exe
+
   publish:
     if: github.ref == 'refs/heads/main' && github.repository == 'DJMbenga1/Idea'
-    needs: build
+    needs: windows
     runs-on: ubuntu-latest
     permissions:
       contents: write

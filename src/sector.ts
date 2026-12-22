@@ -27,6 +27,7 @@ type Stone = [
 type Pile = Pick<Collapse, 'cause' | 'area' | 'source' | 'section'> & { pieces: Stone[] }
 export type Divot = [x: number, y: number, angle: number]
 export interface Sector {
+  flank?: { x: number; y: number }
   divots?: Divot[]
   spent?: Spent[]
   remains?: Remnant[]
@@ -97,6 +98,14 @@ export function saveSector(b: Battle): Sector {
   const divots = [...(b.plan.sector?.divots ?? [])]
   for (const e of b.effects) if (e.ground) divots.push([e.x, e.y, e.angle])
   return structuredClone({
+    flank:
+      b.war &&
+      (!b.plan.mission.task || b.plan.mission.task === 'Reconnaissance') &&
+      !b.plan.mission.defend
+        ? b.war.current.zone === 'B'
+          ? b.center
+          : undefined
+        : b.plan.sector?.flank,
     doors: env.open.map(key),
     walls,
     scars,

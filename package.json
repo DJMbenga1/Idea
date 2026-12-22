@@ -1,7 +1,7 @@
 {
   "name": "blackridge",
   "private": true,
-  "version": "0.11.3+camera.0.9.9",
+  "version": "0.11.4+combat.0.10.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,8 @@
     "physics": "tsx scripts/physics.ts",
     "formations": "tsx scripts/formations.ts",
     "command": "tsx scripts/command.ts",
+    "warfare": "node --import tsx scripts/warfare.ts",
+    "campaign-warfare": "node --import tsx scripts/campaignWarfare.ts",
     "balance": "tsx scripts/balance.ts"
   },
   "dependencies": {

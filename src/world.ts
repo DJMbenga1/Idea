@@ -1,4 +1,5 @@
 import { nightOrder } from './civilDefence'
+import { briefFront } from './frontline'
 import { patrol } from './shortwave'
 import { stations, cable } from './liaison'
 import type { Company } from './campaign'
@@ -219,7 +220,7 @@ export function assignments(c: Company) {
   }
   // Quotes use budgeted manpower. Resolve the lane and sentry count once
   // for both receivers, the signed plan and the deployment preview.
-  return list.map((m) => patrol(m, c.world.regions[m.map].intel > 0))
+  return list.map((m) => briefFront(c, patrol(m, c.world.regions[m.map].intel > 0)))
 }
 
 // Keep a single morning-to-morning comparison. Include both the company's

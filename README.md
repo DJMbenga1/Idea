@@ -71,6 +71,36 @@ Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Ch
 
 The field monitor models trucks, buses, the film and the envoy through zone objectives, checkpoint changes and the protective detail. The two wounded aircrew are individual casualties. Use **Advance** to push on to a second checkpoint.
 
+## Campaign v0.11.4 · Returning to the front
+
+After a battle, choose **Review return contract** in the after-action report when another patrol is available in that sector. Your next client may be yesterday’s opponent. The **Contracts** board and **Shortwave** company log also carry field returns.
+
+- **Patrol readiness.** For three days the latest engagement in a sector influences the next patrol. An enemy in control starts aggressively and brings up reserves by eight seconds. A returning garrison covers your last approach. An army that withdrew, lost at least half its deployed patrol or still has someone in your custody from that action regroups instead. It opens on Balanced orders and calls reserves by 20 seconds. Other patrols use 14 seconds. Pressure can bring any of them forward earlier. A matching Shortwave watch confirms approach, strength and reserve timing.
+- **Standing orders.** Hold back at least one operator in Deployment. Under **Call reserves**, choose manual control, the leader’s first sighting, a known casualty or the enemy starting a claim. The acting leader needs a working radio, command authority and a free channel. The normal command delay applies. You can still order reinforcements before the trigger, and reserves automatically take over if the field team falls. Lifeline keeps its rescue orders.
+- **Road clearance.** A timeout, an objective relocation or a structural support collapse can close the local access road for the next three days. Look for **+$300** in the register. Win a return contract with an active operator inside the final zone at ground level or a deployed Engineer still in action. The bonus appears separately in Finances and is included in the report payout. A failed attempt leaves the original repair date in place.
+- **Freight.** The Atlantic Line uses Karsk Valley. Volga Export uses Lesna Depot. Press **L** and select **Road contract** to review a blocked route. If a shipment is held solely for a closure, opening the road by the inbox deadline sends it back through customs. Political conditions still apply, including payments from the other side. You can also request an escort, reroute the cargo or return it. Check the deadline before waiting for repairs.
+- **Personnel and film.** The prisoner list records the operation and any guard who kept custody. Releases and exchanges can affect future patrol readiness. Service histories record reserve calls, deployment from reserve, custody and road clearance. Use the replay timeline to revisit command calls and shifts of control. Paired films show a shared objective change once.
+
+Existing recordings keep their original plans. New deployments record the sector briefing, standing order and any Engineers eligible for clearance. Replaying a fight never pays the company again.
+
+Run `npm run campaign-warfare` for 12 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 24 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
+
+## Combat v0.10.0 · Emergent warfare
+
+Press **P → Reset setup**, leave Belov Mill on **Capture** with seed **42822**, and check **Stage reserves**. Start the battle and choose **Director**. Watch Gold call up its last man under pressure, then watch Red deploy its reserve. Select **Resolve → Battle summary** to see where the fight moved. Pick a time in **Field analysis** to replay it at half speed.
+
+- **Control.** Hold the marked ground alone for 12 seconds. After four continuous seconds of both sides contesting it, or if it stands empty from 00:45 onwards, command can switch the objective once. The new point must have an open approach from each deployment strip. A running claim stays intact. There is no switch in the last 12 seconds. Defense, elimination, triage and Operation Lifeline keep their own objectives.
+- **Return to the sector.** If the battle ends at B, the next capture or reconnaissance contract on that map opens there. A listening post can move after 45 seconds if it is empty and recording has yet to begin. Convoy stops, handoffs and protected sites stay fixed. Look for the north or south marker in the briefing. A later stalemate can send the fight back to A. The game keeps the last objective alongside existing structural damage. Each recording starts with its own copy of the earlier sector.
+- **Squad decisions.** A two-second enemy claim raises the priority of getting inside the circle. A changed objective or a closing deadline also encourages movement. Soldiers still obey Hold and consider suppression, danger, support and medical work. The public clock conveys no enemy coordinates.
+- **Reinforcements.** Patrols keep one soldier in four back, drawn from their listed strength. A casualty, pressure or a threatened objective can bring the reserves in before the usual 00:14 deadline. Recent campaign fighting can move the deadline to 00:08 or 00:20. In Playground the checkbox stages reserves for both sides. In a campaign you still choose your reserves and use **Reinforce**. If the deployed group falls, available reserves take over.
+- **Withdrawal.** A computer-led force can break after three seconds without ammunition or after losing two thirds of its strength while every survivor is under strain. An active claim delays that decision. The company's **Withdraw** order still travels by radio. Once acknowledged, the squad gives up the objective and falls back for up to eight seconds. Fire, injury and first aid continue. Survivors can leave sooner if everyone reaches the deployment strip.
+- **Surrender and custody.** An isolated soldier who can see two opponents within 12 metres can surrender when out of ammunition or close to breaking with high fear or blood loss. Surrender ends combat for that soldier. A guard needs two uninterrupted seconds within five metres, on the same floor with clear sight and no active ally of the prisoner nearby. Losing contact breaks custody. At the end, guards take their prisoners even on withdrawal. The winner takes the remaining surrendered opponents. On a timeout only guarded prisoners change hands. Use **Personnel** for exchanges and releases.
+- **Director and review.** The Director frames both sides of a contact, follows care and command changes, and cuts to shifts in control. It selects shots on the simulation clock. **Field analysis** compares deployments, fire, casualties, surrenders and prisoners. Each zone lists uncontested time, the longest continuous claim and interrupted attempts. A defender can occupy a zone without claiming it. The turning points also appear in archived campaign reports.
+
+Old recordings and deployments in progress keep their recorded combat rules. Choose **Simulation → v0.9.9** for the earlier camera demonstrations.
+
+Run `npm test` for the regression suite and `npm run warfare` for 48 seeded battles plus 48 JSON replays. The latter covers four maps, three objectives, varied squad sizes, weather, radio settings and approach lanes. It checks completion, bounds, reserve inactivity, surrender status and replay agreement, then prints outcomes and event counts by map. Use `npm run warfare -- 3` for three rounds with different seeds.
+
 ## v0.11.3 · Blackout at Belov Mill
 
 **14 March 1986, 0615Z.** The mill has moved its crèche into the cellar. The company ward, the shelter wardens and the night detail all want the same trailer generator.
@@ -116,7 +146,7 @@ Choose **P → Reset setup → Karsk Valley → Day → Clear** and start the ba
 - Try **Drava Pass** with **Marek Voss** at 8 to 11 seconds. Zoom with the wheel. As leaves pass the camera, the lens keeps the soldier in focus. Branches cast moving shadows across him.
 - The isometric view and Orbit show the same door movement. The swing is visual and leaves the recorded time of entry unchanged.
 
-The camera keeps the low-resolution colour feed, capped at 352 × 288. This release includes the v0.11.3 campaign and uses its existing v0.9.9 combat rules. Earlier recordings retain their recorded rules.
+The camera keeps the low-resolution colour feed, capped at 352 × 288. These examples use v0.9.9 combat rules. Earlier recordings retain their recorded rules.
 
 ## v0.11.2 · The morning watch
 
@@ -157,7 +187,7 @@ Each departure reaches Orna the next morning. Orders from one supplier on the sa
 
 The routes, schedules, rates and clearance rules are fictional assumptions for Vardania.
 
-**Magazine issue.** The 7.62×39 AKM and RPK accept both 30- and 40-round boxes. The magazine’s serial, capacity and remaining rounds follow it through swaps and battlefield handovers. v0.9.9 combat rules apply to new engagements. Older recordings and battles in progress retain their original supply. Legacy 45-round RPK magazines convert to 40 rounds with the surplus returned to loose stores, after check-in if a battle is underway.
+**Magazine issue.** The 7.62×39 AKM and RPK accept both 30- and 40-round boxes. The magazine’s serial, capacity and remaining rounds follow it through swaps and battlefield handovers. Combat rules from v0.9.9 onward support these magazines. Older recordings and battles in progress retain their original supply. Legacy 45-round RPK magazines convert to 40 rounds with the surplus returned to loose stores, after check-in if a battle is underway.
 
 ## v0.11.0 · Company command
 
@@ -293,7 +323,7 @@ The **Quartermaster return** lists spent ammunition, used dressings, recovered a
 
 **Service** lists worn items, including issued equipment. Wear increases the chance of a jam. At zero condition a weapon needs repair before deployment. Repairs restore full condition, including damaged plate zones. Older companies start recording wear when their equipment enters service.
 
-Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the v0.9.9 simulation rules. Older replays retain their original equipment.
+Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the selected simulation rules. Older replays retain their original equipment.
 
 ## v0.9.6 · Barracks
 
@@ -644,7 +674,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.9.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.10.0.
 
 ## Physical reality in 0.6.12
 
@@ -896,7 +926,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.8 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.9. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.9 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.10.0. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -1023,6 +1053,7 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 - `src/flare.ts` calculates drift, light and shadow. `src/flareView.ts` projects the light onto the selected floor. `src/flareControl.tsx` handles aiming.
 - `src/environment.ts` computes weather, light, vegetation, smoke transport and visibility. `src/atmosphere.ts` draws the corresponding layers. `src/sector.ts` saves and restores structural damage, open doors and settled fragments.
 - `src/triage.ts` ranks casualties and `src/evacuation.ts` manages pickup and extraction. `src/lifeline.ts` defines the convoy rescue and ambulance positions.
+- `src/warfare.ts` manages control, reserves, withdrawal and custody. `src/director.ts` selects and frames the action. `src/fieldReview.tsx` displays the comparison and replay links.
 - `src/sim.ts` advances the battle at 40 fixed steps per second. `src/tactics.ts` handles suppression, stance and reactions to incoming fire. `src/posture.ts` checks peeks and firing clearance.
 - `src/command.ts` selects successors and records handovers. `src/handover.tsx` displays the observer timeline.
 - `src/squad.ts` handles veteran guidance, delayed formation orders, acknowledgments, cohesion, initiative and casualty reports. `src/formation.ts` checks assigned stops and nearby alternatives.

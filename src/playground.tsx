@@ -1,3 +1,5 @@
+import { FieldReview } from './fieldReview'
+import { fieldReport } from './warfare'
 import { patterns, responses } from './outlook'
 import { drillNames, stages } from './drills'
 import { routines, linkText } from './links'
@@ -1198,13 +1200,16 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
             ? 'Operation Lifeline · ' + b.pickup + ' pickup'
             : b.plan.triageDrill
               ? 'Triage drill · 60 second limit'
-              : b.progress.some((p) => p >= 11.999)
-                ? 'Zone captured'
-                : b.time >= b.duration
-                  ? 'Time expired'
-                  : 'Opposing force incapacitated'}
+              : b.war?.retreat
+                ? (b.war.retreat.side ? 'Red' : 'Gold') + ' withdrew'
+                : b.progress.some((p) => p >= 11.999)
+                  ? 'Zone captured'
+                  : b.time >= b.duration
+                    ? 'Time expired'
+                    : 'Opposing force incapacitated'}
         </p>
       </div>
+      <FieldReview report={fieldReport(b)} review={review} />
       <small className="reportHint">
         Select a soldier to review decisions, injuries and individual replays.
       </small>
@@ -1219,8 +1224,8 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                 <h3>{teamName[side]} team</h3>
                 <span className="spacer" />
                 <small>
-                  {units.filter((u) => !u.down).length} active · {units.filter((u) => u.dead).length}{' '}
-                  killed
+                  {units.filter((u) => !u.down && !u.reserve).length} active ·{' '}
+                  {units.filter((u) => u.dead).length} killed
                 </small>
               </div>
               <TeamRecap b={b} units={units} review={review} />
@@ -1236,7 +1241,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                   <span className="spacer" />
                   <div className="name">
                     <b className={u.down ? 'red' : u.injury ? 'gold' : 'green'}>
-                      {u.down || u.injury ? condition(u) : 'Active'}
+                      {u.reserve ? 'Reserve' : u.down || u.injury ? condition(u) : 'Active'}
                     </b>
                     <small>
                       {u.lost
@@ -1299,7 +1304,10 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
         record={{
           rules: result.rules,
           plan: result.plan,
-          tick: Math.max(0, Math.round((moment.time - (moment.decision ? 0 : 3)) * hz)),
+          tick: Math.max(
+            0,
+            Math.round((moment.time - (moment.decision || moment.cue === 'Reserves' ? 0 : 3)) * hz),
+          ),
           commands: result.orders,
         }}
         replay
@@ -1324,7 +1332,11 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
       />
     )
   const nights =
-    version === campaignRules || version === '0.9.8' || version === '0.9.7' || version === '0.9.6'
+    version === campaignRules ||
+    version === '0.9.9' ||
+    version === '0.9.8' ||
+    version === '0.9.7' ||
+    version === '0.9.6'
   const outlook = nights || version === '0.9.5'
   const school = outlook || version === '0.9.4' || version === '0.9.6-visual'
   const plan = toPlan(
@@ -1475,7 +1487,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Magazine compatibility</option>
+                  <option value={campaignRules}>v{campaignRules} — Emergent warfare</option>
+                  <option value="0.9.9">v0.9.9 — Magazine compatibility</option>
                   <option value="0.9.8">v0.9.8 — Field lighting</option>
                   <option value="0.9.7">v0.9.7 — Field camera</option>
                   <option value="0.9.6">v0.9.6 — Barracks</option>
@@ -1560,7 +1573,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     </div>
                   </>
                 )}
-                {((version.startsWith('0.9.') && version !== '0.9.0') ||
+                {(version === campaignRules ||
+                  (version.startsWith('0.9.') && version !== '0.9.0') ||
                   version === currentRules ||
                   version === '0.8.3') &&
                   plan.conditions && (
@@ -1651,7 +1665,20 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     </button>
                   ))}
                 </div>
-                <p>{rules[setup.objective]}</p>
+                <p>
+                  {rules[setup.objective]}{' '}
+                  {version === campaignRules && !setup.objective && 'A stalemate moves the fight to B.'}
+                </p>
+                {version === campaignRules && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!setup.relief}
+                      onChange={(e) => update({ relief: e.target.checked })}
+                    />{' '}
+                    Stage reserves · 1 per 4 soldiers
+                  </label>
+                )}
               </div>
             </section>
             <div className="labHelp">
@@ -1667,7 +1694,9 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   lived={school || version === '0.9.3' || version === '0.9.2'}
                   school={school}
                   relations={school || version === '0.9.3'}
-                  personal={version.startsWith('0.9.') && version !== '0.9.0'}
+                  personal={
+                    version === campaignRules || (version.startsWith('0.9.') && version !== '0.9.0')
+                  }
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

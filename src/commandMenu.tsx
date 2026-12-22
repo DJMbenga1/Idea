@@ -153,7 +153,7 @@ export function CommandMenu({
         <footer>
           <kbd>↑</kbd>
           <kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm
-          <span className="spacer" /> <span>Blackridge &nbsp; / &nbsp; v0.11.3</span>
+          <span className="spacer" /> <span>Blackridge &nbsp; / &nbsp; v0.11.4</span>
         </footer>
       </div>
       {dialog === 'manual' && <FieldManual close={() => open(undefined)} />}

@@ -1,4 +1,5 @@
 import { verge } from './wallDetail'
+import { openingZone } from './warfare'
 import { loadingBays } from './millYard'
 import { paintFace, paintCoping } from './coverFaces'
 import { objectiveLabel } from './operations'
@@ -412,6 +413,7 @@ function ground(
   floors?: FloorView,
   time = 0,
   wetSurface?: () => void,
+  zone = 'A',
 ) {
   g.drawImage(landscape(map, env), 0, 0, 100, 50)
   if (g.getTransform().a > 24) {
@@ -465,7 +467,7 @@ function ground(
   }
   g.restore()
   g.save()
-  g.translate(center.x, 25)
+  g.translate(center.x, center.y * scaleY)
   g.rotate(Math.PI / 4)
   g.fillStyle = '#1e221ec9'
   g.fillRect(-1, -1, 2, 2)
@@ -476,7 +478,7 @@ function ground(
   g.fillStyle = '#fff'
   g.font = 'bold 1.45px Arial'
   g.textAlign = 'center'
-  g.fillText('A', 0, 0.5)
+  g.fillText(zone, 0, 0.5)
   g.restore()
   g.restore()
 }
@@ -495,16 +497,20 @@ export function Preview({
     function paint() {
       g.setTransform(9, 0, 0, 9, 0, 0)
       const env = plan.conditions && new Environment(plan, plan.conditions)
+      const flank = openingZone(plan)
+      const center = flank ?? objective(plan.mission.defend)
       ground(
         g,
         plan.mission.map,
         [0, 0],
-        objective(plan.mission.defend),
+        center,
         env?.boxes ?? arena(plan.mission.map, plan.placements),
         plan.elimination || plan.mission.rescue,
         env,
         undefined,
         time,
+        undefined,
+        flank ? 'B' : 'A',
       )
       if (env) {
         weather(g, env, time)
@@ -536,8 +542,8 @@ export function Preview({
           g.textAlign = 'center'
           g.fillText('2', second.x, 25.8)
         }
-        if (other) line(g, colors[1], 0.42, 93, enemyY, objective(plan.mission.defend).x + 2, 25)
-        line(g, colors[0], 0.42, 7, y, objective(plan.mission.defend).x - 2, 25)
+        if (other) line(g, colors[1], 0.42, 93, enemyY, center.x + 2, center.y * scaleY)
+        line(g, colors[0], 0.42, 7, y, center.x - 2, center.y * scaleY)
       }
       g.setLineDash([])
       if (unknown) {
@@ -1117,6 +1123,7 @@ export function draw(
     floors,
     time,
     () => wetSurface(g, size),
+    b.war?.current.zone,
   )
   if (observer && shown.includes(observer) && !hearing && signal == null)
     field(g, b, observer, scale, (p) => screenY(b, p))
