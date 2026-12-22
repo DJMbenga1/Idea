@@ -12,6 +12,7 @@ import {
   type Point,
   type Stair,
 } from './arena'
+import { onRoute, type Landscape } from './siteTerrain'
 import { playable, terrainFor } from './terrain'
 import { fieldBounds, original, type Bounds } from './bounds'
 import { windTo, winds, windNames, weathers, intensity, frontMix } from './weather'
@@ -81,6 +82,8 @@ export class Environment {
   foliage: Float32Array
   readonly bounds: Bounds
   readonly banks?: Bank[]
+  readonly land?: Landscape
+  readonly site?: number
   readonly field?: Plan['field']
   smoke = new Map<number, number>()
   private flow = new Map<number, { exits: number[]; indoor: boolean }>()
@@ -102,7 +105,9 @@ export class Environment {
     public readonly legacyAir = false,
   ) {
     const map = (this.map = plan.mission.map)
-    const { boxes: envelopes, banks } = terrainFor(plan)
+    const { boxes: envelopes, banks, land } = terrainFor(plan)
+    this.land = land
+    this.site = land && plan.mission.site
     this.banks = banks
     this.field = plan.field
     const grid = (this.bounds = playable(plan))
@@ -142,14 +147,17 @@ export class Environment {
     // Vegetation belongs to the terrain, independent of team and combat RNG.
     const rand = random(plan.field?.seed ?? map + 51439)
     const extent = plan.field ? fieldBounds(map, 6) : grid
-    for (let i = 0; i < [45, 21, 258, 12][map] * (plan.field ? 2.55 : 1); i++) {
+    const density = this.site ? [1, 0.8, 0.6, 1.45][this.site] : 1
+    for (let i = 0; i < [45, 21, 258, 12][map] * (plan.field ? 2.55 : 1) * density; i++) {
       const x = extent.left + 2 + rand() * (extent.width - 4),
         y = extent.top + 2 + rand() * (extent.height - 4),
         radius = 1.3 + rand() * 2
       if (
         !grid.contains({ x, y }, 0) ||
         this.homes.some((h) => inside(h, { x, y }, -radius)) ||
-        (map === 3 && x > 19 && x < 81 && y > 20 && y < 50)
+        (land
+          ? onRoute(land, { x, y, w: 0, d: 0 }, radius * 0.7)
+          : map === 3 && x > 19 && x < 81 && y > 20 && y < 50)
       )
         continue
       this.brush.push({ x, y, radius })

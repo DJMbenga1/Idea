@@ -262,6 +262,7 @@ export type Order = 'Balanced' | 'Advance' | 'Hold' | 'Withdraw' | 'Reinforce'
 export type Route = 'North' | 'Center' | 'South'
 export type ReserveTrigger = 'Contact' | 'Casualty' | 'Zone threatened'
 export interface Mission {
+  site?: import('./sites').Site
   front?: import('./frontline').Front
   // Absent in previous saves and in fixed scenarios.
   blackout?: { siren: number; cut: number; circuit: 'Off' | 'Yard' | 'Hall' }

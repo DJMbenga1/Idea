@@ -1,5 +1,6 @@
 import {
   arena,
+  separated,
   building,
   elevation,
   durability,
@@ -11,13 +12,7 @@ import {
 } from './arena'
 import { fieldBounds } from './bounds'
 import { random, rank, type Mission, type Plan } from './model'
-
-export const terrainLabels = [
-  'Orchards & field walls',
-  'Rail sidings & freight',
-  'Pine stands & ridges',
-  'Timber yards & brickworks',
-]
+import { generateSite, type Landscape } from './siteTerrain'
 
 // Level sets the initial footprint. Complex objectives add a band once the
 // company has experience. Routine patrols grow only slightly, even at rank 5.
@@ -35,8 +30,13 @@ export function fieldSpec(
   map: number,
   tier: number,
   inherited = false,
+  site = 0,
 ): NonNullable<Plan['field']> {
-  return { seed: (seed ^ Math.imul(map + 1, 0x85ebca6b)) >>> 0, tier, inherited }
+  return {
+    seed: (seed ^ Math.imul(map + 1, 0x85ebca6b) ^ Math.imul(site, 0xc2b2ae35)) >>> 0,
+    tier,
+    inherited,
+  }
 }
 
 export function playable(plan: Plan) {
@@ -56,23 +56,21 @@ export function canBuild(boxes: Box[], box: Box, plan: Plan) {
   )
 }
 
-function separated(boxes: Box[], b: Box) {
-  return boxes.every(
-    (o) =>
-      b.x >= o.x + o.w + 1.5 ||
-      b.x + b.w + 1.5 <= o.x ||
-      b.y >= o.y + o.d + 1.5 ||
-      b.y + b.d + 1.5 <= o.y,
-  )
-}
-
 // Seed the entire district first, then survey the part used by this order.
 // Destructible structures stay in the common core, where persistent damage
 // can always be restored. Outer woods and slopes extend across field edges.
-export function terrainFor(plan: Plan, living = true) {
+export function terrainFor(
+  plan: Plan,
+  living = true,
+): { boxes: Box[]; banks?: Bank[]; land?: Landscape } {
   const { map } = plan.mission
   const field = plan.field
   if (!field) return { boxes: arena(map, plan.placements, living), banks: undefined }
+  if (plan.mission.site) {
+    const survey = generateSite(map, plan.mission.site, field.seed, playable(plan))
+    addPlacements(survey.boxes, plan)
+    return survey
+  }
   const rand = random(field.seed)
   const bounds = playable(plan)
   const boxes = arena(map, [], true).filter(
@@ -177,9 +175,13 @@ export function terrainFor(plan: Plan, living = true) {
       add({ x, y, w: 0.75, d: 0.75, h: map === 2 ? 5 : 4.4, kind: 'tree' })
     }
   }
+  addPlacements(boxes, plan)
+  return { boxes, banks }
+}
+
+function addPlacements(boxes: Box[], plan: Plan) {
   for (const entry of plan.placements?.slice(0, 16) ?? []) {
     const box = piece(entry)
     if (canBuild(boxes, box, plan)) boxes.push(box)
   }
-  return { boxes, banks }
 }

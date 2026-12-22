@@ -12,18 +12,22 @@ import {
 import { groundPoint } from './flareView'
 import { campaignRules, clamp, last, places, weapons, type Plan } from './model'
 import { Battle } from './sim'
-import { terrainLabels, playable } from './terrain'
+import { sites } from './sites'
+import { playable } from './terrain'
 import { Preview, screenY } from './view'
 import './deploymentBoard.css'
 
 export function FieldBrief({ plan }: { plan: Plan }) {
   const { width, height } = playable(plan)
+  const [name, description] = sites[plan.mission.map][plan.mission.site ?? 0]
   return (
     <div className="fieldBrief">
       <strong>
         {width} × {height} m
       </strong>
-      {terrainLabels[plan.mission.map]}
+      <span>
+        {name} · {description}
+      </span>
     </div>
   )
 }

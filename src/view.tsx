@@ -1,3 +1,4 @@
+import { siteGround } from './siteGround'
 import { original } from './bounds'
 import { verge } from './wallDetail'
 import { openingZone } from './warfare'
@@ -265,7 +266,14 @@ function structureShadow(g: Ctx, b: Box, map: Battle['terrain']) {
 let cache: { signature: string; canvas: HTMLCanvasElement } | undefined
 function landscape(map: number, env?: Environment) {
   const grid = env?.bounds ?? original
-  const signature = [map, !!env, env?.field?.seed, env?.field?.tier, env?.field?.inherited].join('/')
+  const signature = [
+    map,
+    !!env,
+    env?.site,
+    env?.field?.seed,
+    env?.field?.tier,
+    env?.field?.inherited,
+  ].join('/')
   if (cache?.signature === signature) return cache.canvas
   const { left, width } = grid
   const top = grid.top * scaleY,
@@ -284,7 +292,8 @@ function landscape(map: number, env?: Environment) {
     'saturate(64%) brightness(82%)',
     'saturate(42%) brightness(74%)',
   ][map]
-  if (earth.naturalWidth) g.drawImage(earth, left, top, width, height)
+  if (env?.land) siteGround(g, env, earth)
+  else if (earth.naturalWidth) g.drawImage(earth, left, top, width, height)
   g.filter = 'none'
   if (map === 2 || env) {
     const shade = g.getImageData(0, 0, 2400, 1200)
@@ -304,8 +313,8 @@ function landscape(map: number, env?: Environment) {
       }
     g.putImageData(shade, 0, 0)
   }
-  if (env && (map === 1 || map === 3)) yard(g, map, grid)
-  if (map === 3) {
+  if (env && (map === 1 || map === 3)) yard(g, map, grid, env.land?.rails)
+  if (map === 3 && !env?.land) {
     g.save()
     g.translate(40, 26.5 * scaleY)
     g.scale(1, scaleY)
@@ -314,7 +323,7 @@ function landscape(map: number, env?: Environment) {
     if (material.naturalWidth) g.drawImage(material, 2, 2, 622, 622, 0, 0, 20, 17)
     g.restore()
   }
-  if (map === 3 && env) loadingBays(g)
+  if (map === 3 && env && !env.land) loadingBays(g)
   for (let i = 0; i < 800; i++) {
     const x = left + rand() * width,
       y = top + rand() * height

@@ -2,6 +2,7 @@ import { forecast } from './environment'
 import { aftermath, roadReport, type Aftermath } from './frontline'
 import { captured as heldByOpponent, fieldReport } from './warfare'
 import { requisition, warning } from './civilDefence'
+import { siteKey } from './sites'
 import { fieldSpec, missionTier } from './terrain'
 import { sourceFor, type Station } from './shortwave'
 import { openFreight, type Manifest } from './freight'
@@ -596,6 +597,7 @@ export function campaignPlan(
   team: Soldier[],
   orders: Pick<Plan, 'reserve' | 'reserveTrigger' | 'route' | 'start' | 'deputies'>,
 ) {
+  const key = siteKey(mission)
   const { reserveTrigger, ...settings } = orders
   return {
     ...settings,
@@ -603,13 +605,13 @@ export function campaignPlan(
       c.seed,
       mission.map,
       missionTier(mission, c.rep),
-      c.sectors?.[mission.map]?.inherited ??
-        !!(c.sectors?.[mission.map] || c.ruins?.[mission.map]?.length),
+      c.sectors?.[key]?.inherited ?? !!(c.sectors?.[key] || c.ruins?.[key]?.length),
+      mission.site,
     ),
     mission,
     conditions: forecast(mission),
-    ruins: c.ruins?.[mission.map],
-    sector: c.sectors?.[mission.map],
+    ruins: c.ruins?.[key],
+    sector: c.sectors?.[key],
     team: team.map((s) => outfitted(c, s)),
     ...(settings.reserve && !mission.rescue && reserveTrigger ? { reserveTrigger } : {}),
     ...(mission.front?.closedThrough
@@ -737,9 +739,10 @@ export function settle(c: Company, b: Battle) {
   if (b.environment) {
     const lost = [...b.rubble, ...b.collapses.filter((e) => e.cause === 'Support').map((e) => e.area)]
     c.sectors ??= {}
-    c.sectors[m.map] = saveSector(b)
+    const key = siteKey(m)
+    c.sectors[key] = saveSector(b)
     c.ruins ??= {}
-    c.ruins[m.map] = [
+    c.ruins[key] = [
       ...(b.plan.ruins ?? []),
       ...lost.map(({ x, y, w, d, kind, part, upper }) => ({ x, y, w, d, kind, part, upper })),
     ]
