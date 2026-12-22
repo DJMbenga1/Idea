@@ -20,7 +20,7 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 
 ## v0.9.0 · Visual realism
 
-The field monitor keeps its 1986 monochrome picture and scanlines. Zoom in to see a soldier plant a boot, shoulder a rifle or change magazines on the same low-resolution feed.
+The 1986 field monitor shows muted colors and fine scanlines. Zoom in to see a soldier plant a boot, shoulder a rifle or change magazines on the same low-resolution feed.
 
 **Follow a single engagement.** Press **P** → **Reset setup** → **Start battle**. Press **C** for Cinema, pick **Moussa Traoré** from the name menu, then choose **Resolve**. Select his first shot in **Events**. Playback pauses half a second before he fires at **00:08.35**. Choose **Close**, press **1** for quarter speed and **Space** to play. Switch to **Contact** to see both ends of the exchange. Use **From start** to watch his whole run.
 

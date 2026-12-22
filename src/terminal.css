@@ -79,13 +79,15 @@
 .mapPreview canvas,
 .testMap canvas {
   image-rendering: pixelated;
-  filter: grayscale(1) contrast(1.32) brightness(1.12);
+  filter: saturate(0.58) contrast(1.16) brightness(1.06);
 }
 .viewfinder {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(transparent 0 3px, #08100d25 3px 4px);
+  background:
+    repeating-linear-gradient(transparent 0 3px, #08100d25 3px 4px),
+    linear-gradient(#35696c12, #163e470b);
   box-shadow: inset 0 0 80px #020903a6;
 }
 .viewfinder i {
