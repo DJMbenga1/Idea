@@ -1,3 +1,4 @@
+import { bond, breakingPoint, pressure, tunnelVision } from './human'
 import type { ReviewCollapse } from './collapseReview'
 import type { ReviewWeapon } from './weaponReview'
 import { Shots } from './shots'
@@ -31,7 +32,7 @@ import { distance } from './arena'
 import { Avatar } from './ui'
 import { type Battle, type Unit, hz } from './sim'
 import { Analysis, timecode } from './analysis'
-import { weapons } from './model'
+import { last, weapons } from './model'
 import { condition, injuryName, bloodLossRate } from './care'
 import { bearing, senses, tag, currentContact, reaction } from './perception'
 import { intention, personalities } from './judgment'
@@ -51,6 +52,40 @@ function Meter({ name, value, color }: { name: string; value: number; color: str
     </div>
   )
 }
+function HumanCost({ b, u }: Props) {
+  const h = u.human
+  const friends = b.units.filter((v) => bond(b, u, v) >= 50)
+  const limit = breakingPoint(u)
+  const load = pressure(u)
+  return (
+    <div className="mindSection">
+      <div className="mindLine">
+        <label>Under pressure</label>
+        <span>Breaking point {Math.round(limit)}%</span>
+      </div>
+      <div className="pressureGauge" aria-label={'Pressure ' + Math.round(load) + '%'}>
+        <i style={{ width: load + '%', background: load >= limit ? 'var(--red)' : 'var(--aqua)' }} />
+        <b style={{ left: limit + '%' }} />
+      </div>
+      <div className="mindLine">
+        <span>Pressure {Math.round(load)}%</span>
+        <span>
+          {tunnelVision(u) > 0 ? 'Tunnel vision' : 'Field of view'} ·{' '}
+          {Math.round((senses(u).half * 360) / Math.PI)}°
+        </span>
+      </div>
+      <Meter name="Fear" value={h.fear} color="var(--red)" />
+      <Meter name="Adrenaline" value={h.adrenaline} color="var(--gold)" />
+      <Meter name="Exhaustion" value={h.exhaustion} color="var(--gold)" />
+      {friends.length > 0 && (
+        <p className="bondLine">
+          Close to {friends.map((v) => last(v.s) + ' (' + bond(b, u, v) + '%)').join(', ')}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
   const m = u.mind,
     action = intention(b, u)
@@ -72,6 +107,11 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         <h2>{action.title}</h2>
         <p>{action.reason}</p>
         {delayed && <small>Ready in {(m.readyAt - b.time).toFixed(2)}s</small>}
+        {u.human.response && action.reason !== u.human.response.detail && (
+          <p className="fieldReaction">
+            <b>{u.human.response.kind}</b> · {u.human.response.detail}
+          </p>
+        )}
         {m.bias && !u.down && action.title === m.bias.title && (
           <small className="gold">{m.bias.label} · Reassessing shortly</small>
         )}
@@ -104,15 +144,42 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         <div className="mindLine">
           <label>Condition</label>
           <span>
-            {condition(u)} · {u.down ? 'Down' : u.stance}
+            {condition(u)} · {u.down && !u.human.surrendered ? 'Down' : u.stance}
           </span>
         </div>
-        {u.wounds.length > 0 && (
-          <p className="injuryDetail">
-            {[...new Set(u.wounds.map(injuryName))].join(' · ')}
-            {bloodLossRate(u) > 0 ? ' · Losing ' + bloodLossRate(u).toFixed(1) + '% blood/s' : ''}
-          </p>
+        {b.revision >= 12 && (
+          <>
+            <Meter name="Shock" value={u.human.shock} color="var(--red)" />
+            <Meter name="Consciousness" value={u.conscious} color="var(--aqua)" />
+            {u.wounds.map((w, i) => (
+              <p className="injuryDetail" key={i}>
+                {w.limb ?? w.region ?? w.part} ·{' '}
+                {w.severity >= 0.7 ? 'Severe' : w.severity >= 0.25 ? 'Moderate' : 'Minor'} ·{' '}
+                {w.blunt
+                  ? 'Blunt'
+                  : u.dead
+                    ? 'Untreated'
+                    : w.dressed
+                      ? 'Dressed'
+                      : w.bleed.toFixed(2) + '%/s'}
+              </p>
+            ))}
+            {u.s.recovery?.map((w, i) => (
+              <p className="injuryDetail" key={i}>
+                Recovering · {w.name}
+              </p>
+            ))}
+          </>
         )}
+        {u.wounds.length > 0 &&
+          (b.revision < 12 || bloodLossRate(u) > 0 || u.wounds.some((w) => w.organs?.length)) && (
+            <p className="injuryDetail">
+              {[
+                ...new Set(u.wounds.filter((w) => b.revision < 12 || w.organs?.length).map(injuryName)),
+                ...(bloodLossRate(u) > 0 ? ['Losing ' + bloodLossRate(u).toFixed(2) + '% blood/s'] : []),
+              ].join(' · ')}
+            </p>
+          )}
         {aid?.started && (
           <Meter name="First aid" value={(100 * aid.elapsed) / aid.duration} color="var(--green)" />
         )}
@@ -134,6 +201,7 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
           </span>
         </div>
       </div>
+      {b.revision >= 12 && <HumanCost b={b} u={u} />}
       <div className="mindSection">
         <div className="mindLine">
           <label>Last evaluation</label>
@@ -380,7 +448,7 @@ function Journal({ u, seek }: { u: Unit; seek: Seek }) {
   )
 }
 export type ReviewRequest = {
-  tab: 'Team' | 'Shots'
+  tab: 'Team' | 'Shots' | 'Intent'
   sequence: number
   shot?: { shooter: number; index: number; layer?: number }
   weapon?: number
@@ -468,7 +536,7 @@ export function Inspector({
                     v.side === side && (
                       <option key={i} value={i}>
                         {v.s.name}
-                        {v.down ? ' · Down' : ''}
+                        {v.human.surrendered ? ' · Surrendered' : v.down ? ' · Down' : ''}
                       </option>
                     ),
                 )}

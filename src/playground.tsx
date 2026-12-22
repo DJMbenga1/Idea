@@ -18,6 +18,7 @@ import {
   Radio,
 } from 'lucide-react'
 import {
+  currentRules,
   attributes,
   last,
   clock,
@@ -552,6 +553,12 @@ function SoldierReport({
           <b>{u.helped}</b>
         </div>
       </div>
+      {b.revision >= 12 && (
+        <p>
+          Shock {Math.round(u.human.shock)}% · Fear {Math.round(u.human.fear)}% · Adrenaline{' '}
+          {Math.round(u.human.adrenaline)}% · Exhaustion {Math.round(u.human.exhaustion)}%
+        </p>
+      )}
       {!!u.wounds.length && (
         <section>
           <label>Injuries</label>
@@ -804,7 +811,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                   <span className="spacer" />
                   <div className="name">
                     <b className={u.down ? 'red' : u.injury ? 'gold' : 'green'}>
-                      {u.injury ? condition(u) : 'Active'}
+                      {u.down || u.injury ? condition(u) : 'Active'}
                     </b>
                     <small>
                       {u.lost
@@ -841,6 +848,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
   )
 }
 export function Playground() {
+  const [legacy, setLegacy] = useState(false)
   const [setup, set] = useState(restore),
     [live, run] = useState<Plan>(),
     [result, end] = useState<Battle>()
@@ -864,6 +872,7 @@ export function Playground() {
       <Live
         moment={moment}
         record={{
+          rules: result.rules,
           plan: result.plan,
           tick: Math.max(0, Math.round((moment.time - (moment.decision ? 0 : 3)) * hz)),
           commands: [],
@@ -876,7 +885,7 @@ export function Playground() {
   if (live)
     return (
       <Live
-        record={{ plan: live, tick: 0, commands: [] }}
+        record={{ rules: legacy ? '0.6.11' : currentRules, plan: live, tick: 0, commands: [] }}
         replay={false}
         save={() => {}}
         finish={(battle) => {
@@ -963,6 +972,7 @@ export function Playground() {
               <button
                 className="text"
                 onClick={() => {
+                  setLegacy(false)
                   set(defaults())
                   type(String(defaults().seed))
                 }}
@@ -974,6 +984,15 @@ export function Playground() {
             <section className="panel scenario">
               <Terrain key={setup.map} plan={plan} change={(placements) => update({ placements })} />
               <div className="scenarioControls">
+                <label htmlFor="simulation">Simulation</label>
+                <select
+                  id="simulation"
+                  value={legacy ? 'legacy' : 'current'}
+                  onChange={(e) => setLegacy(e.target.value === 'legacy')}
+                >
+                  <option value="current">v{currentRules} — The human cost</option>
+                  <option value="legacy">v0.6.11 — Legacy replays</option>
+                </select>
                 <label htmlFor="terrain">Terrain</label>
                 <select
                   id="terrain"

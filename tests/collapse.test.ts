@@ -273,12 +273,12 @@ test('a fragment resting on high cover falls again if the supporting cover is re
 
 test('an exposed mill section buckles after the triggering shot and the whole sequence replays', () => {
   const plan = toPlan({ ...defaults(), seed: 42822 })
-  const b = new Battle(plan)
+  const b = new Battle(plan, '0.6.11')
   while (!b.outcome && !b.collapses.some((e) => e.cause === 'Support')) b.step()
   const failure = b.collapses.at(-1)!
   assert.equal(failure.cause, 'Support')
   assert.equal(failure.tick / hz, 73.925)
-  const copy = resume({ plan, commands: [], tick: b.tick - 1 }, false)
+  const copy = resume({ plan, rules: b.rules, commands: [], tick: b.tick - 1 }, false)
   assert.equal(copy.collapses.length, 4)
   assert.ok(copy.unstable.some((j) => j.due === b.tick))
   assert.ok(!occurred(copy, copy.units[0], 'collapse'))

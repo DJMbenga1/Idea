@@ -18,6 +18,25 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
+## v0.7.0 — The human cost
+
+### Watch two friends react
+
+Open **Playground**, reset the setup, keep **Belov Mill** and enter seed **42841**. Start the battle, pause and open **Inspector → Intent**. Select Noah Cole, choose **Next reaction** from the playback menu and press the button.
+
+- At **00:14.85**, Cole hears Petric fall. He wants to help, but he is under fire. Scroll to **Under pressure** to see the bond, fear, adrenaline, exhaustion, field of view and individual breaking point. The marker on the bar shows how much pressure Cole can take.
+- Switch to Marek Voss and press **Next reaction** again. At **00:18.80**, Hayes goes down. Voss fights back. He gives more weight to engaging and advancing, and spends less time aiming. He still needs a confirmed target and a clear shot.
+- Try seed **42827** with Cole. At **00:14.72** he freezes when Petric falls. He stops moving, drops his aim and shields his head. With seed **42838**, Voss starts treating Hayes at **00:24.37** and stabilizes him at **00:28.77**.
+
+### What changes in combat
+
+- **Wounds and shock.** The condition panel shows individual wound severity, blood loss, pain, shock and consciousness. Shock builds as blood volume falls and slows movement, aim and treatment. Arm injuries impair weapon handling. A leg injury shortens the stride on that side. Soldiers stoop as shock worsens. A dressing stops bleeding, but lost blood and impaired function remain. A stabilized casualty stays out of action.
+- **Fear and exhaustion.** Incoming fire raises fear and adrenaline. A short burst of adrenaline speeds reactions. Fear and adrenaline together narrow the actual viewing angle on the perception map. Sustained combat builds exhaustion. High fear or shock makes cover more attractive. Experience, temperament, morale, composure, exhaustion and shock affect the breaking point. Overwhelmed soldiers can panic or freeze. An isolated soldier facing a nearby, visible opponent can surrender if out of ammunition or severely distressed. He leaves the fight, raises his hands and no longer contests the objective. Surviving contractors return to the company after the operation.
+- **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
+- **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
+
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.11 examples below, choose **Simulation → v0.6.11 — Legacy replays** in Playground. Resetting the setup restores v0.7.0.
+
 ## Physical reality in 0.6.11
 
 ### Try the new physics

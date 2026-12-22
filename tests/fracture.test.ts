@@ -217,7 +217,7 @@ test('secondary fragments conserve mass and linear momentum and inherit paid pas
 
 test('the Belov Mill shot splits loose brick once per parent and reproduces the pieces after a rewind', () => {
   const plan = toPlan({ ...defaults(), map: 3, seed: 42822 })
-  const b = new Battle(plan)
+  const b = new Battle(plan, '0.6.11')
   while (!b.outcome && b.tick < 2927) b.step()
   const shot = b.units[2].shotLog[29]
   const parts = shot.contacts.filter((c) => c.fragment?.split)

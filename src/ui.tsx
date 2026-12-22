@@ -23,6 +23,7 @@ import {
   type Plan,
   type Route,
   type Skill,
+  temperaments,
   attributes,
   ready,
   cash,
@@ -77,7 +78,13 @@ export function Status({ s }: { s: Soldier }) {
   return (
     <span className={'tag ' + (ready(s) ? 'green' : 'red')}>
       <i />
-      {s.days ? 'Wounded · ' + s.days + 'd' : ready(s) ? 'Ready' : 'Resting'}
+      {s.days
+        ? 'Wounded · ' + s.days + 'd'
+        : ready(s)
+          ? s.recovery?.length
+            ? 'Light duty'
+            : 'Ready'
+          : 'Resting'}
     </span>
   )
 }
@@ -772,6 +779,19 @@ export function Profile({ ui, s }: { ui: UI; s: Soldier }) {
           {Math.round(s.fitness)}% fitness · {s.morale}% morale
         </small>
       </div>
+      <p>{s.temperament ?? temperaments[s.face % temperaments.length]} temperament</p>
+      {s.recovery?.map((w, i) => (
+        <small className="gold" key={i}>
+          Recovering · {w.name} · {w.days} rest {w.days === 1 ? 'day' : 'days'} left
+        </small>
+      ))}
+      {c.team
+        .filter((v) => s.bonds?.[v.id])
+        .map((v) => (
+          <small key={v.id}>
+            {s.bonds![v.id] >= 50 ? 'Close friend' : 'Teammate'} · {v.name} · {s.bonds![v.id]}%
+          </small>
+        ))}
       <Stats s={s} />
       <div className="details">
         <Metric title="Operations">{s.ops}</Metric>

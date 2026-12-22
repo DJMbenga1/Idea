@@ -529,7 +529,8 @@ export class Figures {
     const gun = u.s.gun
     const stock = gun === 1 ? dim : gun === 2 ? 0x704023 : 0xa35e2c
     const length = weapons[gun].length
-    if (treating) this.strap(offset(shoulders, -0.13, 0.102, 0.02), barrel(0.4), 0.016, harness)
+    if (treating || u.human.surrendered || u.human.response?.kind === 'Frozen')
+      this.strap(offset(shoulders, -0.13, 0.102, 0.02), barrel(0.4), 0.016, harness)
     const axis = barrel(0),
       tip = barrel(1)
     const direction = this.delta.set(tip[0] - axis[0], tip[2] - axis[2], tip[1] - axis[1]).normalize()

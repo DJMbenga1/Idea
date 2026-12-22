@@ -405,7 +405,14 @@ export function pick(
     distance = Infinity
   for (const u of b.units) {
     if (!observable(u, observer)) continue
-    const height = u.down ? 0.16 : u.stance === 'Prone' ? 0.32 : u.stance === 'Crouching' ? 0.68 : 0.93
+    const height =
+      u.down && !u.human.surrendered
+        ? 0.16
+        : u.stance === 'Prone'
+          ? 0.32
+          : u.stance === 'Crouching'
+            ? 0.68
+            : 0.93
     const dx = x - rect.left - rect.width / 2 - (u.x - cam.x) * scale
     const dy = y - rect.top - rect.height / 2 - (screenY(b, u, height * size) - cam.y) * scale
     const d = Math.hypot(dx, dy * 0.8)
@@ -748,7 +755,11 @@ export function draw(
       cam.y = (screenY(b, focus) + screenY(b, partner)) / 2 - 0.45 * size
     } else {
       cam.x = focus.x + Math.cos(focus.face) * (focus.down ? 0 : Math.min(1.18, 11 / cam.zoom))
-      cam.y = screenY(b, focus, (focus.down ? 0.25 : focus.stance === 'Prone' ? 0.42 : 0.9) * size)
+      cam.y = screenY(
+        b,
+        focus,
+        (focus.down && !focus.human.surrendered ? 0.25 : focus.stance === 'Prone' ? 0.42 : 0.9) * size,
+      )
     }
   }
   cam.x = width > scale * 100 ? 50 : clamp(cam.x, width / scale / 2, 100 - width / scale / 2)

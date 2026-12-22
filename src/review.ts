@@ -22,6 +22,7 @@ export const stops = [
   'cover',
   'peek',
   'judgment',
+  'reaction',
   'wound',
   'aid',
 ] as const
@@ -85,6 +86,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       return m.journal.some((e) => e.time === b.time && e.title === 'Looking over cover')
     case 'report':
       return m.contacts.some((c) => c.trail.some((e) => e.time === b.time && e.source !== 'Sight'))
+    case 'reaction':
+      return u.human.response?.at === b.time
     case 'judgment':
       return m.journal.some(
         (e) => e.time === b.time && e.kind === 'Judgment' && e.title !== 'Reassessed',

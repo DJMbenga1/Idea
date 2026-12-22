@@ -480,6 +480,22 @@ function App() {
               review wounds and replay treatment. Select a name before deployment in the playground to
               rotate the figure and inspect its gear.
             </p>
+            <h3>The human cost · v0.7</h3>
+            <p>
+              A dressing stops blood loss. Shock subsides slowly and lost blood still limits alertness.
+              Personnel lists lingering injuries. A soldier cleared for light duty can deploy, but only
+              days off count toward full recovery.
+            </p>
+            <p>
+              Shared operations and first aid strengthen bonds. A bond of 50% marks a close friend.
+              Playground partners start close. Seeing or hearing a friend fall can make a soldier freeze,
+              try to help or fight harder. Experience and temperament shape the response.
+            </p>
+            <p>
+              Adrenaline speeds reactions but narrows vision with fear. Sustained combat lowers each
+              soldier’s breaking point. An isolated soldier facing a nearby enemy can surrender and leave
+              the fight alive. Use Inspector → Intent and Next reaction to follow these changes.
+            </p>
             <h3>Keep the company running</h3>
             <p>
               Each deployment or rest advances one day. Wages and training are due daily. Spending more

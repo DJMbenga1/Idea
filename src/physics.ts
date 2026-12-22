@@ -1,3 +1,4 @@
+import { circulation } from './human'
 import { splitPieces } from './fragmentation'
 import { advanceFluid, initialFlow } from './fluid'
 import { flightPieces, fragmentContact, strikeFragment } from './debrisFlight'
@@ -30,6 +31,13 @@ export type Impact = Point & {
 
 function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   const first = !u.down
+  if (killed && !u.dead) {
+    u.dead = true
+    u.conscious = 0
+    u.human.surrendered = false
+    if (u.attacker && u.attacker.side !== u.side) u.attacker.kills++
+  }
+  u.human.response = undefined
   if (first) {
     cancelAid(b, u)
     u.fell = b.time
@@ -43,11 +51,6 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
       else observeFall(b, mate, u)
     }
   }
-  if (killed && !u.dead) {
-    u.dead = true
-    u.conscious = 0
-    if (u.attacker && u.attacker.side !== u.side) u.attacker.kills++
-  }
   u.state = u.dead ? 'Killed' : u.bleeding > 0.05 ? 'Bleeding out' : 'Unconscious'
   b.log(b.name(u) + (u.dead ? ' killed' : ' down') + ' · ' + reason, u.side ? 'good' : 'bad', u)
 }
@@ -58,7 +61,8 @@ export function vitals(b: Battle, u: Unit, dt: number) {
   const pressure = b.revision >= 11 ? advanceFluid(u, b.time, dt, before - u.blood) : 0
   const floor = Math.min(50, Math.max(u.trauma * 16 + u.bleeding * 10, pressure))
   u.pain = Math.max(floor, u.pain - dt * (u.moving ? 0.9 : 2))
-  const shock = u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
+  const shock =
+    b.revision >= 12 ? circulation(u, dt) : u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
   u.conscious = clamp(u.conscious + dt * ((u.down ? 0 : 0.86) - shock), 0, u.blood)
   if (u.blood < 35) casualty(b, u, true, 'Blood loss')
   else if (!u.down && (u.conscious <= 12 || u.blood < 60)) casualty(b, u, false, 'Lost consciousness')

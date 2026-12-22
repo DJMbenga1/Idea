@@ -1,3 +1,4 @@
+import { humanState, recover, type Human } from './human'
 import { settleStructures, type Collapse, type Pending } from './collapse'
 import { freshArmor, type Armor } from './armor'
 import { record, type Shot } from './ballistics'
@@ -101,6 +102,7 @@ export type Event = {
 }
 
 export interface Unit extends Point, Feed {
+  human: Human
   squad: SquadState
   s: Soldier
   side: Side
@@ -169,6 +171,7 @@ export interface Unit extends Point, Feed {
   helped: number
   lastDrop: number
   treatedAt?: number
+  treatedBy?: number
   injuries: Limb[]
   lost?: Limb
   attacker?: Unit
@@ -236,6 +239,7 @@ export function makeUnit(
     memoryTime: 0,
     squad: squadState(),
     mind: createMind(),
+    human: humanState(),
     path: [],
     travel: 0,
     ...issue(side, i, weapons[s.gun].mag),
@@ -283,7 +287,10 @@ export function makeUnit(
     heading: side ? Math.PI : 0,
     wounds: [],
     stunnedUntil: -1,
-    pain: 0,
+    pain: Math.min(
+      30,
+      (s.recovery ?? []).reduce((n, w) => n + w.severity * 48, 0),
+    ),
     kit: true,
     nextAid: 0,
     duckUntil: -1,
@@ -362,7 +369,8 @@ export class Battle {
     public plan: Plan,
     public rules: Rules = currentRules,
   ) {
-    this.revision = Number(rules.split('.')[2])
+    // Keep the existing sequential physics feature gates across minor releases.
+    this.revision = rules === '0.7.0' ? 12 : Number(rules.split('.')[2])
     const { team, mission, reserve, start, route } = plan
     this.center = objective(mission.defend)
     this.duration = mission.defend ? 60 : limit
@@ -492,6 +500,7 @@ export class Battle {
     const dt = 1 / hz,
       { Composure, Fitness } = u.s.stats,
       gun = weapons[u.s.gun]
+    if (this.revision >= 12) recover(this, u, dt)
     settleWeapon(u, dt)
     const mode = this.mode(u)
     const leader = this.commander(u.side)
@@ -502,6 +511,7 @@ export class Battle {
       u.fatigue = clamp(u.fatigue - dt * (0.75 + Fitness * 0.075))
     if (u.nextThink <= this.time && u.stunnedUntil <= this.time) {
       think(this, u)
+      if (u.down) return
       assess(this, u)
     } else maintain(this, u)
     if (u.stunnedUntil > this.time) {
@@ -514,6 +524,10 @@ export class Battle {
           : u.injury === 'arm'
             ? 'Guarding arm'
             : 'Reeling'
+      return
+    }
+    if (u.human.response?.kind === 'Frozen') {
+      u.state = 'Frozen'
       return
     }
     if (u.aid) {
@@ -553,7 +567,7 @@ export class Battle {
     u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : u.cover ? 'In cover' : 'Holding'
     if (u.moving && u.cover) u.state = u.injury ? 'Seeking shelter' : 'Moving to cover'
     if (u.panickedUntil > this.time) {
-      u.state = 'Shaken'
+      u.state = this.revision >= 12 ? 'Panicking' : 'Shaken'
       return
     }
     if (u.jam > 0) {
@@ -605,6 +619,9 @@ export class Battle {
         u.s.stats.Marksmanship * 0.034 +
         u.stress * 0.006 +
         u.pain * 0.007 +
+        u.human.exhaustion * 0.004 +
+        u.human.shock * 0.006 -
+        (u.human.response?.kind === 'Fighting back' ? 0.18 : 0) +
         impairment(u, 'arm') * 0.6 +
         u.fatigue * 0.0019 +
         (1 - u.balance) * 0.28 +
@@ -644,6 +661,7 @@ export class Battle {
     u.cool = u.burst ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
   }
   fire(u: Unit, v: Unit) {
+    if (v.human.surrendered || u.panickedUntil > this.time) return
     if (!u.chamber || !u.inserted || u.jam || u.reload || u.down || u.reserve) return
     const gun = weapons[u.s.gun]
     const muzzle = launchPoint(this, u, v)
@@ -655,6 +673,8 @@ export class Battle {
       (1 - Math.min(u.s.ops, 20) * 0.005) *
       (1 +
         u.stress * 0.018 +
+        u.human.shock * 0.009 +
+        u.human.exhaustion * 0.005 +
         u.fatigue * 0.008 +
         (u.moving ? 1.15 : 0) +
         impairment(u, 'arm') * 1.75 +

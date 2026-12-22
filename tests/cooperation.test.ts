@@ -284,7 +284,7 @@ test('brief occlusion suspends effective support, reacquisition resumes it and a
 
 test('a supported move, completion, and reciprocal offer replay in order without future information', () => {
   const plan = pairsReplay(42847)
-  const b = new Battle(plan),
+  const b = new Battle(plan, '0.6.11'),
     u = b.units[4]
   while (!b.outcome && !occurred(b, u, 'handoff')) b.step()
   assert.ok(!b.outcome)
@@ -298,7 +298,7 @@ test('a supported move, completion, and reciprocal offer replay in order without
   assert.equal(handoff.recipients[0].to, offer.from)
   assert.ok(r.activeDistance! > 3 && r.activeDistance! <= r.progress!)
   assert.ok(r.completedAt! < handoff.sent)
-  const copy = resume({ plan, tick: Math.round(q.sent * hz), commands: [] }, false)
+  const copy = resume({ plan, rules: b.rules, tick: Math.round(q.sent * hz), commands: [] }, false)
   assert.equal(copy.signals[q.id].response, undefined)
   assert.equal(copy.signals[offer.id], undefined)
   while (copy.tick < b.tick) copy.step()
@@ -306,7 +306,7 @@ test('a supported move, completion, and reciprocal offer replay in order without
 })
 
 test('in the valley a former guard can accept a return offer and head for shelter', () => {
-  const b = new Battle(pairsReplay(42846, 0))
+  const b = new Battle(pairsReplay(42846, 0), '0.6.11')
   while (!b.outcome && b.time < 40) b.step()
   const returned = b.signals.find((c) => c.returnedFor != null && c.recipients[0].result === 'Moving')!
   const prior = b.signals[returned.returnedFor!]

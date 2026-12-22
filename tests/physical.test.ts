@@ -461,7 +461,7 @@ test('a hit freezes the original pose, including occluding limbs, for both impac
 
 test('rewinding through a seeded plate penetration hides the future hit and reconstructs the damage', () => {
   const plan = toPlan({ ...defaults(), map: 0, seed: 42827 })
-  const battle = new Battle(plan)
+  const battle = new Battle(plan, '0.6.11')
   while (!battle.outcome) battle.step()
   const shot = battle.units[7].shotLog[3]
   const target = battle.units[0]
@@ -474,7 +474,7 @@ test('rewinding through a seeded plate penetration hides the future hit and reco
     hit.armor?.back.every((n) => n === 1),
     true,
   )
-  const replay = resume({ plan, tick: shot.endTick! - 1, commands: [] }, false)
+  const replay = resume({ plan, rules: battle.rules, tick: shot.endTick! - 1, commands: [] }, false)
   const air = replay.units[7].shotLog[3]
   assert.ok(air)
   assert.equal(Boolean(air.impact), false)
@@ -594,11 +594,11 @@ test('internal damage boundaries never charge another penetration inside a survi
 
 test('rewinding to the step before a breach restores the wall and reproduces the exact contact', () => {
   const plan = toPlan({ ...defaults(), map: 0, seed: 42829 })
-  const b = new Battle(plan)
+  const b = new Battle(plan, '0.6.11')
   while (!b.outcome && b.rubble.length < 4) b.step()
   const gap = b.rubble[3]
   assert.equal(gap.tick / hz, 44.1)
-  const copy = resume({ plan, tick: gap.tick - 1, commands: [] }, false)
+  const copy = resume({ plan, rules: b.rules, tick: gap.tick - 1, commands: [] }, false)
   assert.equal(occurred(copy, copy.units[0], 'breach'), false)
   assert.equal(copy.rubble.length, 3)
   const a = { x: gap.x - 1, y: gap.y + gap.d / 2 },
@@ -804,12 +804,12 @@ test('wear changes deflection only at the struck section of the same stone wall'
 
 test('rewinding a Karsk house breach preserves the cutaway, its neighbors and the layer history', () => {
   const plan = toPlan({ ...defaults(), map: 0, seed: 42825 })
-  const b = new Battle(plan)
+  const b = new Battle(plan, '0.6.11')
   while (!b.outcome && !b.rubble.some((o) => o.kind === 'house')) b.step()
   const gap = b.rubble.at(-1)!
   assert.equal(gap.face, 'South')
   assert.equal(gap.tick / hz, 47.825)
-  const copy = resume({ plan, tick: gap.tick - 1, commands: [] }, false)
+  const copy = resume({ plan, rules: b.rules, tick: gap.tick - 1, commands: [] }, false)
   const outside = { x: gap.x + gap.w / 2, y: gap.y - 1 }
   const inside = { x: outside.x, y: gap.y + gap.d + 1 }
   assert.equal(clear(copy.boxes, outside, inside, 0, 0.38), false)

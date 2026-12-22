@@ -22,6 +22,7 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
   return (
     (2.34 + u.s.stats.Fitness * 0.081 - load * 0.061) *
     (1 - u.fatigue * 0.004) *
+    (1 - u.human.shock * 0.005 - u.human.exhaustion * 0.002) *
     (1 - impairment(u, 'leg') * 0.77) *
     (1 - u.pain * 0.0026) *
     (1 - impairment(u, 'abdomen') * 0.18) *

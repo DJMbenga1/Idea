@@ -73,7 +73,16 @@ export const weapons = [
 export const temperaments = ['Methodical', 'Assertive', 'Watchful', 'Cautious', 'Protective'] as const
 export type Temperament = (typeof temperaments)[number]
 export type TeamRole = 'Flexible' | 'Mover' | 'Guard'
+export interface Recovery {
+  part: import('./body').Part
+  limb?: import('./body').Limb
+  name: string
+  severity: number
+  days: number
+}
 export interface Soldier {
+  bonds?: Record<number, number>
+  recovery?: Recovery[]
   buddy?: number
   role?: TeamRole
   temperament?: Temperament
@@ -243,8 +252,8 @@ export interface Command {
   order: Order
   tick: number
 }
-export type Rules = '0.6.5' | '0.6.6' | '0.6.7' | '0.6.8' | '0.6.9' | '0.6.10' | '0.6.11'
-export const currentRules: Rules = '0.6.11'
+export type Rules = '0.6.5' | '0.6.6' | '0.6.7' | '0.6.8' | '0.6.9' | '0.6.10' | '0.6.11' | '0.7.0'
+export const currentRules: Rules = '0.7.0'
 export interface RecordBattle {
   rules?: Rules
   plan: Plan

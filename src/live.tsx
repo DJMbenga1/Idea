@@ -24,7 +24,8 @@ import {
 } from 'lucide-react'
 import { draw, collapseCamera, coverCamera, flightCamera, pick, screenY, type Camera } from './view'
 import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
-import { weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
+import { tunnelVision } from './human'
+import { currentRules, weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
 import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
@@ -416,6 +417,9 @@ export function Live({
         broken.contact,
       )
       return
+    }
+    if (found && stop === 'reaction') {
+      requestReview((previous) => ({ tab: 'Intent', sequence: (previous?.sequence ?? 0) + 1 }))
     }
     if (found && (teamWide || stop === 'rally' || stop === 'shot')) {
       if (teamWide) choose(b.commander(subject.side)!)
@@ -822,9 +826,9 @@ export function Live({
           </div>
           <small
             className="renderMode"
-            title={software ? 'v0.6.11 · Software 3D' : 'v0.6.11 · WebGL 3D'}
+            title={'v' + b.rules + (software ? ' · Software 3D' : ' · WebGL 3D')}
           >
-            {b.rules !== '0.6.11' && 'Legacy physics · '}
+            {b.rules !== currentRules && 'Legacy rules · '}
             <i />
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
             {focus ? '02' : director ? '03' : '01'}
@@ -903,6 +907,23 @@ export function Live({
                 <span>Pain {focus.dead ? '—' : Math.round(focus.pain) + '%'}</span>
                 <span>Alertness {focus.dead ? 0 : Math.round(focus.conscious)}%</span>
               </div>
+              {b.revision >= 12 && !focus.dead && (
+                <>
+                  <div className="telemetry">
+                    <span>Shock {Math.round(focus.human.shock)}%</span>
+                    <span>Fear {Math.round(focus.human.fear)}%</span>
+                    <span>Adrenaline {Math.round(focus.human.adrenaline)}%</span>
+                    <span>Exhaustion {Math.round(focus.human.exhaustion)}%</span>
+                  </div>
+                  {!focus.down && (focus.human.response || tunnelVision(focus) > 0) && (
+                    <small className="gold">
+                      {[focus.human.response?.kind, tunnelVision(focus) > 0 ? 'Tunnel vision' : '']
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  )}
+                </>
+              )}
               {!focus.down && (
                 <small>
                   {focus.state} ·{' '}

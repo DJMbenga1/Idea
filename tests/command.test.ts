@@ -143,7 +143,7 @@ test('seeded succession rewinds before delivery and reconstructs both command ch
   s.seed = 42854
   s.teams[0].roster[2].level = 2
   const plan = toPlan(s)
-  const b = new Battle(plan)
+  const b = new Battle(plan, '0.6.11')
   let rally = 0
   while (!b.outcome) {
     b.step()
@@ -152,7 +152,7 @@ test('seeded succession rewinds before delivery and reconstructs both command ch
   const h = b.handovers.find((v) => !v.side)!
   assert.ok(rally > h.at * hz)
   assert.ok(h.candidates.some((c) => c.received! > h.issued!))
-  const copy = resume({ plan, tick: Math.round(h.at * hz), commands: [] }, false)
+  const copy = resume({ plan, rules: b.rules, tick: Math.round(h.at * hz), commands: [] }, false)
   const initial = copy.handovers.find((v) => !v.side)!
   assert.equal(initial.issued, undefined)
   assert.ok(initial.candidates.every((c) => c.received == null))

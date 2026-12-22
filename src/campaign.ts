@@ -15,7 +15,7 @@ import {
   type RecordBattle,
 } from './model'
 import { injuryName } from './care'
-import { Battle, captureTime, type Outcome } from './sim'
+import { Battle, captureTime, type Unit, type Outcome } from './sim'
 
 export type Page =
   | 'Overview'
@@ -96,6 +96,9 @@ export const available = (c: Company) => c.pool.filter((s) => c.rep >= 30 || s.p
 export const bankrupt = (c: Company) =>
   c.funds < 0 || (!c.team.length && !available(c).some((s) => s.fee <= c.funds))
 export function createCompany(): Company {
+  const founders = [soldier(0), soldier(1)]
+  founders[0].bonds = { 1: 75 }
+  founders[1].bonds = { 0: 75 }
   return {
     day: 1,
     funds: 8000,
@@ -103,7 +106,7 @@ export function createCompany(): Company {
     standing: { USA: 0, USSR: 0 },
     rep: 0,
     leader: 0,
-    team: [soldier(0), soldier(1)],
+    team: founders,
     pool: [2, 3, 4, 5].map(soldier),
     next: 6,
     fallen: [],
@@ -182,6 +185,10 @@ export function advance(c: Company, deployed: number[] = []) {
   c.day++
   for (const s of c.team) {
     if (deployed.includes(s.id)) continue
+    if (s.recovery) {
+      s.recovery = s.recovery.filter((w) => --w.days > 0)
+      if (!s.recovery.length) delete s.recovery
+    }
     if (s.days) {
       s.days--
       if (!s.days) {
@@ -189,7 +196,10 @@ export function advance(c: Company, deployed: number[] = []) {
         mail(
           c,
           last(s) + ' cleared for duty',
-          'Medical check complete. ' + s.name + ' can be assigned to the next operation.',
+          'Medical check complete. ' +
+            s.name +
+            ' can be assigned to the next operation.' +
+            (s.recovery ? ' Residual injuries still affect performance. Rest for full recovery.' : ''),
           'Personnel',
         )
       }
@@ -236,8 +246,52 @@ export function bulletin(m: Mission, outcome: Outcome) {
   const victor = outcome === 'Secured' ? m.client : m.enemy
   return 'The ' + armies[victor] + ' controls ' + m.location + '.'
 }
+function updateBonds(c: Company, deployed: Unit[]) {
+  for (const s of c.team) {
+    const u = deployed.find((v) => v.s.id === s.id)
+    for (const mate of deployed) {
+      if (mate === u) continue
+      const id = mate.s.id
+      const attachment = s.bonds?.[id] ?? 0
+      if (mate.dead || mate.lost) {
+        if (attachment >= 50) {
+          const penalty = Math.min(s.morale, Math.round(attachment / 5))
+          s.morale -= penalty
+          mail(
+            c,
+            last(s) + ' lost a close teammate',
+            last(mate.s) +
+              (mate.dead ? ' died on the operation. ' : ' retired after the operation. ') +
+              last(s) +
+              ' lost ' +
+              penalty +
+              ' morale.',
+            'Personnel',
+          )
+        }
+        if (s.bonds) delete s.bonds[id]
+      } else if (u) {
+        const supported = u.mind.team.mates.get(id)?.helped ?? 0
+        const aid = u.treatedBy === id || mate.treatedBy === u.s.id
+        s.bonds ??= {}
+        s.bonds[id] = clamp(attachment + 12 + Math.min(8, supported * 2) + (aid ? 20 : 0))
+      }
+    }
+  }
+}
+
+function status(u: Unit, s: Soldier) {
+  if (u.reserve) return 'Reserve'
+  if (u.dead) return 'Killed'
+  if (u.lost) return 'Retired · ' + u.lost
+  const injury = s.days ? s.injury + ' · ' + s.days + 'd' : ''
+  if (u.human.surrendered) return 'Surrendered' + (injury ? ' · ' + injury : '')
+  return injury || (s.recovery?.length ? 'Recovering' : 'Unhurt')
+}
+
 export function settle(c: Company, b: Battle) {
   if (!b.outcome || !c.battle || c.battle.plan.mission.seed !== b.plan.mission.seed) return
+  const plan = structuredClone(b.plan)
   const win = b.outcome === 'Secured',
     m = b.plan.mission
   const income = win ? m.pay : 0
@@ -282,6 +336,19 @@ export function settle(c: Company, b: Battle) {
           undefined,
         )
         s.injury = worst ? injuryName(worst) : u.injury
+        if (b.revision >= 12) {
+          for (const w of u.wounds) {
+            if (w.severity < 0.18) continue
+            s.recovery ??= []
+            s.recovery.push({
+              part: w.part,
+              limb: w.limb,
+              name: injuryName(w),
+              severity: Math.min(0.35, w.severity * (w.dressed ? 0.32 : 0.46)),
+              days: s.days + Math.ceil(w.severity * 2),
+            })
+          }
+        }
         cost += u.down ? 225 : 85
       }
     }
@@ -293,15 +360,7 @@ export function settle(c: Company, b: Battle) {
       shots: u.shots,
       hits: u.hits,
       kills: u.kills,
-      status: u.reserve
-        ? 'Reserve'
-        : u.dead
-          ? 'Killed'
-          : u.lost
-            ? 'Retired · ' + u.lost
-            : s.days
-              ? s.injury + ' · ' + s.days + 'd'
-              : 'Unhurt',
+      status: status(u, s),
       rating: u.reserve
         ? 0
         : clamp(
@@ -318,6 +377,11 @@ export function settle(c: Company, b: Battle) {
       improvement,
     })
   }
+  if (b.revision >= 12)
+    updateBonds(
+      c,
+      b.allies.filter((u) => !u.reserve),
+    )
   if (!c.team.some((s) => s.id === c.leader)) c.leader = c.team[0]?.id ?? -1
   if (b.outcome === 'Timed out') delete c.control[m.map]
   else c.control[m.map] = win ? m.client : m.enemy
@@ -331,7 +395,7 @@ export function settle(c: Company, b: Battle) {
     rep,
     results,
     standing: { ...c.standing },
-    record: { rules: b.rules, plan: b.plan, commands: b.orders, tick: b.tick },
+    record: { rules: b.rules, plan, commands: b.orders, tick: b.tick },
     outcome: b.outcome,
     reason:
       b.outcome === 'Withdrawn'
