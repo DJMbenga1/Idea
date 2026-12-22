@@ -33,9 +33,22 @@ Keep using the same app or browser profile. Browser saves belong to the site or 
 
 **Read the patrol.** The patrol chooses positions before you place your squad. It weighs cover, high ground, open views of the objective and routes around the flanks. A local source or a matching Shortwave watch reveals occupied 20 m squares. Combine both sources for exact starting positions. Enemy reserves stay unmarked. In a live contract, the tactical map shows the enemies your team can see. Use the wheel or + / − to zoom, drag to pan and press 0 to see the whole field.
 
-**Return to familiar ground.** Each company gets a seeded version of each district. Karsk has orchard rows and field walls, Lesna has rail sidings and freight, Drava has wooded ridges, and Belov has brickworks and timber yards. The field grows with contract risk and company rank. Multi-stage operations can extend farther. A routine first-day Karsk patrol covers 120 × 82 m. A rank-five high-risk operation at Drava covers 160 × 128 m. A return visit keeps the sector’s buildings and damage. Earlier sectors retain their original structures, and ongoing deployments and recordings retain their signed plans.
+**Return to familiar ground.** Each company gets a seeded version of each site in its four districts. Karsk has orchard rows and field walls, Lesna has rail sidings and freight, Drava has wooded ridges, and Belov has brickworks and timber yards. The field grows with contract risk and company rank. Multi-stage operations can extend farther. A routine first-day Karsk patrol covers 120 × 82 m. A rank-five high-risk operation at Drava covers 160 × 128 m. A return visit keeps that site’s buildings and damage. Earlier sectors retain their original structures, and ongoing deployments and recordings retain their signed plans.
 
-**Try a major operation.** Choose **Playground** from the main menu or press **P** at headquarters. Choose **Drava Pass** and **Major operation**, then select **Deploy squad**. The Playground reveals both sides for testing. A new seed, field size or district clears custom cover. Choose **Original layout** for the earlier camera and combat demonstrations below. Scripted Lifeline and triage exercises keep their fixed setups.
+### Regional battlefields
+
+Each district contains four sites. Check the caption under the morning reconnaissance photo for the selected contract’s site. Review the contract for a map of the actual roads, elevations and buildings.
+
+| District | Original site | Transport route | Settlement | Outlying site |
+| --- | --- | --- | --- | --- |
+| Karsk Valley | Karsk Crossroads | Grain Road | Parish Green | Orna Orchards |
+| Lesna Depot | Central Depot | Freight Junction | Station Quarter | Fuel Siding |
+| Drava Pass | Drava Junction | High Saddle | Miners’ Camp | Pine Hollow |
+| Belov Mill | Turbine Hall | Timber Road | Workers’ Court | Old Kilns |
+
+The district’s needs determine the mission. Convoys favor transport routes, village defenses favor settlements, and rescue or reconnaissance jobs often take you farther out. New orders avoid the last site fought over in that district. The opening patrols, linked contracts, road clearance and immediate recovery operations return to specific ground. Local intelligence and control apply across the district. Open doors, rubble and alternative objectives stay at their own site.
+
+**Try a major operation.** Choose **Playground** from the main menu or press **P** at headquarters. Choose **Drava Pass** under Terrain, **Pine Hollow** under Site and **Major operation** under Battlefield. Select **Deploy squad**. Change the seed to regenerate the same type of terrain. The Playground reveals both sides for testing. Changing the seed, field size, site or district clears custom cover. Choose **Original layout** for the earlier camera and combat demonstrations below. Scripted Lifeline and triage exercises keep their fixed setups.
 
 ## Phase 5 · A living Vardania
 

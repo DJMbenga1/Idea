@@ -4,7 +4,7 @@ export type Stair = { lower: Point; upper: Point; home: Box }
 // Classic recordings pass their original map number. The living battlefield
 // supplies the environment so old maps keep their exact height functions.
 export type Bank = [number, number, number, number, number]
-export type Terrain = number | { map: number; banks?: Bank[] }
+export type Terrain = number | { map: number; banks?: Bank[]; site?: number }
 export const altitude = (map: Terrain, p: Point) => elevation(map, p.x, p.y) + (p.lift ?? 0)
 export function inside(o: Pick<Box, 'x' | 'y' | 'w' | 'd'>, p: Point, inset = 0) {
   return p.x >= o.x + inset && p.x <= o.x + o.w - inset && p.y >= o.y + inset && p.y <= o.y + o.d - inset
@@ -90,6 +90,16 @@ export function fits(boxes: Box[], b: Box) {
     boxes.every((o) => x >= o.x + o.w + 1 || x + w + 1 <= o.x || y >= o.y + o.d + 1 || y + d + 1 <= o.y)
   )
 }
+export function separated(boxes: Box[], b: Box) {
+  return boxes.every(
+    (o) =>
+      b.x >= o.x + o.w + 1.5 ||
+      b.x + b.w + 1.5 <= o.x ||
+      b.y >= o.y + o.d + 1.5 ||
+      b.y + b.d + 1.5 <= o.y,
+  )
+}
+
 export function building(map: number, cx: number, cy: number, w: number, d: number): Box {
   const x = cx - w / 2,
     y = cy - d / 2,
@@ -271,7 +281,13 @@ export function arena(map: number, extra: Placement[] = [], living = false) {
   return boxes
 }
 // Slab intersection with a finite motion segment. Returns the first fraction of the segment inside the box.
-export function intersect(a: Point, dx: number, dy: number, b: Box, pad = 0) {
+export function intersect(
+  a: Point,
+  dx: number,
+  dy: number,
+  b: Pick<Box, 'x' | 'y' | 'w' | 'd'>,
+  pad = 0,
+) {
   let enter = 0,
     exit = 1
   if (dx === 0) {
@@ -468,20 +484,26 @@ const banks = [
   ]),
 )
 
-function bankHeight(slopes: number[][], x: number, y: number) {
+function bankHeight(slopes: number[][], x: number, y: number, merge = false) {
   let height = 0
   for (const bank of slopes) {
     const dx = (x - bank[0]) / bank[2]
     if (Math.abs(dx) >= 1) continue
     const dy = (y - bank[1]) / bank[3]
     const t = 1 - dx * dx - dy * dy
-    if (t > 0) height += bank[4] * t * t
+    if (t > 0) {
+      const z = bank[4] * t * t
+      // Each new slope has a gradient below one. Take the higher surface at
+      // overlaps so a projected row still identifies exactly one ground point.
+      height = merge ? Math.max(height, z) : height + z
+    }
   }
   return height
 }
 
 export function elevation(map: Terrain, x: number, y: number): number {
-  const extra = typeof map !== 'number' && map.banks ? bankHeight(map.banks, x, y) : 0
+  const extra = typeof map !== 'number' && map.banks ? bankHeight(map.banks, x, y, !!map.site) : 0
+  if (typeof map !== 'number' && map.site) return extra
   if (typeof map !== 'number' && map.map !== 2) {
     return extra + bankHeight(banks[map.map], x, y)
   }

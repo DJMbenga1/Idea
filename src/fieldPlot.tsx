@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Radio, Square, Video, Volume2 } from 'lucide-react'
+import { sites } from './sites'
 import { playable, terrainFor } from './terrain'
 import { objective, radius } from './arena'
 import { fieldClip, fieldLines, sender, type FieldCall, type FieldTape } from './fieldNet'
@@ -15,8 +16,9 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
   const { plan, commands, rules } = record
   const { mission: m, team } = plan
   const bounds = playable(plan)
-  const boxes = useMemo(
-    () => terrainFor(plan, livingRules(rules ?? '0.6.5')).boxes,
+  const siteName = m.site == null ? m.location : sites[m.map][m.site][0]
+  const { boxes, land } = useMemo(
+    () => terrainFor(plan, livingRules(rules ?? '0.6.5')),
     [plan, m.map, rules],
   )
   const { tick, subject, sighting, flank } = tape.calls[index]
@@ -39,7 +41,7 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
   return (
     <aside className="fieldPlot">
       <header>
-        <span>Squad plot &nbsp; / &nbsp; {m.location}</span>
+        <span>Squad plot &nbsp; / &nbsp; {siteName}</span>
         <time>{timecode(tick / hz)}</time>
       </header>
       <div className="plotSheet">
@@ -47,7 +49,7 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
           viewBox={[bounds.left - 5, bounds.top - 5, bounds.width + 10, bounds.height + 10].join(' ')}
           className="tacticalSheet"
           role="img"
-          aria-label={'Friendly routes through ' + clock(tick / hz) + ' at ' + m.location}
+          aria-label={'Friendly routes through ' + clock(tick / hz) + ' at ' + siteName}
         >
           <defs>
             <pattern
@@ -88,6 +90,42 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
             stroke="#7bab89"
             strokeWidth=".27"
           />
+          {land && (
+            <svg
+              x={bounds.left}
+              y={bounds.top}
+              width={bounds.width}
+              height={bounds.height}
+              viewBox={[bounds.left, bounds.top, bounds.width, bounds.height].join(' ')}
+              overflow="hidden"
+              aria-hidden
+            >
+              {land.roads.map(({ width, path }, i) => (
+                <polyline
+                  key={i}
+                  points={path.map((p) => p.x + ',' + p.y).join(' ')}
+                  stroke="#9abc8a"
+                  strokeWidth={width}
+                  opacity=".19"
+                  fill="none"
+                  strokeLinejoin="round"
+                />
+              ))}
+              {land.rails.map((y) => (
+                <line
+                  key={y}
+                  x1={bounds.left}
+                  x2={bounds.right}
+                  y1={y}
+                  y2={y}
+                  stroke="#9abc8a"
+                  opacity=".56"
+                  strokeWidth="1.3"
+                  strokeDasharray=".4 .7"
+                />
+              ))}
+            </svg>
+          )}
           <g fontFamily="Display" fontSize="4" fill="#88bd95" textAnchor="middle">
             {Array.from({ length: Math.floor(bounds.width / 10) }, (_, i) => (
               <text key={i} x={bounds.left + i * 10 + 5} y={bounds.top - 1.4}>
