@@ -91,6 +91,12 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const { part, limb } = hit
   const plate = u.s.plates && part === 'torso' ? hit.plate : undefined
   const owner = b.name(u)
+  if (part === 'head' && u.helmet > 0) {
+    const residual = r.energy * (1 - (0.28 * u.helmet) / 100)
+    u.helmet = Math.max(0, u.helmet - 35)
+    record(b, r, owner + ' · Steel helmet', 'Penetrated', residual, { remaining: u.helmet / 100 })
+    loseEnergy(r, residual)
+  }
   const incident = r.energy
   let armor = false
   if (plate) {

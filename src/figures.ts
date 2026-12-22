@@ -343,10 +343,12 @@ export class Figures {
       (altitude(b.environment ?? b.map, u) * Math.SQRT2 * 5) / 7,
       (u.y * Math.SQRT2 * 5) / 7,
     )
+    const equipment = u.s.equipment
     const slot = u.slot + (u.side ? 14 : 0)
     const face = this.faces[slot]
     if (this.looks[slot]?.s !== u.s) {
-      const kit = fieldKit(u.s, u.side)
+      const uniform = fieldKit(u.s, u.side)
+      const kit: Kit = equipment?.helmet ? { ...uniform, cover: 'steel', hat: 0x80805a } : uniform
       this.looks[slot] = { s: u.s, kit }
       face.geometry.dispose()
       face.geometry = sculptFace(kit)
@@ -359,7 +361,7 @@ export class Figures {
     const jacket = this.arms[this.swatch(shirt)]
     const pants = this.legs[this.swatch(trousers)]
     const soviet = kit.force === 'USSR'
-    const leader = b.commander(u.side) === u
+    const radio = equipment?.radio ?? b.commander(u.side) === u
     const armored = u.s.plates
     const front = armored ? 0.167 : 0.14
     // Rotate the equipment with the spine, including when prone and falling.
@@ -406,18 +408,19 @@ export class Figures {
       for (const j of [-1, 1])
         this.strap(body(1.126, 0.048, j * 0.112), body(1.028, 0.14, 0.017), 0.029, kit.scarfColor)
     }
-    if (kit.pack === 'roll' && !leader) {
+    if (equipment?.pack !== false && kit.pack === 'roll' && !radio) {
       this.strap(body(0.447, -0.214, -0.177), body(0.447, -0.214, 0.177), 0.069, kit.scarfColor)
       for (const j of [-1, 1])
         this.strap(body(0.447, -0.214, 0.097 * j), body(0.447, -0.214, 0.119 * j), 0.075, harness)
-    } else if (kit.pack === 'side') {
+    } else if (equipment?.pack !== false && kit.pack === 'side') {
       pouch(0.078, -0.049, 0.209, 0.088, 0.053, 0.193, canvas)
       pouch(0.18, -0.048, 0.223, 0.091, 0.055, 0.068, harness)
     }
     if (this.distant) {
       // Keep the same headwear, sleeve length and low belt line at map scale.
       this.headgear(kit, head, face)
-      this.fitted(this.bags, body(0.34, -0.18), body(-0.04, -0.18), 0.078, 0.14, canvas)
+      if (equipment?.pack !== false)
+        this.fitted(this.bags, body(0.34, -0.18), body(-0.04, -0.18), 0.078, 0.14, canvas)
       for (const l of limbs) {
         this.strap(body(1.055, 0, l.j * 0.124), body(0.18, front, l.j * 0.089), 0.033, harness)
         this.fitted(pants, l.thigh, l.knee, 0.105 * frame, 0.099 * frame, trousers)
@@ -458,11 +461,13 @@ export class Figures {
         for (const n of [0.38, 0.55, 0.72, 0.89]) this.oval(body(n, 0.146), 0.005, 0.009, 0.009, leather)
     }
     // Low canvas field pack, flap, blanket straps and offset canteen.
-    pouch(0.135, -0.192, 0, 0.081, 0.131, 0.205, canvas)
-    pouch(0.262, -0.214, 0, 0.072, 0.137, 0.089, canvas)
-    for (const j of [-1, 1]) {
-      this.strap(body(0.322, -0.273, j * 0.076), body(-0.047, -0.259, j * 0.076), 0.011, harness)
-      this.kit(body(0.094, -0.278, j * 0.076), 0.016, 0.032, 0.022, steel)
+    if (equipment?.pack !== false) {
+      pouch(0.135, -0.192, 0, 0.081, 0.131, 0.205, canvas)
+      pouch(0.262, -0.214, 0, 0.072, 0.137, 0.089, canvas)
+      for (const j of [-1, 1]) {
+        this.strap(body(0.322, -0.273, j * 0.076), body(-0.047, -0.259, j * 0.076), 0.011, harness)
+        this.kit(body(0.094, -0.278, j * 0.076), 0.016, 0.032, 0.022, steel)
+      }
     }
     this.strap(body(0.25, -0.124, -0.179), body(0.343, -0.124, -0.179), 0.029, dim)
     pouch(0.115, -0.124, -0.179, 0.067, 0.056, 0.171, canvas)
@@ -504,7 +509,7 @@ export class Figures {
       this.kit(body(0.201, x + 0.065, y), 0.012, 0.031, 0.021, steel)
     }
     this.strap(body(0.795, -front - 0.013, -0.11), body(0.795, -front - 0.013, 0.11), 0.018, harness)
-    if (leader) {
+    if (radio) {
       // A box radio with a whip aerial and a wired shoulder handset.
       const x = -front - 0.04
       pouch(0.536, x, 0.121, 0.064, 0.067, 0.266, 0x747457)
@@ -647,6 +652,7 @@ export class Figures {
       else this.joint(elbow, 0.074, 0.073, 0.074, shirt)
       lower('arm', elbow, hand)
     }
+    if (equipment && !equipment.serial) return
     const gun = u.s.gun
     const stock = gun === 1 ? dim : gun === 2 ? 0x704023 : 0xa35e2c
     const length = weapons[gun].length
@@ -717,6 +723,7 @@ export class Figures {
         this.oval(offset(barrel(0.409, 0.009), 0, j * 0.034, 0), 0.014, 0.007, 0.014, dim)
       }
     }
+    if (equipment?.brake) this.strap(barrel(length - 0.03), barrel(length + 0.07), 0.038, steel)
     if (gun === 1) {
       // Fixed carry handle and front sight on the carbine.
       component(0.267, 0.085, 0.029, 0.039, 0.062, dim)
@@ -724,7 +731,8 @@ export class Figures {
       component(0.336, 0.116, 0.176, 0.044, 0.022, black)
       this.strap(barrel(0.678, 0.016), barrel(0.74, 0.093), 0.009, dim)
       component(0.741, 0.068, 0.013, 0.024, 0.079, dim)
-    } else if (gun === 2) {
+    }
+    if (equipment?.optic ?? gun === 2) {
       component(0.321, 0.083, 0.093, 0.054, 0.05, black)
       this.strap(barrel(0.227, 0.112), barrel(0.526, 0.112), 0.036, dim)
       this.strap(barrel(0.224, 0.112), barrel(0.261, 0.112), 0.041, black)

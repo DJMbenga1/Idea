@@ -218,6 +218,7 @@ export interface Unit extends Point, Feed {
   blood: number
   bleeding: number
   conscious: number
+  helmet: number
   armor: Armor
   readonly plates: { front: number; back: number }
   shotLog: Shot[]
@@ -282,7 +283,7 @@ export function makeUnit(
     human: humanState(),
     path: [],
     travel: 0,
-    ...issue(side, i, weapons[s.gun].mag),
+    ...issue(side, i, weapons[s.gun].mag, s.equipment?.magazines),
     get mag(): number {
       return (this.inserted?.rounds ?? 0) + (this.chamber || this.blockedRound ? 1 : 0)
     },
@@ -331,9 +332,9 @@ export function makeUnit(
       30,
       (s.recovery ?? []).reduce((n, w) => n + w.severity * 48, 0),
     ),
-    kit: true,
+    kit: (s.equipment?.dressings ?? 1) > 0,
     medic: false,
-    sparesMedical: 0,
+    sparesMedical: Math.max(0, (s.equipment?.dressings ?? 0) - 1),
     evacuations: 0,
     spokeAt: -10,
     friendlyHits: [],
@@ -349,7 +350,8 @@ export function makeUnit(
     blood: 100,
     bleeding: 0,
     conscious: 100,
-    armor: freshArmor(),
+    helmet: s.equipment?.helmet ?? 0,
+    armor: s.equipment?.armor ? structuredClone(s.equipment.armor) : freshArmor(),
     get plates() {
       return { front: Math.min(...this.armor.front), back: Math.min(...this.armor.back) }
     },
@@ -546,7 +548,7 @@ export class Battle {
       }
       if (this.revision >= 13) {
         u.medic = !!u.s.medic
-        u.sparesMedical = u.medic ? 2 : 0
+        if (!u.s.equipment) u.sparesMedical = u.medic ? 2 : 0
         const history = u.s.history
         if (history) {
           u.human.fear = history.trauma * 0.2 + history.guilt * 0.12
@@ -899,6 +901,7 @@ export class Battle {
       discipline *
       (0.04 - u.s.stats.Marksmanship * 0.00145) *
       gun.spread *
+      (u.s.equipment?.optic ? 0.86 : 1) *
       (1 - edge(u.s, u.s.gun === 3 ? 'Machine guns' : 'Rifle proficiency') * 0.022) *
       (u.stance === 'Prone' ? 0.69 : u.stance === 'Crouching' ? 0.83 : 1) *
       (1 - Math.min(u.s.ops, 20) * 0.005) *

@@ -35,13 +35,15 @@ function take(magazine: Magazine, capacity: number): Cartridge | undefined {
   return { source: magazine.id, number: capacity - magazine.rounds }
 }
 
-export function issue(side: number, slot: number, capacity: number): Feed {
+export function issue(side: number, slot: number, capacity: number, stock?: Magazine[]): Feed {
   const prefix = (side ? 'R' : 'G') + String(slot + 1).padStart(2, '0')
-  const [inserted, ...spares] = Array.from('ABCDE', (letter) => ({
-    id: prefix + '-' + letter,
-    rounds: capacity,
-  }))
-  return { inserted, spares, chamber: take(inserted, capacity) }
+  const [inserted, ...spares] =
+    stock?.map((m) => ({ ...m })) ??
+    Array.from('ABCDE', (letter) => ({
+      id: prefix + '-' + letter,
+      rounds: capacity,
+    }))
+  return { inserted, spares, chamber: inserted && take(inserted, capacity) }
 }
 
 export function cycle(u: Unit) {

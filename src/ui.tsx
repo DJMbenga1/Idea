@@ -1,3 +1,4 @@
+import { issued, kitProblem, outfitted, roundCount } from './logistics'
 import { FieldSchool, SchoolNav } from './fieldSchool'
 import { teaching } from './school'
 import { canReview } from './debrief'
@@ -57,7 +58,6 @@ import {
   releaseCost,
   payroll,
   available,
-  equip,
   hire,
   offers,
   afterContract,
@@ -68,6 +68,8 @@ import { captureTime, hz } from './sim'
 import { Preview } from './view'
 
 export type UI = {
+  quartermaster?: number
+  armory: (id?: number) => void
   c: Company
   go: (page: Page) => void
   change: (fn: (draft: Company) => void) => void
@@ -92,7 +94,17 @@ export function Avatar({ s }: { s: Portrait }) {
     />
   )
 }
-export function Status({ s }: { s: Soldier }) {
+function deployable(c: Company, s: Soldier) {
+  return ready(s) && !kitProblem(issued(c, s.id))
+}
+export function Status({ s, missing = false }: { s: Soldier; missing?: boolean }) {
+  if (ready(s) && missing)
+    return (
+      <span className="tag red">
+        <i />
+        Needs gear
+      </span>
+    )
   return (
     <span className={'tag ' + (ready(s) ? 'green' : 'red')}>
       <i />
@@ -240,7 +252,7 @@ function SoldierRow({ s, ui, full = false }: { s: Soldier; ui: UI; full?: boolea
       {full && (
         <>
           <div className="col desktop">
-            {weapons[s.gun].name} {s.plates && <ShieldCheck size={14} />}
+            {s.guns.length ? weapons[s.gun].name : 'Unarmed'} {s.plates && <ShieldCheck size={14} />}
           </div>
           <div className="col desktop">
             {s.ops} ops{' '}
@@ -258,7 +270,7 @@ function SoldierRow({ s, ui, full = false }: { s: Soldier; ui: UI; full?: boolea
           {Math.round(s.fitness)}%
         </div>
       </div>
-      <Status s={s} />
+      <Status s={s} missing={!deployable(ui.c, s)} />
       <ChevronRight size={17} className="dim" />
     </button>
   )
@@ -398,9 +410,9 @@ export function Overview({ ui }: { ui: UI }) {
               Funds<b>{cash(c.funds)}</b>
             </button>
             <button onClick={() => go('Personnel')}>
-              Fit for duty
+              Deployable
               <b>
-                {c.team.filter(ready).length} / {c.team.length}
+                {c.team.filter((s) => deployable(c, s)).length} / {c.team.length}
               </b>
             </button>
             <button onClick={() => go('Reports')}>
@@ -424,7 +436,7 @@ export function Overview({ ui }: { ui: UI }) {
         <section className="file roster">
           <h2>Duty roster</h2>
           {[...c.team]
-            .sort((a, b) => Number(ready(b)) - Number(ready(a)))
+            .sort((a, b) => Number(deployable(c, b)) - Number(deployable(c, a)))
             .slice(0, 2)
             .map((s) => (
               <SoldierRow key={s.id} s={s} ui={ui} />
@@ -537,7 +549,7 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
   const { c } = ui
   const [selected, set] = useState(
     c.team
-      .filter(ready)
+      .filter((s) => deployable(c, s))
       .sort((a, b) => Number(b.id === c.leader) - Number(a.id === c.leader))
       .map((s) => s.id),
   )
@@ -553,13 +565,14 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
     conditions,
     ruins: c.ruins?.[m.map],
     sector: c.sectors?.[m.map],
-    team,
+    team: team.map((s) => outfitted(c, s)),
     route,
     start,
     reserve: res,
     mission: m,
     deputies: [appointed, null],
   }
+  const unfit = c.team.find((s) => ready(s) && kitProblem(issued(c, s.id)))
   const size = team.length
   const active = team.slice(0, size - res)
   const routines = active.flatMap((a, i) =>
@@ -671,7 +684,12 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
       </div>
       <div className="flow">
         <section className="panel">
-          <PanelTitle title="Deployment" count={size} />
+          <PanelTitle
+            title="Deployment"
+            count={size}
+            link="Armory"
+            click={() => ui.armory(unfit?.id ?? c.team[0]?.id)}
+          />
           {active.map((a) => {
             const mentor =
               a.course?.mentor == null ? undefined : active.find((v) => v.id === a.course?.mentor)
@@ -700,12 +718,14 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             )
           })}
           {c.team.map((s) => {
+            const items = issued(c, s.id)
+            const problem = kitProblem(items)
             const i = selected.indexOf(s.id)
             return (
               <button
                 className={'row ' + (i < 0 ? 'unselected' : '')}
                 key={s.id}
-                disabled={!ready(s)}
+                disabled={!ready(s) || !!problem}
                 onClick={() => {
                   setRes(0)
                   set(i < 0 ? [...selected, s.id] : selected.filter((n) => n !== s.id))
@@ -719,7 +739,12 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                   <b>{s.name}</b>
                   <small>
                     {s.medic && 'Medic · '}
-                    {weapons[s.gun].name} · {Math.round(s.fitness)}% fit
+                    {problem ? (
+                      <span className="red">{problem} · Armory [6]</span>
+                    ) : (
+                      weapons[s.gun].name + ' · ' + roundCount(items) + ' rd'
+                    )}{' '}
+                    · {Math.round(s.fitness)}% fit
                     {s.habit && <span title={'Active field habit'}> · {s.habit}</span>}
                     {s.partner != null && (
                       <span
@@ -809,7 +834,9 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             <p>
               {size
                 ? 'A ready deputy takes command faster if the leader falls. Reserves enter on request or when the field team falls.'
-                : 'Select a fit operator. Rest the company or recruit if nobody is available.'}
+                : unfit
+                  ? 'Issue a functioning weapon and loaded magazine before deployment.'
+                  : 'Select a fit operator. Rest the company or recruit if nobody is available.'}
             </p>
             <button className="primary wide" disabled={!size} onClick={() => launch(plan)}>
               Deploy squad <ArrowRight />
@@ -831,7 +858,7 @@ export function Personnel({ ui }: { ui: UI }) {
         <Metric title="Personnel">
           {strength(c)} / {maxTeam}
         </Metric>
-        <Metric title="Ready">{c.team.filter(ready).length}</Metric>
+        <Metric title="Ready">{c.team.filter((s) => deployable(c, s)).length}</Metric>
         <Metric title="Daily cost">{cash(payroll(c))}</Metric>
         <button
           className="secondary"
@@ -1110,76 +1137,6 @@ export function Training({ ui }: { ui: UI }) {
     </div>
   )
 }
-export function Armory({ ui }: { ui: UI }) {
-  const { c } = ui,
-    [id, set] = useState(c.team[0]?.id)
-  const s = c.team.find((p) => p.id === id)
-  if (!s) return <p>Recruit an operator to issue equipment.</p>
-  return (
-    <div className="flow">
-      <section className="panel padding flow">
-        <div className="profile">
-          <Avatar s={s} />
-          <div>
-            <label>Issue to</label>
-            <select value={id} onChange={(e) => set(+e.target.value)}>
-              {c.team.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <p>
-          Equipment stays with its operator. Owned weapons can be swapped at no cost. All equipment is
-          lost on death.
-        </p>
-      </section>
-      <div className="grid">
-        {weapons.map((w, i) => {
-          const current = i === s.gun,
-            owned = s.guns.includes(i)
-          return (
-            <section className="panel padding flow" key={i}>
-              <div>
-                <label className="gold">{w.type}</label>
-                <h2>{w.name}</h2>
-              </div>
-              <p>
-                {w.weight} kg · 5 × {w.mag} rounds · {w.speed} m/s
-                <br />
-                {w.burst === 1 ? 'Single shot' : w.burst + '-shot burst'} · {Math.round(w.spread * 100)}%
-                of standard spread
-              </p>
-              <button
-                disabled={current || (!owned && w.price > c.funds)}
-                className={current ? 'secondary' : 'primary'}
-                onClick={() => ui.change((d) => equip(d, id, i))}
-              >
-                {current ? 'Equipped' : owned ? 'Equip' : 'Buy & equip · ' + cash(w.price)}
-              </button>
-            </section>
-          )
-        })}
-      </div>
-      <section className="panel padding flow">
-        <h3>Ballistic vest</h3>
-        <p>
-          Front and back plates protect the center of the chest. Each loses strength on impact. The extra
-          6 kg slows movement and increases fatigue.
-        </p>
-        <button
-          disabled={s.plates || c.funds < 900}
-          className="primary"
-          onClick={() => ui.change((d) => equip(d, id, -1))}
-        >
-          {s.plates ? 'Equipped' : 'Buy & equip · $900'}
-        </button>
-      </section>
-    </div>
-  )
-}
 export function Finance({ ui }: { ui: UI }) {
   const { c } = ui,
     cost = payroll(c)
@@ -1276,6 +1233,19 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
           </div>
         </div>
       </section>
+      {r.supplies && (
+        <section className="panel">
+          <PanelTitle title="Quartermaster return" link="Open armory" click={() => ui.go('Armory')} />
+          <div className="padding flow">
+            <b>
+              {r.supplies.spent} rounds expended · {r.supplies.used} dressings used
+            </b>
+            {!!r.supplies.recovered.length && <p>Recovered · {r.supplies.recovered.join(' / ')}</p>}
+            {!!r.supplies.lost.length && <p className="red">Lost · {r.supplies.lost.join(' / ')}</p>}
+            {!!r.supplies.service.length && <p>Service advised · {r.supplies.service.join(' / ')}</p>}
+          </div>
+        </section>
+      )}
       {r.crew && (
         <section className="panel">
           <PanelTitle title="Convoy crew" />
@@ -1332,8 +1302,11 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
       </section>
       <p>
         Rating out of 10 reflects hits, suppression, field care, time securing the objective and
-        survival. Field costs include ammunition and treatment. Daily pay is recorded separately in
-        Finances.
+        survival.{' '}
+        {r.supplies
+          ? 'Field costs cover treatment. Replenish supplies in the Armory.'
+          : 'Field costs include ammunition and treatment.'}{' '}
+        Daily pay is recorded separately in Finances.
       </p>
     </div>
   )

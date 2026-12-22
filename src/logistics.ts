@@ -1,0 +1,285 @@
+import { freshArmor, type Armor } from './armor'
+import type { Company } from './campaign'
+import { post } from './ledger'
+import { weapons, type Soldier } from './model'
+
+export const slots = [
+  'Weapon',
+  'Magazine',
+  'Optic',
+  'Brake',
+  'Helmet',
+  'Vest',
+  'Radio',
+  'Pack',
+  'Dressing',
+] as const
+export type Slot = (typeof slots)[number]
+export const calibers = ['7.62×39', '5.56×45', '7.62×51'] as const
+export type Caliber = (typeof calibers)[number]
+export const caliber = (model: number) => calibers[model === 3 ? 0 : model]
+export type Product = { slot: Slot | 'Ammo'; model: number }
+export type Asset = {
+  id: string
+  slot: Slot
+  model: number
+  holder?: number
+  condition: number
+  rounds: number
+  armor?: Armor
+  source: string
+}
+export interface Stores {
+  next: number
+  items: Asset[]
+  loose: Record<Caliber, number>
+  sold: Record<string, number>
+}
+
+// Only deployment plans and the inspection model carry a snapshot. No mutable
+// store references travel into a saved match or its replay.
+export interface Equipment {
+  serial?: string
+  condition: number
+  magazines: { id: string; rounds: number }[]
+  dressings: number
+  armor?: Armor
+  helmet: number
+  radio: boolean
+  pack: boolean
+  optic: boolean
+  brake: boolean
+  extraKg: number
+}
+export function emptyStores(): Stores {
+  return { next: 1, items: [], loose: { '7.62×39': 0, '5.56×45': 0, '7.62×51': 0 }, sold: {} }
+}
+
+const gear = {
+  Optic: ['4× optic', 340, 0.45, 'Reduces spread by 14%.'],
+  Brake: ['Muzzle brake', 180, 0.2, 'Reduces recoil by 20%.'],
+  Vest: ['Ballistic vest', 900, 6, 'Front and back plates retain local damage.'],
+  Helmet: ['Steel helmet', 240, 1.2, 'Reduces head impact energy by up to 28%.'],
+  Radio: ['Field radio', 310, 0.9, 'Enables squad calls and long-range orders.'],
+  Pack: ['Field pack', 185, 1, 'Raises carrying capacity from 12 to 22 kg.'],
+  Dressing: ['Field dressing', 28, 0.3, 'One treatment. Carry up to four.'],
+} as const
+export function spec({ slot, model }: Product) {
+  const w = weapons[model]
+  switch (slot) {
+    case 'Weapon':
+      return {
+        name: w.name,
+        price: w.price || 630,
+        kg: w.weight,
+        detail:
+          w.type +
+          ' · ' +
+          caliber(model) +
+          ' · ' +
+          w.mag +
+          ' rd · ' +
+          w.speed +
+          ' m/s · ' +
+          Math.round(w.spread * 100) +
+          '% spread · ' +
+          (w.burst === 1 ? 'Single shot' : w.burst + '-shot burst'),
+      }
+    case 'Magazine':
+      return {
+        name: w.name + ' magazine',
+        price: 35,
+        kg: 0.18,
+        detail: caliber(model) + ' · ' + w.mag + ' rounds · sold empty',
+      }
+    case 'Ammo':
+      return {
+        name: caliber(model) + ' × 60',
+        price: 120,
+        kg: 0,
+        detail: model === 0 ? 'AKM / RPK' : w.name,
+      }
+    default: {
+      const [name, price, kg, detail] = gear[slot]
+      return { name, price, kg, detail }
+    }
+  }
+}
+export function addAsset(
+  c: Company,
+  slot: Slot,
+  source: string,
+  model = 0,
+  holder?: number,
+  condition = 100,
+  rounds = 0,
+) {
+  const id = 'BR-' + String(c.stores.next++).padStart(5, '0')
+  const item: Asset = {
+    slot,
+    id,
+    source,
+    model,
+    ...(holder == null ? {} : { holder }),
+    condition,
+    rounds,
+  }
+  if (slot === 'Vest') {
+    item.armor = freshArmor()
+    for (const zones of Object.values(item.armor)) zones.fill(condition / 100)
+  }
+  c.stores.items.push(item)
+  return item
+}
+export function initialIssue(c: Company, s: Soldier) {
+  const source = 'Joining kit'
+  for (const model of new Set([...s.guns, s.gun])) {
+    const holder = model === s.gun ? s.id : undefined
+    addAsset(c, 'Weapon', source, model, holder)
+    for (let i = 0; i < 5; i++) addAsset(c, 'Magazine', source, model, holder, 100, weapons[model].mag)
+  }
+  if (s.plates) addAsset(c, 'Vest', source, 0, s.id)
+  for (const slot of ['Radio', 'Pack', 'Dressing'] as const) addAsset(c, slot, source, 0, s.id)
+  if (s.medic) for (let i = 0; i < 2; i++) addAsset(c, 'Dressing', source, 0, s.id)
+  s.guns = [s.gun]
+}
+export function provision(c: Company) {
+  for (const s of c.team) initialIssue(c, s)
+  // Before physical inventory, captured operators owned their entire weapon
+  // collection. Preserve their purchases in stores when importing those saves.
+  for (const { soldier: s } of c.captives ?? []) {
+    initialIssue(c, s)
+    for (const i of issued(c, s.id)) delete i.holder
+    s.guns = []
+    s.plates = false
+  }
+  addAsset(c, 'Helmet', 'Founding stock')
+  addAsset(c, 'Dressing', 'Founding stock')
+  addAsset(c, 'Dressing', 'Founding stock')
+  c.stores.loose['7.62×39'] = 180
+}
+export const issued = (c: Company, id: number) => c.stores.items.filter((i) => i.holder === id)
+export const mass = (item: Asset) => spec(item).kg + item.rounds * weapons[item.model].roundWeight
+export const weight = (items: Asset[]) => items.reduce((n, i) => n + mass(i), 0)
+export const capacity = (items: Asset[]) => (items.some((i) => i.slot === 'Pack') ? 22 : 12)
+export const roundCount = (items: Asset[]) => items.reduce((n, i) => n + i.rounds, 0)
+export function kitProblem(items: Asset[]) {
+  const gun = items.find((i) => i.slot === 'Weapon')
+  if (!gun) return 'No weapon'
+  if (!gun.condition) return 'Repair weapon'
+  if (weight(items) > capacity(items) + 1e-8) return 'Over capacity'
+  if (!roundCount(items)) return 'No loaded magazine'
+  return ''
+}
+export function outfitted(c: Company, s: Soldier): Soldier {
+  const items = issued(c, s.id)
+  const get = (slot: Slot) => items.find((i) => i.slot === slot)
+  const gun = get('Weapon')
+  const armor = get('Vest')?.armor
+  return {
+    ...s,
+    gun: gun?.model ?? 0,
+    plates: !!armor,
+    equipment: {
+      serial: gun?.id,
+      condition: gun?.condition ?? 0,
+      magazines: items
+        .filter((i) => i.slot === 'Magazine')
+        .map(({ id, rounds }) => ({ id, rounds }))
+        .sort((a, b) => b.rounds - a.rounds),
+      dressings: items.filter((i) => i.slot === 'Dressing').length,
+      ...(armor ? { armor: structuredClone(armor) } : {}),
+      helmet: get('Helmet')?.condition ?? 0,
+      radio: !!get('Radio'),
+      pack: !!get('Pack'),
+      optic: !!get('Optic'),
+      brake: !!get('Brake'),
+      extraKg: weight(
+        items.filter((i) => ['Helmet', 'Radio', 'Pack', 'Optic', 'Brake'].includes(i.slot)),
+      ),
+    },
+  }
+}
+export function syncIssue(c: Company, s: Soldier) {
+  const items = issued(c, s.id)
+  const gun = items.find((i) => i.slot === 'Weapon')
+  s.gun = gun?.model ?? 0
+  s.guns = gun ? [s.gun] : []
+  s.plates = items.some((i) => i.slot === 'Vest')
+}
+
+// Preview and apply exactly the same exchange. Remove incompatible magazines
+// on a weapon change and draw the fullest matching ones that fit.
+export function exchange(c: Company, id: number, item: Asset) {
+  const items = issued(c, id)
+  const taking = item.holder == null
+  const slot = item.slot
+  const gun = items.find((i) => i.slot === 'Weapon')
+  const group = items.filter((i) => i.slot === slot)
+  let next = items.filter((i) => i !== item)
+  if (taking) {
+    if (slot === 'Magazine' && item.model !== gun?.model) return 'Weapon mismatch'
+    if ((slot === 'Brake' || slot === 'Optic') && !gun) return 'Issue a weapon first'
+    if (slot === 'Magazine' && group.length >= 8) return 'Eight magazines maximum'
+    if (slot === 'Dressing' && group.length >= 4) return 'Four dressings maximum'
+    if (slot !== 'Magazine' && slot !== 'Dressing') next = next.filter((i) => i.slot !== slot)
+    next.push(item)
+  } else if (item.holder !== id) return 'Already assigned'
+  if (slot === 'Weapon') {
+    next = next.filter((i) => {
+      if (i.slot === 'Magazine') return taking && i.model === item.model
+      if (i.slot === 'Optic' || i.slot === 'Brake') return taking
+      return true
+    })
+    if (taking) {
+      let count = next.filter((i) => i.slot === 'Magazine').length
+      const mags = c.stores.items
+        .filter((i) => i.slot === 'Magazine' && i.holder == null && i.model === item.model && i.rounds)
+        .sort((a, b) => b.rounds - a.rounds)
+      for (const m of mags) {
+        if (count >= 5) break
+        if (weight(next) + mass(m) <= capacity(next)) {
+          next.push(m)
+          count++
+        }
+      }
+    }
+  }
+  if (weight(next) > capacity(next) + 1e-8) return 'Over capacity'
+  return next
+}
+export function toggleIssue(c: Company, id: number, serial: string) {
+  const s = c.team.find((v) => v.id === id)
+  const item = c.stores.items.find((i) => i.id === serial)
+  if (c.battle || !s || !item) return
+  const next = exchange(c, id, item)
+  if (typeof next === 'string') return
+  for (const i of issued(c, id)) delete i.holder
+  for (const i of next) i.holder = id
+  syncIssue(c, s)
+}
+export function loadable(c: Company, m: Asset) {
+  if (m.slot !== 'Magazine') return 0
+  const w = weapons[m.model]
+  const items = m.holder == null ? [] : issued(c, m.holder)
+  const room = Math.floor((capacity(items) - weight(items) + 1e-8) / w.roundWeight)
+  return Math.max(0, Math.min(room, w.mag - m.rounds, c.stores.loose[caliber(m.model)]))
+}
+export function loadRounds(c: Company, serial: string, unload = false) {
+  const m = c.stores.items.find((i) => i.id === serial)
+  if (c.battle || m?.slot !== 'Magazine') return
+  const delta = unload ? -m.rounds : loadable(c, m)
+  c.stores.loose[caliber(m.model)] -= delta
+  m.rounds += delta
+}
+export function topUp(c: Company, id: number) {
+  for (const i of issued(c, id)) if (i.slot === 'Magazine') loadRounds(c, i.id)
+}
+export const repairCost = (i: Asset) => Math.ceil(spec(i).price * (100 - i.condition) * 0.004)
+export function repair(c: Company, serial: string) {
+  const i = c.stores.items.find((v) => v.id === serial)
+  if (c.battle || !i || i.condition === 100 || c.funds < repairCost(i)) return
+  post(c, 'Service · ' + spec(i).name + ' ' + i.id, -repairCost(i))
+  i.condition = 100
+  if (i.armor) i.armor = freshArmor()
+}

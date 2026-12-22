@@ -1,3 +1,14 @@
+import {
+  issued,
+  kitProblem,
+  outfitted,
+  repair,
+  roundCount,
+  toggleIssue,
+  topUp,
+  caliber,
+} from '../src/logistics'
+import { listings, purchase } from '../src/market'
 import { schedule } from '../src/school'
 import { assignPair } from '../src/growth'
 import {
@@ -45,6 +56,25 @@ while (last < 50 && c.day < 230 && !bankrupt(c)) {
     if (!p.medic && (p.id === 1 || p.id === 3)) nominate(c, p.id, true)
     if (!p.plates && c.funds > 1300) equip(c, p.id, -1)
     if (c.day >= 2 && c.funds > 2500) equip(c, p.id, 2)
+    if (!p.guns.length) equip(c, p.id, 0)
+    const kit = issued(c, p.id)
+    for (const i of kit) if (i.condition < 55) repair(c, i.id)
+    const local = listings(c, 0)
+    if (!kit.some((i) => i.slot === 'Dressing')) {
+      const dressing =
+        c.stores.items.find((i) => i.holder == null && i.slot === 'Dressing') ??
+        purchase(c, 0, local.find((o) => o.slot === 'Dressing')!.key)
+      if (dressing) toggleIssue(c, p.id, dressing.id)
+    }
+    if (p.guns.length && !kit.some((i) => i.slot === 'Magazine')) {
+      const mag = purchase(c, 0, local.find((o) => o.slot === 'Magazine' && o.model === p.gun)!.key)
+      if (mag) toggleIssue(c, p.id, mag.id)
+    }
+    topUp(c, p.id)
+    if (p.guns.length && roundCount(issued(c, p.id)) < 30) {
+      purchase(c, 0, local.find((o) => o.slot === 'Ammo' && caliber(o.model) === caliber(p.gun))!.key)
+      topUp(c, p.id)
+    }
     const f = c.files[p.id]
     if (p.id === 0) promote(c, 0)
     if (f.contract.due <= p.ops) negotiate(c, p.id, asking(p, f, false))
@@ -58,8 +88,10 @@ while (last < 50 && c.day < 230 && !bankrupt(c)) {
   if (last === 15) schedule(c, 4, { drill: 'Regain focus', mentor: 0, pace: 'Standard' })
   if (last >= 5 && c.files[3] && !c.files[3].school?.book['First aid']?.sessions)
     schedule(c, 3, { drill: 'First aid', mentor: 0, pace: 'Standard' })
-  const team = c.team.filter(ready).sort((a, b) => Number(b.id === 0) - Number(a.id === 0))
-  if (team.length < 4 && c.team.length >= 4) {
+  const team = c.team
+    .filter((v) => ready(v) && !kitProblem(issued(c, v.id)))
+    .sort((a, b) => Number(b.id === 0) - Number(a.id === 0))
+  if (!team.includes(s) || (team.length < 4 && c.team.length >= 4)) {
     advance(c)
     continue
   }
@@ -67,7 +99,7 @@ while (last < 50 && c.day < 230 && !bankrupt(c)) {
   const m = ms.find((m) => !m.defend && m.map !== 3) ?? ms[0] ?? offers(c)[0]
   const plan: Plan = {
     mission: m,
-    team: structuredClone(team),
+    team: structuredClone(team.map((v) => outfitted(c, v))),
     route: 'Center',
     start: 'Advance',
     reserve: 0,

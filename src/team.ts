@@ -178,7 +178,7 @@ function enqueue(v: Unit, msg: Message) {
 const delay = (from: Unit, to: Unit) =>
   (0.25 + distance(from, to) * 0.018 + from.stress * 0.008) * (1 - edge(from.s, 'Teamwork') * 0.02)
 export function radioMode(b: Battle, u: Unit) {
-  return b.plan.radio?.[u.side] ?? 'Full'
+  return u.s.equipment?.radio === false ? 'Silent' : (b.plan.radio?.[u.side] ?? 'Full')
 }
 export function contactCall(b: Battle, u: Unit, c: Contact) {
   if (u.nextCall > b.time || radioMode(b, u) === 'Silent') return
@@ -202,7 +202,13 @@ export function contactCall(b: Battle, u: Unit, c: Contact) {
   const leader = b.commander(u.side)
   const reach = 14 + (leader && inCommand(b, leader) ? leader.s.stats.Leadership : 6) * 1.8
   const listeners = b.units.filter(
-    (v) => v !== u && v.side === u.side && !v.down && !v.reserve && distance(u, v) <= reach,
+    (v) =>
+      v !== u &&
+      v.s.equipment?.radio !== false &&
+      v.side === u.side &&
+      !v.down &&
+      !v.reserve &&
+      distance(u, v) <= reach,
   )
   if (transmit(b, u, c, 'Contact', listeners)) t.lastReport = { ...fix(b, c), time: b.time, firing }
 }
@@ -238,6 +244,7 @@ export function offerCover(b: Battle, u: Unit) {
       ? b.units.find(
           (v) =>
             v.side === u.side &&
+            v.s.equipment?.radio !== false &&
             v.s.id === relief.mate &&
             !knownDown(u, v.s.id) &&
             !v.reserve &&
