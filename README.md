@@ -4,6 +4,19 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## Download Blackridge
+
+| Platform | First launch |
+| --- | --- |
+| [Apple Silicon Mac](https://github.com/DJMbenga1/Idea/releases/latest/download/Blackridge-Mac-Apple-Silicon.zip) | Unzip, then drag **Blackridge.app** to Applications and open it. |
+| [Windows x64](https://github.com/DJMbenga1/Idea/releases/latest/download/Blackridge-Windows-x64.zip) | Extract the whole ZIP. Keep the files together and run **Blackridge.exe**. |
+
+Both apps include the game and work offline. They have no verified publisher signature or Apple notarization, so your system may warn on first launch. The [latest release](https://github.com/DJMbenga1/Idea/releases/latest) includes SHA-256 checksums.
+
+Each successful desktop build on `main` refreshes both links. At launch, the app checks GitHub in the background and saves any newer game for the **next launch**. You can finish your current session normally. If the check fails, keep playing offline. To update the desktop runtime itself, replace the app or extracted folder with the latest download. Campaigns stay in your local app profile, separate from browser saves.
+
+[Desktop build instructions](desktop/README.md)
+
 ## Phase 5 · A living Vardania
 
 **On the morning watch**, point to a contract or use **↑ / ↓** on Overview to bring up the corresponding reconnaissance photograph. These are four archived frames from 14 March. The morning report and sector file track current conditions. Signed figures include yesterday’s deployment and the night that followed. A hollow marker on the pressure bar shows yesterday’s front.
