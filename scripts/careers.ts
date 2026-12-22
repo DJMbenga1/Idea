@@ -1,3 +1,4 @@
+import { debt, relief, takeShift } from '../src/nights'
 import { schedule } from '../src/school'
 import { assignPair } from '../src/growth'
 import {
@@ -20,7 +21,7 @@ import { nominate, asking, promote, negotiate, trainAs } from '../src/career'
 import { specialties } from '../src/attributes'
 // A reproducible management run. Save and reload every deployment, including
 // all mission damage and casualties. Stdout is the resulting company save.
-const seed = Number(process.argv[2] ?? 1988)
+const seed = Number(process.argv[2] ?? 1990)
 let c = createCompany(seed)
 assignPair(c, 0, 1)
 // Hayes tutors Voss. Later, Voss takes on a pupil of his own.
@@ -62,6 +63,15 @@ while (last < 50 && c.day < 230 && !bankrupt(c)) {
   if (team.length < 4 && c.team.length >= 4) {
     advance(c)
     continue
+  }
+  // Give a struggling operator a break when a rested teammate volunteers.
+  // Keep today's choice open in the playable save, after the last deployment.
+  for (const p of [...team].sort((a, b) => debt(b) - debt(a))) {
+    const offer = relief(c, p)
+    if (offer && !offer.blocked) {
+      takeShift(c, p.id, offer.v.id, c.day)
+      break
+    }
   }
   const ms = offers(c).filter((m) => m.level === 0)
   const m = ms.find((m) => !m.defend && m.map !== 3) ?? ms[0] ?? offers(c)[0]

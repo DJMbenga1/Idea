@@ -34,7 +34,13 @@ export type Trace = {
   detail: string
 }
 export type Outlook = { strain: number; traces: Trace[] }
-export type Recall = { kind: Pattern; time: number; detail: string; origin: number; peer?: number }
+export type Recall = {
+  kind: Pattern | 'Sleep loss' | 'Watch partner'
+  time: number
+  detail: string
+  origin: number
+  peer?: number
+}
 export type Reflection = {
   before: number
   after: number

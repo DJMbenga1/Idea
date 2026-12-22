@@ -42,6 +42,8 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  debt?: number
+  watch?: boolean
   outlook?: Pattern
   drill?: Drill
   proficiency?: 1 | 2 | 3
@@ -143,7 +145,7 @@ function detail(
   squad: Squad,
   side: number,
   map: number,
-  personal: boolean | '0.9.1' | '0.9.2' | '0.9.3' | '0.9.4',
+  personal: boolean | '0.9.1' | '0.9.2' | '0.9.3' | '0.9.4' | '0.9.5',
 ) {
   const group = squad.roster.map((s) => member(s, side))
   if (personal)
@@ -152,12 +154,23 @@ function detail(
       if (slot.character) s.character = { ...slot.character }
       const mate = group[teammate(squad.roster, i)]
       if (personal !== '0.9.1') {
-        if ((personal === true || personal === '0.9.4') && slot.drill)
+        if ((personal === true || personal === '0.9.5' || personal === '0.9.4') && slot.drill)
           s.prepared = [{ drill: slot.drill, level: slot.proficiency ?? 1, source: 'Playground' }]
         if (slot.habit) s.habit = slot.habit
         const other =
           slot.rememberFace == null ? mate : group.find((v) => v.face === slot.rememberFace && v !== s)
-        if (personal === true && slot.outlook && Object.hasOwn(responses, slot.outlook)) {
+        if (personal === true && (slot.debt || slot.watch)) {
+          s.sleep = {
+            day: 0,
+            debt: Math.min(8, Math.max(0, Math.round(slot.debt ?? 0))),
+            ...(slot.watch && other ? { cover: other.id } : {}),
+          }
+        }
+        if (
+          (personal === true || personal === '0.9.5') &&
+          slot.outlook &&
+          Object.hasOwn(responses, slot.outlook)
+        ) {
           const kind = slot.outlook,
             peer = kind === 'Doubt' || kind === 'Safe hands' ? other : undefined
           if (peer || (kind !== 'Doubt' && kind !== 'Safe hands'))
@@ -203,7 +216,7 @@ function detail(
 }
 export function toPlan(
   settings: Setup,
-  personal: boolean | '0.9.1' | '0.9.2' | '0.9.3' | '0.9.4' = false,
+  personal: boolean | '0.9.1' | '0.9.2' | '0.9.3' | '0.9.4' | '0.9.5' = false,
 ): Plan {
   const { teams, map, objective, seed } = settings
   const [a, b] = teams

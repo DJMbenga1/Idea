@@ -97,6 +97,7 @@ export interface Soldier {
   appearance?: Appearance
   outlook?: import('./outlook').Outlook
   restDay?: boolean
+  sleep?: import('./nights').Sleep
   prepared?: import('./drills').Prepared[]
   setback?: import('./drills').Setback
   course?: import('./school').Course
@@ -324,7 +325,8 @@ export type Rules =
   | '0.9.3'
   | '0.9.4'
   | '0.9.5'
-export const campaignRules: Rules = '0.9.5'
+  | '0.9.6'
+export const campaignRules: Rules = '0.9.6'
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||
@@ -337,6 +339,7 @@ export const livingRules = (rules: Rules) =>
   rules === '0.9.2' ||
   rules === '0.9.3' ||
   rules === '0.9.4' ||
+  rules === '0.9.5' ||
   rules === campaignRules
 export interface RecordBattle {
   rules?: Rules

@@ -1,3 +1,4 @@
+import { tired, debt } from './nights'
 import { priority } from './outlookFile'
 import { FieldSchool, SchoolNav } from './fieldSchool'
 import { teaching } from './school'
@@ -78,6 +79,7 @@ export type UI = {
   student?: { id: number; drill?: import('./drills').Drill }
   train: (id: number, drill?: import('./drills').Drill) => void
   rest: () => void
+  barracks: (id?: number) => void
   offDuty: (a?: number, b?: number) => void
   profile: (
     id: number,
@@ -700,6 +702,11 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                 ↗
               </button>
             ))}
+          {active.filter(tired).map((a) => (
+            <button className="fileLink" key={'sleep' + a.id} onClick={() => ui.barracks(a.id)}>
+              {last(a)} · {debt(a)} h sleep debt · Slower response ↗
+            </button>
+          ))}
           {active.map((a) => {
             const mentor =
               a.course?.mentor == null ? undefined : active.find((v) => v.id === a.course?.mentor)
@@ -1327,9 +1334,14 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
           ))}
         </section>
       )}
-      {r.record.rules === '0.9.5' && (
+      {(r.record.rules === '0.9.5' || r.record.rules === '0.9.6') && (
         <section className="panel talkQueue">
           <label>Combat strain</label>
+          {r.day === ui.c.day - 1 && ui.c.team.length > 0 && r.record.rules === '0.9.6' && (
+            <button className="secondary" onClick={() => ui.barracks()}>
+              [B] Barracks · {ui.c.team.filter(tired).length} tired
+            </button>
+          )}
           {r.results.map((v) => {
             const study = ui.c.files[v.id]?.tours.find((t) => t.day === r.day)?.reflection
             return (

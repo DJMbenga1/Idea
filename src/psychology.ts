@@ -1,3 +1,4 @@
+import { morningResponse } from './alertness'
 import { secondThoughts } from './outlook'
 import { orient } from './drills'
 import { edge } from './attributes'
@@ -215,6 +216,7 @@ export function beginResponse(b: Battle, u: Unit, c: Contact, choices: number) {
       peripheral || switching || competing > 0,
     ))
   if (u.reflection && c.visible) pause += secondThoughts(b, u, c)
+  if (b.revision >= 27 && c.visible && !switching && !familiar) delay = morningResponse(b, u, c, delay)
   m.readyAt = b.time + delay + pause
   m.responses.unshift({
     number: c.number,

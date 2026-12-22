@@ -40,6 +40,7 @@ import {
 import { saveSector, type Sector } from './sector'
 import { rescueReport, rescued } from './lifeline'
 import { careHistory } from './triage'
+import { recordNight } from './nights'
 import { dressApplicants } from './wardrobe'
 import { settleOutlook, unwind, hasBurden } from './aftercare'
 import { recoverHistory, recordService, service } from './history'
@@ -261,6 +262,7 @@ function returned(c: Company, s: Soldier, since: number) {
 function repatriate(c: Company, entry: Captive) {
   c.captives = c.captives!.filter((v) => v !== entry)
   const s = entry.soldier
+  if (s.sleep) delete s.sleep.cover
   returned(c, s, entry.since)
   if (!c.team.length) c.leader = s.id
   c.team.push(s)
@@ -294,7 +296,7 @@ export function secureReturn(c: Company, id: number, exchange?: string) {
   repatriate(c, held)
 }
 
-export function advance(c: Company, deployed: number[] = [], social = true) {
+export function advance(c: Company, deployed: number[] = [], social = true, nights = true) {
   const classes = timetable(c, deployed)
   // Teachers spend the day in class too. Only the pupil is studying the skill.
   const classroom = new Map<number, import('./attributes').Attribute | undefined>()
@@ -327,6 +329,7 @@ export function advance(c: Company, deployed: number[] = [], social = true) {
     if (file.contract.due <= s.ops && c.day % 7 === 0) {
       s.morale = clamp(s.morale - 2 - Math.floor(file.traits.ambition / 4))
     }
+    if (nights) recordNight(s, file, c.day, deployed.includes(s.id), !!s.training || classroom.has(s.id))
     if (deployed.includes(s.id)) continue
     unwind(s, file, c.day, !!s.training || classroom.has(s.id))
     recoverHistory(s)
@@ -723,7 +726,7 @@ export function settle(c: Company, b: Battle) {
   if (m.rescue) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)
   delete c.battle
-  advance(c, deployed, b.revision >= 24)
+  advance(c, deployed, b.revision >= 24, b.revision >= 27)
   if (b.revision >= 22) {
     const caller = invite(c)
     if (caller)

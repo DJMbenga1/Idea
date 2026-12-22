@@ -1,0 +1,321 @@
+.barracks .nightDesk {
+  display: grid;
+  grid-template-columns: 24fr 46fr 30fr;
+  min-height: 0;
+  flex: 1;
+}
+.nightDesk > * {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px;
+  scrollbar-width: thin;
+}
+.nightDesk .nightRoster {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0c2116;
+}
+.nightRoster > div:last-child {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.nightRoster .nightTitle {
+  padding: 17px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.nightDesk .nightTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nightDesk h3,
+.nightDesk b,
+.nightDesk strong,
+.nightKey {
+  color: var(--ink);
+  font: 23px/1 var(--crt);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.nightDesk small {
+  display: block;
+  color: var(--dim);
+  font:
+    12px/1.45 Terminal,
+    monospace;
+}
+.nightDesk p {
+  margin: 7px 0 10px;
+  line-height: 1.48;
+  color: var(--light);
+}
+.nightRoster button {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border-bottom: 1px solid #2b4936;
+}
+.nightRoster button strong {
+  margin-left: auto;
+}
+.nightDesk [data-tired='true'] {
+  color: var(--amber);
+}
+.nightDesk .avatar {
+  width: 42px;
+}
+.nightRoster button:hover,
+.nightRows button:hover,
+.nightDesk .nightAction:hover:not(:disabled) {
+  background: #235137;
+}
+.nightRoster button[aria-pressed='true'],
+.nightRows button[aria-pressed='true'] {
+  background: #1d442d;
+  box-shadow: inset 3px 0 var(--lit);
+}
+.nightHistory {
+  border-inline: 1px solid var(--rule);
+}
+.nightHistory .nightTitle h3 {
+  font-size: 30px;
+}
+.nightHistory .fileLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  color: var(--lit);
+}
+.nightStats {
+  margin: 15px 0 22px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--dim);
+  letter-spacing: 0.6px;
+  padding: 13px 0;
+  border-block: 1px solid var(--rule);
+}
+.nightStats > div + div {
+  border-left: 1px solid var(--rule);
+  padding-left: 17px;
+}
+.nightStats strong {
+  display: block;
+  font-size: 31px;
+  margin-top: 4px;
+}
+.nightKey {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  text-transform: uppercase;
+}
+.nightKey b {
+  margin-right: auto;
+}
+.nightKey span {
+  font:
+    12px Terminal,
+    monospace;
+  color: var(--dim);
+}
+.nightKey span:before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  background: #72c58a;
+}
+.nightKey span:last-child:before,
+.nightBand i[data-awake='true'] {
+  background: repeating-linear-gradient(125deg, #926838 0 2px, #ebc07f 2px 4px);
+}
+.nightAxis,
+.nightRows button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 68px 1fr 50px;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  font-size: 12px;
+  padding: 5px 10px;
+  border-bottom: 1px solid #223d2a;
+}
+.nightRows {
+  max-height: clamp(170px, 26vh, 250px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.nightTable {
+  border-block: 1px solid var(--rule);
+  margin-top: 9px;
+}
+.nightRows button {
+  height: 32px;
+  color: var(--ink);
+}
+.nightAxis {
+  font-size: 11px;
+  color: var(--dim);
+  text-transform: uppercase;
+}
+.nightRows b,
+.nightAxis > span:last-child {
+  text-align: right;
+}
+.nightRows b {
+  font-size: 19px;
+}
+.nightAxis div,
+.nightBand {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  text-align: center;
+  gap: 3px;
+}
+.nightBand i {
+  background: #72c58a;
+  height: 13px;
+}
+.nightNote,
+.nightOffer,
+.nightEmpty {
+  background: #112f1e;
+  padding: 14px 16px;
+  margin: 12px 0;
+  border-left: 2px solid #57976c;
+}
+.nightNote small + b {
+  display: block;
+  font-size: 22px;
+  margin-top: 6px;
+}
+.nightNote p:last-child,
+.nightOffer p:last-child {
+  margin-bottom: 0;
+}
+.nightReplay {
+  border-top: 1px solid var(--rule);
+  padding-top: 7px;
+}
+.nightReplay p {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dim);
+  margin: 3px 0;
+}
+.nightDesk .nightPlan h3 {
+  border-bottom: 1px solid var(--rule);
+  padding: 0 0 8px;
+  margin: 20px 0 11px;
+}
+.nightDesk .nightPlan h3:first-child {
+  margin-top: 3px;
+}
+.nightCaller,
+.nightCost,
+.nightAction {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nightCost,
+.nightAction {
+  justify-content: space-between;
+}
+.nightCost {
+  padding: 4px 0;
+  border-top: 1px solid #30543b;
+}
+.nightCost b,
+.nightAction {
+  font: 20px/1.1 var(--crt);
+}
+.nightAction {
+  text-transform: uppercase;
+  width: 100%;
+  padding: 9px 11px;
+  margin: 9px 0;
+  background: #163723;
+  color: var(--lit);
+  border: 1px solid #568563;
+}
+.nightAction.accept:not(:disabled),
+.nightAction[aria-pressed='true'] {
+  color: #0c2216;
+  background: var(--lit);
+}
+.nightDesk button.nightAction.accept:hover:not(:disabled),
+.nightDesk button.nightAction[aria-pressed='true']:hover {
+  background: #d6ffdc;
+}
+@media (max-height: 800px) {
+  .nightDesk > section {
+    padding: 13px 17px;
+  }
+  .nightRows {
+    max-height: 160px;
+  }
+  .nightStats {
+    padding: 8px 0;
+    margin: 10px 0 15px;
+  }
+  .nightNote,
+  .nightOffer {
+    padding: 10px 13px;
+    margin: 10px 0;
+  }
+  .nightDesk .nightPlan h3 {
+    margin: 14px 0 8px;
+  }
+  .nightDesk p {
+    font-size: 12px;
+  }
+}
+.nightDesk .nightTotals {
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+  margin-top: 8px;
+}
+.nightDesk .nightTitle h3 {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+@media (max-height: 800px) {
+  .barracks .nightDesk p {
+    font-size: 12px;
+    line-height: 1.43;
+  }
+  .barracks .nightDesk small {
+    line-height: 1.4;
+  }
+}
+.nightReplay select {
+  font:
+    12px Terminal,
+    monospace;
+  min-width: 0;
+  flex: 1;
+  max-width: 100%;
+  color: var(--ink);
+  background: #112f1e;
+  border: 1px solid var(--rule);
+  padding: 5px 3px;
+}
+.nightReplay .fileLink {
+  flex: none;
+}

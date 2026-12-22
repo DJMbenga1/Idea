@@ -109,7 +109,9 @@ function Team({
   relations,
   school,
   outlook,
+  nights,
 }: {
+  nights: boolean
   outlook: boolean
   school: boolean
   relations: boolean
@@ -422,6 +424,36 @@ function Team({
             <p className="personalityNote">{personalities[selected.trait]}</p>
             {lived && (
               <div className="historyEditor">
+                {nights && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="sleepDebt">Sleep debt</label>
+                      <select
+                        id="sleepDebt"
+                        value={selected.debt ?? 0}
+                        onChange={(e) => update(editing, { debt: +e.target.value })}
+                      >
+                        {Array.from({ length: 9 }, (_, i) => (
+                          <option value={i} key={i}>
+                            {i ? i + ' h owed' : 'Rested'}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="watchPartner">Morning watch</label>
+                      <select
+                        id="watchPartner"
+                        value={selected.watch && remembered ? 'paired' : 'solo'}
+                        disabled={!remembered}
+                        onChange={(e) => update(editing, { watch: e.target.value === 'paired' })}
+                      >
+                        <option value="solo">No relief</option>
+                        <option value="paired">Teammate covered</option>
+                      </select>
+                    </div>
+                  </>
+                )}
                 {outlook && (
                   <div className="field">
                     <label htmlFor="outlook">Outlook</label>
@@ -572,6 +604,8 @@ function Team({
                           routine: undefined,
                           rememberFace: undefined,
                           drill: undefined,
+                          debt: undefined,
+                          watch: undefined,
                           outlook: undefined,
                           proficiency: undefined,
                         })
@@ -1296,7 +1330,11 @@ export function Playground() {
         ? fieldConditions(setup.conditions ?? daylight, version)
         : undefined,
     },
-    version === '0.9.1' || version === '0.9.2' || version === '0.9.3' || version === '0.9.4'
+    version === '0.9.1' ||
+      version === '0.9.2' ||
+      version === '0.9.3' ||
+      version === '0.9.4' ||
+      version === '0.9.5'
       ? version
       : version === campaignRules,
   )
@@ -1429,7 +1467,8 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Combat psychology</option>
+                  <option value={campaignRules}>v{campaignRules} — Barracks</option>
+                  <option value="0.9.5">v0.9.5 — Combat psychology</option>
                   <option value="0.9.4">v0.9.4 — Field school</option>
                   <option value="0.9.3">v0.9.3 — Relationships</option>
                   <option value="0.9.2">v0.9.2 — Field memories</option>
@@ -1510,6 +1549,7 @@ export function Playground() {
                 )}
                 {(version === campaignRules ||
                   version === '0.9.4' ||
+                  version === '0.9.5' ||
                   version === '0.9.1' ||
                   version === '0.9.2' ||
                   version === '0.9.3' ||
@@ -1617,15 +1657,23 @@ export function Playground() {
                   lived={
                     version === campaignRules ||
                     version === '0.9.4' ||
+                    version === '0.9.5' ||
                     version === '0.9.3' ||
                     version === '0.9.2'
                   }
-                  outlook={version === campaignRules}
-                  school={version === campaignRules || version === '0.9.4'}
-                  relations={version === campaignRules || version === '0.9.4' || version === '0.9.3'}
+                  nights={version === campaignRules}
+                  outlook={version === campaignRules || version === '0.9.5'}
+                  school={version === campaignRules || version === '0.9.4' || version === '0.9.5'}
+                  relations={
+                    version === campaignRules ||
+                    version === '0.9.4' ||
+                    version === '0.9.5' ||
+                    version === '0.9.3'
+                  }
                   personal={
                     version === campaignRules ||
                     version === '0.9.4' ||
+                    version === '0.9.5' ||
                     version === '0.9.3' ||
                     version === '0.9.2' ||
                     version === '0.9.1'

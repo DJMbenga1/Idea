@@ -10,6 +10,21 @@ The overview combines the morning report, a dithered aerial photograph of the Or
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
+## v0.9.6 · Barracks
+
+Press **B** at base or in an active soldier’s file. Use **↑ / ↓** or click a name to compare the squad. The roll call sorts by sleep debt, then strain. Select a morning to see the previous night, the incident that stayed with the soldier and what he has to say about it. The striped blocks show estimated hours awake between lights out at 22:00 and reveille at 06:00. The log holds 14 mornings. Lifetime counts, major changes and conversations stay in the service record.
+
+### The morning after
+
+A soldier can feel calm while still running short of sleep. A burst of fire, a friend’s death or a difficult shot can keep him up late, break his sleep or wake him before dawn. Coping ability and sensitivity affect the outcome. A memory can surface again the following night. A quiet night in the field or a day in class clears less debt than time away from duty. These are game estimates.
+
+- **Keep him on duty.** At two hours owed, he reacts more slowly to his first new sighting. A prior warning halves the added time. At five hours owed, another new sighting at least 25 seconds later can cause a second lapse. The debt caps at eight hours.
+- **Accept a volunteer’s offer.** A rested teammate may take his watch. Trust, friendship, past help, mentoring, empathy and disputes matter. The soldier gets two hours back, the volunteer owes one more and both can still deploy. Both remember the exchange. It uses today’s off-duty meeting and the pair must wait three days to meet again.
+- **Deploy them together.** If the volunteer and his teammate independently see the same contact, a nearby call can cut the first response by up to 0.10 seconds. They must be on the same floor, within nine metres and in sight of each other. A pinned, panicked or stunned volunteer cannot help.
+- **Give protected rest.** The soldier sits out deployment and training for one day, with pay. He can recover up to seven hours by morning. Cancel the order before advancing if plans change.
+
+**Compare the same sighting.** Reset **Playground**. Keep Belov Mill and daylight, set seed **42825**, then edit Gold’s Marek Voss. Compare **Rested** with **Sleep debt → 6 h owed**. Leave **Morning watch** at **No relief**. Use **Next reminder** on the tired run. At 16.125 seconds the same new sighting takes 0.710 seconds to respond to, up from 0.490. The editor takes the balance after any relief.
+
 ## v0.9.5 · Combat psychology
 
 Open a soldier’s file and choose **Outlook**. Press **W** at base to go straight to the soldier carrying the most strain. Use **[** and **]** to compare people. Choose a memory to find out where it began, what the soldier remembers and how it can affect a later decision. **Watch** opens a retained replay at the moment it mattered. A bar in **After deployment** selects one of the last 18 operations. The field record keeps the story after the replay expires.
@@ -142,11 +157,12 @@ Select a name in **Personnel**, a debrief or the duty roster. Applicants have a 
 
 The regular standalone edition starts a new company when there is no saved game. The optional veteran edition opens Marek Voss's file after 50 simulated deployments. It uses its own browser save slot. **Settings → Restore veteran campaign** resets only that example.
 
-In the v0.9.5 veteran edition, follow a broken promise across two deployments.
+In the v0.9.6 veteran edition, the team has just returned from Dustfall. Three soldiers are tired. Only Evan Hayes is available to take a watch.
 
-1. From Voss’s file, open **Outlook** and press **]** to reach **Andrej Petric**. Select **Doubt · Voss**. On 31 May, Voss withdrew cover on Cold Front. Scroll through Petric’s memories to find **Safe hands · Voss** as well.
-2. With **Doubt · Voss** selected, choose **Watch 00:23.45**. On Crosswind, eleven days later, Voss calls in a sighting. Petric’s search priority falls from 7 to −1.
-3. Choose **Back to outlook → Talk with Voss**. Petric’s strain drops from 2 to 0, trust rises two points and doubt falls from 38 to 29. You can now give him protected rest or put the pair back in the field and see whether Voss keeps his word.
+1. Press **B** and select **Andrej Petric**. He slept eight hours last night and still owes five. Compare his last few mornings with Voss’s.
+2. Use **Watch 00:16.27** to see Petric’s delayed response on 18 June. Return to Barracks and select **22 May · Dustfall · Watch partner** in the replay list. Watch Orlov help him at 14.90 seconds.
+3. Choose **Accept Hayes’s offer** to lower Petric’s debt from five hours to three. Hayes now owes one hour. Jovic and Keita can no longer take that offer today.
+4. Give **Jan Jovic** protected rest. Close the log, press **N** and confirm. At the next roll call his six hours of debt have cleared. Check the morning log to see how the others fared.
 
 To build both editions from source after installing dependencies, run the following commands.
 
@@ -156,7 +172,7 @@ npx tsx scripts/careers.ts > dist/company.json
 node scripts/standalone.mjs dist/company.json
 ```
 
-The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring, hires a five-person detail, chooses low-risk contracts, rests the squad, buys equipment, negotiates pay and reloads the campaign after each result. Combat is resolved by the normal simulation. Other seeds may end a career early. The example run illustrates the record system and does not estimate survival odds.
+The script uses seed 1990, pairs Voss and Hayes, schedules classes and mentoring, hires a five-person detail, chooses low-risk contracts, rests the squad, buys equipment, accepts volunteer relief, negotiates pay and reloads the campaign after each result. Combat is resolved by the normal simulation. Other seeds may end a career early. The example run illustrates the record system and does not estimate survival odds.
 
 ## Cold War campaign
 
@@ -310,7 +326,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.5.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.6.
 
 ## Physical reality in 0.6.12
 
@@ -562,7 +578,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.4 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.5. Older companies keep their service histories. Outlook starts recording strain and memories with new v0.9.5 deployments. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.5 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.6. The sleep log starts with the first new night in this version. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -669,6 +685,7 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 
 ## Implementation
 
+- `src/nights.ts` tracks sleep, the morning watch and relationship changes at base. `src/alertness.ts` applies response delays to new sightings. `src/barracks.tsx` connects the duty roster and morning log to replay evidence.
 - `src/outlook.ts` handles reminders in combat. `src/aftercare.ts` turns each soldier’s experiences into memories, changes in personality and recovery between operations. `src/outlookFile.tsx` links those records to replays and support choices.
 - `src/school.ts` handles teaching eligibility, daily forecasts, field experience, setbacks and instructor records. `src/drills.ts` evaluates prepared drills and local coaching during combat. `src/fieldSchool.tsx` connects the training plan and both service files to recorded decisions.
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.

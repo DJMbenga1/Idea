@@ -46,6 +46,22 @@ export function chapters(f: File, s: Soldier, peers?: ReadonlyMap<number, string
         5,
       )
     }
+    const help = group.find((t) => t.reflection?.events.some((e) => e.kind === 'Watch partner'))
+    if (help) {
+      const event = help.reflection!.events.find((e) => e.kind === 'Watch partner')!
+      const volunteer = event.peer == null ? undefined : peers?.get(event.peer)
+      if (volunteer)
+        note(
+          help.day,
+          volunteer +
+            ' took the morning watch for ' +
+            name +
+            ' and called out a shared sighting on ' +
+            help.name +
+            '.',
+          4,
+        )
+    }
     const reminder = group.find((t) =>
       t.reflection?.events.some(
         (e) => e.kind === 'Grief' || e.kind === 'Safe hands' || e.kind === 'Second thoughts',
@@ -526,6 +542,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
  <p>${intro}</p>${miss}
  ${s.character ? '<h3>Personality</h3><p>' + escapeText(dispositionText(s.character)) + '</p><p>' + dimensions.map((k) => k + ' ' + s.character![k]).join(' · ') + '</p>' : ''}
  ${s.habit ? '<p><strong>Field habit</strong> · ' + escapeText(s.habit) + '</p>' : ''}
+ ${f.mornings ? '<h3>Barracks</h3><p>' + f.mornings.tired + ' of ' + f.mornings.count + ' mornings tired · ' + f.mornings.lost + ' hours of sleep lost. ' + (s.sleep?.debt ?? 0) + ' h owed at last roll call.</p>' : ''}
  <main>${table}</main>
  <h3>${counted(s.ops, 'deployment')} · ${counted(s.kills, 'career kill')} · ${counted(f.scars.length, 'scar')}</h3>
  ${f.qualifications.length ? '<p><strong>Qualifications</strong> · ' + escapeText(f.qualifications.join(', ')) + '</p>' : ''}

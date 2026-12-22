@@ -439,22 +439,24 @@ export class Battle {
     const humanCost = rules.startsWith('0.7.')
     this.revision =
       rules === campaignRules
-        ? 26
-        : rules === '0.9.4'
-          ? 25
-          : rules === '0.9.3'
-            ? 24
-            : rules === '0.9.2'
-              ? 23
-              : rules === '0.9.1'
-                ? 22
-                : rules === '0.9.0'
-                  ? 21
-                  : livingRules(rules)
-                    ? 16 + patch
-                    : humanCost
-                      ? 12 + patch
-                      : Math.min(patch, 11)
+        ? 27
+        : rules === '0.9.5'
+          ? 26
+          : rules === '0.9.4'
+            ? 25
+            : rules === '0.9.3'
+              ? 24
+              : rules === '0.9.2'
+                ? 23
+                : rules === '0.9.1'
+                  ? 22
+                  : rules === '0.9.0'
+                    ? 21
+                    : livingRules(rules)
+                      ? 16 + patch
+                      : humanCost
+                        ? 12 + patch
+                        : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route

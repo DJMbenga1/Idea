@@ -754,7 +754,10 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
         {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}
       </div>
       {u.reflection &&
-      (u.s.outlook?.traces.length || u.s.outlook?.strain || u.reflection.events.length) ? (
+      (u.s.outlook?.traces.length ||
+        u.s.outlook?.strain ||
+        (b.revision >= 27 && u.s.sleep) ||
+        u.reflection.events.length) ? (
         <div className="mindSection">
           <div className="mindLine">
             <label>Outlook</label>
@@ -763,6 +766,11 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
               {nerveCost(u) ? ' · Nerve −' + nerveCost(u) : ''}
             </span>
           </div>
+          {b.revision >= 27 && u.s.sleep && (
+            <p>
+              Sleep debt · {u.s.sleep.debt} h {u.s.sleep.cover != null ? ' · Watch covered' : ''}
+            </p>
+          )}
           <p>{u.s.outlook?.traces.map(nameOf).join(' / ')}</p>
           {!u.reflection.events.length && <p>Choose Next reminder to follow a reminder in combat.</p>}
           {u.reflection.events

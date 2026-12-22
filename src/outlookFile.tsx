@@ -52,6 +52,9 @@ function Recovery({ s, ui, f, active, topic }: Props & { topic?: Trace }) {
         <p>Support is available to serving members at base.</p>
       ) : (
         <>
+          <button className="fileLink" onClick={() => ui.barracks(s.id)}>
+            [B] Barracks · {s.sleep ? s.sleep.debt + ' h owed' : 'Sleep record'} ↗
+          </button>
           <button
             className="careAction"
             aria-pressed={!!s.restDay}
@@ -133,7 +136,7 @@ export function OutlookFile(props: Props) {
   const { ui, s, f } = props
   const strain = s.outlook?.strain ?? 0,
     traces = s.outlook?.traces ?? []
-  const [focus, choose] = useState<Pick<Trace, 'kind' | 'peer'> | undefined>(ui.reminder)
+  const [focus, choose] = useState<Pick<Recall, 'kind' | 'peer'> | undefined>(ui.reminder)
   const selected = traces.find((tr) => tr.kind === focus?.kind && tr.peer === focus.peer) ?? traces[0]
   const [day, view] = useState<number>()
   const [all, expand] = useState(false)

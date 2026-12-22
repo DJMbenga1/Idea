@@ -97,6 +97,8 @@ type Nature = {
   coping: number
 }
 export interface File {
+  nights?: import('./nights').Night[]
+  mornings?: { count: number; tired: number; lost: number }
   school?: import('./school').School
   repetitions?: Partial<Record<Habit, number>>
   coached?: boolean

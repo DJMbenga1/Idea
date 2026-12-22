@@ -1460,6 +1460,8 @@ export function Dossier({
       onKeyDown={(e) => {
         e.stopPropagation()
         if ((e.target as HTMLElement).matches('input,select,textarea')) return
+        if (e.key.toLowerCase() === 'b' && p.active && !e.ctrlKey && !e.altKey && !e.metaKey)
+          ui.barracks(s.id)
         if (e.key === '[' || e.key === ']') {
           e.preventDefault()
           shift(e.key === '[' ? -1 : 1)
@@ -1470,6 +1472,7 @@ export function Dossier({
         <div className="fileTop">
           <span>Blackridge / Personnel file</span>
           <b>{idCode(s)}</b>
+          {p.active && <button onClick={() => ui.barracks(s.id)}>[B] Barracks</button>}
           <button aria-label="Previous operator" onClick={() => shift(-1)}>
             <ChevronLeft size={16} />[
           </button>
