@@ -1,3 +1,4 @@
+import { secondThoughts } from './outlook'
 import { orient } from './drills'
 import { edge } from './attributes'
 import { clamp } from './model'
@@ -213,6 +214,7 @@ export function beginResponse(b: Battle, u: Unit, c: Contact, choices: number) {
       pause,
       peripheral || switching || competing > 0,
     ))
+  if (u.reflection && c.visible) pause += secondThoughts(b, u, c)
   m.readyAt = b.time + delay + pause
   m.responses.unshift({
     number: c.number,

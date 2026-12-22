@@ -139,7 +139,11 @@ export function assess(b: Battle, u: Unit) {
       const d = distance(u, mate)
       if (
         !crew &&
-        (d - aidReach(u, mate) - (mate.s.id === rescue ? 5 : 0) - (u.medic ? 6 : 0) >
+        (d -
+          (u.reflection?.patient === mate.s.id && u.reflection.protectUntil > now ? 3 : 0) -
+          aidReach(u, mate) -
+          (mate.s.id === rescue ? 5 : 0) -
+          (u.medic ? 6 : 0) >
           (u.target
             ? protective
               ? 5

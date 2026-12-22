@@ -1,3 +1,4 @@
+import { priority } from './outlookFile'
 import { hz, type Event as BattleEvent } from './sim'
 import { useState, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -72,13 +73,17 @@ function App() {
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog | undefined>(example ? 'profile' : undefined),
     [index, setIndex] = useState(0)
-  const [initialTab, showTab] = useState<'Debrief' | 'Relationships' | 'Development'>()
+  const [initialTab, showTab] = useState<'Debrief' | 'Relationships' | 'Development' | 'Outlook'>()
+  const [reminder, chooseReminder] = useState<UI['reminder']>()
   const [other, showOther] = useState<number>()
   const [pair, choosePair] = useState<number[]>()
   const [student, chooseStudent] = useState<UI['student']>()
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
-    [replay, setReplay] = useState<{ record: RecordBattle; moment?: BattleEvent & { lesson: true } }>()
+    [replay, setReplay] = useState<{
+      record: RecordBattle
+      moment?: BattleEvent & { lesson?: true; outlook?: true }
+    }>()
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(c))
@@ -115,6 +120,22 @@ function App() {
       setIndex(i)
       show('read')
     },
+    reminder,
+    watchOutlook: (r, id, e) => {
+      chooseReminder(e)
+      showTab('Outlook')
+      setIndex(id)
+      const moment = {
+        time: e.time,
+        subject: id,
+        decision: true,
+        text: 'Outlook · ' + e.kind,
+        tone: 'neutral' as const,
+        outlook: true as const,
+      }
+      setReplay({ record: { ...r.record, tick: Math.round(e.time * hz) }, moment })
+      window.scrollTo(0, 0)
+    },
     watchLesson: (r, id, e) => {
       chooseStudent({ id, drill: e.drill })
       const moment = {
@@ -140,6 +161,7 @@ function App() {
       show('offDuty')
     },
     profile: (id, tab, withId) => {
+      chooseReminder(undefined)
       showOther(withId)
       showTab(tab)
       setIndex(id)
@@ -164,6 +186,7 @@ function App() {
         report(undefined)
       } else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
       else if (key === '+' && !end) go('Recruitment')
+      else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
       else if (key === 'o') ui.offDuty()
       else if (key === 'm') show('manual')
       else if (key === 's') show('settings')
@@ -172,7 +195,7 @@ function App() {
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [c.battle, replay, modal, end])
+  }, [c, replay, modal, end])
   const record = replay?.record ?? c.battle
   if (record)
     return (
@@ -211,7 +234,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.4</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.5</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -276,6 +299,10 @@ function App() {
           ) : job ? (
             <Planning
               ui={ui}
+              key={c.team
+                .filter((s) => s.restDay)
+                .map((s) => s.id)
+                .join(',')}
               m={job}
               launch={(plan) => {
                 brief(undefined)
@@ -363,6 +390,25 @@ function App() {
               select a contract and Enter to review it. Escape closes a file. M opens this manual, P
               opens the playground, S opens settings and N opens the next-day confirmation.
             </p>
+            <h3>Combat psychology · v0.9.5</h3>
+            <p>
+              Press W at base to check the most strained soldier. Open Outlook in any file and use [ and
+              ] to compare people. Select a memory for the originating operation, or a chart bar for that
+              deployment’s record. Watch replays an incident from the soldier’s point of view. In the
+              Playground, set Outlook in Edit soldier and choose Next reminder in the inspector.
+            </p>
+            <p>
+              Strain lowers the pressure a soldier can withstand. A familiar location, a casualty, a
+              particular voice or an unexpected burst can bring back an experience. Trust is specific to
+              the people involved. Holding together and coming through a similar situation safely can
+              build confidence.
+            </p>
+            <p>
+              Choose protected rest to skip tomorrow’s duties and pause training fees for one day. At
+              base, counselling helps ease distress. A conversation with a trusted peer uses the off-duty
+              meeting for today. Someone may decline, particularly during a dispute. These are game
+              abstractions.
+            </p>
             <h3>Field school · v0.9.4</h3>
             <p>
               Open Training with 7. Choose a soldier and a drill. Specific field experiences earn
@@ -403,7 +449,7 @@ function App() {
               a familiar voice speeds up radio exchanges even without rehearsal. Friendly fire or lost
               cover costs a step. In a replay use Inspector → People and Next bond to see these effects.
             </p>
-            <h3>Personnel files · v0.9.4</h3>
+            <h3>Personnel files · v0.9.5</h3>
             <p>
               Open a name in Personnel or a field report. Career keeps each operation and major event.
               Search for a name or operation and select an entry to read it. Read in order groups the

@@ -1,3 +1,4 @@
+import { cautionWith, reassurance, familiarHelp } from './outlook'
 import { radioLink, originOf, type Routine } from './links'
 import { memoryOf, origin, strength, type Recollection } from './impressions'
 // All persistent relationships use service numbers. Only the local, transient
@@ -179,7 +180,7 @@ function ally(b: Battle, u: Unit, id: number) {
 export function weighReport(b: Battle, u: Unit, id: number, track: number, at: number) {
   const state = u.social
   if (!state) return
-  const weight = clamp(
+  const baseWeight = clamp(
     Math.round(
       (confidenceIn(u, id) - 50) * 0.29 +
         (state.values.Cooperation - 50) * 0.12 -
@@ -188,6 +189,7 @@ export function weighReport(b: Battle, u: Unit, id: number, track: number, at: n
     -16,
     16,
   )
+  const weight = cautionWith(b, u, id, baseWeight)
   state.reports.set(track, { from: id, at, weight })
   const sender = ally(b, u, id)
   if (
@@ -372,6 +374,7 @@ export function nearbySupport(b: Battle, u: Unit) {
     )
       continue
     const trust = confidenceIn(u, v.s.id)
+    const familiar = reassurance(u, v.s.id)
     const watching = other.links?.[u.s.id]?.plan?.kind === 'Buddy check'
     const attention = Math.min(
       100,
@@ -380,12 +383,13 @@ export function nearbySupport(b: Battle, u: Unit) {
     if (
       d > 4.2 + attention * 0.048 + (watching ? 1.4 : 0) ||
       trust < 25 ||
-      (u.stress < 42 - attention * 0.23 - (watching ? 10 : 0) &&
-        u.human.fear < 48 - attention * 0.23 - (watching ? 10 : 0))
+      (u.stress < 42 - familiar - attention * 0.23 - (watching ? 10 : 0) &&
+        u.human.fear < 48 - familiar - attention * 0.23 - (watching ? 10 : 0))
     )
       continue
     const influence =
       (watching ? 9 : 0) +
+      familiar +
       trust * 0.28 +
       affinity(u.s, v.s.id) * 0.12 +
       attention * 0.25 +
@@ -405,7 +409,11 @@ export function nearbySupport(b: Battle, u: Unit) {
   if (bonus) rememberDuring(b, u, memory, 'A familiar voice adds ' + bonus + ' to relief.')
   const link = helper.social!.links?.[u.s.id]
   const checking = link?.plan?.kind === 'Buddy check'
-  const relief = (checking ? 3 : 0) + bonus + Math.round(clamp(score * 0.15 + sensitive * 0.05, 4, 15))
+  const relief =
+    familiarHelp(b, u, helper) +
+    (checking ? 3 : 0) +
+    bonus +
+    Math.round(clamp(score * 0.15 + sensitive * 0.05, 4, 15))
   const stress = Math.min(u.stress, relief)
   const fear = Math.min(u.human.fear, relief * 1.25)
   u.stress -= stress

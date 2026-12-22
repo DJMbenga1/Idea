@@ -82,19 +82,23 @@ export function forecastLesson(c: Company, s: Soldier, course: Course, deployed:
     { drill: d, mentor, pace } = course
   const v = mentor == null ? undefined : memberById(c, mentor)
   const plan = workloads[pace]
-  const availability = s.days
-    ? 'On medical leave'
-    : deployed.includes(s.id)
-      ? 'Student deployed'
-      : v?.days
-        ? 'Mentor on medical leave'
-        : v && deployed.includes(v.id)
-          ? 'Mentor deployed'
-          : s.fitness < plan.minimum
-            ? last(s) + ' needs ' + plan.minimum + '% fitness'
-            : v && v.fitness < 35
-              ? last(v) + ' needs 35% fitness'
-              : ''
+  const availability = s.restDay
+    ? 'Student resting'
+    : v?.restDay
+      ? 'Mentor resting'
+      : s.days
+        ? 'On medical leave'
+        : deployed.includes(s.id)
+          ? 'Student deployed'
+          : v?.days
+            ? 'Mentor on medical leave'
+            : v && deployed.includes(v.id)
+              ? 'Mentor deployed'
+              : s.fitness < plan.minimum
+                ? last(s) + ' needs ' + plan.minimum + '% fitness'
+                : v && v.fitness < 35
+                  ? last(v) + ' needs 35% fitness'
+                  : ''
   const reason = grade(recordOf(f, d))
     ? 'Already trained'
     : teaching(c, s)

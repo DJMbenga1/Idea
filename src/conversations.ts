@@ -149,11 +149,14 @@ export function checkPromises(
       r.promised &&
       !voided &&
       (r.kind === 'Rest'
-        ? !field && !s.training && !classroom.has(s.id)
+        ? !field && (!s.training || s.restDay) && !classroom.has(s.id)
         : r.kind === 'Study'
           ? !field &&
             !s.days &&
-            ((s.training && s.focus === r.skill && rating(s, s.focus) < trainingLimit(f, s.focus)) ||
+            ((s.training &&
+              !s.restDay &&
+              s.focus === r.skill &&
+              rating(s, s.focus) < trainingLimit(f, s.focus)) ||
               (r.skill != null && classroom.get(s.id) === r.skill))
           : r.kind === 'Lead'
             ? deployed[0] === s.id

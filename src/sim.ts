@@ -1,3 +1,4 @@
+import { fieldOutlook, observePressure, type FieldOutlook } from './outlook'
 import { burstSize, steadyShot, shotFactor, witnessed, fieldStudy, type FieldStudy } from './drills'
 import { impressions, type Impressions } from './impressions'
 import { socialState, type Social } from './social'
@@ -123,6 +124,7 @@ export type Event = {
 export interface Unit extends Point, Feed {
   stair?: { from: Point; to: Point; progress: number }
   post?: Point
+  reflection?: FieldOutlook
   study?: FieldStudy
   impressions?: Impressions
   social?: Social
@@ -437,20 +439,22 @@ export class Battle {
     const humanCost = rules.startsWith('0.7.')
     this.revision =
       rules === campaignRules
-        ? 25
-        : rules === '0.9.3'
-          ? 24
-          : rules === '0.9.2'
-            ? 23
-            : rules === '0.9.1'
-              ? 22
-              : rules === '0.9.0'
-                ? 21
-                : livingRules(rules)
-                  ? 16 + patch
-                  : humanCost
-                    ? 12 + patch
-                    : Math.min(patch, 11)
+        ? 26
+        : rules === '0.9.4'
+          ? 25
+          : rules === '0.9.3'
+            ? 24
+            : rules === '0.9.2'
+              ? 23
+              : rules === '0.9.1'
+                ? 22
+                : rules === '0.9.0'
+                  ? 21
+                  : livingRules(rules)
+                    ? 16 + patch
+                    : humanCost
+                      ? 12 + patch
+                      : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
@@ -534,6 +538,7 @@ export class Battle {
     for (const u of this.units) {
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s, this.revision >= 24)
+        if (this.revision >= 26) u.reflection = fieldOutlook()
         if (this.revision >= 25) u.study = fieldStudy()
         if (this.revision >= 23) u.impressions = impressions(u.s)
         // Convert permanent service numbers to the slots in this particular detail.
@@ -713,6 +718,7 @@ export class Battle {
     const dt = 1 / hz,
       { Composure, Fitness } = u.s.stats,
       gun = weapons[u.s.gun]
+    if (u.reflection) observePressure(u, dt)
     if (this.revision >= 12) recover(this, u, dt)
     settleWeapon(u, dt)
     const mode = this.mode(u)

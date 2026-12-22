@@ -1,0 +1,226 @@
+.fileShell .fileNav button {
+  font-size: 20px;
+  padding-inline: 7px;
+}
+.outlookColumns {
+  display: grid;
+  grid-template-columns: 26fr 40fr 30fr;
+  gap: 22px;
+}
+.outlookColumns > section {
+  min-width: 0;
+}
+.outlookFile small {
+  font-size: 12px;
+  line-height: 1.42;
+}
+.outlookFile p {
+  margin: 5px 0;
+}
+.outlookFile b {
+  color: var(--ink);
+}
+.outlookFile h3:not(:first-child) {
+  margin-top: 16px;
+}
+.outlookScore,
+.outlookDates,
+.outlookLast,
+.outlookFile .careAction,
+.outlookEvent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.outlookScore strong {
+  font: 42px/1 var(--crt);
+  color: var(--lit);
+}
+.outlookScore small {
+  display: inline;
+  font: 20px/1 var(--crt);
+}
+.outlookScore b {
+  font: 23px/1 var(--crt);
+  text-transform: uppercase;
+}
+.outlookScore[data-high='true'] b,
+.outlookScore[data-high='true'] strong {
+  color: var(--amber);
+}
+.outlookMeter {
+  display: block;
+  height: 6px;
+  background: #274736;
+  margin: 5px 0 8px;
+  overflow: hidden;
+}
+.outlookMeter i {
+  display: block;
+  height: 100%;
+  background: var(--lit);
+}
+.outlookScore[data-high='true'] + .outlookMeter i,
+.outlookList [data-positive='false'] i {
+  background: var(--amber);
+}
+.outlookChart {
+  display: flex;
+  gap: 3px;
+  height: 60px;
+  border-bottom: 1px solid #649376;
+  background: repeating-linear-gradient(0deg, transparent 0 14px, #18412b 14px 15px);
+}
+.outlookChart button {
+  flex: 1;
+  max-width: 26px;
+  height: 100%;
+  padding: 0;
+  align-items: end;
+}
+.outlookChart i {
+  display: block;
+  width: 100%;
+  background: #67b284;
+  min-height: 2px;
+}
+.outlookChart button:hover i,
+.outlookChart button[aria-pressed='true'] i {
+  background: var(--amber);
+}
+.outlookDates {
+  margin: 4px 0;
+}
+.outlookTrait {
+  display: grid;
+  grid-template-columns: 1fr auto 36px;
+  padding: 4px 0;
+  border-bottom: 1px solid #244832;
+}
+.outlookTrait b {
+  text-align: right;
+  color: var(--lit);
+}
+.outlookTrait + small {
+  margin-top: 7px;
+}
+.outlookList {
+  max-height: 151px;
+  overflow-y: auto;
+}
+.outlookList button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.95fr 1fr 26px;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  border-bottom: 1px solid #274836;
+  padding: 6px 8px;
+  font:
+    13px/1.25 Terminal,
+    monospace;
+}
+.outlookList button > span:last-child {
+  text-align: right;
+}
+.outlookList .outlookMeter {
+  margin: 0;
+}
+.outlookList button:hover,
+.outlookList button[aria-pressed='true'] {
+  background: #18452c;
+  box-shadow: inset 3px 0 var(--lit);
+}
+.outlookDetail {
+  background: #112e1d;
+  padding: 10px 12px;
+  border-left: 2px solid var(--amber);
+  margin-top: 10px;
+}
+.outlookDetail > b {
+  color: var(--amber);
+}
+.outlookLast {
+  border-top: 1px solid var(--rule);
+  padding-top: 7px;
+  margin-top: 8px;
+}
+.outlookWatch {
+  flex: none;
+  color: var(--amber);
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  padding: 5px 0;
+}
+.outlookWatch:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.outlookFile .careAction {
+  width: 100%;
+  background: #143822;
+  border: 1px solid #4a805c;
+  color: var(--ink);
+  font: 19px/1.1 var(--crt);
+  text-transform: uppercase;
+  padding: 7px 10px;
+  margin: 9px 0 6px;
+}
+.outlookFile .careAction:hover:not(:disabled),
+.outlookFile .careAction[aria-pressed='true'] {
+  background: var(--lit);
+  color: #0a1d10;
+}
+.outlookFile select {
+  width: 100%;
+  margin: 0 0 8px;
+}
+.outlookRecord {
+  margin-top: 18px;
+}
+.outlookRecord article {
+  display: grid;
+  grid-template-columns: 163px 1fr;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.outlookRecord article > div:first-child b {
+  font: 21px/1.2 var(--crt);
+  text-transform: uppercase;
+}
+.outlookRecord article p {
+  margin: 0 0 4px;
+  max-width: none;
+}
+.supportTalk {
+  padding: 10px;
+  background: #102f1d;
+}
+@media (max-height: 780px) {
+  .outlookFile h3:not(:first-child) {
+    margin-top: 10px;
+  }
+  .outlookList {
+    max-height: 120px;
+  }
+  .outlookFile .careAction {
+    margin: 6px 0;
+    padding-block: 6px;
+  }
+  .outlookChart {
+    height: 45px;
+  }
+  .outlookDetail {
+    padding: 8px 10px;
+  }
+  .outlookFile p {
+    line-height: 1.4;
+  }
+}
+.dossier .outlookScore small {
+  display: inline;
+  margin-left: 4px;
+}

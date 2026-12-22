@@ -40,8 +40,9 @@ import {
 import { saveSector, type Sector } from './sector'
 import { rescueReport, rescued } from './lifeline'
 import { careHistory } from './triage'
-import { recoverHistory, recordService } from './history'
 import { dressApplicants } from './wardrobe'
+import { settleOutlook, unwind, hasBurden } from './aftercare'
+import { recoverHistory, recordService, service } from './history'
 import { injuryName } from './care'
 import { Battle, captureTime, type Unit, type Outcome } from './sim'
 
@@ -136,7 +137,7 @@ export function loadCompany(raw: string | null): Company {
 export const maxTeam = 12
 export const strength = (c: Company) => c.team.length + (c.captives?.length ?? 0)
 export const payroll = (c: Company, deployed: number[] = []) =>
-  c.team.reduce((sum, s) => sum + s.pay + (s.training ? 40 : 0), 0) +
+  c.team.reduce((sum, s) => sum + s.pay + (s.training && !s.restDay ? 40 : 0), 0) +
   timetable(c, deployed).reduce((sum, v) => sum + v.cost, 0)
 export const available = (c: Company) =>
   c.pool.filter((s) => c.rep >= 30 || (c.files[s.id]?.contract.base ?? s.pay) <= 150)
@@ -233,18 +234,19 @@ export const counsellingCost = 120
 export const releaseCost = 600
 export function counsel(c: Company, id: number) {
   const s = c.team.find((t) => t.id === id)
-  if (!s?.history || s.history.counselledDay === c.day || c.funds < counsellingCost || c.battle) return
-  if (!s.history.trauma && !s.history.guilt && !Object.keys(s.history.resentment).length) return
+  if (!s || s.history?.counselledDay === c.day || c.funds < counsellingCost || c.battle) return
+  if (!hasBurden(s)) return
   post(c, 'Counselling · ' + last(s), -counsellingCost)
+  const history = service(s)
   recoverHistory(s, true)
   entry(
     register(c, s),
     c.day,
     'Character',
     'Attended counselling',
-    'Follow-up care at company headquarters.',
+    'Follow-up care at company headquarters. ' + unwind(s, c.files[id], c.day, false, true),
   )
-  s.history.counselledDay = c.day
+  history.counselledDay = c.day
 }
 
 function returned(c: Company, s: Soldier, since: number) {
@@ -306,7 +308,10 @@ export function advance(c: Company, deployed: number[] = [], social = true) {
   c.day++
   for (const message of checkPromises(c, deployed, classroom))
     mail(c, 'Personnel follow-up', message, 'Personnel')
-  const occupied = deployed.concat([...classroom.keys()])
+  const occupied = deployed.concat(
+    [...classroom.keys()],
+    c.team.filter((s) => s.restDay).map((s) => s.id),
+  )
   const lessons = studyPairs(c, occupied)
   if (social) offDuty(c, occupied)
   for (const session of classes) {
@@ -323,6 +328,7 @@ export function advance(c: Company, deployed: number[] = [], social = true) {
       s.morale = clamp(s.morale - 2 - Math.floor(file.traits.ambition / 4))
     }
     if (deployed.includes(s.id)) continue
+    unwind(s, file, c.day, !!s.training || classroom.has(s.id))
     recoverHistory(s)
     if (s.history && s.history.trauma > 0 && file.traits.coping > 13)
       s.history.trauma = clamp(s.history.trauma - 1)
@@ -351,7 +357,7 @@ export function advance(c: Company, deployed: number[] = [], social = true) {
           'Personnel',
         )
       }
-    } else if (s.training) {
+    } else if (s.training && !s.restDay) {
       const skill = develop(s, 25 + (lessons.get(s.id) ?? 0), file, c.day)
       const cert = qualify(s, file, c.day)
       if (cert) mail(c, last(s) + ' qualified', cert + ' field assessment passed.', 'Personnel')
@@ -365,8 +371,10 @@ export function advance(c: Company, deployed: number[] = [], social = true) {
     }
     s.fitness = clamp(
       s.fitness +
-        (recovery.get(s.id) ?? (s.training && !s.days ? 15 : 35) + (rating(s, 'Recovery') - 12)),
+        (recovery.get(s.id) ??
+          (s.training && !s.days && !s.restDay ? 15 : 35) + (rating(s, 'Recovery') - 12)),
     )
+    delete s.restDay
     s.morale = clamp(s.morale + 3)
   }
   for (const entry of c.captives ?? []) if (c.day >= entry.returnDay) repatriate(c, entry)
@@ -707,6 +715,7 @@ export function settle(c: Company, b: Battle) {
         'Personnel',
       )
   }
+  if (b.revision >= 26) settleOutlook(c, field, results)
   if (b.revision >= 25) returnFromField(c, field, results)
   if (b.revision >= 24) settleLinks(c, field, results)
   if (b.revision >= 23) archiveDepartures(c)

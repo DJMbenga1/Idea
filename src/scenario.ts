@@ -1,3 +1,4 @@
+import { responses, type Pattern } from './outlook'
 import type { Drill } from './drills'
 import { routine, type Routine } from './links'
 import { memories, type MemoryKind, type Habit } from './impressions'
@@ -41,6 +42,7 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  outlook?: Pattern
   drill?: Drill
   proficiency?: 1 | 2 | 3
   routine?: Routine
@@ -137,7 +139,12 @@ export function member(config: Slot, side: number) {
   s.id += side * 100
   return s
 }
-function detail(squad: Squad, side: number, personal: boolean | '0.9.1' | '0.9.2' | '0.9.3') {
+function detail(
+  squad: Squad,
+  side: number,
+  map: number,
+  personal: boolean | '0.9.1' | '0.9.2' | '0.9.3' | '0.9.4',
+) {
   const group = squad.roster.map((s) => member(s, side))
   if (personal)
     group.forEach((s, i) => {
@@ -145,11 +152,32 @@ function detail(squad: Squad, side: number, personal: boolean | '0.9.1' | '0.9.2
       if (slot.character) s.character = { ...slot.character }
       const mate = group[teammate(squad.roster, i)]
       if (personal !== '0.9.1') {
-        if (personal === true && slot.drill)
+        if ((personal === true || personal === '0.9.4') && slot.drill)
           s.prepared = [{ drill: slot.drill, level: slot.proficiency ?? 1, source: 'Playground' }]
         if (slot.habit) s.habit = slot.habit
         const other =
           slot.rememberFace == null ? mate : group.find((v) => v.face === slot.rememberFace && v !== s)
+        if (personal === true && slot.outlook && Object.hasOwn(responses, slot.outlook)) {
+          const kind = slot.outlook,
+            peer = kind === 'Doubt' || kind === 'Safe hands' ? other : undefined
+          if (peer || (kind !== 'Doubt' && kind !== 'Safe hands'))
+            s.outlook = {
+              strain: 0,
+              traces: [
+                {
+                  kind,
+                  day: 0,
+                  map,
+                  operation: 'Playground',
+                  peer: peer?.id,
+                  name: peer ? last(peer) : kind === 'Grief' ? 'a former teammate' : undefined,
+                  strength: 65,
+                  count: 1,
+                  detail: responses[kind],
+                },
+              ],
+            }
+        }
         const kind = slot.memory
         if (personal !== '0.9.2' && other && slot.routine)
           s.links = { [other.id]: { proof: 0, plan: routine(slot.routine, 0) } }
@@ -173,11 +201,14 @@ function detail(squad: Squad, side: number, personal: boolean | '0.9.1' | '0.9.2
     })
   return group
 }
-export function toPlan(settings: Setup, personal: boolean | '0.9.1' | '0.9.2' | '0.9.3' = false): Plan {
+export function toPlan(
+  settings: Setup,
+  personal: boolean | '0.9.1' | '0.9.2' | '0.9.3' | '0.9.4' = false,
+): Plan {
   const { teams, map, objective, seed } = settings
   const [a, b] = teams
-  const gold = detail(a, 0, personal),
-    red = detail(b, 1, personal)
+  const gold = detail(a, 0, map, personal),
+    red = detail(b, 1, map, personal)
   // Keep existing identities when adding a soldier or regenerating just one team.
   const original = !a.appearanceSeed && (!a.force || a.force === 'PMC')
   const assigned = original ? [...gold] : []

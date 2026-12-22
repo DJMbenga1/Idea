@@ -1,3 +1,5 @@
+import { OutlookFile } from './outlookFile'
+import { hasBurden } from './aftercare'
 import { SchoolSummary } from './fieldSchool'
 import { timecode } from './model'
 import { perspective, together } from './companyLife'
@@ -69,6 +71,7 @@ const sections = [
   'Profile',
   'Kit',
   'Personality',
+  'Outlook',
   'Debrief',
   'Career',
   'Statistics',
@@ -125,13 +128,15 @@ function Identity(p: Props) {
   const { ui, s, f, active, candidate, open } = p
   const empty = !f.tours.length
   const status = active
-    ? s.days
-      ? 'Leave · ' + s.days + 'd'
-      : s.fitness < 35
-        ? 'Resting'
-        : s.recovery
-          ? 'Light duty'
-          : 'Ready'
+    ? s.restDay
+      ? 'Protected rest'
+      : s.days
+        ? 'Leave · ' + s.days + 'd'
+        : s.fitness < 35
+          ? 'Resting'
+          : s.recovery
+            ? 'Light duty'
+            : 'Ready'
     : group(ui, s)
   return (
     <header className="fileHead">
@@ -246,6 +251,9 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
             Staff assessment<span>{f.track}</span>
           </h3>
           <p>{recommend(ui.c, s)}</p>
+          <button className="fileLink" onClick={() => open('Outlook')}>
+            Outlook · Strain {s.outlook?.strain ?? 0} · {s.outlook?.traces.length ?? 0} active memories ↗
+          </button>
           <button className="fileLink" onClick={() => open('Personality')}>
             Personality ·{' '}
             {f.request
@@ -351,6 +359,21 @@ function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) =>
         <p>
           Feedback · {t.review.feedback} {t.review.reply}
         </p>
+      )}
+      {t.reflection && (
+        <div className="fileNote">
+          <b>
+            Outlook · Strain {t.reflection.before} → {t.reflection.after}
+          </b>
+          {t.reflection.events.map((e, i) => (
+            <p key={i}>
+              {timecode(e.time)} · {e.kind} · {e.detail}
+            </p>
+          ))}
+          {t.reflection.notes.map((n, i) => (
+            <p key={i}>{n}</p>
+          ))}
+        </div>
       )}
       {t.lessons?.map((e, i) => (
         <p className="fileNote" key={'lesson' + i}>
@@ -1121,12 +1144,7 @@ function Medical({ s, f, ui, active }: Props) {
             </p>
             <button
               className="fileButton"
-              disabled={
-                !h ||
-                (!h.trauma && !h.guilt && !Object.keys(h.resentment).length) ||
-                ui.c.funds < counsellingCost ||
-                h.counselledDay === ui.c.day
-              }
+              disabled={!hasBurden(s) || ui.c.funds < counsellingCost || h?.counselledDay === ui.c.day}
               onClick={() => ui.change((d) => counsel(d, s.id))}
             >
               {h?.counselledDay === ui.c.day
@@ -1397,7 +1415,7 @@ export function Dossier({
   ui: UI
   s: Soldier
   close: () => void
-  initial?: 'Debrief' | 'Relationships' | 'Development'
+  initial?: 'Debrief' | 'Relationships' | 'Development' | 'Outlook'
 }) {
   const c = ui.c,
     f = c.files[s.id]
@@ -1406,7 +1424,11 @@ export function Dossier({
   const ref = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const pool = everyone(c)
-  const shift = (by: number) => ui.profile(pool[(pool.indexOf(s) + by + pool.length) % pool.length].id)
+  const shift = (by: number) =>
+    ui.profile(
+      pool[(pool.indexOf(s) + by + pool.length) % pool.length].id,
+      tab === 'Outlook' ? 'Outlook' : undefined,
+    )
   const open = (name: Section, when?: number) => {
     view(name)
     jump(when)
@@ -1471,6 +1493,8 @@ export function Dossier({
             <Overview {...p} />
           ) : tab === 'Kit' ? (
             <Inspection operator={s} leader={s.id === c.leader} side={0} />
+          ) : tab === 'Outlook' ? (
+            <OutlookFile {...p} />
           ) : tab === 'Personality' ? (
             <Temperament {...p} />
           ) : tab === 'Debrief' ? (

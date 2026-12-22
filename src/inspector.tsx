@@ -4,6 +4,7 @@ import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, 
 import { flareAge, burnout, radius as flareRadius, flareAt } from './flare'
 import { crossing } from './weather'
 import { sameLevel, levelLabel } from './evidence'
+import { nameOf, nerveCost } from './outlook'
 import { stages, concernText } from './drills'
 import { bond, breakingPoint, pressure, tunnelVision } from './human'
 import type { ReviewCollapse } from './collapseReview'
@@ -752,6 +753,34 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
         )}
         {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}
       </div>
+      {u.reflection &&
+      (u.s.outlook?.traces.length || u.s.outlook?.strain || u.reflection.events.length) ? (
+        <div className="mindSection">
+          <div className="mindLine">
+            <label>Outlook</label>
+            <span>
+              Strain {u.s.outlook?.strain ?? 0}
+              {nerveCost(u) ? ' · Nerve −' + nerveCost(u) : ''}
+            </span>
+          </div>
+          <p>{u.s.outlook?.traces.map(nameOf).join(' / ')}</p>
+          {!u.reflection.events.length && <p>Choose Next reminder to follow a reminder in combat.</p>}
+          {u.reflection.events
+            .slice()
+            .reverse()
+            .map((e, i) => (
+              <button
+                key={i}
+                className="interactionRow reactionRow"
+                onClick={() => seek(Math.round(e.time * hz))}
+              >
+                <time>{timecode(e.time)}</time>
+                <b>{e.kind}</b>
+                <span>{e.detail}</span>
+              </button>
+            ))}
+        </div>
+      ) : null}
       {u.study && (
         <div className="mindSection">
           <div className="mindLine">
@@ -951,6 +980,7 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter((s) => s !== 'reminder' || !!u.reflection)
               .filter((s) => s !== 'lesson' || !!u.study)
               .filter((s) => s !== 'bond' || !!u.social?.links)
               .filter((s) => s !== 'interaction' || !!u.social)

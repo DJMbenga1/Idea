@@ -154,13 +154,15 @@ export function coaching(c: Company, s: Soldier) {
   if (!mentor) return
   const gap = rating(mentor, s.focus) - rating(s, s.focus)
   const reason =
-    s.days || mentor.days
-      ? 'On medical leave'
-      : gap < 2
-        ? 'Needs a two-grade advantage'
-        : !s.training
-          ? 'Start individual training'
-          : ''
+    s.restDay || mentor.restDay
+      ? 'Protected rest'
+      : s.days || mentor.days
+        ? 'On medical leave'
+        : gap < 2
+          ? 'Needs a two-grade advantage'
+          : !s.training
+            ? 'Start individual training'
+            : ''
   const bonus = Math.round(
     clamp(
       4 +
@@ -323,12 +325,7 @@ export function learnFromField(c: Company, s: Soldier, u: Unit, row: Result) {
     if (change) (row.notes ??= []).push(change)
   }
   function shift(k: Dimension, amount: number, detail: string) {
-    const initial = g!.initial[k]
-    const from = character![k]
-    const to = clamp(from + amount, Math.max(5, initial - 18), Math.min(95, initial + 18))
-    if (from === to) return
-    character![k] = to
-    entry(f, c.day, 'Character', k + ' ' + signed(to - from), detail + ' · ' + from + ' → ' + to + '.')
+    shiftCharacter(s, f, c.day, k, amount, detail)
   }
   if (u.breakdowns || experienced.has('Caught panic')) shift('Sensitivity', 2, 'Shaken under pressure')
   else if (experienced.has('Reassured')) shift('Sensitivity', -1, 'Recovered with a teammate’s help')
@@ -341,4 +338,22 @@ export function learnFromField(c: Company, s: Soldier, u: Unit, row: Result) {
   if (u.down) shift('Initiative', -2, 'Incapacitated in the field')
   else if (u.hold >= 3 && !u.breakdowns && s.ops % 3 === 0)
     shift('Initiative', 1, 'Held the objective under field conditions')
+}
+
+export function shiftCharacter(
+  s: Soldier,
+  f: File,
+  day: number,
+  k: Dimension,
+  amount: number,
+  detail: string,
+) {
+  if (!f.growth || !s.character) return 0
+  const initial = f.growth.initial[k],
+    from = s.character[k]
+  const to = clamp(from + amount, Math.max(5, initial - 18), Math.min(95, initial + 18))
+  if (from === to) return 0
+  s.character[k] = to
+  entry(f, day, 'Character', k + ' ' + signed(to - from), detail + ' · ' + from + ' → ' + to + '.')
+  return to - from
 }

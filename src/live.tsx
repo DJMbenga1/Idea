@@ -106,7 +106,7 @@ export function Live({
   leave,
   moment,
 }: {
-  moment?: Event & { lesson?: boolean }
+  moment?: Event & { lesson?: boolean; outlook?: boolean }
   leave?: () => void
   record: RecordBattle
   replay: boolean
@@ -459,7 +459,7 @@ export function Live({
   }
   const [miss, reportMiss] = useState<{ id: number; tick: number; stop: Stop }>()
   const [review, requestReview] = useState<ReviewRequest | undefined>(
-    moment?.lesson
+    moment?.lesson || moment?.outlook
       ? { tab: 'People', sequence: 1 }
       : moment?.handover
         ? { tab: 'Team', sequence: 1 }
@@ -545,7 +545,8 @@ export function Live({
     const found = occurred(b, subject, stop)
     if (
       found &&
-      (stop === 'lesson' ||
+      (stop === 'reminder' ||
+        stop === 'lesson' ||
         stop === 'bond' ||
         stop === 'interaction' ||
         stop === 'memory' ||
@@ -1075,15 +1076,17 @@ export function Live({
         )}
         {(done || replay) && (
           <button className="primary" onClick={() => finish(b)}>
-            {moment?.lesson
-              ? 'Back to training'
-              : moment
-                ? 'Back to results'
-                : replay
-                  ? 'Exit replay'
-                  : lab
-                    ? 'Results'
-                    : 'View report'}{' '}
+            {moment?.outlook
+              ? 'Back to outlook'
+              : moment?.lesson
+                ? 'Back to training'
+                : moment
+                  ? 'Back to results'
+                  : replay
+                    ? 'Exit replay'
+                    : lab
+                      ? 'Results'
+                      : 'View report'}{' '}
             <ArrowRight />
           </button>
         )}
@@ -1380,15 +1383,17 @@ export function Live({
                       : done}
               </h2>
               <button className="primary" onClick={() => finish(b)}>
-                {moment?.lesson
-                  ? 'Back to training'
-                  : moment
-                    ? 'Back to results'
-                    : replay
-                      ? 'Exit replay'
-                      : lab
-                        ? 'Battle summary'
-                        : 'After-action report'}{' '}
+                {moment?.outlook
+                  ? 'Back to outlook'
+                  : moment?.lesson
+                    ? 'Back to training'
+                    : moment
+                      ? 'Back to results'
+                      : replay
+                        ? 'Exit replay'
+                        : lab
+                          ? 'Battle summary'
+                          : 'After-action report'}{' '}
                 <ArrowRight />
               </button>
             </div>

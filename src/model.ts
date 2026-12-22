@@ -95,6 +95,8 @@ export type Force = 'PMC' | Faction
 export type Appearance = { force: Force; seed: number; portrait: number }
 export interface Soldier {
   appearance?: Appearance
+  outlook?: import('./outlook').Outlook
+  restDay?: boolean
   prepared?: import('./drills').Prepared[]
   setback?: import('./drills').Setback
   course?: import('./school').Course
@@ -225,7 +227,7 @@ export function role(s: Soldier, leader: number) {
   if (s.medic) return s.id === leader ? 'Leader · Medic' : 'Field medic'
   return s.id === leader ? 'Squad leader' : ['Rifleman', 'Assault', 'Marksman', 'Gunner'][s.gun]
 }
-export const ready = (s: Soldier) => !s.days && s.fitness >= 35
+export const ready = (s: Soldier) => !s.restDay && !s.days && s.fitness >= 35
 export const last = (s: Soldier) => s.name.split(' ').slice(1).join(' ')
 export const cash = (n: number) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US')
 export const clock = (seconds: number) =>
@@ -321,7 +323,8 @@ export type Rules =
   | '0.9.2'
   | '0.9.3'
   | '0.9.4'
-export const campaignRules: Rules = '0.9.4'
+  | '0.9.5'
+export const campaignRules: Rules = '0.9.5'
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||
@@ -333,6 +336,7 @@ export const livingRules = (rules: Rules) =>
   rules === '0.9.1' ||
   rules === '0.9.2' ||
   rules === '0.9.3' ||
+  rules === '0.9.4' ||
   rules === campaignRules
 export interface RecordBattle {
   rules?: Rules

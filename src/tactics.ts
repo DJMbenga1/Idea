@@ -1,3 +1,4 @@
+import { incomingRecall } from './outlook'
 import { nearbySupport } from './social'
 import { alarm as startle, checkNerve } from './human'
 import { shareMagazine } from './feed'
@@ -94,6 +95,7 @@ export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: nu
   u.lastThreat = b.time
   u.stress = clamp(u.stress + amount + (jump && u.trait === 'Watchful' ? 5 : 0))
   if (b.revision >= 12) startle(u, amount * 0.52 + (jump ? 5 : 0))
+  if (u.reflection) incomingRecall(b, u, jump)
   if (b.revision >= 13 && jump && u.s.history?.ptsd && b.time >= u.nextTrigger) {
     u.nextTrigger = b.time + 14
     u.stress = clamp(u.stress + 12)

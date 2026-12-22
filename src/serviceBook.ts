@@ -46,6 +46,33 @@ export function chapters(f: File, s: Soldier, peers?: ReadonlyMap<number, string
         5,
       )
     }
+    const reminder = group.find((t) =>
+      t.reflection?.events.some(
+        (e) => e.kind === 'Grief' || e.kind === 'Safe hands' || e.kind === 'Second thoughts',
+      ),
+    )
+    if (reminder) {
+      const e = reminder.reflection!.events.find(
+        (e) => e.kind === 'Grief' || e.kind === 'Safe hands' || e.kind === 'Second thoughts',
+      )!
+      const past = f.tours.find((t) => t.day === e.origin)
+      if (past)
+        note(
+          reminder.day,
+          'On ' +
+            reminder.name +
+            ', ' +
+            name +
+            ' recalled ' +
+            past.name +
+            ' (' +
+            date(past.day) +
+            '). ' +
+            e.detail.split('. ').slice(1, 2).join('') +
+            '.',
+          e.kind === 'Grief' ? 6 : 3,
+        )
+    }
     // Keep a personal moment in each chapter when there is evidence of one.
     // Draw only on this soldier's own observations, even if the other file
     // has a more detailed account of the same battle.
@@ -411,6 +438,26 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
             ? '<p>Practised · ' + escapeText(tour.review.practice.join(' / ')) + '</p>'
             : '') +
           (tour.review?.feedback ? '<p>Feedback · ' + escapeText(tour.review.feedback) + '</p>' : '') +
+          (tour.reflection
+            ? '<p><strong>Outlook · Strain ' +
+              tour.reflection.before +
+              ' → ' +
+              tour.reflection.after +
+              '</strong></p>' +
+              tour.reflection.events
+                .map(
+                  (e) =>
+                    '<p>' +
+                    timecode(e.time) +
+                    ' · ' +
+                    escapeText(e.kind) +
+                    ' · ' +
+                    escapeText(e.detail) +
+                    '</p>',
+                )
+                .join('') +
+              tour.reflection.notes.map((n) => '<p>' + escapeText(n) + '</p>').join('')
+            : '') +
           (tour.lessons ?? [])
             .map(
               (e) =>

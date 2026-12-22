@@ -55,6 +55,7 @@ export type Entry = {
   delta?: number
 }
 export interface Tour {
+  reflection?: import('./outlook').Reflection
   lessons?: import('./drills').Lesson[]
   practice?: { drill: import('./drills').Drill; points: number; mentor?: number }[]
   review?: import('./debrief').Review

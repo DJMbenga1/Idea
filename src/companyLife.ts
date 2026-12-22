@@ -87,7 +87,7 @@ function apply(c: Company, s: Soldier, v: Soldier, change: Change) {
     .map(([key, n]) => key + ' ' + signed(n))
     .join(' · ')
 }
-function meet(c: Company, a: Soldier, b: Soldier, scene: Scene, arranged = false) {
+export function meet(c: Company, a: Soldier, b: Soldier, scene: Scene, arranged = false) {
   const changes: [string, string] = [apply(c, a, b, scene.one), apply(c, b, a, scene.two)]
   let result = ''
   if (scene.plan) {
