@@ -4,9 +4,24 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## v0.11.0 · Company command
+
+**14 March 1986, Orna bridge.** Press **2** and open the cable from Evan Hayes. He wants a better day rate after the evacuation. Negotiate in $5 steps, promise a hearing in seven days, offer a promotion or refuse. An acting deputy gets first consideration for the second post during deployment. Formal promotion still uses the service and qualification rules. Voss is close to Hayes, so watch what happens to both men. A higher rate can bring a matching request, an appointment can cause a rivalry, and refusal can trigger a retention demand.
+
+- **USA / USSR.** The top line tallies paid field operations. The marker moves towards the client you work for more often. A partial Lifeline rescue counts once. Rest, failure without payment, Playground battles and replay do not count. After a two-job lead the liaison office can offer a four-day retainer. Taking opposing work during that period costs $1,200, including withdrawal. Click the bar to check contracts. Standing still determines offers and import prices.
+- **2 · Inbox.** Search cables, filter pending requests and bookmark important traffic. Only answered or informational cables can be archived. Reply before the displayed date. Advancing the day and taking an operation both move the clock. Ignoring pay disputes hurts morale across actual relationships.
+- **0 · HQ.** Service contracts last 14, 28 or 56 days. Signing costs $5 per day of validity up front. Win bonuses and high-risk allowances are paid to deployed operators only. Expiry ends allowances and puts the operator on a casual rate at an extra $10 a day. Confidence below 40 costs two morale per day and loyalty below 40 costs four.
+- **Sick bay.** Standard care is included in the field bill. A surgical referral can clear someone earlier. Supervised rehabilitation improves confidence and shortens residual injury. Neither erases permanent impairments. The full medical history remains in Personnel.
+- **Staff and facilities.** Hire a doctor, recruiter, trainer or mechanic. Staff draw a mobilisation fee and daily wages. Quarters start with six bunks, expandable to twelve. Depot expansion increases unassigned storage. Returned gear is always accepted. Improve the infirmary and range to shorten treatment and accelerate training.
+- **5 · Recruitment.** Buy a lead from either agency once a day. Agency leads share the regular four-day shortlist and use the same contract negotiation and equipment issue as other applicants.
+- **7 · Training.** Open Weekly schedule. Toggle days for each individual program, then select field school, a mentor or attribute training. A skipped day costs no tuition.
+- **8 · Finances.** Compare the next seven days of scheduled spending to a budget target. A 14-day war risk policy reimburses 70% of medical bills and surgical referrals. The bank advances $4,000 against twenty $220 instalments.
+
+Regular and Veteran saves retain their existing slots. Older companies start with 28-day papers, accommodation for the existing roster and a work tally reconstructed from surviving reports and service files. Operations absent from all records cannot be counted. The battle engine and recording format retain their existing versions.
+
 ## v0.9.7 · Field camera
 
-The v0.9.7 camera and simulation run alongside the v0.10.0 logistics preview, Barracks and combat psychology. The package version retains the logistics version with the camera release in its build metadata. The field monitor still uses muted colour at a maximum of 352 × 288 pixels.
+The v0.9.7 camera and simulation run alongside the v0.10.0 logistics preview, Barracks and combat psychology. The field monitor still uses muted colour at a maximum of 352 × 288 pixels.
 
 - **Watch the woodland crossing.** Press **P → Reset setup**, select **Drava Pass** and start the battle. Press **C**, select **Marek Voss**, then press **O** for Orbit. Choose **0.5×** and press **H** to fill the screen. Between eight and ten seconds, branches pass in front of the lens. Leaves move with the wind and cast broken shade across the trail. The cutaway keeps the soldier in view.
 - **Check the issued kit.** At base, press **6** and issue a helmet in Stores. Inspect the soldier with the wheel and arrow keys. The battlefield camera carries the same face, build, uniform, helmet, radio, pack and weapon fittings through the action. Clothing follows bent joints, including when a casualty is being moved.
@@ -18,7 +33,7 @@ Regular and Veteran campaigns have separate save slots. The combined build opens
 
 The overview combines the morning report, a dithered aerial photograph of the Orna crossing, the contract register and up to two personnel files, with available staff listed first. The 32 fictional identification photos are digitized at 40 × 40 pixels each.
 
-Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
+Use **1–9** to switch sections or **0** for HQ, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
 ## v0.9.6 · Battlefield camera
 

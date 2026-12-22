@@ -131,6 +131,7 @@ export function checkPromises(
   c: Company,
   deployed: number[],
   classroom = new Map<number, Attribute | undefined>(),
+  scheduledTraining?: Set<number>,
 ) {
   const closed: string[] = []
   for (const s of [
@@ -145,15 +146,16 @@ export function checkPromises(
     const peer = r.peer == null ? undefined : memberById(c, r.peer)
     const voided = !c.team.includes(s) || (!!peer && !c.team.includes(peer))
     const field = deployed.includes(s.id)
+    const studying = scheduledTraining?.has(s.id) ?? s.training
     const met =
       r.promised &&
       !voided &&
       (r.kind === 'Rest'
-        ? !field && (!s.training || s.restDay) && !classroom.has(s.id)
+        ? !field && (!studying || s.restDay) && !classroom.has(s.id)
         : r.kind === 'Study'
           ? !field &&
             !s.days &&
-            ((s.training &&
+            ((studying &&
               !s.restDay &&
               s.focus === r.skill &&
               rating(s, s.focus) < trainingLimit(f, s.focus)) ||

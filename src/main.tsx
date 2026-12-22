@@ -1,10 +1,13 @@
+import { Alignment, Deadline, Inbox } from './telex'
+import { Headquarters } from './headquarters'
+import { active } from './management'
 import { Barracks } from './barracks'
 import { tired } from './nights'
 import { priority } from './outlookFile'
 import { hz, type Event as BattleEvent } from './sim'
 import { useState, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ChevronsRight, ArrowLeft, ArrowRight } from 'lucide-react'
+import { ChevronsRight, ArrowLeft } from 'lucide-react'
 import { campaignRules, cash, date, rank, type Mission, type RecordBattle } from './model'
 import {
   createCompany,
@@ -13,6 +16,7 @@ import {
   advance,
   key,
   payroll,
+  projection,
   bankrupt,
   settle,
   type Report,
@@ -29,7 +33,6 @@ import {
   Recruit,
   Training,
   Finance,
-  Inbox,
   Reports,
   Debrief,
 } from './ui'
@@ -38,6 +41,7 @@ import './style.css'
 import { Playground } from './playground'
 
 import './terminal.css'
+import './management.css'
 import type { Bookmark, Playback } from './tapes'
 import { OffDuty } from './offDuty'
 import { timetable } from './school'
@@ -55,9 +59,10 @@ const pages = {
   Training,
   Finances: Finance,
   Reports,
+  HQ: Headquarters,
 }
 const programs = Object.keys(pages) as Page[]
-type Dialog = 'barracks' | 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
+type Dialog = 'barracks' | 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile'
 // The optional veteran edition opens a simulated squad in its own save slot.
 const example = document.getElementById('example-company')?.textContent
 const storageKey = example ? key + '.combined.veteran' : key + '.combined'
@@ -84,6 +89,7 @@ function App() {
   const [reminder, chooseReminder] = useState<UI['reminder']>()
   const [tape, project] = useState<Playback>()
   const [bookmark, mark] = useState<Bookmark>()
+  const [message, jump] = useState<number>()
   const [other, showOther] = useState<number>()
   const [pair, choosePair] = useState<number[]>()
   const [quartermaster, selectOperator] = useState<number>()
@@ -113,6 +119,7 @@ function App() {
     })
   }
   function go(p: Page) {
+    jump(undefined)
     setPage(p)
     show(undefined)
     brief(undefined)
@@ -125,10 +132,11 @@ function App() {
     go,
     brief,
     report,
+    message,
     read: (i) => {
       change((d) => (d.inbox[i].read = true))
-      setIndex(i)
-      show('read')
+      go('Inbox')
+      jump(i)
     },
     reminder,
     watchOutlook: (r, id, e) => {
@@ -207,7 +215,8 @@ function App() {
       if (key === 'escape') {
         brief(undefined)
         report(undefined)
-      } else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
+      } else if (key === '0') go('HQ')
+      else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
       else if (key === '+' && !end) go('Recruitment')
       else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
       else if (key === 'b') ui.barracks()
@@ -249,7 +258,6 @@ function App() {
     )
   const Screen = pages[page]
   const s = memberById(c, index),
-    msg = c.inbox[index],
     cost = payroll(c)
   const close = () => show(undefined)
   function dialog(title: string, children: ReactNode) {
@@ -264,8 +272,10 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.7</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.11</span>
           </button>
+          <span className="spacer" />
+          <Alignment work={c.management.work} open={() => go('Contracts')} />
           <span className="spacer" />
           <span className="today">
             {date(c.day)} <span> &nbsp; Day {String(c.day).padStart(3, '0')}</span>
@@ -275,12 +285,15 @@ function App() {
           {programs.map((p, i) => (
             <button
               key={p}
-              aria-keyshortcuts={String(i + 1)}
+              aria-keyshortcuts={String((i + 1) % 10)}
               aria-current={(r ? 'Reports' : job ? 'Contracts' : page) === p ? 'page' : undefined}
               onClick={() => go(p)}
             >
-              <span>{i + 1}</span>
+              <span>{(i + 1) % 10}</span>
               {p}
+              {p === 'Inbox' && c.inbox.some(active) && (
+                <em className="dispatchCount">{c.inbox.filter(active).length}</em>
+              )}
             </button>
           ))}
         </nav>
@@ -387,25 +400,26 @@ function App() {
           close={close}
         />
       )}
-      {modal === 'read' &&
-        msg &&
-        dialog(
-          'Inbox',
-          <>
-            <label className="gold">
-              {msg.link} · {date(msg.day)}
-            </label>
-            <h3>{msg.title}</h3>
-            <p>{msg.body}</p>
-            <button className="primary" onClick={() => go(msg.link)}>
-              Open {msg.link.toLowerCase()} <ArrowRight />
-            </button>
-          </>,
-        )}
       {modal === 'manual' &&
         dialog(
           'Field manual',
           <>
+            <h3>Company command · 1986</h3>
+            <p>
+              The top bar counts paid operations for each side, including a partial Lifeline rescue. More
+              work moves the marker toward that client. Standing affects prices independently. Select the
+              bar for the contract register.
+            </p>
+            <p>
+              Press 2 for priority cables. Reply before the date shown. Reading or filing a cable does
+              not settle a grievance. A day passes on deployment or rest. Close colleagues share the cost
+              of a delayed answer.
+            </p>
+            <p>
+              Press 0 for HQ. Renew service papers, assign allowances, check injuries, hire staff and
+              expand the base. Press 5 to commission an agency, 7 for the weekly rota and 8 for the
+              budget, insurance and bank.
+            </p>
             <h3>Vardania, March 1986</h3>
             <p>
               War broke out when the Soviet Army crossed the Orna. U.S. troops are fighting back.
@@ -1003,6 +1017,13 @@ function App() {
               {!c.lifeline && ' Operation Lifeline will remain available.'} Wounded operators recover a
               day and healthy trainees progress toward their next improvement.
             </p>
+            <Deadline c={c} />
+            {c.funds - projection(c).at(-1)!.balance > c.management.budget && (
+              <p className="red">
+                Projected costs exceed your seven-day budget of {cash(c.management.budget)}. Review
+                Finances [8].
+              </p>
+            )}
             {timetable(c).map(({ s, v, course, cost, points }) => (
               <small key={s.id}>
                 {s.name} · {course.drill}
@@ -1010,7 +1031,7 @@ function App() {
               </small>
             ))}
             <div className="row">
-              Pay & training <span className="spacer" />
+              Operating costs <span className="spacer" />
               {cash(-cost)}
             </div>
             <div className="row">

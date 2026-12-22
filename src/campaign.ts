@@ -1,3 +1,19 @@
+import {
+  type Management,
+  type Dispatch,
+  office,
+  restoreManagement,
+  signArticles,
+  overhead,
+  scheduled,
+  trainingBoost,
+  afterField,
+  morning,
+  bunks,
+  grievance,
+  mail,
+} from './management'
+export { mail } from './management'
 import { post } from './ledger'
 export { post } from './ledger'
 import { initialIssue, provision, emptyStores, toggleIssue, type Stores } from './logistics'
@@ -61,7 +77,17 @@ export type Page =
   | 'Training'
   | 'Finances'
   | 'Reports'
-export type Mail = { day: number; title: string; body: string; link: Page; read: boolean }
+  | 'HQ'
+export type Mail = {
+  dispatch?: Dispatch
+  archived?: boolean
+  starred?: boolean
+  day: number
+  title: string
+  body: string
+  link: Page
+  read: boolean
+}
 export type Result = {
   appearance?: Soldier['appearance']
   id: number
@@ -91,6 +117,7 @@ export type Report = {
 export type Captive = { soldier: Soldier; by: Faction; since: number; returnDay: number }
 export type Prisoner = { id: string; name: string; army: Faction; since: number }
 export interface Company {
+  management: Management
   stores: Stores
   encounters?: Encounter[]
   files: Record<number, File>
@@ -161,13 +188,30 @@ export function loadCompany(raw: string | null): Company {
     c.stores = emptyStores()
     provision(c)
   }
+  restoreManagement(c)
   return c
 }
 export const maxTeam = 12
 export const strength = (c: Company) => c.team.length + (c.captives?.length ?? 0)
-export const payroll = (c: Company, deployed: number[] = []) =>
-  c.team.reduce((sum, s) => sum + s.pay + (s.training && !s.restDay ? 40 : 0), 0) +
+const attends = (c: Company, s: Soldier, deployed: number[]) =>
+  s.training && !s.restDay && !s.days && !deployed.includes(s.id) && scheduled(c, s)
+export const wages = (c: Company, deployed: number[] = []) =>
+  c.team.reduce((sum, s) => sum + s.pay + (attends(c, s, deployed) ? 40 : 0), 0) +
   timetable(c, deployed).reduce((sum, v) => sum + v.cost, 0)
+export const payroll = (c: Company, deployed: number[] = []) => wages(c, deployed) + overhead(c)
+export function projection(c: Company) {
+  let balance = c.funds
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = c.day + i
+    const lapsed = c.team.filter((s) => {
+      const t = c.management.terms[s.id]
+      return t?.expires && t.expires <= day
+    }).length
+    const spending = wages({ ...c, day }) + overhead(c, day) + 10 * lapsed
+    balance -= spending
+    return { day, spending, balance }
+  })
+}
 export const available = (c: Company) =>
   c.pool.filter((s) => c.rep >= 30 || (c.files[s.id]?.contract.base ?? s.pay) <= 150)
 export const bankrupt = (c: Company) =>
@@ -177,6 +221,7 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
   founders[0].bonds = { 1: 75 }
   founders[1].bonds = { 0: 75 }
   const c: Company = {
+    management: office(),
     stores: emptyStores(),
     files: {},
     day: 1,
@@ -221,11 +266,9 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
   for (const s of c.team) enlist(c, s)
   dressApplicants(c.pool, founders, seed)
   for (const s of c.pool) register(c, s)
+  for (const s of founders) signArticles(c, s)
+  grievance(c, founders[1], true)
   return c
-}
-export function mail(c: Company, title: string, body: string, link: Page) {
-  c.inbox.unshift({ day: c.day, title, body, link, read: false })
-  c.inbox.length = Math.min(c.inbox.length, 80)
 }
 export function hire(c: Company, id: number) {
   const s = available(c).find((p) => p.id === id)
@@ -234,13 +277,14 @@ export function hire(c: Company, id: number) {
     c.battle ||
     (c.files[id] && suspended(c.files[id], c.day)) ||
     c.funds < s.fee ||
-    strength(c) >= maxTeam
+    strength(c) >= bunks(c)
   )
     return
   if (!c.team.length) c.leader = id
   c.team.push(s)
   initialIssue(c, s)
   enlist(c, s)
+  signArticles(c, s)
   c.pool = c.pool.filter((p) => p !== s)
   post(c, 'Signed ' + s.name, -s.fee)
 }
@@ -328,6 +372,9 @@ export function secureReturn(c: Company, id: number, exchange?: string) {
 
 export function advance(c: Company, deployed: number[] = [], social = true, nights = true) {
   const classes = timetable(c, deployed)
+  const scheduledTraining = new Set(c.team.filter((s) => attends(c, s, deployed)).map((s) => s.id))
+  const points = trainingBoost(c)
+  const quarters = c.management.visitors === c.day ? 0 : c.management.levels.Quarters * 4
   // Teachers spend the day in class too. Only the pupil is studying the skill.
   const classroom = new Map<number, import('./attributes').Attribute | undefined>()
   for (const { s, v, course } of classes) {
@@ -335,18 +382,21 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
     if (v) classroom.set(v.id, undefined)
   }
   const recovery = new Map<number, number>()
-  const expense = payroll(c, deployed)
+  const expense = wages(c, deployed)
+  const overheadCost = overhead(c)
   if (expense) post(c, 'Daily pay & training', -expense)
+  if (overheadCost) post(c, 'HQ, insurance & debt service', -overheadCost)
   c.day++
   c.stores.sold = {}
-  for (const message of checkPromises(c, deployed, classroom))
+  for (const message of checkPromises(c, deployed, classroom, scheduledTraining))
     mail(c, 'Personnel follow-up', message, 'Personnel')
   const occupied = deployed.concat(
     [...classroom.keys()],
     c.team.filter((s) => s.restDay).map((s) => s.id),
   )
-  const lessons = studyPairs(c, occupied)
-  if (social) offDuty(c, occupied)
+  const offSchedule = c.team.filter((s) => s.training && !scheduledTraining.has(s.id)).map((s) => s.id)
+  const lessons = studyPairs(c, [...occupied, ...offSchedule])
+  if (social) offDuty(c, occupied, scheduledTraining)
   for (const session of classes) {
     const result = holdClass(c, session)
     if (result) mail(c, last(session.s) + ' completed field school', result, 'Training')
@@ -360,9 +410,16 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
     if (file.contract.due <= s.ops && c.day % 7 === 0) {
       s.morale = clamp(s.morale - 2 - Math.floor(file.traits.ambition / 4))
     }
-    if (nights) recordNight(s, file, c.day, deployed.includes(s.id), !!s.training || classroom.has(s.id))
+    if (nights)
+      recordNight(
+        s,
+        file,
+        c.day,
+        deployed.includes(s.id),
+        scheduledTraining.has(s.id) || classroom.has(s.id),
+      )
     if (deployed.includes(s.id)) continue
-    unwind(s, file, c.day, !!s.training || classroom.has(s.id))
+    unwind(s, file, c.day, scheduledTraining.has(s.id) || classroom.has(s.id))
     recoverHistory(s)
     if (s.history && s.history.trauma > 0 && file.traits.coping > 13)
       s.history.trauma = clamp(s.history.trauma - 1)
@@ -391,8 +448,8 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
           'Personnel',
         )
       }
-    } else if (s.training && !s.restDay) {
-      const skill = develop(s, 25 + (lessons.get(s.id) ?? 0), file, c.day)
+    } else if (scheduledTraining.has(s.id) && !s.restDay) {
+      const skill = develop(s, 25 + points + (lessons.get(s.id) ?? 0), file, c.day)
       const cert = qualify(s, file, c.day)
       if (cert) mail(c, last(s) + ' qualified', cert + ' field assessment passed.', 'Personnel')
       if (skill)
@@ -406,7 +463,8 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
     s.fitness = clamp(
       s.fitness +
         (recovery.get(s.id) ??
-          (s.training && !s.days && !s.restDay ? 15 : 35) + (rating(s, 'Recovery') - 12)),
+          (scheduledTraining.has(s.id) && !s.days && !s.restDay ? 15 : 35 + quarters) +
+            (rating(s, 'Recovery') - 12)),
     )
     delete s.restDay
     s.morale = clamp(s.morale + 3)
@@ -436,6 +494,7 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
       'Recruitment',
     )
   }
+  morning(c)
 }
 export const offers = (c: Company) =>
   missions(c.day, c.rep, c.seed, c.standing).sort((a, b) => a.level - b.level)
@@ -548,7 +607,8 @@ export function settle(c: Company, b: Battle) {
   if (win) c.victories++
   const results: Result[] = []
   const deployed: number[] = []
-  let cost = 0
+  let cost = 0,
+    medical = 0
   const roster = b.allies.filter((v) => v.convoyIndex == null)
   const participants = new Map(c.team.map((s) => [s.id, s]))
   const field = roster.filter((u) => !u.reserve)
@@ -589,7 +649,7 @@ export function settle(c: Company, b: Battle) {
         c.retired ??= []
         c.retired.unshift(s)
         c.team = c.team.filter((p) => p.id !== s.id)
-        cost += 225
+        medical += 225
         mail(
           c,
           last(s) + ' medically retired',
@@ -620,7 +680,7 @@ export function settle(c: Company, b: Battle) {
             })
           }
         }
-        cost += u.down ? 225 : 85
+        medical += u.down ? 225 : 85
       }
     }
     if (b.revision >= 13 && !u.reserve && !u.dead && !u.lost) {
@@ -695,7 +755,16 @@ export function settle(c: Company, b: Battle) {
     entry(c.files[survey.s.id], c.day, 'Service', 'Site inspection', m.name + ' · ' + note)
   }
   if (income) post(c, m.name + ' · ' + m.client, income)
+  cost += medical
   if (cost) post(c, m.name + (supplies ? ' · treatment' : ' · medical & ammunition'), -cost)
+  cost += afterField(
+    c,
+    field.map((u) => participants.get(u.s.id)!),
+    m,
+    win,
+    income > 0,
+    medical,
+  )
   c.reports.unshift({
     ...(supplies ? { supplies } : {}),
     ...(m.rescue ? { crew: rescueReport(b) } : {}),
@@ -738,16 +807,6 @@ export function settle(c: Company, b: Battle) {
         c,
         last(s) + ' reached his training limit',
         labelOf(s.focus) + ' is at its maximum. Choose another skill in Development.',
-        'Personnel',
-      )
-    if (c.team.includes(s) && s.ops === f.contract.due)
-      mail(
-        c,
-        last(s) + ' requests a pay review',
-        s.name +
-          ' has completed ' +
-          s.ops +
-          ' deployments. Open his personnel file to discuss daily pay.',
         'Personnel',
       )
   }
