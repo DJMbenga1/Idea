@@ -34,6 +34,7 @@ import {
   weapons,
   type RecordBattle,
   currentRules,
+  livingRules,
   type Rules,
   type Command,
   type Order,
@@ -99,7 +100,9 @@ const patrolNames = {
   ],
 }
 type Side = 0 | 1
+export type TerrainEvent = 'door' | 'floor change' | 'smoke'
 export type Event = {
+  terrain?: TerrainEvent
   handover?: boolean
   decision?: boolean
   signal?: number
@@ -421,13 +424,14 @@ export class Battle {
     // The two sets of rules first run together in v0.7.3.
     const patch = Number(rules.split('.')[2])
     const humanCost = rules.startsWith('0.7.')
-    this.revision = rules === '0.8.0' ? 16 : humanCost ? 12 + patch : Math.min(patch, 11)
-    this.physicsRevision = rules === '0.8.0' ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
+    this.revision = livingRules(rules) ? 16 + patch : humanCost ? 12 + patch : Math.min(patch, 11)
+    this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
     this.center = objective(mission.defend)
     this.duration = mission.defend ? 60 : limit
-    if (rules === '0.8.0') this.environment = new Environment(plan, plan.conditions ?? daylight)
+    if (livingRules(rules))
+      this.environment = new Environment(plan, plan.conditions ?? daylight, rules === '0.8.0')
     if (this.environment && plan.sector) this.piles = restorePiles(plan.sector)
     this.boxes = this.environment?.boxes ?? arena(mission.map, plan.placements)
     this.paths = new Paths(this.boxes, this.environment?.stairs)
@@ -509,8 +513,14 @@ export class Battle {
     if (plan.adversary && this.oppositionLeader)
       this.log(this.name(this.oppositionLeader) + ' in command', 'neutral', this.oppositionLeader)
   }
-  log(text: string, tone: Event['tone'] = 'neutral', subject?: Unit) {
-    this.events.push({ time: this.time, text, tone, subject: subject?.s.id })
+  log(text: string, tone: Event['tone'] = 'neutral', subject?: Unit, terrain?: TerrainEvent) {
+    this.events.push({
+      time: this.time,
+      text,
+      tone,
+      subject: subject?.s.id,
+      ...(terrain ? { terrain } : {}),
+    })
   }
   get allies() {
     return this.units.filter((u) => !u.side)

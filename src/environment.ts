@@ -39,15 +39,22 @@ const cell = (x: number, y: number) => Math.floor(x) + 100 * Math.floor(y)
 const layer = 7000
 const step = storey / 3
 const neighbors = [1, -1, 100, -100, layer, -layer]
-export function smokePosition(key: number) {
+// Keep the top sample below the slab. Previously it sat exactly at the
+// foot of the next storey, permitting lateral flow over an intact ceiling.
+const sampleOffsets = [0, 0.95, 1.6]
+export function smokePosition(key: number, legacy = false) {
+  const height = Math.floor(key / layer)
   return {
     x: (key % 100) + 0.5,
     y: Math.floor((key % layer) / 100) + 0.5,
-    lift: Math.floor(key / layer) * step,
+    lift: legacy ? height * step : Math.floor(height / 3) * storey + sampleOffsets[height % 3],
   }
 }
-function airCell(x: number, y: number, height: number) {
-  return cell(x, y) + layer * Math.max(0, Math.round(height / step) - 1)
+function airCell(x: number, y: number, z: number, legacy: boolean) {
+  if (legacy) return cell(x, y) + layer * Math.max(0, Math.round(z / step) - 1)
+  const floor = Math.max(0, Math.floor(z / storey))
+  const local = z - floor * storey
+  return cell(x, y) + layer * (floor * 3 + (local < 1.8 ? 0 : local < 2.35 ? 1 : 2))
 }
 
 export class Environment {
@@ -69,6 +76,7 @@ export class Environment {
   constructor(
     plan: Plan,
     public conditions: Conditions,
+    public readonly legacyAir = false,
   ) {
     const map = (this.map = plan.mission.map)
     const envelopes = arena(map, plan.placements, true)
@@ -154,10 +162,32 @@ export class Environment {
     this.shadows.set(lamp, points)
     return points
   }
+  // Project a dropped roof strip onto the floor below. On the ground
+  // floor of a tall house only its intersection with the stairs is open.
+  roofOpening(home: Box, strip: number, lift: number) {
+    const width = home.w / Math.max(1, Math.round(home.w / 2))
+    const x = home.x + strip * width
+    if (lift >= storey || home.d < 8) return { x, y: home.y, w: width, d: home.d }
+    const stair = this.stairs.find((s) => s.home === home)!
+    const left = Math.max(x, stair.lower.x)
+    const right = Math.min(x + width, stair.upper.x)
+    if (right > left) return { x: left, y: stair.lower.y - 0.75, w: right - left, d: 1.5 }
+  }
+  sheltered(p: Point) {
+    const home = this.homes.find((h) => inside(h, p))
+    if (!home) return false
+    if (this.legacyAir) return true
+    if ((p.lift ?? 0) >= (home.d < 8 ? storey : 2 * storey)) return false
+    const count = Math.max(1, Math.round(home.w / 2))
+    const strip = Math.min(count - 1, Math.floor(((p.x - home.x) * count) / home.w))
+    if (!home.shell![0].roof!.dropped.has(strip)) return true
+    const hole = this.roofOpening(home, strip, p.lift ?? 0)
+    return !hole || !inside(hole, p)
+  }
   illumination(p: Point, time: number, units: Unit[]) {
     let light = this.ambient(time)
     const room = this.homes.find((h) => inside(h, p))
-    if (room && !room.shell![0].roof!.dropped.size) {
+    if (room && (this.legacyAir ? !room.shell![0].roof!.dropped.size : this.sheltered(p))) {
       // Natural light reaches the interior through the side openings.
       const inset = Math.min(p.x - room.x, room.x + room.w - p.x)
       light *= 0.54 + 0.46 * Math.max(0, 1 - inset / 3.5)
@@ -180,13 +210,13 @@ export class Environment {
     return light
   }
   smokeAt(p: Point) {
-    return Math.min(1, this.smoke.get(airCell(p.x, p.y, (p.lift ?? 0) + step)) ?? 0)
+    return Math.min(1, this.smoke.get(airCell(p.x, p.y, (p.lift ?? 0) + step, this.legacyAir)) ?? 0)
   }
   density(p: Point) {
     return p.lift ? 0 : (this.foliage[cell(p.x, p.y)] ?? 0)
   }
   pace(p: Point) {
-    const wet = this.conditions.weather === 'Rain' && !this.homes.some((h) => inside(h, p))
+    const wet = this.conditions.weather === 'Rain' && !this.sheltered(p)
     return (wet ? 0.87 : 1) * (1 - this.density(p) * 0.32)
   }
   // Integrate obscurants along the actual sloped eye ray. A distant
@@ -196,25 +226,31 @@ export class Environment {
     const start = altitude(this, from) + eye,
       end = altitude(this, to) + aim
     const n = Math.ceil(d)
-    let depth = 0
+    let depth = 0,
+      covered = 0
+    const traceWeather = !this.legacyAir && this.conditions.weather !== 'Clear'
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n
       const x = from.x + (to.x - from.x) * t,
         y = from.y + (to.y - from.y) * t
       const index = cell(x, y)
       const leaves = this.foliage[index]
-      if (!leaves && !this.smoke.size) continue
+      if (!leaves && !this.smoke.size && !traceWeather) continue
       const z = start + (end - start) * t - elevation(this, x, y)
-      const smoke = this.smoke.get(airCell(x, y, Math.max(step, z - 0.22))) ?? 0
+      if (traceWeather && this.sheltered({ x, y, lift: z })) covered++
+      const smoke =
+        this.smoke.get(airCell(x, y, this.legacyAir ? Math.max(step, z - 0.22) : z, this.legacyAir)) ?? 0
       depth += leaves * clamp(2.22 - z, 0, 1.3) * 0.126 + Math.min(1, smoke) * 0.94
     }
     const weather = this.conditions.weather
-    const haze = weather === 'Rain' ? 0.76 : weather === 'Fog' ? 0.43 : 1
+    const outside = weather === 'Rain' ? 0.76 : weather === 'Fog' ? 0.43 : 1
+    // Sum the range cost of the exposed and sheltered segments.
+    const haze = covered ? n / (covered + (n - covered) / outside) : outside
     const light = this.illumination(to, time, units)
     return Math.max(0.02, (0.19 + 0.81 * light) * haze * Math.exp(-depth))
   }
   emit(p: Point, amount: number) {
-    const key = airCell(p.x, p.y, (p.lift ?? 0) + step)
+    const key = airCell(p.x, p.y, (p.lift ?? 0) + step, this.legacyAir)
     this.smoke.set(key, (this.smoke.get(key) ?? 0) + amount)
   }
   // Advect and diffuse four times per second. A stairwell or breach connects
@@ -222,12 +258,19 @@ export class Environment {
   private airflow(key: number) {
     const cached = this.flow.get(key)
     if (cached) return cached
-    const p = smokePosition(key)
+    const p = smokePosition(key, this.legacyAir)
     const home = this.homes.find((h) => inside(h, p))
     const exits = neighbors.filter((delta) => {
-      const q = smokePosition(key + delta)
-      if (key + delta < 0 || key + delta >= 6 * layer || distance(p, q) > 1) return false
+      if (key + delta < 0 || key + delta >= 6 * layer) return false
+      const q = smokePosition(key + delta, this.legacyAir)
+      if (distance(p, q) > 1) return false
+      if (!this.legacyAir && home && Math.abs(delta) === layer && p.lift < storey !== q.lift < storey) {
+        // Roofs and slabs seal both directions. Only a hole or stairwell
+        // connects the upper air volume to the room beneath.
+        if (home.d < 8 && this.sheltered(p.lift < q.lift ? p : q)) return false
+      }
       if (
+        this.legacyAir &&
         home &&
         home.d < 8 &&
         delta === layer &&
@@ -237,7 +280,7 @@ export class Environment {
         return false
       return sight(this.boxes, this, p, q, step, step)
     })
-    const flow = { exits, indoor: !!home }
+    const flow = { exits, indoor: this.legacyAir ? !!home : this.sheltered(p) }
     this.flow.set(key, flow)
     return flow
   }
@@ -297,9 +340,11 @@ export class Environment {
         )
       )
         continue
+      // A canister thrown out of an upstairs window lands in the street.
+      if (!this.legacyAir && u.lift && !this.stairs.some(({ home }) => inside(home, p))) p.lift = 0
       this.deployed[u.side] = true
       this.sources.push({ ...p, until: b.time + 5 })
-      b.log(b.name(u) + ' · Smoke deployed', 'neutral', u)
+      b.log(b.name(u) + ' · Smoke deployed', 'neutral', u, 'smoke')
     }
     this.sources = this.sources.filter((p) => p.until > b.time)
     for (const p of this.sources) this.emit(p, 3.8)

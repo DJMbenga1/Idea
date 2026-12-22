@@ -18,16 +18,28 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
+## v0.8.1 · Floors and visibility
+
+Press **F** on a map with stairs to cycle through **Auto**, **Ground** and **2F**, or click a floor beside the zoom controls. Auto follows the selected soldier inside a building. An arrow counts known soldiers on the other floor. In Perception, switching floors keeps unseen enemies hidden. Select a name in the roster or press **0** to return to Auto.
+
+To follow a squad into Karsk Valley, open **Playground → Reset setup**, choose **Karsk Valley**, **Day** and **Clear**, and keep seed **42822**. Start the battle, pause and use the Inspector playback menu.
+
+1. **Next door** follows Hayes as he opens a door at 8.25 seconds.
+2. **Next floor change** follows Cole upstairs at 13.575 seconds. Switch to **Ground** to see the room below.
+3. **Next smoke** follows Costa as he deploys smoke at 15.25 seconds. Rewind five seconds to watch the throw again.
+
+Rain and fog reduce visibility along the exposed part of a sight line. Check **Inspector → Contacts** for shelter. A roof breach exposes the room beneath it. A solid floor still shelters the lower room, while an open stairwell can admit rain and smoke. Smoke thrown out of an upper window settles in the street. To replay the original weather and smoke rules in Playground, select **Simulation → v0.8.0**.
+
 ## v0.8.0 · The living battlefield
 
 Press **P** for Playground, choose **Reset setup**, then keep the same two four-person squads, Balanced orders, Capture and seed **42822**. Select a terrain, light and weather. Choose **Start battle → Map** for the whole field, or **Perception → Inspector → Contacts** for a soldier’s local light, elevation, brush and smoke. Use the mouse wheel to zoom.
 
-Gold’s first confirmed contact in a single run at each setting is shown below. Use `npm run battlefield` to reproduce all 36 terrain, light and weather combinations.
+The table shows Gold’s first confirmed contact in one v0.8.1 run at each setting. Use `npm run battlefield` to reproduce all 36 terrain, light and weather combinations.
 
 | Terrain | Day and clear | Night and fog | What to watch |
 | --- | ---: | ---: | --- |
 | Karsk Valley | 32 m | 9 m | Doors open along the village road. Watch the striped stairs and the upstairs guard. |
-| Lesna Depot | 28 m | 16 m | Raised banks and staggered rooms break up the approach. Try **Next collapse** in night fog. |
+| Lesna Depot | 28 m | 23 m | Raised banks and staggered rooms break up the approach. Try **Next breach** on a clear day. |
 | Drava Pass | 33 m | 9 m | Ridges interrupt sight lines. The same brush that slows a crossing can conceal a low silhouette. |
 | Belov Mill | 53 m | 21 m | Long approaches lead through the mill entrances. Yard lamps expose the central lane at night. |
 
@@ -102,7 +114,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.8.0.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.8.1.
 
 ## Physical reality in 0.6.12
 
@@ -354,7 +366,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.7.3 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.8.0. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.8.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.8.1. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -462,6 +474,7 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
 - `src/arena.ts` defines map layouts, elevation, line of sight and routes on both floors. `src/buildings.ts` constructs the rooms and handles doors, stairs and window assignments.
+- `src/floors.ts` selects the visible floor of each building for map rendering and mouse selection.
 - `src/environment.ts` computes weather, light, vegetation, smoke transport and visibility. `src/atmosphere.ts` draws the corresponding layers. `src/sector.ts` saves and restores structural damage, open doors and settled fragments.
 - `src/triage.ts` ranks casualties and `src/evacuation.ts` manages pickup and extraction. `src/lifeline.ts` defines the convoy rescue and ambulance positions.
 - `src/sim.ts` advances the battle at 40 fixed steps per second. `src/tactics.ts` handles suppression, stance and reactions to incoming fire. `src/posture.ts` checks peeks and firing clearance.

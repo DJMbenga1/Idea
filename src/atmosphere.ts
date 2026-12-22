@@ -2,6 +2,7 @@ import { altitude, elevation, foundation, inside, storey, type Box } from './are
 import { smokePosition, type Environment } from './environment'
 import { random } from './model'
 import type { Unit } from './sim'
+import type { FloorView } from './floors'
 
 type Ctx = CanvasRenderingContext2D
 const sy = 5 / 7
@@ -49,14 +50,14 @@ export function undergrowth(g: Ctx, env: Environment) {
   }
 }
 
-export function cutaway(g: Ctx, env: Environment, shown: Unit[]) {
-  const above = env.homes.filter((h) => shown.some((u) => u.lift && u.lift > storey / 2 && inside(h, u)))
+export function cutaway(g: Ctx, env: Environment, floors?: FloorView) {
+  const above = floors?.above ?? new Set<Box>()
   g.save()
   g.scale(1, sy)
   for (const { home, lower } of env.stairs) {
-    const lift = above.includes(home) ? storey : 0
+    const lift = (above.has(home) ? storey : 0) + home.base!
     const y = lower.y - lift - 0.74
-    if (lift) {
+    if (above.has(home)) {
       g.fillStyle = '#524637'
       g.fillRect(home.x, home.y - lift, home.w, home.d)
       for (let row = 0; row < home.d; row += 0.4) {
@@ -75,7 +76,7 @@ export function cutaway(g: Ctx, env: Environment, shown: Unit[]) {
     g.strokeRect(lower.x - 0.13, y - 0.13, 2.76, 1.74)
   }
   const active = (o: Pick<Box, 'x' | 'y' | 'upper'>) =>
-    !!o.upper === above.some((h) => inside(h, o, -0.01))
+    floors ? floors.onFloor(o, !!o.upper) : !o.upper
   for (const o of env.boxes) {
     if (!o.part || o.part === 'deck' || o.part === 'lintel' || !active(o)) continue
     const x = o.x,
@@ -108,7 +109,7 @@ export function cutaway(g: Ctx, env: Environment, shown: Unit[]) {
     const rand = random(Math.floor(o.x * 327 + o.y * 237))
     for (let i = 0; i < 55; i++) {
       const x = o.x - 0.4 + rand() * (o.w + 0.8),
-        y = o.y - 0.4 + rand() * (o.d + 0.8) - (o.upper ? storey : 0)
+        y = o.y - 0.4 + rand() * (o.d + 0.8) - (o.upper ? storey : 0) - elevation(env, o.x, o.y)
       const w = 0.06 + rand() * 0.4
       g.fillStyle = '#1c1816'
       g.fillRect(x - 0.06, y + 0.04, w + 0.05, 0.18)
@@ -135,7 +136,18 @@ function glow(g: Ctx, x: number, y: number, r: number, color: string, opacity: n
   g.fillRect(x - r, y - r, 2 * r, 2 * r)
 }
 
-export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[]) {
+// The same even-odd path masks the shade and cuts shelter out of rain and fog.
+function shelterPath(g: Ctx, env: Environment, home: Box, lift: number) {
+  const offset = home.base! + lift
+  g.rect(home.x, home.y - offset, home.w, home.d)
+  if (env.legacyAir) return
+  for (const strip of home.shell![0].roof!.dropped) {
+    const hole = env.roofOpening(home, strip, lift)
+    if (hole) g.rect(hole.x, hole.y - offset, hole.w, hole.d)
+  }
+}
+
+export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[], floors?: FloorView) {
   const shade = 1 - env.ambient(time)
   g.save()
   g.fillStyle = '#071326'
@@ -144,20 +156,21 @@ export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[]) 
   g.scale(1, sy)
   g.globalAlpha = 0.28 * (1 - shade)
   for (const home of env.homes) {
-    if (home.shell![0].roof!.dropped.size) continue
-    const lift = shown.some((u) => (u.lift ?? 0) > storey / 2 && inside(home, u)) ? storey : 0
+    if (env.legacyAir && home.shell![0].roof!.dropped.size) continue
+    const lift = floors?.above.has(home) ? storey : 0
     const shadow = g.createLinearGradient(home.x, 0, home.x + home.w, 0)
     shadow.addColorStop(0, '#15120a00')
     shadow.addColorStop(0.45, '#15120a')
     shadow.addColorStop(1, '#15120a00')
     g.fillStyle = shadow
-    g.fillRect(home.x, home.y - home.base! - lift, home.w, home.d)
+    g.beginPath()
+    shelterPath(g, env, home, lift)
+    g.fill('evenodd')
   }
   g.globalCompositeOperation = 'screen'
   if (shade)
     for (const p of env.lights) {
-      if (p.home && !!p.lift !== shown.some((u) => (u.lift ?? 0) > storey / 2 && inside(p.home!, u)))
-        continue
+      if (p.home && !!p.lift !== !!floors?.above.has(p.home)) continue
       const y = p.y - altitude(env, p)
       g.save()
       g.beginPath()
@@ -176,13 +189,24 @@ export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[]) 
   g.restore()
 }
 
-export function weather(g: Ctx, env: Environment, time: number) {
+export function weather(g: Ctx, env: Environment, time: number, floors?: FloorView) {
   const weather = env.conditions.weather
   g.save()
   g.beginPath()
   g.rect(0, 0, 100, 50)
   g.clip()
   const rand = random(7925)
+  if (weather !== 'Clear') {
+    // Subtract sheltered roof strips from the projected weather layer.
+    g.save()
+    g.beginPath()
+    g.rect(0, 0, 100, 50)
+    g.save()
+    g.scale(1, sy)
+    for (const home of env.homes) shelterPath(g, env, home, floors?.above.has(home) ? storey : 0)
+    g.restore()
+    g.clip('evenodd')
+  }
   if (weather === 'Fog') {
     g.fillStyle = '#c0ccd043'
     g.fillRect(0, 0, 100, 50)
@@ -201,15 +225,16 @@ export function weather(g: Ctx, env: Environment, time: number) {
       const x = (rand() * 100 + 100 + env.wind * (time % 20) * 5) % 100
       const y = (rand() * 50 + time * 22) % 50
       const h = 0.25 + rand() * 0.8
-      if (env.homes.some((o) => inside(o, { x, y: y / sy }))) continue
       g.moveTo(x, y)
       g.lineTo(x + 0.23 * h * env.wind, y + h)
     }
     g.stroke()
   }
+  if (weather !== 'Clear') g.restore()
   g.scale(1, sy)
   for (const [k, mass] of env.smoke) {
-    const p = smokePosition(k)
+    const p = smokePosition(k, env.legacyAir)
+    if (floors && !floors.onFloor(p, p.lift >= storey)) continue
     const { x, y } = p
     const z = altitude(env, p)
     glow(

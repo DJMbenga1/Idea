@@ -1,4 +1,5 @@
 import { Environment } from './environment'
+import { floorView, type Floor, type FloorView } from './floors'
 import { cutaway, undergrowth, lighting, weather, yard } from './atmosphere'
 import { pickupPoint, convoy } from './lifeline'
 import { needsAid, urgency, untreatedSeconds } from './triage'
@@ -7,7 +8,7 @@ import { outline } from './prism'
 import type { Collapse } from './collapse'
 import { sectionWidth, type CoverDamage } from './destruction'
 import { sampleFlight, type FlightReview, type Position, type Shot } from './ballistics'
-import { radioMap, annotate, field, observable, routeMap, evidenceMap } from './field'
+import { radioMap, annotate, field, routeMap, evidenceMap } from './field'
 import { useRef, useEffect } from 'react'
 import {
   altitude,
@@ -312,7 +313,7 @@ function ground(
   boxes = arena(map),
   noZone = false,
   env?: Environment,
-  shown: Unit[] = [],
+  floors?: FloorView,
   time = 0,
 ) {
   g.drawImage(landscape(map, env), 0, 0, 100, 50)
@@ -321,11 +322,13 @@ function ground(
   for (const o of boxes) if (!o.part && (o.integrity || o.shell)) structureShadow(g, o, map)
   for (const o of boxes) if (!o.part && (o.integrity || o.shell)) structure(g, o, rng, map)
   if (env) {
-    cutaway(g, env, shown)
+    const shown = floors?.shown ?? []
+    cutaway(g, env, floors)
     // Lift the roof for visible occupants and nearby soldiers. Hidden enemies
     // must never change the observer's cutaway.
     for (const home of env.homes) {
       if (
+        (floors && floors.mode !== 'Auto') ||
         inside(home, center, -12) ||
         env.ruins.some((o) => inside(home, o, -0.01)) ||
         env.open.some((o) => inside(home, o)) ||
@@ -337,7 +340,7 @@ function ground(
       structureShadow(g, home, map)
       structure(g, home, rng, map)
     }
-    lighting(g, env, time, shown)
+    lighting(g, env, time, shown, floors)
   }
   if (noZone) return
   g.save()
@@ -459,14 +462,15 @@ export function pick(
   x: number,
   y: number,
   observer?: Unit,
+  floor: Floor = 'Auto',
+  priority?: Unit,
 ) {
   const rect = el.getBoundingClientRect()
   const scale = Math.min(rect.width / 100, rect.height / 50) * cam.zoom
   const size = figureScale(cam.zoom)
   let closest: Unit | undefined,
     distance = Infinity
-  for (const u of b.units) {
-    if (!observable(u, observer)) continue
+  for (const u of floorView(b, floor, observer, priority).shown) {
     const height =
       u.down && !u.human.surrendered
         ? 0.16
@@ -528,12 +532,13 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
 }
 // Debris uses simulated world positions. Ground shadows separate flying
 // pieces from settled rubble even when the camera is almost overhead.
-function debris(g: Ctx, b: Battle) {
+function debris(g: Ctx, b: Battle, floors: FloorView) {
   for (const event of b.debris) {
     const roof = event.cause === 'Roof',
       brick = event.area.kind === 'masonry'
     for (const p of event.fragments) {
       const base = elevation(b.terrain, p.x, p.y)
+      if (!floors.onFloor(p, p.z - base >= storey - 0.01)) continue
       const air = Math.max(0, p.z - base)
       oval(
         g,
@@ -545,6 +550,7 @@ function debris(g: Ctx, b: Battle) {
       )
     }
     for (const [i, p] of event.fragments.entries()) {
+      if (!floors.onFloor(p, p.z - elevation(b.terrain, p.x, p.y) >= storey - 0.01)) continue
       const w = p.width,
         h = b.revision >= 8 ? p.depth : p.depth * (p.resting ? 0.71 : 0.8 + 0.27 * Math.sin(p.angle * 2))
       const tint = roof
@@ -622,8 +628,9 @@ export function collapseCamera(e: Collapse): Camera {
   }
 }
 
-function stains(g: Ctx, b: Battle, gore: boolean, time: number) {
+function stains(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorView) {
   for (const box of b.rubble) {
+    if (!floors.onFloor(box, !!box.upper)) continue
     if (b.rules !== '0.6.5' && (box.kind === 'house' || box.kind === 'masonry')) continue
     const rand = random(105 + box.x)
     for (let j = 0; j < 47; j++) {
@@ -641,20 +648,22 @@ function stains(g: Ctx, b: Battle, gore: boolean, time: number) {
       )
     }
   }
-  debris(g, b)
+  debris(g, b, floors)
   if (!gore) return
   const drip = random(92)
   for (const p of b.drops) {
+    if (!floors.onFloor(p)) continue
     const r = 0.038 + drip() * 0.068
     oval(g, '#540c08c8', p.x + 0.19 * drip(), screenY(b, p) + 0.12 * drip(), r * 1.16, r * 0.78)
     oval(g, '#480b09c8', p.x - 0.13, screenY(b, p) - 0.12 * drip(), r * 0.43, r * 0.38)
   }
   for (const [i, e] of b.effects.entries()) {
-    if (e.type !== 'blood') continue
+    if (e.type !== 'blood' || !floors.onFloor(e, e.z - elevation(b.terrain, e.x, e.y) >= storey))
+      continue
     const rand = random(892 + i * 71)
     const age = time - e.time
     const spread = clamp(age * 2, 0, 1)
-    const y = screenY(b, e)
+    const y = screenY(b, e, e.z - elevation(b.terrain, e.x, e.y) >= storey ? storey : 0)
     for (let j = 0; j < 36; j++) {
       const a = e.angle + (rand() - 0.5) * 1.76
       const length = rand() ** 2 * (e.limb ? 2.85 : 1.87) * spread
@@ -669,7 +678,7 @@ function stains(g: Ctx, b: Battle, gore: boolean, time: number) {
       )
     }
   }
-  for (const u of b.units)
+  for (const u of floors.shown)
     if (u.down && (u.bleeding > 0.08 || (u.treatedAt != null && u.treatedAt >= u.fell))) {
       const age = Math.min(
         7,
@@ -712,10 +721,10 @@ function flash(g: Ctx, x: number, y: number, r: number) {
   g.fillStyle = glow
   g.fillRect(x - r, y - r, r * 2, r * 2)
 }
-function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
+function effects(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorView) {
   for (const t of b.traces) {
     const age = time - t.when
-    if (age > 0.105) continue
+    if (age > 0.105 || !floors.onFloor(t.a, t.z - elevation(b.terrain, t.a.x, t.a.y) >= storey)) continue
     g.globalAlpha = (1 - age / 0.105) * 0.83
     line(
       g,
@@ -732,6 +741,7 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
     const e = b.effects[i],
       age = time - e.time
     if (age > 1.35) break
+    if (!floors.onFloor(e, e.z - elevation(b.terrain, e.x, e.y) >= storey)) continue
     const rand = random(i + 470)
     const y = (e.y - e.z) * scaleY
     const blood = gore && e.type === 'blood',
@@ -804,13 +814,20 @@ export function draw(
   flight?: FlightReview,
   collapse?: Collapse,
   triageSide?: number,
+  floor: Floor = 'Auto',
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
   if (!width || !height || !scenery.complete || !earth.complete || !material.complete) return
   const scale = Math.min(width / 100, height / 50) * cam.zoom
   const size = figureScale(cam.zoom)
-  if (focus) {
+  const floors = floorView(b, floor, observer, focus ?? selected)
+  const { shown } = floors
+  if (focus && !floors.onFloor(focus)) {
+    // Keep the same spot in frame when looking one floor above or below.
+    cam.x = focus.x
+    cam.y = screenY(b, { x: focus.x, y: focus.y, lift: floor === '2F' ? storey : 0 })
+  } else if (focus) {
     const partner =
       focus.drag?.patient ??
       focus.draggedBy ??
@@ -832,7 +849,6 @@ export function draw(
   cam.y = height > scale * 50 ? 25 : clamp(cam.y, height / scale / 2, 50 - height / scale / 2)
   const g = prepare(canvas, cam, scale, true),
     overlay = prepare(hud, cam, scale)
-  const shown = b.units.filter((u) => observable(u, observer))
   ground(
     g,
     b.map,
@@ -841,14 +857,14 @@ export function draw(
     b.boxes,
     b.plan.elimination || !!b.crew.length,
     b.environment,
-    shown,
+    floors,
     time,
   )
-  if (observer) {
+  if (observer && shown.includes(observer)) {
     if (signal == null) field(g, b, observer, scale, (p) => screenY(b, p))
   }
-  if (!observer || b.environment) stains(g, b, gore && !observer, time)
-  if (b.environment) weather(overlay, b.environment, time)
+  if (!observer || b.environment) stains(g, b, gore && !observer, time, floors)
+  if (b.environment) weather(overlay, b.environment, time, floors)
   for (const u of shown) {
     const x = u.x,
       y = screenY(b, u),
@@ -861,7 +877,7 @@ export function draw(
     }
     shadow(g, u, b, u.drag?.linked || u.draggedBy?.drag?.linked ? 1 : size, time, gore)
   }
-  figures?.render(b, cam, width, height, scale, gore, time, observer)
+  figures?.render(b, cam, width, height, scale, gore, time, shown)
   if (flight) {
     flightMap(overlay, flight, scale, cam, width, height)
     return
@@ -875,7 +891,28 @@ export function draw(
     overlay.strokeRect(x, (y - base) * scaleY, w, d * scaleY)
     overlay.restore()
   }
-  if (!observer) effects(overlay, b, gore, time)
+  if (!observer) effects(overlay, b, gore, time, floors)
+  for (const [home, count] of floors.hidden) {
+    const upper = floors.above.has(home)
+    // Keep the count inside the visible room when the eaves leave the frame.
+    const top = (home.y - home.base! - (upper ? storey : 0)) * scaleY
+    const left = cam.x - width / (2 * scale)
+    const right = cam.x + width / (2 * scale)
+    const firstRow = cam.y - height / (2 * scale)
+    if (top + home.d * scaleY < firstRow || home.x + home.w < left || home.x > right) continue
+    const x = clamp(home.x + home.w / 2, left + 42 / scale, right - 42 / scale)
+    const y = Math.max(top, firstRow + 83 / scale)
+    overlay.save()
+    overlay.translate(x, y)
+    overlay.scale(1 / scale, 1 / scale)
+    overlay.fillStyle = '#0a1619ea'
+    overlay.fillRect(-29, -22, 58, 17)
+    overlay.fillStyle = '#a7ece5'
+    overlay.font = '600 11px Terminal, monospace'
+    overlay.textAlign = 'center'
+    overlay.fillText((upper ? '↓ G' : '↑ 2F') + ' · ' + count, 0, -10)
+    overlay.restore()
+  }
   if (b.crew.length && !observer) {
     for (const route of ['North', 'Center', 'South'] as const) {
       const point = pickupPoint(route)
@@ -931,12 +968,20 @@ export function draw(
     overlay.fillText('+ EVAC', 0, 4)
     overlay.restore()
   }
-  if (signal == null && plot == null && selected && cam.zoom < 6)
+  if (signal == null && plot == null && selected && shown.includes(selected) && cam.zoom < 6)
     annotate(overlay, b, selected, scale, (p) => screenY(b, p), !!observer)
-  if (observer && routeIndex != null)
+  if (observer && shown.includes(observer) && routeIndex != null)
     routeMap(overlay, observer, scale, (p) => screenY(b, p), routeIndex)
   // The reticle marks the last contact this soldier knows about, even after it moves away.
-  if (!observer && focus && !focus.down && focus.memory && focus.source) {
+  if (
+    !observer &&
+    focus &&
+    shown.includes(focus) &&
+    !focus.down &&
+    focus.memory &&
+    focus.source &&
+    floors.onFloor(focus.memory)
+  ) {
     const memory = focus.memory
     overlay.save()
     overlay.translate(memory.x, screenY(b, memory, 0.6))

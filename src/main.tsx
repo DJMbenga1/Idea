@@ -350,6 +350,17 @@ function App() {
               the ground can capture A. Medics follow the stairs to reach casualties.
             </p>
             <p>
+              Press F or use the floor buttons to cycle between Auto, Ground and 2F. Auto follows your
+              selected soldier. The arrow counts known soldiers on the other floor. Choose Next door,
+              Next floor change or Next smoke in the Inspector playback menu to pause and follow the
+              soldier involved.
+            </p>
+            <p>
+              Rain and fog affect the exposed part of a sight line. Check Contacts for shelter. An intact
+              ceiling blocks smoke. A hole in the roof lets rain reach the room below and any open stairs
+              beneath the hole.
+            </p>
+            <p>
               Brush slows movement and hides low silhouettes. Fog shortens sight lines. Rain slows
               outdoor movement and clears smoke faster. Each side can deploy smoke once under fire. Smoke
               can enter through windows and rise through stairwells. A damaged roof can knock out the

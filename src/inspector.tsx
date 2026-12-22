@@ -4,7 +4,7 @@ import type { ReviewWeapon } from './weaponReview'
 import { Shots } from './shots'
 import type { Shot, MapShot, FlightReview } from './ballistics'
 import { TeamRadio, type TraceCall } from './radio'
-import { medicalStops, fieldEvent, stops, type Stop } from './review'
+import { medicalStops, fieldEvent, stops, terrainStop, type Stop } from './review'
 import { Compare, ContactBook, Listening } from './observations'
 import { useState, useEffect } from 'react'
 import {
@@ -330,7 +330,7 @@ function Contacts({
               <label>Local light</label>
               <span>
                 {Math.round(b.environment.illumination(u, now, b.units) * 100)}% ·{' '}
-                {b.environment.conditions.weather}
+                {b.environment.sheltered(u) ? 'Sheltered' : b.environment.conditions.weather}
               </span>
             </div>
             <div className="mindLine">
@@ -743,6 +743,11 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter(
+                (s) =>
+                  !terrainStop(s) ||
+                  (s === 'floor change' ? b.paths.stairs.length > 0 : !!b.environment),
+              )
               .filter(
                 (s) =>
                   !medicalStops.includes(s) ||

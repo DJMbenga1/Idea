@@ -26,6 +26,7 @@ import {
 } from 'lucide-react'
 import {
   currentRules,
+  livingRules,
   type Rules,
   attributes,
   last,
@@ -977,10 +978,10 @@ export function Playground() {
     )
   const plan = toPlan({
     ...setup,
-    conditions: version === currentRules ? (setup.conditions ?? daylight) : undefined,
+    conditions: livingRules(version) ? (setup.conditions ?? daylight) : undefined,
   })
   function exercise(drill: Plan) {
-    if (version === currentRules) run({ ...drill, conditions: plan.conditions })
+    if (livingRules(version)) run({ ...drill, conditions: plan.conditions })
     else {
       setVersion('0.7.3')
       run(drill)
@@ -1077,7 +1078,7 @@ export function Playground() {
                 className="secondary"
                 onClick={() => {
                   const drill = medicDrill()
-                  if (version !== currentRules) setVersion('0.7.1')
+                  if (!livingRules(version)) setVersion('0.7.1')
                   set({ ...drill, conditions: setup.conditions })
                   type(String(drill.seed))
                 }}
@@ -1108,7 +1109,8 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={currentRules}>v{currentRules} — The living battlefield</option>
+                  <option value={currentRules}>v{currentRules} — Floors and visibility</option>
+                  <option value="0.8.0">v0.8.0 — The living battlefield</option>
                   <option value="0.7.3">v0.7.3 — Lifeline</option>
                   <option value="0.7.2">v0.7.2 — Triage</option>
                   <option value="0.7.1">v0.7.1 — After combat</option>
@@ -1191,7 +1193,7 @@ export function Playground() {
               {setup.teams.map((s, i) => (
                 <Team
                   medical={
-                    version === currentRules ||
+                    livingRules(version) ||
                     version === '0.7.3' ||
                     version === '0.7.2' ||
                     version === '0.7.1'

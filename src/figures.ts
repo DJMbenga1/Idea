@@ -1,6 +1,5 @@
 import { altitude } from './arena'
 import { swapProgress } from './feed'
-import { observable } from './field'
 import * as THREE from 'three'
 import { SoftwareRenderer } from './software'
 import { pose, limb, mix, offset, headPose, faceIndex, type Vec } from './body'
@@ -661,7 +660,7 @@ export class Figures {
     scale: number,
     gore: boolean,
     time: number,
-    observer?: Unit,
+    shown: Unit[],
   ) {
     const pixel = cameraScale(w, h)
     if (
@@ -683,9 +682,8 @@ export class Figures {
     this.detail = !this.distant && cam.zoom >= 4
     this.light(cam.x, 1, cam.y * Math.SQRT2, Math.max(4.5, c.top * 0.95))
     for (const m of this.batches) m.count = 0
-    for (const u of b.units)
+    for (const u of shown)
       if (
-        observable(u, observer) &&
         Math.abs(u.x - cam.x) < c.right + 4 &&
         Math.abs((u.y - altitude(b.terrain, u)) * 0.714 - cam.y) < c.top + 7
       ) {

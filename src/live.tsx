@@ -1,6 +1,16 @@
+import { floors, nextFloor, type Floor } from './floors'
 import type { FlightReview, MapShot } from './ballistics'
 import { originCall, activeCall } from './cooperation'
-import { medicalStops, careEvent, fieldEvent, occurred, weaponStop, type Stop } from './review'
+import {
+  medicalStops,
+  careEvent,
+  fieldEvent,
+  occurred,
+  weaponStop,
+  terrainActor,
+  terrainStop,
+  type Stop,
+} from './review'
 import { useEffect, useState, useRef } from 'react'
 import {
   Pause,
@@ -68,6 +78,7 @@ export function Live({
     [focus, follow] = useState(() => b.units.find((u) => u.s.id === moment?.subject))
   const [audio, sound] = useState<BattleAudio>()
   const [director, auto] = useState(false)
+  const [floor, setFloor] = useState<Floor>('Auto')
   const [gore, violence] = useState(() => {
     try {
       return localStorage.getItem('blackridge.gore') !== 'off'
@@ -141,6 +152,14 @@ export function Live({
     ((paused && reviewPath.tick === b.tick) || watchUntil != null)
       ? reviewPath.signal
       : undefined
+  const canSelectFloor =
+    b.paths.stairs.length > 0 &&
+    !flight &&
+    collapse == null &&
+    signal == null &&
+    plotted == null &&
+    !b.outcome
+  const displayedFloor = canSelectFloor ? floor : 'Auto'
   function trace(id?: number, at = b.time, watch = false) {
     if (id == null) {
       reset()
@@ -276,6 +295,7 @@ export function Live({
     return clamp(Math.min(height * 0.5, width * 0.52, 350) / (2 * scale), 8, 26)
   }
   function track(unit: Unit) {
+    setFloor('Auto')
     mark(undefined)
     opening.current = false
     auto(false)
@@ -294,6 +314,7 @@ export function Live({
     update()
   }
   function reset() {
+    setFloor('Auto')
     if (watchUntil != null) pause(true)
     opening.current = false
     auto(false)
@@ -303,6 +324,7 @@ export function Live({
     update()
   }
   function choose(unit: Unit) {
+    setFloor('Auto')
     if (flight) reset()
     selectUnit(unit.s.id)
     inspect(unit.side)
@@ -439,6 +461,12 @@ export function Live({
       advance(1)
     } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
+    if (found && terrainStop(stop)) {
+      reportMiss(undefined)
+      setPerception(false)
+      track(terrainActor(b, stop)!)
+      return
+    }
     if (found && (stop === 'reload' || stop === 'malfunction')) {
       reviewWeapon(weaponStop(b, stop)!.soldier, b.tick)
       return
@@ -560,7 +588,16 @@ export function Live({
       if (!p || p.id !== e.pointerId) return
       drag.current = null
       if (!p.moved && e.type === 'pointerup') {
-        const unit = pick(b, camera.current, el, e.clientX, e.clientY, observer)
+        const unit = pick(
+          b,
+          camera.current,
+          el,
+          e.clientX,
+          e.clientY,
+          observer,
+          displayedFloor,
+          focus ?? (inspecting ? subject : undefined),
+        )
         if (unit) {
           if (inspecting && !focus && camera.current.zoom < 4) choose(unit)
           else track(unit)
@@ -578,7 +615,9 @@ export function Live({
         (e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]'))
       )
         return
-      if (medical && e.key.toLowerCase() === 't') {
+      if (canSelectFloor && e.key.toLowerCase() === 'f') {
+        if (!e.repeat) setFloor(nextFloor)
+      } else if (medical && e.key.toLowerCase() === 't') {
         if (!e.repeat) {
           if (triage) showTriage(false)
           else openCare()
@@ -609,6 +648,9 @@ export function Live({
   }, [
     confirm,
     b,
+    canSelectFloor,
+    displayedFloor,
+    subject,
     observer,
     inspecting,
     focus,
@@ -754,6 +796,7 @@ export function Live({
             flight,
             collapse == null ? undefined : b.collapses[collapse],
             triage ? (lab && !drill ? side : 0) : undefined,
+            displayedFloor,
           )
           lastDraw = id
           refreshAt = now + 650
@@ -777,6 +820,7 @@ export function Live({
     director,
     gore,
     software,
+    displayedFloor,
     b,
     subject,
     inspecting,
@@ -807,6 +851,11 @@ export function Live({
   const portrait = (u: Unit) =>
     !lab && u.side ? <span className="unitCode">{b.plan.mission.enemy}</span> : <Avatar s={u.s} />
   const done = b.outcome
+  const terrainMoment =
+    paused &&
+    focus &&
+    !observer &&
+    b.events.findLast((e) => e.terrain && e.time === b.time && e.subject === focus.s.id)
   const cue = b.voices.at(-1)
   const speaker =
     cue && b.time - cue.time < 1.85 && !flight && !collapse && (!observer || observer.side === cue.side)
@@ -932,6 +981,11 @@ export function Live({
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
             {focus ? '02' : director ? '03' : '01'}
           </small>
+          {terrainMoment && (
+            <div className="terrainMoment" role="status">
+              {terrainMoment.text}
+            </div>
+          )}
           {speaker && cue && (
             <div className="battleCaption">
               <b className={speaker.side ? 'red' : 'gold'}>{last(speaker.s)}</b> {lines[cue.line]}
@@ -1059,6 +1113,32 @@ export function Live({
               )}
             </div>
           )}
+          {canSelectFloor && (
+            <div className="floorSwitch" role="group" aria-label="Building floor" aria-keyshortcuts="F">
+              <span>
+                Floor <kbd>F</kbd>
+              </span>
+              {floors.map((mode) => (
+                <button
+                  key={mode}
+                  aria-pressed={floor === mode}
+                  title={
+                    mode === 'Auto'
+                      ? 'Follow the selected soldier’s floor [F]'
+                      : mode === 'Ground'
+                        ? 'Show ground floors [F]'
+                        : 'Show upper floors [F]'
+                  }
+                  onClick={(e) => {
+                    setFloor(mode)
+                    e.currentTarget.blur()
+                  }}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="zoom">
             <button
               className={'icon director ' + (focus ? 'gold' : '')}
@@ -1088,6 +1168,7 @@ export function Live({
                   opening.current = false
                   follow(undefined)
                   setPerception(false)
+                  setFloor('Auto')
                   auto(true)
                 }
               }}
