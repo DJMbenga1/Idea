@@ -16,6 +16,7 @@ import {
 import { Avatar } from './ui'
 import { distance } from './arena'
 import { last } from './model'
+import { levelLabel } from './evidence'
 import { bearing } from './perception'
 import { timecode } from './analysis'
 import { hz, type Battle, type Unit } from './sim'
@@ -49,7 +50,8 @@ function details(b: Battle, root: TeamCall) {
     bearing(c.origin, c.point) +
     ' · ' +
     Math.round(distance(c.origin, c.point)) +
-    ' m'
+    ' m' +
+    levelLabel(c.point)
   const c = activeCall(b, root)
   if (root.kind === 'Request') {
     const from = name(root.from),

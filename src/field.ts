@@ -1,3 +1,5 @@
+import { soundPath, stepRange } from './acoustics'
+import { levelLabel, sameLevel } from './evidence'
 import { activeCall, taskName } from './cooperation'
 import { relevance } from './memory'
 import { visibleFraction } from './environment'
@@ -26,7 +28,8 @@ const cyan = '#7ce3d9',
 export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) => number) {
   if (u.down) return
   for (const area of u.mind.sectors) {
-    if (u.mind.contacts.some((c) => Math.hypot(c.x - area.x, c.y - area.y) < 8)) continue
+    if (u.mind.contacts.some((c) => sameLevel(c, area) && Math.hypot(c.x - area.x, c.y - area.y) < 8))
+      continue
     g.save()
     g.translate(area.x, sy(area))
     g.scale(1 / scale, 1 / scale)
@@ -114,6 +117,73 @@ export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) 
   g.stroke()
   g.restore()
 }
+// Reference contour for standing footsteps on the listener's own floor.
+// Only use the geometry and local hearing threshold, never enemy positions.
+export function hearingField(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) => number) {
+  if (u.down || !b.environment) return
+  const env = b.environment
+  const range = stepRange(env, u, b.time)
+  const home = u.lift ? env.stairs.find((s) => inside(s.home, u))?.home : undefined
+  g.save()
+  g.beginPath()
+  for (let i = 0; i < 72; i++) {
+    const dx = Math.cos((i * Math.PI) / 36),
+      dy = Math.sin((i * Math.PI) / 36)
+    const at = (r: number) => ({ x: u.x + dx * r, y: u.y + dy * r, lift: u.lift })
+    let lo = 0,
+      hi = range
+    for (let j = 0; j < 6; j++) {
+      const r = (lo + hi) / 2,
+        p = at(r)
+      if (
+        p.x < 0 ||
+        p.y < 0 ||
+        p.x >= 100 ||
+        p.y >= 70 ||
+        (home && !inside(home, p)) ||
+        soundPath(env, u, p).quietCost > range
+      )
+        hi = r
+      else lo = r
+    }
+    const p = at(lo)
+    g.lineTo(p.x, sy(p))
+  }
+  g.closePath()
+  g.fillStyle = '#ffbe412d'
+  g.fill()
+  g.strokeStyle = '#201608a8'
+  g.lineWidth = 3.6 / scale
+  g.stroke()
+  g.strokeStyle = '#ffce75'
+  g.lineWidth = 1.6 / scale
+  g.stroke()
+  // A short pulse around the listener's estimate, including its uncertainty.
+  const cue = u.mind.heard[0]
+  if (cue && b.time - cue.time < 2.5) {
+    g.setLineDash([])
+    g.globalAlpha = 1 - (b.time - cue.time) / 2.5
+    g.strokeStyle = '#ffdb77'
+    g.lineWidth = 2 / scale
+    const r = cue.error + (b.time - cue.time) * 1.1
+    g.beginPath()
+    g.ellipse(cue.x, sy(cue), r, (r * 5) / 7, 0, 0, 2 * Math.PI)
+    g.stroke()
+    g.translate(cue.x, sy(cue) - (r * 5) / 7)
+    g.scale(1 / scale, 1 / scale)
+    const title = cue.cue.toUpperCase()
+    g.font = '600 11px Terminal, monospace'
+    const width = g.measureText(title).width + 36
+    g.fillStyle = '#171609f2'
+    g.fillRect(-width / 2, -26, width, 20)
+    g.fillStyle = gold
+    for (const [i, h] of [4, 9, 14, 7, 4].entries())
+      g.fillRect(-width / 2 + 6 + i * 3, -16 - h / 2, 1.5, h)
+    g.fillText(title, -width / 2 + 26, -12)
+  }
+  g.restore()
+}
+
 export function annotate(
   g: Ctx,
   b: Battle,
@@ -191,11 +261,13 @@ export function annotate(
     placed.push(label)
     g.scale(1 / scale, 1 / scale)
     g.fillStyle = '#10191cf5'
-    g.fillRect(label.x - 16, label.y - 9, 32, 18)
+    const level = b.revision >= 18 && c.lift ? levelLabel(c) : ''
+    const w = level ? 64 : 32
+    g.fillRect(label.x - w / 2, label.y - 9, w, 18)
     g.fillStyle = col
     g.font = '700 11px Terminal, monospace'
     g.textAlign = 'center'
-    g.fillText(tag(c), label.x, label.y + 4)
+    g.fillText(tag(c) + level, label.x, label.y + 4)
     g.restore()
   }
   g.restore()

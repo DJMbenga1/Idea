@@ -367,6 +367,19 @@ function App() {
               lamps. Open doors, structural damage and rubble remain on return visits in the campaign. A
               replay starts with the sector as it was before that battle.
             </p>
+            <h3>Battlefield acoustics · v0.8.2</h3>
+            <p>
+              In Playground or a report replay, open Inspector and press H for Hearing. The solid amber
+              line shows where the selected soldier could hear standing footsteps on this floor. A brief
+              ring marks their estimate of a sound source. Press H again for Perception.
+            </p>
+            <p>
+              Choose Next sound to pause at a new estimate or open Contacts and select a recent sound to
+              replay it. Walls, floors, brush and ridges muffle sound. Listen through open doors, windows
+              and stairwells. Rain masks footsteps outdoors. A noise can draw attention, but the listener
+              must see the enemy before firing. Radio reports and sighting histories mark the ground
+              floor with G and the upper floor with 2F.
+            </p>
             <h3>Squad coordination</h3>
             <p>
               Open Team and choose Next formation to follow a soldier’s instructions. Leaders call for a

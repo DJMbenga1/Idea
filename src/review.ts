@@ -19,6 +19,7 @@ export const stops = [
   'rally',
   'repeat',
   'sighting',
+  'sound',
   'report',
   'radio',
   'request',
@@ -122,6 +123,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       return u.woundTime === b.time
     case 'cover':
       return m.coverReview?.at === b.time && m.coverReview.accepted
+    case 'sound':
+      return m.heard[0]?.time === b.time
     case 'sighting':
       return m.contacts.some((c) => c.recognizedAt === b.time)
     case 'peek':

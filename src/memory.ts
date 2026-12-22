@@ -1,5 +1,6 @@
 import { visibleFraction } from './environment'
-import { clear, distance, sight, type Point } from './arena'
+import { sameLevel } from './evidence'
+import { clear, distance, inside, sight, type Point } from './arena'
 import { eyeHeight } from './body'
 import { clamp } from './model'
 import { experience, note } from './psychology'
@@ -12,15 +13,21 @@ export type Sector = Point & { at: number; until: number; reports: number; clear
 export function relevance(c: Sector, now: number) {
   return clamp((c.until - now) / (c.until - c.at), 0, 1) * Math.min(1, 0.48 + 0.18 * c.reports)
 }
-export function projected(c: Contact, seconds: number) {
+export function projected(c: Contact, seconds: number, b?: Battle): Point {
   // Extend *observed* motion briefly. Never read a hidden actor's heading.
   const t = clamp(seconds, 0, 1.25)
-  return { x: clamp(c.x + c.vx * t, 1, 99), y: clamp(c.y + c.vy * t, 1, 69) }
+  const p: Point = { x: clamp(c.x + c.vx * t, 1, 99), y: clamp(c.y + c.vy * t, 1, 69) }
+  if (b && b.revision >= 18 && c.lift != null) {
+    p.lift = c.lift
+    if (c.lift && !b.paths.stairs.some((s) => inside(s.home, c) && inside(s.home, p)))
+      return { x: c.x, y: c.y, lift: c.lift }
+  }
+  return p
 }
 export function rememberArea(b: Battle, u: Unit, c: Contact) {
   const m = u.mind
-  const p = projected(c, 0.8)
-  const match = m.sectors.find((s) => distance(p, s) < 8)
+  const p = projected(c, 0.8, b)
+  const match = m.sectors.find((s) => sameLevel(p, s) && distance(p, s) < 8)
   const duration =
     19 + u.s.stats.Awareness * 0.53 + experience(u) * 12 + (u.trait === 'Methodical' ? 8 : 0)
   if (match) {
@@ -32,9 +39,11 @@ export function rememberArea(b: Battle, u: Unit, c: Contact) {
     match.y = 0.65 * match.y + 0.35 * p.y
   } else {
     // Round the area to a coarse patch. Exact positions live in the short-term track.
+    const room = p.lift && b.paths.stairs.find((s) => inside(s.home, p))?.home
     m.sectors.push({
-      x: clamp(Math.round(p.x / 5) * 5, 2, 98),
-      y: clamp(Math.round(p.y / 5) * 5, 2, 68),
+      ...(p.lift != null ? { lift: p.lift } : {}),
+      x: clamp(Math.round(p.x / 5) * 5, room ? room.x + 0.5 : 2, room ? room.x + room.w - 0.5 : 98),
+      y: clamp(Math.round(p.y / 5) * 5, room ? room.y + 0.5 : 2, room ? room.y + room.d - 0.5 : 68),
       at: b.time,
       until: b.time + duration,
       reports: 1,
@@ -48,11 +57,11 @@ export function updateAreas(b: Battle, u: Unit, range: number) {
   const m = u.mind
   m.sectors = m.sectors.filter((s) => {
     if (s.until <= b.time) return false
-    if (m.contacts.some((c) => distance(c, s) < 8)) {
+    if (m.contacts.some((c) => sameLevel(c, s) && distance(c, s) < 8)) {
       s.clearSince = undefined
       return true
     }
-    if (distance(u, s) < 3) return false
+    if (distance(u, s) < 3 && sameLevel({ x: u.x, y: u.y, lift: u.lift ?? 0 }, s)) return false
     const angle = Math.atan2(s.y - u.y, s.x - u.x)
     const dx = Math.sin(angle) * 4,
       dy = Math.cos(angle) * 4
@@ -60,7 +69,14 @@ export function updateAreas(b: Battle, u: Unit, range: number) {
       distance(u, s) < range * 0.72 * visibleFraction(b, u, s, eyeHeight(u, b.time), 0.6) &&
       Math.cos(angle - u.face) > 0.86 &&
       [-1, 0, 1].every((i) =>
-        sight(b.boxes, b.terrain, u, { x: s.x + dx * i, y: s.y - dy * i }, eyeHeight(u, b.time), 0.6),
+        sight(
+          b.boxes,
+          b.terrain,
+          u,
+          { x: s.x + dx * i, y: s.y - dy * i, lift: s.lift },
+          eyeHeight(u, b.time),
+          0.6,
+        ),
       )
     if (!checked) s.clearSince = undefined
     else if (s.clearSince == null) s.clearSince = b.time
@@ -95,6 +111,6 @@ export function updateAreas(b: Battle, u: Unit, range: number) {
 }
 
 export function searchPoint(b: Battle, u: Unit, c: Contact) {
-  const estimate = projected(c, b.time - c.at + 0.32)
+  const estimate = projected(c, b.time - c.at + 0.32, b)
   return clear(b.boxes, c, estimate, 1.8) ? estimate : c
 }

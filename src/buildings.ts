@@ -9,6 +9,7 @@ import {
   type Point,
   type Stair,
 } from './arena'
+import { hearDoor } from './perception'
 import type { Battle, Unit } from './sim'
 
 // The map editor reserves the entire footprint. In play the walls, sills,
@@ -185,6 +186,7 @@ export function openDoor(b: Battle, u: Unit, q: Point) {
     b.environment!.open.push(door)
     b.environment!.changed()
     b.log(b.name(u) + ' · Opened door', 'neutral', u, 'door')
+    hearDoor(b, u, door)
     return
   }
 }

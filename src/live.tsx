@@ -29,6 +29,7 @@ import {
   Eye,
   UserRound,
   Users,
+  Ear,
   ScanEye,
   Brain,
 } from 'lucide-react'
@@ -91,7 +92,8 @@ export function Live({
   const reviewable = lab || replay
   const [inspecting, openInspector] = useState(reviewable && (!exercise || replay))
   const [selected, selectUnit] = useState(focus?.s.id ?? b.units[0].s.id)
-  const [perception, setPerception] = useState(false)
+  const [perception, setPerception] = useState<boolean | 'hearing'>(false)
+  const hearing = inspecting && perception === 'hearing'
   const subject = b.units.find((v) => v.s.id === selected) ?? b.units[0]
   const observer = inspecting && perception ? subject : undefined
   const [reviewPath, mark] = useState<{
@@ -335,6 +337,22 @@ export function Live({
     reset()
     setPerception(true)
   }
+  function showHearing(listener = subject, now = b.time) {
+    reset()
+    setPerception('hearing')
+    requestReview((previous) => ({ tab: 'Contacts', sequence: (previous?.sequence ?? 0) + 1 }))
+    const cue = listener.mind.heard[0]
+    const clue = cue && now - cue.time < 2.5 ? cue : listener
+    camera.current = {
+      x: (listener.x + clue.x) / 2,
+      y: (screenY(b, listener) + screenY(b, clue)) / 2,
+      zoom: Math.min(
+        2.6,
+        84 / (Math.abs(listener.x - clue.x) + 20),
+        38 / (Math.abs(screenY(b, listener) - screenY(b, clue)) + 16),
+      ),
+    }
+  }
   function openCare() {
     if (flight || collapse != null || plotted != null || signal != null) reset()
     openInspector(false)
@@ -461,6 +479,11 @@ export function Live({
       advance(1)
     } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
+    if (found && stop === 'sound') {
+      reportMiss(undefined)
+      showHearing()
+      return
+    }
     if (found && terrainStop(stop)) {
       reportMiss(undefined)
       setPerception(false)
@@ -615,7 +638,9 @@ export function Live({
         (e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]'))
       )
         return
-      if (canSelectFloor && e.key.toLowerCase() === 'f') {
+      if (inspecting && b.revision >= 18 && e.key.toLowerCase() === 'h') {
+        if (!e.repeat) hearing ? showMap() : showHearing()
+      } else if (canSelectFloor && e.key.toLowerCase() === 'f') {
         if (!e.repeat) setFloor(nextFloor)
       } else if (medical && e.key.toLowerCase() === 't') {
         if (!e.repeat) {
@@ -649,6 +674,7 @@ export function Live({
     confirm,
     b,
     canSelectFloor,
+    hearing,
     displayedFloor,
     subject,
     observer,
@@ -697,7 +723,7 @@ export function Live({
           pause(true)
           mark({ tick: b.tick, id: selected, signal, collapse })
         }
-        if (audio) audio.play(b, camera.current, before)
+        if (audio) audio.play(b, camera.current, before, hearing ? observer : undefined)
         if (b.tick - saved > 2 * hz || b.outcome) {
           checkpoint()
           saved = b.tick
@@ -797,6 +823,7 @@ export function Live({
             collapse == null ? undefined : b.collapses[collapse],
             triage ? (lab && !drill ? side : 0) : undefined,
             displayedFloor,
+            hearing,
           )
           lastDraw = id
           refreshAt = now + 650
@@ -820,6 +847,7 @@ export function Live({
     director,
     gore,
     software,
+    hearing,
     displayedFloor,
     b,
     subject,
@@ -1004,13 +1032,24 @@ export function Live({
                 All units
               </button>
               <button
-                aria-pressed={perception}
+                aria-pressed={perception === true}
                 onClick={showMap}
                 title="Show the selected soldier’s field of view, contacts and route"
               >
                 <ScanEye size={14} />
                 Perception
               </button>
+              {b.revision >= 18 && (
+                <button
+                  aria-pressed={hearing}
+                  aria-keyshortcuts="H"
+                  aria-label="Hearing"
+                  title="Map the selected soldier’s footstep range [H]"
+                  onClick={() => showHearing()}
+                >
+                  <Ear size={14} /> Hearing <kbd>H</kbd>
+                </button>
+              )}
             </div>
           )}
           {collapse != null && (
@@ -1289,6 +1328,11 @@ export function Live({
             />
           ) : inspecting ? (
             <Inspector
+              reviewSound={(tick) => {
+                const snapshot = seek(tick)
+                const listener = snapshot?.units.find((v) => v.s.id === selected)
+                if (listener && snapshot) showHearing(listener, snapshot.time)
+              }}
               reviewCollapse={reviewCollapse}
               collapse={collapse}
               reviewHit={reviewHit}
@@ -1304,7 +1348,7 @@ export function Live({
               u={subject}
               choose={choose}
               seek={seek}
-              perception={perception}
+              perception={!!perception}
               showMap={showMap}
               marked={marked}
               plotted={plotted}

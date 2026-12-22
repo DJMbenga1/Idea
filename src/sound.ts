@@ -1,5 +1,6 @@
 import { clamp } from './model'
-import type { Battle } from './sim'
+import { rainNoise } from './acoustics'
+import type { Battle, Unit } from './sim'
 import type { Camera } from './view'
 import type { VoiceCue } from './voice'
 
@@ -15,6 +16,7 @@ export class BattleAudio {
   ctx = new AudioContext()
   buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 3, this.ctx.sampleRate)
   bus = this.ctx.createGain()
+  rain = this.ctx.createGain()
   voices = new Map<string, AudioBuffer>()
   playing = new Set<AudioBufferSourceNode>()
   constructor() {
@@ -41,6 +43,16 @@ export class BattleAudio {
     }
     wave.start()
     wind.start()
+    const rain = c.createBufferSource(),
+      hiss = c.createBiquadFilter()
+    rain.buffer = this.buffer
+    rain.loop = true
+    hiss.type = 'bandpass'
+    hiss.frequency.value = 2400
+    hiss.Q.value = 0.55
+    this.rain.gain.value = 0
+    rain.connect(hiss).connect(this.rain).connect(this.bus)
+    rain.start(0, 0.8)
   }
   private async loadVoice(path: string, src: string) {
     try {
@@ -90,15 +102,51 @@ export class BattleAudio {
     src.onended = () => this.playing.delete(src)
     src.start()
   }
-  play(b: Battle, cam: Camera, since: number) {
+  private latch(x: number, y: number, cam: Camera, volume: number) {
+    this.noise(x, y, cam, 3400, 0.32 * volume, 0.085)
+    this.noise(x, y, cam, 530, 0.54 * volume, 0.24, 0.09)
+  }
+  play(b: Battle, cam: Camera, since: number, listener?: Unit) {
+    if (b.revision >= 18 && b.environment?.conditions.weather === 'Rain') {
+      const exposed = !listener || rainNoise(b.environment, listener)
+      this.rain.gain.setTargetAtTime(exposed ? 0.105 : 0.026, this.ctx.currentTime, 0.12)
+    }
+    // In Hearing, pan unknown sounds to the listener's estimate. Playing
+    // the normal enemy and impact mix would reveal hidden positions.
+    if (listener && !listener.down) {
+      for (const cue of listener.mind.heard) {
+        if (cue.time <= since) break
+        const volume = cue.muffled ? 0.34 : 0.72
+        if (cue.cue === 'Door opening') this.latch(cue.x, cue.y, cam, volume)
+        else if (cue.cue === 'Footsteps') {
+          for (const delay of [0, 0.26]) this.noise(cue.x, cue.y, cam, 780, volume * 0.48, 0.21, delay)
+        } else {
+          this.noise(cue.x, cue.y, cam, cue.muffled ? 650 : 2850, volume, 0.27)
+          this.noise(cue.x, cue.y, cam, 400, volume, 0.52)
+        }
+      }
+    }
+    if (b.revision >= 18)
+      for (let i = b.events.length - 1; i >= 0 && b.events[i].time > since; i--) {
+        const event = b.events[i]
+        if (event.terrain !== 'door') continue
+        const u = b.units.find((u) => u.s.id === event.subject)
+        if (u && (!listener || u.side === listener.side)) this.latch(u.x, u.y, cam, 1)
+      }
     for (let i = b.voices.length - 1; i >= 0 && b.voices[i].time > since; i--)
-      this.voice(b.voices[i], cam)
+      if (!listener || b.voices[i].side === listener.side) this.voice(b.voices[i], cam)
     for (const u of b.units)
-      if (u.lastShot > since) {
+      if (
+        u.lastShot > since &&
+        (!listener ||
+          u.side === listener.side ||
+          listener.mind.contacts.some((c) => c.visible && c.id === u.s.id))
+      ) {
         this.noise(u.x, u.y, cam, [3160, 4090, 2930, 2140][u.s.gun], 0.85, 0.26)
         this.noise(u.x, u.y, cam, 490, 1.25, 0.51)
         this.noise(100 - u.x, u.y, cam, 930, 0.23, 0.93, 0.135)
       }
+    if (listener) return
     for (let i = b.effects.length - 1; i >= 0; i--) {
       const e = b.effects[i]
       if (e.time <= since) break

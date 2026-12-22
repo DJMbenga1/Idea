@@ -1,3 +1,4 @@
+import { sameLevel, levelLabel } from './evidence'
 import { bond, breakingPoint, pressure, tunnelVision } from './human'
 import type { ReviewCollapse } from './collapseReview'
 import type { ReviewWeapon } from './weaponReview'
@@ -293,11 +294,14 @@ function Contacts({
   seek,
   plotted,
   plot,
-}: Props & { seek: Seek; plotted?: number; plot: (n: number) => void }) {
+  reviewSound,
+}: Props & { seek: Seek; plotted?: number; plot: (n: number) => void; reviewSound: Seek }) {
   const { half, range } = senses(u)
   const list = [...u.mind.contacts].sort((a, b) => b.priority - a.priority)
   const now = u.down ? u.fell : b.time
-  const areas = u.mind.sectors.filter((s) => !list.some((c) => distance(s, c) < 8) && s.until > now)
+  const areas = u.mind.sectors.filter(
+    (s) => !list.some((c) => sameLevel(c, s) && distance(s, c) < 8) && s.until > now,
+  )
   return (
     <>
       <div className="mindSection sensorStats">
@@ -342,7 +346,7 @@ function Contacts({
             </div>
           </>
         )}
-        <Listening u={u} now={now} />
+        <Listening b={b} u={u} now={now} seek={reviewSound} />
       </div>
       <ContactBook u={u} now={now} list={list} seek={seek} plot={plot} plotted={plotted} />
       {areas.length > 0 && (
@@ -361,7 +365,7 @@ function Contacts({
           {areas.map((s, i) => (
             <div className="mindLine" key={i}>
               <b>
-                {bearing(u, s)} · ~{Math.round(distance(u, s))} m
+                {bearing(u, s)} · ~{Math.round(distance(u, s))} m{levelLabel(s)}
               </b>
               <span>
                 {s === u.mind.recheck && !u.down ? 'Rechecking · ' : ''}
@@ -490,12 +494,13 @@ function Journal({ u, seek }: { u: Unit; seek: Seek }) {
   )
 }
 export type ReviewRequest = {
-  tab: 'Team' | 'Shots' | 'Intent'
+  tab: 'Team' | 'Shots' | 'Intent' | 'Contacts'
   sequence: number
   shot?: { shooter: number; index: number; layer?: number }
   weapon?: number
 }
 export function Inspector({
+  reviewSound,
   reviewCollapse,
   collapse,
   reviewHit,
@@ -520,6 +525,7 @@ export function Inspector({
   followRound: (shot: Shot) => void
   mapShot: MapShot
   flight?: FlightReview
+  reviewSound: Seek
   review?: ReviewRequest
   reviewWeapon: ReviewWeapon
   collapse?: number
@@ -674,7 +680,7 @@ export function Inspector({
                 Show perception map
               </button>
             )}
-            <Contacts b={b} u={u} seek={seek} plot={plot} plotted={plotted} />
+            <Contacts reviewSound={reviewSound} b={b} u={u} seek={seek} plot={plot} plotted={plotted} />
           </>
         )}
       </div>
@@ -743,6 +749,7 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter((s) => s !== 'sound' || b.revision >= 18)
               .filter(
                 (s) =>
                   !terrainStop(s) ||

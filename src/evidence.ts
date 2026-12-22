@@ -1,7 +1,17 @@
 import { clamp } from './model'
-import { distance, type Point } from './arena'
+import { distance, storey, type Point } from './arena'
 import type { Contact, Source } from './perception'
 import type { Battle, Unit } from './sim'
+
+// An absent height means the floor is unknown. A reported ground-floor
+// sighting has an explicit zero so it cannot absorb a 2F sighting.
+export function fix(b: Battle, p: Point): Point {
+  return b.revision >= 18 && p.lift != null ? { x: p.x, y: p.y, lift: p.lift } : { x: p.x, y: p.y }
+}
+export function sameLevel(a: Point, b: Point) {
+  return a.lift == null || b.lift == null || a.lift > storey / 2 === b.lift > storey / 2
+}
+export const levelLabel = (p: Point) => (p.lift == null ? '' : p.lift > storey / 2 ? ' · 2F' : ' · G')
 
 // Snapshots belong to the observer. There are no references to other actors.
 export type Observation = Point & {
@@ -31,8 +41,7 @@ export function stamp(b: Battle, c: Contact, label: string, source = c.source, o
     observed,
     source,
     label,
-    x: c.x,
-    y: c.y,
+    ...fix(b, c),
     precision: spread(c, b.time),
     confidence: certainty(c, b.time),
   })
@@ -40,14 +49,15 @@ export function stamp(b: Battle, c: Contact, label: string, source = c.source, o
 }
 export function closeTrack(b: Battle, u: Unit, c: Contact, reason: Closed['reason']) {
   const archive = u.mind.archive
-  archive.unshift({ number: c.number, reason, at: b.time, trail: c.trail, point: { x: c.x, y: c.y } })
+  archive.unshift({ number: c.number, reason, at: b.time, trail: c.trail, point: fix(b, c) })
   if (archive.length > 10) archive.pop()
 }
 
 // A late message must not resurrect an area the recipient has since checked.
 export function superseded(u: Unit, p: Point, observed: number) {
   return u.mind.archive.some(
-    (a) => a.reason !== 'Expired' && observed <= a.at && distance(p, a.point) < 3,
+    (a) =>
+      a.reason !== 'Expired' && observed <= a.at && sameLevel(a.point, p) && distance(p, a.point) < 3,
   )
 }
 
@@ -57,7 +67,7 @@ export function nearest(list: Contact[], p: Point, at: number, radius: number, a
   let best: Contact | undefined,
     smallest = Infinity
   for (const c of list) {
-    if ((anonymous && c.id != null) || c.expires < at) continue
+    if ((anonymous && c.id != null) || c.expires < at || !sameLevel(c, p)) continue
     const d = distance(c, p)
     const age = Math.max(0, at - c.at)
     const gate = Math.max(3, Math.min(10, Math.max(radius, c.precision) + Math.min(3, age * 0.8)))
@@ -96,6 +106,7 @@ export function corroborate(
   const gap = distance(c, p)
   c.x += (p.x - c.x) * w
   c.y += (p.y - c.y) * w
+  if (b.revision >= 18 && source === 'Radio' && p.lift != null) c.lift = p.lift
   c.vx = c.vy = 0
   c.precision = Math.max(1.5, Math.min(oldPrecision, radius) * (independent ? 0.84 : 1) + gap * 0.22)
   c.strength = Math.min(0.88, Math.max(oldStrength, strength) + (independent ? 0.08 : 0))

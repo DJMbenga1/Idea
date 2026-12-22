@@ -8,7 +8,7 @@ import { outline } from './prism'
 import type { Collapse } from './collapse'
 import { sectionWidth, type CoverDamage } from './destruction'
 import { sampleFlight, type FlightReview, type Position, type Shot } from './ballistics'
-import { radioMap, annotate, field, routeMap, evidenceMap } from './field'
+import { radioMap, annotate, field, hearingField, routeMap, evidenceMap } from './field'
 import { useRef, useEffect } from 'react'
 import {
   altitude,
@@ -815,6 +815,7 @@ export function draw(
   collapse?: Collapse,
   triageSide?: number,
   floor: Floor = 'Auto',
+  hearing = false,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -860,11 +861,12 @@ export function draw(
     floors,
     time,
   )
-  if (observer && shown.includes(observer)) {
-    if (signal == null) field(g, b, observer, scale, (p) => screenY(b, p))
-  }
+  if (observer && shown.includes(observer) && !hearing && signal == null)
+    field(g, b, observer, scale, (p) => screenY(b, p))
   if (!observer || b.environment) stains(g, b, gore && !observer, time, floors)
   if (b.environment) weather(overlay, b.environment, time, floors)
+  if (observer && shown.includes(observer) && hearing)
+    hearingField(overlay, b, observer, scale, (p) => screenY(b, p))
   for (const u of shown) {
     const x = u.x,
       y = screenY(b, u),

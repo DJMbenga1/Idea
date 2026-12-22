@@ -1061,7 +1061,7 @@ export function Playground() {
               <button
                 className="secondary"
                 onClick={() => {
-                  exercise(lifelineDrill(plan.conditions))
+                  exercise(lifelineDrill(plan.conditions, version))
                 }}
               >
                 Operation Lifeline
@@ -1109,7 +1109,8 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={currentRules}>v{currentRules} — Floors and visibility</option>
+                  <option value={currentRules}>v{currentRules} — Battlefield acoustics</option>
+                  <option value="0.8.1">v0.8.1 — Floors and visibility</option>
                   <option value="0.8.0">v0.8.0 — The living battlefield</option>
                   <option value="0.7.3">v0.7.3 — Lifeline</option>
                   <option value="0.7.2">v0.7.2 — Triage</option>

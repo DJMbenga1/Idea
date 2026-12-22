@@ -14,12 +14,18 @@ for (const light of ['Day', 'Dusk', 'Night'] as const)
       assert.equal(b.rules, currentRules)
       const env = b.environment!
       let stairs = 0,
+        heard = 0,
         smoke = 0
       while (!b.outcome && b.time <= b.duration) {
         b.step()
         smoke = Math.max(smoke, env.smoke.size)
         for (const u of b.units) {
           assert.ok(Number.isFinite(u.x + u.y + u.blood + u.fatigue))
+          for (const sound of u.mind.heard) {
+            if (sound.time !== b.time) break
+            assert.ok(Number.isFinite(sound.x + sound.y) && sound.error > 0)
+            heard++
+          }
           if (!u.lift) continue
           assert.ok(u.lift <= storey && env.stairs.some((s) => inside(s.home, u)))
           if (u.stair) stairs++
@@ -35,6 +41,7 @@ for (const light of ['Day', 'Dusk', 'Night'] as const)
         range: contact?.text.split(', ')[1],
         shots: b.units.reduce((n, u) => n + u.shots, 0),
         doors: env.open.length,
+        heard,
         stairs: stairs > 0,
         smoke,
         breaches: b.rubble.length,
@@ -46,4 +53,5 @@ for (const light of ['Day', 'Dusk', 'Night'] as const)
 console.table(results)
 assert.ok(results.some((r) => r.doors && r.stairs))
 assert.ok(results.some((r) => r.smoke))
+assert.ok(results.some((r) => r.heard))
 assert.ok(results.some((r) => r.breaches))

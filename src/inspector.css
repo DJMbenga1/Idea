@@ -2152,3 +2152,48 @@
   margin-top: 10px;
   color: var(--gold);
 }
+.fieldMode button[aria-keyshortcuts='H'][aria-pressed='true'] {
+  background: #49391d;
+  color: #ffda89;
+}
+.fieldMode button[aria-keyshortcuts='H'][aria-pressed='true'] svg {
+  color: inherit;
+}
+.fieldMode kbd {
+  padding: 1px 4px;
+  border: 1px solid #ffffff50;
+  font-size: 10px;
+}
+.soundLog {
+  margin-top: 12px;
+}
+.soundLog > label {
+  margin-bottom: 6px;
+}
+.soundLog button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 65px 16px 1fr;
+  text-align: left;
+  gap: 9px;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+  background: #ffc96108;
+  align-items: center;
+}
+.soundLog button:hover {
+  background: #ffc96117;
+}
+.soundLog time,
+.soundLog small {
+  font-size: 10px;
+  color: #c2c5ba;
+}
+.soundLog small {
+  display: block;
+  margin-top: 4px;
+}
+.soundLog svg,
+.soundLog b {
+  color: #ffda89;
+}

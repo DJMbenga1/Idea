@@ -1,3 +1,4 @@
+import { soundPath, stepRange, type Heard } from './acoustics'
 import { visibleFraction } from './environment'
 import { tunnelVision, witness } from './human'
 import { callForAid } from './squad'
@@ -7,6 +8,8 @@ import {
   closeTrack,
   corroborate,
   footRange,
+  fix,
+  sameLevel,
   masking,
   nearest,
   stamp,
@@ -74,6 +77,7 @@ export function createMind() {
     sequence: 0,
     archive: [] as Closed[],
     noiseUntil: -1,
+    heard: [] as Heard[],
     merged: 0,
     observedFalls: 0,
     responses: [] as Response[],
@@ -164,9 +168,9 @@ function retention(u: Unit) {
     u.stress * 0.018
   )
 }
-function focus(u: Unit, c?: Contact) {
+function focus(b: Battle, u: Unit, c?: Contact) {
   u.mind.primary = c?.number ?? 0
-  u.memory = c ? { x: c.x, y: c.y } : undefined
+  u.memory = c ? fix(b, c) : undefined
   u.source = c?.source
   if (c) u.mind.recheck = undefined
   if (c) u.memoryTime = c.at
@@ -190,7 +194,7 @@ function rank(b: Battle, u: Unit) {
     )
       best = c
   }
-  focus(u, best)
+  focus(b, u, best)
 }
 function makeContact(
   u: Unit,
@@ -260,6 +264,7 @@ function report(
       )
   } else {
     const c = makeContact(u, p, source, at, cue, radius, strength)
+    if (b.revision >= 18 && p.lift != null) c.lift = p.lift
     track = c.number
     stamp(b, c, cue)
     note(
@@ -281,33 +286,69 @@ function report(
   u.nextThink = Math.min(u.nextThink, b.time + reaction(u) * 0.55)
   return { track, result: matching ? 'Updated estimate' : 'New estimate' }
 }
-function noise(b: Battle, u: Unit, from: Point, cue: string, range: number, muffled: boolean) {
+function noise(
+  b: Battle,
+  u: Unit,
+  from: Point,
+  cue: string,
+  range: number,
+  muffled: boolean,
+  rain = false,
+) {
   const error =
     Math.max(1.8, range * (muffled ? 0.26 : 0.14) * (1.32 - u.s.stats.Awareness * 0.025)) *
-    (1 + masking(u, b.time) * 0.65)
+    (1 + masking(u, b.time) * 0.65 + (rain ? 0.35 : 0))
   const point = {
     x: clamp(from.x + (b.rng() - 0.5) * error * 1.65, 0, 100),
     y: clamp(from.y + (b.rng() - 0.5) * error * 1.65, 0, 70),
   }
-  report(b, u, point, 'Sound', cue, error)
+  const result = report(b, u, point, 'Sound', cue, error)
+  if (b.revision >= 18 && (result.result === 'New estimate' || result.result === 'Updated estimate')) {
+    u.mind.heard.unshift({ ...point, origin: fix(b, u), time: b.time, cue, error, muffled, rain })
+    if (u.mind.heard.length > 6) u.mind.heard.pop()
+  }
+}
+export function hearDoor(b: Battle, opener: Unit, door: Box) {
+  if (b.revision < 18) return
+  const from = { x: door.x + door.w / 2, y: door.y + door.d / 2, lift: opener.lift }
+  for (const u of b.units) {
+    if (
+      u.down ||
+      u.reserve ||
+      u.side === opener.side ||
+      u.mind.contacts.some((c) => c.visible && c.id === opener.s.id)
+    )
+      continue
+    const reach = stepRange(b.environment!, u, b.time) + 5
+    if (distance(u, from) > reach) continue
+    const path = soundPath(b.environment!, u, from)
+    if (path.quietCost <= reach) noise(b, u, from, 'Door opening', path.length, path.muffled, path.rain)
+  }
 }
 export function hear(b: Battle, shooter: Unit) {
   for (const u of b.units) {
     if (u.down || u.reserve) continue
     const d = distance(u, shooter)
-    const muffled = !clear(b.boxes, u, shooter, 1.95)
+    const path = b.revision >= 18 ? soundPath(b.environment!, u, shooter) : undefined
+    const muffled = path?.muffled ?? !clear(b.boxes, u, shooter, 1.95)
     const masked = masking(u, b.time)
-    if (!muffled && d < 10) u.mind.noiseUntil = Math.max(u.mind.noiseUntil, b.time + 1.6 * (1 - d / 10))
+    const near = path?.quietCost ?? d
+    if (!muffled && near < 10)
+      u.mind.noiseUntil = Math.max(u.mind.noiseUntil, b.time + 1.6 * (1 - near / 10))
     if (u.side === shooter.side || u.mind.contacts.some((c) => c.visible && c.id === shooter.s.id))
       continue
-    if (d > (muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1 - masked * 13) continue
+    if (
+      (path?.shotCost ?? d) >
+      (!path && muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1 - masked * 13
+    )
+      continue
     if (
       u.mind.contacts.some(
         (c) => b.time - c.at < 0.65 && distance(c, shooter) < Math.max(3, c.precision * 1.4),
       )
     )
       continue
-    noise(b, u, shooter, muffled ? 'Muffled shots' : 'Gunfire', d, muffled)
+    noise(b, u, shooter, muffled ? 'Muffled shots' : 'Gunfire', path?.length ?? d, muffled, path?.rain)
   }
 }
 // Shock supplies a bearing, never a range to the hidden shooter.
@@ -343,7 +384,12 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
     return
   const d = distance(u, mate)
   if (d > 24) return
-  const heard = falling && d < 5.5 && clear(b.boxes, u, mate, 1.95)
+  const heard =
+    falling &&
+    d < 5.5 &&
+    (b.revision >= 18
+      ? soundPath(b.environment!, u, mate).quietCost < 5.5
+      : clear(b.boxes, u, mate, 1.95))
   const seen =
     d <= 24 * visibleFraction(b, u, mate, eyeHeight(u, b.time), 0.35) &&
     (d < 2.5 || facing(u, mate, d) >= Math.cos(senses(u).half)) &&
@@ -388,6 +434,12 @@ function listen(b: Battle, u: Unit) {
     const d = distance(u, v)
     if (d > footRange(u, b.time, v.stance === 'Standing')) continue
     if (u.mind.contacts.some((c) => c.visible && c.id === v.s.id)) continue
+    if (b.revision >= 18) {
+      const path = soundPath(b.environment!, u, v)
+      if (path.quietCost <= stepRange(b.environment!, u, b.time, v.stance === 'Standing'))
+        noise(b, u, v, 'Footsteps', path.length, path.muffled, path.rain)
+      continue
+    }
     const muffled = !clear(b.boxes, u, v, 1.95)
     if (!muffled || d < 5) noise(b, u, v, 'Footsteps', d, muffled)
   }
@@ -476,20 +528,21 @@ export function observeFall(b: Battle, u: Unit, v: Unit) {
   note(b, u, 'Sight', 'Saw ' + tag(c) + ' fall', 'Stopped tracking this contact. Condition unknown.')
   rank(b, u)
 }
-function observeMotion(c: Contact, v: Unit, now: number) {
+function observeMotion(b: Battle, c: Contact, v: Unit) {
+  const now = b.time
   const dt = now - c.at
   if (c.visible && dt > 0) {
     c.vx = c.vx * 0.7 + clamp((v.x - c.x) / dt, -4, 4) * 0.3
     c.vy = c.vy * 0.7 + clamp((v.y - c.y) / dt, -4, 4) * 0.3
   } else if (!c.visible) c.vx = c.vy = 0
-  c.lift = v.lift
+  c.lift = b.revision >= 18 ? (v.lift ?? 0) : v.lift
   c.x = v.x
   c.y = v.y
   c.at = now
 }
 function track(b: Battle, u: Unit, v: Unit, c: Contact) {
   const d = distance(u, v)
-  observeMotion(c, v, b.time)
+  observeMotion(b, c, v)
   c.expires = b.time + retention(u)
   c.clearedSince = undefined
   if (!c.visible) {
@@ -578,14 +631,19 @@ export function perceive(b: Battle, u: Unit) {
       continue
     }
     m.exposure.delete(v.s.id)
+    const seen: Point = { x: v.x, y: v.y, lift: b.revision >= 18 ? (v.lift ?? 0) : undefined }
     if (!c) {
-      c = nearest(m.contacts, v, now, 3, true)
+      c = nearest(m.contacts, seen, now, 3, true)
       if (!c) c = makeContact(u, v, 'Sight', now, 'Visual', 0.75, 0.94)
       c.cued = c.source !== 'Sight'
     }
     if (!c.visible) {
       const matched = m.contacts.filter(
-        (t) => t !== c && t.id == null && distance(t, v) < Math.min(4, Math.max(3, t.precision)),
+        (t) =>
+          t !== c &&
+          t.id == null &&
+          sameLevel(t, seen) &&
+          distance(t, v) < Math.min(4, Math.max(3, t.precision)),
       )
       if (matched.length) {
         c.cued = true
@@ -646,7 +704,7 @@ export function maintain(b: Battle, u: Unit) {
       lose(b, u, c)
       changed = true
     } else {
-      observeMotion(c, v, b.time)
+      observeMotion(b, c, v)
       u.mind.lastSeen = b.time
       c.expires = b.time + retention(u)
       if (c.number === u.mind.primary) {
