@@ -400,7 +400,24 @@ function App() {
               }}
             />
           ) : r ? (
-            <Debrief ui={ui} r={r} replay={() => setReplay({ record: r.record })} />
+            <Debrief
+              ui={ui}
+              r={r}
+              replay={(moment) =>
+                setReplay({
+                  record: moment
+                    ? {
+                        ...r.record,
+                        tick: Math.max(
+                          0,
+                          Math.round((moment.time - (moment.cue === 'Reserves' ? 0 : 3)) * hz),
+                        ),
+                      }
+                    : r.record,
+                  moment,
+                })
+              }
+            />
           ) : (
             <Screen key={page === 'Training' ? page : c.day} ui={ui} />
           )}
@@ -706,15 +723,23 @@ function App() {
             </p>
             <p>
               Issue squad orders from the radio bar. Stress and low leadership delay responses. A
-              withdrawal ends the mission without payment when acknowledged. Space pauses the simulation.
-              Choose Soldier for a close-up, Director to follow the action or Map for the whole
-              battlefield. Select a figure or roster name to follow that soldier. Drag to pan. Use the
-              mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
-              The droplet button hides blood, exposed organs, skull damage, severed limbs and burns
-              without changing injuries. In Playground or a replay, choose Cinema and turn off the
-              personal feed. Press J for Next impact to follow a major injury at half speed. Press J
-              again for the next one. To step through a specific hit, resolve the fight and choose a
-              Battlefield trauma entry under Events. Press Play for a quarter-speed orbit.
+              withdrawal gives survivors up to eight seconds to break contact without payment. Lifeline
+              ends on acknowledgment. Space pauses the simulation. Choose Soldier for a close-up,
+              Director to follow the action or Map for the whole battlefield. Select a figure or roster
+              name to follow that soldier. Drag to pan. Use the mouse wheel or + and − to zoom, 0 to
+              reset the view and 1 through 5 to set playback speed. The droplet button hides blood,
+              exposed organs, skull damage, severed limbs and burns without changing injuries. In
+              Playground or a replay, choose Cinema and turn off the personal feed. Press J for Next
+              impact to follow a major injury at half speed. Press J again for the next one. To step
+              through a specific hit, resolve the fight and choose a Battlefield trauma entry under
+              Events. Press Play for a quarter-speed orbit.
+            </p>
+            <h3>Emergent warfare · v0.10</h3>
+            <p>
+              Four seconds of contested control, or an empty capture zone after 45 seconds, can shift the
+              objective once. The next operation starts on the last ground fought over. The depot stays
+              fixed. Patrols keep one man in four back until pressure, losses or a capture attempt brings
+              them in, with relief due at 14 seconds. A depleted force can break and withdraw.
             </p>
             <h3>Cinema · v0.9.9</h3>
             <p>
@@ -1030,9 +1055,11 @@ function App() {
               can rebuild trust.
             </p>
             <p>
-              When you secure the field, you hold surrendered opponents. Otherwise your surrendered
-              operators enter captivity. Personnel shows return dates and lets you release prisoners, pay
-              for a return or exchange prisoners with the same army.
+              A guard within five metres for two uncontested seconds can hold a prisoner even on
+              withdrawal. Losing contact breaks custody. The side that secures the field takes any
+              remaining prisoners. On a timeout only guarded prisoners are held. Personnel shows return
+              dates and lets you release prisoners, pay for a return or exchange prisoners with the same
+              army.
             </p>
             <h3>Triage · v0.7.2</h3>
             <p>

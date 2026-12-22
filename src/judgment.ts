@@ -25,6 +25,7 @@ export const personalities: Record<Temperament, string> = {
 function patrol(b: Battle, u: Unit) {
   const m = u.mind
   if (
+    b.war?.retreat?.side === u.side ||
     !b.plan.elimination ||
     b.mode(u) === 'Hold' ||
     u.target ||
@@ -123,6 +124,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const arrived = distance(u, u.goal) < 0.2
   const formation = formationPoint(b, u)
   const advance = mode === 'Advance'
+  const zone = b.war?.current.zone ?? 'A'
   const far = !b.plan.elimination && distance(u, b.center) > radius
   const lowAmmo = u.mag + u.ammo === 0
   const confidence = (m.confidence - 55) * 0.25
@@ -205,8 +207,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     const advanceReason = b.plan.elimination
       ? 'Sweep the assigned lane.'
       : far
-        ? 'Move toward zone A.'
-        : 'Move into position inside zone A.'
+        ? 'Move toward zone ' + zone + '.'
+        : 'Move into position inside zone ' + zone + '.'
     add(
       'Advance',
       partner
@@ -222,6 +224,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
               : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
       {
         [mode + ' orders']: go,
+        ...(b.war && far && !danger && !u.pinned && !covering && !u.aid && !b.war.retreat
+          ? b.progress[1 - u.side] >= 2
+            ? { 'Deny capture': 22 }
+            : b.war.phases.length > 1 || b.duration - now < 20
+              ? { 'Objective urgency': 12 }
+              : {}
+          : {}),
         Confidence: confidence,
         'Squad cohesion': coordinated(b, u) ? Math.round((u.squad.cohesion - 65) * 0.22) : 0,
         'Taking initiative': u.squad.status === 'Initiative' ? 9 : 0,
@@ -554,6 +563,11 @@ export function intention(b: Battle, u: Unit) {
       reason: 'Bleeding requires attention. Stop treatment if the danger returns.',
     }
   }
+  if (b.war?.retreat?.side === u.side)
+    return {
+      title: 'Withdraw',
+      reason: 'Fall back to the deployment line. ' + b.war.retreat.reason + '.',
+    }
   if (u.stair) return { title: u.state, reason: 'Changing floors through the stairwell.' }
   if (u.pinned)
     return { title: 'Stay low', reason: 'Pressure is too high to move or fire safely. Wait for a lull.' }

@@ -302,6 +302,7 @@ export interface Plan {
   conditions?: Conditions
   ruins?: Ruin[]
   sector?: import('./sector').Sector
+  relief?: boolean
   triageDrill?: boolean
   deputies?: [number | null, number | null]
   coordination?: [Coordination, Coordination]
@@ -350,7 +351,8 @@ export type Rules =
   | '0.9.7'
   | '0.9.8'
   | '0.9.9'
-export const campaignRules: Rules = '0.9.9'
+  | '0.10.0'
+export const campaignRules: Rules = '0.10.0'
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||
@@ -369,6 +371,7 @@ export const livingRules = (rules: Rules) =>
   rules === '0.9.6-visual' ||
   rules === '0.9.7' ||
   rules === '0.9.8' ||
+  rules === '0.9.9' ||
   rules === campaignRules
 export interface RecordBattle {
   rules?: Rules

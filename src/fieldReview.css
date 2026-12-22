@@ -1,0 +1,68 @@
+.fieldColumns {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.fieldColumns > div {
+  padding: 16px 22px;
+}
+.fieldColumns table {
+  width: 100%;
+  text-align: right;
+  border-collapse: collapse;
+}
+.fieldColumns th:first-child {
+  text-align: left;
+}
+.fieldColumns thead {
+  color: var(--muted);
+}
+.fieldColumns td,
+.fieldColumns th {
+  padding: 5px 0;
+}
+.fieldPhase {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.fieldPhase div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 7px;
+}
+.fieldPhase b {
+  width: 42px;
+}
+.fieldPhase .meter {
+  flex: 1;
+}
+.fieldPhase .meter i {
+  background: currentColor;
+}
+.fieldMoments {
+  border-left: 1px solid var(--line);
+  max-height: 315px;
+  overflow: auto;
+}
+.fieldMoments label {
+  display: block;
+  margin-bottom: 10px;
+}
+.fieldMoments button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  padding: 9px 2px;
+}
+.fieldMoments time {
+  color: var(--gold);
+}
+.fieldMoments button:hover {
+  background: var(--line);
+}

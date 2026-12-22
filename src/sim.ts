@@ -1,3 +1,5 @@
+import { direct, type Cut } from './director'
+import { Warfare } from './warfare'
 import { fieldOutlook, observePressure, type FieldOutlook } from './outlook'
 import { sampleContacts } from './fallContacts'
 import { recordFix } from './experience'
@@ -116,6 +118,7 @@ const patrolNames = {
 type Side = 0 | 1
 export type TerrainEvent = 'door' | 'floor change' | 'smoke'
 export type Event = {
+  cue?: 'Reserves' | 'Withdrawal' | 'Surrender' | 'Custody' | 'Control' | 'Relocation'
   terrain?: TerrainEvent
   handover?: boolean
   decision?: boolean
@@ -378,6 +381,8 @@ export class Battle {
   get time() {
     return this.tick / hz
   }
+  cut?: Cut
+  war?: Warfare
   environment?: Environment
   boxes
   paths
@@ -453,28 +458,30 @@ export class Battle {
     const humanCost = rules.startsWith('0.7.')
     this.revision =
       rules === campaignRules
-        ? 29
-        : rules === '0.9.8' || rules === '0.9.7'
-          ? 28
-          : rules === '0.9.6'
-            ? 27
-            : rules === '0.9.5'
-              ? 26
-              : rules === '0.9.4' || rules === '0.9.6-visual'
-                ? 25
-                : rules === '0.9.3'
-                  ? 24
-                  : rules === '0.9.2'
-                    ? 23
-                    : rules === '0.9.1' || rules === '0.9.5-visual'
-                      ? 22
-                      : rules === '0.9.0'
-                        ? 21
-                        : livingRules(rules)
-                          ? 16 + patch
-                          : humanCost
-                            ? 12 + patch
-                            : Math.min(patch, 11)
+        ? 30
+        : rules === '0.9.9'
+          ? 29
+          : rules === '0.9.8' || rules === '0.9.7'
+            ? 28
+            : rules === '0.9.6'
+              ? 27
+              : rules === '0.9.5'
+                ? 26
+                : rules === '0.9.4' || rules === '0.9.6-visual'
+                  ? 25
+                  : rules === '0.9.3'
+                    ? 24
+                    : rules === '0.9.2'
+                      ? 23
+                      : rules === '0.9.1' || rules === '0.9.5-visual'
+                        ? 22
+                        : rules === '0.9.0'
+                          ? 21
+                          : livingRules(rules)
+                            ? 16 + patch
+                            : humanCost
+                              ? 12 + patch
+                              : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
@@ -573,6 +580,7 @@ export class Battle {
         if (v.convoyIndex == null) for (const p of this.crew) v.squad.casualties.set(p.s.id, 0)
       this.log('Convoy distress call · Both positions confirmed. Pickup at ' + this.pickup + '.')
     }
+    if (this.revision >= 30 && !mission.rescue && !plan.triageDrill) this.war = new Warfare(this)
     for (const u of this.units) {
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s, this.revision >= 24)
@@ -598,6 +606,7 @@ export class Battle {
       }
       u.squad.commander = this.commander(u.side)!.s.id
       u.goal.x += this.center.x - 50
+      u.goal.y += this.center.y - 35
       if (!clear(this.boxes, u, u, 0, 0.42)) u.x = u.side ? 97 : 3
       if (!clear(this.boxes, u.goal, u.goal, 0, 0.42)) u.goal = { ...this.center }
       u.advancing = this.mode(u) === 'Advance'
@@ -607,6 +616,7 @@ export class Battle {
       overwatch(this, 0)
       overwatch(this, 1)
     }
+    this.cut = direct(this)
     this.log(this.name(this.leader) + ' in command', 'neutral', this.leader)
     if (this.revision >= 14 && plan.triageDrill) beginDrill(this)
     for (const u of this.units) recordFix(u, 0)
@@ -687,9 +697,10 @@ export class Battle {
   command(order: Order) {
     if (
       this.pending ||
+      this.war?.retreat ||
       this.outcome ||
       this.order === order ||
-      (order === 'Reinforce' && !this.units.some((u) => u.reserve))
+      (order === 'Reinforce' && !this.allies.some((u) => u.reserve))
     )
       return false
     const delay = 1.4 + (20 - this.leaderSkill) * 0.21 + (this.leader?.stress ?? 0) * 0.022
@@ -702,17 +713,21 @@ export class Battle {
     const o = this.pending!.order
     this.pending = undefined
     if (o === 'Withdraw') {
-      this.finish('Withdrawn')
+      if (this.war) this.war.withdraw(this, 0, 'Radio order')
+      else this.finish('Withdrawn')
       return
     }
     if (o === 'Reinforce') {
-      for (const u of this.allies)
-        if (u.reserve) {
-          u.reserve = false
-          u.state = 'Deploying'
-        }
+      if (this.war) this.war.deploy(this, 0, 'Radio order')
+      else
+        for (const u of this.allies)
+          if (u.reserve) {
+            u.reserve = false
+            u.state = 'Deploying'
+          }
     } else this.order = o
-    this.log(o === 'Reinforce' ? 'Reserves deployed' : o + ' acknowledged', 'good')
+    if (!this.war || o !== 'Reinforce')
+      this.log(o === 'Reinforce' ? 'Reserves deployed' : o + ' acknowledged', 'good')
     for (const u of this.allies) {
       if (!u.down && !u.reserve) {
         u.squad.repeat = u.squad.pending = u.squad.order = undefined
@@ -806,10 +821,14 @@ export class Battle {
     // A supporting rifleman covers the approach from an upstairs window,
     // then rejoins the squad. Aid, danger and explicit orders take priority.
     const post = mode === 'Balanced' ? u.post : undefined
+    const retreating = this.war?.retreat?.side === u.side
     const destination =
-      u.aid?.stop ?? u.cover ?? post ?? u.mind.team.leg?.point ?? formationPoint(this, u) ?? u.goal
+      u.aid?.stop ??
+      (retreating
+        ? u.goal
+        : (u.cover ?? post ?? u.mind.team.leg?.point ?? formationPoint(this, u) ?? u.goal))
     const approach = distance(u, destination) > 0.14 || !!u.lift !== !!destination.lift
-    const push = !!u.aid || u.advancing || !!u.cover
+    const push = retreating || !!u.aid || u.advancing || !!u.cover
     const move =
       approach &&
       (u.aid || u.cover || !hesitating(u, this.time)) &&
@@ -821,7 +840,7 @@ export class Battle {
         u.path = this.paths.find(u, destination)
         if (!u.path.length) {
           u.cover = undefined
-          u.goal = { x: this.center.x, y: 34 + this.rng() * 2 }
+          if (!retreating) u.goal = { x: this.center.x, y: this.center.y - 1 + this.rng() * 2 }
         }
       }
     }
@@ -836,7 +855,8 @@ export class Battle {
     }
     const aligned = (!v || this.time >= u.mind.readyAt) && turn(u, lookAt(this, u), dt)
     u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : u.cover ? 'In cover' : 'Holding'
-    if (u.moving && u.cover) u.state = u.injury ? 'Seeking shelter' : 'Moving to cover'
+    if (u.moving && retreating) u.state = 'Withdrawing'
+    else if (u.moving && u.cover) u.state = u.injury ? 'Seeking shelter' : 'Moving to cover'
     if (u.panickedUntil > this.time) {
       u.state = this.revision >= 12 ? 'Panicking' : 'Shaken'
       return
@@ -1020,6 +1040,10 @@ export class Battle {
   }
   step() {
     if (this.outcome) return
+    this.simulate()
+    if (this.tick % (hz / 4) === 0 || this.outcome) this.cut = direct(this, this.cut)
+  }
+  private simulate() {
     this.tick++
     if (this.environment) {
       this.environment.time = this.time
@@ -1090,13 +1114,19 @@ export class Battle {
         return
       }
     }
+    if (this.war?.update(this, 1 / hz)) return
     const alive = this.units.filter(active)
     const present = alive.filter((u) => !u.lift && distance(u, this.center) <= radius)
+    if (this.war && alive.some((u) => u.side) && alive.some((u) => !u.side)) {
+      const before = this.center
+      this.war.control(this, present, 1 / hz)
+      if (before !== this.center) present.length = 0
+    }
     for (const side of [0, 1] as const) {
       // Clearing the patrol buys time. Only a handoff completes the contract.
       if (this.crew.length && side) continue
       if (!alive.some((u) => u.side === side)) {
-        if (!side && this.units.some((u) => u.reserve)) {
+        if (!side && this.allies.some((u) => u.reserve)) {
           for (const u of this.allies) u.reserve = false
           this.log('Reserves taking over')
         } else {
@@ -1106,7 +1136,7 @@ export class Battle {
       }
       if (this.crew.length || this.plan.elimination || (!side && this.plan.mission.defend)) continue
       if (present.some((u) => u.side === side) && !present.some((u) => u.side !== side)) {
-        if (this.progress[side] === 0)
+        if (!this.war && this.progress[side] === 0)
           this.log(
             (this.plan.adversary ? (side ? 'Red' : 'Gold') : side ? this.plan.mission.enemy : 'PMC') +
               ' securing zone A',

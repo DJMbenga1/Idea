@@ -1,3 +1,4 @@
+import { captured as heldByOpponent, fieldReport } from './warfare'
 import { nightOrder, requisition, warning } from './civilDefence'
 import { patrol, sourceFor, type Station } from './shortwave'
 import { openFreight, type Manifest } from './freight'
@@ -116,6 +117,7 @@ export type Result = {
   notes?: string[]
 }
 export type Report = {
+  field?: ReturnType<typeof fieldReport>
   source?: Station
   supplies?: ReturnSheet
   crew?: ReturnType<typeof rescueReport>
@@ -641,6 +643,26 @@ function status(u: Unit, s: Soldier) {
   return injury || (s.recovery?.length ? 'Recovering' : 'Unhurt')
 }
 
+function battleReason(b: Battle) {
+  const m = b.plan.mission
+  if (m.rescue) return 'Operation Lifeline · ' + b.pickup + ' pickup.'
+  const win = b.outcome === 'Secured'
+  const retreat = b.war?.retreat
+  if (retreat) {
+    if (retreat.side && !win) return 'No operators remained when the patrol fell back.'
+    return (retreat.side ? 'Patrol withdrew. ' : 'Company withdrew. ') + retreat.reason + '.'
+  }
+  if (b.outcome === 'Withdrawn') return 'Withdrawal acknowledged.'
+  if (b.outcome === 'Timed out') return 'Time expired with the objective still contested.'
+  if (b.progress.some((n) => n >= captureTime - 1e-8)) {
+    if (b.war) return (win ? 'Your squad' : 'The patrol') + ' secured zone ' + b.war.current.zone + '.'
+    if (!win) return 'The patrol captured zone A.'
+    return m.map === 3 ? 'Your squad secured the mill.' : 'Your squad secured the junction.'
+  }
+  if (m.defend && b.time >= b.duration && win) return 'Your squad held the depot for the full minute.'
+  return win ? 'The enemy patrol is out of action.' : 'No operators remain in the fight.'
+}
+
 export function settle(c: Company, b: Battle) {
   if (!b.outcome || !c.battle || c.battle.plan.mission.seed !== b.plan.mission.seed) return
   if (b.plan.mission.rescue && c.lifeline) return
@@ -672,9 +694,9 @@ export function settle(c: Company, b: Battle) {
   const field = roster.filter((u) => !u.reserve)
   const supplies = checkIn(c, b, field)
   reconcileMagazines(c)
-  if (b.revision >= 13 && win && !m.rescue) {
+  if (b.revision >= 13 && !m.rescue) {
     for (const v of b.units)
-      if (v.side && v.human.surrendered && !v.dead) {
+      if (v.side && heldByOpponent(b, v)) {
         c.prisoners ??= []
         c.prisoners.push({ name: v.s.name, army: m.enemy, since: c.day, id: c.day + '-' + v.s.id })
         mail(
@@ -689,7 +711,7 @@ export function settle(c: Company, b: Battle) {
   for (const u of roster) {
     const s = c.team.find((p) => p.id === u.s.id)!
     const file = register(c, s)
-    const captured = b.revision >= 13 && !win && u.human.surrendered && !u.dead && !u.lost
+    const captured = heldByOpponent(b, u) && !u.lost
     const notes: string[] = b.revision >= 14 ? careHistory(u, field) : []
     if (!u.reserve) {
       deployed.push(s.id)
@@ -825,6 +847,7 @@ export function settle(c: Company, b: Battle) {
     medical,
   )
   c.reports.unshift({
+    field: fieldReport(b),
     source: sourceFor(c, m),
     ...(supplies ? { supplies } : {}),
     ...(m.rescue ? { crew: rescueReport(b) } : {}),
@@ -836,23 +859,7 @@ export function settle(c: Company, b: Battle) {
     standing: { ...c.standing },
     record: { rules: b.rules, plan, commands: b.orders, tick: b.tick },
     outcome: b.outcome,
-    reason: m.rescue
-      ? 'Operation Lifeline · ' + b.pickup + ' pickup.'
-      : b.outcome === 'Withdrawn'
-        ? 'Withdrawal acknowledged.'
-        : b.outcome === 'Timed out'
-          ? 'Time expired with the objective still contested.'
-          : b.progress.some((n) => n >= captureTime - 1e-8)
-            ? win
-              ? m.map === 3
-                ? 'Your squad secured the mill.'
-                : 'Your squad secured the junction.'
-              : 'The patrol captured zone A.'
-            : m.defend && b.time >= b.duration && win
-              ? 'Your squad held the depot for the full minute.'
-              : win
-                ? 'The enemy patrol is out of action.'
-                : 'No operators remain in the fight.',
+    reason: battleReason(b),
   })
   for (const u of field) {
     const row = results.find((v) => v.id === u.s.id)!

@@ -1,3 +1,4 @@
+import { composition, type Cut } from './director'
 import { rescueCases, nextCase } from './rescue'
 import { graphicEffects, traumaCues, injuryEffect, type TraumaCue } from './trauma'
 import { Channel, PartnerCamera, type SecondFeed } from './paired'
@@ -105,6 +106,27 @@ function FrontTracker({ b, enabled, toggle }: { b: Battle; enabled: boolean; tog
       {readout}
     </button>
   )
+}
+
+function objectiveTitle(b: Battle) {
+  if (b.crew.length) return rescueTitle(b)
+  if (b.plan.triageDrill) return drillResult(b)
+  const retreat = b.war?.retreat
+  if (retreat) {
+    const name = b.plan.adversary ? (retreat.side ? 'Red' : 'Gold') : retreat.side ? 'Patrol' : 'PMC'
+    return name + ' withdrawing · ' + Math.max(0, retreat.until - b.time).toFixed(1) + 's'
+  }
+  if (b.plan.elimination) return 'Elimination · active'
+  if (b.plan.mission.defend) return 'Defend A · 60s'
+  const zone =
+    b.war?.current.zone === 'B'
+      ? b.center.y < 35
+        ? 'B · North'
+        : 'B · South'
+      : b.map === 3
+        ? 'Mill A'
+        : 'Junction A'
+  return zone + ' · Hold ' + captureTime + 's'
 }
 
 const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
@@ -1091,8 +1113,8 @@ export function Live({
       lastUI = -1000,
       saved = b.tick
     const watched = inspecting ? subject : undefined
-    let subjectForCamera: Unit | undefined
-    let cut = -10
+    let previousCut: Cut | undefined
+    let lastFrame = -1
     let lastDraw = '',
       refreshAt = 0
     function loop(now: number) {
@@ -1160,44 +1182,14 @@ export function Live({
           cam.zoom = 1
         }
       }
-      if (director && !aiming) {
-        if (
-          !subjectForCamera ||
-          b.time - cut > 4.5 ||
-          (b.time - cut > 1.8 &&
-            b.units.some((u) => u !== subjectForCamera && b.time - u.woundTime < 0.3))
-        ) {
-          const priority = (u: Unit) =>
-            b.time - u.woundTime < 0.9
-              ? 30
-              : u.down
-                ? -20
-                : (b.time - u.lastShot < 0.7 ? 9 : 0) +
-                  (u.aid || u.drag ? 14 : 0) +
-                  (u.pinned ? 6 : 0) +
-                  (u.target ? 4 : 0) -
-                  (subjectForCamera === u ? 5 : 0)
-          subjectForCamera = b.units
-            .filter((u) => !u.reserve && u.evacuatedAt == null)
-            .sort((a, c) => priority(c) - priority(a))[0]
-          cut = b.time
-        }
-        if (subjectForCamera) {
-          const close = b.time - subjectForCamera.woundTime < 2
-          const desired =
-            close || subjectForCamera.aid || subjectForCamera.drag
-              ? 9
-              : subjectForCamera.target
-                ? 6.1
-                : 3.6
-          cam.x +=
-            (subjectForCamera.x +
-              Math.cos(subjectForCamera.face) * (close || subjectForCamera.aid?.started ? 0.55 : 2.3) -
-              cam.x) *
-            0.14
-          cam.y += (screenY(b, subjectForCamera, 1.5) - cam.y) * 0.14
-          cam.zoom += (desired - cam.zoom) * 0.08
-        }
+      if (director && !aiming && b.cut) {
+        const frame = composition(b, b.cut)
+        const mix = previousCut !== b.cut ? 1 : 1 - Math.exp(-12 * Math.max(0, b.time - lastFrame))
+        cam.x += (frame.x - cam.x) * mix
+        cam.y += (frame.y - cam.y) * mix
+        cam.zoom += (frame.zoom - cam.zoom) * mix
+        previousCut = b.cut
+        lastFrame = b.time
       }
       if (cinema && focus && canvas.current) {
         shot.current.frame(
@@ -1534,6 +1526,11 @@ export function Live({
             className="renderMode"
             title={'Simulation v' + b.rules + (software ? ' · Software 3D' : ' · WebGL 3D')}
           >
+            {director && b.cut && (
+              <b className="gold">
+                {b.cut.label} · {last(b.cut.subject.s)}
+              </b>
+            )}
             {blackout && (
               <b className="powerState" data-alert={b.time >= blackout.siren && b.time < blackout.cut}>
                 {b.time < blackout.siren
@@ -1997,17 +1994,7 @@ export function Live({
           ) : (
             <div className="intel">
               <section className="capture">
-                <label>
-                  {rescue
-                    ? rescueTitle(b)
-                    : drill
-                      ? drillResult(b)
-                      : b.plan.elimination
-                        ? 'Elimination · active'
-                        : b.plan.mission.defend
-                          ? 'Defend A · 60s'
-                          : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') + captureTime + 's'}
-                </label>
+                <label>{objectiveTitle(b)}</label>
                 {!exercise &&
                   b.progress.map((n, i) =>
                     b.plan.elimination ? (
@@ -2190,6 +2177,7 @@ export function Live({
                     'secondary ' + (order === b.order ? 'current' : order === 'Withdraw' ? 'red' : '')
                   }
                   disabled={
+                    !!b.war?.retreat ||
                     !!b.pending ||
                     b.order === order ||
                     (order === 'Reinforce' && !b.allies.some((u) => u.reserve))
@@ -2213,7 +2201,9 @@ export function Live({
             {rescue
               ? 'Only completed evacuations earn payment.'
               : 'Survivors will return to base without a payout.'}{' '}
-            Radio delay still applies.
+            Radio delay still applies.{' '}
+            {b.war &&
+              'After acknowledgment your squad can come under fire for up to eight seconds while falling back.'}
           </p>
           <div className="actions">
             <button className="secondary" onClick={() => ask(false)}>

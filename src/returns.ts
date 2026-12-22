@@ -1,3 +1,4 @@
+import { captured } from './warfare'
 import { acceptsMagazine, weapons } from './model'
 import type { Company } from './campaign'
 import { addAsset, caliber, issued, spec, syncIssue, type Asset } from './logistics'
@@ -29,13 +30,13 @@ export function checkIn(c: Company, b: Battle, field: Unit[]): ReturnSheet | und
   }
   const mags = new Map<string, { carrier: Unit; rounds: number }>()
   const leftBehind = (u: Unit) =>
-    !secured && (u.dead || u.human.surrendered || !!u.lost) && u.evacuatedAt == null
+    (captured(b, u) || (!secured && (u.dead || !!u.lost))) && u.evacuatedAt == null
   for (const u of field) {
     for (const m of [u.inserted, ...u.spares]) if (m) mags.set(m.id, { carrier: u, rounds: m.rounds })
   }
   for (const u of field) {
     const kit = u.s.equipment
-    const away = u.dead || u.lost || (b.revision >= 13 && !secured && u.human.surrendered)
+    const away = u.dead || u.lost || captured(b, u)
     const items = issued(c, u.s.id)
     // Matches in progress before migration have the old feed and per-shot bill.
     if (!kit) {

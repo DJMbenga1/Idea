@@ -51,7 +51,7 @@ export function condition(u: Unit) {
   if (u.dead) return 'Killed'
   if (u.evacuatedAt != null) return 'Evacuated'
   if (u.draggedBy?.drag?.linked) return 'Being evacuated'
-  if (u.human.surrendered) return 'Surrendered'
+  if (u.human.surrendered) return u.human.guard != null ? 'Detained' : 'Surrendered'
   if (u.down)
     return u.bleeding > 0.05
       ? 'Bleeding out'

@@ -1,3 +1,5 @@
+import { FieldReview } from './fieldReview'
+import { openingZone, reliefSize } from './warfare'
 import { PowerNote } from './civilDesk'
 import { warning } from './civilDefence'
 import { openFreight } from './freight'
@@ -664,6 +666,17 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                 {plan.sector?.walls.length ?? 0} · Open doors {plan.sector?.doors.length ?? 0}
               </small>
             )}
+            {!m.rescue && (
+              <small>
+                {openingZone(plan) && (
+                  <b className="gold">Previous fighting moved the objective to B. </b>
+                )}
+                {!m.defend && 'A stalemate can shift the objective once. '}
+                {sourceFor(c, m)
+                  ? reliefSize(m.count) + ' patrol reserves.'
+                  : 'Larger patrols can call reserves.'}
+              </small>
+            )}
             <div className="mapPreview">
               <Preview plan={plan} identified={!!sourceFor(c, m)} />
             </div>
@@ -1269,7 +1282,15 @@ export function Reports({ ui }: { ui: UI }) {
     </div>
   )
 }
-export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => void }) {
+export function Debrief({
+  ui,
+  r,
+  replay,
+}: {
+  ui: UI
+  r: Report
+  replay: (e?: import('./sim').Event) => void
+}) {
   const m = r.record.plan.mission
   const talks = ui.c.team.filter((s) => {
     const f = ui.c.files[s.id]
@@ -1308,13 +1329,14 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
                 Off duty
               </button>
             )}
-            <button className="secondary" onClick={replay}>
+            <button className="secondary" onClick={() => replay()}>
               <Play size={14} />
               Replay
             </button>
           </div>
         </div>
       </section>
+      <FieldReview report={r.field} review={replay} />
       {r.supplies && (
         <section className="panel">
           <PanelTitle title="Quartermaster return" link="Open armory" click={() => ui.go('Armory')} />
@@ -1350,6 +1372,7 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
         r.record.rules === '0.9.6' ||
         r.record.rules === '0.9.7' ||
         r.record.rules === '0.9.8' ||
+        r.record.rules === '0.9.9' ||
         r.record.rules === campaignRules) && (
         <section className="panel talkQueue">
           <label>Combat strain</label>
@@ -1358,6 +1381,7 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
             (r.record.rules === '0.9.6' ||
               r.record.rules === '0.9.7' ||
               r.record.rules === '0.9.8' ||
+              r.record.rules === '0.9.9' ||
               r.record.rules === campaignRules) && (
               <button className="secondary" onClick={() => ui.barracks()}>
                 [B] Barracks · {ui.c.team.filter(tired).length} tired
