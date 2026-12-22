@@ -1,0 +1,35 @@
+// Exercise the packaged executable in a disposable profile, without browser downloads.
+import { _electron as electron } from 'playwright-core'
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { resolve, join } from 'node:path'
+
+const profile = await mkdtemp(join(tmpdir(), 'blackridge-test-'))
+const [executablePath, ...args] = process.argv.slice(2)
+const game = await electron.launch({
+  executablePath: resolve(executablePath),
+  args: ['--user-data-dir=' + profile, ...args],
+})
+try {
+  const page = await game.firstWindow()
+  await page.locator('#root > *').first().waitFor()
+  assert.equal(page.url(), 'blackridge://game/')
+  assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.includes('combined')))
+  for (const [width, height] of [
+    [1280, 720],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.keyboard.press('r')
+    const replay = page.getByRole('button', { name: /space.*replay/i })
+    await replay.waitFor()
+    await page.keyboard.press('Escape')
+    await replay.waitFor({ state: 'hidden' })
+    console.log('Launched Blackridge and checked radio controls at', width, height)
+  }
+} finally {
+  await game.close()
+  await rm(profile, { recursive: true, force: true, maxRetries: 3 })
+}
