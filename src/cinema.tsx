@@ -1,3 +1,5 @@
+import { burn, burnout, flareEvent, ignition } from './flare'
+import { crossing, weatherEvent } from './weather'
 import { intention } from './judgment'
 import { journal } from './psychology'
 import { upstairs } from './floors'
@@ -167,6 +169,20 @@ export function highlights(b: Battle, id: number, personal = false) {
   const events: { tick: number; label: string }[] = []
   const add = (seconds: number | undefined, label: string) => {
     if (seconds != null && seconds >= 0) events.push({ tick: Math.round(seconds * hz), label })
+  }
+  const env = b.environment
+  if (env?.flare) {
+    for (const age of [ignition, ignition + burn / 2, burnout]) {
+      const at = env.flare.start + age
+      if (Math.round(at * hz) <= b.tick) add(at, flareEvent(env.flare, at)!)
+    }
+  }
+  const front = env?.conditions.front
+  if (env && front) {
+    for (const offset of [0, crossing / 2, crossing]) {
+      const at = front.start + offset
+      if (at <= b.time) add(at, weatherEvent(env.conditions, at)!)
+    }
   }
   for (const s of u.shotLog)
     events.push({ tick: s.tick, label: personal ? 'Shot' : 'Shot · ' + s.target })

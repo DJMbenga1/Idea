@@ -211,3 +211,20 @@ test('both grips track the casualty shoulders as the rescuer turns', () => {
     }
   }
 })
+
+test('Cinema indexes flare and weather changes only after the event has occurred', () => {
+  const b = new Battle(
+    toPlan(
+      defaults({ light: 'Night', weather: 'Clear', wind: 'East', front: { weather: 'Rain', start: 5 } }),
+    ),
+  )
+  assert.ok(b.launchFlare(28, 35))
+  const cues = () =>
+    highlights(b, b.units[0].s.id, true).filter((e) => /^(Flare|Weather) /.test(e.label))
+  assert.deepEqual(cues(), [])
+  while (b.time < 5) b.step()
+  assert.deepEqual(cues(), [
+    { tick: 80, label: 'Flare ignited' },
+    { tick: 200, label: 'Weather changing · Clear to Rain' },
+  ])
+})

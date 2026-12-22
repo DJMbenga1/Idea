@@ -397,6 +397,31 @@ function App() {
               must see the enemy before firing. Radio reports and sighting histories mark the ground
               floor with G and the upper floor with 2F.
             </p>
+            <h3>Shifting weather · v0.8.3</h3>
+            <p>
+              In Playground, choose Wind to for the direction smoke drifts. Leave Changes to on Steady or
+              pick a second weather condition and a start time. Drag Forecast to preview the next 20
+              seconds of changing weather. In calm air the whole map changes together.
+            </p>
+            <p>
+              Press W or click the forecast during a battle to toggle the moving front marker. In the
+              Inspector, Next weather change pauses at the start, midpoint and end of the crossing.
+              Compare Contacts and Hearing on either side. Rain slows exposed soldiers, masks footsteps
+              and disperses smoke faster. The contract briefing shows the forecast before deployment.
+            </p>
+            <h3>Illumination flares · v0.8.4</h3>
+            <p>
+              At dusk or night, press L or click Flare to pause and aim. The dashed ring marks the
+              initial reach of the light. With wind, the dotted ring shows where the light will end up.
+              Click the map to launch or move the reticle with the arrows and press Enter. Hold Shift for
+              five-metre steps. Esc cancels. You have one flare per battle.
+            </p>
+            <p>
+              The flare ignites after two seconds and burns for sixteen. It can expose either squad.
+              Trees and buildings cast shadows. Smoke, rain and fog weaken the light. In Inspector,
+              choose Next flare to pause at ignition, halfway and burnout. Open Contacts to compare flare
+              exposure with the soldier’s total local light.
+            </p>
             <h3>Squad coordination</h3>
             <p>
               Open Team and choose Next formation to follow a soldier’s instructions. Leaders call for a

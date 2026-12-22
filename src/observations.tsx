@@ -13,7 +13,7 @@ import {
 import { distance } from './arena'
 import { last } from './model'
 import { bearing, certainty, currentContact, spread, tag, type Contact } from './perception'
-import { rainNoise, stepRange } from './acoustics'
+import { stepRange } from './acoustics'
 import { masking, footRange, levelLabel, type Observation } from './evidence'
 import { timecode } from './analysis'
 import { hz, type Unit, type Battle } from './sim'
@@ -22,7 +22,7 @@ type Seek = (tick: number) => void
 const icons = { Radio, Sound: Ear, Sight: Eye }
 export function Listening({ b, u, now, seek }: { b: Battle; u: Unit; now: number; seek: Seek }) {
   const env = b.revision >= 18 ? b.environment : undefined
-  const wet = env && rainNoise(env, u)
+  const wet = env?.exposedRain(u) ?? 0
   const loss = masking(u, now)
   const hearing = env ? stepRange(env, u, now) : footRange(u, now)
   return (
@@ -38,7 +38,7 @@ export function Listening({ b, u, now, seek }: { b: Battle; u: Unit; now: number
       </div>
       <div className="earScale">
         {Array.from({ length: 24 }, (_, i) => (
-          <i key={i} className={i < Math.round(24 * (1 - loss) * (wet ? 0.68 : 1)) ? 'audible' : ''} />
+          <i key={i} className={i < Math.round(24 * (1 - loss) * (1 - 0.32 * wet)) ? 'audible' : ''} />
         ))}
       </div>
       <div className="mindLine">

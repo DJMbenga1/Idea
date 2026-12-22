@@ -15,10 +15,11 @@ export type Heard = Point & {
 }
 
 export function rainNoise(env: Environment, p: Point) {
-  return env.conditions.weather === 'Rain' && !env.sheltered(p)
+  return env.exposedRain(p) > 0
 }
 export function stepRange(env: Environment, listener: Unit, now: number, standing = true) {
-  return footRange(listener, now, standing) * (rainNoise(env, listener) ? 0.68 : 1)
+  const wet = env.exposedRain(listener)
+  return footRange(listener, now, standing) * (wet === 1 ? 0.68 : 1 - wet * 0.32)
 }
 
 // A direct sound path at chest height. Intersect the vertical interval as
@@ -59,7 +60,7 @@ export function soundPath(env: Environment, listener: Point, source: Point) {
     const z = start + dz * t - elevation(env, x, y)
     if (z <= 0) ridge = true
     if (z < 2.4) brush += env.density({ x, y })
-    if (rainNoise(env, { x, y, lift: z })) wet++
+    wet += env.exposedRain({ x, y, lift: z })
   }
   if (ridge) barrier += 5
   const sample = n ? span / n : 0

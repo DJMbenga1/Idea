@@ -1,7 +1,10 @@
 import { surfaceDetail, groundDamage } from './surface'
+import { winds } from './weather'
+import { flareAt, flareLight } from './flare'
+import { flareMarker } from './flareView'
 import { Environment } from './environment'
 import { floorView, type Floor, type FloorView } from './floors'
-import { cutaway, undergrowth, lighting, weather, yard } from './atmosphere'
+import { cutaway, undergrowth, lighting, weather, yard, frontLine } from './atmosphere'
 import { pickupPoint, convoy } from './lifeline'
 import { needsAid, urgency, untreatedSeconds } from './triage'
 import { solid } from './tumble'
@@ -387,7 +390,7 @@ function ground(
   g.restore()
   g.restore()
 }
-export function Preview({ plan }: { plan: Plan }) {
+export function Preview({ plan, time = 0 }: { plan: Plan; time?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const g = ref.current!.getContext('2d')!
@@ -402,8 +405,13 @@ export function Preview({ plan }: { plan: Plan }) {
         env?.boxes ?? arena(plan.mission.map, plan.placements),
         plan.elimination || plan.mission.rescue,
         env,
+        undefined,
+        time,
       )
-      if (env) weather(g, env, 0)
+      if (env) {
+        weather(g, env, time)
+        frontLine(g, env, time, 9)
+      }
       const y = 25 + (plan.route === 'North' ? -8 : plan.route === 'South' ? 8 : 0)
       const other = plan.adversary?.route
       const enemyY = 25 + (other === 'North' ? -8 : other === 'South' ? 8 : 0)
@@ -444,7 +452,7 @@ export function Preview({ plan }: { plan: Plan }) {
     return () => {
       mounted = false
     }
-  }, [plan])
+  }, [plan, time])
   return (
     <canvas
       style={{ width: '100%', height: '100%' }}
@@ -521,6 +529,16 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
       sy = dy / Math.max(2, d)
     }
   }
+  const flare = env?.flare && flareAt(env.flare, env.wind, b.time)
+  if (env && flare) {
+    const strength = flareLight(env, u, flare)
+    if (strength > light) {
+      const height = Math.max(1, flare.altitude - altitude(env, u))
+      sx = (flare.x - u.x) / height
+      sy = (flare.y - u.y) / height
+      light = strength
+    }
+  }
   const project = ([x, y, z]: number[]) => [
     (x * c - y * s - z * sx) * size,
     (x * s + y * c - z * sy) * size * scaleY,
@@ -571,7 +589,7 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
     !u.lift &&
     !u.stair &&
     u.stance !== 'Prone' &&
-    env.conditions.weather !== 'Rain' &&
+    env.rain(u) < 0.3 &&
     g.getTransform().a > 20 &&
     !env.homes.some((room) => inside(room, u))
   for (const l of p.limbs) {
@@ -788,8 +806,9 @@ function flash(g: Ctx, x: number, y: number, r: number) {
   g.fillRect(x - r, y - r, r * 2, r * 2)
 }
 // A feathered, wind-advected puff in projected world space.
-function puff(g: Ctx, x: number, y: number, r: number, wind: number, age: number) {
-  x += wind * age * 0.42
+function puff(g: Ctx, x: number, y: number, r: number, wind: Environment['wind'], age: number) {
+  x += winds[wind].x * age * 0.42
+  y += winds[wind].y * age * 0.42 * scaleY
   const grad = g.createRadialGradient(x, y, 0, x, y, r)
   grad.addColorStop(0, '#f5e8cd56')
   grad.addColorStop(0.52, '#dccbb431')
@@ -880,7 +899,7 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorVi
           e.x + (x - e.x) * 0.28,
           cy * 0.16 + y * 0.84 - age * 0.77,
           0.14 + age * 0.58,
-          b.environment?.wind ?? 0,
+          b.environment?.wind ?? 'Calm',
           age,
         )
     }
@@ -927,6 +946,7 @@ export function draw(
   cinema = false,
   floor: Floor = 'Auto',
   hearing = false,
+  showFront = false,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -965,7 +985,7 @@ export function draw(
   groundDamage(g, b, !observer, floors)
   if (scale > 42) spentAmmo(g, fx, b, time, floors, observer)
   if (!observer || b.environment) stains(g, b, gore && !observer, time, floors)
-  if (b.environment)
+  if (b.environment) {
     weather(
       fx,
       b.environment,
@@ -973,6 +993,10 @@ export function draw(
       floors,
       cinema && focus && cam.zoom > 7 ? { back: g, subject: focus } : undefined,
     )
+    if (showFront) frontLine(overlay, b.environment, b.time, scale)
+    if (!cinema && b.environment.flare && !flight && !collapse)
+      flareMarker(overlay, b.environment, scale)
+  }
   if (!cinema && observer && shown.includes(observer) && hearing)
     hearingField(overlay, b, observer, scale, (p) => screenY(b, p))
   for (const u of shown) {
@@ -1126,7 +1150,7 @@ export function draw(
           mx + Math.cos(u.face) * drift,
           my + Math.sin(u.face) * drift * scaleY - age * (0.59 + j * 0.17),
           age * 0.38 + 0.09,
-          b.environment?.wind ?? 0,
+          b.environment?.wind ?? 'Calm',
           age,
         )
       }

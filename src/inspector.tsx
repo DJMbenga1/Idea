@@ -1,3 +1,5 @@
+import { flareAge, burnout, radius as flareRadius, flareAt } from './flare'
+import { crossing } from './weather'
 import { sameLevel, levelLabel } from './evidence'
 import { bond, breakingPoint, pressure, tunnelVision } from './human'
 import type { ReviewCollapse } from './collapseReview'
@@ -299,6 +301,9 @@ function Contacts({
   const { half, range } = senses(u)
   const list = [...u.mind.contacts].sort((a, b) => b.priority - a.priority)
   const now = u.down ? u.fell : b.time
+  const env = b.environment
+  const source = env?.flare && flareAt(env.flare, env.wind, now)
+  const strength = env?.flareStrength(u, now)
   const areas = u.mind.sectors.filter(
     (s) => !list.some((c) => sameLevel(c, s) && distance(s, c) < 8) && s.until > now,
   )
@@ -334,9 +339,23 @@ function Contacts({
               <label>Local light</label>
               <span>
                 {Math.round(b.environment.illumination(u, now, b.units) * 100)}% ·{' '}
-                {b.environment.sheltered(u) ? 'Sheltered' : b.environment.conditions.weather}
+                {b.environment.sheltered(u) ? 'Sheltered' : b.environment.localWeather(u)}
               </span>
             </div>
+            {env && source && (
+              <div className="mindLine">
+                <label>Flare light</label>
+                <span>
+                  {distance(u, source) >= flareRadius
+                    ? 'Out of range'
+                    : env.sheltered(u)
+                      ? 'Sheltered'
+                      : strength
+                        ? Math.max(1, Math.round(strength * 100)) + '%'
+                        : 'In shadow'}
+                </span>
+              </div>
+            )}
             <div className="mindLine">
               <label>Concealment</label>
               <span>
@@ -694,6 +713,7 @@ export function StudyControls({
   seek,
   next,
   furthest,
+  hasFlare,
   medical,
 }: {
   medical?: boolean
@@ -702,6 +722,7 @@ export function StudyControls({
   seek: Seek
   next: (stop: Stop) => void
   furthest: number
+  hasFlare: boolean
 }) {
   const [stop, setStop] = useState<Stop>(medical ? 'pressure' : 'decision')
   return (
@@ -729,7 +750,15 @@ export function StudyControls({
       </button>
       <div className="studyNext">
         <button
-          disabled={!!b.outcome || (u.down && stop !== 'command' && !fieldEvent(stop))}
+          disabled={
+            !!b.outcome ||
+            (stop === 'flare' &&
+              !!b.environment?.flare &&
+              flareAge(b.environment.flare, b.time) >= burnout) ||
+            (stop === 'weather change' &&
+              b.time >= (b.environment?.conditions.front?.start ?? 0) + crossing) ||
+            (u.down && stop !== 'command' && !fieldEvent(stop))
+          }
           onClick={() => next(stop)}
           title={
             fieldEvent(stop)
@@ -749,6 +778,8 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter((s) => s !== 'flare' || hasFlare)
+              .filter((s) => s !== 'weather change' || b.environment?.conditions.front)
               .filter((s) => s !== 'sound' || b.revision >= 18)
               .filter(
                 (s) =>

@@ -147,5 +147,7 @@ test('a v0.8.0 replay retains the original rain, identification and smoke rules'
   assert.equal(b.tick, 2119)
   assert.equal(b.outcome, 'Defeated')
   assert.equal(new Battle(plan, '0.8.1').revision, 17)
-  assert.equal(new Battle(plan).revision, 18)
+  assert.equal(new Battle(plan, '0.8.2').revision, 18)
+  assert.equal(new Battle(plan, '0.8.3').revision, 19)
+  assert.equal(new Battle(plan).revision, 20)
 })

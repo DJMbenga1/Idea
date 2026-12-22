@@ -1,3 +1,5 @@
+import { fieldConditions, windNames, windTo, winds, weathers, crossing } from './weather'
+import type { Wind, Weather } from './model'
 import { daylight } from './environment'
 import { originCall, taskName } from './cooperation'
 import { judgmentCount, timecode } from './analysis'
@@ -438,6 +440,9 @@ const tools = [
   ['vertical', 'Wall ↕'],
 ] as const
 function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[]) => void }) {
+  const [previewOffset, scrub] = useState(crossing / 2)
+  const front = plan.conditions?.front
+  const time = front ? Math.max(0, front.start + previewOffset) : 0
   const [tool, select] = useState<Placement['shape']>()
   const [cursor, hover] = useState<Placement>()
   const [notice, hint] = useState('')
@@ -482,7 +487,7 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
         onMouseLeave={() => hover(undefined)}
         onClick={tool ? (e) => place(position(e)) : undefined}
       >
-        <Preview plan={plan} />
+        <Preview plan={plan} time={time} />
         {tool &&
           placed.map((p, i) => (
             <button
@@ -507,6 +512,22 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
           />
         )}
       </div>
+      {front && plan.conditions && (
+        <div className="weatherScrubber">
+          <label htmlFor="forecastPreview">Forecast · {time}s</label>
+          <span>{plan.conditions.weather}</span>
+          <input
+            id="forecastPreview"
+            type="range"
+            aria-label="Preview weather at second"
+            min={0}
+            max={front.start + crossing}
+            value={time}
+            onChange={(e) => scrub(+e.target.value - front.start)}
+          />
+          <span>{front.weather}</span>
+        </div>
+      )}
       <div className="coverTools">
         <button
           className="text gold"
@@ -552,7 +573,7 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
               ? placed.length + ' placed · Changing terrain resets cover'
               : plan.conditions
                 ? 'Wind ' +
-                  (plan.mission.seed % 2 ? '→ E' : '← W') +
+                  winds[windTo(plan.conditions, plan.mission.seed)].label +
                   (map === 2
                     ? '  ·  Thick brush slows movement and conceals low stances'
                     : '  ·  Striped stairs lead to upper windows')
@@ -978,7 +999,9 @@ export function Playground() {
     )
   const plan = toPlan({
     ...setup,
-    conditions: livingRules(version) ? (setup.conditions ?? daylight) : undefined,
+    conditions: livingRules(version)
+      ? fieldConditions(setup.conditions ?? daylight, version)
+      : undefined,
   })
   function exercise(drill: Plan) {
     if (livingRules(version)) run({ ...drill, conditions: plan.conditions })
@@ -1109,7 +1132,9 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={currentRules}>v{currentRules} — Battlefield acoustics</option>
+                  <option value={currentRules}>v{currentRules} — Illumination flares</option>
+                  <option value="0.8.3">v0.8.3 — Shifting weather</option>
+                  <option value="0.8.2">v0.8.2 — Battlefield acoustics</option>
                   <option value="0.8.1">v0.8.1 — Floors and visibility</option>
                   <option value="0.8.0">v0.8.0 — The living battlefield</option>
                   <option value="0.7.3">v0.7.3 — Lifeline</option>
@@ -1160,7 +1185,18 @@ export function Playground() {
                             key={weather}
                             aria-pressed={weather === setup.conditions?.weather}
                             className={weather === setup.conditions?.weather ? 'on' : ''}
-                            onClick={() => update({ conditions: { ...setup.conditions!, weather } })}
+                            onClick={() =>
+                              update({
+                                conditions: {
+                                  ...setup.conditions!,
+                                  weather,
+                                  front:
+                                    setup.conditions?.front?.weather === weather
+                                      ? undefined
+                                      : setup.conditions?.front,
+                                },
+                              })
+                            }
                           >
                             <Icon size={15} />
                             {weather}
@@ -1169,6 +1205,82 @@ export function Playground() {
                       })}
                     </div>
                   </>
+                )}
+                {(version === currentRules || version === '0.8.3') && plan.conditions && (
+                  <div className="weatherSetup">
+                    <label>
+                      Wind to
+                      <select
+                        aria-label="Wind to"
+                        value={plan.conditions.wind ?? ''}
+                        onChange={(e) =>
+                          update({
+                            conditions: {
+                              ...plan.conditions!,
+                              wind: (e.target.value || undefined) as Wind | undefined,
+                            },
+                          })
+                        }
+                      >
+                        <option value="">Seed · {setup.seed % 2 ? 'East' : 'West'}</option>
+                        {windNames.map((w) => (
+                          <option key={w} value={w}>
+                            {w}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Changes to
+                      <select
+                        aria-label="Changes to"
+                        value={plan.conditions.front?.weather ?? ''}
+                        onChange={(e) =>
+                          update({
+                            conditions: {
+                              ...plan.conditions!,
+                              front: e.target.value
+                                ? {
+                                    weather: e.target.value as Weather,
+                                    start: plan.conditions?.front?.start ?? 5,
+                                  }
+                                : undefined,
+                            },
+                          })
+                        }
+                      >
+                        <option value="">Steady</option>
+                        {weathers
+                          .filter((w) => w !== plan.conditions!.weather)
+                          .map((w) => (
+                            <option key={w}>{w}</option>
+                          ))}
+                      </select>
+                    </label>
+                    <label>
+                      Starts
+                      <select
+                        aria-label="Weather change starts"
+                        disabled={!plan.conditions.front}
+                        value={plan.conditions.front?.start ?? ''}
+                        onChange={(e) =>
+                          update({
+                            conditions: {
+                              ...plan.conditions!,
+                              front: { ...plan.conditions!.front!, start: +e.target.value },
+                            },
+                          })
+                        }
+                      >
+                        {!plan.conditions.front && <option value="">—</option>}
+                        {[5, 10, 20, 40].map((t) => (
+                          <option key={t} value={t}>
+                            {t} s
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
                 )}
                 <label>Objective</label>
                 <div className="segments">

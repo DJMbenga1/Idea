@@ -1,3 +1,4 @@
+import { forecastText } from './weather'
 import { forecast } from './environment'
 import { type ReactNode, useState, useEffect, useRef } from 'react'
 import {
@@ -487,10 +488,7 @@ export function Board({ ui }: { ui: UI }) {
                 <h2>Operation {m.name}</h2>
               </div>
               <p>{m.story}</p>
-              <small>
-                Field conditions · {forecast(m).light} · {forecast(m).weather} · Wind to the{' '}
-                {m.seed % 2 ? 'east' : 'west'}
-              </small>
+              <small>Field conditions · {forecastText(forecast(m), m.seed)}</small>
               <Details m={m} />
               <button className="secondary wide" onClick={() => ui.brief(m)}>
                 Review contract <ArrowRight />
@@ -547,10 +545,10 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             <Parties m={m} />
             <Location m={m} c={c} />
             <p>{m.story}</p>
-            <small>
-              Field conditions · {conditions.light} · {conditions.weather} · Wind to the{' '}
-              {m.seed % 2 ? 'east' : 'west'}
-            </small>
+            <small>Field conditions · {forecastText(conditions, m.seed)}</small>
+            {conditions.light !== 'Day' && (
+              <small>One illumination flare available · Press L during battle</small>
+            )}
             <Details m={m} />
             <small>
               {m.adjustment === 0

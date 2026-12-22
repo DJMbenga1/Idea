@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
     "battlefield": "tsx scripts/battlefield.ts",
+    "fronts": "tsx scripts/fronts.ts",
+    "flares": "tsx scripts/flares.ts",
     "standalone": "npm run build && node scripts/standalone.mjs",
     "study": "tsx scripts/study.ts",
     "physics": "tsx scripts/physics.ts",

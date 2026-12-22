@@ -1,5 +1,5 @@
 import { altitude, type Point } from './arena'
-import { rainNoise, soundPath } from './acoustics'
+import { soundPath } from './acoustics'
 import { reflection } from './echo'
 import { observable } from './field'
 import { eyeHeight } from './body'
@@ -145,9 +145,11 @@ export class BattleAudio {
   play(b: Battle, since: number, observer?: Unit, hearing = false) {
     const env = b.environment
     const listener = this.focus
-    if (env?.conditions.weather === 'Rain') {
-      const exposed = !listener || rainNoise(env, listener)
-      this.rain.gain.setTargetAtTime(exposed ? 0.105 : 0.026, this.ctx.currentTime, 0.12)
+    const c = env?.conditions
+    if (b.revision >= 18 && env && (c?.weather === 'Rain' || c?.front?.weather === 'Rain')) {
+      const rain = env.rain(listener ?? this.ear)
+      const sheltered = listener && env.sheltered(listener)
+      this.rain.gain.setTargetAtTime(rain * (sheltered ? 0.026 : 0.105), this.ctx.currentTime, 0.12)
     }
     // A heard-only contact has no reliable floor or emitter. Place it at
     // the listener's best estimate, never at the hidden unit's coordinates.

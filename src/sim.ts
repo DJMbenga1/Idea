@@ -1,5 +1,7 @@
 import { eject } from './spent'
+import { flareEvent } from './flare'
 import { restorePiles } from './sector'
+import { fieldConditions, weatherEvent } from './weather'
 import { daylight, Environment } from './environment'
 import { overwatch, checkPost } from './buildings'
 import { beginDrill, drillResult, needsAid } from './triage'
@@ -432,7 +434,11 @@ export class Battle {
     this.center = objective(mission.defend)
     this.duration = mission.defend ? 60 : limit
     if (livingRules(rules))
-      this.environment = new Environment(plan, plan.conditions ?? daylight, rules === '0.8.0')
+      this.environment = new Environment(
+        plan,
+        fieldConditions(plan.conditions ?? daylight, rules),
+        rules === '0.8.0',
+      )
     if (this.environment && plan.sector) this.piles = restorePiles(plan.sector)
     this.boxes = this.environment?.boxes ?? arena(mission.map, plan.placements)
     this.paths = new Paths(this.boxes, this.environment?.stairs)
@@ -557,7 +563,31 @@ export class Battle {
     this.log('Ambulance redirected · ' + route + ' pickup')
     return true
   }
+  get canFlare() {
+    return (
+      this.revision >= 20 &&
+      !!this.environment &&
+      this.environment.conditions.light !== 'Day' &&
+      !this.plan.triageDrill &&
+      !this.outcome &&
+      !this.environment.flare
+    )
+  }
+  launchFlare(x: number, y: number) {
+    if (
+      !this.canFlare ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      !(x >= 0 && x <= 100 && y >= 0 && y <= 70)
+    )
+      return false
+    this.environment!.flare = { x, y, start: this.time }
+    this.orders.push({ order: 'Flare', tick: this.tick, x, y })
+    this.log('Illumination flare requested')
+    return true
+  }
   applyCommand(cmd: Command) {
+    if (cmd.order === 'Flare') return this.launchFlare(cmd.x, cmd.y)
     if (cmd.order === 'Pickup') return this.divert(cmd.route)
     return cmd.order === 'Triage' ? this.prioritize(cmd.patient) : this.command(cmd.order)
   }
@@ -891,6 +921,14 @@ export class Battle {
   step() {
     if (this.outcome) return
     this.tick++
+    if (this.environment) {
+      this.environment.time = this.time
+      const change = weatherEvent(this.environment.conditions, this.time)
+      if (change) this.log(change)
+      const flare = this.environment.flare
+      const event = flare && flareEvent(flare, this.time)
+      if (event) this.log(event)
+    }
     if (this.pending && this.tick >= this.pending.due) this.transmit()
     if (this.outcome) return
     for (const u of this.units) {
