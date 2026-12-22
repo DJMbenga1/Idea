@@ -16,6 +16,8 @@ export interface Human {
   adrenaline: number
   exhaustion: number
   surrendered: boolean
+  watch?: { id: number; since: number }
+  guard?: number
   response?: { kind: Reaction; at: number; until: number; mate?: number; detail: string }
 }
 
@@ -174,7 +176,11 @@ export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
 export function checkNerve(b: Battle, u: Unit) {
   if (u.down || u.reserve || u.panickedUntil || b.time <= u.ralliedAt + 4) return
   const margin = pressure(u) - breakingPoint(u)
-  if (margin < 0) return
+  const outmatched =
+    b.war &&
+    u.mind.contacts.filter((c) => c.visible && distance(u, c) < 12).length >= 2 &&
+    ((!u.ammo && !u.mag) || (margin >= -10 && (u.human.fear >= 55 || u.blood < 75)))
+  if (margin < 0 && !outmatched) return
   const isolated = !b.units.some(
     (v) => v !== u && v.side === u.side && !v.reserve && !v.down && distance(u, v) < 14,
   )
@@ -190,7 +196,7 @@ export function checkNerve(b: Battle, u: Unit) {
     u.mind.witnessed.size > 0 &&
     u.human.fear >= 75 &&
     opponentWithin(u.breakdowns > 0 ? 30 : 18)
-  if (isolated && (cornered || overwhelmed)) {
+  if (isolated && (cornered || overwhelmed || outmatched)) {
     stop(b, u)
     u.down = u.human.surrendered = true
     u.fell = b.time
@@ -209,6 +215,7 @@ export function checkNerve(b: Battle, u: Unit) {
     )
     return
   }
+  if (margin < 0) return
   loseComposure(
     b,
     u,

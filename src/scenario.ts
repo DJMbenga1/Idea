@@ -75,6 +75,7 @@ export type Squad = {
   order: (typeof modes)[number]
 }
 export interface Setup {
+  relief?: boolean
   conditions?: Conditions
   placements?: Placement[]
   map: number
@@ -266,6 +267,7 @@ export function toPlan(
       name: maps[map][0],
     },
     team: gold,
+    ...(settings.relief ? { relief: true } : {}),
     reserve: 0,
     route: a.route,
     start: a.order,

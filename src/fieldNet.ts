@@ -39,6 +39,7 @@ export type FieldCall = {
   subject?: number
   detail?: string
   sighting?: [number, number]
+  flank?: [number, number]
 }
 export const fieldClip = (cue: Cue) => 'field-' + cue.toLowerCase()
 export const liaisonCall = (cue: Cue) => ['Cedar', 'Volna', 'SuccessUS', 'SuccessSU'].includes(cue)

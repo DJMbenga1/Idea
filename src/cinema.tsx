@@ -331,6 +331,11 @@ export function highlights(b: Battle, id: number, personal = false) {
   const add = (seconds: number | undefined, label: string) => {
     if (seconds != null && seconds >= 0) events.push({ tick: Math.round(seconds * hz), label })
   }
+  for (const e of b.war?.moments ?? []) {
+    if (e.cue === 'Relocation') add(e.time, 'Objective · ' + e.text)
+    else if (e.subject === id && e.cue !== 'Surrender')
+      add(e.time, personal && e.cue === 'Custody' ? 'Prisoner detail' : e.text)
+  }
   const env = b.environment
   if (env?.flare) {
     for (const age of [ignition, ignition + burn / 2, burnout]) {
@@ -392,11 +397,11 @@ export function filmEvents(end: Battle, focus: Unit, personal: boolean, partner?
   const first = partner ? 'A · ' + last(focus.s) + ' · ' : ''
   const events = a.map((e) => ({ ...e, channel: first }))
   if (!partner) return events
-  // Shared atmospheric cues occur once. Same-tick personal events are
+  // Shared atmospheric and objective cues occur once. Same-tick personal events are
   // independent, including shots from two people at the same instant.
   const channel = 'B · ' + last(partner.s) + ' · '
   for (const e of highlights(end, partner.s.id, true)) {
-    if (!/^(Flare|Weather|Air warning|Blackout) /.test(e.label)) events.push({ ...e, channel })
+    if (!/^(Flare|Weather|Air warning|Blackout|Objective) /.test(e.label)) events.push({ ...e, channel })
   }
   return events.sort((x, y) => x.tick - y.tick)
 }

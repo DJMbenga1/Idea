@@ -2,7 +2,8 @@
 // on scheduled services. No draw from the battle or daily market RNG.
 import type { Company } from './campaign'
 import { addAsset, caliber, spec, type Product } from './logistics'
-import { cash, clamp, places, weapons, type Faction } from './model'
+import { roadClosure } from './frontline'
+import { cash, clamp, date, places, weapons, type Faction } from './model'
 import { post } from './ledger'
 
 export const routes = {
@@ -33,6 +34,7 @@ export interface Manifest {
   foreignJobs: number
   items: Cargo[]
   state: 'Booked' | 'Held' | 'Escorted' | 'Rerouted' | 'Received' | 'Returned'
+  roadHold?: boolean
   reason?: string
   closed?: number
 }
@@ -60,7 +62,7 @@ export function arrival(day: number, client: Faction) {
   return day + 1
 }
 
-export function clearance(c: Company, client: Faction, foreignJobs?: number) {
+function customs(c: Company, client: Faction, foreignJobs?: number) {
   const { gate, opposite } = routes[client]
   const { retainer, work } = c.management
   if (c.control[gate] === opposite) return places[gate] + ' is under ' + opposite + ' control.'
@@ -72,6 +74,26 @@ export function clearance(c: Company, client: Faction, foreignJobs?: number) {
   if (foreignJobs != null && work[opposite] > foreignJobs)
     return 'Blackridge accepted payment from ' + opposite + ' while the goods were in transit.'
   return ''
+}
+
+export function clearance(c: Company, client: Faction, foreignJobs?: number) {
+  const gate = routes[client].gate
+  const end = roadClosure(c, gate)
+  return (
+    customs(c, client, foreignJobs) ||
+    (end ? places[gate] + ' road closed through ' + date(end) + '.' : '')
+  )
+}
+
+// Recheck only road holds. A political dispute still needs a player's answer.
+export function reopen(c: Company, id: string) {
+  const f = held(c, id)
+  if (!f?.roadHold || c.battle || roadClosure(c, routes[f.client].gate)) return false
+  delete f.roadHold
+  // Today's arrival pass will screen the shipment again before unloading it.
+  f.state = 'Booked'
+  delete f.reason
+  return true
 }
 
 export function book(c: Company, client: Faction, item: Cargo) {
@@ -124,6 +146,7 @@ export function arrivals(c: Company, notify: (f: Manifest) => void) {
     if (reason) {
       f.state = 'Held'
       f.reason = reason
+      if (!customs(c, f.client, f.foreignJobs)) f.roadHold = true
     } else unload(c, f)
     notify(f)
   }
@@ -140,6 +163,7 @@ export function resolveFreight(c: Company, id: string, key: string) {
   if (key === 'declare') {
     const before = c.standing[opposite]
     c.standing[opposite] = clamp(before - 1, -4, 4)
+    delete f.roadHold
     f.state = 'Escorted'
     f.arrival = c.day + 1
     return (
@@ -157,11 +181,13 @@ export function resolveFreight(c: Company, id: string, key: string) {
     const fee = forwardingFee(f)
     if (c.funds < fee) return
     post(c, 'Neutral freight agent · ' + id, -fee)
+    delete f.roadHold
     f.state = 'Rerouted'
     f.arrival = c.day + 2
     return f.id + ' forwarded via neutral carrier for ' + cash(fee) + '. Allow two days.'
   }
   if (key === 'return') {
+    delete f.roadHold
     f.state = 'Returned'
     f.closed = c.day
     post(c, 'Returned freight · ' + id, refund(f))

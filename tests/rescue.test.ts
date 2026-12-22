@@ -27,8 +27,8 @@ test('the two 0.9 lines keep independent medical and learning rules on the same 
   }
 })
 
-test('the mill has one case for Petric from shot to handoff and a separate self-aid case', () => {
-  const b = mill()
+test('the mill keeps its v0.9.9 rescue sequence on the original tape', () => {
+  const b = mill('0.9.9')
   assert.equal(nextCase(b, 0), undefined)
   play(b, 40)
   assert.deepEqual(

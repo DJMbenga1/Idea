@@ -12,6 +12,8 @@ import {
 import { active, storage, stored } from './management'
 import { cash, date, places, type Faction } from './model'
 import { dealers } from './market'
+import { offers } from './campaign'
+import { roadClosure } from './frontline'
 import type { UI } from './ui'
 import './freight.css'
 
@@ -63,6 +65,7 @@ function Service({ ui, client }: { ui: UI; client: Faction }) {
   const route = routes[client],
     eta = arrival(c.day, client)
   const risk = clearance(c, client)
+  const road = roadClosure(c, route.gate) && offers(c).find((m) => m.map === route.gate)
   const network = dealers.findIndex((d) => 'faction' in d && d.faction === client)
   return (
     <section className="serviceSheet">
@@ -114,6 +117,11 @@ function Service({ ui, client }: { ui: UI; client: Faction }) {
               ' standing ' +
               c.standing[client]}
         </span>
+        {road && (
+          <button className="caution" onClick={() => ui.brief(road)}>
+            Road contract ↗
+          </button>
+        )}
       </div>
     </section>
   )

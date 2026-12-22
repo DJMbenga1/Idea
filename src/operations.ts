@@ -55,7 +55,7 @@ export const orders = {
       USA: 'Our listening post picked up a new Soviet call sign. Get close enough to log the next transmission for the signals section.',
       USSR: 'An American command net has gone back on the air. Our radio section needs a recording to identify the unit at the crossing.',
     },
-    goal: 'Record 12s inside A with an unpinned operator. Contested time counts. Success establishes a seven-day intelligence network.',
+    goal: 'Record 12s inside the marked zone with an unpinned operator. Contested time counts. Success establishes a seven-day intelligence network.',
   },
   Evacuation: {
     defend: true,
@@ -142,7 +142,7 @@ export function objectiveLabel(b: Battle) {
     case 'Evacuation':
       return 'Bus ' + (Math.min(2, b.leg) + 1) + '/3 · 8s'
     case 'Reconnaissance':
-      return 'Listen at A · 12s'
+      return 'Listen at ' + (b.war?.current.zone ?? 'A') + ' · 12s'
     case 'VIP protection':
       return 'Leader in A · 12s'
     case 'Village defense':
@@ -167,7 +167,7 @@ export function updateObjective(b: Battle, present: Unit[], dt: number) {
   else if (task !== 'Village defense') b.progress[1] = 0
   if (enemy && !allies.length && b.progress[1] >= 6 && b.progress[1] - dt < 6) b.net('Breach')
   if (b.progress[1] >= 12 - 1e-8) {
-    b.log('Patrol overran A', 'bad')
+    b.log('Patrol overran ' + (b.war?.current.zone ?? 'A'), 'bad')
     b.finish('Defeated')
     return
   }

@@ -159,7 +159,7 @@ function dispatch(b: Battle, leader: Unit) {
   // Preserve the approach lane while converging on the objective.
   const route = leader.side ? b.plan.adversary?.route : b.plan.route
   const y =
-    35 +
+    b.center.y +
     (route === 'North' ? -11 : route === 'South' ? 11 : 0) * clamp(((b.center.x - x) * sign) / 32, 0, 1)
   const narrow = [-4, 0, 4].some(
     (offset) => !clear(b.boxes, { x: leader.x, y: y + offset }, { x, y: y + offset }, 0, 0.42),

@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import {
+  advance,
+  available,
+  campaignPlan,
+  createCompany,
+  hire,
+  loadCompany,
+  offers,
+  settle,
+  type Company,
+} from '../src/campaign'
+import { issued, kitProblem } from '../src/logistics'
+import { campaignRules, places, ready, type ReserveTrigger, type Route } from '../src/model'
+import { Battle, hz, resume } from '../src/sim'
+import { fieldReport } from '../src/warfare'
+
+// Run two consecutive contracts in each district. The second deployment draws
+// from actual survivors, stocks and terrain after a complete save and reload.
+const triggers: ReserveTrigger[] = ['Contact', 'Casualty', 'Zone threatened']
+const lanes: Route[] = ['North', 'Center', 'South']
+const totals = places.map((map) => ({
+  map,
+  contracts: 0,
+  wins: 0,
+  withdrawn: 0,
+  calls: 0,
+  closed: 0,
+  cleared: 0,
+}))
+function squad(c: Company) {
+  const team = c.team.filter((s) => ready(s) && !kitProblem(issued(c, s.id)))
+  for (const s of available(c)) {
+    if (team.length >= 3) break
+    hire(c, s.id)
+    if (c.team.includes(s)) team.push(s)
+  }
+  return team.slice(0, 3)
+}
+for (const [map, row] of totals.entries()) {
+  for (const [variant, trigger] of triggers.entries()) {
+    const seed = 1986 + 101 * map + 37 * (variant - 1)
+    let c = createCompany(seed)
+    if (variant === 0) advance(c)
+    for (const returning of [false, true]) {
+      const team = squad(c)
+      assert(team.length, 'no deployable operator for ' + seed)
+      const m = offers(c).find((v) => v.map === map)!
+      assert.equal(!!m.front, returning && !m.rescue && !!c.reports[0]?.field)
+      const plan = structuredClone(
+        campaignPlan(c, m, team, {
+          reserve: team.length > 1 ? 1 : 0,
+          reserveTrigger: m.front?.closedThrough ? 'Contact' : trigger,
+          route: lanes[variant],
+          start: m.front?.closedThrough ? 'Advance' : variant === 2 && !returning ? 'Hold' : 'Balanced',
+          deputies: [null, null],
+        }),
+      )
+      c.battle = { plan, commands: [], tick: 0, rules: campaignRules }
+      const b = new Battle(plan, campaignRules)
+      while (!b.outcome && b.tick < hz * b.duration) {
+        if (variant === 0 && !returning && b.tick === 3 * hz) assert(b.command('Withdraw'))
+        b.step()
+      }
+      assert(b.outcome, 'timeout in ' + seed)
+      settle(c, b)
+      const saved = JSON.stringify(c)
+      settle(c, b)
+      assert.equal(JSON.stringify(c), saved, 'settled twice for ' + seed)
+      c = loadCompany(saved)
+      const r = c.reports[0]
+      const replay = resume(r.record, false)
+      assert.equal(replay.outcome, r.outcome)
+      assert.equal(replay.tick, b.tick)
+      assert.deepEqual(replay.events, b.events)
+      const field = fieldReport(replay)
+      assert.deepEqual(field && JSON.parse(JSON.stringify(field)), r.field)
+      assert.deepEqual(replay.fieldCalls, r.fieldTape?.calls)
+      assert.deepEqual(replay.center, b.center)
+      assert.equal(
+        r.income,
+        c.ledger
+          .filter(
+            (e) =>
+              e.day === r.day &&
+              e.amount > 0 &&
+              (e.text.startsWith(m.name + ' · ') ||
+                e.text.startsWith('Site inspection · ') ||
+                e.text.startsWith('Road clearance · ')),
+          )
+          .reduce((sum, e) => sum + e.amount, 0),
+      )
+      row.contracts++
+      row.wins += Number(b.outcome === 'Secured')
+      row.withdrawn += Number(b.outcome === 'Withdrawn')
+      row.calls += Number(!!r.field?.moments.some((e) => e.cue === 'Reserve call'))
+      row.closed += Number(!!r.aftermath?.closedThrough)
+      row.cleared += Number(!!r.aftermath?.bonus)
+    }
+  }
+  console.log(row.map, 'verified')
+}
+console.table(totals)
+assert(totals.every((r) => Number.isInteger(r.calls)))
+assert(totals.every((r) => r.withdrawn >= 1))
+assert(totals.some((r) => r.calls))
+assert(
+  totals.some((r) => r.cleared),
+  'no road reopened on a return contract',
+)
