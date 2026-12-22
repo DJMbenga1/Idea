@@ -668,3 +668,20 @@ select {
     display: none;
   }
 }
+.rescueOffer {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 18px 21px;
+  background: linear-gradient(95deg, #1a3028, #141d1b);
+  border-left: 3px solid #88d8cc;
+}
+.rescueOffer > svg {
+  color: #88d8cc;
+}
+.rescueOffer button {
+  margin-left: auto;
+}
+.rescueOffer p {
+  margin: 3px 0 0;
+}

@@ -1,3 +1,4 @@
+import { tunnelVision, witness } from './human'
 import { callForAid } from './squad'
 import { station, contactCall, receive, type ReportResult } from './team'
 import {
@@ -145,7 +146,10 @@ export function senses(u: Unit) {
     0.65,
     1.93,
   )
-  return { half, range: Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22) }
+  return {
+    half: half * (1 - tunnelVision(u) * 0.58),
+    range: Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22),
+  }
 }
 function facing(u: Unit, p: Point, d: number) {
   return ((p.x - u.x) * Math.cos(u.face) + (p.y - u.y) * Math.sin(u.face)) / Math.max(0.01, d)
@@ -327,18 +331,37 @@ function facingAlong(u: Unit, c: Contact, angle: number) {
 // Distress is only registered when the fall can be seen or heard nearby.
 // An unwitnessed casualty can still be discovered on a subsequent scan.
 export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) {
-  if (u === mate || u.down || u.reserve || u.side !== mate.side || u.mind.witnessed.has(mate.s.id))
+  if (
+    mate.evacuatedAt != null ||
+    u === mate ||
+    u.down ||
+    u.reserve ||
+    u.side !== mate.side ||
+    u.mind.witnessed.has(mate.s.id)
+  )
     return
   const d = distance(u, mate)
   if (d > 24) return
   const heard = falling && d < 5.5 && clear(b.boxes, u, mate, 1.95)
   const seen =
     (d < 2.5 || facing(u, mate, d) >= Math.cos(senses(u).half)) &&
-    sight(b.boxes, b.map, u, mate, eyeHeight(u, b.time), falling ? eyeHeight(mate, b.time) : 0.35)
+    sight(
+      b.boxes,
+      b.map,
+      u,
+      mate,
+      eyeHeight(u, b.time),
+      falling || mate.human.surrendered ? eyeHeight(mate, b.time) : 0.35,
+    )
   if (!heard && !seen) return
   u.mind.witnessed.add(mate.s.id)
-  callForAid(b, u, mate)
+  if (mate.human.surrendered) {
+    note(b, u, 'Sight', last(mate.s) + ' surrendered', 'Saw a teammate put down his weapon.')
+    return
+  }
+  if (b.revision < 12 || !mate.dead) callForAid(b, u, mate)
   u.stress = clamp(u.stress + 29 - u.s.stats.Composure * 0.7)
+  if (b.revision >= 12) witness(b, u, mate, seen)
   u.nextThink = Math.min(u.nextThink, b.time + reaction(u))
   note(
     b,

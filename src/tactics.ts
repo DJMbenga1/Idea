@@ -1,3 +1,4 @@
+import { alarm as startle, checkNerve } from './human'
 import { shareMagazine } from './feed'
 import { inCommand, updateSquad } from './squad'
 import { checkCover, shotHeight } from './posture'
@@ -36,7 +37,9 @@ export function think(b: Battle, u: Unit) {
   const hurt = now - u.woundTime < 4.8
   const pinned = u.stress > 31 + skill.Composure + u.s.morale * 0.09 + veteran * 6
   const alarm = u.stress > 68 + skill.Composure * 0.68 + veteran * 8
-  if (alarm && u.panickedUntil === 0 && now > u.ralliedAt + 4) {
+  if (b.revision >= 12) checkNerve(b, u)
+  if (u.down) return
+  if (b.revision < 12 && alarm && u.panickedUntil === 0 && now > u.ralliedAt + 4) {
     u.panickedUntil = now + 2.25 + (20 - skill.Composure) * 0.19
     b.log(b.name(u) + ' · Shaken', u.side ? 'neutral' : 'bad', u)
   }
@@ -44,6 +47,7 @@ export function think(b: Battle, u: Unit) {
     u.ralliedAt = now
     u.panickedUntil = 0
     u.stress *= supported ? 0.48 : 0.72
+    u.human.fear *= supported ? 0.52 : 0.76
     b.log(
       b.name(u) + (supported && leader !== u ? ' · Rallied by ' + last(leader.s) : ' · Regrouped'),
       u.side ? 'neutral' : 'good',
@@ -87,6 +91,22 @@ export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: nu
   const jump = b.time - u.lastThreat > 4
   u.lastThreat = b.time
   u.stress = clamp(u.stress + amount + (jump && u.trait === 'Watchful' ? 5 : 0))
+  if (b.revision >= 12) startle(u, amount * 0.52 + (jump ? 5 : 0))
+  if (b.revision >= 13 && jump && u.s.history?.ptsd && b.time >= u.nextTrigger) {
+    u.nextTrigger = b.time + 14
+    u.stress = clamp(u.stress + 12)
+    startle(u, 16)
+    u.duckUntil = Math.max(u.duckUntil, b.time + 0.85)
+    u.aimed = u.burst = 0
+    note(
+      b,
+      u,
+      'Judgment',
+      'Trauma reminder',
+      'Sudden fire brought back a previous incident. Aim interrupted.',
+    )
+    b.log(b.name(u) + ' · Trauma reminder', 'neutral', u)
+  }
   if (jump) {
     u.nextThink = Math.min(u.nextThink, b.time + 0.1)
     u.nextCover = 0

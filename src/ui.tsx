@@ -23,6 +23,7 @@ import {
   type Plan,
   type Route,
   type Skill,
+  temperaments,
   attributes,
   ready,
   cash,
@@ -42,6 +43,12 @@ import {
   type Page,
   type Report,
   maxTeam,
+  strength,
+  counsel,
+  counsellingCost,
+  secureReturn,
+  releasePrisoner,
+  releaseCost,
   payroll,
   available,
   equip,
@@ -50,6 +57,7 @@ import {
   afterContract,
   bulletin,
 } from './campaign'
+import { lifeline } from './lifeline'
 import { captureTime, hz } from './sim'
 import { Preview } from './view'
 
@@ -77,7 +85,13 @@ export function Status({ s }: { s: Soldier }) {
   return (
     <span className={'tag ' + (ready(s) ? 'green' : 'red')}>
       <i />
-      {s.days ? 'Wounded · ' + s.days + 'd' : ready(s) ? 'Ready' : 'Resting'}
+      {s.days
+        ? 'Wounded · ' + s.days + 'd'
+        : ready(s)
+          ? s.recovery?.length
+            ? 'Light duty'
+            : 'Ready'
+          : 'Resting'}
     </span>
   )
 }
@@ -153,7 +167,7 @@ export function Modal({
 export function Details({ m }: { m: Mission }) {
   return (
     <div className="details">
-      <Metric title="Payout">{cash(m.pay)}</Metric>
+      <Metric title={m.rescue ? 'Full payout' : 'Payout'}>{cash(m.pay)}</Metric>
       <Metric title="Hostiles">
         <Users />
         {m.count}
@@ -248,7 +262,8 @@ function Location({ c, m }: { c: Company; m: Mission }) {
   const army = c.control[m.map]
   return (
     <label className="gold">
-      {m.location} · {m.defend ? 'Defense' : 'Capture'} · {army ? army + ' control' : 'Contested'}
+      {m.location} · {m.rescue ? 'Rescue' : m.defend ? 'Defense' : 'Capture'} ·{' '}
+      {army ? army + ' control' : 'Contested'}
     </label>
   )
 }
@@ -310,6 +325,14 @@ function Register({ ui }: { ui: UI }) {
       ))}
       <div className="fileEnd">
         <button onClick={() => ui.brief(list[index])}>[Enter] Review</button>
+        {!ui.c.lifeline && (
+          <button
+            className="gold"
+            onClick={() => ui.brief(lifeline(ui.c.day, ui.c.seed, ui.c.standing.USA))}
+          >
+            + Lifeline
+          </button>
+        )}
         <button onClick={() => ui.go('Contracts')}>All contracts &gt;</button>
       </div>
     </section>
@@ -386,7 +409,7 @@ export function Overview({ ui }: { ui: UI }) {
             ))}
           {c.team.length === 0 && <p>No personnel assigned.</p>}
           <div className="fileEnd">
-            {c.team.length < maxTeam && <button onClick={() => go('Recruitment')}>[+] Recruit</button>}
+            {strength(c) < maxTeam && <button onClick={() => go('Recruitment')}>[+] Recruit</button>}
             <button onClick={() => go('Personnel')}>Personnel ({c.team.length}) &gt;</button>
           </div>
         </section>
@@ -414,9 +437,39 @@ export function Inbox({ ui }: { ui: UI }) {
   )
 }
 export function Board({ ui }: { ui: UI }) {
+  const archive = ui.c.lifeline
+  const rescue = lifeline(ui.c.day, ui.c.seed, ui.c.standing.USA)
   return (
     <div className="flow">
       <Rates standing={ui.c.standing} />
+      <section className="panel rescueOffer">
+        <HeartPulse size={30} />
+        {archive ? (
+          <>
+            <div>
+              <label className="gold">Belov Mill · {date(archive.day)}</label>
+              <h2>Operation Lifeline</h2>
+              <p>
+                {archive.outcome} · {cash(archive.income)} earned
+              </p>
+            </div>
+            <button className="secondary" onClick={() => ui.report(archive)}>
+              View rescue report <ArrowRight />
+            </button>
+          </>
+        ) : (
+          <>
+            <div>
+              <label className="gold">U.S. Army · Belov Mill · One-time rescue</label>
+              <h2>Operation Lifeline</h2>
+              <p>Evacuate two wounded convoy crew. Earn {cash(rescue.pay / 2)} per survivor.</p>
+            </div>
+            <button className="secondary" onClick={() => ui.brief(rescue)}>
+              Review rescue <ArrowRight />
+            </button>
+          </>
+        )}
+      </section>
       <p>
         Choose one contract today. A win raises your client’s rates by 10% of base pay and cuts the
         enemy’s by 5%. Failure costs 5% with your client. Rates stay within 20% of base pay.
@@ -490,7 +543,14 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
               <Preview plan={plan} />
             </div>
             <p>
-              {m.defend ? (
+              {m.rescue ? (
+                <>
+                  {' '}
+                  <b>A patrol is closing in. Stabilize the crew and get them to the green cross.</b> Each
+                  handoff earns {cash(m.pay / 2)}. Bring both back to win. One rescue keeps standing and
+                  reputation unchanged. Sector control is unaffected.
+                </>
+              ) : m.defend ? (
                 <>
                   <b>Defend the depot.</b> Keep the patrol from controlling the marked zone alone for{' '}
                   {captureTime} seconds. Hold out until 01:00 or neutralize the patrol to win.
@@ -509,7 +569,7 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
           <PanelTitle title="Standing orders" />
           <div className="padding flow">
             <div className="field">
-              <label>Approach</label>
+              <label>{m.rescue ? 'Approach and initial pickup' : 'Approach'}</label>
               <div className="segments">
                 {(['North', 'Center', 'South'] as const).map((r) => (
                   <button key={r} className={route === r ? 'on' : ''} onClick={() => setRoute(r)}>
@@ -529,6 +589,12 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
               </div>
             </div>
             <p>{explanation[start]}</p>
+            {m.rescue && (
+              <p>
+                Any operator can move a crew member. Medics work faster. Press T in battle to change
+                pickup or prioritize a patient.
+              </p>
+            )}
           </div>
         </section>
       </div>
@@ -554,6 +620,7 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                 <div className="name">
                   <b>{s.name}</b>
                   <small>
+                    {s.medic && 'Medic · '}
                     {weapons[s.gun].name} · {Math.round(s.fitness)}% fit
                   </small>
                 </div>
@@ -647,7 +714,7 @@ export function Personnel({ ui }: { ui: UI }) {
     <div className="flow">
       <div className="summary panel">
         <Metric title="Personnel">
-          {c.team.length} / {maxTeam}
+          {strength(c)} / {maxTeam}
         </Metric>
         <Metric title="Ready">{c.team.filter(ready).length}</Metric>
         <Metric title="Daily cost">{cash(payroll(c))}</Metric>
@@ -656,12 +723,67 @@ export function Personnel({ ui }: { ui: UI }) {
           Recruit
         </button>
       </div>
+      {!!(c.captives?.length || c.prisoners?.length) && (
+        <section className="panel">
+          <PanelTitle title="Prisoners of war" />
+          {c.captives?.map(({ soldier: s, by, returnDay }) => {
+            const match = c.prisoners?.find((v) => v.army === by)
+            return (
+              <div key={s.id} className="row">
+                <Avatar s={s} />
+                <div className="name">
+                  <b>{s.name}</b>
+                  <small>
+                    Held by the {armies[by]} · Returns {date(returnDay)}
+                  </small>
+                </div>
+                <span className="spacer" />
+                {match && (
+                  <button
+                    className="primary"
+                    onClick={() => ui.change((d) => secureReturn(d, s.id, match.id))}
+                  >
+                    Exchange for {match.name}
+                  </button>
+                )}
+                <button
+                  className="secondary"
+                  disabled={c.funds < releaseCost}
+                  onClick={() => ui.change((d) => secureReturn(d, s.id))}
+                >
+                  Negotiate · {cash(releaseCost)}
+                </button>
+              </div>
+            )
+          })}
+          {c.prisoners?.map((p) => (
+            <div className="row" key={p.id}>
+              <div className="name">
+                <b>
+                  {p.name} · {armies[p.army]}
+                </b>
+                <small>In our custody · Automatic release {date(p.since + 7)}</small>
+              </div>
+              <span className="spacer" />
+              <button className="secondary" onClick={() => ui.change((d) => releasePrisoner(d, p.id))}>
+                Release prisoner
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
       <section className="panel">
         <PanelTitle title="Company roster" />
         {c.team.map((s) => (
           <SoldierRow full s={s} key={s.id} ui={ui} />
         ))}
-        {!c.team.length && <p className="padding">No active personnel. Recruit to rebuild.</p>}
+        {!c.team.length && (
+          <p className="padding">
+            {c.captives?.length
+              ? 'Awaiting return from captivity.'
+              : 'No active personnel. Recruit to rebuild.'}
+          </p>
+        )}
       </section>
       {!!c.retired?.length && (
         <section className="panel">
@@ -721,7 +843,7 @@ export function Recruit({ ui }: { ui: UI }) {
             ? 'Requires rank 2'
             : c.funds < s.fee
               ? 'Insufficient funds'
-              : c.team.length === maxTeam
+              : strength(c) >= maxTeam
                 ? 'Roster full'
                 : ''
           return (
@@ -753,6 +875,7 @@ export function Recruit({ ui }: { ui: UI }) {
 }
 export function Profile({ ui, s }: { ui: UI; s: Soldier }) {
   const { c, go } = ui
+  const h = s.history
   return (
     <>
       <div className="profile">
@@ -772,6 +895,73 @@ export function Profile({ ui, s }: { ui: UI; s: Soldier }) {
           {Math.round(s.fitness)}% fitness · {s.morale}% morale
         </small>
       </div>
+      <p>{s.temperament ?? temperaments[s.face % temperaments.length]} temperament</p>
+      <button
+        className="secondary wide"
+        aria-pressed={!!s.medic}
+        onClick={() =>
+          ui.change((d) => {
+            const member = d.team.find((v) => v.id === s.id)
+            if (member) member.medic = !member.medic
+          })
+        }
+      >
+        <HeartPulse />
+        {s.medic ? 'Stand down as medic' : 'Assign as medic'}
+      </button>
+      <small>
+        {s.medic
+          ? 'Medic · 3 dressings · Faster treatment · Evacuates nearby casualties'
+          : 'Standard kit · 1 dressing'}
+      </small>
+      {h && (
+        <section>
+          <h3>After combat</h3>
+          <p>
+            Trauma {h.trauma}% · Survivor’s guilt {h.guilt}%
+            {h.guilt > 0 && h.lastLoss ? ' · ' + h.lastLoss : ''}
+          </p>
+          {!!h.rescues && <p>Career evacuations · {h.rescues}</p>}
+          {h.ptsd && <p className="gold">PTSD symptoms · Sudden fire can interrupt aim.</p>}
+          {h.shift && (
+            <p>
+              Permanent change · {h.shift.from} → {s.temperament} · {h.shift.reason} on{' '}
+              {date(h.shift.day)}
+            </p>
+          )}
+          {!!(h.trauma || h.guilt || Object.keys(h.resentment).length || h.counselledDay === c.day) && (
+            <>
+              <small>Days off ease trauma and guilt. Counselling also reduces resentment.</small>
+              <button
+                className="secondary wide"
+                disabled={c.funds < counsellingCost || h.counselledDay === c.day}
+                onClick={() => ui.change((d) => counsel(d, s.id))}
+              >
+                {h.counselledDay === c.day
+                  ? 'Counselled today'
+                  : 'Counselling · ' + cash(counsellingCost)}
+              </button>
+            </>
+          )}
+        </section>
+      )}
+      {s.recovery?.map((w, i) => (
+        <small className="gold" key={i}>
+          Recovering · {w.name} · {w.days} rest {w.days === 1 ? 'day' : 'days'} left
+        </small>
+      ))}
+      {c.team
+        .filter((v) => s.bonds?.[v.id] || h?.resentment[v.id])
+        .map((v) => {
+          const tension = h?.resentment[v.id] ?? 0
+          const bond = Math.max(0, (s.bonds?.[v.id] ?? 0) - tension)
+          return (
+            <small key={v.id}>
+              {tension >= 25 ? 'Rival' : bond >= 50 ? 'Close friend' : 'Teammate'} · {v.name} · Bond{' '}
+              {bond}%{tension > 0 ? ' · Resentment ' + tension + '%' : ''}
+            </small>
+          )
+        })}
       <Stats s={s} />
       <div className="details">
         <Metric title="Operations">{s.ops}</Metric>
@@ -1041,6 +1231,24 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
           </div>
         </div>
       </section>
+      {r.crew && (
+        <section className="panel">
+          <PanelTitle title="Convoy crew" />
+          {r.crew.map((p) => (
+            <div className="row" key={p.name}>
+              <Avatar s={p} />
+              <div className="name">
+                <b>{p.name}</b>
+                {p.history.map((item) => (
+                  <small key={item}>{item}</small>
+                ))}
+              </div>
+              <span className="spacer" />
+              <b className={p.status === 'Evacuated' ? 'green' : 'red'}>{p.status}</b>
+            </div>
+          ))}
+        </section>
+      )}
       <label>Updated contract rates</label>
       <Rates standing={r.standing} />
       <section className="panel">
@@ -1053,6 +1261,11 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
               <small>
                 {s.hits}/{s.shots} hits · {s.kills} kills
               </small>
+              {s.notes?.map((note, i) => (
+                <small className="gold" key={i}>
+                  {note}
+                </small>
+              ))}
               {s.improvement && <small className="green">+1 {s.improvement}</small>}
             </div>
             <span className="spacer" />

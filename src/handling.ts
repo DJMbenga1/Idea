@@ -8,6 +8,7 @@ export function loadKg(u: Unit) {
     gun.weight +
     (u.s.plates ? 6 : 0) +
     (u.kit ? 0.3 : 0) +
+    u.sparesMedical * 0.3 +
     (u.spares.length + Number(!!u.inserted)) * 0.18 +
     (u.mag + u.ammo) * gun.roundWeight
   )

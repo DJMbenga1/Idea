@@ -174,7 +174,7 @@ test('repeated oblique cuts preserve volume, mass and momentum beyond two genera
 })
 test('rewinding a two-piece impact restores the same cuts, flow and physical fragments', () => {
   const plan = toPlan({ ...defaults(), map: 3, seed: 42822 })
-  const b = new Battle(plan)
+  const b = new Battle(plan, '0.6.12')
   while (!b.outcome && b.tick < 2673) b.step()
   const contacts = b.units[6].shotLog[34].contacts.filter((c) => c.fragment?.split?.cut)
   assert.equal(contacts.length, 2)

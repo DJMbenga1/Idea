@@ -73,7 +73,29 @@ export const weapons = [
 export const temperaments = ['Methodical', 'Assertive', 'Watchful', 'Cautious', 'Protective'] as const
 export type Temperament = (typeof temperaments)[number]
 export type TeamRole = 'Flexible' | 'Mover' | 'Guard'
+export interface Recovery {
+  part: import('./body').Part
+  limb?: import('./body').Limb
+  name: string
+  severity: number
+  days: number
+}
+export interface ServiceHistory {
+  trauma: number
+  guilt: number
+  ptsd: boolean
+  exposures: number
+  lastLoss?: string
+  rescues?: number
+  counselledDay?: number
+  shift?: { from: Temperament; day: number; reason: string }
+  resentment: Record<number, number>
+}
 export interface Soldier {
+  history?: ServiceHistory
+  medic?: boolean
+  bonds?: Record<number, number>
+  recovery?: Recovery[]
   buddy?: number
   role?: TeamRole
   temperament?: Temperament
@@ -186,6 +208,7 @@ export function soldier(id: number): Soldier {
   }
 }
 export function role(s: Soldier, leader: number) {
+  if (s.medic) return s.id === leader ? 'Leader · Medic' : 'Field medic'
   return s.id === leader ? 'Squad leader' : ['Rifleman', 'Assault', 'Marksman', 'Gunner'][s.gun]
 }
 export const ready = (s: Soldier) => !s.days && s.fitness >= 35
@@ -193,6 +216,8 @@ export const last = (s: Soldier) => s.name.split(' ').slice(1).join(' ')
 export const cash = (n: number) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US')
 export const clock = (seconds: number) =>
   [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((n) => String(n).padStart(2, '0')).join(':')
+export const timecode = (s: number) =>
+  clock(s) + '.' + (Math.floor(s * 100 + 0.00001) % 100).toString().padStart(2, '0')
 export const date = (day: number) =>
   new Date(Date.UTC(1986, 2, 13 + day)).toLocaleDateString('en-GB', {
     day: '2-digit',
@@ -210,6 +235,7 @@ export function random(seed: number) {
 export type Order = 'Balanced' | 'Advance' | 'Hold' | 'Withdraw' | 'Reinforce'
 export type Route = 'North' | 'Center' | 'South'
 export interface Mission {
+  rescue?: boolean
   defend: boolean
   name: string
   location: string
@@ -227,6 +253,7 @@ export interface Mission {
 export type RadioMode = 'Full' | 'Reports' | 'Silent'
 export type Coordination = 'Squad' | 'Pairs'
 export interface Plan {
+  triageDrill?: boolean
   deputies?: [number | null, number | null]
   coordination?: [Coordination, Coordination]
   radio?: [RadioMode, RadioMode]
@@ -239,12 +266,24 @@ export interface Plan {
   route: Route
   start: Order
 }
-export interface Command {
-  order: Order
-  tick: number
-}
-export type Rules = '0.6.5' | '0.6.6' | '0.6.7' | '0.6.8' | '0.6.9' | '0.6.10' | '0.6.11' | '0.6.12'
-export const currentRules: Rules = '0.6.12'
+export type Command =
+  | { order: 'Pickup'; route: Route; tick: number }
+  | { order: Order; tick: number }
+  | { order: 'Triage'; patient: number | null; tick: number }
+export type Rules =
+  | '0.6.5'
+  | '0.6.6'
+  | '0.6.7'
+  | '0.6.8'
+  | '0.6.9'
+  | '0.6.10'
+  | '0.6.11'
+  | '0.6.12'
+  | '0.7.0'
+  | '0.7.1'
+  | '0.7.2'
+  | '0.7.3'
+export const currentRules: Rules = '0.7.3'
 export interface RecordBattle {
   rules?: Rules
   plan: Plan

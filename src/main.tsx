@@ -478,11 +478,80 @@ function App() {
             </p>
             <h3>Wounds and first aid</h3>
             <p>
-              Soldiers carry one dressing each. They can treat themselves or move to help nearby
-              casualties when they feel safe. Incoming fire may interrupt treatment. A stabilized
-              casualty stops bleeding and stays out of action. Select a name in playground results to
-              review wounds and replay treatment. Select a name before deployment in the playground to
-              rotate the figure and inspect its gear.
+              Medics carry three dressings. Other soldiers carry one. They can treat themselves or move
+              to help nearby casualties when they feel safe. Incoming fire may interrupt treatment. A
+              stabilized casualty stops bleeding and stays out of action. Select a name in playground
+              results to review wounds and replay treatment. Select a name before deployment in the
+              playground to rotate the figure and inspect its gear.
+            </p>
+            <h3>The human cost · v0.7</h3>
+            <p>
+              A dressing stops blood loss. Shock subsides slowly and lost blood still limits alertness.
+              Personnel lists lingering injuries. A soldier cleared for light duty can deploy, but only
+              days off count toward full recovery.
+            </p>
+            <p>
+              Shared operations and first aid strengthen bonds. A bond of 50% marks a close friend.
+              Playground partners start close. Seeing or hearing a friend fall can make a soldier freeze,
+              try to help or fight harder. Experience and temperament shape the response.
+            </p>
+            <p>
+              Adrenaline speeds reactions but narrows vision with fear. Sustained combat lowers each
+              soldier’s breaking point. An isolated soldier facing a nearby enemy can surrender and leave
+              the fight alive. Use Inspector → Intent and Next reaction to follow these changes.
+            </p>
+            <h3>After combat · v0.7.1</h3>
+            <p>
+              Open a Personnel file to assign a medic. Medics treat wounds faster and can drag stable
+              casualties to the collection line. Fire can interrupt the rescue. Try Playground → Medic
+              drill, then open Inspector and choose Next evacuation. Sound enables spoken calls. Captions
+              stay on when muted.
+            </p>
+            <p>
+              Witnessing a death can leave survivor’s guilt. Repeated trauma can lead to PTSD symptoms,
+              and sudden fire may disrupt aim. Days off and counselling ease the burden. A lasting change
+              in temperament remains. Missed calls and friendly fire breed resentment. Helping each other
+              can rebuild trust.
+            </p>
+            <p>
+              When you secure the field, you hold surrendered opponents. Otherwise your surrendered
+              operators enter captivity. Personnel shows return dates and lets you release prisoners, pay
+              for a return or exchange prisoners with the same army.
+            </p>
+            <h3>Triage · v0.7.2</h3>
+            <p>
+              Press T to review downed teammates. Select a name to follow the casualty. Enable automatic
+              pause to catch the next teammate who falls and needs help. Time estimates assume no care.
+              Immediate means 12 seconds or less, urgent means up to 30 seconds, and delayed means more
+              than 30.
+            </p>
+            <p>
+              Prioritize a casualty to move them to the front of the queue. Helpers still need a report
+              or a sighting, supplies and a safe approach. They finish care already in progress. Pressure
+              reduces blood loss while a dressing is applied. If the helper runs out, they can use the
+              casualty’s dressing.
+            </p>
+            <p>
+              Playground → Triage drill starts paused. Evacuate two men with one medic. Choose Next
+              pressure, Next stabilization or Next evacuation to follow each stage. A rematch clears
+              priority orders.
+            </p>
+            <h3>Operation Lifeline · v0.7.3</h3>
+            <p>
+              Open Contracts → Review rescue or practice in Playground → Operation Lifeline. Two wounded
+              convoy crew are stranded west of Belov Mill. Stabilize and evacuate both before the
+              75-second deadline. A patrol is closing in. Clearing the patrol alone leaves the rescue
+              unfinished.
+            </p>
+            <p>
+              Press T to select the north, center or south pickup. The green cross marks the active post.
+              Changing posts reroutes rescuers already dragging crew. Anyone can evacuate convoy crew. A
+              medic treats them faster. Incoming fire can interrupt either task.
+            </p>
+            <p>
+              You get one attempt per campaign. The rescue report stays in Contracts. Each handoff earns
+              half the advertised fee. With one survivor, reputation and standing stay unchanged. With
+              both, the company wins the contract. This operation leaves sector control unchanged.
             </p>
             <h3>Keep the company running</h3>
             <p>
@@ -540,8 +609,9 @@ function App() {
           'Advance to ' + date(c.day + 1) + '?',
           <>
             <p>
-              Rest the company for one day. Today’s offers will expire. Wounded operators recover a day
-              and healthy trainees progress toward their next improvement.
+              Rest the company for one day. The four daily offers will expire.
+              {!c.lifeline && ' Operation Lifeline will remain available.'} Wounded operators recover a
+              day and healthy trainees progress toward their next improvement.
             </p>
             <div className="row">
               Pay & training <span className="spacer" />

@@ -65,6 +65,7 @@ export function shareMagazine(b: Battle, u: Unit) {
       donor.reload ||
       donor.jam ||
       donor.aid ||
+      donor.drag ||
       donor.stunnedUntil > b.time ||
       Math.hypot(donor.x - u.x, donor.y - u.y) >= 5
     )

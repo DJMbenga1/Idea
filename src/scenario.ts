@@ -11,6 +11,7 @@ import {
   type RadioMode,
   type Coordination,
 } from './model'
+import { lifeline } from './lifeline'
 import type { Placement } from './arena'
 import type { modes } from './ui'
 
@@ -30,6 +31,7 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  medic?: boolean
   deputy?: boolean
   buddy?: number
   role?: TeamRole
@@ -66,6 +68,33 @@ export function defaults(): Setup {
   })
   return { map: 3, objective: 0, seed: 42822, teams: [squad(0), squad(1)] }
 }
+export function lifelineDrill(): Plan {
+  const setup = defaults()
+  setup.teams[0].roster.length = 2
+  setup.teams[0].roster[0].medic = true
+  setup.teams[1].roster.length = 2
+  setup.teams[1].order = 'Balanced'
+  const plan = toPlan(setup)
+  plan.mission = { ...lifeline(1, setup.seed), seed: 734 }
+  return plan
+}
+export function triageDrill(): Plan {
+  const setup = defaults()
+  setup.teams[0].roster.length = 3
+  setup.teams[0].roster[0].medic = true
+  setup.teams[0].order = 'Hold'
+  setup.teams[1].roster = []
+  const plan = toPlan(setup)
+  plan.triageDrill = true
+  plan.mission.name = 'Triage drill'
+  return plan
+}
+export function medicDrill() {
+  const setup = defaults()
+  setup.seed = 42826
+  for (const squad of setup.teams) squad.roster[1].medic = true
+  return setup
+}
 export function member(config: Slot, side: number) {
   const s = soldier(config.face)
   const rng = random(122 + config.face * 813)
@@ -74,6 +103,7 @@ export function member(config: Slot, side: number) {
   s.gun = config.gun
   s.plates = config.plates
   s.temperament = config.trait
+  if (config.medic) s.medic = true
   s.buddy = config.buddy
   s.role = config.role
   s.id += side * 100

@@ -93,8 +93,8 @@ test('v0.6.7 still stops the same arm strike with the old shape model', () => {
 
 test('a replay between soldiers restores the traveling round and reveals the second wound only on arrival', () => {
   const plan = toPlan(defaults())
-  const b = new Battle(plan)
-  while (b.time < 13) b.step()
+  const b = new Battle(plan, '0.6.11')
+  while (!b.outcome && b.time < 13) b.step()
   const shot = b.units[3].shotLog[1]
   assert.deepEqual(
     shot.contacts.map((c) => c.result),
@@ -102,7 +102,7 @@ test('a replay between soldiers restores the traveling round and reveals the sec
   )
   const [first, second] = shot.impacts!
   assert.notEqual(first.victim, second.victim)
-  const copy = resume({ plan, commands: [], tick: b.tick - 1 }, false)
+  const copy = resume({ plan, rules: b.rules, commands: [], tick: b.tick - 1 }, false)
   const partial = copy.units[3].shotLog[1]
   assert.equal(partial.endTick, undefined)
   assert.deepEqual(partial.impacts, [first])
@@ -134,8 +134,8 @@ test('a gap transfers demand round both corners and through connected roof strip
 
 test('an east wall opening overloads the north wall and its roof drop replays with settled debris', () => {
   const plan = toPlan({ ...defaults(), map: 0, seed: 42827 })
-  const b = new Battle(plan)
-  while (b.time < 52) b.step()
+  const b = new Battle(plan, '0.6.11')
+  while (!b.outcome && b.time < 52) b.step()
   const [gap, failure, roof] = b.collapses
   assert.equal(gap.area.face, 'East')
   assert.equal(failure.area.face, 'North')
@@ -144,9 +144,9 @@ test('an east wall opening overloads the north wall and its roof drop replays wi
   assert.equal(roof.cause, 'Roof')
   assert.equal(roof.tick - failure.tick, 15)
   assert.ok(b.collapses.every((e) => e.contacts > 0 && e.settled))
-  const copy = resume({ plan, commands: [], tick: failure.tick - 1 }, false)
+  const copy = resume({ plan, rules: b.rules, commands: [], tick: failure.tick - 1 }, false)
   assert.equal(copy.collapses.length, 1)
-  while (copy.tick < 52 * hz) copy.step()
+  while (!copy.outcome && copy.tick < 52 * hz) copy.step()
   assert.deepEqual(copy.collapses, b.collapses)
   assert.deepEqual(copy.boxes, b.boxes)
 })

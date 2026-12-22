@@ -1,3 +1,7 @@
+import { criticalBlood } from './triage'
+import { speak } from './voice'
+import { releasePatient } from './evacuation'
+import { circulation } from './human'
 import { splitPieces } from './fragmentation'
 import { advanceFluid, initialFlow } from './fluid'
 import { flightPieces, fragmentContact, strikeFragment } from './debrisFlight'
@@ -30,6 +34,19 @@ export type Impact = Point & {
 
 function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   const first = !u.down
+  if (u.drag) releasePatient(b, u)
+  if (u.draggedBy) releasePatient(b, u.draggedBy)
+  if (killed && !u.dead) {
+    u.dead = true
+    if (b.revision >= 14) {
+      u.deathAt = b.time
+      if (u.compression) cancelAid(b, u.compression)
+    }
+    u.conscious = 0
+    u.human.surrendered = false
+    if (u.attacker && u.attacker.side !== u.side) u.attacker.kills++
+  }
+  u.human.response = undefined
   if (first) {
     cancelAid(b, u)
     u.fell = b.time
@@ -43,24 +60,20 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
       else observeFall(b, mate, u)
     }
   }
-  if (killed && !u.dead) {
-    u.dead = true
-    u.conscious = 0
-    if (u.attacker && u.attacker.side !== u.side) u.attacker.kills++
-  }
   u.state = u.dead ? 'Killed' : u.bleeding > 0.05 ? 'Bleeding out' : 'Unconscious'
   b.log(b.name(u) + (u.dead ? ' killed' : ' down') + ' · ' + reason, u.side ? 'good' : 'bad', u)
 }
 export function vitals(b: Battle, u: Unit, dt: number) {
-  if (u.dead || !u.trauma) return
+  if (u.evacuatedAt != null || u.dead || !u.trauma) return
   const before = u.blood
   u.blood = Math.max(0, u.blood - bloodLossRate(u) * dt)
   const pressure = b.revision >= 11 ? advanceFluid(u, b.time, dt, before - u.blood) : 0
   const floor = Math.min(50, Math.max(u.trauma * 16 + u.bleeding * 10, pressure))
   u.pain = Math.max(floor, u.pain - dt * (u.moving ? 0.9 : 2))
-  const shock = u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
+  const shock =
+    b.revision >= 12 ? circulation(u, dt) : u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
   u.conscious = clamp(u.conscious + dt * ((u.down ? 0 : 0.86) - shock), 0, u.blood)
-  if (u.blood < 35) casualty(b, u, true, 'Blood loss')
+  if (u.blood < criticalBlood) casualty(b, u, true, 'Blood loss')
   else if (!u.down && (u.conscious <= 12 || u.blood < 60)) casualty(b, u, false, 'Lost consciousness')
 }
 function loseEnergy(r: Round, after: number) {
@@ -124,6 +137,14 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     r.from.hits++
     r.credited = true
   }
+  if (u.drag) releasePatient(b, u)
+  if (
+    b.revision >= 13 &&
+    u.side === r.from.side &&
+    u !== r.from &&
+    !u.friendlyHits.includes(r.from.s.id)
+  )
+    u.friendlyHits.push(r.from.s.id)
   u.attacker = r.from
   u.trauma += amount
   u.injury = part
@@ -160,7 +181,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     hit.response.channel = permanentTrack(hit, b.revision >= 11)
   const flow =
     b.revision >= 11 && 'body' in hit && hit.response?.channel && track
-      ? initialFlow(hit.response.channel, track, track.remainder > 0, b.revision >= 12)
+      ? initialFlow(hit.response.channel, track, track.remainder > 0, b.physicsRevision >= 12)
       : undefined
   u.wounds.push({
     ...(flow ? { flow } : {}),
@@ -197,6 +218,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const killed = amount >= 1.3 || u.trauma >= 1.65 || (amount >= 0.92 && b.rng() < 0.19)
   if (killed || sever || u.conscious <= 12 || u.trauma >= 1.05) casualty(b, u, killed, detail)
   else if (!u.down) {
+    speak(b, u, amount >= 0.5 ? 'cry' : bleed > 0.35 ? 'medic' : 'hurt')
     u.state = armor
       ? 'Winded'
       : part === 'leg'
@@ -528,7 +550,7 @@ function resolve(b: Battle, s: Segment) {
       r,
       s.fragment,
       weapons[r.from.s.gun].penetration,
-      b.revision >= 12 ? 'geometry' : b.revision >= 11,
+      b.physicsRevision >= 12 ? 'geometry' : b.revision >= 11,
     )
     record(b, incident, name + ' debris · piece ' + (piece + 1), result, after, {
       fragment,

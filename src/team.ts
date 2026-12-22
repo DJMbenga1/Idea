@@ -521,7 +521,7 @@ export function updateTeam(b: Battle, u: Unit) {
     now = b.time
   const unable = u.down
     ? 'Down'
-    : u.aid
+    : u.aid || u.drag
       ? 'Giving first aid'
       : u.stunnedUntil > now
         ? 'Hit'
@@ -548,7 +548,7 @@ export function updateTeam(b: Battle, u: Unit) {
       : knownDown(u, call.from)
         ? 'Covering teammate down'
         : call.task === 'Aid' && !u.aid
-          ? !u.kit
+          ? !u.kit || u.lastTreatment === now
             ? 'Treatment finished'
             : 'Treatment interrupted'
           : call.task === 'Reload' && !u.reload
@@ -691,7 +691,8 @@ function refusal(b: Battle, u: Unit, mate: Unit, q: TeamCall, local?: Contact, f
   const t = u.mind.team
   if (b.time >= q.until - 0.4) return 'Too late'
   if (knownDown(u, q.from)) return 'Teammate down'
-  if (t.covering != null || t.support != null || t.duty != null || u.aid) return 'Already committed'
+  if (t.covering != null || t.support != null || t.duty != null || u.aid || u.drag)
+    return 'Already committed'
   if (u.reload || u.jam || u.mag < 2) return 'Weapon unavailable'
   const limit = u.trait === 'Protective' && q.task === 'Aid' ? 49 : 37
   if (
@@ -799,6 +800,7 @@ function recordOverlap(b: Battle, call: TeamCall) {
     guard.jam ||
     guard.reload ||
     guard.aid ||
+    guard.drag ||
     guard.stunnedUntil > b.time ||
     guard.state === 'Checking fire' ||
     guard.state === 'Raising weapon'

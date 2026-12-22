@@ -199,7 +199,7 @@ test('a teammate on the last waypoint cannot be walked through or pushed aside',
   assert.equal(a.path.length, 0)
 })
 test('crowded corners remain passable and teammates keep space across the depot', () => {
-  const b = new Battle(pairsReplay(42838, 1))
+  const b = new Battle(pairsReplay(42826, 1))
   const u = b.units[4]
   let waited = false
   while (!b.outcome && b.time < 26) {

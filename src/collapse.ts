@@ -184,7 +184,7 @@ function redistribute(b: Battle, box: Box, source: Source) {
     box,
     b.revision >= 9,
     b.revision >= 10,
-    b.revision >= 12 ? 'localized' : b.revision >= 11,
+    b.physicsRevision >= 12 ? 'localized' : b.revision >= 11,
   )
   if (box.frame && snapshot.faces && b.revision >= 9) {
     for (const { face, beam } of snapshot.faces)
@@ -193,7 +193,7 @@ function redistribute(b: Battle, box: Box, source: Source) {
   if (snapshot.faces)
     for (const row of snapshot.faces) schedule(b, box.frame!.walls[row.face], source, row)
   else schedule(b, box.structure!, source, snapshot)
-  if (b.revision >= 12) {
+  if (b.physicsRevision >= 12) {
     if (snapshot.faces)
       for (const row of snapshot.faces)
         releaseHeader(b, box.frame!.walls[row.face], box.frame!.height, source, row, row.face)

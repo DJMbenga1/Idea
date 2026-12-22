@@ -2130,3 +2130,25 @@
   fill: currentColor;
   font-size: 11px;
 }
+.pressureGauge {
+  height: 6px;
+  background: #33393e;
+  position: relative;
+  margin: 14px 0 8px;
+}
+.pressureGauge i {
+  display: block;
+  height: 100%;
+}
+.pressureGauge b {
+  position: absolute;
+  top: -4px;
+  height: 14px;
+  width: 2px;
+  background: var(--gold);
+}
+.inspector .bondLine,
+.inspector .fieldReaction {
+  margin-top: 10px;
+  color: var(--gold);
+}

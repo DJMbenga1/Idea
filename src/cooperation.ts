@@ -49,7 +49,10 @@ export function learn(u: Unit, id: number, now: number, positive: boolean) {
 }
 export function familiarity(u: Unit, id: number) {
   const a = u.mind.team.mates.get(id)
-  return a ? clamp(a.helped * 2 - a.missed, -4, 5) : 0
+  return (
+    (a ? clamp(a.helped * 2 - a.missed, -4, 5) : 0) -
+    Math.round((u.s.history?.resentment[id] ?? 0) * 0.14)
+  )
 }
 export type Candidate = { id: number; score?: number; reason: string }
 export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
@@ -71,7 +74,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
         ? 'Waiting after missed support'
         : !nearby && !(asking && shared && d < 24)
           ? 'Out of contact'
-          : nearby && (v.down || v.aid?.started || v.reload || v.pinned)
+          : nearby && (v.down || v.drag || v.aid?.started || v.reload || v.pinned)
             ? 'Unavailable nearby'
             : undefined
     if (skip) {
@@ -95,7 +98,13 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       nearby && (v.moving ? 'Moving' : 'Stationary'),
       nearby && v.s.gun === 3 && 'Heavy weapon',
       firing && 'Recently fired',
-      previous > 0 ? 'Past support' : previous < 0 ? 'Missed support' : '',
+      (u.s.history?.resentment[id] ?? 0) >= 25
+        ? 'Rivalry'
+        : previous > 0
+          ? 'Past support'
+          : previous < 0
+            ? 'Missed support'
+            : '',
       nearby && Math.round(d) + ' m',
     ]
       .filter(Boolean)
