@@ -409,9 +409,10 @@ function App() {
               each layer. Turn off Show anatomy to see plate coverage. A shallow clip that misses bones
               and organs counts as a graze. Select the name beside At impact to inspect that soldier.
               Expand Tissue response and drag the slider to see how quickly the region compresses and
-              recovers. The permanent channel remains after recovery. Prior channel in the table shows
-              how far a later shot traveled through it without losing energy. Expand Plate integrity to
-              compare both plates at the current battle time.
+              recovers. The tear profile shows where the channel widens. Fluid distribution shows how
+              much blood remains along the channel at the current replay time and how much has drained.
+              Prior channel in the table shows how far a later shot traveled through it without losing
+              energy. Expand Plate integrity to compare both plates at the current battle time.
             </p>
             <h3>Follow a magazine</h3>
             <p>
@@ -449,8 +450,9 @@ function App() {
               intercepts rounds until its supports fail and the strip drops. A round can cross the room
               and strike a second wall. Soldiers need a gap to enter. A hit close to a previous chip can
               pass deeper into the same material. Material contacts shows the path through a roof or
-              loose debris. A blind hole leaves material behind it. Select a piece to inspect the round’s
-              energy loss or replay the collapse that released it.
+              loose debris. A blind hole leaves material behind it. Cracks weaken the tile where a later
+              shot crosses them. Select a piece to inspect the round’s energy loss or replay the collapse
+              that released it.
             </p>
             <h3>Follow a collapse</h3>
             <p>
@@ -463,11 +465,12 @@ function App() {
               Select a wall under Share of transferred load to see how much weight reached it through
               corners and roof supports. The gold bars show extra weight on each section. Teal shows
               remaining capacity. Header bend magnifies the sag at each section. Teal rings mark joints
-              that have yielded. Their permanent bend remains even as the load changes. An overloaded
+              that have yielded. Coral crosses mark fractures between sections. Choose Test a wider gap
+              to remove supports from a separate mill wall without changing the replay. An overloaded
               section may buckle after a delay. Losing either end support drops a roof strip and takes
               its weight off the wall. Falling pieces tumble, collide, dislodge earlier debris and can
-              interrupt a soldier’s aim. Bullets can set resting pieces in motion again. Rubble slows
-              movement.
+              interrupt a soldier’s aim. Bullets can set resting pieces in motion again or split them in
+              two. Material contacts lists both new masses after a split. Rubble slows movement.
             </p>
             <h3>Wounds and first aid</h3>
             <p>

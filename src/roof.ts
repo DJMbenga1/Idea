@@ -1,4 +1,4 @@
-import { along, channel, openings } from './channels'
+import { along, channel, openings, shapeChannel } from './channels'
 import type { Pending } from './collapse'
 import type { Box } from './arena'
 import type { Vec } from './body'
@@ -18,6 +18,8 @@ type Hit = {
   delta: Vec
   skips: number[]
   previous: number
+  cracked: number
+  bounds: [number, number]
   path: ReturnType<typeof materialPath>
 }
 
@@ -94,6 +96,7 @@ export function roofContact(boxes: Box[], r: Round, delta: Vec, end: number, pen
         if (holes[0]?.start <= t + 1e-10) t = holes[0].end
         if (t > end || hi - t < 1e-10) continue
         const skips: number[] = []
+        let cracked = 0
         let removed = 0,
           solid = 0
         const norm = Math.hypot(1, slope)
@@ -103,10 +106,26 @@ export function roofContact(boxes: Box[], r: Round, delta: Vec, end: number, pen
         const path: Hit['path'] = []
         function layer(isTile: boolean, a: number, b: number) {
           if (b <= a) return
-          skips.push(removed)
-          solid += (b - a) * length
           const { name, resistance } = isTile ? tile : timber
-          path.push({ name, resistance, length: (b - a) * length })
+          function add(start: number, end: number, factor: number) {
+            if (end - start <= 1e-12) return
+            skips.push(removed)
+            const size = (end - start) * length
+            solid += size
+            if (factor < 1) cracked += size
+            path.push({ name, resistance: resistance * factor, length: size })
+          }
+          // Fissures weaken only tile intersected by the fracture band.
+          // The timber backing still pays its full cost.
+          const cracks = isTile ? roof?.cracks?.get(panel) : undefined
+          let cursor = a
+          if (cracks)
+            for (const span of openings(cracks, [u, y, 0], [dx, dy, 0], a, b)) {
+              add(cursor, span.start, 1)
+              add(span.start, span.end, 0.55)
+              cursor = span.end
+            }
+          add(cursor, b, 1)
         }
         function span(a: number, b: number) {
           if (b <= a) return
@@ -135,6 +154,8 @@ export function roofContact(boxes: Box[], r: Round, delta: Vec, end: number, pen
           delta: velocity.map((x) => x / length) as Vec,
           skips,
           previous: old.length,
+          cracked,
+          bounds: [width, half],
         }
         end = t
       }
@@ -145,7 +166,11 @@ export function roofContact(boxes: Box[], r: Round, delta: Vec, end: number, pen
 
 // Only remove material the projectile actually reached. A stopped round
 // cuts a blind bore. A ricochet leaves the deck intact.
-export function puncture(hit: Hit, layers: { traveled: number }[]) {
+export function puncture(
+  hit: Hit,
+  layers: { traveled: number; absorbed: number; name: string }[],
+  fracture = false,
+) {
   const { roof, panel, origin, delta, skips } = hit
   let traveled = 0,
     depth = 0
@@ -157,6 +182,64 @@ export function puncture(hit: Hit, layers: { traveled: number }[]) {
   if (!depth) return
   const holes = (roof.holes ??= new Map())
   if (!holes.has(panel)) holes.set(panel, [])
+  if (fracture) {
+    const energy = layers.reduce((a, l) => a + l.absorbed, 0)
+    const radius = 0.006 + 0.008 * Math.sqrt(energy)
+    const phase = origin[0] * 7 + origin[1] * 11 + hit.previous
+    const stretch = 1 + 0.65 * (1 - hit.incidence)
+    const bore = shapeChannel(
+      channel(origin, delta.map((x) => x * depth) as Vec, radius),
+      [
+        radius * 1.12,
+        radius * 0.85,
+        radius * 0.82,
+        radius * (traveled + 1e-8 >= hit.thickness ? 1.32 : 0.58),
+      ],
+      stretch,
+      phase,
+    )
+    holes.get(panel)!.push(bore)
+    const cracks = (roof.cracks ??= new Map())
+    if (!cracks.has(panel)) cracks.set(panel, [])
+    const lines = cracks.get(panel)!
+    const from = lines.length
+    let distance = 0
+    for (const [i, l] of layers.entries()) {
+      if (l.name === 'Tile' && l.absorbed > 0) {
+        const at = along(origin, delta, distance + skips[i] + l.traveled * 0.5)
+        const count = 3 + Math.floor(l.absorbed * 5)
+        for (let j = 0; j < count; j++) {
+          const angle = phase + (j * Math.PI * 2) / count + 0.13 * Math.sin(j * 4)
+          const direction: Vec = [Math.cos(angle), Math.sin(angle), 0]
+          let extent = (0.045 + 0.19 * Math.sqrt(l.absorbed)) * (0.85 + 0.15 * Math.sin(phase + 3 * j))
+          for (let k = 0; k < 2; k++)
+            if (direction[k] !== 0)
+              extent = Math.min(extent, ((direction[k] > 0 ? hit.bounds[k] : 0) - at[k]) / direction[k])
+          if (extent <= radius) continue
+          lines.push(
+            channel(
+              [at[0], at[1], 0],
+              direction.map((x) => x * extent) as Vec,
+              0.003 + 0.006 * l.absorbed,
+            ),
+          )
+        }
+      }
+      distance += l.traveled
+    }
+    return {
+      radius,
+      depth,
+      number: hit.previous + 1,
+      profile: bore.profile,
+      cracks: lines.slice(from),
+      weakened: layers.reduce(
+        (sum, l, i) =>
+          sum + (l.name === 'Tile' && hit.path[i].resistance < tile.resistance ? l.traveled : 0),
+        0,
+      ),
+    }
+  }
   const radius = 0.012
   holes.get(panel)!.push(channel(origin, delta.map((x) => x * depth) as Vec, radius))
   return { radius, depth, number: hit.previous + 1 }

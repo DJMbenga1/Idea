@@ -26,7 +26,13 @@ export interface Contact extends Position {
     section: number
     hole?: ReturnType<typeof import('./roof').puncture>
   }
-  fragment?: { fall: number; piece: number; resting: boolean; impulse: number }
+  fragment?: {
+    split?: import('./fragmentation').Split
+    fall: number
+    piece: number
+    resting: boolean
+    impulse: number
+  }
   damage?: CoverDamage
   material?: MaterialTrace
 }

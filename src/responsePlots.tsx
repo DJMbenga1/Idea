@@ -74,18 +74,24 @@ export function HeaderBend({ beam }: { beam: Bending }) {
   const permanent = beam.plasticRotation?.map(Math.abs)
   const angle = permanent ? Math.max(...permanent) : 0
   const peak = Math.max(...sag)
-  if (peak < 1e-6) return null
+  if (peak < 1e-6 && !beam.fractures?.length) return null
   const dx = 264 / Math.max(1, sag.length - 1)
   const x = (i: number) => 8 + dx * i
-  const scale = 36 / peak
-  const y = (i: number, k = 0) =>
-    12 + scale * (sag[i] + (k * (slope[i] + (k * (beam.plasticRotation?.[i] ?? 0)) / 2) * step) / 3)
+  const offset = (i: number, k: number) =>
+    sag[i] + (k * (slope[i] + (k * (beam.plasticRotation?.[i] ?? 0)) / 2) * step) / 3
+  const points = sag.flatMap((d, i) => [d, offset(i, -1), offset(i, 1)])
+  const scale = 36 / Math.max(0.001, ...points, ...points.map((v) => -v * 4))
+  const y = (i: number, k = 0) => 12 + scale * offset(i, k)
   // Cubic Hermite shape functions using the solved end rotations.
   const path = sag
     .slice(1)
     .reduce(
       (d, _, i) =>
-        d + ' C ' + [x(i + 1 / 3), y(i, 1), x(i + 2 / 3), y(i + 1, -1), x(i + 1), y(i + 1)].join(' '),
+        beam.attached?.[i] === false || beam.fractures?.some((f) => f.span === i)
+          ? d + ' M' + x(i + 1) + ' ' + y(i + 1)
+          : d +
+            ' C ' +
+            [x(i + 1 / 3), y(i, 1), x(i + 2 / 3), y(i + 1, -1), x(i + 1), y(i + 1)].join(' '),
       'M8 ' + y(0),
     )
   return (
@@ -101,14 +107,28 @@ export function HeaderBend({ beam }: { beam: Bending }) {
       >
         <path d="M8 12H272" stroke="#96abae" strokeDasharray="4 3" />
         <path d={path} stroke="var(--gold)" strokeWidth="1.8" fill="none" />
+        {beam.fractures?.map((f) => (
+          <path
+            key={f.span}
+            d="M-4 -5L4 5M-4 5L4 -5"
+            stroke="#ff987d"
+            strokeWidth="2"
+            transform={'translate(' + x(f.span + 0.5) + ' 12)'}
+          />
+        ))}
         {sag.map((d, i) => (
           <g key={i}>
             {permanent && permanent[i] > 1e-7 && (
               <circle cx={x(i)} cy={y(i)} r="6" fill="none" stroke="var(--aqua)" />
             )}
-            <circle cx={x(i)} cy={y(i)} r="3" fill="var(--gold)">
+            <circle
+              cx={x(i)}
+              cy={y(i)}
+              r="3"
+              fill={beam.attached?.[i] === false ? '#657578' : 'var(--gold)'}
+            >
               <title>
-                Section {i + 1} · {mm(d)} sag
+                Section {i + 1} · {beam.attached?.[i] === false ? 'detached' : mm(d) + ' sag'}
               </title>
             </circle>
             <text x={x(i)} y="67" textAnchor="middle">
@@ -121,6 +141,16 @@ export function HeaderBend({ beam }: { beam: Bending }) {
         <span>Peak bending moment</span>
         <span>{Math.max(...moment.map(Math.abs)).toFixed(3)} load · m</span>
       </div>
+      {beam.fractures?.map((f) => (
+        <div key={f.span}>
+          <span>
+            Fracture · {f.span + 1}–{f.span + 2}
+          </span>
+          <b>
+            {f.demand.toFixed(2)} / {f.limit.toFixed(2)} limit
+          </b>
+        </div>
+      ))}
       {angle > 0 && (
         <div>
           <span>Permanent bend · #{permanent!.indexOf(angle) + 1}</span>

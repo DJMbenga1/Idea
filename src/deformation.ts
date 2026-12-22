@@ -1,4 +1,4 @@
-import { channel, union, openings, type Interval, type Channel } from './channels'
+import { channel, shapeChannel, union, openings, type Interval, type Channel } from './channels'
 import type { BodyStrike, Vec, Volume, CollisionBody } from './body'
 import type { Unit } from './sim'
 
@@ -120,13 +120,31 @@ function localRay(hit: BodyStrike, volume: Volume) {
   }
   return { origin: local(relative(point, volume.center), frame), delta: local(direction, frame) }
 }
-export function permanentTrack(hit: BodyStrike) {
+export function permanentTrack(hit: BodyStrike, tearing = false) {
   const track = hit.tissue?.track
   if (!track?.traveled) return
   const { origin, delta } = localRay(hit, hit.body.volumes[hit.index])
   const work = track.layers.reduce((sum, l) => sum + l.absorbed, 0)
   if (work <= 1e-10) return
-  return channel(origin, delta.map((x) => x * track.traveled) as Vec, 0.003 + 0.005 * Math.sqrt(work))
+  const c = channel(origin, delta.map((x) => x * track.traveled) as Vec, 0.003 + 0.005 * Math.sqrt(work))
+  if (!tearing) return c
+  // Adjacent sections tear differently as the projectile crosses layers.
+  // Smooth the local work over a short window to avoid discontinuities.
+  const phase = delta[0] * 7 + delta[1] * 5 + delta[2] * 3 + hit.index
+  const radii = Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12,
+      d = t * track.traveled
+    const half = track.traveled / 12
+    const localWork = track.layers.reduce((s, l) => {
+      const overlap = Math.max(0, Math.min(l.end, d + half) - Math.max(l.start, d - half))
+      return s + (overlap * l.absorbed) / Math.max(1e-12, l.end - l.start)
+    }, 0)
+    const spread = Math.sqrt(localWork / work)
+    return (
+      c.radius * (0.63 + 0.89 * spread + 0.12 * Math.sin(phase + i * 2.3) + 0.14 * Math.sin(Math.PI * t))
+    )
+  })
+  return shapeChannel(c, radii, 1 + 0.35 * Math.abs(delta[1]), phase)
 }
 export function previousTracks(hit: BodyStrike, depth: number) {
   const tracks: Interval[] = []
@@ -136,4 +154,8 @@ export function previousTracks(hit: BodyStrike, depth: number) {
     tracks.push(...openings(v.channels, origin, delta, 0, depth))
   }
   return union(tracks)
+}
+
+export function channelInclination(c: Channel, volume: Volume, body: Basis) {
+  return world(c.axis, materialFrame(volume, body))[2]
 }

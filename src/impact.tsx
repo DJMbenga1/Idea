@@ -1,3 +1,4 @@
+import { TearProfile } from './fractureReview'
 import { TissueResponse } from './responsePlots'
 import type { Track } from './anatomy'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -162,12 +163,14 @@ function Projection({
 }
 
 export function ImpactDetail({
+  flow,
   hit,
   shot,
   select,
   inspect,
   time,
 }: {
+  flow?: import('./fluid').Flow
   hit: ImpactReview
   shot: Shot
   select: (hit: ImpactReview) => void
@@ -251,10 +254,14 @@ export function ImpactDetail({
             <span>Permanent channel</span>
             <b>{(strike.response.channel.length * 100).toFixed(1)} cm long</b>
           </div>
-          <div>
-            <span>Diameter at rest</span>
-            <b>{(strike.response.channel.radius * 2000).toFixed(1)} mm</b>
-          </div>
+          {strike.response.channel.profile ? (
+            <TearProfile profile={strike.response.channel.profile} flow={flow} />
+          ) : (
+            <div>
+              <span>Diameter at rest</span>
+              <b>{(strike.response.channel.radius * 2000).toFixed(1)} mm</b>
+            </div>
+          )}
           <p>
             The teal outline in Side view marks the channel. A later shot spends no energy over the part
             it follows.

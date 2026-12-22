@@ -2085,3 +2085,43 @@
 .chord span:nth-child(even) i {
   background: var(--aqua);
 }
+.responsePlot .trialWall,
+.flowBars {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  width: 100%;
+}
+.trialWall span,
+.flowBars > span {
+  flex: 1;
+  text-align: center;
+  border: 1px solid #71d7c255;
+  background: #71d7c21a;
+  color: var(--aqua);
+  padding: 5px 0;
+  border-radius: 3px;
+}
+.trialWall .missing {
+  border: 1px dashed #e5ad5955;
+  background: transparent;
+  color: #edbe74;
+}
+.spanTrial .responsePlot {
+  display: block;
+  padding: 0;
+}
+.responsePlot .flowReport {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.flowBars i {
+  display: block;
+  margin: 5px 0;
+  height: 4px;
+  background: var(--aqua);
+}
+.flowBars > span {
+  padding: 6px;
+}

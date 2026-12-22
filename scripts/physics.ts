@@ -19,6 +19,10 @@ const totals = {
   magazines: 0,
   roofContacts: 0,
   punctures: 0,
+  cracks: 0,
+  flowChecks: 0,
+  fracturedHeaders: 0,
+  splits: 0,
   channels: 0,
   priorChannels: 0,
   debrisContacts: 0,
@@ -95,6 +99,15 @@ for (let i = 0; i < runs; i++) {
   const openings = new Set(b.rubble)
   const stock = new Map<string, number>()
   for (const u of b.units) {
+    let lost = 0
+    for (const { flow } of u.wounds)
+      if (flow) {
+        assert.ok(flow.retained.every((q) => q >= 0 && Number.isFinite(q)))
+        assert.ok(Math.abs(flow.lost - flow.drained - flow.retained.reduce((s, v) => s + v, 0)) < 1e-7)
+        lost += flow.lost
+        totals.flowChecks++
+      }
+    assert.ok(Math.abs(lost + u.blood - 100) < 1e-7)
     const label = seed + ' · ' + b.name(u)
     const magazine = weapons[u.s.gun].mag
     for (const m of [...u.spares, ...(u.inserted ? [u.inserted] : [])]) {
@@ -165,6 +178,17 @@ for (let i = 0; i < runs; i++) {
               Number.isFinite(impulse),
             label,
           )
+          const split = c.fragment.split
+          if (split) {
+            assert.ok(
+              split.mass > 0 &&
+                split.other != null &&
+                event.fragments[split.other] &&
+                split.fraction > 0 &&
+                split.fraction < 1,
+            )
+            totals.splits++
+          }
           debrisCounts[fall]++
           totals.debrisContacts++
         }
@@ -174,6 +198,8 @@ for (let i = 0; i < runs; i++) {
           else {
             assert.ok(hole && hole.radius > 0 && hole.depth > 0 && hole.number > 0, label)
             assert.ok(hole.depth + 1e-8 >= c.material!.layers.reduce((n, l) => n + l.traveled, 0), label)
+            assert.ok(hole.profile?.radii.every((r) => r > 0))
+            totals.cracks += hole.cracks!.length
             totals.punctures++
           }
           totals.roofContacts++
@@ -282,6 +308,7 @@ for (let i = 0; i < runs; i++) {
               label,
             )
             assert.ok(hit.residual > 0, label)
+            assert.ok(channel.profile?.radii.every((v) => v > 0 && Number.isFinite(v)))
             totals.channels++
           }
         } else
@@ -378,6 +405,12 @@ for (let i = 0; i < runs; i++) {
               row.beam.plasticRotation.every((x) => Number.isFinite(x) && Math.abs(x) <= 0.04),
           )
       if (walls.some((row) => row.beam?.plasticRotation?.some(Boolean))) totals.plasticSnapshots++
+      if (walls.some((w) => w.beam?.fractures?.length)) totals.fracturedHeaders++
+      for (const wall of walls)
+        for (const fracture of wall.beam?.fractures ?? []) {
+          assert.ok(fracture.demand > fracture.limit)
+          assert.equal(wall.beam!.demand[fracture.span], 0)
+        }
       if (walls.length > 1) totals.crossWall++
       assert.ok(
         Math.abs(sum(walls.flatMap((row) => row.load)) - sum(walls.flatMap((row) => row.weights))) <

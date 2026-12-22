@@ -263,10 +263,18 @@ export function drawImpact(
     if (channel) {
       const radius = channel.radius * scale
       g.fillStyle = '#0b171de0'
-      g.fillRect(x, y - radius, edge - x, 2 * radius)
+      const radii = channel.profile?.radii ?? [radius / scale, radius / scale]
+      g.beginPath()
+      for (const side of [-1, 1])
+        for (let i = 0; i < radii.length; i++) {
+          const j = side === 1 ? radii.length - 1 - i : i
+          g.lineTo(x + ((edge - x) * j) / (radii.length - 1), y + side * scale * radii[j])
+        }
+      g.closePath()
+      g.fill()
       g.strokeStyle = '#71d7c2'
       g.lineWidth = 1
-      g.strokeRect(x, y - radius, edge - x, 2 * radius)
+      g.stroke()
     }
     g.beginPath()
     g.moveTo(x, y)

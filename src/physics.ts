@@ -1,3 +1,5 @@
+import { splitPieces } from './fragmentation'
+import { advanceFluid, initialFlow } from './fluid'
 import { flightPieces, fragmentContact, strikeFragment } from './debrisFlight'
 import { puncture, roofContact } from './roof'
 import { resolveLayers, tile } from './material'
@@ -51,8 +53,10 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
 }
 export function vitals(b: Battle, u: Unit, dt: number) {
   if (u.dead || !u.trauma) return
+  const before = u.blood
   u.blood = Math.max(0, u.blood - bloodLossRate(u) * dt)
-  const floor = Math.min(50, u.trauma * 16 + u.bleeding * 10)
+  const pressure = b.revision >= 11 ? advanceFluid(u, b.time, dt, before - u.blood) : 0
+  const floor = Math.min(50, Math.max(u.trauma * 16 + u.bleeding * 10, pressure))
   u.pain = Math.max(floor, u.pain - dt * (u.moving ? 0.9 : 2))
   const shock = u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
   u.conscious = clamp(u.conscious + dt * ((u.down ? 0 : 0.86) - shock), 0, u.blood)
@@ -153,8 +157,13 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     : factor * (deposited * transfer + (track?.bleeding ?? 0)) * (limb ? 1.45 : 1.86)
   if (b.revision >= 9 && 'body' in hit) hit.response = responseAt(hit, incident - penetrating, b.time)
   if (b.revision >= 10 && 'body' in hit && hit.response && !armor)
-    hit.response.channel = permanentTrack(hit)
+    hit.response.channel = permanentTrack(hit, b.revision >= 11)
+  const flow =
+    b.revision >= 11 && 'body' in hit && hit.response?.channel && track
+      ? initialFlow(hit.response.channel, track, track.remainder > 0)
+      : undefined
   u.wounds.push({
+    ...(flow ? { flow } : {}),
     region: hit.region,
     response: 'body' in hit ? hit.response : undefined,
     time: b.time,
@@ -519,6 +528,7 @@ function resolve(b: Battle, s: Segment) {
       r,
       s.fragment,
       weapons[r.from.s.gun].penetration,
+      b.revision >= 11,
     )
     record(b, incident, name + ' debris · piece ' + (piece + 1), result, after, {
       fragment,
@@ -560,7 +570,7 @@ function resolve(b: Battle, s: Segment) {
       roof: {
         face,
         section: Math.floor(panel / 2),
-        ...(b.revision >= 10 ? { hole: puncture(s.roof, material.layers) } : {}),
+        ...(b.revision >= 10 ? { hole: puncture(s.roof, material.layers, b.revision >= 11) } : {}),
       },
     })
     b.effects.push({
@@ -678,6 +688,7 @@ export function advanceRounds(b: Battle, rounds: Round[], dt: number) {
     }
     pending.splice(index, 1)
   }
+  if (b.revision >= 11) splitPieces(pieces, rounds)
   return rounds.filter((r) => surviving.has(r))
 }
 

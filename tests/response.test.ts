@@ -181,7 +181,7 @@ test('off-center vertical contact transfers angular velocity on two axes without
 test('Karsk Valley replay records the struck pitch, contact angle, energy and layer order', () => {
   const plan = toPlan({ ...defaults(), map: 0, seed: 42833 })
   const b = new Battle(plan)
-  while (b.tick < 2056) b.step()
+  while (!b.outcome && b.tick < 2056) b.step()
   const shot = b.units[4].shotLog[21]
   const hit = shot.contacts[0]
   assert.equal(hit.roof?.face, 'South')

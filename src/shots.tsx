@@ -465,6 +465,11 @@ export function Shots({
       </div>
       {viewed && (
         <ImpactDetail
+          flow={
+            b.units
+              .find((v) => v.s.id === viewed.victim)
+              ?.wounds.find((w) => w.response === viewed.strike.response)?.flow
+          }
           hit={viewed}
           shot={shot}
           select={(h) => {

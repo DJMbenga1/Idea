@@ -313,8 +313,8 @@ test('a moving fragment can enter the path during a flight step', () => {
 
 test('Belov Mill produces the same two debris contacts on replay and retains the source collapse', () => {
   const plan = toPlan({ ...defaults(), map: 3, seed: 42822 })
-  const b = new Battle(plan)
-  while (b.tick < 2927) b.step()
+  const b = new Battle(plan, '0.6.10')
+  while (!b.outcome && b.tick < 2927) b.step()
   const contacts = b.units[2].shotLog[29].contacts.filter((c) => c.fragment)
   assert.deepEqual(
     contacts.map((c) => [c.fragment!.piece, c.result]),

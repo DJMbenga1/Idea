@@ -1,3 +1,4 @@
+import { planSplit } from './fragmentation'
 import { Vector3 } from 'three'
 import type { Battle, Round } from './sim'
 import type { Fragment, Collapse } from './collapse'
@@ -95,7 +96,7 @@ export function fragmentContact(
   return best
 }
 
-export function strikeFragment(r: Round, hit: Strike, penetration: number) {
+export function strikeFragment(r: Round, hit: Strike, penetration: number, fracture = false) {
   const { event, p, normal, incidence, thickness, arm } = hit
   const profile = event.cause === 'Roof' ? tile : event.area.kind === 'masonry' ? brick : timber
   const { name, resistance } = profile
@@ -112,6 +113,10 @@ export function strikeFragment(r: Round, hit: Strike, penetration: number) {
   // A common projectile mass keeps momentum transfer in the game's
   // load scale. The contact arm turns an off-center impulse into spin.
   const impulse = incoming.sub(outgoing).multiplyScalar(0.004)
+  const split =
+    fracture && result.result !== 'Deflected'
+      ? planSplit(event, p, arm, r.energy - result.after)
+      : undefined
   const resting = p.resting
   p.vx += impulse.x / p.mass
   p.vy += impulse.y / p.mass
@@ -131,6 +136,12 @@ export function strikeFragment(r: Round, hit: Strike, penetration: number) {
   return {
     name,
     ...result,
-    fragment: { fall: hit.fall, piece: hit.piece, resting, impulse: impulse.length() },
+    fragment: {
+      ...(split ? { split } : {}),
+      fall: hit.fall,
+      piece: hit.piece,
+      resting,
+      impulse: impulse.length(),
+    },
   }
 }

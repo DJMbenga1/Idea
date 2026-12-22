@@ -20,6 +20,8 @@ export type Fragment = Point & {
   vy: number
   vz: number
   angle: number
+  generation?: number
+  split?: import('./fragmentation').Split
   spin: number
   rotation?: [number, number, number, number]
   rollRate?: number
@@ -38,6 +40,7 @@ export type Collapse = {
   cause: 'Impact' | 'Support' | 'Roof'
   support?: { before: number; load: number; wall: Point; marks: number }
   loads?: LoadSnapshot
+  splits?: number
   shotHits?: number
   contacts: number
   fragments: Fragment[]
@@ -174,7 +177,7 @@ export function checkSupport(
 // Recompute every connected support after a loss of capacity
 // or weight. A scheduled failure can be relieved before it takes effect.
 function redistribute(b: Battle, box: Box, source: Source) {
-  const snapshot = loadSnapshot(box, b.revision >= 9, b.revision >= 10)
+  const snapshot = loadSnapshot(box, b.revision >= 9, b.revision >= 10, b.revision >= 11)
   if (box.frame && snapshot.faces && b.revision >= 9) {
     for (const { face, beam } of snapshot.faces)
       if (face === 'North' || face === 'South') box.frame.roof[face] = beam?.sag

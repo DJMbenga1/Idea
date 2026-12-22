@@ -1,3 +1,4 @@
+import { RoofProfile } from './fractureReview'
 import { Play } from 'lucide-react'
 import type { Contact, Shot } from './ballistics'
 
@@ -61,8 +62,10 @@ export function MaterialReview({
             </span>
             <b>{cm(hole.depth)} deep</b>
           </div>
+          {hole.profile && <RoofProfile profile={hole.profile} cracks={hole.cracks ?? []} />}
+          {!!hole.weakened && <p>{cm(hole.weakened)} of this path crossed cracked tile.</p>}
           <p>
-            {(2000 * hole.radius).toFixed(0)} mm opening.{' '}
+            {!hole.profile && (2000 * hole.radius).toFixed(0) + ' mm opening. '}
             {active.result === 'Stopped'
               ? 'A later round still meets the remaining material.'
               : 'The next round can clear the same path.'}
@@ -75,6 +78,15 @@ export function MaterialReview({
             <span>{fragment.resting ? 'At rest before impact' : 'Moving before impact'}</span>
             <b>{fragment.impulse.toFixed(2)} N·s</b>
           </div>
+          {fragment.split && (
+            <div>
+              <span>Split into two pieces</span>
+              <b>
+                {(fragment.split.mass * fragment.split.fraction).toFixed(2)} +{' '}
+                {(fragment.split.mass * (1 - fragment.split.fraction)).toFixed(2)} kg
+              </b>
+            </div>
+          )}
           <button onClick={() => fall(fragment.fall)}>
             Replay collapse #{fragment.fall + 1} <Play size={12} aria-hidden="true" />
           </button>

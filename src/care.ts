@@ -6,6 +6,7 @@ import type { Unit, Battle } from './sim'
 
 export interface Wound {
   region?: string
+  flow?: import('./fluid').Flow
   response?: import('./deformation').Response
   part: Part
   limb?: Limb

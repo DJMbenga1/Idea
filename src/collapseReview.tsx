@@ -1,3 +1,4 @@
+import { SpanTrial } from './fractureReview'
 import { HeaderBend } from './responsePlots'
 import { useState } from 'react'
 import { timecode } from './analysis'
@@ -100,6 +101,7 @@ export function CollapseReview({
               ' broke this section. The opening is clear for movement and fire.'}
       </p>
       {event.loads && <Loads key={index} event={event} />}
+      {b.revision >= 11 && <SpanTrial />}
       <div className="fallStats">
         <span>
           <b>{airborne.length}</b>Airborne
@@ -117,6 +119,7 @@ export function CollapseReview({
         )}
       </div>
       {event.shotHits != null && <p>Projectile contacts with these fragments · {event.shotHits}</p>}
+      {event.splits && <p>Fragments split by shots · {event.splits}</p>}
       {strikes.map((s) => (
         <p key={s.unit}>
           {timecode(s.tick / hz)} · {b.name(b.units.find((v) => v.s.id === s.unit)!)} · {s.region} struck
