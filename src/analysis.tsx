@@ -192,10 +192,8 @@ export function Analysis({
                   <b>{'ABC'[i]}</b> {o.kind}
                 </span>
                 <span>{o.length.toFixed(1)} m</span>
-                <span>{Math.round(o.exposure * 100)}%</span>
-                <span>
-                  {o.protectedFrom}/{o.threats}
-                </span>
+                <span>{o.threats ? Math.round(o.exposure * 100) + '%' : '—'}</span>
+                <span>{o.threats ? o.protectedFrom + '/' + o.threats : '—'}</span>
               </button>
             ))}
             {marked != null && review.choices[marked] && (

@@ -1,3 +1,4 @@
+import { millRules } from './fixtures'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
@@ -353,7 +354,7 @@ test('a trained responder applies pressure earlier, and must finish the dressing
   assert.equal(v.bleeding, 0)
   assert.ok(u.study!.evidence.has('First aid'))
 })
-function mill(drill?: Drill, rules: Rules = campaignRules) {
+function mill(drill?: Drill, rules: Rules = millRules) {
   const setup = defaults(daylight),
     s = setup.teams[0].roster[0]
   s.character = { ...disposition(member(s, 0)), Initiative: 50 }

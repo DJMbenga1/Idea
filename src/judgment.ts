@@ -5,7 +5,7 @@ import { coordinated, formationPoint } from './squad'
 import { caution, familiarity } from './cooperation'
 import { considerSupport, commitSupport, requestCover } from './team'
 import { reconsider, hesitating, reaction } from './psychology'
-import { shelter, type Shelter } from './cover'
+import { planCover } from './cover'
 import { searchPoint } from './memory'
 import { clear, distance, radius, sight } from './arena'
 import { clamp, last, weapons, type Temperament } from './model'
@@ -105,28 +105,25 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   ) {
     note(b, u, 'Action', 'Early reload', u.mag + ' rounds left and no visible threat.')
   }
+  const fresh =
+    contact && !contact.visible && now - contact.at < (watch ? 2.85 : bold ? 0.8 : cautious ? 2.2 : 1.65)
+  const tactical = b.revision >= 31
   const shift = m.coverKind === 'clear lane'
-  if (
-    u.cover &&
-    (!contact ||
-      now >= u.leaveAt ||
-      (m.shelter && !b.boxes.includes(m.shelter)) ||
-      (m.shelter && clear([m.shelter], u.cover, contact, 0.59)) ||
-      !clear(b.boxes, u.cover, u.cover, 0, 0.38))
-  ) {
-    u.cover = undefined
-    m.shelter = undefined
-    m.coverKind = ''
-    u.path = []
-    u.nextCover = now + (danger ? 0.25 : 1.9)
-  }
+  const advance = mode === 'Advance'
+  const lowAmmo = u.mag + u.ammo === 0
+  const urgent = b.progress[1 - u.side] >= 2 || b.duration - now < 20
   patrol(b, u)
   const arrived = distance(u, u.goal) < 0.2
   const formation = formationPoint(b, u)
-  const advance = mode === 'Advance'
   const zone = b.war?.current.zone ?? 'A'
   const far = !b.plan.elimination && distance(u, b.center) > radius
-  const lowAmmo = u.mag + u.ammo === 0
+  const { point, candidate, exposed, scout, threat } = planCover(b, u, {
+    fresh: !!fresh,
+    danger,
+    urgent,
+    lane: formation ?? u.goal,
+  })
+  const behind = u.cover && distance(u, u.cover) < 0.2
   const confidence = (m.confidence - 55) * 0.25
   const weights: Option[] = []
   const previous = m.options[0]?.title
@@ -194,8 +191,6 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   }
   const hint = contact ? tag(contact) + ' to the ' + bearing(u, contact) : ''
   let scan: ReturnType<typeof recallDrill>, shelterDrill: ReturnType<typeof recallDrill>
-  const fresh =
-    contact && !contact.visible && now - contact.at < (watch ? 2.85 : bold ? 0.8 : cautious ? 2.2 : 1.65)
   if (!u.target && t.requests.length && !danger && !covering) {
     add('Check request', 'Look for a threat in the requested sector before agreeing to cover.', {
       'Request for support': 76,
@@ -224,6 +219,15 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
               : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
       {
         [mode + ' orders']: go,
+        ...(tactical
+          ? {
+              'Exposed advance': -exposed * (support ? 8 : urgent ? 15 : 32),
+              'Move by cover': scout && point ? -40 : 0,
+              'Finish taking cover': u.cover && !behind && !shift && !support ? -30 : 0,
+              'Under direct fire': incoming && !support ? -20 : 0,
+              'Weapon unavailable': u.reload || u.jam ? -22 : 0,
+            }
+          : {}),
         ...(b.war && far && !danger && !u.pinned && !covering && !u.aid && !b.war.retreat
           ? b.progress[1 - u.side] >= 2
             ? { 'Deny capture': 22 }
@@ -274,6 +278,18 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         Fatigue: -u.fatigue * 0.18,
       },
     )
+  }
+  if (
+    tactical &&
+    !point &&
+    !u.target &&
+    now - u.lastThreat < 1.1 &&
+    !u.aid &&
+    b.war?.retreat?.side !== u.side
+  ) {
+    add('Get low', 'Incoming fire and no reachable shelter. Drop and check the bearing.', {
+      'Caught in the open': 95,
+    })
   }
   if (u.target && contact && !lowAmmo) {
     const reason =
@@ -369,13 +385,17 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : 'Base priority']: lowAmmo ? 69 : mode === 'Hold' || arrived ? 46 : 22,
     },
   )
-  let candidate: Shelter | undefined
-  if (contact && !u.aid && !u.pinned && !u.cover && now >= u.nextCover) {
-    u.nextCover = now + (danger ? 0.52 : 1.05)
-    candidate = shelter(b, u, danger)
+  if (point && scout) {
+    const kind = candidate?.kind ?? m.coverKind
+    add(
+      behind ? 'Use cover' : 'Seek cover',
+      behind
+        ? 'Scan the approaches from the ' + kind + ' before moving on.'
+        : 'Move behind the ' + kind + ' along the assigned route. No confirmed contact.',
+      { 'Sheltered approach': 90, 'Position chosen': u.cover ? 10 : 0 },
+    )
   }
-  const point = u.cover ?? candidate?.point
-  if (point && contact) {
+  if (point && contact && threat) {
     const settled = distance(u, point) < 0.2
     if (
       u.study &&
@@ -418,9 +438,19 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           kind +
           (count > 1
             ? ' for protection from ' + count + ' directions.'
-            : ' for protection from ' + tag(contact) + '.'),
+            : ' for protection from ' + tag(threat) + '.'),
         {
           Shelter: 69,
+          ...(tactical
+            ? {
+                'Break line of fire': incoming || injured || u.reload || u.jam ? 24 : 0,
+                'Nearby protection': distance(u, point) <= 6 && (contact.visible || fresh) ? 12 : 0,
+                'Avoid open ground': exposed * 15,
+                'Complete bound': u.cover && !settled ? 16 : 0,
+                'Keep firing lane': covering && !settled ? -38 : 0,
+                'Close threat': !danger && !settled && distance(u, contact) < 10 ? -28 : 0,
+              }
+            : {}),
           ...(shelterDrill ? { 'Cover selection': 5 + 4 * shelterDrill.level } : {}),
           ...(u.study &&
           u.s.setback?.drill === 'Cover selection' &&
@@ -440,7 +470,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           'Almost there': u.cover && !settled && distance(u, point) < 2 ? 7 : 0,
           'Checking from cover': settled && now < m.peekUntil ? 21 : 0,
           'Route and protection': -(candidate?.cost ?? 0) * 1.7,
-          'Advance orders': advance ? -12 : 0,
+          'Advance orders': advance && (!tactical || !danger) ? -12 : 0,
           'No immediate threat': settled && !u.target && !fresh && !danger ? -43 : 0,
           'Old evidence': !contact.visible && !fresh ? (u.cover && !settled ? -10 : -22) : 0,
         },
@@ -490,6 +520,11 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     if (candidate) {
       u.cover = candidate.point
       u.leaveAt = now + (watch || cautious ? 7 : bold ? 3.6 : 5.1) + veteran
+      if (tactical) {
+        m.coverGoal = u.goal
+        m.settledAt = -1
+        u.leaveAt += candidate.length / 2
+      }
       m.shelter = candidate.box
       m.coverKind = candidate.kind
       if (m.coverReview) m.coverReview.accepted = true
@@ -500,13 +535,14 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     m.coverKind = ''
     m.shelter = undefined
     u.path = []
-    u.nextCover = now + 1.3
+    u.nextCover = now + (tactical ? 0.6 : 1.3)
   }
   u.advancing = choice === 'Advance'
   requestCover(b, u, contact)
   if (now >= m.nextSweep) {
     m.nextSweep = now + 0.8 + b.rng() * 0.65
     m.sweep = (m.sweep <= 0 ? 1 : -1) * (0.32 + b.rng() * 0.36) * (watch ? 1.4 : bold ? 0.67 : 1)
+    if (tactical) m.scanStep++
   }
 }
 
@@ -523,7 +559,8 @@ export function lookAt(b: Battle, u: Unit) {
   const ahead = u.moving ? u.heading : u.side ? Math.PI : 0
   let angle = ahead,
     offset = u.mind.sweep
-  if (c && (b.time - c.at < 3.2 || !u.moving)) {
+  const keepWatching = b.revision >= 31 ? b.time < u.mind.peekUntil : !u.moving
+  if (c && (b.time - c.at < 3.2 || keepWatching)) {
     const estimate = searchPoint(b, u, c)
     angle = Math.atan2(estimate.y - u.y, estimate.x - u.x)
     offset *= b.time - c.at < 0.6 ? 0 : 0.57
@@ -531,6 +568,15 @@ export function lookAt(b: Battle, u: Unit) {
     const s = u.mind.recheck
     angle = Math.atan2(s.y - u.y, s.x - u.x)
     offset *= 0.24
+  } else if (b.revision >= 31) {
+    // Alternate forward checks with looks to both flanks. Neighbours cover
+    // opposite arcs, and a stationary watch occasionally checks the rear.
+    const phase = (u.mind.scanStep + (u.slot % 4)) % 8
+    if (phase % 2 === 0) {
+      const side = (phase % 4 === 0) !== !!(u.slot % 2) ? 1 : -1
+      const wide = phase >= 4
+      offset = side * (wide ? (u.moving ? 1.42 : 2.35) : 1.04)
+    } else offset *= 0.4
   } else if (u.moving) offset *= 0.64
   return { x: u.x + Math.cos(angle + offset), y: u.y + Math.sin(angle + offset) }
 }

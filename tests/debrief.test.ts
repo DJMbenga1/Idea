@@ -1,3 +1,4 @@
+import { millRules } from './fixtures'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { advance, createCompany, hire, loadCompany, offers, settle, type Company } from '../src/campaign'
@@ -38,7 +39,7 @@ function win(c: Company, b = deploy(c)) {
   b.finish('Secured')
   settle(c, b)
 }
-function replayMill(incident?: MemoryKind, face = 3, habit?: Habit, rules: Rules = campaignRules) {
+function replayMill(incident?: MemoryKind, face = 3, habit?: Habit, rules: Rules = millRules) {
   const setup = defaults(daylight),
     slot = setup.teams[0].roster[0]
   slot.character = { ...disposition(member(slot, 0)), Initiative: 50 }

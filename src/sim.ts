@@ -62,6 +62,7 @@ import {
   weapons,
   type RecordBattle,
   campaignRules,
+  warfareRules,
   patrolKit,
   currentRules,
   livingRules,
@@ -500,32 +501,33 @@ export class Battle {
     // The two sets of rules first run together in v0.7.3.
     const patch = Number(rules.split('.')[2])
     const humanCost = rules.startsWith('0.7.')
-    this.revision =
-      rules === campaignRules
+    this.revision = warfareRules(rules)
+      ? rules === '0.10.0'
         ? 30
-        : rules === '0.9.9'
-          ? 29
-          : rules === '0.9.8' || rules === '0.9.7'
-            ? 28
-            : rules === '0.9.6'
-              ? 27
-              : rules === '0.9.5'
-                ? 26
-                : rules === '0.9.4' || rules === '0.9.6-visual'
-                  ? 25
-                  : rules === '0.9.3'
-                    ? 24
-                    : rules === '0.9.2'
-                      ? 23
-                      : rules === '0.9.1' || rules === '0.9.5-visual'
-                        ? 22
-                        : rules === '0.9.0'
-                          ? 21
-                          : livingRules(rules)
-                            ? 16 + patch
-                            : humanCost
-                              ? 12 + patch
-                              : Math.min(patch, 11)
+        : 31
+      : rules === '0.9.9'
+        ? 29
+        : rules === '0.9.8' || rules === '0.9.7'
+          ? 28
+          : rules === '0.9.6'
+            ? 27
+            : rules === '0.9.5'
+              ? 26
+              : rules === '0.9.4' || rules === '0.9.6-visual'
+                ? 25
+                : rules === '0.9.3'
+                  ? 24
+                  : rules === '0.9.2'
+                    ? 23
+                    : rules === '0.9.1' || rules === '0.9.5-visual'
+                      ? 22
+                      : rules === '0.9.0'
+                        ? 21
+                        : livingRules(rules)
+                          ? 16 + patch
+                          : humanCost
+                            ? 12 + patch
+                            : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route

@@ -1,3 +1,4 @@
+import { millRules } from './fixtures'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { dressingSite, rollHand, socket } from '../src/aidMotion'
@@ -5,24 +6,24 @@ import { animatedPose } from '../src/animation'
 import { mix } from '../src/body'
 import { cancelAid } from '../src/care'
 import { daylight } from '../src/environment'
-import { campaignRules, type Rules } from '../src/model'
+import type { Rules } from '../src/model'
 import { orbitCenter, rescueFrame } from '../src/orbit'
 import { mainWound, nextCase, rescueCases, rescueChapters, rescueMarks, wrapping } from '../src/rescue'
 import { defaults, lifelineDrill, toPlan } from '../src/scenario'
 import { Battle, hz, resume } from '../src/sim'
 
-const mill = (rules: Rules = campaignRules) => new Battle(toPlan(defaults(daylight), true), rules)
+const mill = (rules: Rules = millRules) => new Battle(toPlan(defaults(daylight), true), rules)
 function play(b: Battle, seconds: number) {
   while (!b.outcome && b.tick < Math.round(seconds * hz)) b.step()
   return b
 }
 
 test('the two 0.9 lines keep independent medical and learning rules on the same frame', () => {
-  for (const rules of ['0.9.1', '0.9.2', '0.9.3', '0.9.4', '0.9.5-visual', campaignRules] as const) {
+  for (const rules of ['0.9.1', '0.9.2', '0.9.3', '0.9.4', '0.9.5-visual', millRules] as const) {
     const b = play(mill(rules), 9)
     const petric = b.allies[3]
-    assert.equal(!!petric.lost, rules === '0.9.5-visual' || rules === campaignRules, rules)
-    assert.equal(!!petric.study, rules === '0.9.4' || rules === campaignRules, rules)
+    assert.equal(!!petric.lost, rules === '0.9.5-visual' || rules === millRules, rules)
+    assert.equal(!!petric.study, rules === '0.9.4' || rules === millRules, rules)
     assert.equal(!!petric.impressions, rules !== '0.9.1' && rules !== '0.9.5-visual', rules)
   }
 })
@@ -85,7 +86,7 @@ test('the bandage and the two hands meet at the wounded joint without moving the
 })
 
 test('lifeline pickup blends from the actual pose and each broken grip stays on its original tape', () => {
-  const b = play(new Battle(lifelineDrill(daylight, campaignRules), campaignRules), 9.55)
+  const b = play(new Battle(lifelineDrill(daylight, '0.10.0'), '0.10.0'), 9.55)
   const u = b.crew[0]
   const before = animatedPose(b.terrain, u, b.time)
   b.step()

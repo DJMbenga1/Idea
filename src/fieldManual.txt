@@ -311,6 +311,19 @@ impact to follow a major injury at half speed. Press J again for the next one. T
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
 
+# Cover and movement · v0.11
+
+Both sides use nearby cover on the way to an objective. Soldiers check their flanks, pause at
+shelter and move on. Advance shortens these pauses. Hold allows a move of up to five metres to
+shelter. Urgent capture attempts can cut a routine stop short.
+
+During a fight, soldiers compare the open ground ahead with routes to shelter. They can step
+sideways to get out of fire, duck during a reload or change cover when a new threat appears.
+A shot heard from the flank can change their route. They still need to see a target to fire.
+
+In Playground, select a soldier and open Analysis → Cover comparison. Select a route to trace it on
+the map. Dashes mean there was no known contact when the soldier chose that stop.
+
 # Emergent warfare · v0.10
 
 Four seconds of contested control, or an empty capture zone after 45 seconds, can shift the
