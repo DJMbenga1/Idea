@@ -1,3 +1,4 @@
+import { MaterialReview } from './materialReview'
 import { CollapseReview, fallLabel, type ReviewCollapse } from './collapseReview'
 import { WeaponReview, cartridgeName, type ReviewWeapon } from './weaponReview'
 import { CoverImpact, coverLabel, remaining } from './coverImpact'
@@ -441,6 +442,12 @@ export function Shots({
                 {shot.endTick == null ? 'Track to end' : 'End ' + timecode(shot.endTick / hz)}
               </button>
             </div>
+            <MaterialReview
+              shot={shot}
+              current={current && 'surface' in current ? current : undefined}
+              select={(i) => mapShot(index, shot.contacts[i].seconds, i)}
+              fall={(i) => reviewCollapse(i, 0, true)}
+            />
             {shot.contacts.some((c) => c.damage) && (
               <div className="coverLinks">
                 {shot.contacts.map(

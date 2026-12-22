@@ -21,7 +21,12 @@ export interface Contact extends Position {
   thickness?: number
   incidence?: number
   remaining?: number
-  roof?: { face: 'North' | 'South'; section: number }
+  roof?: {
+    face: 'North' | 'South'
+    section: number
+    hole?: ReturnType<typeof import('./roof').puncture>
+  }
+  fragment?: { fall: number; piece: number; resting: boolean; impulse: number }
   damage?: CoverDamage
   material?: MaterialTrace
 }
@@ -70,7 +75,7 @@ export function record(
   result: Contact['result'],
   after = 0,
   detail: Partial<
-    Pick<Contact, 'incidence' | 'remaining' | 'thickness' | 'damage' | 'material' | 'roof'>
+    Pick<Contact, 'incidence' | 'remaining' | 'thickness' | 'damage' | 'material' | 'roof' | 'fragment'>
   > = {},
 ) {
   const { x, y, z, energy, shot } = r

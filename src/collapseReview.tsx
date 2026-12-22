@@ -116,6 +116,7 @@ export function CollapseReview({
           </span>
         )}
       </div>
+      {event.shotHits != null && <p>Projectile contacts with these fragments · {event.shotHits}</p>}
       {strikes.map((s) => (
         <p key={s.unit}>
           {timecode(s.tick / hz)} · {b.name(b.units.find((v) => v.s.id === s.unit)!)} · {s.region} struck

@@ -1,3 +1,4 @@
+import { previousTracks } from './deformation'
 import {
   castVolume,
   regionChord,
@@ -11,8 +12,8 @@ import {
 
 // All distances are in the animated skeleton's local frame. This is the
 // same geometry used by the impact inspector, frozen at the strike.
-type Kind = 'Bone' | 'Organ' | 'Tissue'
-type Internal = Volume & { kind: Exclude<Kind, 'Tissue'> }
+type Kind = 'Bone' | 'Organ' | 'Tissue' | 'Channel'
+type Internal = Volume & { kind: 'Bone' | 'Organ' }
 type Layer = { name: string; kind: Kind; start: number; end: number; absorbed: number }
 export type Track = {
   layers: Layer[]
@@ -229,7 +230,15 @@ export function traceAnatomy(hit: BodyStrike, energy: number) {
     const end = Math.min(depth, 2 - castVolume(body, v, far, reverse))
     return end > start ? [{ start, end, name: v.region, kind: v.kind }] : []
   })
-  const cuts = [...new Set([0, depth, ...spans.flatMap((s) => [s.start, s.end])])].sort((a, b) => a - b)
+  const holes = previousTracks(hit, depth)
+  const cuts = [
+    ...new Set([
+      0,
+      depth,
+      ...holes.flatMap((h) => [h.start, h.end]),
+      ...spans.flatMap((s) => [s.start, s.end]),
+    ]),
+  ].sort((a, b) => a - b)
   const layers: Layer[] = []
   let left = energy,
     trauma = 0,
@@ -237,6 +246,12 @@ export function traceAnatomy(hit: BodyStrike, energy: number) {
   for (let i = 1; i < cuts.length && left > 0; i++) {
     const start = cuts[i - 1],
       limit = cuts[i]
+    if (holes.some((h) => h.start <= start + 1e-10 && h.end >= limit - 1e-10)) {
+      const last = layers.at(-1)
+      if (last?.kind === 'Channel') last.end = limit
+      else layers.push({ name: 'Prior channel', kind: 'Channel', start, end: limit, absorbed: 0 })
+      continue
+    }
     const active = spans.filter((s) => s.start <= start && s.end >= limit)
     // The brain occupies the hollow interior of the skull. At overlapping
     // joints only the densest layer pays resistance for a given interval.

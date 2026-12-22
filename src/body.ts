@@ -331,6 +331,7 @@ const upright: Axes = { front: [1, 0, 0], right: [0, 1, 0], up: [0, 0, 1] }
 // Keep the exact collision geometry used by a hit. Only numerical data is
 // stored in a replay, with no references back to live soldiers or weapons.
 export interface Volume {
+  channels?: import('./channels').Channel[]
   strains?: Strain[]
   part: Part
   region: string

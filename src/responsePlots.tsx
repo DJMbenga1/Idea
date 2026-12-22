@@ -71,12 +71,15 @@ export function TissueResponse({ response: r }: { response: Response }) {
 
 export function HeaderBend({ beam }: { beam: Bending }) {
   const { sag, slope, moment, step } = beam
+  const permanent = beam.plasticRotation?.map(Math.abs)
+  const angle = permanent ? Math.max(...permanent) : 0
   const peak = Math.max(...sag)
   if (peak < 1e-6) return null
   const dx = 264 / Math.max(1, sag.length - 1)
   const x = (i: number) => 8 + dx * i
   const scale = 36 / peak
-  const y = (i: number, k = 0) => 12 + scale * (sag[i] + (k * slope[i] * step) / 3)
+  const y = (i: number, k = 0) =>
+    12 + scale * (sag[i] + (k * (slope[i] + (k * (beam.plasticRotation?.[i] ?? 0)) / 2) * step) / 3)
   // Cubic Hermite shape functions using the solved end rotations.
   const path = sag
     .slice(1)
@@ -100,6 +103,9 @@ export function HeaderBend({ beam }: { beam: Bending }) {
         <path d={path} stroke="var(--gold)" strokeWidth="1.8" fill="none" />
         {sag.map((d, i) => (
           <g key={i}>
+            {permanent && permanent[i] > 1e-7 && (
+              <circle cx={x(i)} cy={y(i)} r="6" fill="none" stroke="var(--aqua)" />
+            )}
             <circle cx={x(i)} cy={y(i)} r="3" fill="var(--gold)">
               <title>
                 Section {i + 1} · {mm(d)} sag
@@ -115,6 +121,12 @@ export function HeaderBend({ beam }: { beam: Bending }) {
         <span>Peak bending moment</span>
         <span>{Math.max(...moment.map(Math.abs)).toFixed(3)} load · m</span>
       </div>
+      {angle > 0 && (
+        <div>
+          <span>Permanent bend · #{permanent!.indexOf(angle) + 1}</span>
+          <b>{((angle * 180) / Math.PI).toFixed(3)}°</b>
+        </div>
+      )}
     </div>
   )
 }

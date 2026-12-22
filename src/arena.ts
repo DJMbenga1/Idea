@@ -4,6 +4,7 @@ export interface CoverState extends Point {
   d: number
   base: number
   health: number[]
+  hinges?: number[]
   marks: (Point & { height: number; section: number })[]
 }
 export interface Box extends Point {
@@ -12,6 +13,7 @@ export interface Box extends Point {
   shell?: Box[]
   // Each strip of a gable roof rests on the two opposing eaves.
   roof?: {
+    holes?: Map<number, import('./channels').Channel[]>
     North?: number[]
     South?: number[]
     y: number

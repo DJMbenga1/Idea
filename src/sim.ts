@@ -163,6 +163,7 @@ export interface Round extends Point {
   near: Set<Unit>
   pierced: Set<Box>
   credited?: boolean
+  fragmentPass?: Set<import('./collapse').Fragment>
   roofPass?: Map<NonNullable<import('./arena').Box['roof']>, Set<number>>
   passages?: Map<Unit, import('./passages').Passage[]>
 }

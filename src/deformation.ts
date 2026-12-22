@@ -1,3 +1,4 @@
+import { channel, union, openings, type Interval, type Channel } from './channels'
 import type { BodyStrike, Vec, Volume, CollisionBody } from './body'
 import type { Unit } from './sim'
 
@@ -31,6 +32,7 @@ function materialFrame(volume: Volume, body: Basis): Basis {
   return { up, front, right }
 }
 export type Response = {
+  channel?: Channel
   axis: Vec
   offset: Vec
   peak: number
@@ -92,9 +94,11 @@ export function applyResponses(u: Unit, time: number, body: Basis & { volumes: V
     const r = wound.response
     if (!r) continue
     const amount = displacement(r, time - r.time)
-    if (amount < 1e-6) continue
+    if (amount < 1e-6 && !r.channel) continue
     const target = body.volumes.find((v) => v.region === wound.region && v.limb === wound.limb)
     if (!target) continue
+    if (r.channel) (target.channels ??= []).push(r.channel)
+    if (amount < 1e-6) continue
     const frame = materialFrame(target, body)
     const axis = world(r.axis, frame)
     const offset = world(r.offset, frame)
@@ -102,4 +106,34 @@ export function applyResponses(u: Unit, time: number, body: Basis & { volumes: V
     const strain = { axis, center, ratio: 1 - amount / r.length, shift: amount * 0.5 }
     ;(target.strains ??= []).push(strain)
   }
+}
+
+// Cast in the uncompressed local frame. A channel follows its host when
+// the pose changes, and temporarily narrows or expands with that volume.
+function localRay(hit: BodyStrike, volume: Volume) {
+  const frame = materialFrame(volume, hit.body)
+  let { point, direction } = hit
+  for (let i = (volume.strains?.length ?? 0) - 1; i >= 0; i--) {
+    const s = volume.strains![i]
+    point = deform(point, s, true)
+    direction = deform(direction, s, true, true)
+  }
+  return { origin: local(relative(point, volume.center), frame), delta: local(direction, frame) }
+}
+export function permanentTrack(hit: BodyStrike) {
+  const track = hit.tissue?.track
+  if (!track?.traveled) return
+  const { origin, delta } = localRay(hit, hit.body.volumes[hit.index])
+  const work = track.layers.reduce((sum, l) => sum + l.absorbed, 0)
+  if (work <= 1e-10) return
+  return channel(origin, delta.map((x) => x * track.traveled) as Vec, 0.003 + 0.005 * Math.sqrt(work))
+}
+export function previousTracks(hit: BodyStrike, depth: number) {
+  const tracks: Interval[] = []
+  for (const v of hit.body.volumes) {
+    if (!v.channels || v.limb !== hit.limb || v.part !== hit.part) continue
+    const { origin, delta } = localRay(hit, v)
+    tracks.push(...openings(v.channels, origin, delta, 0, depth))
+  }
+  return union(tracks)
 }

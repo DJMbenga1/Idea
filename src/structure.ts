@@ -1,4 +1,4 @@
-import { bend, system, type Matrix, type Bending } from './bending'
+import { bend, yieldJoints, system, type Matrix, type Bending } from './bending'
 import type { Box, CoverState } from './arena'
 import { sectionWidth } from './destruction'
 
@@ -29,12 +29,12 @@ export function wallLoads(
     return header + (roof && !roof.dropped.has(i) ? 0.03 * step * roof.d : 0)
   })
   const load = Array<number>(n).fill(0)
-  if (first < 0 || !weights.some(Boolean)) return { capacity, load, weights }
+  if (first < 0 || (!weights.some(Boolean) && !(flex && wall.hinges))) return { capacity, load, weights }
   if (flex) {
     const matrix = system(2 * n)
-    const beam = bend(matrix, 0, capacity, step, Math.min(wall.w, wall.d))
+    const beam = bend(matrix, 0, capacity, step, Math.min(wall.w, wall.d), wall.hinges)
     for (let i = 0; i < n; i++) {
-      matrix[i][2 * n] = weights[i]
+      matrix[i][2 * n] += weights[i]
       matrix[i][i] += stiffness[i]
       if (i) {
         matrix[i][i] += coupling
@@ -121,16 +121,17 @@ export function houseLoads(frame: HouseFrame, flex = false): FaceLoads[] {
     const start = offsets[face],
       w = walls[face],
       step = sectionWidth(w)
-    if (flex) beams.set(face, bend(matrix, start, capacity, step, Math.min(w.w, w.d)))
+    if (flex) beams.set(face, bend(matrix, start, capacity, step, Math.min(w.w, w.d), w.hinges))
     const header = (step * 0.14 * height) / (7.5 * Math.min(w.w, w.d))
     for (const [j, h] of capacity.entries()) {
       const i = start + j
       if (j) tie(i - 1, i, 0.21 * (2 / step) ** 2)
       const eave = face === 'North' || face === 'South'
       if (h > 0) matrix[i][i] += 0.45 + 0.55 * h
-      else
-        weights[j] = matrix[i][matrix.length] =
-          header + (eave && !roof.dropped.has(j) ? 0.03 * step * roof.d : 0)
+      else {
+        weights[j] = header + (eave && !roof.dropped.has(j) ? 0.03 * step * roof.d : 0)
+        matrix[i][matrix.length] += weights[j]
+      }
       if (face === 'North' && !roof.dropped.has(j)) tie(i, offsets.South + j, (0.12 * step) / roof.d)
     }
   }
@@ -147,10 +148,26 @@ export function houseLoads(frame: HouseFrame, flex = false): FaceLoads[] {
   return output
 }
 
-export function loadSnapshot(box: Box, flex = false): LoadSnapshot {
-  if (!box.frame) return wallLoads(box, box.structure!, flex)
-  const faces = houseLoads(box.frame, flex)
-  return { ...faces.find((f) => f.face === box.face)!, faces }
+export function loadSnapshot(box: Box, flex = false, plastic = false): LoadSnapshot {
+  function snapshot(): LoadSnapshot {
+    if (!box.frame) return wallLoads(box, box.structure!, flex)
+    const faces = houseLoads(box.frame, flex)
+    return { ...faces.find((f) => f.face === box.face)!, faces }
+  }
+  let result = snapshot()
+  // Only a change in support or roof load can advance plastic history.
+  // Correct all four faces together and solve again for equilibrium.
+  if (plastic)
+    for (let i = 0; i < 80; i++) {
+      let changed = false
+      if (result.faces) {
+        for (const row of result.faces)
+          if (row.beam && yieldJoints(row.beam, box.frame!.walls[row.face])) changed = true
+      } else if (result.beam) changed = yieldJoints(result.beam, box.structure!)
+      if (!changed) break
+      result = snapshot()
+    }
+  return result
 }
 function solve(matrix: Matrix) {
   const n = matrix.length

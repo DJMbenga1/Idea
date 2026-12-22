@@ -18,6 +18,11 @@ const totals = {
   retainedShots: 0,
   magazines: 0,
   roofContacts: 0,
+  punctures: 0,
+  channels: 0,
+  priorChannels: 0,
+  debrisContacts: 0,
+  plasticSnapshots: 0,
   coverContacts: 0,
   chipped: 0,
   grazes: 0,
@@ -62,6 +67,7 @@ for (let i = 0; i < runs; i++) {
   totals.magazines += issued.size
   while (!b.outcome) b.step()
   const counts = new Map<string, number>()
+  const debrisCounts = b.collapses.map(() => 0)
   const consumed = new Map<string, Set<number>>()
   function account(round: Cartridge, side: number, gun: number) {
     const { source, number } = round
@@ -114,7 +120,8 @@ for (let i = 0; i < runs; i++) {
     assert.equal(u.shots, u.shotLog.length, label)
     const enemyIds = new Set(b.units.filter((v) => v.side !== u.side).map((v) => v.s.id))
     assert.equal(
-      u.shotLog.filter((shot) => shot.impacts?.some((h) => enemyIds.has(h.victim))).length,
+      u.shotLog.filter((shot) => shot.impacts?.some((h) => h.strike.response && enemyIds.has(h.victim)))
+        .length,
       u.hits,
       label,
     )
@@ -147,7 +154,28 @@ for (let i = 0; i < runs; i++) {
         assert.ok(c.meters >= meters && c.meters <= shot.meters, label)
         energy = c.after
         meters = c.meters
+        if (c.fragment) {
+          const { fall, piece, impulse } = c.fragment
+          const event = b.collapses[fall]
+          assert.ok(
+            event &&
+              event.fragments[piece] &&
+              event.tick <= c.tick &&
+              impulse > 0 &&
+              Number.isFinite(impulse),
+            label,
+          )
+          debrisCounts[fall]++
+          totals.debrisContacts++
+        }
         if (c.roof) {
+          const hole = c.roof.hole
+          if (c.result === 'Deflected') assert.equal(hole, undefined, label)
+          else {
+            assert.ok(hole && hole.radius > 0 && hole.depth > 0 && hole.number > 0, label)
+            assert.ok(hole.depth + 1e-8 >= c.material!.layers.reduce((n, l) => n + l.traveled, 0), label)
+            totals.punctures++
+          }
           totals.roofContacts++
           assert.ok(
             c.material?.layers.every((l) => ['Tile', 'Timber'].includes(l.name)),
@@ -240,10 +268,27 @@ for (let i = 0; i < runs; i++) {
       const lastExit = new Map<number, number>()
       for (const hit of hits) {
         const response = hit.strike.response
-        assert.ok(
-          response && response.peak >= 0 && response.peak <= response.length * 0.22 && response.rise > 0,
-          label,
-        )
+        if (response) {
+          assert.ok(
+            response.peak >= 0 && response.peak <= response.length * 0.22 && response.rise > 0,
+            label,
+          )
+          const channel = response.channel
+          if (channel) {
+            assert.ok(
+              channel.length > 0 &&
+                channel.radius > 0 &&
+                Math.abs(Math.hypot(...channel.axis) - 1) < 1e-8,
+              label,
+            )
+            assert.ok(hit.residual > 0, label)
+            totals.channels++
+          }
+        } else
+          assert.ok(
+            hit.strike.tissue?.track?.layers.every((l) => l.kind === 'Channel'),
+            label,
+          )
         const contact = shot.contacts[hit.contactIndex]
         assert.ok(contact?.outcome && contact.meters + 1e-6 >= (lastExit.get(hit.victim) ?? 0), label)
         if (contact.result === 'Through') {
@@ -282,9 +327,12 @@ for (let i = 0; i < runs; i++) {
             balance = hit.residual
           for (const layer of t.track.layers) {
             assert.ok(
-              Math.abs(layer.start - depth) < 1e-8 && layer.end > layer.start && layer.absorbed > 0,
+              Math.abs(layer.start - depth) < 1e-8 &&
+                layer.end > layer.start &&
+                (layer.kind === 'Channel' ? layer.absorbed === 0 : layer.absorbed > 0),
               label,
             )
+            if (layer.kind === 'Channel') totals.priorChannels++
             depth = layer.end
             balance -= layer.absorbed
           }
@@ -308,7 +356,8 @@ for (let i = 0; i < runs; i++) {
     for (let n = 1; n <= fed; n++) assert.ok(used!.has(n), id)
   }
   assert.equal(openings.size, 0)
-  for (const e of b.collapses) {
+  for (const [fall, e] of b.collapses.entries()) {
+    assert.equal(e.shotHits ?? 0, debrisCounts[fall])
     const { shooter, shot, contact, tick } = e.source
     const c = b.units.find((u) => u.s.id === shooter)!.shotLog[shot].contacts[contact]
     assert.equal(c.tick, tick)
@@ -322,6 +371,13 @@ for (let i = 0; i < runs; i++) {
           for (const data of [beam.sag, beam.slope, beam.moment])
             assert.ok(data.length === capacity.length && data.every(Number.isFinite))
         }
+      for (const row of walls)
+        if (row.beam?.plasticRotation)
+          assert.ok(
+            row.beam.plasticRotation.length === row.capacity.length &&
+              row.beam.plasticRotation.every((x) => Number.isFinite(x) && Math.abs(x) <= 0.04),
+          )
+      if (walls.some((row) => row.beam?.plasticRotation?.some(Boolean))) totals.plasticSnapshots++
       if (walls.length > 1) totals.crossWall++
       assert.ok(
         Math.abs(sum(walls.flatMap((row) => row.load)) - sum(walls.flatMap((row) => row.weights))) <

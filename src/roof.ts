@@ -1,8 +1,9 @@
+import { along, channel, openings } from './channels'
 import type { Pending } from './collapse'
 import type { Box } from './arena'
 import type { Vec } from './body'
 import type { Round } from './sim'
-import type { materialPath } from './material'
+import { tile, timber, type materialPath } from './material'
 
 type Roof = NonNullable<Box['roof']>
 type Hit = {
@@ -13,6 +14,10 @@ type Hit = {
   normal: Vec
   thickness: number
   incidence: number
+  origin: Vec
+  delta: Vec
+  skips: number[]
+  previous: number
   path: ReturnType<typeof materialPath>
 }
 
@@ -80,28 +85,79 @@ export function roofContact(boxes: Box[], r: Round, delta: Vec, end: number, pen
           }
           hi = Math.min(hi, ((v > 0 ? size[k] : 0) - a) / v)
         }
-        const t = Math.max(0, lo)
+        let t = Math.max(0, lo)
         if (t > end || hi <= t + 1e-10 || (t < 1e-8 && r.roofPass?.get(roof)?.has(panel))) continue
+        // Store each bore in the sloped panel's own coordinates so it
+        // moves with the eaves. Ignore empty stretches of the old bore.
+        const old = roof.holes?.get(panel) ?? []
+        const holes = openings(old, pos as Vec, velocity as Vec, t, hi)
+        if (holes[0]?.start <= t + 1e-10) t = holes[0].end
+        if (t > end || hi - t < 1e-10) continue
+        const skips: number[] = []
+        let removed = 0,
+          solid = 0
         const norm = Math.hypot(1, slope)
         const normal: Vec =
           axis === 0 ? [1, 0, 0] : axis === 1 ? [0, 1, 0] : [0, -slope / norm, 1 / norm]
         const incidence = Math.min(1, Math.abs(velocity[axis]) / (length * (axis === 2 ? norm : 1)))
         const path: Hit['path'] = []
-        function layer(tile: boolean, duration: number) {
-          if (duration > 0)
-            path.push({
-              name: tile ? 'Tile' : 'Timber',
-              length: length * duration,
-              resistance: tile ? 3.2 : 1.28,
-            })
+        function layer(isTile: boolean, a: number, b: number) {
+          if (b <= a) return
+          skips.push(removed)
+          solid += (b - a) * length
+          const { name, resistance } = isTile ? tile : timber
+          path.push({ name, resistance, length: (b - a) * length })
         }
-        const split = rate ? Math.max(t, Math.min(hi, (0.08 - q) / rate)) : hi
-        layer(rate ? rate < 0 : q >= 0.08, split - t)
-        layer(rate > 0, hi - split)
-        best = { t, roof, panel, face, normal, thickness: length * (hi - t), incidence, path }
+        function span(a: number, b: number) {
+          if (b <= a) return
+          const split = rate ? Math.max(a, Math.min(b, (0.08 - q) / rate)) : b
+          layer(rate ? rate < 0 : q >= 0.08, a, split)
+          layer(rate > 0, split, b)
+        }
+        let cursor = t
+        for (const hole of holes) {
+          if (hole.end <= t) continue
+          span(cursor, hole.start)
+          removed += (hole.end - hole.start) * length
+          cursor = hole.end
+        }
+        span(cursor, hi)
+        best = {
+          t,
+          roof,
+          panel,
+          face,
+          normal,
+          thickness: solid,
+          incidence,
+          path,
+          origin: along(pos as Vec, velocity as Vec, t),
+          delta: velocity.map((x) => x / length) as Vec,
+          skips,
+          previous: old.length,
+        }
         end = t
       }
     }
   }
   return best
+}
+
+// Only remove material the projectile actually reached. A stopped round
+// cuts a blind bore. A ricochet leaves the deck intact.
+export function puncture(hit: Hit, layers: { traveled: number }[]) {
+  const { roof, panel, origin, delta, skips } = hit
+  let traveled = 0,
+    depth = 0
+  for (const [i, l] of layers.entries()) {
+    if (l.traveled <= 0) break
+    traveled += l.traveled
+    depth = traveled + skips[i]
+  }
+  if (!depth) return
+  const holes = (roof.holes ??= new Map())
+  if (!holes.has(panel)) holes.set(panel, [])
+  const radius = 0.012
+  holes.get(panel)!.push(channel(origin, delta.map((x) => x * depth) as Vec, radius))
+  return { radius, depth, number: hit.previous + 1 }
 }

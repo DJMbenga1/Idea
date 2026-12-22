@@ -802,7 +802,7 @@ export function Live({
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
           <small className="renderMode">
-            v0.6.9 · {b.rules !== '0.6.9' && 'Legacy physics · '}
+            v0.6.10 · {b.rules !== '0.6.10' && 'Legacy physics · '}
             {software ? 'Software 3D' : 'WebGL 3D'}
           </small>
           {inspecting && (

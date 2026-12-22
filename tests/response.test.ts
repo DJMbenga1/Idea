@@ -184,7 +184,9 @@ test('Karsk Valley replay records the struck pitch, contact angle, energy and la
   while (b.tick < 2056) b.step()
   const shot = b.units[4].shotLog[21]
   const hit = shot.contacts[0]
-  assert.deepEqual(hit.roof, { face: 'South', section: 3 })
+  assert.equal(hit.roof?.face, 'South')
+  assert.equal(hit.roof?.section, 3)
+  assert.ok(hit.roof?.hole && hit.roof.hole.depth < hit.thickness!)
   assert.deepEqual(
     hit.material!.layers.map((l) => l.name),
     ['Timber', 'Tile'],

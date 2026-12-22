@@ -50,6 +50,16 @@ const materials: Record<Box['kind'], Profile> = {
   },
 }
 
+// Loose pieces retain the material of the panel or wall they came from.
+export const tile = { name: 'Tile', resistance: 3.2, glance: 0.16, retention: 0.28 }
+export const timber = { name: 'Timber', resistance: 1.28, glance: 0, retention: 0 }
+export const brick = {
+  name: materials.masonry.skin,
+  resistance: materials.masonry.resistance,
+  glance: materials.masonry.glance,
+  retention: materials.masonry.retention,
+}
+
 export type Layer = { name: string; length: number; cost: number; absorbed: number; traveled: number }
 export type MaterialTrace = { strength: number; layers: Layer[]; chipping: number }
 

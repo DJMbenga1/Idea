@@ -38,6 +38,7 @@ export type Collapse = {
   cause: 'Impact' | 'Support' | 'Roof'
   support?: { before: number; load: number; wall: Point; marks: number }
   loads?: LoadSnapshot
+  shotHits?: number
   contacts: number
   fragments: Fragment[]
   strikes: { tick: number; unit: number; region: string; speed: number }[]
@@ -173,7 +174,7 @@ export function checkSupport(
 // Recompute every connected support after a loss of capacity
 // or weight. A scheduled failure can be relieved before it takes effect.
 function redistribute(b: Battle, box: Box, source: Source) {
-  const snapshot = loadSnapshot(box, b.revision >= 9)
+  const snapshot = loadSnapshot(box, b.revision >= 9, b.revision >= 10)
   if (box.frame && snapshot.faces && b.revision >= 9) {
     for (const { face, beam } of snapshot.faces)
       if (face === 'North' || face === 'South') box.frame.roof[face] = beam?.sag

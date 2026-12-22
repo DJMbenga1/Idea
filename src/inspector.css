@@ -2197,7 +2197,7 @@
   justify-content: space-between;
   gap: 3px;
 }
-.responsePlot svg {
+.responsePlot > svg {
   width: 100%;
   display: block;
   margin: 5px 0;
@@ -2211,4 +2211,52 @@
 .responsePlot b {
   text-transform: none;
   color: var(--gold);
+}
+.tissuePath .Channel {
+  color: var(--aqua);
+}
+.responsePlot > div + div:not(.chord) {
+  margin-top: 6px;
+}
+.shotReview .materialReview button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  margin-top: 6px;
+  padding: 7px 6px;
+  font-size: 11px;
+  color: var(--aqua);
+  background: #172428;
+  border: 1px solid #ffffff14;
+  border-radius: 4px;
+}
+.shotReview .materialReview button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #f3bb5477;
+  background: #f3bb5414;
+}
+.materialReview button span:last-child {
+  white-space: nowrap;
+}
+.materialReview .chord {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  background: #36464a;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+.chord span + span {
+  box-shadow: inset 1px 0 #101718;
+}
+.chord i {
+  display: block;
+  height: 7px;
+  background: var(--gold);
+}
+.chord span:nth-child(even) i {
+  background: var(--aqua);
 }

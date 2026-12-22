@@ -1,6 +1,7 @@
-import { roofContact } from './roof'
-import { resolveLayers } from './material'
-import { responseAt } from './deformation'
+import { flightPieces, fragmentContact, strikeFragment } from './debrisFlight'
+import { puncture, roofContact } from './roof'
+import { resolveLayers, tile } from './material'
+import { permanentTrack, responseAt } from './deformation'
 import { connectHouse } from './structure'
 import { passages, type Passage } from './passages'
 import { traceAnatomy } from './anatomy'
@@ -110,6 +111,8 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const transfer = graze ? 0.25 + (0.75 * hit.tissue!.depth) / 0.045 : 1
   const track = hit.tissue?.track
   const deposited = penetrating - (b.revision >= 8 ? (track?.remainder ?? 0) : 0)
+  // A completely open path without plate work makes no new injury or accuracy credit.
+  if (b.revision >= 10 && track && deposited <= 1e-10 && incident === penetrating) return
   const amount = factor * (deposited * transfer + (track?.trauma ?? 0) + (incident - penetrating) * 0.38)
   u.balance = Math.max(0, u.balance - amount * (part === 'leg' ? 1.3 : 0.75))
   // Accuracy counts successful shots. A through shot may produce several wounds.
@@ -149,6 +152,8 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     ? 2.85
     : factor * (deposited * transfer + (track?.bleeding ?? 0)) * (limb ? 1.45 : 1.86)
   if (b.revision >= 9 && 'body' in hit) hit.response = responseAt(hit, incident - penetrating, b.time)
+  if (b.revision >= 10 && 'body' in hit && hit.response && !armor)
+    hit.response.channel = permanentTrack(hit)
   u.wounds.push({
     region: hit.region,
     response: 'body' in hit ? hit.response : undefined,
@@ -245,7 +250,13 @@ function breakCover(b: Battle, r: Round, box: Box, deposited: number) {
 }
 // Plan only up to the next impact. No reaction, random draw or change to
 // the world is allowed until this segment reaches the front of the queue.
-function segment(b: Battle, r: Round, dt: number, elapsed: number) {
+function segment(
+  b: Battle,
+  r: Round,
+  dt: number,
+  elapsed: number,
+  pieces: ReturnType<typeof flightPieces>,
+) {
   const dx = r.vx * dt,
     dy = r.vy * dt,
     dz = (r.vz - 4.905 * dt) * dt
@@ -284,6 +295,13 @@ function segment(b: Battle, r: Round, dt: number, elapsed: number) {
   const roof = b.revision >= 9 ? roofContact(b.boxes, r, [dx, dy, dz], end, b.unstable) : undefined
   if (roof) {
     end = roof.t
+    box = undefined
+    hitSurface = undefined
+    ground = false
+  }
+  const fragment = pieces.length ? fragmentContact(pieces, r, [dx, dy, dz], dt, elapsed, end) : undefined
+  if (fragment) {
+    end = fragment.t
     box = undefined
     hitSurface = undefined
     ground = false
@@ -350,9 +368,11 @@ function segment(b: Battle, r: Round, dt: number, elapsed: number) {
     boundary,
     box,
     hitSurface,
-    roof,
+    fragment,
+    roof: fragment ? undefined : roof,
     ground,
     target,
+    woundCount: target?.wounds.length,
     strike,
     transit,
     near: near.filter((n) => n.t <= end),
@@ -434,7 +454,7 @@ function resolve(b: Battle, s: Segment) {
     end: r.z,
     when: b.time,
     side: r.from.side,
-    impact: !!s.roof || !!box || ground || !!strike,
+    impact: !!s.fragment || !!s.roof || !!box || ground || !!strike,
   })
   if (target && strike) {
     if (s.transit) r.passages!.get(target)!.shift()
@@ -478,7 +498,10 @@ function resolve(b: Battle, s: Segment) {
     r.shot.impact ??= review
     r.shot.impacts ??= []
     r.shot.impacts.push(review)
-    impact.outcome = target.state + (target.side === r.from.side ? ' · Friendly fire' : '')
+    impact.outcome =
+      b.revision >= 10 && !strike.response
+        ? 'Open channel · No new injury'
+        : target.state + (target.side === r.from.side ? ' · Friendly fire' : '')
     if (impact.result === 'Through') {
       if (!s.transit) {
         r.passages ??= new Map()
@@ -488,6 +511,30 @@ function resolve(b: Battle, s: Segment) {
       return true
     }
     return false
+  }
+  if (s.fragment) {
+    const { thickness, incidence, piece } = s.fragment
+    const incident = { ...r }
+    const { name, after, result, fragment, material } = strikeFragment(
+      r,
+      s.fragment,
+      weapons[r.from.s.gun].penetration,
+    )
+    record(b, incident, name + ' debris · piece ' + (piece + 1), result, after, {
+      fragment,
+      material,
+      thickness,
+      incidence,
+    })
+    b.effects.push({
+      time: b.time,
+      x: r.x,
+      y: r.y,
+      z: r.z,
+      type: result === 'Deflected' ? 'spark' : name === 'Timber' ? 'splinter' : 'dust',
+      angle: Math.atan2(dy, dx),
+    })
+    return after > 0
   }
   if (s.roof) {
     const {
@@ -504,13 +551,17 @@ function resolve(b: Battle, s: Segment) {
       weapons[r.from.s.gun].penetration,
       incidence,
       path,
-      { glance: 0.16, retention: 0.28 },
+      tile,
     )
     record(b, r, face + ' roof · strip ' + (1 + Math.floor(panel / 2)), result, after, {
       material,
       thickness,
       incidence,
-      roof: { face, section: Math.floor(panel / 2) },
+      roof: {
+        face,
+        section: Math.floor(panel / 2),
+        ...(b.revision >= 10 ? { hole: puncture(s.roof, material.layers) } : {}),
+      },
     })
     b.effects.push({
       time: b.time,
@@ -585,9 +636,10 @@ function resolve(b: Battle, s: Segment) {
 
 // Rounds can compete for the same piece of cover or plate within 25 ms.
 // Interleave individual contacts (including those after a bounce), preserving
-// launch order for exact ties. Only replan paths whose obstacle disappeared.
+// launch order for exact ties. Replan paths through freshly changed geometry.
 export function advanceRounds(b: Battle, rounds: Round[], dt: number) {
-  const pending = rounds.map((r) => segment(b, r, dt, 0))
+  const pieces = b.revision >= 10 ? flightPieces(b) : []
+  const pending = rounds.map((r) => segment(b, r, dt, 0, pieces))
   const surviving = new Set<Round>()
   let now = 0
   while (pending.length) {
@@ -595,8 +647,13 @@ export function advanceRounds(b: Battle, rounds: Round[], dt: number) {
       earliest = Infinity
     for (let i = 0; i < pending.length; i++) {
       let s = pending[i]
-      if ((s.target?.down && !s.transit) || (s.box && !b.boxes.includes(s.box))) {
-        s = pending[i] = segment(b, s.r, s.dt, s.elapsed)
+      if (
+        (s.roof && (s.roof.roof.holes?.get(s.roof.panel)?.length ?? 0) !== s.roof.previous) ||
+        (b.revision >= 10 && s.target && !s.transit && s.woundCount !== s.target.wounds.length) ||
+        (s.target?.down && !s.transit) ||
+        (s.box && !b.boxes.includes(s.box))
+      ) {
+        s = pending[i] = segment(b, s.r, s.dt, s.elapsed, pieces)
         // A later collapse cannot expose a previously shielded soldier retroactively.
         s.near = s.near.filter((n) => s.elapsed + s.dt * n.t >= now)
       }
@@ -614,7 +671,7 @@ export function advanceRounds(b: Battle, rounds: Round[], dt: number) {
     }
     if (resolve(b, s)) {
       if (s.end < 1) {
-        pending[index] = segment(b, s.r, s.dt * (1 - s.end), earliest)
+        pending[index] = segment(b, s.r, s.dt * (1 - s.end), earliest, pieces)
         continue
       }
       surviving.add(s.r)

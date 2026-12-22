@@ -259,6 +259,15 @@ export function drawImpact(
   // The bracket ends where energy runs out or the modeled region ends.
   if (profile && hit.strike.tissue) {
     const edge = x + (hit.strike.tissue.track?.traveled ?? hit.strike.tissue.depth) * scale
+    const channel = hit.strike.response?.channel
+    if (channel) {
+      const radius = channel.radius * scale
+      g.fillStyle = '#0b171de0'
+      g.fillRect(x, y - radius, edge - x, 2 * radius)
+      g.strokeStyle = '#71d7c2'
+      g.lineWidth = 1
+      g.strokeRect(x, y - radius, edge - x, 2 * radius)
+    }
     g.beginPath()
     g.moveTo(x, y)
     g.lineTo(edge, y)

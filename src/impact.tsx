@@ -245,6 +245,22 @@ export function ImpactDetail({
           depth={strike.tissue!.depth}
         />
       )}
+      {strike.response?.channel && (
+        <div className="responsePlot channelReport">
+          <div>
+            <span>Permanent channel</span>
+            <b>{(strike.response.channel.length * 100).toFixed(1)} cm long</b>
+          </div>
+          <div>
+            <span>Diameter at rest</span>
+            <b>{(strike.response.channel.radius * 2000).toFixed(1)} mm</b>
+          </div>
+          <p>
+            The teal outline in Side view marks the channel. A later shot spends no energy over the part
+            it follows.
+          </p>
+        </div>
+      )}
       {strike.response && <TissueResponse key={hit.contactIndex} response={strike.response} />}
       {armor && contact && before != null ? (
         <div className="plateImpact">
