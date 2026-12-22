@@ -1,3 +1,7 @@
+import { criticalBlood } from './triage'
+import { speak } from './voice'
+import { releasePatient } from './evacuation'
+import { circulation } from './human'
 import { splitPieces } from './fragmentation'
 import { advanceFluid, initialFlow } from './fluid'
 import { flightPieces, fragmentContact, strikeFragment } from './debrisFlight'
@@ -10,7 +14,7 @@ import { traceAnatomy } from './anatomy'
 import { damageCover } from './destruction'
 import { removeSection, checkSupport } from './collapse'
 import { strikePlate } from './armor'
-import { altitude, distance, sight, type Point, type Box, elevation } from './arena'
+import { storey, altitude, distance, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
 import { clamp, weapons } from './model'
 import { tissuePath, bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
@@ -30,11 +34,28 @@ export type Impact = Point & {
 
 function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   const first = !u.down
+  if (u.drag) releasePatient(b, u)
+  if (u.draggedBy) releasePatient(b, u.draggedBy)
+  if (killed && !u.dead) {
+    u.dead = true
+    if (b.revision >= 14) {
+      u.deathAt = b.time
+      if (u.compression) cancelAid(b, u.compression)
+    }
+    u.conscious = 0
+    u.human.surrendered = false
+    if (u.attacker && u.attacker.side !== u.side) u.attacker.kills++
+  }
+  u.human.response = undefined
   if (first) {
     cancelAid(b, u)
     u.fell = b.time
     u.moving = false
     u.velocity.x = u.velocity.y = 0
+    if (u.stair) {
+      const stop = u.stair.progress < 0.5 ? u.stair.from : u.stair.to
+      Object.assign(u, { x: stop.x, y: stop.y, lift: stop.lift, stair: undefined })
+    }
     u.down = true
     u.burst = 0
     u.target = undefined
@@ -43,24 +64,20 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
       else observeFall(b, mate, u)
     }
   }
-  if (killed && !u.dead) {
-    u.dead = true
-    u.conscious = 0
-    if (u.attacker && u.attacker.side !== u.side) u.attacker.kills++
-  }
   u.state = u.dead ? 'Killed' : u.bleeding > 0.05 ? 'Bleeding out' : 'Unconscious'
   b.log(b.name(u) + (u.dead ? ' killed' : ' down') + ' · ' + reason, u.side ? 'good' : 'bad', u)
 }
 export function vitals(b: Battle, u: Unit, dt: number) {
-  if (u.dead || !u.trauma) return
+  if (u.evacuatedAt != null || u.dead || !u.trauma) return
   const before = u.blood
   u.blood = Math.max(0, u.blood - bloodLossRate(u) * dt)
   const pressure = b.revision >= 11 ? advanceFluid(u, b.time, dt, before - u.blood) : 0
   const floor = Math.min(50, Math.max(u.trauma * 16 + u.bleeding * 10, pressure))
   u.pain = Math.max(floor, u.pain - dt * (u.moving ? 0.9 : 2))
-  const shock = u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
+  const shock =
+    b.revision >= 12 ? circulation(u, dt) : u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
   u.conscious = clamp(u.conscious + dt * ((u.down ? 0 : 0.86) - shock), 0, u.blood)
-  if (u.blood < 35) casualty(b, u, true, 'Blood loss')
+  if (u.blood < criticalBlood) casualty(b, u, true, 'Blood loss')
   else if (!u.down && (u.conscious <= 12 || u.blood < 60)) casualty(b, u, false, 'Lost consciousness')
 }
 function loseEnergy(r: Round, after: number) {
@@ -124,6 +141,14 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     r.from.hits++
     r.credited = true
   }
+  if (u.drag) releasePatient(b, u)
+  if (
+    b.revision >= 13 &&
+    u.side === r.from.side &&
+    u !== r.from &&
+    !u.friendlyHits.includes(r.from.s.id)
+  )
+    u.friendlyHits.push(r.from.s.id)
   u.attacker = r.from
   u.trauma += amount
   u.injury = part
@@ -160,7 +185,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     hit.response.channel = permanentTrack(hit, b.revision >= 11)
   const flow =
     b.revision >= 11 && 'body' in hit && hit.response?.channel && track
-      ? initialFlow(hit.response.channel, track, track.remainder > 0, b.revision >= 12)
+      ? initialFlow(hit.response.channel, track, track.remainder > 0, b.physicsRevision >= 12)
       : undefined
   u.wounds.push({
     ...(flow ? { flow } : {}),
@@ -197,6 +222,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const killed = amount >= 1.3 || u.trauma >= 1.65 || (amount >= 0.92 && b.rng() < 0.19)
   if (killed || sever || u.conscious <= 12 || u.trauma >= 1.05) casualty(b, u, killed, detail)
   else if (!u.down) {
+    speak(b, u, amount >= 0.5 ? 'cry' : bleed > 0.35 ? 'medic' : 'hurt')
     u.state = armor
       ? 'Winded'
       : part === 'leg'
@@ -247,7 +273,8 @@ function breakCover(b: Battle, r: Round, box: Box, deposited: number) {
     contact: r.shot.contacts.length,
   }
   if (result.fallen) {
-    if (!box.upper) b.environment?.emit(r, 12)
+    if (box.kind === 'wood' || box.kind === 'stone')
+      b.environment?.emit({ ...r, lift: box.upper ? storey : 0 }, 12)
     b.rubble.push({ ...result.fallen, ...source })
     removeSection(b, box, result.survivors)
     const label =
@@ -287,15 +314,15 @@ function segment(
     ground = false,
     hitSurface: Surface | undefined
   const len2 = dx * dx + dy * dy
-  const samples = b.map === 2 ? Math.max(1, Math.ceil(Math.sqrt(len2))) : 1
+  const samples = b.environment || b.map === 2 ? Math.max(1, Math.ceil(Math.sqrt(len2))) : 1
   for (let i = 1; i <= samples; i++) {
     const t = (end * i) / samples
-    if (r.z + t * dz > elevation(b.map, r.x + t * dx, r.y + t * dy)) continue
+    if (r.z + t * dz > elevation(b.terrain, r.x + t * dx, r.y + t * dy)) continue
     let lo = (end * (i - 1)) / samples,
       hi = t
     for (let j = 0; j < 16; j++) {
       const mid = (lo + hi) * 0.5
-      if (r.z + mid * dz > elevation(b.map, r.x + mid * dx, r.y + mid * dy)) lo = mid
+      if (r.z + mid * dz > elevation(b.terrain, r.x + mid * dx, r.y + mid * dy)) lo = mid
       else hi = mid
     }
     end = hi
@@ -348,7 +375,7 @@ function segment(
     const t = clamp(closest, 0, end)
     const d = Math.hypot(x + t * dx, y + t * dy)
     if (d > 2.6 && v !== r.intended) continue
-    const z = r.z - altitude(b.map, v)
+    const z = r.z - altitude(b.terrain, v)
     if (d < 1.5) {
       const c = Math.cos(v.face),
         s = Math.sin(v.face)
@@ -403,7 +430,7 @@ function passUnit(b: Battle, s: Segment) {
   if (v.down) return
   const { r, dx, dy, dz } = s
   const point = { x: r.x + t * dx, y: r.y + t * dy, z: r.z + t * dz }
-  const height = point.z - altitude(b.map, v)
+  const height = point.z - altitude(b.terrain, v)
   // Record the intended target's offset even on a wide miss. This is
   // spectator data and never feeds the shooter's decisions.
   if (v === r.intended && !r.shot.pass) {
@@ -421,10 +448,10 @@ function passUnit(b: Battle, s: Segment) {
     d >= 2.6 ||
     !sight(
       b.boxes,
-      b.map,
+      b.terrain,
       point,
       v,
-      point.z - elevation(b.map, point.x, point.y),
+      point.z - elevation(b.terrain, point.x, point.y),
       Math.min(height, eyeHeight(v, b.time) + 0.13),
     )
   )
@@ -537,7 +564,7 @@ function resolve(b: Battle, s: Segment) {
       r,
       s.fragment,
       weapons[r.from.s.gun].penetration,
-      b.revision >= 12 ? 'geometry' : b.revision >= 11,
+      b.physicsRevision >= 12 ? 'geometry' : b.revision >= 11,
     )
     record(b, incident, name + ' debris · piece ' + (piece + 1), result, after, {
       fragment,

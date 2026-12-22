@@ -294,7 +294,7 @@ test('a decision history entry reconstructs the exact step, including the pressu
 })
 
 test('seeded playground history explains interrupted aid and recovery without scripting the outcome', () => {
-  const b = new Battle(pairsReplay(42836))
+  const b = new Battle(pairsReplay(42836), '0.6.11')
   while (!b.outcome) b.step()
   const u = b.units[0]
   const interruption = u.mind.journal.find((e) => e.title === 'Treatment interrupted')

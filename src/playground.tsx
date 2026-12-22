@@ -25,6 +25,8 @@ import {
   CloudSun,
 } from 'lucide-react'
 import {
+  currentRules,
+  type Rules,
   attributes,
   last,
   clock,
@@ -39,6 +41,8 @@ import { Live } from './live'
 import { Inspection } from './inspection'
 import { Preview } from './view'
 import { arena, elevation, fits, piece, type Placement } from './arena'
+import { rescueTitle } from './lifeline'
+import { drillResult, careHistory } from './triage'
 import { condition, injuryName } from './care'
 import { hz, type Event, type Battle, type Unit } from './sim'
 import './playground.css'
@@ -60,6 +64,9 @@ import {
   teamName,
   slot,
   defaults,
+  medicDrill,
+  triageDrill,
+  lifelineDrill,
   member,
   toPlan,
 } from './scenario'
@@ -70,11 +77,7 @@ function restore() {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Setup | null
     if (!saved) return fieldSetup()
-    // Missing in pre-0.8 setups. Explicit null remembers the Classic switch.
-    return {
-      ...saved,
-      conditions: saved.conditions === null ? undefined : (saved.conditions ?? daylight),
-    }
+    return { ...saved, conditions: saved.conditions ?? daylight }
   } catch {
     return fieldSetup()
   }
@@ -82,7 +85,17 @@ function restore() {
 function randomSeed() {
   return Math.floor(Math.random() * 999999) + 1
 }
-function Team({ squad, side, change }: { squad: Squad; side: number; change: (s: Squad) => void }) {
+function Team({
+  squad,
+  side,
+  change,
+  medical,
+}: {
+  medical: boolean
+  squad: Squad
+  side: number
+  change: (s: Squad) => void
+}) {
   const { roster, route, order } = squad
   const [editing, edit] = useState<number>()
   const selected = editing == null ? undefined : roster[editing]
@@ -197,6 +210,29 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
           </select>
         </div>
       )}
+      {medical && (
+        <div className="radioSetting">
+          <UserCheck size={15} />
+          <span>Field medic</span>
+          <select
+            aria-label={teamName[side] + ' medic'}
+            value={roster.findIndex((v) => v.medic)}
+            onChange={(e) =>
+              change({
+                ...squad,
+                roster: roster.map((v, i) => ({ ...v, medic: i === +e.target.value })),
+              })
+            }
+          >
+            <option value={-1}>None</option>
+            {roster.map((v, i) => (
+              <option key={i} value={i}>
+                {member(v, side).name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="radioSetting">
         <Radio size={15} />
         <span>Team radio</span>
@@ -220,6 +256,7 @@ function Team({ squad, side, change }: { squad: Squad; side: number; change: (s:
                 <b>{s.name}</b>
                 <small>
                   {i === 0 ? 'Leader · ' : squad.coordination !== 'Pairs' && p.deputy ? 'Deputy · ' : ''}
+                  {medical && p.medic ? 'Medic · ' : ''}
                   {levels[p.level]}
                   {p.role && p.role !== 'Flexible' ? ' · ' + p.role : ''}
                 </small>
@@ -405,20 +442,21 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
   const [notice, hint] = useState('')
   const placed = plan.placements ?? []
   const map = plan.mission.map
+  const terrain = plan.conditions ? { map } : map
   const boxes = arena(map, placed, !!plan.conditions)
   function position(e: MouseEvent<HTMLDivElement>): Placement {
     const bounds = e.currentTarget.getBoundingClientRect()
     const x = Math.round(((e.clientX - bounds.left) / bounds.width) * 100)
     const raw = ((e.clientY - bounds.top) / bounds.height) * 70
     let y = raw
-    for (let i = 0; i < 9; i++) y = raw + elevation(map, x, y)
+    for (let i = 0; i < 9; i++) y = raw + elevation(terrain, x, y)
     return { x, y: Math.round(y), shape: tool! }
   }
   function marker(p: Placement): CSSProperties {
     const box = piece(p)
     return {
       left: p.x + '%',
-      top: ((p.y - elevation(map, p.x, p.y)) * 100) / 70 + '%',
+      top: ((p.y - elevation(terrain, p.x, p.y)) * 100) / 70 + '%',
       width: box.w + '%',
       height: (box.d * 100) / 70 + '%',
     }
@@ -572,6 +610,20 @@ function SoldierReport({
           <b>{u.helped}</b>
         </div>
       </div>
+      {b.revision >= 13 && (
+        <p>
+          {u.medic ? 'Field medic' : 'Field kit'} · Dressings left {Number(u.kit) + u.sparesMedical} ·
+          Evacuations {u.evacuations}
+          {u.evacuatedAt != null ? ' · Evacuated at ' + clock(u.evacuatedAt) : ''}
+        </p>
+      )}
+      {b.revision >= 12 && (
+        <p>
+          Shock {Math.round(u.human.shock)}% · Fear {Math.round(u.human.fear)}% · Adrenaline{' '}
+          {Math.round(u.human.adrenaline)}% · Exhaustion {Math.round(u.human.exhaustion)}%
+        </p>
+      )}
+      {b.revision >= 14 && careHistory(u, b.units).map((item) => <small key={item}>{item}</small>)}
       {!!u.wounds.length && (
         <section>
           <label>Injuries</label>
@@ -777,7 +829,15 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
 
 function Results({ battle: b, review }: { battle: Battle; review: (event: Event) => void }) {
   const [inspected, show] = useState<Unit>()
-  const winner = b.outcome === 'Secured' ? 'Gold wins' : b.outcome === 'Defeated' ? 'Red wins' : 'Draw'
+  const winner = b.crew.length
+    ? rescueTitle(b)
+    : b.plan.triageDrill
+      ? drillResult(b)
+      : b.outcome === 'Secured'
+        ? 'Gold wins'
+        : b.outcome === 'Defeated'
+          ? 'Red wins'
+          : 'Draw'
   return (
     <div className="flow">
       <div className="labTitle">
@@ -786,11 +846,15 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
           <h2>{winner}</h2>
         </div>
         <p>
-          {b.progress.some((p) => p >= 11.999)
-            ? 'Zone captured'
-            : b.time >= b.duration
-              ? 'Time expired'
-              : 'Opposing force incapacitated'}
+          {b.crew.length
+            ? 'Operation Lifeline · ' + b.pickup + ' pickup'
+            : b.plan.triageDrill
+              ? 'Triage drill · 60 second limit'
+              : b.progress.some((p) => p >= 11.999)
+                ? 'Zone captured'
+                : b.time >= b.duration
+                  ? 'Time expired'
+                  : 'Opposing force incapacitated'}
         </p>
       </div>
       <small className="reportHint">
@@ -798,7 +862,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
       </small>
       {inspected && <SoldierReport b={b} u={inspected} review={review} close={() => show(undefined)} />}
       <div className="grid">
-        {[0, 1].map((side) => {
+        {(b.plan.triageDrill ? [0] : [0, 1]).map((side) => {
           const units = b.units.filter((u) => u.side === side)
           return (
             <section key={side} className={'panel force team' + side}>
@@ -824,7 +888,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                   <span className="spacer" />
                   <div className="name">
                     <b className={u.down ? 'red' : u.injury ? 'gold' : 'green'}>
-                      {u.injury ? condition(u) : 'Active'}
+                      {u.down || u.injury ? condition(u) : 'Active'}
                     </b>
                     <small>
                       {u.lost
@@ -861,6 +925,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
   )
 }
 export function Playground() {
+  const [version, setVersion] = useState<Rules>(currentRules)
   const [setup, set] = useState(restore),
     [live, run] = useState<Plan>(),
     [result, end] = useState<Battle>()
@@ -884,9 +949,10 @@ export function Playground() {
       <Live
         moment={moment}
         record={{
+          rules: result.rules,
           plan: result.plan,
           tick: Math.max(0, Math.round((moment.time - (moment.decision ? 0 : 3)) * hz)),
-          commands: [],
+          commands: result.orders,
         }}
         replay
         save={() => {}}
@@ -896,7 +962,7 @@ export function Playground() {
   if (live)
     return (
       <Live
-        record={{ plan: live, tick: 0, commands: [] }}
+        record={{ rules: version, plan: live, tick: 0, commands: [] }}
         replay={false}
         save={() => {}}
         finish={(battle) => {
@@ -909,7 +975,19 @@ export function Playground() {
         }}
       />
     )
-  const plan = toPlan(setup)
+  const plan = toPlan({
+    ...setup,
+    conditions: version === currentRules ? (setup.conditions ?? daylight) : undefined,
+  })
+  function exercise(drill: Plan) {
+    if (version === currentRules) run({ ...drill, conditions: plan.conditions })
+    else {
+      setVersion('0.7.3')
+      run(drill)
+    }
+  }
+  const rescue = !!result?.plan.mission.rescue
+  const drill = rescue || !!result?.plan.triageDrill
   return (
     <div className="playground">
       <header>
@@ -924,45 +1002,47 @@ export function Playground() {
           {result ? 'Edit setup' : 'Back to command'}
         </button>
         <span className="spacer" />
-        <div className="seed">
-          <label htmlFor="seed">Seed</label>
-          <input
-            id="seed"
-            value={draft}
-            inputMode="numeric"
-            disabled={!!result}
-            onBlur={() => type(String(setup.seed))}
-            onChange={(e) => {
-              const text = e.target.value.replace(/\D/g, '').slice(0, 9)
-              type(text)
-              if (text) update({ seed: +text })
-            }}
-          />
-          {!result && (
-            <button
-              className="icon"
-              aria-label="Random seed"
-              title="Random seed"
-              onClick={() => seed(randomSeed())}
-            >
-              <Dices />
-            </button>
-          )}
-        </div>
-        {result && (
+        {!drill && (
+          <div className="seed">
+            <label htmlFor="seed">Seed</label>
+            <input
+              id="seed"
+              value={draft}
+              inputMode="numeric"
+              disabled={!!result}
+              onBlur={() => type(String(setup.seed))}
+              onChange={(e) => {
+                const text = e.target.value.replace(/\D/g, '').slice(0, 9)
+                type(text)
+                if (text) update({ seed: +text })
+              }}
+            />
+            {!result && (
+              <button
+                className="icon"
+                aria-label="Random seed"
+                title="Random seed"
+                onClick={() => seed(randomSeed())}
+              >
+                <Dices />
+              </button>
+            )}
+          </div>
+        )}
+        {result && !drill && (
           <button
             className="secondary"
             onClick={() => {
               const n = randomSeed()
               seed(n)
-              run(toPlan({ ...setup, seed: n }))
+              run({ ...plan, mission: { ...plan.mission, seed: n } })
             }}
           >
             <Shuffle />
             New seed
           </button>
         )}
-        <button className="primary" onClick={() => run(plan)}>
+        <button className="primary" onClick={() => run(result?.plan ?? plan)}>
           {result ? <RotateCcw /> : <Play />}
           {result ? 'Rematch' : 'Start battle'}
         </button>
@@ -978,8 +1058,36 @@ export function Playground() {
                 <p>Keep the seed and squads fixed to compare terrain, weather and light.</p>
               </div>
               <button
+                className="secondary"
+                onClick={() => {
+                  exercise(lifelineDrill(plan.conditions))
+                }}
+              >
+                Operation Lifeline
+              </button>
+              <button
+                className="secondary"
+                onClick={() => {
+                  exercise(triageDrill())
+                }}
+              >
+                Triage drill
+              </button>
+              <button
+                className="secondary"
+                onClick={() => {
+                  const drill = medicDrill()
+                  if (version !== currentRules) setVersion('0.7.1')
+                  set({ ...drill, conditions: setup.conditions })
+                  type(String(drill.seed))
+                }}
+              >
+                Medic drill
+              </button>
+              <button
                 className="text"
                 onClick={() => {
+                  setVersion(currentRules)
                   set(fieldSetup())
                   type(String(defaults().seed))
                 }}
@@ -991,22 +1099,24 @@ export function Playground() {
             <section className="panel scenario">
               <Terrain key={setup.map} plan={plan} change={(placements) => update({ placements })} />
               <div className="scenarioControls">
-                <div className="terrainLabel">
-                  <label htmlFor="terrain">Terrain</label>
-                  <label
-                    className="archiveToggle"
-                    title="Reproduce the original physics studies with the 0.6.12 maps"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={!setup.conditions}
-                      onChange={(e) =>
-                        update({ conditions: e.target.checked ? undefined : daylight, placements: [] })
-                      }
-                    />
-                    Classic v0.6.12
-                  </label>
-                </div>
+                <label htmlFor="simulation">Simulation</label>
+                <select
+                  id="simulation"
+                  value={version}
+                  onChange={(e) => {
+                    setVersion(e.target.value as Rules)
+                    update({ conditions: setup.conditions ?? daylight, placements: [] })
+                  }}
+                >
+                  <option value={currentRules}>v{currentRules} — The living battlefield</option>
+                  <option value="0.7.3">v0.7.3 — Lifeline</option>
+                  <option value="0.7.2">v0.7.2 — Triage</option>
+                  <option value="0.7.1">v0.7.1 — After combat</option>
+                  <option value="0.7.0">v0.7.0 — The human cost</option>
+                  <option value="0.6.12">v0.6.12 — Physics</option>
+                  <option value="0.6.11">v0.6.11 — Legacy replays</option>
+                </select>
+                <label htmlFor="terrain">Terrain</label>
                 <select
                   id="terrain"
                   value={setup.map}
@@ -1015,11 +1125,11 @@ export function Playground() {
                   {maps.map(([name, text], i) => (
                     <option key={i} value={i}>
                       {name}
-                      {setup.conditions && ' — ' + text}
+                      {plan.conditions && ' — ' + text}
                     </option>
                   ))}
                 </select>
-                {setup.conditions && (
+                {plan.conditions && (
                   <>
                     <label>Light</label>
                     <div className="segments">
@@ -1080,6 +1190,12 @@ export function Playground() {
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team
+                  medical={
+                    version === currentRules ||
+                    version === '0.7.3' ||
+                    version === '0.7.2' ||
+                    version === '0.7.1'
+                  }
                   key={i}
                   squad={s}
                   side={i}

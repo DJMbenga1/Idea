@@ -1,5 +1,5 @@
 import { integrityAt } from './destruction'
-import { clear, distance, radius, sight, type Box, type Point } from './arena'
+import { clear, distance, radius, sight, inside, type Box, type Point } from './arena'
 import { certainty, currentContact, experience } from './perception'
 import { projected, relevance } from './memory'
 import type { Battle, Unit } from './sim'
@@ -41,11 +41,13 @@ function route(b: Battle, u: Unit, p: Point, reach: number) {
   if (via) return { length, via }
 }
 function along(a: Point, b: Point, t: number) {
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, lift: a.lift }
 }
 export function shelter(b: Battle, u: Unit, hurt: boolean) {
   const primary = currentContact(u)
-  if (!primary || u.lift) return
+  if (!primary || u.stair) return
+  const room = u.lift ? b.paths.stairs.find((s) => inside(s.home, u))?.home : undefined
+  if (u.lift && !room) return
   const field = u.s.stats.Fieldcraft,
     mode = b.mode(u),
     cautious = u.trait === 'Cautious'
@@ -70,13 +72,14 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
   const old = u.mind.sectors.filter((s) => !contacts.some((c) => distance(c, s) < 8))
   const options: Shelter[] = []
   for (const box of b.boxes) {
-    if (box.upper || box.part === 'deck' || box.part === 'lintel' || box.part === 'door') continue
+    if (!!box.upper !== !!u.lift || box.part === 'deck' || box.part === 'lintel' || box.part === 'door')
+      continue
     const mid = box.x + box.w * 0.5,
       cy = box.y + box.d * 0.5
     if (distance(u, { x: mid, y: cy }) > reach + Math.max(box.w, box.d)) continue
     const x = primary.x > mid ? box.x - 0.82 : box.x + box.w + 0.82
     const y = primary.y > cy ? box.y - 0.82 : box.y + box.d + 0.82
-    const points = [
+    const points: Point[] = [
       { x, y: box.y + 0.18 },
       { x, y: box.y + box.d - 0.18 },
       { x, y: cy },
@@ -85,21 +88,25 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
       { x: mid, y },
     ]
     for (const p of points) {
+      if (room) {
+        if (!inside(room, p, 0.8)) continue
+        p.lift = u.lift
+      }
       if (distance(u, p) > reach || p.x < 1 || p.x > 99 || p.y < 1 || p.y > 69) continue
       const forward = distance(p, b.center) - here
       if (!hurt && mode === 'Advance' && forward > -0.6) continue
       if (!hurt && !b.plan.elimination && here < radius && distance(p, b.center) > radius) continue
       if (
-        clear([box], p, primary, 0.59) ||
+        clear([box], p, { ...primary, lift: p.lift }, 0.59) ||
         !clear(b.boxes, p, p, 0, 0.39) ||
-        sight(b.boxes, b.map, p, primary, 0.73, 1.45)
+        sight(b.boxes, b.terrain, p, primary, 0.73, 1.45)
       )
         continue
       if (mates.some((m) => distance(m, p) < 1.45 || (m.cover && distance(m.cover, p) < 1.85))) continue
       const path = route(b, u, p, reach)
       if (!path) continue
       const { via, length } = path
-      const hidden = !sight(b.boxes, b.map, p, primary, 1.66, 1.4)
+      const hidden = !sight(b.boxes, b.terrain, p, primary, 1.66, 1.4)
       const weakness =
         (box.kind === 'wood' ? 1.4 : box.kind === 'tree' ? 1.1 : 0) +
         ((integrityAt(box, p) ?? Infinity) < 1 ? 2 : 0)
@@ -107,8 +114,8 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
         protectedFrom = 0,
         changing = false
       for (const { c, weight, future } of threats) {
-        if (sight(b.boxes, b.map, p, c, 0.73, 1.45)) exposed += weight
-        else if (future && sight(b.boxes, b.map, p, future, 0.73, 1.45)) {
+        if (sight(b.boxes, b.terrain, p, c, 0.73, 1.45)) exposed += weight
+        else if (future && sight(b.boxes, b.terrain, p, future, 0.73, 1.45)) {
           exposed += weight * 0.65
           changing = true
         } else protectedFrom++
@@ -128,8 +135,8 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
         let seen = 0
         for (const t of threats) {
           if (t.weight <= seen) continue
-          if (sight(b.boxes, b.map, q, t.c, 1.35, 1.45)) seen = t.weight
-          else if (t.future && sight(b.boxes, b.map, q, t.future, 1.35, 1.45))
+          if (sight(b.boxes, b.terrain, q, t.c, 1.35, 1.45)) seen = t.weight
+          else if (t.future && sight(b.boxes, b.terrain, q, t.future, 1.35, 1.45))
             seen = Math.max(seen, t.weight * 0.65)
         }
         exposure += seen / samples
@@ -176,6 +183,11 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
     if (choices.every((o) => distance(o.point, option.point) > 1.25)) choices.push(option)
     if (choices.length >= 3) break
   }
-  u.mind.coverReview = { origin: { x: u.x, y: u.y }, at: b.time, choices, accepted: false }
+  u.mind.coverReview = {
+    origin: { x: u.x, y: u.y, ...(u.lift ? { lift: u.lift } : {}) },
+    at: b.time,
+    choices,
+    accepted: false,
+  }
   return options[0]
 }

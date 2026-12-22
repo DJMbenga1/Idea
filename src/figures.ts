@@ -257,10 +257,19 @@ export class Figures {
       }
     }
   }
-  private unit(u: Unit, b: Pick<Battle, 'map' | 'commander'>, gore: boolean, time: number) {
+  private unit(
+    u: Unit,
+    b: Pick<Battle, 'map' | 'commander' | 'environment'>,
+    gore: boolean,
+    time: number,
+  ) {
     const { hip, head, shoulders, limbs, barrel, angle, fall } = pose(u, time)
     this.turn.setFromAxisAngle(up, -angle)
-    this.base.set(u.x, (altitude(b.map, u) * Math.SQRT2 * 5) / 7, (u.y * Math.SQRT2 * 5) / 7)
+    this.base.set(
+      u.x,
+      (altitude(b.environment ?? b.map, u) * Math.SQRT2 * 5) / 7,
+      (u.y * Math.SQRT2 * 5) / 7,
+    )
     const id = u.s.face
     const skin = flesh[id]
     const kit = fieldKit(u.s, u.side)
@@ -529,7 +538,8 @@ export class Figures {
     const gun = u.s.gun
     const stock = gun === 1 ? dim : gun === 2 ? 0x704023 : 0xa35e2c
     const length = weapons[gun].length
-    if (treating) this.strap(offset(shoulders, -0.13, 0.102, 0.02), barrel(0.4), 0.016, harness)
+    if (treating || u.drag?.linked || u.human.surrendered || u.human.response?.kind === 'Frozen')
+      this.strap(offset(shoulders, -0.13, 0.102, 0.02), barrel(0.4), 0.016, harness)
     const axis = barrel(0),
       tip = barrel(1)
     const direction = this.delta.set(tip[0] - axis[0], tip[2] - axis[2], tip[1] - axis[1]).normalize()
@@ -668,7 +678,7 @@ export class Figures {
     c.updateProjectionMatrix()
     this.size = figureScale(cam.zoom)
     // Lift the smallest silhouettes against shaded ground as the camera pulls back.
-    this.brightness = 1.15 + 0.55 * clamp((65 - scale * this.size) / 45, 0, 1)
+    const brightness = 1.15 + 0.55 * clamp((65 - scale * this.size) / 45, 0, 1)
     this.distant = scale * this.size < 30
     this.detail = !this.distant && cam.zoom >= 4
     this.light(cam.x, 1, cam.y * Math.SQRT2, Math.max(4.5, c.top * 0.95))
@@ -677,9 +687,16 @@ export class Figures {
       if (
         observable(u, observer) &&
         Math.abs(u.x - cam.x) < c.right + 4 &&
-        Math.abs(u.y * 0.714 - cam.y) < c.top + 7
-      )
+        Math.abs((u.y - altitude(b.terrain, u)) * 0.714 - cam.y) < c.top + 7
+      ) {
+        // The grip and casualty must stay in contact even at map zoom.
+        const normal = this.size
+        if (u.drag?.linked || u.draggedBy?.drag?.linked) this.size = 1
+        const light = b.environment?.illumination(u, time, b.units) ?? 1
+        this.brightness = brightness * (0.32 + 0.68 * light)
         this.unit(u, b, gore, time)
+        this.size = normal
+      }
     this.flush()
   }
 }

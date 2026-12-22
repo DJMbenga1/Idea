@@ -153,12 +153,12 @@ test('a shared partial keeps its original cartridge numbers and cannot be passed
 
 test('rewinding two overlapping feed jams restores each blocked cartridge at its own tick', () => {
   const plan = toPlan({ ...defaults(), map: 0, seed: 42836 })
-  const b = new Battle(plan)
+  const b = new Battle(plan, '0.6.11')
   while (!b.outcome && b.weaponEvents.length < 4) b.step()
   const [jam, second] = b.weaponEvents
   assert.equal(jam.kind, 'Feed jam')
   assert.equal(second.kind, 'Feed jam')
-  const copy = resume({ plan, tick: jam.tick - 1, commands: [] }, false)
+  const copy = resume({ plan, rules: b.rules, tick: jam.tick - 1, commands: [] }, false)
   assert.equal(copy.weaponEvents.length, 0)
   copy.step()
   assert.ok(occurred(copy, copy.units[7], 'malfunction'))

@@ -20,7 +20,7 @@ function separate(b: Battle, p: Fragment, x: number, y: number, z: number) {
     p.x += x
     p.y += y
   }
-  let floor = elevation(b.map, p.x, p.y)
+  let floor = elevation(b.terrain, p.x, p.y)
   for (const o of b.boxes)
     if (test(p, 0, 0, o) === 0 && (b.revision < 8 || foundation(b.map, o) + o.h <= p.z + 1e-6))
       floor = Math.max(floor, foundation(b.map, o) + o.h)
@@ -113,7 +113,7 @@ export function collide(b: Battle, a: Fragment, c: Fragment) {
 // A trapped piece can come to rest on other fragments. Test for a
 // lower bearing surface again after a pile is disturbed or cover disappears.
 function supported(b: Battle, p: Fragment, pieces: { p: Fragment; r: number }[]) {
-  if (p.z <= elevation(b.map, p.x, p.y) + 1e-6) return true
+  if (p.z <= elevation(b.terrain, p.x, p.y) + 1e-6) return true
   const precise = b.revision >= 8
   if (
     b.boxes.some(
@@ -151,10 +151,10 @@ function supported(b: Battle, p: Fragment, pieces: { p: Fragment; r: number }[])
 
 type Move = (b: Battle, event: Collapse, p: Fragment, dt: number) => void
 export function advanceDebris(b: Battle, dt: number, move: Move) {
-  if (!b.dirty && !b.collapses.some((e) => e.settled == null && e.tick < b.tick)) return
+  if (!b.dirty && !b.debris.some((e) => e.settled == null && e.tick < b.tick)) return
   // Include previously settled piles. A subsequent fall can dislodge them.
   const precise = b.revision >= 8
-  const pieces = b.collapses
+  const pieces = b.debris
     .filter((e) => e.tick < b.tick)
     .flatMap((event) => event.fragments.map((p) => ({ event, p, r: precise ? reach(p) : radiusOf(p) })))
   for (const { p } of pieces) if (p.resting && !supported(b, p, pieces)) p.resting = p.bounced = false
@@ -233,7 +233,7 @@ export function advanceDebris(b: Battle, dt: number, move: Move) {
       }
     }
   }
-  for (const e of b.collapses) {
+  for (const e of b.debris) {
     if (e.tick === b.tick) continue
     if (e.fragments.every((p) => p.resting)) e.settled ??= b.tick
     else e.settled = undefined

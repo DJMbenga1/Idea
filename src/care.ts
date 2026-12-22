@@ -1,4 +1,7 @@
-import { note } from './perception'
+import { triageScore, waiting } from './triage'
+import { collect } from './evacuation'
+import { speak } from './voice'
+import { note } from './psychology'
 import { clear, distance, type Point } from './arena'
 import { last, clamp } from './model'
 import type { Limb, Part, Stance } from './body'
@@ -19,6 +22,7 @@ export interface Wound {
   angle: number
 }
 export interface Aid {
+  usePatientKit?: boolean
   patient: Unit
   stop: Point
   elapsed: number
@@ -29,9 +33,13 @@ export interface Aid {
 export function injuryName(w: Wound) {
   return w.blunt ? 'Vest impact' : w.organs?.length ? w.organs.join(' + ') : (w.limb ?? w.part)
 }
-export const bloodLossRate = (u: Unit) => (u.dead ? 0 : u.bleeding * (u.moving ? 1.23 : 1))
+export const bloodLossRate = (u: Unit) =>
+  u.dead ? 0 : u.bleeding * (u.moving ? 1.23 : 1) * (u.compression ? 0.35 : 1)
 export function condition(u: Unit) {
   if (u.dead) return 'Killed'
+  if (u.evacuatedAt != null) return 'Evacuated'
+  if (u.draggedBy?.drag?.linked) return 'Being evacuated'
+  if (u.human.surrendered) return 'Surrendered'
   if (u.down)
     return u.bleeding > 0.05
       ? 'Bleeding out'
@@ -52,11 +60,13 @@ export function changeStance(u: Unit, stance: Stance, now: number) {
 }
 export function impairment(u: Unit, part: Part) {
   let n = 0
+  for (const w of u.s.recovery ?? []) if (w.part === part) n += w.severity
   for (const w of u.wounds) if (w.part === part) n += w.severity * (w.dressed ? 0.74 : 1)
   return Math.min(1, n)
 }
 export function cancelAid(b: Battle, u: Unit) {
   if (!u.aid) return
+  if (u.aid.patient.compression === u) u.aid.patient.compression = undefined
   if (u.aid.started) {
     b.log(b.name(u) + ' · Treatment interrupted', 'neutral', u)
     const reason = u.aid.patient.dead
@@ -79,7 +89,9 @@ export function assess(b: Battle, u: Unit) {
   const now = b.time
   if (
     u.aid ||
-    !u.kit ||
+    u.stair ||
+    u.drag ||
+    (b.revision < 14 && !u.kit && !u.medic && !u.helped) ||
     u.down ||
     u.stunnedUntil > now ||
     u.nextAid > now ||
@@ -88,10 +100,12 @@ export function assess(b: Battle, u: Unit) {
   )
     return
   u.nextAid = now + 0.48
-  const protective = u.trait === 'Protective'
+  if (!u.kit && b.revision < 14) return collect(b, u)
+  const rescue = u.human.response?.kind === 'Wants to help' ? u.human.response.mate : undefined
+  const protective = u.medic || u.trait === 'Protective' || rescue != null
   const danger = now - u.lastThreat
   if (danger < (protective ? 1.1 : 1.45)) return
-  const self = u.bleeding > 0.15 && now - u.woundTime > 1.65
+  const self = u.kit && u.bleeding > 0.15 && now - u.woundTime > 1.65
   if (u.target && distance(u, u.target) < (self ? 12 : protective ? 15 : 19)) return
   let patient: Unit | undefined,
     stop: Point | undefined,
@@ -101,11 +115,16 @@ export function assess(b: Battle, u: Unit) {
     stop = { x: u.x, y: u.y, lift: u.lift }
   } else if (!u.target || danger > (protective ? 2.5 : 3.5)) {
     for (const mate of b.units) {
-      const reported = now - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < 10
+      const crew = mate.convoyIndex != null
+      const reported = crew || now - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < 10
       if (
         mate.side !== u.side ||
+        (!u.kit && !mate.kit) ||
         mate.reserve ||
         mate.dead ||
+        mate.draggedBy ||
+        mate.evacuatedAt != null ||
+        mate.human.surrendered ||
         !mate.down ||
         (!reported && !u.mind.witnessed.has(mate.s.id) && distance(u, mate) > 2.5) ||
         mate.bleeding <= 0.05 ||
@@ -114,34 +133,74 @@ export function assess(b: Battle, u: Unit) {
         continue
       const d = distance(u, mate)
       if (
-        d >
+        !crew &&
+        (d - (mate.s.id === rescue ? 5 : 0) - (u.medic ? 6 : 0) >
           (u.target
             ? protective
               ? 5
               : 3.8
             : (protective ? 9.6 : 6.5) + (reported ? 3 : 0) + u.s.stats.Fieldcraft * 0.18) ||
-        !clear(b.boxes, u, mate, 0, 0.36)
+          (!b.environment && !clear(b.boxes, u, mate, 0, 0.36)))
       )
         continue
       if (b.units.some((v) => !v.down && v.aid?.patient === mate)) continue
-      const urgency = 14 - d + (100 - mate.blood) * 0.1 + mate.bleeding
+      const urgency =
+        b.revision >= 14
+          ? triageScore(b, u, mate, d, rescue)
+          : (mate.s.id === rescue ? 34 : 14) - d + (100 - mate.blood) * 0.1 + mate.bleeding
       if (urgency <= score) continue
+      const t = Math.max(0, 1 - 1.18 / Math.max(0.01, d))
+      let approach: Point = crew
+        ? { x: mate.x - 1.04, y: mate.y }
+        : { x: u.x + (mate.x - u.x) * t, y: u.y + (mate.y - u.y) * t }
+      if (b.environment && !crew) {
+        // Approach along the final leg of the route on the patient's floor.
+        // An offset measured from outside the room can land behind a wall.
+        const path = b.paths.find(u, mate)
+        if (!path.length) continue
+        const prev = path.at(-2) ?? u
+        const fraction = Math.min(1, 1.06 / Math.max(0.01, distance(prev, mate)))
+        approach = {
+          x: mate.x + (prev.x - mate.x) * fraction,
+          y: mate.y + (prev.y - mate.y) * fraction,
+          lift: mate.lift,
+        }
+        if (!clear(b.boxes, approach, mate, 0.1)) approach = { x: mate.x, y: mate.y, lift: mate.lift }
+      }
+      if (crew && (!clear(b.boxes, approach, mate, 0, 0.36) || !b.paths.find(u, approach).length))
+        continue
       score = urgency
       patient = mate
-      const t = Math.max(0, 1 - 1.18 / Math.max(0.01, d))
-      stop = { lift: u.lift, x: u.x + (mate.x - u.x) * t, y: u.y + (mate.y - u.y) * t }
+      stop = approach
     }
   }
-  if (!patient || !stop) return
+  if (!patient || !stop) return collect(b, u)
+  if (u.human.response?.kind === 'Fighting back') u.human.response = undefined
   u.aid = {
+    ...(!u.kit ? { usePatientKit: true } : {}),
     patient,
     stop,
     elapsed: 0,
-    duration: (patient === u ? 4.6 : 5.8) - u.s.stats.Fieldcraft * 0.1 + impairment(u, 'arm') * 2,
+    duration:
+      ((patient === u ? 4.6 : 5.8) -
+        u.s.stats.Fieldcraft * 0.1 +
+        impairment(u, 'arm') * 2 +
+        u.human.shock * 0.025) *
+      (u.medic ? 0.65 : 1),
     started: false,
   }
   u.burst = u.aimed = 0
   u.path = []
+  if (b.revision >= 14 && patient !== u) {
+    note(
+      b,
+      u,
+      'Action',
+      'Triage · ' + last(patient.s),
+      (!u.side && b.priority === patient.s.id ? 'Command priority. ' : '') +
+        (u.kit ? 'Using own dressing.' : 'Using casualty’s dressing.'),
+    )
+  }
   if (patient !== u) b.log(b.name(u) + ' · Moving to help ' + last(patient.s), 'neutral', u)
 }
 export function treat(b: Battle, u: Unit, dt: number) {
@@ -150,6 +209,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
   const patient = aid.patient
   if (
     patient.dead ||
+    (aid.usePatientKit && !patient.kit) ||
     patient.bleeding <= 0.05 ||
     u.panickedUntil > b.time ||
     u.stress > 58 ||
@@ -160,10 +220,15 @@ export function treat(b: Battle, u: Unit, dt: number) {
     cancelAid(b, u)
     return false
   }
-  if (distance(u, patient) > 1.46) return false
+  if (
+    distance(u, patient) > 1.46 ||
+    (b.environment && (u.stair || (u !== patient && !clear(b.boxes, u, patient, 0.1))))
+  )
+    return false
   const self = patient === u
   if (!aid.started) {
     aid.started = true
+    if (!self) speak(b, u, 'aid')
     b.log(b.name(u) + (self ? ' · Applying dressing' : ' · Treating ' + last(patient.s)), 'neutral', u)
   }
   u.moving = false
@@ -171,10 +236,17 @@ export function treat(b: Battle, u: Unit, dt: number) {
   u.state = self ? 'Self-aid' : 'Treating ' + last(patient.s)
   changeStance(u, self && u.stance === 'Prone' ? 'Prone' : 'Crouching', b.time)
   aid.elapsed += dt
+  if (b.revision >= 14 && aid.elapsed >= 0.4 && !patient.compression) {
+    patient.compression = u
+    patient.pressureAt = b.time
+    b.log(b.name(patient) + ' · Pressure applied', 'neutral', patient)
+  }
   if (aid.elapsed >= aid.duration) {
     for (const w of patient.wounds) if (w.bleed > 0) w.dressed = true
+    patient.compression = undefined
     patient.bleeding = 0
     patient.treatedAt = b.time
+    patient.treatedBy = u.s.id
     if (!self) u.helped++
     patient.pain *= 0.7
     patient.stress = clamp(patient.stress - 15)
@@ -192,10 +264,19 @@ export function treat(b: Battle, u: Unit, dt: number) {
       'Dressing used. Bleeding stopped' +
         (patient.down ? ' but the casualty remains out of action.' : '.'),
     )
-    u.kit = false
+    const supply = aid.usePatientKit ? patient : u
+    if (supply.sparesMedical) supply.sparesMedical--
+    else supply.kit = false
+    if (aid.usePatientKit) b.log(b.name(u) + ' · Used ' + last(patient.s) + '’s dressing', 'neutral', u)
+    u.lastTreatment = b.time
     u.aid = undefined
     u.nextThink = 0
     u.path = []
+    if (!self) {
+      // Give the next reachable casualty a chance before committing both hands to a drag.
+      if (b.revision >= 14 && waiting(b, u)) u.nextAid = b.time
+      else collect(b, u)
+    }
   }
   return true
 }

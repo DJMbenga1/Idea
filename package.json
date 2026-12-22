@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
+    "battlefield": "tsx scripts/battlefield.ts",
     "standalone": "npm run build && node scripts/standalone.mjs",
     "study": "tsx scripts/study.ts",
     "physics": "tsx scripts/physics.ts",

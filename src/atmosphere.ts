@@ -1,5 +1,5 @@
 import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
-import type { Environment } from './environment'
+import { smokePosition, type Environment } from './environment'
 import { random } from './model'
 import type { Unit } from './sim'
 
@@ -12,7 +12,7 @@ export function undergrowth(g: Ctx, env: Environment) {
   for (const p of env.brush) {
     const r = p.radius
     g.save()
-    g.translate(p.x, (p.y - elevation(env.map, p.x, p.y)) * sy)
+    g.translate(p.x, (p.y - elevation(env, p.x, p.y)) * sy)
     g.scale(1, sy)
     const shadow = g.createRadialGradient(0, 0, 0, 0, 0, r * 1.4)
     shadow.addColorStop(0, '#14220be8')
@@ -120,7 +120,8 @@ export function cutaway(g: Ctx, env: Environment, shown: Unit[]) {
     if (!active(o)) continue
     const y = o.y - foundation(env.map, o)
     g.fillStyle = '#dea956'
-    g.fillRect(o.x, y, o.face === 'West' ? o.d : -o.d, 0.21)
+    if (o.w > o.d) g.fillRect(o.x, y, 0.21, o.w)
+    else g.fillRect(o.x, y, o.face === 'West' ? o.d : -o.d, 0.21)
   }
   g.restore()
 }
@@ -141,24 +142,36 @@ export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[]) 
   g.globalAlpha = shade * 0.82
   g.fillRect(0, 0, 100, 50)
   g.scale(1, sy)
+  g.globalAlpha = 0.28 * (1 - shade)
+  for (const home of env.homes) {
+    if (home.shell![0].roof!.dropped.size) continue
+    const lift = shown.some((u) => (u.lift ?? 0) > storey / 2 && inside(home, u)) ? storey : 0
+    const shadow = g.createLinearGradient(home.x, 0, home.x + home.w, 0)
+    shadow.addColorStop(0, '#15120a00')
+    shadow.addColorStop(0.45, '#15120a')
+    shadow.addColorStop(1, '#15120a00')
+    g.fillStyle = shadow
+    g.fillRect(home.x, home.y - home.base! - lift, home.w, home.d)
+  }
   g.globalCompositeOperation = 'screen'
   if (shade)
     for (const p of env.lights) {
-      const y = p.y - altitude(env.map, p)
+      if (p.home && !!p.lift !== shown.some((u) => (u.lift ?? 0) > storey / 2 && inside(p.home!, u)))
+        continue
+      const y = p.y - altitude(env, p)
+      g.save()
+      g.beginPath()
+      for (const q of env.lightOutline(p)) g.lineTo(q.x, q.y)
+      g.closePath()
+      g.clip()
       glow(g, p.x, y, p.radius, '#ffdf8a', shade * p.strength * 0.87)
       glow(g, p.x, y, 0.55, '#ffffcf', shade)
+      g.restore()
     }
   for (const u of shown) {
     const age = time - u.lastShot
     if (age >= 0 && age < 0.45)
-      glow(
-        g,
-        u.x,
-        u.y - altitude(env.map, u) - 1,
-        8,
-        '#ffe394',
-        (1 - age / 0.45) * (0.24 + shade * 0.68),
-      )
+      glow(g, u.x, u.y - altitude(env, u) - 1, 8, '#ffe394', (1 - age / 0.45) * (0.24 + shade * 0.68))
   }
   g.restore()
 }
@@ -196,16 +209,16 @@ export function weather(g: Ctx, env: Environment, time: number) {
   }
   g.scale(1, sy)
   for (const [k, mass] of env.smoke) {
-    const x = (k % 100) + 0.5,
-      y = Math.floor(k / 100) + 0.5
-    const z = elevation(env.map, x, y)
+    const p = smokePosition(k)
+    const { x, y } = p
+    const z = altitude(env, p)
     glow(
       g,
       x + 0.24 * Math.sin(time * 2 + k),
       y - z - 0.9 + 0.17 * Math.cos(time * 2 + k),
       1.95,
       '#c8c9bc',
-      Math.min(0.81, mass * 1.5),
+      Math.min(0.78, mass * 1.24),
     )
   }
   g.restore()

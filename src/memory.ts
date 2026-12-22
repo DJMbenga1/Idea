@@ -60,7 +60,7 @@ export function updateAreas(b: Battle, u: Unit, range: number) {
       distance(u, s) < range * 0.72 * visibleFraction(b, u, s, eyeHeight(u, b.time), 0.6) &&
       Math.cos(angle - u.face) > 0.86 &&
       [-1, 0, 1].every((i) =>
-        sight(b.boxes, b.map, u, { x: s.x + dx * i, y: s.y - dy * i }, eyeHeight(u, b.time), 0.6),
+        sight(b.boxes, b.terrain, u, { x: s.x + dx * i, y: s.y - dy * i }, eyeHeight(u, b.time), 0.6),
       )
     if (!checked) s.clearSince = undefined
     else if (s.clearSince == null) s.clearSince = b.time

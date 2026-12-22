@@ -51,7 +51,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     seen = m.contacts.filter((c) => c.visible).length
   const incoming = now - u.lastThreat < 2.3,
     injured = now - u.woundTime < 4.8 || u.bleeding > 0.28
-  const danger = injured || incoming || u.stress > 38 || !!u.reload || u.mag === 0
+  const fighting = u.human.response?.kind === 'Fighting back'
+  const retreat = u.human.fear > 45 || u.human.shock > 25 || u.human.exhaustion > 60
+  const danger = retreat || injured || incoming || u.stress > 38 || !!u.reload || u.mag === 0
   const veteran = experience(u),
     watch = u.trait === 'Watchful',
     bold = u.trait === 'Assertive',
@@ -133,6 +135,12 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       if (previous === title) factors['Continue current plan'] = settling ? 10 : 5
       else if (m.previousPlan === title && settling) factors['Just left this plan'] = -7
     }
+    if (retreat && contact) {
+      if (title === 'Advance') factors['Self-preservation'] = -24
+      if (title === 'Seek cover' || title === 'Use cover') factors['Self-preservation'] = 24
+    }
+    if (fighting && contact && (title.startsWith('Engage') || title === 'Advance'))
+      factors['Fighting back'] = 22
     const sum = Object.values(factors).reduce((a, b) => a + b, 0)
     weights.push({ title, reason, factors, score: Math.round(clamp(sum, 1, 100)) })
   }
@@ -305,7 +313,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       candidate?.protectedFrom ??
       m.contacts.filter(
         (c) =>
-          (c === contact || certainty(c, now) > 0.36) && !sight(b.boxes, b.map, point, c, 0.73, 1.45),
+          (c === contact || certainty(c, now) > 0.36) &&
+          !sight(b.boxes, b.terrain, point, c, 0.73, 1.45),
       ).length
     const pressure = injured
       ? 'Wounded'
@@ -431,11 +440,19 @@ export function intention(b: Battle, u: Unit) {
       title: condition(u),
       reason: 'No further decisions. Review the last observations in History.',
     }
+  if (u.drag)
+    return {
+      title: u.state,
+      reason: u.drag.linked
+        ? 'Pull the casualty to the collection line. Both hands are occupied.'
+        : 'Reach the casualty for evacuation.',
+    }
   if (u.stunnedUntil > b.time)
     return {
       title: 'Recover from impact',
       reason: 'The hit interrupted movement and aim. Regain control before acting.',
     }
+  if (u.human.response?.kind === 'Frozen') return { title: 'Frozen', reason: u.human.response.detail }
   if (u.panickedUntil > b.time)
     return { title: 'Regain composure', reason: 'Overwhelmed by incoming fire. Waiting to recover.' }
   if (u.aid) {
@@ -486,7 +503,7 @@ export function intention(b: Battle, u: Unit) {
     return u.mind.primary
       ? { title: 'Check contact', reason: 'Line of sight broken. Reassess the last known position.' }
       : { title: 'Scan', reason: 'No remaining contact. Check the surroundings.' }
-  if (u.post && !u.target && !u.cover && b.mode(u) === 'Balanced' && b.time < 34 && u.advancing)
+  if (u.post && !u.target && !u.cover && b.mode(u) === 'Balanced' && u.advancing)
     return distance(u, u.post) < 0.2 && u.lift
       ? {
           title: 'Watch the approach',

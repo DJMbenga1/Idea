@@ -14,21 +14,21 @@ export function launchPoint(b: Battle, u: Unit, v: Unit) {
   return {
     x: u.x + (c * p[0] - s * p[1]) * scale,
     y: u.y + (s * p[0] + c * p[1]) * scale,
-    z: altitude(b.map, u) + p[2],
+    z: altitude(b.terrain, u) + p[2],
   }
 }
 export function shotHeight(b: Battle, u: Unit, v: Unit, z?: number, origin: Point = u) {
   if (z == null) {
     const p = launchPoint(b, u, v)
     // Leave room for the bottom of the barrel and breathing above the lip.
-    z = p.z - elevation(b.map, p.x, p.y) - 0.04
-    if (!sight(b.boxes, b.map, u, p, p.z - altitude(b.map, u) - 0.04, z)) return
+    z = p.z - elevation(b.terrain, p.x, p.y) - 0.04
+    if (!sight(b.boxes, b.terrain, u, p, p.z - altitude(b.terrain, u) - 0.04, z)) return
     origin = p
   }
   const center = aimHeight(v, b.time)
-  if (sight(b.boxes, b.map, origin, v, z, center)) return center
+  if (sight(b.boxes, b.terrain, origin, v, z, center)) return center
   const exposed = center + (eyeHeight(v, b.time) - center) * 0.78
-  if (sight(b.boxes, b.map, origin, v, z, exposed)) return exposed
+  if (sight(b.boxes, b.terrain, origin, v, z, exposed)) return exposed
   return undefined
 }
 
@@ -49,7 +49,10 @@ export function checkCover(b: Battle, u: Unit, behind: boolean, avoid: boolean) 
   if (u.target || now < m.nextPeek || now < m.settledAt + 0.45 || now - c.at > 4.2 || distance(u, c) < 2)
     return
   // Only test the obstacle against remembered ground. A peek can find nothing.
-  if (sight(b.boxes, b.map, u, c, eyeHeight(u, now), 1.1) || !sight(b.boxes, b.map, u, c, 1.64, 1.1))
+  if (
+    sight(b.boxes, b.terrain, u, c, eyeHeight(u, now), 1.1) ||
+    !sight(b.boxes, b.terrain, u, c, 1.64, 1.1)
+  )
     return
   const careful = u.trait === 'Cautious'
   if (u.stress > (careful ? 17 : 27)) return

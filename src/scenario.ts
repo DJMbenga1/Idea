@@ -12,6 +12,7 @@ import {
   type RadioMode,
   type Coordination,
 } from './model'
+import { lifeline } from './lifeline'
 import type { Placement } from './arena'
 import type { modes } from './ui'
 
@@ -31,6 +32,7 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  medic?: boolean
   deputy?: boolean
   buddy?: number
   role?: TeamRole
@@ -60,7 +62,7 @@ export function slot(i: number, side: number): Slot {
   const face = (side * 8 + i) % 16
   return { face, level: 1, gun: [1, 0, 3, 2][i % 4], plates: i === 0, trait: traits[i % 3] }
 }
-// The original study presets omit conditions to reproduce the 0.6.12 tables.
+// The archived study presets omit conditions and retain the v0.7.3 defaults.
 export function defaults(conditions?: Conditions): Setup {
   const squad = (side: number): Squad => ({
     roster: Array.from({ length: 4 }, (_, i) => slot(i, side)),
@@ -68,6 +70,34 @@ export function defaults(conditions?: Conditions): Setup {
     order: 'Balanced',
   })
   return { conditions, map: 3, objective: 0, seed: 42822, teams: [squad(0), squad(1)] }
+}
+export function lifelineDrill(conditions?: Conditions): Plan {
+  const setup = defaults(conditions)
+  setup.teams[0].roster.length = 2
+  setup.teams[0].roster[0].medic = true
+  setup.teams[1].roster.length = 2
+  setup.teams[1].order = 'Balanced'
+  const plan = toPlan(setup)
+  // The training run demonstrates both handoffs on the new terrain.
+  plan.mission = { ...lifeline(1, setup.seed), seed: conditions ? 736 : 734 }
+  return plan
+}
+export function triageDrill(): Plan {
+  const setup = defaults()
+  setup.teams[0].roster.length = 3
+  setup.teams[0].roster[0].medic = true
+  setup.teams[0].order = 'Hold'
+  setup.teams[1].roster = []
+  const plan = toPlan(setup)
+  plan.triageDrill = true
+  plan.mission.name = 'Triage drill'
+  return plan
+}
+export function medicDrill() {
+  const setup = defaults()
+  setup.seed = 42826
+  for (const squad of setup.teams) squad.roster[1].medic = true
+  return setup
 }
 export function member(config: Slot, side: number) {
   const s = soldier(config.face)
@@ -77,6 +107,7 @@ export function member(config: Slot, side: number) {
   s.gun = config.gun
   s.plates = config.plates
   s.temperament = config.trait
+  if (config.medic) s.medic = true
   s.buddy = config.buddy
   s.role = config.role
   s.id += side * 100

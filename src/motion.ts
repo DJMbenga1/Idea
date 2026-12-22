@@ -9,7 +9,7 @@ import type { Battle, Unit } from './sim'
 
 function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
   const grade =
-    elevation(b.map, u.x + (p.x - u.x) / d, u.y + (p.y - u.y) / d) - elevation(b.map, u.x, u.y)
+    elevation(b.terrain, u.x + (p.x - u.x) / d, u.y + (p.y - u.y) / d) - elevation(b.terrain, u.x, u.y)
   const pace =
     u.aid || u.cover || u.mind.team.leg
       ? 1
@@ -21,8 +21,10 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
           ? 0.74
           : 1
   return (
+    (u.drag?.linked ? 0.64 : 1) *
     (2.34 + u.s.stats.Fitness * 0.081 - load * 0.061) *
     (1 - u.fatigue * 0.004) *
+    (1 - u.human.shock * 0.005 - u.human.exhaustion * 0.002) *
     (1 - impairment(u, 'leg') * 0.77) *
     (1 - u.pain * 0.0026) *
     (1 - impairment(u, 'abdomen') * 0.18) *
@@ -91,7 +93,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   }
   if (b.environment) openDoor(b, u, q)
   const step = distance(u, q)
-  const climb = Math.max(0, elevation(b.map, q.x, q.y) - elevation(b.map, u.x, u.y))
+  const climb = Math.max(0, elevation(b.terrain, q.x, q.y) - elevation(b.terrain, u.x, u.y))
   const effort =
     (step * 0.45 + climb * 1.9 + change * fraction * 0.056) *
     (1 + load * 0.045) *

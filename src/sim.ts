@@ -1,5 +1,11 @@
+import { restorePiles } from './sector'
 import { daylight, Environment } from './environment'
-import { overwatch } from './buildings'
+import { overwatch, checkPost } from './buildings'
+import { beginDrill, drillResult, needsAid } from './triage'
+import { convoy, crewMember, handoff, rescueLimit, rescued, rescueTitle, strand } from './lifeline'
+import { type VoiceCue } from './voice'
+import { advanceDrag, releasePatient, type Drag } from './evacuation'
+import { humanState, recover, type Human } from './human'
 import { settleStructures, type Collapse, type Pending } from './collapse'
 import { freshArmor, type Armor } from './armor'
 import { record, type Shot } from './ballistics'
@@ -31,6 +37,7 @@ import {
   type Rules,
   type Command,
   type Order,
+  type Route,
   type Plan,
   type Soldier,
   type Temperament,
@@ -105,6 +112,7 @@ export type Event = {
 export interface Unit extends Point, Feed {
   stair?: { from: Point; to: Point; progress: number }
   post?: Point
+  human: Human
   squad: SquadState
   s: Soldier
   side: Side
@@ -164,7 +172,22 @@ export interface Unit extends Point, Feed {
   wounds: Wound[]
   stunnedUntil: number
   pain: number
+  convoyIndex?: number
+  deathAt?: number
+  pressureAt?: number
+  compression?: Unit
+  evacuatedBy?: number
   kit: boolean
+  medic: boolean
+  sparesMedical: number
+  drag?: Drag
+  draggedBy?: Unit
+  evacuatedAt?: number
+  evacuations: number
+  spokeAt: number
+  friendlyHits: number[]
+  breakdowns: number
+  nextTrigger: number
   aid?: Aid
   nextAid: number
   duckUntil: number
@@ -172,7 +195,9 @@ export interface Unit extends Point, Feed {
   nextShift: number
   helped: number
   lastDrop: number
+  lastTreatment?: number
   treatedAt?: number
+  treatedBy?: number
   injuries: Limb[]
   lost?: Limb
   attacker?: Unit
@@ -214,7 +239,7 @@ export type Streak = {
   side: Side
   impact: boolean
 }
-export type Outcome = 'Secured' | 'Defeated' | 'Withdrawn' | 'Timed out'
+export type Outcome = 'Partial rescue' | 'Secured' | 'Defeated' | 'Withdrawn' | 'Timed out'
 const active = (u: Unit) => !u.down && !u.reserve
 export function makeUnit(
   s: Soldier,
@@ -240,6 +265,7 @@ export function makeUnit(
     memoryTime: 0,
     squad: squadState(),
     mind: createMind(),
+    human: humanState(),
     path: [],
     travel: 0,
     ...issue(side, i, weapons[s.gun].mag),
@@ -287,8 +313,18 @@ export function makeUnit(
     heading: side ? Math.PI : 0,
     wounds: [],
     stunnedUntil: -1,
-    pain: 0,
+    pain: Math.min(
+      30,
+      (s.recovery ?? []).reduce((n, w) => n + w.severity * 48, 0),
+    ),
     kit: true,
+    medic: false,
+    sparesMedical: 0,
+    evacuations: 0,
+    spokeAt: -10,
+    friendlyHits: [],
+    breakdowns: 0,
+    nextTrigger: 0,
     nextAid: 0,
     duckUntil: -1,
     threatAngle: 0,
@@ -327,16 +363,28 @@ export class Battle {
   rounds: Round[] = []
   traces: Streak[] = []
   events: Event[] = []
+  voices: VoiceCue[] = []
   weaponEvents: WeaponEvent[] = []
+  crew: Unit[] = []
+  pickup: Route
   orders: Command[] = []
+  priority: number | null = null
   dirty = false
   drops: Point[] = []
   effects: Impact[] = []
   collapses: Collapse[] = []
+  piles: Collapse[] = []
+  get debris() {
+    return this.piles.length ? this.collapses.concat(this.piles) : this.collapses
+  }
   unstable: Pending[] = []
   rubble: (Box & { tick: number; shooter: number; shot: number; contact: number })[] = []
   oppositionLeader?: Unit
   readonly revision: number
+  readonly physicsRevision: number
+  get terrain() {
+    return this.environment ?? this.map
+  }
   get map() {
     return this.plan.mission.map
   }
@@ -365,13 +413,22 @@ export class Battle {
   }
   constructor(
     public plan: Plan,
-    public rules: Rules = plan.conditions ? currentRules : '0.6.12',
+    // Old presets and unlabelled Human Cost checkpoints predate weather.
+    // New deployments always include conditions or an explicit rules version.
+    public rules: Rules = plan.conditions ? currentRules : '0.7.3',
   ) {
-    this.revision = rules === '0.8.0' ? 13 : Number(rules.split('.')[2])
+    // v0.6.12 and the Human Cost series branched from v0.6.11 independently.
+    // The two sets of rules first run together in v0.7.3.
+    const patch = Number(rules.split('.')[2])
+    const humanCost = rules.startsWith('0.7.')
+    this.revision = rules === '0.8.0' ? 16 : humanCost ? 12 + patch : Math.min(patch, 11)
+    this.physicsRevision = rules === '0.8.0' ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
+    this.pickup = route
     this.center = objective(mission.defend)
     this.duration = mission.defend ? 60 : limit
     if (rules === '0.8.0') this.environment = new Environment(plan, plan.conditions ?? daylight)
+    if (this.environment && plan.sector) this.piles = restorePiles(plan.sector)
     this.boxes = this.environment?.boxes ?? arena(mission.map, plan.placements)
     this.paths = new Paths(this.boxes, this.environment?.stairs)
     this.rng = random(mission.seed)
@@ -410,17 +467,46 @@ export class Battle {
       this.units.push(makeUnit(s, 1, i, mission.count, 0))
     }
     this.oppositionLeader = this.units[team.length]
+    if (mission.rescue && this.revision >= 15) {
+      this.duration = rescueLimit
+      for (let i = 0; i < convoy.length; i++) {
+        const s = crewMember(
+          i,
+          this.units.map((v) => v.s.face),
+        )
+        const p = makeUnit(s, 0, team.length + i, team.length + convoy.length, 0)
+        strand(p, i)
+        this.crew.push(p)
+        this.units.push(p)
+      }
+      for (const v of this.allies)
+        if (v.convoyIndex == null) for (const p of this.crew) v.squad.casualties.set(p.s.id, 0)
+      this.log('Convoy distress call · Both positions confirmed. Pickup at ' + this.pickup + '.')
+    }
     for (const u of this.units) {
+      if (this.revision >= 13) {
+        u.medic = !!u.s.medic
+        u.sparesMedical = u.medic ? 2 : 0
+        const history = u.s.history
+        if (history) {
+          u.human.fear = history.trauma * 0.2 + history.guilt * 0.12
+          u.human.exhaustion = history.trauma * 0.15
+        }
+      }
       u.squad.commander = this.commander(u.side)!.s.id
       u.goal.x += this.center.x - 50
       if (!clear(this.boxes, u, u, 0, 0.42)) u.x = u.side ? 97 : 3
       if (!clear(this.boxes, u.goal, u.goal, 0, 0.42)) u.goal = { ...this.center }
-      if (this.environment && u.slot === 2) u.post = overwatch(this.paths.stairs, u, this.center)
       u.advancing = this.mode(u) === 'Advance'
       u.cool = this.rng() * 0.2
     }
+    if (this.environment) {
+      overwatch(this, 0)
+      overwatch(this, 1)
+    }
     this.log(this.name(this.leader) + ' in command', 'neutral', this.leader)
-    if (plan.adversary)
+    if (this.revision >= 14 && plan.triageDrill) beginDrill(this)
+    if (plan.adversary && this.oppositionLeader)
       this.log(this.name(this.oppositionLeader) + ' in command', 'neutral', this.oppositionLeader)
   }
   log(text: string, tone: Event['tone'] = 'neutral', subject?: Unit) {
@@ -431,6 +517,38 @@ export class Battle {
   }
   get leaderSkill() {
     return this.leader && inCommand(this, this.leader) ? this.leader.s.stats.Leadership : 5
+  }
+  prioritize(id: number | null) {
+    if (this.revision < 14 || this.outcome || this.priority === id) return false
+    const p = this.allies.find((v) => v.s.id === id)
+    if (id !== null && (!p || !needsAid(p) || this.units.some((v) => v.aid?.patient === p))) return false
+    this.priority = id
+    this.orders.push({ order: 'Triage', patient: id, tick: this.tick })
+    this.log(p ? 'Triage priority · ' + last(p.s) : 'Triage · automatic', 'neutral', p)
+    return true
+  }
+  divert(route: Route) {
+    if (
+      !this.crew.length ||
+      this.outcome ||
+      route === this.pickup ||
+      !['North', 'Center', 'South'].includes(route)
+    )
+      return false
+    this.pickup = route
+    this.orders.push({ order: 'Pickup', route, tick: this.tick })
+    for (const p of this.crew) {
+      const u = p.draggedBy
+      if (!u?.drag) continue
+      u.drag.exit = handoff(p, route)
+      u.path = []
+    }
+    this.log('Ambulance redirected · ' + route + ' pickup')
+    return true
+  }
+  applyCommand(cmd: Command) {
+    if (cmd.order === 'Pickup') return this.divert(cmd.route)
+    return cmd.order === 'Triage' ? this.prioritize(cmd.patient) : this.command(cmd.order)
   }
   command(order: Order) {
     if (
@@ -480,18 +598,24 @@ export class Battle {
     }
   }
   finish(o: Outcome) {
+    if (this.crew.length && rescued(this) === 1) o = 'Partial rescue'
     this.outcome = o
+    for (const u of this.units) if (u.drag) releasePatient(this, u)
     for (const r of this.rounds) record(this, r, 'In flight', 'Battle ended', r.energy)
     this.rounds = []
     for (const u of this.units) finishResponse(this, u, 'Battle ended')
     this.log(
-      this.plan.adversary
-        ? o === 'Secured'
-          ? 'Gold wins'
-          : o === 'Defeated'
-            ? 'Red wins'
-            : 'Draw'
-        : 'Operation ended · ' + o,
+      this.crew.length
+        ? rescueTitle(this)
+        : this.plan.triageDrill
+          ? drillResult(this)
+          : this.plan.adversary
+            ? o === 'Secured'
+              ? 'Gold wins'
+              : o === 'Defeated'
+                ? 'Red wins'
+                : 'Draw'
+            : 'Operation ended · ' + o,
       o === 'Secured' ? 'good' : 'bad',
     )
   }
@@ -499,6 +623,7 @@ export class Battle {
     const dt = 1 / hz,
       { Composure, Fitness } = u.s.stats,
       gun = weapons[u.s.gun]
+    if (this.revision >= 12) recover(this, u, dt)
     settleWeapon(u, dt)
     const mode = this.mode(u)
     const leader = this.commander(u.side)
@@ -507,9 +632,16 @@ export class Battle {
     u.stress = clamp(u.stress - dt * (4 + Composure * 0.4 + leadership * 0.18))
     if (!u.moving && this.time - u.lastThreat > 1.4)
       u.fatigue = clamp(u.fatigue - dt * (0.75 + Fitness * 0.075))
+    if (u.drag) {
+      maintain(this, u)
+      if (advanceDrag(this, u, dt)) return
+    }
     if (u.nextThink <= this.time && u.stunnedUntil <= this.time) {
+      if (u.post) checkPost(this, u)
       think(this, u)
+      if (u.down) return
       assess(this, u)
+      if (u.drag && advanceDrag(this, u, dt)) return
     } else maintain(this, u)
     if (u.stunnedUntil > this.time) {
       u.moving = false
@@ -523,6 +655,10 @@ export class Battle {
             : 'Reeling'
       return
     }
+    if (u.human.response?.kind === 'Frozen') {
+      u.state = 'Frozen'
+      return
+    }
     if (u.aid) {
       if (u.aid.patient !== u) turn(u, u.aid.patient, dt)
       if (treat(this, u, dt)) return
@@ -534,7 +670,7 @@ export class Battle {
     const v = u.target
     // A supporting rifleman covers the approach from an upstairs window,
     // then rejoins the squad. Aid, danger and explicit orders take priority.
-    const post = mode === 'Balanced' && this.time < 34 ? u.post : undefined
+    const post = mode === 'Balanced' ? u.post : undefined
     const destination =
       u.aid?.stop ?? u.cover ?? post ?? u.mind.team.leg?.point ?? formationPoint(this, u) ?? u.goal
     const approach = distance(u, destination) > 0.14 || !!u.lift !== !!destination.lift
@@ -567,7 +703,7 @@ export class Battle {
     u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : u.cover ? 'In cover' : 'Holding'
     if (u.moving && u.cover) u.state = u.injury ? 'Seeking shelter' : 'Moving to cover'
     if (u.panickedUntil > this.time) {
-      u.state = 'Shaken'
+      u.state = this.revision >= 12 ? 'Panicking' : 'Shaken'
       return
     }
     if (u.jam > 0) {
@@ -619,6 +755,9 @@ export class Battle {
         u.s.stats.Marksmanship * 0.034 +
         u.stress * 0.006 +
         u.pain * 0.007 +
+        u.human.exhaustion * 0.004 +
+        u.human.shock * 0.006 -
+        (u.human.response?.kind === 'Fighting back' ? 0.18 : 0) +
         impairment(u, 'arm') * 0.6 +
         u.fatigue * 0.0019 +
         (1 - u.balance) * 0.28 +
@@ -630,7 +769,7 @@ export class Battle {
     ))
     if (!u.moving) u.state = u.aimed < needed ? 'Aiming' : u.cover ? 'In cover' : 'Engaging'
     if (u.cool > 0 || u.aimed < needed) return
-    if (!sight(this.boxes, this.map, u, v, eyeHeight(u, this.time), eyeHeight(v, this.time))) {
+    if (!sight(this.boxes, this.terrain, u, v, eyeHeight(u, this.time), eyeHeight(v, this.time))) {
       u.target = undefined
       u.burst = 0
       u.aimed = 0
@@ -658,6 +797,7 @@ export class Battle {
     u.cool = u.burst ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
   }
   fire(u: Unit, v: Unit) {
+    if (u.drag || v.evacuatedAt != null || v.human.surrendered || u.panickedUntil > this.time) return
     if (!u.chamber || !u.inserted || u.jam || u.reload || u.down || u.reserve) return
     const gun = weapons[u.s.gun]
     const muzzle = launchPoint(this, u, v)
@@ -669,6 +809,8 @@ export class Battle {
       (1 - Math.min(u.s.ops, 20) * 0.005) *
       (1 +
         u.stress * 0.018 +
+        u.human.shock * 0.009 +
+        u.human.exhaustion * 0.005 +
         u.fatigue * 0.008 +
         (u.moving ? 1.15 : 0) +
         impairment(u, 'arm') * 1.75 +
@@ -679,7 +821,7 @@ export class Battle {
     const vertical = jitter() * error * 0.73 + u.rise
     const dir = Math.atan2(v.y - muzzle.y, v.x - muzzle.x) + lateral
     const aim = shotHeight(this, u, v) ?? aimHeight(v, this.time)
-    const dz = altitude(this.map, v) + aim - muzzle.z
+    const dz = altitude(this.terrain, v) + aim - muzzle.z
     const pitch =
       Math.atan2(dz, Math.max(range, 0.01)) + (4.905 * range) / (gun.speed * gun.speed) + vertical
     const speed = gun.speed * Math.cos(pitch)
@@ -693,7 +835,7 @@ export class Battle {
       },
       tick: this.tick,
       target: this.name(v),
-      aim: { x: v.x, y: v.y, z: altitude(this.map, v) + aim },
+      aim: { x: v.x, y: v.y, z: altitude(this.terrain, v) + aim },
       closePasses: [],
       stance: u.stance,
       moving: u.moving,
@@ -745,7 +887,8 @@ export class Battle {
     }
     this.traces = this.traces.filter((t) => this.time - t.when < 0.52)
     if (this.rounds.length) this.rounds = advanceRounds(this, this.rounds, 1 / hz)
-    if (this.unstable.length || this.collapses.length) settleStructures(this, 1 / hz)
+    if (this.unstable.length || this.collapses.length || this.piles.length)
+      settleStructures(this, 1 / hz)
     if (this.dirty) {
       this.environment?.changed()
       this.dirty = false
@@ -761,9 +904,33 @@ export class Battle {
       if (this.tick % (hz / 4) === 0 && !u.down)
         u.mind.samples.push({ tick: this.tick, confidence: u.mind.confidence, stress: u.stress })
     }
+    if (
+      this.priority !== null &&
+      !this.units.some((v) => !v.side && v.s.id === this.priority && needsAid(v))
+    )
+      this.priority = null
+    if (this.revision >= 14 && this.plan.triageDrill) {
+      const patients = this.units.slice(1)
+      if (patients.every((v) => v.dead || v.evacuatedAt != null))
+        this.finish(patients.some((v) => v.dead) ? 'Defeated' : 'Secured')
+      else if (this.time >= this.duration) this.finish('Timed out')
+      return
+    }
+    if (this.crew.length) {
+      if (this.crew.every((p) => p.dead || p.evacuatedAt != null)) {
+        this.finish(rescued(this) === this.crew.length ? 'Secured' : 'Defeated')
+        return
+      }
+      if (this.time >= this.duration) {
+        this.finish('Timed out')
+        return
+      }
+    }
     const alive = this.units.filter(active)
     const present = alive.filter((u) => !u.lift && distance(u, this.center) <= radius)
     for (const side of [0, 1] as const) {
+      // Clearing the patrol buys time. Only a handoff completes the contract.
+      if (this.crew.length && side) continue
       if (!alive.some((u) => u.side === side)) {
         if (!side && this.units.some((u) => u.reserve)) {
           for (const u of this.allies) u.reserve = false
@@ -773,7 +940,7 @@ export class Battle {
           return
         }
       }
-      if (this.plan.elimination || (!side && this.plan.mission.defend)) continue
+      if (this.crew.length || this.plan.elimination || (!side && this.plan.mission.defend)) continue
       if (present.some((u) => u.side === side) && !present.some((u) => u.side !== side)) {
         if (this.progress[side] === 0)
           this.log(
@@ -799,7 +966,7 @@ export class Battle {
 // Checkpoints store the seed and command history. The same loop powers playback and resumption.
 export function tick(b: Battle, r: RecordBattle) {
   while (r.commands[b.orders.length]?.tick === b.tick) {
-    if (!b.command(r.commands[b.orders.length].order)) break
+    if (!b.applyCommand(r.commands[b.orders.length])) break
   }
   b.step()
 }
@@ -808,7 +975,7 @@ export function resume(record: RecordBattle, replay: boolean) {
   if (!replay) {
     while (!b.outcome && b.tick < record.tick) tick(b, record)
     for (const cmd of record.commands.slice(b.orders.length))
-      if (cmd.tick === b.tick) b.command(cmd.order)
+      if (cmd.tick === b.tick) b.applyCommand(cmd)
   }
   return b
 }

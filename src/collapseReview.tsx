@@ -111,7 +111,7 @@ export function CollapseReview({
                 ' broke this section. The opening is clear for movement and fire.'}
       </p>
       {event.loads && <Loads key={index} event={event} />}
-      {b.revision >= 11 && <SpanTrial localized={b.revision >= 12} />}
+      {b.revision >= 11 && <SpanTrial localized={b.physicsRevision >= 12} />}
       <div className="fallStats">
         <span>
           <b>{airborne.length}</b>Airborne

@@ -48,6 +48,9 @@ export function reaction(u: Unit) {
       (15 - u.s.stats.Awareness) * 0.011 -
       experience(u) * 0.065 +
       u.stress * 0.0028 +
+      u.human.exhaustion * 0.0025 +
+      u.human.shock * 0.004 -
+      u.human.adrenaline * 0.0009 +
       u.fatigue * 0.0016 +
       u.pain * 0.002 +
       (u.trait === 'Assertive'

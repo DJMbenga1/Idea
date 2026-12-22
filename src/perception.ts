@@ -1,4 +1,5 @@
 import { visibleFraction } from './environment'
+import { tunnelVision, witness } from './human'
 import { callForAid } from './squad'
 import { station, contactCall, receive, type ReportResult } from './team'
 import {
@@ -146,7 +147,10 @@ export function senses(u: Unit) {
     0.65,
     1.93,
   )
-  return { half, range: Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22) }
+  return {
+    half: half * (1 - tunnelVision(u) * 0.58),
+    range: Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22),
+  }
 }
 function facing(u: Unit, p: Point, d: number) {
   return ((p.x - u.x) * Math.cos(u.face) + (p.y - u.y) * Math.sin(u.face)) / Math.max(0.01, d)
@@ -328,7 +332,14 @@ function facingAlong(u: Unit, c: Contact, angle: number) {
 // Distress is only registered when the fall can be seen or heard nearby.
 // An unwitnessed casualty can still be discovered on a subsequent scan.
 export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) {
-  if (u === mate || u.down || u.reserve || u.side !== mate.side || u.mind.witnessed.has(mate.s.id))
+  if (
+    mate.evacuatedAt != null ||
+    u === mate ||
+    u.down ||
+    u.reserve ||
+    u.side !== mate.side ||
+    u.mind.witnessed.has(mate.s.id)
+  )
     return
   const d = distance(u, mate)
   if (d > 24) return
@@ -336,11 +347,23 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
   const seen =
     d <= 24 * visibleFraction(b, u, mate, eyeHeight(u, b.time), 0.35) &&
     (d < 2.5 || facing(u, mate, d) >= Math.cos(senses(u).half)) &&
-    sight(b.boxes, b.map, u, mate, eyeHeight(u, b.time), falling ? eyeHeight(mate, b.time) : 0.35)
+    sight(
+      b.boxes,
+      b.terrain,
+      u,
+      mate,
+      eyeHeight(u, b.time),
+      falling || mate.human.surrendered ? eyeHeight(mate, b.time) : 0.35,
+    )
   if (!heard && !seen) return
   u.mind.witnessed.add(mate.s.id)
-  callForAid(b, u, mate)
+  if (mate.human.surrendered) {
+    note(b, u, 'Sight', last(mate.s) + ' surrendered', 'Saw a teammate put down his weapon.')
+    return
+  }
+  if (b.revision < 12 || !mate.dead) callForAid(b, u, mate)
   u.stress = clamp(u.stress + 29 - u.s.stats.Composure * 0.7)
+  if (b.revision >= 12) witness(b, u, mate, seen)
   u.nextThink = Math.min(u.nextThink, b.time + reaction(u))
   note(
     b,
@@ -389,7 +412,7 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
       (v.moving ? 4 : 0) -
       (v.stance === 'Prone' ? 15 : v.stance === 'Crouching' ? 6 : 0)) *
     visibility
-  if (d > reach || !sight(b.boxes, b.map, u, v, eyeHeight(u, now), eyeHeight(v, now))) return false
+  if (d > reach || !sight(b.boxes, b.terrain, u, v, eyeHeight(u, now), eyeHeight(v, now))) return false
   if (known?.visible || d <= 3 || (d <= 20 && dot > 0.78 && v.stance === 'Standing')) return true
   // Peripheral movement and partially concealed targets take multiple scans to resolve.
   const salience =
@@ -522,7 +545,7 @@ function prune(b: Battle, u: Unit) {
     const clearView =
       d < senses(u).range * 0.83 * visibleFraction(b, u, c, eyeHeight(u, b.time), 0.48) &&
       facing(u, c, d) > 0.82 &&
-      sight(b.boxes, b.map, u, c, eyeHeight(u, b.time), 0.48)
+      sight(b.boxes, b.terrain, u, c, eyeHeight(u, b.time), 0.48)
     if (!clearView) c.clearedSince = undefined
     else if (c.clearedSince == null) c.clearedSince = b.time
     else if (b.time - c.clearedSince > 1.15 + c.precision * 0.08) {
@@ -641,8 +664,8 @@ export function blocked(b: Battle, u: Unit, v: Unit, origin: Point = u) {
   if (range < 0.1) return false
   const c = (v.x - origin.x) / range,
     s = (v.y - origin.y) / range
-  const muzzle = altitude(b.map, origin) + eyeHeight(u, b.time) - (u.stance === 'Prone' ? 0.1 : 0.18)
-  const target = altitude(b.map, v) + aimHeight(v, b.time)
+  const muzzle = altitude(b.terrain, origin) + eyeHeight(u, b.time) - (u.stance === 'Prone' ? 0.1 : 0.18)
+  const target = altitude(b.terrain, v) + aimHeight(v, b.time)
   const allowance =
     (0.019 + (20 - u.s.stats.Marksmanship) * 0.0014 + u.stress * 0.00023) * (u.moving ? 1.55 : 1)
   for (const mate of b.units) {
@@ -653,9 +676,9 @@ export function blocked(b: Battle, u: Unit, v: Unit, origin: Point = u) {
     if (along < -0.12 || along > range + 5.5) continue
     const extent = 0.51 + along * allowance + (mate.stance === 'Prone' ? 0.52 : mate.moving ? 0.32 : 0)
     if (Math.abs(y * c - x * s) > extent) continue
-    const high = altitude(b.map, mate) + eyeHeight(mate, b.time) + 0.25 + along * allowance
+    const high = altitude(b.terrain, mate) + eyeHeight(mate, b.time) + 0.25 + along * allowance
     const ray = muzzle + (target - muzzle) * (along / range)
-    if (ray < high && (!b.environment || ray >= altitude(b.map, mate) - 0.25 - along * allowance))
+    if (ray < high && (!b.environment || ray >= altitude(b.terrain, mate) - 0.25 - along * allowance))
       return true
   }
   return false

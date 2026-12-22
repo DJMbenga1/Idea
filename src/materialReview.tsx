@@ -88,9 +88,13 @@ export function MaterialReview({
             </div>
           )}
           {fragment.split && <SplitPlot split={fragment.split} />}
-          <button onClick={() => fall(fragment.fall)}>
-            Replay collapse #{fragment.fall + 1} <Play size={12} aria-hidden="true" />
-          </button>
+          {fragment.fall < 0 ? (
+            <span>Debris from a previous engagement</span>
+          ) : (
+            <button onClick={() => fall(fragment.fall)}>
+              Replay collapse #{fragment.fall + 1} <Play size={12} aria-hidden="true" />
+            </button>
+          )}
         </>
       )}
     </div>

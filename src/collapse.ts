@@ -8,6 +8,7 @@ import {
   elevation,
   foundation,
   intersect,
+  storey,
   type Box,
   type CoverState,
   type Point,
@@ -124,6 +125,10 @@ function release(
       })
     }
   if (b.revision >= 9) for (const p of fragments) orient(p, (rand() - 0.5) * 8, (rand() - 0.5) * 8)
+  b.environment?.emit(
+    { x: area.x + area.w / 2, y: area.y + area.d / 2, lift: area.upper ? storey : 0 },
+    12,
+  )
   b.collapses.push({
     area,
     source,
@@ -193,7 +198,7 @@ function redistribute(b: Battle, box: Box, source: Source) {
     box,
     b.revision >= 9,
     b.revision >= 10,
-    b.revision >= 12 ? 'localized' : b.revision >= 11,
+    b.physicsRevision >= 12 ? 'localized' : b.revision >= 11,
   )
   if (box.frame && snapshot.faces && b.revision >= 9) {
     for (const { face, beam } of snapshot.faces)
@@ -202,7 +207,7 @@ function redistribute(b: Battle, box: Box, source: Source) {
   if (snapshot.faces)
     for (const row of snapshot.faces) schedule(b, box.frame!.walls[row.face], source, row)
   else schedule(b, box.structure!, source, snapshot)
-  if (b.revision >= 12) {
+  if (b.physicsRevision >= 12) {
     if (snapshot.faces)
       for (const row of snapshot.faces)
         releaseHeader(b, box.frame!.walls[row.face], box.frame!.height, source, row, row.face)
@@ -262,6 +267,10 @@ function releaseHeader(
       bounced: false,
     }
     orient(p, 0, 0)
+    b.environment?.emit(
+      { x: area.x + area.w / 2, y: area.y + area.d / 2, lift: area.upper ? storey : 0 },
+      12,
+    )
     b.collapses.push({
       tick: b.tick,
       source,
@@ -338,7 +347,7 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
     dz = (p.vz - 4.905 * dt) * dt
   const precise = b.revision >= 8
   let t = 1
-  let floor = elevation(b.map, p.x + dx, p.y + dy)
+  let floor = elevation(b.terrain, p.x + dx, p.y + dy)
   // A fragment that encounters a wall falls down its face. Pieces landing
   // on the top of low cover come to rest there instead of tunnelling through.
   for (const o of b.boxes) {
@@ -358,7 +367,7 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   }
   const x = p.x + t * dx,
     y = p.y + t * dy
-  if (t < 1) floor = elevation(b.map, x, y)
+  if (t < 1) floor = elevation(b.terrain, x, y)
   const next = { ...p, x, y }
   if (p.rotation) {
     rotate(next, dt)
@@ -404,7 +413,7 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
           const strike = bodyHit(
             u,
             b.time,
-            [a * c + d * s, d * c - a * s, sz - altitude(b.map, u)],
+            [a * c + d * s, d * c - a * s, sz - altitude(b.terrain, u)],
             [sx * c + sy * s, sy * c - sx * s, rise],
             hit?.t ?? 1,
             precise,
@@ -485,6 +494,7 @@ export function settleStructures(b: Battle, dt: number) {
       const roofFall = b.collapses.at(-1)!
       if (b.revision >= 7) {
         job.span.dropped.add(section)
+        b.environment?.changed()
         if (job.frame) {
           roofFall.loads = redistribute(b, { ...job.roof, frame: job.frame }, source)
         } else {
@@ -523,7 +533,7 @@ export function settleStructures(b: Battle, dt: number) {
   for (const event of b.collapses) {
     if (b.dirty)
       for (const p of event.fragments) {
-        if (!p.resting || p.z <= elevation(b.map, p.x, p.y)) continue
+        if (!p.resting || p.z <= elevation(b.terrain, p.x, p.y)) continue
         if (b.boxes.some((o) => intersect(p, 0, 0, o) === 0 && foundation(b.map, o) + o.h >= p.z))
           continue
         p.resting = p.bounced = false
@@ -535,6 +545,23 @@ export function settleStructures(b: Battle, dt: number) {
   }
 }
 
+// Finish loose fragments off the battle clock. Work on private copies so
+// neither the saved replay nor the final inspector frame advances.
+export function settledPiles(b: Battle) {
+  const debris = b.debris
+  if (debris.every((e) => e.settled != null)) return debris
+  const field = Object.create(b) as Battle
+  field.units = []
+  field.piles = []
+  field.collapses = debris.map((e) => ({ ...e, fragments: structuredClone(e.fragments) }))
+  for (let i = 0; i < 3 * hz && field.collapses.some((e) => e.settled == null); i++) {
+    field.tick++
+    advanceDebris(field, 1 / hz, move)
+    field.dirty = false
+  }
+  return field.collapses
+}
+
 export function onRubble(b: Battle, p: Point) {
   if (
     b.environment &&
@@ -542,7 +569,7 @@ export function onRubble(b: Battle, p: Point) {
       b.rubble.some((o) => (o.kind === 'wood' || o.kind === 'stone') && !p.lift && inside(o, p, -0.3)))
   )
     return true
-  return b.collapses.some((e) =>
+  return b.debris.some((e) =>
     e.fragments.some(
       (f) =>
         f.resting &&
@@ -556,7 +583,7 @@ export function onRubble(b: Battle, p: Point) {
               kind: e.area.kind,
             }) === 0
           : Math.abs(f.x - p.x) < 0.42 && Math.abs(f.y - p.y) < 0.42) &&
-        f.z <= elevation(b.map, f.x, f.y) + (p.lift ?? 0) + 0.01 &&
+        f.z <= elevation(b.terrain, f.x, f.y) + (p.lift ?? 0) + 0.01 &&
         (!p.lift || f.z >= p.lift - 0.01),
     ),
   )

@@ -1,7 +1,10 @@
 export type Point = { x: number; y: number; lift?: number }
 export const storey = 3.15
 export type Stair = { lower: Point; upper: Point; home: Box }
-export const altitude = (map: number, p: Point) => elevation(map, p.x, p.y) + (p.lift ?? 0)
+// Classic recordings pass their original map number. The living battlefield
+// supplies the environment so old maps keep their exact height functions.
+export type Terrain = number | { map: number }
+export const altitude = (map: Terrain, p: Point) => elevation(map, p.x, p.y) + (p.lift ?? 0)
 export function inside(o: Pick<Box, 'x' | 'y' | 'w' | 'd'>, p: Point, inset = 0) {
   return p.x >= o.x + inset && p.x <= o.x + o.w - inset && p.y >= o.y + inset && p.y <= o.y + o.d - inset
 }
@@ -259,6 +262,11 @@ export function arena(map: number, extra: Placement[] = [], living = false) {
     const box = piece(entry)
     if (fits(boxes, box)) boxes.push(box)
   }
+  if (living)
+    for (const box of boxes) {
+      box.base = elevation({ map }, box.x + box.w / 2, box.y + box.d / 2)
+      for (const side of box.shell ?? []) side.base = box.base
+    }
   return boxes
 }
 // Slab intersection with a finite motion segment. Returns the first fraction of the segment inside the box.
@@ -298,19 +306,28 @@ export function clear(boxes: Box[], a: Point, b: Point, height: number, pad = 0)
 }
 // Visibility graph around expanded footprints. Reused by all soldiers in a battle.
 export class Paths {
+  private floors = new Map<Stair, Paths>()
   nodes: Point[] = []
   links: number[][] = []
   constructor(
     public boxes: Box[],
     public stairs: Stair[] = [],
+    floor?: Box,
   ) {
+    // Build a small independent graph per upper floor. Restrict corners to
+    // the slab even after a breach removes an exterior wall.
+    for (const stair of stairs) {
+      const walls = boxes.filter((o) => o.upper && inside(stair.home, o, -0.01))
+      this.floors.set(stair, new Paths(walls, [], stair.home))
+    }
     const interior = boxes.some((o) => o.part)
     if (interior) {
       // A continuous run of wall and window sills needs only two ends
       // in the walking graph. Preserve the independent ballistics boxes.
       const walking: Box[] = []
       for (const o of boxes) {
-        if (o.upper || o.part === 'deck' || o.part === 'lintel' || o.part === 'door') continue
+        if (!!o.upper !== !!floor || o.part === 'deck' || o.part === 'lintel' || o.part === 'door')
+          continue
         const last = walking.at(-1)
         if (
           o.part &&
@@ -327,7 +344,8 @@ export class Paths {
     for (const b of boxes)
       for (const x of [b.x - 0.6, b.x + b.w + 0.6])
         for (const y of [b.y - 0.6, b.y + b.d + 0.6]) {
-          const p = { x, y }
+          const p = floor ? { x, y, lift: storey } : { x, y }
+          if (floor && !inside(floor, p, 0.8)) continue
           if (clear(boxes, p, p, 0, 0.4)) this.nodes.push(p)
         }
     if (interior) {
@@ -349,14 +367,24 @@ export class Paths {
       const start = a.lift ? this.stairs.find((s) => inside(s.home, a, 0.75)) : undefined
       const end = b.lift ? this.stairs.find((s) => inside(s.home, b, 0.8)) : undefined
       if ((a.lift && !start) || (b.lift && !end)) return []
-      // Upper rooms have an open plan. Only the matching stairs connect levels.
-      if (start === end) return [b]
-      const path = this.find(start?.lower ?? a, end?.lower ?? b)
+      if (start && start === end) return this.floors.get(start)!.route(a, b)
+      const path = this.route(start?.lower ?? a, end?.lower ?? b)
       if (!path.length) return []
-      if (start) path.unshift(start.upper, start.lower)
-      if (end) path.push(end.upper, b)
+      if (start) {
+        const out = this.floors.get(start)!.route(a, start.upper)
+        if (!out.length) return []
+        path.unshift(...out, start.lower)
+      }
+      if (end) {
+        const entry = this.floors.get(end)!.route(end.upper, b)
+        if (!entry.length) return []
+        path.push(end.upper, ...entry)
+      }
       return path
     }
+    return this.route(a, b)
+  }
+  private route(a: Point, b: Point) {
     if (clear(this.boxes, a, b, 0, 0.38)) return [b]
     const score = this.nodes.map((p) => (clear(this.boxes, a, p, 0, 0.38) ? distance(a, p) : Infinity))
     const prev = this.nodes.map(() => -1)
@@ -391,8 +419,45 @@ export class Paths {
 }
 
 // Terrain heights in meters. The same surface drives vision, rounds and rendering.
-export function elevation(map: number, x: number, y: number) {
-  if (map !== 2) return 0
+// Finite slopes leave a level foundation below the village and yard buildings.
+// Each bank has a counterpart on the opposite approach.
+const banks = [
+  [
+    [19, 37, 6, 11, 1.85],
+    [42, 42, 6, 10, 2.1],
+    [39, 14, 3.4, 8, 0.85],
+  ],
+  [
+    [26, 32, 6, 5, 1.75],
+    [14, 52, 8, 5, 1.3],
+    [44, 24, 6, 6, 1.65],
+  ],
+  [],
+  [
+    [15, 29, 5, 10, 1.5],
+    [33, 12, 9, 5.8, 2.4],
+    [20, 51, 4, 9, 1.7],
+  ],
+].map((list) =>
+  list.flatMap(([x, y, w, d, h]) => [
+    [x, y, w, d, h],
+    [100 - x, 70 - y, w, d, h],
+  ]),
+)
+
+export function elevation(map: Terrain, x: number, y: number) {
+  if (typeof map !== 'number' && map.map !== 2) {
+    let height = 0
+    for (const bank of banks[map.map]) {
+      const dx = (x - bank[0]) / bank[2]
+      if (Math.abs(dx) >= 1) continue
+      const dy = (y - bank[1]) / bank[3]
+      const t = 1 - dx * dx - dy * dy
+      if (t > 0) height += bank[4] * t * t
+    }
+    return height
+  }
+  if (typeof map === 'number' && map !== 2) return 0
   const ridge = (cx: number, cy: number, width: number, depth: number) =>
     Math.exp(-(((x - cx) / width) ** 2 + ((y - cy) / depth) ** 2))
   return (
@@ -403,10 +468,10 @@ export function elevation(map: number, x: number, y: number) {
   )
 }
 // A surviving fragment keeps the original foundation height on a slope.
-export function foundation(map: number, box: Box) {
+export function foundation(map: Terrain, box: Box) {
   return box.structure?.base ?? box.base ?? elevation(map, box.x + box.w / 2, box.y + box.d / 2)
 }
-export function sight(boxes: Box[], map: number, from: Point, to: Point, eye: number, aim: number) {
+export function sight(boxes: Box[], map: Terrain, from: Point, to: Point, eye: number, aim: number) {
   // Test each footprint at the lowest point of the line inside it. Tracing
   // from the lower endpoint handles both faces and descending top strikes.
   const start = altitude(map, from) + eye
@@ -417,7 +482,7 @@ export function sight(boxes: Box[], map: number, from: Point, to: Point, eye: nu
     dz = Math.abs(finish - start)
   const dx = b.x - a.x,
     dy = b.y - a.y
-  if (map === 2) {
+  if (map === 2 || typeof map !== 'number') {
     const samples = Math.ceil(distance(a, b) / 1.5)
     for (let i = 1; i < samples; i++) {
       const t = i / samples

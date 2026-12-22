@@ -22,22 +22,91 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 
 Press **P** for Playground, choose **Reset setup**, then keep the same two four-person squads, Balanced orders, Capture and seed **42822**. Select a terrain, light and weather. Choose **Start battle → Map** for the whole field, or **Perception → Inspector → Contacts** for a soldier’s local light, elevation, brush and smoke. Use the mouse wheel to zoom.
 
-Gold’s first confirmed contact in this example changes with the surroundings. Each column is a single run with the same seed.
+Gold’s first confirmed contact in a single run at each setting is shown below. Use `npm run battlefield` to reproduce all 36 terrain, light and weather combinations.
 
 | Terrain | Day and clear | Night and fog | What to watch |
 | --- | ---: | ---: | --- |
-| Karsk Valley | 41 m | 9 m | Doors open along the village road. Watch Cole reach the upstairs window at about 13 seconds in daylight. |
-| Lesna Depot | 31 m | 19 m | The freight yard has staggered rooms and barricades. Use **Next collapse** in the daylight match. |
+| Karsk Valley | 32 m | 9 m | Doors open along the village road. Watch the striped stairs and the upstairs guard. |
+| Lesna Depot | 28 m | 16 m | Raised banks and staggered rooms break up the approach. Try **Next collapse** in night fog. |
 | Drava Pass | 33 m | 9 m | Ridges interrupt sight lines. The same brush that slows a crossing can conceal a low silhouette. |
-| Belov Mill | 51 m | 20 m | Long approaches lead through the mill entrances. Yard lamps expose the central lane at night. |
+| Belov Mill | 53 m | 21 m | Long approaches lead through the mill entrances. Yard lamps expose the central lane at night. |
 
-- **Interiors.** Doors open on approach and can shatter under fire. Window sills block walking and screen prone figures. The roof lifts for nearby soldiers. Stripes mark the stairs. In a Balanced squad, the third soldier can take an upstairs position for the opening phase, then rejoin the ground team. A **2F** marker identifies the upper floor. Only ground-level troops capture the zone.
-- **Light and weather.** Dusk fades over 90 seconds. Lamps and brief muzzle flashes can reveal silhouettes. Fog cuts identification range. Rain slows movement outdoors and disperses smoke faster. Each side can deploy one smoke screen under fire. Ground-level smoke drifts with the indicated wind, spreads through openings and dissipates. It obscures vision while rounds can still pass through it.
-- **Campaign.** Contracts have seeded conditions shown before deployment. Destroyed sections and slowing rubble carry over by sector. A return visit reconstructs rubble from the lost footprints. Individual moving fragments, partial damage, opened but intact doors and smoke belong to the original engagement. Reports replay the sector as it was at deployment. Playground rematches start fresh.
+- **Interiors.** Doors open on approach and can shatter under fire. Sills block walking and screen prone figures. The roof lifts for nearby soldiers. Stripes mark the stairs and **2F** marks the upper floor. Balanced squads of three or more can send a guard or rifleman to a window with a clear view of the objective. Medics can reach a casualty in the upper rooms and drag them down the stairs. Only troops on the ground capture the zone.
+- **Terrain.** Banks, ridges and slopes affect walking speed, fatigue, vision and bullet flight. The shot profile shows the ground along the route. Trees stop rounds. Brush conceals soldiers and slows movement.
+- **Light and weather.** Dusk fades over 90 seconds. Walls and floors block room lights and brief muzzle flashes. A roof collapse cuts the building’s lights. Fog shortens identification range. Rain slows movement outdoors and disperses exposed smoke faster.
+- **Smoke.** Each side can deploy one screen under fire. Smoke drifts with the wind, passes through openings and rises through stairwells. Slabs and closed doors separate air volumes. The simulation uses six vertical layers over a one-metre grid. Smoke obscures sight while rounds can still pass through it.
+- **Campaign.** The briefing shows the forecast and damage from earlier visits. Open doors, weakened walls, roof damage and destroyed sections persist by sector. Fallen wall and roof fragments settle between fights. Later shots and collapses can move them again. Broken crates and stone barricades leave slowing rubble at their footprints. Smoke clears between operations. Reports replay the sector as it was at deployment. Playground rematches start fresh.
+- **Drills.** Operation Lifeline and the triage and medic drills work with v0.8 conditions. For the v0.8 Lifeline demonstration use **Day**, **Clear** and the center pickup. The exercise uses seed 736. For the archived walkthroughs below, choose **Simulation → v0.7.3** before opening Lifeline or Triage, or **v0.7.1** for the Medic drill.
+
+## v0.7.3 — Operation Lifeline
+
+Two wounded convoy crew are stranded west of Belov Mill. Get Luis Ortega and Daniel Park to the ambulance within 75 seconds while a patrol closes in. Taking the mill or clearing the patrol alone cannot win this contract.
+
+- **Practice in Playground → Operation Lifeline.** Start with **Play** or step through **Next stabilization** and **Next evacuation**. Leave the center pickup active and watch Hayes take over after fire interrupts Voss. Both crew reach the post by 00:30.75. Choose **Results → Rematch** and select **South** before you press Play. Park gets out sooner, but Ortega is left behind.
+- **Direct the rescue.** Press **T** for triage. The distress call reveals both positions. Prioritize a patient or choose **North**, **Center** or **South**. The green cross marks the active pickup. Even operators already dragging a patient change course. Anyone can help, and medics work faster. Save, rewind and replay preserve pickup orders.
+- **Deploy from Contracts → Review rescue.** The contract stays available until you take it, alongside the four regular offers. You have one attempt per campaign. The initial approach sets the pickup. The crew report, including treatment and evacuation times, stays available under **Contracts → View rescue report**. Crew members never join the company or its payroll.
+- **Each handoff pays half the fee**, even if you withdraw. Two earn a victory and the usual standing and reputation gains. One earns a partial rescue with unchanged standing and reputation. Zero earns no payment and counts as a loss. Field expenses and payroll still apply. The rescue leaves sector control unchanged.
+
+## v0.7.2 — Triage
+
+### One medic, two casualties
+
+Open **Playground → Triage drill**. The exercise starts paused with one medic, no opposing force and a 60-second evacuation window. Cole is farther away, with about seven seconds left without care. Hayes is closer and has about 30 seconds.
+
+1. Press **Play** to let Voss choose. **Next pressure** stops as he slows Cole’s bleeding at 00:03.30. **Next stabilization** stops when the dressing is secure. Voss treats Hayes before he starts moving either man. Both reach field care by 00:23.
+2. Choose **Results → Rematch** and **Prioritize Hayes** before pressing Play. This time Voss reaches Cole too late. The casualty board shows when Cole died and when Hayes reached field care. Select an event in the results to replay the same decisions.
+3. **T** switches between the roster and triage. Select a name on the casualty board to follow that soldier. Press **0** to return to the overview. Use the mouse wheel to zoom.
+
+### On deployment
+
+- **The casualty board** lists downed soldiers in order of urgency. It shows blood remaining, current loss per second, shock, helper, treatment progress and evacuation status. Enable **Pause on new friendly casualty** to stop playback as a teammate falls with uncontrolled bleeding. Resolve and event jumps run through that pause.
+- **Time without care** is estimated from current blood volume and the untreated loss rate. Immediate covers up to 12 seconds, Urgent up to 30, and Delayed anything longer. These thresholds and treatment effects are fictional game mechanics.
+- **Priority** directs the next available helper toward a particular friendly casualty. It works for the PMC in campaign and Gold in Playground. A helper still needs to know about the casualty, have a safe approach and find a dressing. Existing treatment continues. **Clear priority** returns control to the team. Replays preserve your choices. Changing a choice after a Playground rewind replaces later orders in that run.
+- **Pressure and supplies.** After 0.4 seconds of hands-on care, pressure slows blood loss by 65%. An interruption removes that benefit and leaves the dressing available. A helper with an empty kit can use a dressing from the casualty. Stabilizing another reachable casualty takes precedence over dragging a stable teammate.
+- **Debrief.** Treatment, evacuation and death times appear with the casualty. Rescuers earn trust from the teammate they bring out, including when somebody else applied the dressing. Old campaign records keep their original rules. Select **Simulation → v0.7.1** for the sequence below.
+
+## v0.7.1 — After combat
+
+### Follow a rescue
+
+Choose **Playground → Medic drill → Start battle**. Pause, open **Inspector** and choose **Next evacuation** in the playback menu. The preset uses Belov Mill, seed **42826**, and the second soldier on each team as field medic.
+
+- At **00:44.875**, Traoré stabilizes Nasser. The first **Next evacuation** stops at **00:45.950** as Traoré takes hold of him. Follow the dotted line toward the collection point. Select **Play** to see incoming fire interrupt the rescue at **00:47.175**.
+- Traoré returns at **00:51.500**. At **00:54.925** Nasser reaches field care and leaves the map alive. Use the same button to jump to each pickup and the handoff. Rewind five seconds to watch the approach.
+- Turn on **battle sound** to hear calls for help, cries of pain, panic, grief, reassurance, evacuation and surrender. Nine AI-generated English recordings ship inside the offline build. Speech is positioned on the field. Captions work with sound off.
+
+### Manage the company
+
+- **Medics.** Open **Personnel** and select an operator to assign or stand down a medic. In Playground use the **Field medic** selector for each team. Medics carry three dressings and take 35% less time to treat an injury. Anyone can still give first aid. A medic can drag a stable casualty, and an operator can pull out a close friend they just treated. The rescuer moves more slowly and needs both hands. Fire can force them to let go. An evacuated operator stays out of the fight and needs one fewer day of medical leave, with at least one day remaining.
+- **Trauma and survivor’s guilt.** Injuries, breakdowns, captivity and witnessing a teammate fall and later die can affect future deployments. Losing a close friend leaves more guilt. Trauma and guilt lower the breaking point. Repeated exposure can bring on PTSD symptoms, including a startle response that interrupts aim. The percentages and thresholds are fictional game mechanics.
+- **Recovery and lasting change.** Check an operator’s **After combat** section for symptoms, the last loss and any permanent temperament change. Days off ease trauma and guilt. Counselling costs **$120** once per operator per day and also reduces resentment. A change in temperament from severe trauma, guilt or repeated rescues persists after recovery.
+- **Rivalries.** A missed request for support or a friendly-fire injury can build resentment toward a specific teammate. At 25% that person is listed as a rival. Resentment weakens trust and friendship from the affected operator’s perspective. Reliable support and first aid can repair the relationship.
+- **Prisoners of war.** Isolated soldiers who see an opponent can surrender when overwhelmed. Securing the field puts surrendered enemies in your custody. Otherwise your surrendered operators become prisoners and keep their roster slots. **Personnel → Prisoners of war** offers a one-for-one exchange with the holding army, a **$600** negotiated return or a voluntary release. Captured operators return six days after capture and held enemies go home after seven days if no earlier action is taken.
+
+The campaign records these changes in the debrief and personnel files. Existing replays use the version saved with the operation. To run the following examples, reset the Playground and select **Simulation → v0.7.0 — The human cost**.
+
+## v0.7.0 — The human cost
+
+### Watch two friends react
+
+With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start the battle, pause and open **Inspector → Intent**. Select Noah Cole, choose **Next reaction** from the playback menu and press the button.
+
+- At **00:14.85**, Cole hears Petric fall. He wants to help, but he is under fire. Scroll to **Under pressure** to see the bond, fear, adrenaline, exhaustion, field of view and individual breaking point. The marker on the bar shows how much pressure Cole can take.
+- Switch to Marek Voss and press **Next reaction** again. At **00:18.80**, Hayes goes down. Voss fights back. He gives more weight to engaging and advancing, and spends less time aiming. He still needs a confirmed target and a clear shot.
+- Try seed **42827** with Cole. At **00:14.72** he freezes when Petric falls. He stops moving, drops his aim and shields his head. With seed **42838**, Voss starts treating Hayes at **00:24.37** and stabilizes him at **00:28.77**.
+
+### What changes in combat
+
+- **Wounds and shock.** The condition panel shows individual wound severity, blood loss, pain, shock and consciousness. Shock builds as blood volume falls and slows movement, aim and treatment. Arm injuries impair weapon handling. A leg injury shortens the stride on that side. Soldiers stoop as shock worsens. A dressing stops bleeding, but lost blood and impaired function remain. A stabilized casualty stays out of action.
+- **Fear and exhaustion.** Incoming fire raises fear and adrenaline. A short burst of adrenaline speeds reactions. Fear and adrenaline together narrow the actual viewing angle on the perception map. Sustained combat builds exhaustion. High fear or shock makes cover more attractive. Experience, temperament, morale, composure, exhaustion and shock affect the breaking point. Overwhelmed soldiers can panic or freeze. An isolated soldier facing a nearby, visible opponent can surrender if out of ammunition or severely distressed. He leaves the fight, raises his hands and no longer contests the objective. Under v0.7.0 rules surviving contractors return to the company after the operation.
+- **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
+- **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
+
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.8.0.
 
 ## Physical reality in 0.6.12
 
-Enable **Classic v0.6.12** beside Terrain in Playground for the archived examples below. Switching between map versions clears custom cover.
+Switching between map versions clears custom cover.
 
 ### Try the new physics
 
@@ -156,7 +225,7 @@ The profile plots height above the map datum against distance traveled. Its vert
 
 The dimensions, material strengths, injury effects and movement values are gameplay approximations. The contoured volumes use a finite set of cross-sections. The model groups some small bones and omits finer anatomy. Tissue resistance is applied at entry along a straight path through the region. Compression is uniform within each affected collision volume. Tears use nine-sided cross sections at 13 positions along each region. Fluid moves along each channel in one dimension. Clot formation uses game rates. The model omits individual blood vessels, exchange between separate wounds and long-term healing. New rounds exclude downed soldiers. Poses update once per step and figures are enlarged for readability.
 
-Each house has one room. Header bending uses small deflections and relative game loads. Yield is concentrated at section joints. The solver searches for a break within each span and severs that connection once. A detached length falls as a rigid prism. The model omits progressive cracking inside an attached section. Roof bores use four cross sections. Cracks weaken finite bands in tile without creating loose splinters. The roof collision surface uses one sag value per strip end, capped at 25 cm. A bullet tests each loose fragment with its opening orientation and linear velocity for that 25 ms step. Fragment rotation and pile contacts update in substeps. The model uses approximate inertia and a common projectile mass for impulse transfer. Each projectile cut runs through the full thickness of the piece. A fragment can split once per projectile step, with no generation limit. Each child must have at least 0.12 kg of mass, 30 cm² of face area and 4.5 cm of width and depth. The cut must be at least 4.5 cm long. Smaller chips and dust stay with the parent. Earlier walkthroughs and benchmarks below describe their original builds.
+In the v0.6.12 simulation each house has one room. Header bending uses small deflections and relative game loads. Yield is concentrated at section joints. The solver searches for a break within each span and severs that connection once. A detached length falls as a rigid prism. The model omits progressive cracking inside an attached section. Roof bores use four cross sections. Cracks weaken finite bands in tile without creating loose splinters. The roof collision surface uses one sag value per strip end, capped at 25 cm. A bullet tests each loose fragment with its opening orientation and linear velocity for that 25 ms step. Fragment rotation and pile contacts update in substeps. The model uses approximate inertia and a common projectile mass for impulse transfer. Each projectile cut runs through the full thickness of the piece. A fragment can split once per projectile step, with no generation limit. Each child must have at least 0.12 kg of mass, 30 cm² of face area and 4.5 cm of width and depth. The cut must be at least 4.5 cm long. Smaller chips and dust stay with the parent. Earlier walkthroughs and benchmarks below describe their original builds.
 
 ## Changes of command in 0.5.2
 
@@ -262,7 +331,7 @@ Terrain and figures share a camera feed of up to 352 × 288 pixels with a monoch
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
-- Each soldier starts with one dressing. When the danger subsides, soldiers may tend to themselves or move to a nearby casualty. Threats can interrupt treatment. Completing it stops current bleeding and consumes the dressing. Incapacitated soldiers remain out of action. Serious untreated injuries can add a day of campaign recovery. Helping a teammate contributes to the helper's rating.
+- Each soldier starts with one dressing, or three for a designated medic from v0.7.1 onward. When the danger subsides, soldiers may tend to themselves or move to a nearby casualty. Threats can interrupt treatment. Completing it stops current bleeding and consumes the dressing. Incapacitated soldiers remain out of action. Serious untreated injuries can add a day of campaign recovery. Helping a teammate contributes to the helper's rating.
 - In the playground, click a name to inspect equipment. Drag or use the arrow keys to turn the model. Use the magnifier to see the upper body. After a match, individual reports show injury sites, treatment and replays.
 
 ## Battlefield playground
@@ -285,7 +354,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy physics**. Versioned v0.6.6 through v0.6.12 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New campaign battles use v0.8.0. The Playground also offers v0.6.12 for historical comparisons. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.7.3 records retain their original impact and collapse rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.8.0. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -302,6 +371,7 @@ npm run dev
 | `npm run physics` | Audit cartridge identities, flights, cover damage, breaches, close passes, impact views and armor across 24 seeded matches |
 | `npm run command` | Compare first handovers using Automatic and the second soldier as deputy |
 | `npm run formations` | Measure spacing and recovery from unclear directions in 16 repeatable matches |
+| `npm run battlefield` | Compare the same squads across all 36 v0.8 map, lighting and weather settings |
 | `npm run study` | Compare 24 repeatable four-on-four playground battles across the four maps |
 | `npm run balance` | Run 224 seeded battles for a balance comparison |
 | `npm run build` | Type-check and compile the web app into dist |
@@ -309,6 +379,8 @@ npm run dev
 | `npm run standalone` | Build and inline all assets into dist/Blackridge.html |
 
 ## Simulation checks
+
+The older physics, formation, command, study and balance scripts use the v0.7.3 rules. Historical tables below are labelled by build.
 
 ### Shot accounting in v0.6.12
 
@@ -389,7 +461,9 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
-- `src/arena.ts` defines cover, house footprints and walls, the mill interior, height on Drava Pass, line of sight and navigation.
+- `src/arena.ts` defines map layouts, elevation, line of sight and routes on both floors. `src/buildings.ts` constructs the rooms and handles doors, stairs and window assignments.
+- `src/environment.ts` computes weather, light, vegetation, smoke transport and visibility. `src/atmosphere.ts` draws the corresponding layers. `src/sector.ts` saves and restores structural damage, open doors and settled fragments.
+- `src/triage.ts` ranks casualties and `src/evacuation.ts` manages pickup and extraction. `src/lifeline.ts` defines the convoy rescue and ambulance positions.
 - `src/sim.ts` advances the battle at 40 fixed steps per second. `src/tactics.ts` handles suppression, stance and reactions to incoming fire. `src/posture.ts` checks peeks and firing clearance.
 - `src/command.ts` selects successors and records handovers. `src/handover.tsx` displays the observer timeline.
 - `src/squad.ts` handles veteran guidance, delayed formation orders, acknowledgments, cohesion, initiative and casualty reports. `src/formation.ts` checks assigned stops and nearby alternatives.

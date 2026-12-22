@@ -20,10 +20,10 @@ type Strike = Piece & { t: number; normal: Vector3; incidence: number; thickness
 // Predict translation using the opening velocity for this flight step.
 // Rotation and contact impulses are integrated in the debris substeps.
 export function flightPieces(b: Battle) {
-  return b.collapses.flatMap((event, fall) =>
+  return b.debris.flatMap((event, fall) =>
     event.fragments.map((p, piece) => ({
       event,
-      fall,
+      fall: fall < b.collapses.length ? fall : -1,
       piece,
       p,
       radius: reach(p),

@@ -29,7 +29,7 @@ function Profile({
   cursor,
 }: {
   shot: Shot
-  map: number
+  map: Battle['terrain']
   cursor?: ReturnType<typeof sampleFlight>
 }) {
   const points = shot.path
@@ -379,7 +379,7 @@ export function Shots({
               />
             ) : (
               <>
-                <Profile shot={shot} map={b.map} cursor={cursor} />
+                <Profile shot={shot} map={b.terrain} cursor={cursor} />
                 {cursor ? (
                   <div className="flightScrub">
                     <div className="mindLine">

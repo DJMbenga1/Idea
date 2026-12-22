@@ -1,4 +1,14 @@
-import { distance, inside, intersect, storey, type Box, type Point, type Stair } from './arena'
+import {
+  clear,
+  distance,
+  inside,
+  intersect,
+  sight,
+  storey,
+  type Box,
+  type Point,
+  type Stair,
+} from './arena'
 import type { Battle, Unit } from './sim'
 
 // The map editor reserves the entire footprint. In play the walls, sills,
@@ -74,6 +84,25 @@ export function interiors(envelopes: Box[]) {
     slab(x, sy + 0.75, w, y + d - sy - 0.75)
     slab(x, sy - 0.75, w / 2 - 1.25, 1.5)
     slab(cx + 1.25, sy - 0.75, w / 2 - 1.25, 1.5)
+    // A rear room has its own door. Offset the opening between houses
+    // so the landing never leads straight through every room.
+    const opening = cx + (cx < 50 ? -1 : 1)
+    const divider = {
+      kind: 'house',
+      part: 'wall',
+      upper: true,
+      base: base + storey,
+      h: storey,
+      integrity: 1.5,
+      y: cy + 1.22,
+      d: 0.22,
+    } as const
+    boxes.push(
+      { ...divider, x: x + 0.42, w: opening - 1 - x - 0.42 },
+      { ...divider, x: opening + 1, w: x + w - 0.42 - opening - 1 },
+      { ...divider, kind: 'wood', part: 'door', x: opening - 1, w: 2, h: 2.35, integrity: 0.42 },
+      { ...divider, part: 'lintel', x: opening - 1, w: 2, base: base + storey + 2.35, h: storey - 2.35 },
+    )
     // Divide the ground floor, leaving a broad passage between rooms.
     boxes.push({
       kind: 'house',
@@ -90,19 +119,68 @@ export function interiors(envelopes: Box[]) {
   return { boxes, stairs }
 }
 
-export function overwatch(stairs: Stair[], u: Unit, center: Point) {
-  const approach = stairs.filter(({ home }) => (u.side ? home.x > center.x : home.x + home.w < center.x))
-  const score = ({ lower }: Stair) => distance(u, lower) * 0.52 + distance(lower, center)
-  const stair = approach.sort((a, b) => score(a) - score(b))[0]
-  if (!stair) return
-  const { home } = stair
-  return { x: u.side ? home.x + 1.12 : home.x + home.w - 1.12, y: home.y + home.d / 2, lift: storey }
+// Give overwatch to a free guard or rifleman. Score actual firing lanes,
+// not floor area. A screened window or night fog can rule out a detour.
+export function overwatch(b: Battle, side: 0 | 1) {
+  const env = b.environment!
+  const team = b.units.filter((u) => u.side === side && !u.reserve && !u.down)
+  if (team.length < 3 || b.plan.mission.rescue || b.plan.triageDrill) return
+  const skill = (u: Unit) => u.s.stats.Marksmanship + (u.s.role === 'Guard' ? 20 : 0) - u.fatigue / 10
+  const u = team
+    .filter(
+      (u) => u !== b.commander(side) && !u.medic && u.s.role !== 'Mover' && b.mode(u) === 'Balanced',
+    )
+    .sort((a, b) => skill(b) - skill(a))[0]
+  if (!u) return
+  let best = 0
+  for (const { home, lower } of b.paths.stairs) {
+    if (side ? home.x < b.center.x : home.x + home.w > b.center.x) continue
+    const x = side ? home.x + 1.12 : home.x + home.w - 1.12
+    for (const offset of [0, -1.4, 0.65]) {
+      const p = { x, y: home.y + home.d / 2 + offset, lift: storey }
+      if (!clear(b.boxes, p, p, 0, 0.4)) continue
+      let score = 0
+      for (const dy of [0, -6, 6]) {
+        const lane = { x: b.center.x, y: b.center.y + dy }
+        if (!sight(b.boxes, env, p, lane, 1.55, 1.3)) continue
+        const visibility = env.visibility(p, lane, 1.55, 1.3, b.time, b.units)
+        score += (dy === 0 ? 2 : 1) * visibility
+      }
+      score -= (distance(u, lower) + distance(p, b.center)) * 0.016
+      if (score > best && b.paths.find(u, p).length) {
+        best = score
+        u.post = p
+      }
+    }
+  }
+}
+
+// Hand the guard back to the squad as it passes the window, or when
+// smoke masks the post. A current contact keeps the firing position useful.
+export function checkPost(b: Battle, u: Unit) {
+  const p = u.post
+  if (!p) return
+  const ahead = b.units.filter(
+    (v) => v.side === u.side && v !== u && !v.down && !v.reserve && (u.side ? v.x < p.x : v.x > p.x),
+  ).length
+  if (
+    b.mode(u) !== 'Balanced' ||
+    b.environment!.smokeAt(p) > 0.36 ||
+    (!u.target && !u.stair && (b.time > 40 || (ahead >= 2 && b.time > 21 && b.time - u.lastShot > 4)))
+  ) {
+    u.post = undefined
+    u.path = []
+  }
 }
 
 export function openDoor(b: Battle, u: Unit, q: Point) {
-  if (u.lift) return
   for (const door of b.boxes) {
-    if (door.part !== 'door' || intersect(u, q.x - u.x, q.y - u.y, door, 0.52) > 1) continue
+    if (
+      door.part !== 'door' ||
+      !!door.upper !== !!u.lift ||
+      intersect(u, q.x - u.x, q.y - u.y, door, 0.52) > 1
+    )
+      continue
     b.boxes.splice(b.boxes.indexOf(door), 1)
     b.environment!.open.push(door)
     b.environment!.changed()

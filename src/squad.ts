@@ -305,7 +305,7 @@ function followVeteran(b: Battle, u: Unit, nearby: Unit[]) {
           v.stunnedUntil <= b.time &&
           v.panickedUntil <= b.time &&
           distance(u, v) <= 9 &&
-          sight(b.boxes, b.map, u, v, 1.55, 1.55),
+          sight(b.boxes, b.terrain, u, v, 1.55, 1.55),
       )
     : []
   const score = (v: Unit) => trust(u, v.s.id) * 0.1 + experience(v) * 3 - distance(u, v)

@@ -8,6 +8,7 @@ import type { Battle, Unit } from './sim'
 
 export function observable(u: Unit, observer?: Unit) {
   return (
+    u.evacuatedAt == null &&
     !u.reserve &&
     (!observer ||
       u.side === observer.side ||
@@ -49,7 +50,7 @@ export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) 
   }
   const { half, range } = senses(u)
   const eye = eyeHeight(u, b.time)
-  const origin = elevation(b.map, u.x, u.y) + eye
+  const origin = elevation(b.terrain, u.x, u.y) + eye
   const y = sy(u)
   g.save()
   g.beginPath()
@@ -73,7 +74,8 @@ export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) 
         const t = (lo + hi) / 2
         const q: Point = { x: u.x + dx * t, y: u.y + dy * t }
         if (home && inside(home, q)) q.lift = u.lift
-        if (t <= visibleFraction(b, u, q, eye, 1.64) && sight(b.boxes, b.map, u, q, eye, 1.64)) lo = t
+        if (t <= visibleFraction(b, u, q, eye, 1.64) && sight(b.boxes, b.terrain, u, q, eye, 1.64))
+          lo = t
         else hi = t
       }
       const p: Point = { x: u.x + dx * lo, y: u.y + dy * lo }
@@ -84,12 +86,15 @@ export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) 
     for (const box of b.boxes) {
       const t = intersect(u, dx, dy, box)
       if (t >= end) continue
-      if (origin + t * (1.64 - eye) < box.h + elevation(b.map, box.x + box.w * 0.5, box.y + box.d * 0.5))
+      if (
+        origin + t * (1.64 - eye) <
+        box.h + elevation(b.terrain, box.x + box.w * 0.5, box.y + box.d * 0.5)
+      )
         end = t
     }
     if (b.map === 2) {
       for (let t = 1 / range; t < end; t += 1 / range) {
-        if (elevation(b.map, u.x + t * dx, u.y + t * dy) >= origin + t * (1.64 - eye)) {
+        if (elevation(b.terrain, u.x + t * dx, u.y + t * dy) >= origin + t * (1.64 - eye)) {
           end = t
           break
         }
