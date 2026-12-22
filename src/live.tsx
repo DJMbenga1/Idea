@@ -261,6 +261,7 @@ export function Live({
   const { canvas: actors, figures, software } = useFigures()
   const tail = useRef(0)
   const opening = useRef(!exercise && !moment && b.tick === 0)
+  const particles = useRef<HTMLCanvasElement>(null)
   const hud = useRef<HTMLCanvasElement>(null)
   const [, refresh] = useState(0)
   const overview = () =>
@@ -768,7 +769,7 @@ export function Live({
           style,
         )
       }
-      if (canvas.current && hud.current) {
+      if (canvas.current && particles.current && hud.current) {
         const id = [
           b.tick,
           tail.current,
@@ -781,6 +782,7 @@ export function Live({
         if (lastDraw !== id || director || now >= refreshAt) {
           draw(
             canvas.current,
+            particles.current,
             hud.current,
             figures.current,
             b,
@@ -953,8 +955,9 @@ export function Live({
       </div>
       <div className="arena">
         <div className="viewport">
-          <canvas aria-label="Battlefield" ref={canvas} />
-          <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
+          <canvas className="feed" aria-label="Battlefield" ref={canvas} />
+          <canvas key={software ? 'cpu' : 'gl'} className="feed actorLayer" ref={actors} aria-hidden />
+          <canvas className="feed actorLayer" ref={particles} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
           <div className="viewfinder" aria-hidden="true">
             <i />

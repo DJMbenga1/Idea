@@ -11,8 +11,8 @@ import { clamp, weapons } from './model'
 import { fabric, panel } from './tailoring'
 import { fieldKit, printed, type Kit } from './wardrobe'
 
-export const cameraScale = (width: number, height: number) =>
-  Math.min(globalThis.devicePixelRatio ?? 1, 2, 2048 / width, 1280 / height)
+// The field monitor has a fixed signal resolution, even on high-DPI desktops.
+export const cameraScale = (width: number, height: number) => Math.min(0.75, 352 / width, 288 / height)
 export const figureScale = (zoom: number) => clamp(2.1 - zoom * 0.11, 1, 1.98)
 const up = new THREE.Vector3(0, 1, 0)
 const color = new THREE.Color()
@@ -698,12 +698,15 @@ export class Figures {
     }
     this.renderer.render(this.scene, this.camera)
   }
-  inspect(u: Unit, leader: boolean, w: number, h: number, close: boolean, time: number) {
-    if (!w || !h) return
+  private sizeFeed(w: number, h: number) {
     const el = this.renderer.domElement
-    const pixel = Math.min(2, devicePixelRatio)
+    const pixel = cameraScale(w, h)
     if (el.width !== Math.floor(w * pixel) || el.height !== Math.floor(h * pixel))
       this.renderer.setSize(w * pixel, h * pixel, false)
+  }
+  inspect(u: Unit, leader: boolean, w: number, h: number, close: boolean, time: number) {
+    if (!w || !h) return
+    this.sizeFeed(w, h)
     const c = this.camera,
       cy = close ? 1.36 : 0.91
     c.top = close ? 0.55 : 1.04
@@ -732,15 +735,7 @@ export class Figures {
     time: number,
     observer?: Unit,
   ) {
-    const pixel = Math.min(
-      cameraScale(w, h),
-      this.renderer instanceof SoftwareRenderer ? Math.min(1, 1280 / w) : 2,
-    )
-    if (
-      this.renderer.domElement.width !== Math.floor(w * pixel) ||
-      this.renderer.domElement.height !== Math.floor(h * pixel)
-    )
-      this.renderer.setSize(w * pixel, h * pixel, false)
+    this.sizeFeed(w, h)
     const c = this.camera
     c.left = -w / (2 * scale)
     c.right = -c.left
@@ -750,7 +745,7 @@ export class Figures {
     c.updateProjectionMatrix()
     this.size = figureScale(cam.zoom)
     // Lift the smallest silhouettes against shaded ground as the camera pulls back.
-    const brightness = 1.32 + 0.55 * clamp((65 - scale * this.size) / 45, 0, 1)
+    const brightness = 1.15 + 0.55 * clamp((65 - scale * this.size) / 45, 0, 1)
     this.distant = scale * this.size < 30
     this.detail = !this.distant && cam.zoom >= 4
     const ambient = b.environment?.ambient(time) ?? 1

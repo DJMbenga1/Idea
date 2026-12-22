@@ -6,6 +6,7 @@ import { closeZoom, framing, TrackingShot } from '../src/camera'
 import { changeStance } from '../src/care'
 import { highlights } from '../src/cinema'
 import { daylight } from '../src/environment'
+import { cameraScale } from '../src/figures'
 import { weapons } from '../src/model'
 import { wound } from '../src/physics'
 import { defaults, toPlan } from '../src/scenario'
@@ -14,6 +15,16 @@ import { Battle } from '../src/sim'
 
 const battle = () => new Battle(toPlan(defaults(daylight)))
 const length = (a: Vec, b: Vec) => Math.hypot(...a.map((x, i) => x - b[i]))
+
+test('the 1986 camera keeps its raster when the desktop grows or the inspector narrows the frame', () => {
+  const raster = (w: number, h: number) => {
+    const scale = cameraScale(w, h)
+    return [Math.floor(w * scale), Math.floor(h * scale)]
+  }
+  assert.deepEqual(raster(1280, 720), [352, 198])
+  assert.deepEqual(raster(3840, 2160), [352, 198])
+  assert.deepEqual(raster(800, 960), [240, 288])
+})
 
 test('a planted boot stays in place as the root advances, both grips follow the swaying rifle', () => {
   const b = battle(),

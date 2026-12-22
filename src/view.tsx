@@ -278,7 +278,7 @@ function landscape(map: number, env?: Environment) {
     oval(g, i % 2 ? '#3e291123' : '#ffd79320', rand() * 100, rand() * 50, 0.04 + rand() * 0.095, 0.031)
   const vignette = g.createRadialGradient(50, 25, 18, 50, 25, 56)
   vignette.addColorStop(0, '#110d0b00')
-  vignette.addColorStop(1, '#0d12135f')
+  vignette.addColorStop(1, '#0d1213aa')
   g.fillStyle = vignette
   g.fillRect(0, 0, 100, 50)
   if (earth.naturalWidth && scenery.naturalWidth && material.naturalWidth)
@@ -775,6 +775,8 @@ function brass(g: Ctx, b: Battle, u: Unit, time: number) {
   }
 }
 function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
+  // Keep tracers visible on the field monitor even at map scale.
+  const tracerWidth = Math.max(0.017, 0.85 / g.getTransform().a)
   for (const t of b.traces) {
     const age = time - t.when
     if (age > 0.105) continue
@@ -782,7 +784,7 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
     line(
       g,
       t.side ? '#ffa561' : '#ffe08d',
-      0.017,
+      tracerWidth,
       t.a.x,
       (t.a.y - t.z) * scaleY,
       t.b.x,
@@ -830,7 +832,7 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
   }
   g.globalAlpha = 1
 }
-// Share the same raster between terrain and figures. Keep the separate
+// Share the same raster between terrain, figures and effects. Keep the separate
 // annotation layer at screen resolution so names and orders remain legible.
 function prepare(canvas: HTMLCanvasElement, cam: Camera, scale: number, feed = false) {
   const g = canvas.getContext('2d')!
@@ -851,6 +853,7 @@ function prepare(canvas: HTMLCanvasElement, cam: Camera, scale: number, feed = f
 }
 export function draw(
   canvas: HTMLCanvasElement,
+  particles: HTMLCanvasElement,
   hud: HTMLCanvasElement,
   figures: Figures | undefined,
   b: Battle,
@@ -881,6 +884,7 @@ export function draw(
   cam.x = width > scale * 100 ? 50 : clamp(cam.x, width / scale / 2, 100 - width / scale / 2)
   cam.y = height > scale * 50 ? 25 : clamp(cam.y, height / scale / 2, 50 - height / scale / 2)
   const g = prepare(canvas, cam, scale, true),
+    fx = prepare(particles, cam, scale, true),
     overlay = prepare(hud, cam, scale)
   const shown = b.units.filter((u) => observable(u, observer))
   ground(
@@ -899,7 +903,7 @@ export function draw(
   }
   groundDamage(g, b, !observer)
   if (!observer || b.environment) stains(g, b, gore && !observer, time)
-  if (b.environment) weather(overlay, b.environment, time)
+  if (b.environment) weather(fx, b.environment, time)
   for (const u of shown) {
     const x = u.x,
       y = screenY(b, u),
@@ -928,7 +932,7 @@ export function draw(
     overlay.strokeRect(x, (y - base) * scaleY, w, d * scaleY)
     overlay.restore()
   }
-  if (!observer) effects(overlay, b, gore, time)
+  if (!observer) effects(fx, b, gore, time)
   if (!cinema && b.crew.length && !observer) {
     for (const route of ['North', 'Center', 'South'] as const) {
       const point = pickupPoint(route)
@@ -1007,17 +1011,17 @@ export function draw(
     const x = u.x,
       y = screenY(b, u)
     const age = time - u.lastShot
-    if (scale > 54 && age < 1.2 && !observer) brass(overlay, b, u, time)
+    if (scale > 54 && age < 1.2 && !observer) brass(fx, b, u, time)
     if (age < 1.13 && !u.down) {
       const p = animatedPose(b.terrain, u, time).barrel(weapons[u.s.gun].length)
       const mx = x + size * (Math.cos(u.face) * p[0] - Math.sin(u.face) * p[1])
       const my = y + size * scaleY * (Math.sin(u.face) * p[0] + Math.cos(u.face) * p[1] - p[2])
-      if (age < 0.1) flash(overlay, mx, my, size * 0.61)
-      overlay.globalAlpha = (1 - age / 1.13) * 0.85
+      if (age < 0.1) flash(fx, mx, my, size * 0.61)
+      fx.globalAlpha = (1 - age / 1.13) * 0.85
       for (let j = 0; j < 6; j++) {
         const drift = age * (0.21 + j * 0.095)
         puff(
-          overlay,
+          fx,
           mx + Math.cos(u.face) * drift,
           my + Math.sin(u.face) * drift * scaleY - age * (0.59 + j * 0.17),
           age * 0.38 + 0.09,
@@ -1025,7 +1029,7 @@ export function draw(
           age,
         )
       }
-      overlay.globalAlpha = 1
+      fx.globalAlpha = 1
     }
     if (cinema || signal != null || u.down || (observer && u.side !== observer.side && cam.zoom < 6))
       continue

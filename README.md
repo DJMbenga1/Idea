@@ -20,6 +20,8 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 
 ## v0.9.0 · Visual realism
 
+The field monitor keeps its 1986 monochrome picture and scanlines. Zoom in to see a soldier plant a boot, shoulder a rifle or change magazines on the same low-resolution feed.
+
 **Follow a single engagement.** Press **P** → **Reset setup** → **Start battle**. Press **C** for Cinema, pick **Moussa Traoré** from the name menu, then choose **Resolve**. Select his first shot in **Events**. Playback pauses half a second before he fires at **00:08.35**. Choose **Close**, press **1** for quarter speed and **Space** to play. Switch to **Contact** to see both ends of the exchange. Use **From start** to watch his whole run.
 
 - **Follow** tracks the soldier through stance changes and falls. It widens to include a nearby rescuer or patient. Try **Operation Lifeline** and follow Marek Voss around **00:15**. **Close** frames the upper body and weapon. **Contact** shows more ground and includes the current target when there is one. These are spectator views. Use **Inspector → Perception** to check what a soldier knows.
@@ -338,7 +340,7 @@ Blackridge contractors wear mixed surplus fatigues, soft caps, bush hats and kni
 
 Select a soldier in the playground setup to rotate the same model used in battle. Click **Inspect equipment** for a close view.
 
-Battlefield terrain and WebGL figures render in color at up to 2048 × 1280 with a separate full-resolution annotation layer. At map scale silhouettes are enlarged for readability. Close views use metre-scale figures with textured clothing, equipment and moving weapon parts. The software fallback uses the same poses with filtered textures, simpler lighting and a 1280-pixel cap on the figure layer. The standalone HTML embeds all textures.
+The camera fits terrain, soldiers, smoke and flashes into a shared grid of up to 352 × 288 pixels. Names, orders and map annotations use a separate full-resolution layer. Map views enlarge silhouettes for readability. Close views use metre-scale figures with textured clothing, equipment and moving weapon parts. WebGL and software rendering share the same camera resolution and poses. Software rendering uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
