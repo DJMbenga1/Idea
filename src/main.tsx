@@ -1,3 +1,4 @@
+import { hz, type Event as BattleEvent } from './sim'
 import { useState, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ChevronsRight, ArrowLeft, ArrowRight } from 'lucide-react'
@@ -35,6 +36,7 @@ import { Playground } from './playground'
 
 import './terminal.css'
 import { OffDuty } from './offDuty'
+import { timetable } from './school'
 import { Dossier } from './dossier'
 import { memberById } from './career'
 import './dossier.css'
@@ -70,12 +72,13 @@ function App() {
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog | undefined>(example ? 'profile' : undefined),
     [index, setIndex] = useState(0)
-  const [initialTab, showTab] = useState<'Debrief' | 'Relationships'>()
+  const [initialTab, showTab] = useState<'Debrief' | 'Relationships' | 'Development'>()
   const [other, showOther] = useState<number>()
   const [pair, choosePair] = useState<number[]>()
+  const [student, chooseStudent] = useState<UI['student']>()
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
-    [replay, setReplay] = useState<RecordBattle>()
+    [replay, setReplay] = useState<{ record: RecordBattle; moment?: BattleEvent & { lesson: true } }>()
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(c))
@@ -112,6 +115,25 @@ function App() {
       setIndex(i)
       show('read')
     },
+    watchLesson: (r, id, e) => {
+      chooseStudent({ id, drill: e.drill })
+      const moment = {
+        time: e.time,
+        subject: id,
+        decision: true,
+        text: e.kind + ' · ' + e.drill,
+        tone: 'neutral' as const,
+        lesson: true as const,
+      }
+      setReplay({ record: { ...r.record, tick: Math.round(e.time * hz) }, moment })
+      window.scrollTo(0, 0)
+    },
+    student,
+    train: (id, drill) => {
+      chooseStudent({ id, drill })
+      go('Training')
+    },
+    rest: () => show('advance'),
     offDuty: (a, b) => {
       if (c.team.length < 2 && !c.encounters?.length) return
       choosePair(a != null && b != null ? [a, b] : undefined)
@@ -151,12 +173,13 @@ function App() {
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
   }, [c.battle, replay, modal, end])
-  const record = replay ?? c.battle
+  const record = replay?.record ?? c.battle
   if (record)
     return (
       <Live
         record={{ ...record, rules: record.rules ?? '0.6.5' }}
         replay={!!replay}
+        moment={replay?.moment}
         save={(record) => change((d) => (d.battle = record))}
         finish={(b) => {
           if (replay) {
@@ -188,7 +211,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.3</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.4</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -268,9 +291,9 @@ function App() {
               }}
             />
           ) : r ? (
-            <Debrief ui={ui} r={r} replay={() => setReplay(r.record)} />
+            <Debrief ui={ui} r={r} replay={() => setReplay({ record: r.record })} />
           ) : (
-            <Screen key={c.day} ui={ui} />
+            <Screen key={page === 'Training' ? page : c.day} ui={ui} />
           )}
         </main>
         <footer className="shortcuts">
@@ -340,6 +363,28 @@ function App() {
               select a contract and Enter to review it. Escape closes a file. M opens this manual, P
               opens the playground, S opens settings and N opens the next-day confirmation.
             </p>
+            <h3>Field school · v0.9.4</h3>
+            <p>
+              Open Training with 7. Choose a soldier and a drill. Specific field experiences earn
+              practice without a course. Study alone or choose a mentor and a workload. A mentor must
+              have grade 14 and a two-grade lead, or instructor status in that drill. They each need a
+              free day at base. A paused class is free. Light practice leaves more time for recovery.
+              Intensive classes cost fitness.
+            </p>
+            <p>
+              At 100 points a drill is learned. Two prepared drills travel with each soldier. The first
+              two fill automatically. Select another learned drill to replace either one. Two independent
+              uses on separate operations make a drill more reliable under pressure. Four qualify the
+              soldier to teach it. A nearby mentor can prompt a pupil once during a battle. Even after
+              graduation, a reminder can help when the pupil struggles under pressure. Guided actions do
+              not count toward independent use.
+            </p>
+            <p>
+              A wound can make a soldier favour shelter. A breakdown can bring hesitation on the next
+              unexpected sighting. These effects last two deployments at most. Matching practice or
+              applying the drill can clear them sooner. Review Inspector → People → Next lesson and the
+              Learning record in Training. Choose Watch to open the original replay at a recorded lesson.
+            </p>
             <h3>Off duty · v0.9.3</h3>
             <p>
               Press O at base or open Off duty in Personnel. Pairs compares both sides of every
@@ -358,7 +403,7 @@ function App() {
               a familiar voice speeds up radio exchanges even without rehearsal. Friendly fire or lost
               cover costs a step. In a replay use Inspector → People and Next bond to see these effects.
             </p>
-            <h3>Personnel files · v0.9.3</h3>
+            <h3>Personnel files · v0.9.4</h3>
             <p>
               Open a name in Personnel or a field report. Career keeps each operation and major event.
               Search for a name or operation and select an entry to read it. Read in order groups the
@@ -773,6 +818,12 @@ function App() {
               {!c.lifeline && ' Operation Lifeline will remain available.'} Wounded operators recover a
               day and healthy trainees progress toward their next improvement.
             </p>
+            {timetable(c).map(({ s, v, course, cost, points }) => (
+              <small key={s.id}>
+                {s.name} · {course.drill}
+                {v ? ' with ' + v.name : ''} · +{points} · {cash(cost)}
+              </small>
+            ))}
             <div className="row">
               Pay & training <span className="spacer" />
               {cash(-cost)}
@@ -793,7 +844,7 @@ function App() {
                 className="primary"
                 onClick={() => {
                   change((d) => advance(d))
-                  go('Overview')
+                  go(page === 'Training' && !job && !r ? 'Training' : 'Overview')
                 }}
               >
                 Confirm <ChevronsRight />

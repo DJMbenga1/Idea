@@ -1,5 +1,5 @@
 import { dimensions, dispositionText, type ExchangeKind } from './social'
-import { armies, clock, date, places, weapons, last, type Soldier } from './model'
+import { armies, timecode, clock, date, places, weapons, last, type Soldier } from './model'
 import { biography, disciplines, labelOf, rating } from './attributes'
 import { everyone, historyText, personality, ranks, type File, type Tour } from './career'
 import type { Company } from './campaign'
@@ -97,6 +97,15 @@ export function chapters(f: File, s: Soldier, peers?: ReadonlyMap<number, string
             4,
           )
       }
+      if (e.title.startsWith('Learned · '))
+        note(e.day, name + ' learned ' + e.title.slice(10) + '. ' + e.detail.split('. ')[0] + '.', 3)
+      if (e.title.startsWith('Pupil in action · ')) note(e.day, e.detail, 4)
+      if (e.title.startsWith('Instructor · '))
+        note(
+          e.day,
+          name + ' became an instructor in ' + e.title.slice(13) + ' after four field applications.',
+          4,
+        )
       if (e.kind === 'Promotion')
         note(
           e.day,
@@ -401,6 +410,20 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
             ? '<p>Practised · ' + escapeText(tour.review.practice.join(' / ')) + '</p>'
             : '') +
           (tour.review?.feedback ? '<p>Feedback · ' + escapeText(tour.review.feedback) + '</p>' : '') +
+          (tour.lessons ?? [])
+            .map(
+              (e) =>
+                '<p><strong>' +
+                timecode(e.time) +
+                ' · ' +
+                escapeText(e.kind) +
+                ' · ' +
+                escapeText(e.drill) +
+                '</strong> · ' +
+                escapeText(e.detail) +
+                '</p>',
+            )
+            .join('') +
           (tour.exchanges ?? [])
             .map(
               (e) =>

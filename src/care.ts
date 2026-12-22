@@ -1,3 +1,4 @@
+import { recallDrill, applied, witnessed } from './drills'
 import { memoryOf, strength } from './impressions'
 import { rememberDuring, careExchange, aidReach } from './social'
 import { edge } from './attributes'
@@ -25,6 +26,7 @@ export interface Wound {
   angle: number
 }
 export interface Aid {
+  pressureDelay?: number
   usePatientKit?: boolean
   patient: Unit
   stop: Point
@@ -240,6 +242,22 @@ export function treat(b: Battle, u: Unit, dt: number) {
   const self = patient === u
   if (!aid.started) {
     aid.started = true
+    const use = recallDrill(b, u, 'First aid')
+    if (use) {
+      const saved = aid.duration * (0.05 + use.level * 0.045)
+      aid.duration -= saved
+      aid.pressureDelay = 0.32 - 0.04 * use.level
+      applied(
+        b,
+        u,
+        use,
+        'Pressure after ' +
+          aid.pressureDelay.toFixed(2) +
+          ' s. Dressing time reduced by ' +
+          saved.toFixed(2) +
+          ' s.',
+      )
+    }
     if (!self) speak(b, u, 'aid')
     b.log(b.name(u) + (self ? ' · Applying dressing' : ' · Treating ' + last(patient.s)), 'neutral', u)
   }
@@ -248,12 +266,13 @@ export function treat(b: Battle, u: Unit, dt: number) {
   u.state = self ? 'Self-aid' : 'Treating ' + last(patient.s)
   changeStance(u, self && u.stance === 'Prone' ? 'Prone' : 'Crouching', b.time)
   aid.elapsed += dt
-  if (b.revision >= 14 && aid.elapsed >= 0.4 && !patient.compression) {
+  if (b.revision >= 14 && aid.elapsed >= (aid.pressureDelay ?? 0.4) && !patient.compression) {
     patient.compression = u
     patient.pressureAt = b.time
     b.log(b.name(patient) + ' · Pressure applied', 'neutral', patient)
   }
   if (aid.elapsed >= aid.duration) {
+    witnessed(u, 'First aid')
     for (const w of patient.wounds) if (w.bleed > 0) w.dressed = true
     patient.compression = undefined
     patient.bleeding = 0

@@ -1,3 +1,5 @@
+import { FieldSchool, SchoolNav } from './fieldSchool'
+import { teaching } from './school'
 import { canReview } from './debrief'
 import { last } from './model'
 import { forecastText } from './weather'
@@ -68,8 +70,12 @@ export type UI = {
   c: Company
   go: (page: Page) => void
   change: (fn: (draft: Company) => void) => void
+  watchLesson: (r: Report, id: number, e: import('./drills').Lesson) => void
+  student?: { id: number; drill?: import('./drills').Drill }
+  train: (id: number, drill?: import('./drills').Drill) => void
+  rest: () => void
   offDuty: (a?: number, b?: number) => void
-  profile: (id: number, tab?: 'Debrief' | 'Relationships', withId?: number) => void
+  profile: (id: number, tab?: 'Debrief' | 'Relationships' | 'Development', withId?: number) => void
   brief: (m: Mission) => void
   read: (i: number) => void
   report: (r: Report) => void
@@ -665,6 +671,23 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
       <div className="flow">
         <section className="panel">
           <PanelTitle title="Deployment" count={size} />
+          {active.map((a) => {
+            const mentor =
+              a.course?.mentor == null ? undefined : active.find((v) => v.id === a.course?.mentor)
+            if (!mentor && !a.prepared?.length && !a.setback) return null
+            return (
+              <small className="briefDrill" key={a.id}>
+                {last(a)} ·{' '}
+                {[
+                  a.prepared?.map((item) => item.drill).join(' / '),
+                  a.setback && 'Setback · ' + a.setback.drill,
+                  mentor && 'Student of ' + last(mentor) + ' · ' + a.course!.drill,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            )
+          })}
           {!!routines.length && <div className="briefLinks">{routines}</div>}
           {c.team.map((v) => {
             const r = c.files[v.id]?.request
@@ -990,6 +1013,7 @@ export function Recruit({ ui }: { ui: UI }) {
 }
 export function Focus({ s, ui }: { s: Soldier; ui: UI }) {
   const file = ui.c.files[s.id]
+  const occupied = s.course || teaching(ui.c, s)
   const capped = rating(s, s.focus) >= trainingLimit(file, s.focus)
   const update = (fn: (p: Soldier) => void) => ui.change((d) => fn(d.team.find((t) => t.id === s.id)!))
   return (
@@ -1033,21 +1057,33 @@ export function Focus({ s, ui }: { s: Soldier; ui: UI }) {
       </div>
       <button
         className={s.training ? 'secondary' : 'primary'}
-        disabled={!s.training && capped}
+        disabled={!s.training && (capped || !!occupied)}
         onClick={() => update((t) => (t.training = !t.training))}
       >
         {s.training
           ? 'Stop training'
-          : capped
-            ? 'At limit · Choose another skill'
-            : 'Start training · $40/day'}
+          : occupied
+            ? 'Busy in field school'
+            : capped
+              ? 'At limit · Choose another skill'
+              : 'Start training · $40/day'}
       </button>
     </div>
   )
 }
 export function Training({ ui }: { ui: UI }) {
+  const [attributes, toggle] = useState(false)
+  const nav = <SchoolNav ui={ui} attributes={attributes} toggle={toggle} />
+  if (!attributes)
+    return (
+      <>
+        {nav}
+        <FieldSchool ui={ui} />
+      </>
+    )
   return (
     <div className="flow">
+      {nav}
       <p>
         Base progress is 50 points for a win, 30 for other deployments and 25 per healthy training day at
         base. Age, aptitude and specialty affect learning. Each skill keeps its own progress. Training
@@ -1057,6 +1093,15 @@ export function Training({ ui }: { ui: UI }) {
         {ui.c.team.map((s) => (
           <section className="panel" key={s.id}>
             <Focus s={s} ui={ui} />
+            <button
+              className="secondary wide"
+              onClick={() => {
+                toggle(false)
+                ui.train(s.id)
+              }}
+            >
+              Open field school ↗
+            </button>
           </section>
         ))}
       </div>

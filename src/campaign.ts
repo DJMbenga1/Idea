@@ -1,3 +1,5 @@
+import { drills } from './drills'
+import { timetable, holdClass, returnFromField } from './school'
 import { offDuty, settleLinks, type Encounter } from './companyLife'
 import { reflect, recoverMemories, archiveDepartures } from './debrief'
 import { affinity } from './social'
@@ -131,7 +133,9 @@ export function loadCompany(raw: string | null): Company {
 }
 export const maxTeam = 12
 export const strength = (c: Company) => c.team.length + (c.captives?.length ?? 0)
-export const payroll = (c: Company) => c.team.reduce((sum, s) => sum + s.pay + (s.training ? 40 : 0), 0)
+export const payroll = (c: Company, deployed: number[] = []) =>
+  c.team.reduce((sum, s) => sum + s.pay + (s.training ? 40 : 0), 0) +
+  timetable(c, deployed).reduce((sum, v) => sum + v.cost, 0)
 export const available = (c: Company) =>
   c.pool.filter((s) => c.rep >= 30 || (c.files[s.id]?.contract.base ?? s.pay) <= 150)
 export const bankrupt = (c: Company) =>
@@ -286,12 +290,28 @@ export function secureReturn(c: Company, id: number, exchange?: string) {
 }
 
 export function advance(c: Company, deployed: number[] = [], social = true) {
-  const expense = payroll(c)
+  const classes = timetable(c, deployed)
+  // Teachers spend the day in class too. Only the pupil is studying the skill.
+  const classroom = new Map<number, import('./attributes').Attribute | undefined>()
+  for (const { s, v, course } of classes) {
+    classroom.set(s.id, drills[course.drill].skill)
+    if (v) classroom.set(v.id, undefined)
+  }
+  const recovery = new Map<number, number>()
+  const expense = payroll(c, deployed)
   if (expense) post(c, 'Daily pay & training', -expense)
   c.day++
-  for (const message of checkPromises(c, deployed)) mail(c, 'Personnel follow-up', message, 'Personnel')
-  const lessons = studyPairs(c, deployed)
-  if (social) offDuty(c, deployed)
+  for (const message of checkPromises(c, deployed, classroom))
+    mail(c, 'Personnel follow-up', message, 'Personnel')
+  const occupied = deployed.concat([...classroom.keys()])
+  const lessons = studyPairs(c, occupied)
+  if (social) offDuty(c, occupied)
+  for (const session of classes) {
+    const result = holdClass(c, session)
+    if (result) mail(c, last(session.s) + ' completed field school', result, 'Training')
+    recovery.set(session.s.id, session.recovery)
+    if (session.v) recovery.set(session.v.id, 18 + rating(session.v, 'Recovery') - 12)
+  }
   for (const held of c.captives ?? []) anniversary(c, held.soldier)
   for (const s of c.team) {
     const file = register(c, s)
@@ -340,7 +360,10 @@ export function advance(c: Company, deployed: number[] = [], social = true) {
           'Training',
         )
     }
-    s.fitness = clamp(s.fitness + (s.training && !s.days ? 15 : 35) + (rating(s, 'Recovery') - 12))
+    s.fitness = clamp(
+      s.fitness +
+        (recovery.get(s.id) ?? (s.training && !s.days ? 15 : 35) + (rating(s, 'Recovery') - 12)),
+    )
     s.morale = clamp(s.morale + 3)
   }
   for (const entry of c.captives ?? []) if (c.day >= entry.returnDay) repatriate(c, entry)
@@ -679,6 +702,7 @@ export function settle(c: Company, b: Battle) {
         'Personnel',
       )
   }
+  if (b.revision >= 25) returnFromField(c, field, results)
   if (b.revision >= 24) settleLinks(c, field, results)
   if (b.revision >= 23) archiveDepartures(c)
   // Keep the one-time rescue available after it ages out of the recent reports.

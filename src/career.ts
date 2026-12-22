@@ -55,6 +55,8 @@ export type Entry = {
   delta?: number
 }
 export interface Tour {
+  lessons?: import('./drills').Lesson[]
+  practice?: { drill: import('./drills').Drill; points: number; mentor?: number }[]
   review?: import('./debrief').Review
   exchanges?: Exchange[]
   day: number
@@ -94,6 +96,7 @@ type Nature = {
   coping: number
 }
 export interface File {
+  school?: import('./school').School
   repetitions?: Partial<Record<Habit, number>>
   coached?: boolean
   emphasis?: Habit

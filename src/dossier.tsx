@@ -1,3 +1,5 @@
+import { SchoolSummary } from './fieldSchool'
+import { timecode } from './model'
 import { perspective, together } from './companyLife'
 import { PairRoutine, Transcript } from './offDuty'
 import { AfterAction, MemoryCard } from './afterAction'
@@ -348,6 +350,15 @@ function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) =>
           Feedback · {t.review.feedback} {t.review.reply}
         </p>
       )}
+      {t.lessons?.map((e, i) => (
+        <p className="fileNote" key={'lesson' + i}>
+          <b>
+            {timecode(e.time)} · {e.kind} · {e.drill}
+          </b>
+          <br />
+          {e.detail}
+        </p>
+      ))}
       {t.exchanges?.map((e, i) => (
         <p className="fileNote" key={i}>
           <b>
@@ -1143,6 +1154,7 @@ function Development({ s, f, ui, active }: Props) {
   return (
     <div className="fileColumns development">
       <section>
+        <SchoolSummary ui={ui} s={s} />
         <h3>
           Qualification board<span>{f.qualifications.length} earned</span>
         </h3>
@@ -1206,7 +1218,7 @@ function Development({ s, f, ui, active }: Props) {
         )}
         <p>Promotion improves morale and opens a pay review. Field command is a separate appointment.</p>
         <h3>
-          Individual training<span>{s.training ? 'Enrolled' : 'Off duty'}</span>
+          Attribute training<span>{s.training ? 'Enrolled' : 'Inactive'}</span>
         </h3>
         {active ? (
           <Focus s={s} ui={ui} />
@@ -1383,7 +1395,7 @@ export function Dossier({
   ui: UI
   s: Soldier
   close: () => void
-  initial?: 'Debrief' | 'Relationships'
+  initial?: 'Debrief' | 'Relationships' | 'Development'
 }) {
   const c = ui.c,
     f = c.files[s.id]

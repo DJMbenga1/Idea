@@ -1,3 +1,4 @@
+import { orient } from './drills'
 import { edge } from './attributes'
 import { clamp } from './model'
 import type { Battle, Unit } from './sim'
@@ -171,7 +172,7 @@ export function beginResponse(b: Battle, u: Unit, c: Contact, choices: number) {
   const competing = Math.min(3, choices - 1)
   const choice =
     (anticipated ? -0.095 : 0) + (peripheral ? 0.09 : 0) + competing * 0.042 + (switching ? 0.045 : 0)
-  const delay = clamp(reaction(u) + choice + (roll(b, u) + roll(b, u) - 1) * 0.105, 0.19, 1.18)
+  let delay = clamp(reaction(u) + choice + (roll(b, u) + roll(b, u) - 1) * 0.105, 0.19, 1.18)
   const risk = clamp(
     strain(u) * 0.69 +
       competing * 0.05 +
@@ -181,7 +182,7 @@ export function beginResponse(b: Battle, u: Unit, c: Contact, choices: number) {
     0,
     0.72,
   )
-  const pause =
+  let pause =
     b.time > m.noPauseUntil && roll(b, u) < risk ? 0.24 + roll(b, u) * (0.32 + strain(u) * 0.8) : 0
 
   // Recover only a fraction of the previous aim on a brief break in sight.
@@ -203,6 +204,15 @@ export function beginResponse(b: Battle, u: Unit, c: Contact, choices: number) {
     m.carryAim = c.lastAim * (1 - since / 1.15) * (0.5 + 0.25 * experience(u))
   }
   c.lastAim = undefined
+  if (u.study)
+    ({ delay, pause } = orient(
+      b,
+      u,
+      !anticipated && !switching,
+      delay,
+      pause,
+      peripheral || switching || competing > 0,
+    ))
   m.readyAt = b.time + delay + pause
   m.responses.unshift({
     number: c.number,

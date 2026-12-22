@@ -1,3 +1,4 @@
+import { SchoolSummary } from './fieldSchool'
 import { useState } from 'react'
 import type { UI } from './ui'
 import type { File } from './career'
@@ -156,6 +157,7 @@ export function AfterAction({ s, f, ui, active, open }: Props) {
                 : 'After his next deployment you can discuss a difficult memory or reinforce something he practised.'}
           </p>
         )}
+        <SchoolSummary s={s} ui={ui} />
         <h3>
           Field habits
           <span>

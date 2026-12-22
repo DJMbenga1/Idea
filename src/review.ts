@@ -43,6 +43,7 @@ export const stops = [
   'reaction',
   'interaction',
   'bond',
+  'lesson',
   'memory',
   'habit',
   'wound',
@@ -153,6 +154,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
           (e) => e.time === b.time && e.kind === (stop === 'memory' ? 'Remembered' : 'Field habit'),
         )
       )
+    case 'lesson':
+      return !!u.study?.events.some((e) => e.time === b.time)
     case 'bond':
       return !!u.social?.events.some(
         (e) =>

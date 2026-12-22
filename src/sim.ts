@@ -1,3 +1,4 @@
+import { burstSize, steadyShot, shotFactor, witnessed, fieldStudy, type FieldStudy } from './drills'
 import { impressions, type Impressions } from './impressions'
 import { socialState, type Social } from './social'
 import { flareEvent } from './flare'
@@ -121,6 +122,7 @@ export type Event = {
 export interface Unit extends Point, Feed {
   stair?: { from: Point; to: Point; progress: number }
   post?: Point
+  study?: FieldStudy
   impressions?: Impressions
   social?: Social
   human: Human
@@ -434,18 +436,20 @@ export class Battle {
     const humanCost = rules.startsWith('0.7.')
     this.revision =
       rules === campaignRules
-        ? 24
-        : rules === '0.9.2'
-          ? 23
-          : rules === '0.9.1'
-            ? 22
-            : rules === '0.9.0'
-              ? 21
-              : livingRules(rules)
-                ? 16 + patch
-                : humanCost
-                  ? 12 + patch
-                  : Math.min(patch, 11)
+        ? 25
+        : rules === '0.9.3'
+          ? 24
+          : rules === '0.9.2'
+            ? 23
+            : rules === '0.9.1'
+              ? 22
+              : rules === '0.9.0'
+                ? 21
+                : livingRules(rules)
+                  ? 16 + patch
+                  : humanCost
+                    ? 12 + patch
+                    : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
@@ -516,6 +520,7 @@ export class Battle {
     for (const u of this.units) {
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s, this.revision >= 24)
+        if (this.revision >= 25) u.study = fieldStudy()
         if (this.revision >= 23) u.impressions = impressions(u.s)
         // Convert permanent service numbers to the slots in this particular detail.
         // A partner on leave or in reserve must not be replaced by a stranger.
@@ -820,8 +825,10 @@ export class Battle {
       u.mind.carryAim = 0
     }
     u.aimed += dt
+    const steady = gun.burst === 1 ? steadyShot(this, u, v) : undefined
     const needed = (u.mind.aimTime = clamp(
       0.88 +
+        (steady?.drill ? 0.16 : 0) +
         Math.min(65, distance(u, v)) * 0.0135 -
         u.s.stats.Marksmanship * 0.034 +
         u.stress * 0.006 +
@@ -862,18 +869,20 @@ export class Battle {
     }
     u.mind.laneSince = -1
     if (malfunction(this, u)) return
-    if (!u.burst) u.burst = gun.burst
-    this.fire(u, v)
+    if (!u.burst) u.burst = burstSize(this, u, v, gun.burst)
+    this.fire(u, v, shotFactor(this, u, steady))
     u.burst--
     u.cool = u.burst ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
   }
-  fire(u: Unit, v: Unit) {
+  fire(u: Unit, v: Unit, discipline = 1) {
     if (u.drag || v.evacuatedAt != null || v.human.surrendered || u.panickedUntil > this.time) return
     if (!u.chamber || !u.inserted || u.jam || u.reload || u.down || u.reserve) return
     const gun = weapons[u.s.gun]
     const muzzle = launchPoint(this, u, v)
     const range = distance(muzzle, v)
+    if (gun.burst === 1 && range >= 18) witnessed(u, 'Fire discipline')
     const error =
+      discipline *
       (0.04 - u.s.stats.Marksmanship * 0.00145) *
       gun.spread *
       (1 - edge(u.s, u.s.gun === 3 ? 'Machine guns' : 'Rifle proficiency') * 0.022) *

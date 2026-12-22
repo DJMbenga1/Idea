@@ -4,6 +4,7 @@ import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, 
 import { flareAge, burnout, radius as flareRadius, flareAt } from './flare'
 import { crossing } from './weather'
 import { sameLevel, levelLabel } from './evidence'
+import { stages, concernText } from './drills'
 import { bond, breakingPoint, pressure, tunnelVision } from './human'
 import type { ReviewCollapse } from './collapseReview'
 import type { ReviewWeapon } from './weaponReview'
@@ -751,6 +752,50 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
         )}
         {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}
       </div>
+      {u.study && (
+        <div className="mindSection">
+          <div className="mindLine">
+            <label>Field school</label>
+            <span>{u.study.events.length} recorded</span>
+          </div>
+          {u.s.prepared?.map((p) => (
+            <p key={p.drill}>
+              <b>
+                {p.drill} · {stages[p.level]}
+              </b>
+              <br />
+              {p.source}
+            </p>
+          ))}
+          {u.s.setback && <p>{concernText(u.s.setback)}</p>}
+          {u.s.course && (
+            <p>
+              Studying {u.s.course.drill} ·{' '}
+              {allies.find((v) => v.s.id === u.s.course?.mentor)?.s.name ??
+                (u.s.course.mentor == null ? 'Independent' : 'Mentor absent')}
+            </p>
+          )}
+          {!u.study.events.length && (
+            <p>
+              {u.s.prepared?.length || u.s.course || u.s.setback
+                ? 'Choose Next lesson to follow this soldier.'
+                : 'No prepared drills. Field experience can still build progress.'}
+            </p>
+          )}
+          {u.study.events
+            .slice()
+            .reverse()
+            .map((e, i) => (
+              <button key={i} className="interactionRow" onClick={() => seek(Math.round(e.time * hz))}>
+                <time>{timecode(e.time)}</time>
+                <b>
+                  {e.kind} · {e.drill}
+                </b>
+                <span>{e.detail}</span>
+              </button>
+            ))}
+        </div>
+      )}
       <div className="mindSection">
         <div className="mindLine">
           <label>Interactions</label>
@@ -906,6 +951,7 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter((s) => s !== 'lesson' || !!u.study)
               .filter((s) => s !== 'bond' || !!u.social?.links)
               .filter((s) => s !== 'interaction' || !!u.social)
               .filter((s) => s !== 'memory' || !!u.impressions)

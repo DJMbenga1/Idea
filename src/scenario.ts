@@ -1,3 +1,4 @@
+import type { Drill } from './drills'
 import { routine, type Routine } from './links'
 import { memories, type MemoryKind, type Habit } from './impressions'
 import {
@@ -37,6 +38,8 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  drill?: Drill
+  proficiency?: 1 | 2 | 3
   routine?: Routine
   habit?: Habit
   memory?: Exclude<MemoryKind, 'Witnessed loss'>
@@ -128,19 +131,21 @@ export function member(config: Slot, side: number) {
   s.id += side * 100
   return s
 }
-function detail(squad: Squad, side: number, personal: boolean | '0.9.1' | '0.9.2') {
+function detail(squad: Squad, side: number, personal: boolean | '0.9.1' | '0.9.2' | '0.9.3') {
   const group = squad.roster.map((s) => member(s, side))
   if (personal)
     group.forEach((s, i) => {
       const slot = squad.roster[i]
       if (slot.character) s.character = { ...slot.character }
       const mate = group[teammate(squad.roster, i)]
-      if (personal === true || personal === '0.9.2') {
+      if (personal !== '0.9.1') {
+        if (personal === true && slot.drill)
+          s.prepared = [{ drill: slot.drill, level: slot.proficiency ?? 1, source: 'Playground' }]
         if (slot.habit) s.habit = slot.habit
         const other =
           slot.rememberFace == null ? mate : group.find((v) => v.face === slot.rememberFace && v !== s)
         const kind = slot.memory
-        if (personal === true && other && slot.routine)
+        if (personal !== '0.9.2' && other && slot.routine)
           s.links = { [other.id]: { proof: 0, plan: routine(slot.routine, 0) } }
         if (other && kind)
           s.recollections = [
@@ -162,7 +167,7 @@ function detail(squad: Squad, side: number, personal: boolean | '0.9.1' | '0.9.2
     })
   return group
 }
-export function toPlan(settings: Setup, personal: boolean | '0.9.1' | '0.9.2' = false): Plan {
+export function toPlan(settings: Setup, personal: boolean | '0.9.1' | '0.9.2' | '0.9.3' = false): Plan {
   const { teams, map, objective, seed } = settings
   const [a, b] = teams
   const deputy = (team: Squad, side: number) => {

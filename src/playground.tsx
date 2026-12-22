@@ -1,3 +1,4 @@
+import { drillNames, stages } from './drills'
 import { routines, linkText } from './links'
 import { habits, habitNames, memories, memoryNames } from './impressions'
 import { disposition, dimensions, qualities } from './social'
@@ -100,7 +101,9 @@ function Team({
   personal,
   lived,
   relations,
+  school,
 }: {
+  school: boolean
   relations: boolean
   lived: boolean
   personal: boolean
@@ -506,6 +509,8 @@ function Team({
                           memory: undefined,
                           routine: undefined,
                           rememberFace: undefined,
+                          drill: undefined,
+                          proficiency: undefined,
                         })
                       }
                     >
@@ -597,11 +602,48 @@ function Team({
                     <option>Guard</option>
                   </select>
                 </div>
-                <p>
-                  {squad.radio && squad.radio !== 'Full'
-                    ? 'Choose Reports + cover to enable support.'
-                    : 'Partners favor each other. Changing pairs also pairs their former partners. Movers ask for cover more often. Guards offer it more often.'}
-                </p>
+                {school ? (
+                  <>
+                    <div className="field">
+                      <label htmlFor="drill">Prepared drill</label>
+                      <select
+                        id="drill"
+                        value={selected.drill ?? ''}
+                        onChange={(e) =>
+                          update(editing, { drill: (e.target.value || undefined) as Slot['drill'] })
+                        }
+                      >
+                        <option value="">None</option>
+                        {drillNames.map((d) => (
+                          <option key={d}>{d}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="proficiency">Drill level</label>
+                      <select
+                        disabled={!selected.drill}
+                        id="proficiency"
+                        value={selected.proficiency ?? 1}
+                        onChange={(e) =>
+                          update(editing, { proficiency: +e.target.value as Slot['proficiency'] })
+                        }
+                      >
+                        {stages.slice(1).map((s, i) => (
+                          <option key={s} value={i + 1}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                ) : (
+                  <p>
+                    {squad.radio && squad.radio !== 'Full'
+                      ? 'Choose Reports + cover to enable support.'
+                      : 'Partners favor each other. Changing pairs also pairs their former partners. Movers ask for cover more often. Guards offer it more often.'}
+                  </p>
+                )}
               </div>
               <div className="stats">
                 {attributes.map((k) => (
@@ -1191,7 +1233,9 @@ export function Playground() {
         ? fieldConditions(setup.conditions ?? daylight, version)
         : undefined,
     },
-    version === '0.9.1' || version === '0.9.2' ? version : version === campaignRules,
+    version === '0.9.1' || version === '0.9.2' || version === '0.9.3'
+      ? version
+      : version === campaignRules,
   )
   function exercise(drill: Plan) {
     if (livingRules(version)) run({ ...drill, conditions: plan.conditions })
@@ -1322,7 +1366,8 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Relationships</option>
+                  <option value={campaignRules}>v{campaignRules} — Field school</option>
+                  <option value="0.9.3">v0.9.3 — Relationships</option>
                   <option value="0.9.2">v0.9.2 — Field memories</option>
                   <option value="0.9.1">v0.9.1 — Personalities</option>
                   <option value={currentRules}>v{currentRules} — Illumination flares</option>
@@ -1402,6 +1447,7 @@ export function Playground() {
                 {(version === campaignRules ||
                   version === '0.9.1' ||
                   version === '0.9.2' ||
+                  version === '0.9.3' ||
                   version === currentRules ||
                   version === '0.8.3') &&
                   plan.conditions && (
@@ -1503,9 +1549,15 @@ export function Playground() {
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team
-                  lived={version === campaignRules || version === '0.9.2'}
-                  relations={version === campaignRules}
-                  personal={version === campaignRules || version === '0.9.2' || version === '0.9.1'}
+                  lived={version === campaignRules || version === '0.9.3' || version === '0.9.2'}
+                  school={version === campaignRules}
+                  relations={version === campaignRules || version === '0.9.3'}
+                  personal={
+                    version === campaignRules ||
+                    version === '0.9.3' ||
+                    version === '0.9.2' ||
+                    version === '0.9.1'
+                  }
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||
