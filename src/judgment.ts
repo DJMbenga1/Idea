@@ -74,6 +74,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const duty = t.duty != null
   const committed = !!support && support.recipients[0].result === 'Moving'
   const coveringCall = t.covering == null ? undefined : b.signals[t.covering]
+  const guard = covering && !!coveringCall?.fire && !danger
+  const move = support?.fire && !danger && !u.pinned && !u.aid ? t.leg : undefined
   const gun = weapons[u.s.gun]
   const personal = b.revision >= 32
   const urgent = b.progress[1 - u.side] >= 2 || b.duration - now < 20
@@ -224,7 +226,18 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       'Willing to help': (u.social?.values.Empathy ?? 50) * 0.15,
     })
   }
-  if (mode !== 'Hold' && !arrived && !lowAmmo) {
+  if (move) {
+    add('Advance', move.reason + ' while ' + last(partner!.s) + ' covers the sector.', {
+      'Cover agreed': 79,
+      'Finish movement': committed ? 18 : 0,
+      'Protected destination': move.sheltered ? 9 : 0,
+      'Separated firing angles': move.flank ? 11 : 0,
+      'Preferred role': u.s.role === 'Mover' ? 10 : u.s.role === 'Guard' ? -8 : 0,
+      [u.trait]: bold ? 8 : cautious && !move.sheltered ? -11 : watch && move.flank ? 6 : 0,
+      'Trust in cover': rapport(u, partner!.s.id),
+      'Route exposure': -move.risk,
+    })
+  } else if (mode !== 'Hold' && !arrived && !lowAmmo && !guard) {
     const go = advance ? 83 : 61
     const advanceReason = b.plan.elimination
       ? 'Sweep the assigned lane.'
@@ -425,7 +438,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       { 'Sheltered approach': 90, 'Position chosen': u.cover ? 10 : 0 },
     )
   }
-  if (point && contact && threat) {
+  if (point && contact && threat && !move && !(guard && !behind)) {
     const settled = distance(u, point) < 0.2
     if (
       u.study &&
@@ -600,7 +613,12 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
 export function lookAt(b: Battle, u: Unit) {
   if (u.target) return u.target
   const t = u.mind.team
-  if (t.covering != null) return b.signals[t.covering].point
+  if (t.covering != null) {
+    const call = b.signals[t.covering]
+    const seen = currentContact(u)
+    if (call.fire && seen?.number === call.fire.focus && seen.source === 'Sight') return seen
+    return call.point
+  }
   if (t.requests.length && u.mind.options[0]?.title === 'Check request') {
     const q = b.signals[t.requests[0]]
     if (b.time >= q.recipients[0].arrived! + reaction(u) * 0.5) return q.point
@@ -717,11 +735,31 @@ export function intention(b: Battle, u: Unit) {
           reason: 'Cover the squad from the upper window before rejoining it.',
         }
       : { title: 'Reach upper window', reason: 'Take the stairs to watch the approach from above.' }
+  if (b.revision >= 33 && u.mind.team.covering != null) {
+    const call = b.signals[u.mind.team.covering]
+    if (call.fire && call.task === 'Move' && call.until > b.time) {
+      const r = call.recipients[0]
+      const mate = b.units.find((v) => v.s.id === r.to && v.side === u.side)!
+      const flank = r.replyAt != null && r.destination?.flank
+      const task = flank
+        ? last(mate.s) + ' is flanking ' + flank.toLowerCase() + '.'
+        : 'Cover ' + last(mate.s) + ' while they move.'
+      if (!u.target)
+        return { title: 'Hold the lane', reason: task + ' Watch the last sighting for movement.' }
+      return {
+        title: call.fire.rounds ? 'Suppress' : 'Cover teammate',
+        reason: task + ' Hold this angle with short bursts.',
+      }
+    }
+  }
   if (u.mind.team.support != null && u.moving) {
     const c = b.signals[u.mind.team.support]
     const name = last(b.units.find((v) => v.s.id === c.from)!.s)
     return {
-      title: 'Covered move',
+      title:
+        c.fire && u.mind.team.leg?.flank
+          ? 'Flank ' + u.mind.team.leg.flank.toLowerCase()
+          : 'Covered move',
       reason: name + ' is watching the approach. ' + (u.mind.team.leg?.reason ?? 'Move forward') + '.',
     }
   }

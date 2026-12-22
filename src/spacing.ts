@@ -1,3 +1,4 @@
+import { yieldToRoute } from './maneuver'
 import { clear, distance, Paths, type Point } from './arena'
 import type { Battle, Unit } from './sim'
 
@@ -5,6 +6,7 @@ import type { Battle, Unit } from './sim'
 // wait, but must keep a clear route to the next waypoint after any detour.
 export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number) {
   const next = { x: u.x + ((p.x - u.x) * step) / d, y: u.y + ((p.y - u.y) * step) / d }
+  if (u.mind.team.routes.length && yieldToRoute(b, u, next)) return
   let mate: Unit | undefined,
     closest = 2.35
   const nearby: Unit[] = []

@@ -1533,7 +1533,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Combat personalities</option>
+                  <option value={campaignRules}>v{campaignRules} — Fire and movement</option>
+                  <option value="0.11.1">v0.11.1 — Combat personalities</option>
                   <option value="0.11.0">v0.11.0 — Cover and movement</option>
                   <option value="0.10.0">v0.10.0 — Emergent warfare</option>
                   <option value="0.9.9">v0.9.9 — Magazine compatibility</option>
@@ -1774,7 +1775,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   lived={school || version === '0.9.3' || version === '0.9.2'}
                   school={school}
                   relations={school || version === '0.9.3'}
-                  newTactics={version === campaignRules}
+                  newTactics={version === '0.11.1' || version === campaignRules}
                   personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
                   medical={
                     livingRules(version) ||

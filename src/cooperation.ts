@@ -1,3 +1,4 @@
+import { roleFit, squadPlay } from './maneuver'
 import { coverMemory, strength } from './impressions'
 import { favour, rememberDuring, rapport, exchange, signed } from './social'
 import { sameLevel } from './evidence'
@@ -16,6 +17,8 @@ export type Partner = {
   missed: number
 }
 export type Leg = {
+  flank?: 'Left' | 'Right'
+  sheltered?: boolean
   point: Point
   length: number
   risk: number
@@ -60,6 +63,7 @@ export function familiarity(u: Unit, id: number) {
 export type Candidate = { id: number; score?: number; reason: string }
 export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
   const pair = buddy(b, u)
+  const squad = squadPlay(b, u)
   const ranking: Candidate[] = []
   let best = -Infinity,
     mate: Unit | undefined
@@ -84,13 +88,15 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
     // A request can also go to the last reporting teammate behind a wall.
     // Do not consult that teammate's private tracks or weapon readiness.
     const skip =
-      known && known.busyUntil > b.time
-        ? 'Waiting after missed support'
-        : !nearby && !(asking && shared && d < 24)
-          ? 'Out of contact'
-          : nearby && (v.down || v.drag || v.aid?.started || v.reload || v.pinned)
-            ? 'Unavailable nearby'
-            : undefined
+      squad && !asking && nearby && (v.post || v.stair || v.lift)
+        ? 'Holding upper position'
+        : known && known.busyUntil > b.time
+          ? 'Waiting after missed support'
+          : !nearby && !(asking && shared && d < 24)
+            ? 'Out of contact'
+            : nearby && (v.down || v.drag || v.aid?.started || v.reload || v.pinned)
+              ? 'Unavailable nearby'
+              : undefined
     if (skip) {
       ranking.push({ id, reason: skip })
       continue
@@ -106,8 +112,10 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
     const link = rapport(u, id)
     const memory = coverMemory(u, id, asking)
     const history = strength(memory)
-    const owed = asking ? 0 : favour(u, id)
+    const owed = asking ? 0 : favour(u, id, squad)
+    const fit = squad ? (asking ? -1 : 1) * roleFit(v) : 0
     const score =
+      fit +
       (v === pair ? 5 : 0) +
       role * (asking ? 5 : -5) +
       (shared ? 7 : 0) +
@@ -119,6 +127,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       d * 0.31
     const reason = [
       v === pair && 'Partner',
+      fit !== 0 && 'Role fit ' + signed(fit),
       link !== 0 && 'Relationship ' + signed(link),
       memory && memory.kind + ' ' + signed(history),
       owed > 0 && 'Returning a favour ' + signed(owed),

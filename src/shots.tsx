@@ -368,7 +368,8 @@ export function Shots({
                   : finish?.result + ' · ' + finish?.surface}
             </h2>
             <p>
-              Aimed at {shot.target} · {shot.range.toFixed(1)} m
+              {shot.coverCall != null ? 'Covering fire · ' : 'Aimed at '}
+              {shot.target} · {shot.range.toFixed(1)} m
             </p>
             {close?.damage ? (
               <CoverImpact

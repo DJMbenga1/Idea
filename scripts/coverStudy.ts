@@ -73,7 +73,7 @@ function study(rules: Rules) {
 }
 
 const previous = process.argv[3] ?? '0.10.0'
-if (previous !== '0.10.0' && previous !== '0.11.0')
-  throw new Error('Choose a comparison version (0.10.0 or 0.11.0).')
+if (previous !== '0.10.0' && previous !== '0.11.0' && previous !== '0.11.1')
+  throw new Error('Choose a comparison version (0.10.0, 0.11.0 or 0.11.1).')
 study(previous)
 study(campaignRules)

@@ -364,9 +364,10 @@ export type Rules =
   | '0.10.0'
   | '0.11.0'
   | '0.11.1'
-export const campaignRules: Rules = '0.11.1'
+  | '0.12.0'
+export const campaignRules: Rules = '0.12.0'
 export const warfareRules = (rules?: Rules) =>
-  rules === '0.10.0' || rules === '0.11.0' || rules === campaignRules
+  rules === '0.10.0' || rules === '0.11.0' || rules === '0.11.1' || rules === campaignRules
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||

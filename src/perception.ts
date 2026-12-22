@@ -66,7 +66,7 @@ export type Contact = Point & {
 }
 export type Message = {
   call?: number
-  notice?: 'Reply' | 'Recall' | 'Done' | 'Decline'
+  notice?: 'Maneuver' | 'Reply' | 'Recall' | 'Done' | 'Decline'
   point: Point
   at: number
   seen: number
@@ -585,12 +585,19 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
   const preference =
     b.revision >= 32 ? personalPriority(b, u, v, firing, facingMe, obstructed) : undefined
   if (preference) c.personalReason = Object.keys(preference)[0]
+  const guard = u.mind.team.covering == null ? undefined : b.signals[u.mind.team.covering]
   c.reasons = {
     ...preference,
+    ...(b.revision >= 33 &&
+    u.mind.team.routes.some(
+      (r) => r.until > b.time && r.flank && distance(v, r.stop) < 16 && distance(v, r.sector) > 6.5,
+    )
+      ? { 'Threat to flanking teammate': u.trait === 'Watchful' || u.trait === 'Protective' ? 18 : 10 }
+      : {}),
     'In sight': 85,
     'Requested sector': u.mind.team.requests.some((id) => distance(b.signals[id].point, c) < 5) ? 6 : 0,
     'Guarding this sector':
-      u.mind.team.covering != null && b.signals[u.mind.team.covering].track === c.number ? 9 : 0,
+      (guard?.fire?.focus ?? guard?.track) === c.number ? (guard?.fire ? 14 : 9) : 0,
     [facingMe ? 'Firing this way' : 'Firing']: firing ? (facingMe ? 24 : 13) : 0,
     'Facing me': facingMe ? 5 : 0,
     'Support weapon': v.s.gun === 3 ? 4 : 0,
@@ -742,12 +749,15 @@ export function maintain(b: Battle, u: Unit) {
 
 // Allow for the arc down to a low target, terrain height, crossing teammates and dispersion.
 export function blocked(b: Battle, u: Unit, v: Unit, origin: Point = u) {
+  return blockedPoint(b, u, v, aimHeight(v, b.time), origin)
+}
+export function blockedPoint(b: Battle, u: Unit, v: Point, height: number, origin: Point = u) {
   const range = distance(origin, v)
   if (range < 0.1) return false
   const c = (v.x - origin.x) / range,
     s = (v.y - origin.y) / range
   const muzzle = altitude(b.terrain, origin) + eyeHeight(u, b.time) - (u.stance === 'Prone' ? 0.1 : 0.18)
-  const target = altitude(b.terrain, v) + aimHeight(v, b.time)
+  const target = altitude(b.terrain, v) + height
   const allowance =
     (0.019 + (20 - u.s.stats.Marksmanship) * 0.0014 + u.stress * 0.00023) * (u.moving ? 1.55 : 1)
   for (const mate of b.units) {

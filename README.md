@@ -108,6 +108,16 @@ Existing recordings keep their original plans. New deployments record the sector
 
 Run `npm run campaign-warfare` for 14 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 28 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
 
+## Combat v0.12.0 · Fire and movement
+
+Try **Playground → Reset setup → Karsk Valley**, **District operation**, seed **43809**. Keep **Adaptive squad** and **Reports + cover**. Choose **Deploy squad → Auto-fill → Start battle** and follow Marek Voss around 25 seconds. In **Inspector → Team → Cover**, select **Cover · Flank left**. **Map call** shows the route. **Watch** replays the exchange. The details count shots in the sector and shots fired during the crossing separately.
+
+- **Who moves?** Both squads use assignments, weapons, personality and past cooperation to choose partners. An Assertive soldier is more likely to move. A Protective soldier is more likely to hold the lane. Cautious movers prefer short crossings and shelter. Watchful soldiers pay extra attention to threats near an announced flank.
+- **Where to?** The mover compares forward steps and side routes using local sightings, terrain and the guard’s report. A flank must open a second firing angle, stay out of the supporting lane and leave space for other announced moves. Nearby squadmates receive the route over the radio. A soldier can decline, break off under fire or return cover after arrival.
+- **What is suppression?** Guards fire short bursts at visible threats. After the mover confirms, a guard who saw and fired at a contact may send up to two rounds at that last sighting for just over a second. Cautious soldiers and marksmen wait for a fresh sighting. The shots use real ammunition, recoil and flight paths. Close passes can make an enemy duck or lose aim. A blocked lane stops fire.
+
+**Pairs only** retains the previous partner behaviour. **Reports only** and **Radio silence** disable coordinated moves. Earlier recordings retain their original simulation. Run `npm run squad-study` to compare the first 80 seconds of eight matched district battles against v0.11.1. Run `npm run warfare` to compare complete radio transcripts and shot decisions against their replays.
+
 ## Combat v0.11.1 · Combat personalities
 
 In **Playground**, choose **Reset setup**. Edit Gold’s Marek Voss and set **Temperament** to **Assertive**. Leave Belov Mill on **District operation**, seed **42822**. Choose **Deploy squad → Auto-fill → Start battle**. Follow Voss in **Inspector → Intent**, then repeat with **Watchful**. Around 12 seconds, look at which direction he checks from the brick wall. In this setup the Assertive Voss moves again at about 13 seconds. The Watchful Voss checks the southeast flank and moves at about 15.5 seconds.
@@ -120,7 +130,7 @@ In **Playground**, choose **Reset setup**. Edit Gold’s Marek Voss and set **Te
 | Watchful | Looks for open flanks that nearby teammates are leaving unwatched and gives extra attention to threats from the side. |
 | Protective | Pauses to watch the approach when a visible teammate is occupied. Gives priority to a shooter firing toward that teammate. |
 
-Both squads use the same rules. **People** shows the personal scores behind each habit. Initiative changes the length and pace of crossings. Empathy and Cooperation influence who offers help and how long they watch. Sensitivity affects how long a stressed soldier checks their surroundings. Guarding ends on contact, a threatened objective or a short deadline. A suspected position can prompt a look or a move to protected ground. Firing still requires visual confirmation.
+Both squads use the same rules. **People** shows the personal scores behind each habit. Initiative changes the length and pace of crossings. Empathy and Cooperation influence who offers help and how long they watch. Sensitivity affects how long a stressed soldier checks their surroundings. Guarding ends on contact, a threatened objective or a short deadline. A suspected position can prompt a look or a move to protected ground. Opening fire still requires visual confirmation.
 
 When several enemies are visible, **Intent** shows the personal factor if one applied to the selected target. Open **Contacts → Threat priority** to see all the weights. Select **Simulation → v0.11.0** for the previous movement rules. Saved battles retain their recorded version.
 
@@ -134,7 +144,7 @@ In **Playground**, choose **Reset setup** and Belov Mill. Select **Deploy squad 
 
 Select **Simulation → v0.10.0** to compare the same seed or reproduce the earlier Belov Mill examples. Saved battles and replays keep their original rules.
 
-Run `npm run cover-study` to compare v0.10.0 and the latest combat rules across 16 matching capture scenarios on the original layouts. Use `npm run cover-study -- 4` for district operations on seeded terrain, `1` for local patrols or `6` for major operations. Append a baseline version as in `npm run cover-study -- 4 0.11.0` to isolate the personality changes. The study samples each soldier four times a second. Protection means terrain blocks a line to the lower torso from every contact seen or reported within two seconds. The study also counts movement without a cover destination while an opponent is visible, soldiers reaching the zone, battle duration and timeouts.
+Run `npm run cover-study` to compare v0.10.0 and the latest combat rules across 16 matching capture scenarios on the original layouts. Use `npm run cover-study -- 4` for district operations on seeded terrain, `1` for local patrols or `6` for major operations. Append a baseline version as in `npm run cover-study -- 4 0.11.1` to isolate the squad changes. The study samples each soldier four times a second. Protection means terrain blocks a line to the lower torso from every contact seen or reported within two seconds. The study also counts movement without a cover destination while an opponent is visible, soldiers reaching the zone, battle duration and timeouts.
 
 ## Combat v0.10.0 · Emergent warfare
 

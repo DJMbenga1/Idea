@@ -144,6 +144,16 @@ function Coverage({ c, b }: { c: TeamCall; b: Battle }) {
   const amount = moving ? r.activeDistance! : r.supportedTime!
   const ratio = total > 0 ? Math.min(1, amount / total) : 0
   const unit = moving ? ' m' : 's'
+  const shots =
+    c.fire &&
+    b.units
+      .find((v) => v.s.id === c.from)
+      ?.shotLog.filter(
+        (shot) =>
+          shot.coverCall === c.id &&
+          shot.tick / hz >= r.arrived! &&
+          shot.tick / hz <= (r.stopped ?? b.time),
+      )
   return (
     <div className="coverage">
       <div className="boundRead">
@@ -172,6 +182,16 @@ function Coverage({ c, b }: { c: TeamCall; b: Battle }) {
           <small>
             Planned {r.destination.length.toFixed(1)} m · {r.destination.reason}
           </small>
+        )}
+        {c.fire && (
+          <small>
+            Covering fire · {c.fire.rounds} {c.fire.rounds === 1 ? 'round' : 'rounds'} in sector
+            {moving && shots && ' · ' + shots.length + ' during move'}
+            {c.fire.area > 0 && ' · ' + c.fire.area + ' at last sighting'}
+          </small>
+        )}
+        {!!c.notified?.length && (
+          <small>Route sent to {c.notified.map((id) => partnerName(b, id)).join(', ')}</small>
         )}
       </div>
     </div>
@@ -305,7 +325,11 @@ function TeamStatus({ u, b, choose }: Props) {
     const m = v.mind.team
     if (v.down) return v.state
     if (m.covering != null) return 'Covering ' + partnerName(b, b.signals[m.covering].recipients[0].to)
-    if (m.support != null) return 'Moving with ' + partnerName(b, b.signals[m.support].from)
+    if (m.support != null)
+      return (
+        (m.leg?.flank ? 'Flanking ' + m.leg.flank.toLowerCase() + ' with ' : 'Moving with ') +
+        partnerName(b, b.signals[m.support].from)
+      )
     if (m.duty != null)
       return taskName(b.signals[m.duty].task) + ' with ' + partnerName(b, b.signals[m.duty].from)
     if (m.requests.length) return 'Checking request'
@@ -629,6 +653,7 @@ export function TeamRadio(props: Props) {
           {filtered.map((c) => {
             const sent = c.from === u.s.id,
               r = c.recipients.find((r) => r.to === u.s.id) ?? c.recipients[0]
+            const flank = activeCall(b, c).recipients[0].destination?.flank
             const partner = sent ? (c.recipients.length > 1 ? 'Team' : name(r.to)) : name(c.from)
             return (
               <button
@@ -654,9 +679,11 @@ export function TeamRadio(props: Props) {
                             ? 'Return offer'
                             : 'Cover') +
                         ' · ' +
-                        (activeCall(b, c).recipients[0].result ??
-                          r.result ??
-                          (b.outcome ? 'Missed' : 'Sent'))}
+                        (flank
+                          ? 'Flank ' + flank.toLowerCase()
+                          : (activeCall(b, c).recipients[0].result ??
+                            r.result ??
+                            (b.outcome ? 'Missed' : 'Sent')))}
                   </small>
                 </span>
                 <ChevronRight size={14} />

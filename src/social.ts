@@ -271,9 +271,13 @@ export function heardCall(b: Battle, u: Unit, id: number, name: string, differen
     ' s.'
   exchange(b, u, id, kind, text)
 }
-export function favour(u: Unit, id: number) {
+export function favour(u: Unit, id: number, squad = false) {
   if (!u.social?.owed.has(id)) return 0
-  return u.social.values.Empathy >= 60 ? 10 : 6
+  // Strong empathy can outweigh a modest preference for a faster mover.
+  // Pairs and older recordings keep their original two levels.
+  const empathy = u.social.values.Empathy
+  if (squad && empathy > 60) return 10 + Math.round((empathy - 60) / 10)
+  return empathy >= 60 ? 10 : 6
 }
 export function returnFavour(b: Battle, u: Unit, v: Unit) {
   if (!u.social?.owed.delete(v.s.id)) return

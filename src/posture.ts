@@ -5,7 +5,7 @@ import { currentContact, note, tag } from './perception'
 import type { Battle, Unit } from './sim'
 
 // Clamp the barrel at very short range so the launch cannot skip the target.
-export function launchPoint(b: Battle, u: Unit, v: Unit) {
+export function launchPoint(b: Battle, u: Unit, v: Point) {
   const length = weapons[u.s.gun].length
   const p = pose(u, b.time).barrel(length)
   const scale = Math.min(1, (distance(u, v) * 0.45) / Math.hypot(p[0], p[1]))

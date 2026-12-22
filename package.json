@@ -1,7 +1,7 @@
 {
   "name": "blackridge",
   "private": true,
-  "version": "0.11.5+combat.0.11.1",
+  "version": "0.11.5+combat.0.12.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
     "physics": "tsx scripts/physics.ts",
     "formations": "tsx scripts/formations.ts",
     "command": "tsx scripts/command.ts",
+    "squad-study": "tsx scripts/squadStudy.ts",
     "cover-study": "tsx scripts/coverStudy.ts",
     "warfare": "node --import tsx scripts/warfare.ts",
     "campaign-warfare": "node --import tsx scripts/campaignWarfare.ts",

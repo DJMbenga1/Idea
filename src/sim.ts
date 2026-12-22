@@ -1,3 +1,4 @@
+import { followUp, lastSighting, recordFire } from './suppression'
 import { deployField } from './deployment'
 import { original } from './bounds'
 import { recordStride } from './locomotion'
@@ -257,7 +258,7 @@ export interface Unit extends Point, Feed {
   movingTime: number
 }
 export interface Round extends Point {
-  intended: Unit
+  intended?: Unit
   shot: Shot
   z: number
   vx: number
@@ -506,7 +507,9 @@ export class Battle {
         ? 30
         : rules === '0.11.0'
           ? 31
-          : 32
+          : rules === '0.11.1'
+            ? 32
+            : 33
       : rules === '0.9.9'
         ? 29
         : rules === '0.9.8' || rules === '0.9.7'
@@ -985,6 +988,15 @@ export class Battle {
     }
     if (u.pinned) return
     if (!v) {
+      if (this.revision >= 33 && aligned && u.mind.team.covering != null) {
+        const point = lastSighting(this, u)
+        if (point && !malfunction(this, u)) {
+          this.launch(u, point, 1.25)
+          u.cool = 0.44 + gun.interval
+          u.state = 'Suppressing'
+          return
+        }
+      }
       if (!u.moving && (u.memory || u.mind.recheck)) u.state = 'Scanning'
       return
     }
@@ -1030,7 +1042,7 @@ export class Battle {
       3.1,
     ))
     if (!u.moving) u.state = u.aimed < needed ? 'Aiming' : u.cover ? 'In cover' : 'Engaging'
-    if (u.cool > 0 || u.aimed < needed) return
+    if (u.aimed < needed || (u.cool > 0 && (this.revision < 33 || !followUp(this, u)))) return
     if (!sight(this.boxes, this.terrain, u, v, eyeHeight(u, this.time), eyeHeight(v, this.time))) {
       u.target = undefined
       u.burst = 0
@@ -1060,10 +1072,13 @@ export class Battle {
   }
   fire(u: Unit, v: Unit, discipline = 1) {
     if (u.drag || v.evacuatedAt != null || v.human.surrendered || u.panickedUntil > this.time) return
+    this.launch(u, v, discipline, v)
+  }
+  private launch(u: Unit, point: Point, discipline: number, v?: Unit) {
     if (!u.chamber || !u.inserted || u.jam || u.reload || u.down || u.reserve) return
     const gun = weapons[u.s.gun]
-    const muzzle = launchPoint(this, u, v)
-    const range = distance(muzzle, v)
+    const muzzle = launchPoint(this, u, point)
+    const range = distance(muzzle, point)
     if (gun.burst === 1 && range >= 18) witnessed(u, 'Fire discipline')
     const error =
       discipline *
@@ -1085,9 +1100,9 @@ export class Battle {
     const jitter = () => (this.rng() + this.rng() + this.rng() - 1.5) * 2
     const lateral = jitter() * error + u.drift
     const vertical = jitter() * error * 0.73 + u.rise
-    const dir = Math.atan2(v.y - muzzle.y, v.x - muzzle.x) + lateral
-    const aim = shotHeight(this, u, v) ?? aimHeight(v, this.time)
-    const dz = altitude(this.terrain, v) + aim - muzzle.z
+    const dir = Math.atan2(point.y - muzzle.y, point.x - muzzle.x) + lateral
+    const aim = v ? (shotHeight(this, u, v) ?? aimHeight(v, this.time)) : 1.2
+    const dz = altitude(this.terrain, point) + aim - muzzle.z
     const pitch =
       Math.atan2(dz, Math.max(range, 0.01)) + (4.905 * range) / (gun.speed * gun.speed) + vertical
     const speed = gun.speed * Math.cos(pitch)
@@ -1100,8 +1115,8 @@ export class Battle {
         load: loadKg(u),
       },
       tick: this.tick,
-      target: this.name(v),
-      aim: { x: v.x, y: v.y, z: altitude(this.terrain, v) + aim },
+      target: v ? this.name(v) : 'Last sighting',
+      aim: { x: point.x, y: point.y, z: altitude(this.terrain, point) + aim },
       closePasses: [],
       stance: u.stance,
       moving: u.moving,
@@ -1138,7 +1153,8 @@ export class Battle {
     kick(u)
     u.lastShot = this.time
     hear(this, u)
-    offerCover(this, u)
+    if (v) offerCover(this, u)
+    if (this.revision >= 33) recordFire(this, u, shot, !v)
   }
   fly(r: Round) {
     return fly(this, r, 1 / hz)

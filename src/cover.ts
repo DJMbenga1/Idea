@@ -44,7 +44,7 @@ function route(b: Battle, u: Unit, p: Point, reach: number) {
 function along(a: Point, b: Point, t: number) {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, lift: a.lift }
 }
-function stops(u: Unit, box: Box, primary: Point, reach: number): Point[] {
+export function stops(u: Unit, box: Box, primary: Point, reach: number): Point[] {
   const mid = box.x + box.w * 0.5,
     cy = box.y + box.d * 0.5
   if (distance(u, { x: mid, y: cy }) > reach + Math.max(box.w, box.d)) return []
@@ -226,7 +226,12 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     }
   }
   let candidate: Shelter | undefined
-  if (!u.aid && !u.pinned && !u.cover && now >= u.nextCover) {
+  const committed =
+    b.revision >= 33 &&
+    !danger &&
+    ((t.covering != null && b.signals[t.covering].fire) ||
+      (t.support != null && b.signals[t.support].fire))
+  if (!committed && !u.aid && !u.pinned && !u.cover && now >= u.nextCover) {
     if (threat && (!tactical || (!retiring && (threat.visible || fresh || danger)))) {
       u.nextCover = now + (danger ? 0.52 : 1.05)
       candidate = shelter(b, u, danger, threat)
