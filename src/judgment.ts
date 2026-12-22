@@ -229,7 +229,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             ? { 'Deny capture': 22 }
             : b.war.phases.length > 1 || b.duration - now < 20
               ? { 'Objective urgency': 12 }
-              : {}
+              : !u.side && b.plan.mission.front?.closedThrough
+                ? { 'Road clearance': 7 }
+                : {}
           : {}),
         Confidence: confidence,
         'Squad cohesion': coordinated(b, u) ? Math.round((u.squad.cohesion - 65) * 0.22) : 0,

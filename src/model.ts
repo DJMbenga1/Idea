@@ -260,7 +260,9 @@ export function random(seed: number) {
 }
 export type Order = 'Balanced' | 'Advance' | 'Hold' | 'Withdraw' | 'Reinforce'
 export type Route = 'North' | 'Center' | 'South'
+export type ReserveTrigger = 'Contact' | 'Casualty' | 'Zone threatened'
 export interface Mission {
+  front?: import('./frontline').Front
   // Absent in previous saves and in fixed scenarios.
   blackout?: { siren: number; cut: number; circuit: 'Off' | 'Yard' | 'Hall' }
   patrol?: Route
@@ -299,6 +301,8 @@ export type Conditions = {
   front?: { weather: Weather; start: number }
 }
 export interface Plan {
+  engineers?: number[]
+  reserveTrigger?: ReserveTrigger
   conditions?: Conditions
   ruins?: Ruin[]
   sector?: import('./sector').Sector

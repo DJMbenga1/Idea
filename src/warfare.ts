@@ -53,13 +53,7 @@ export class Warfare {
       }
     }
   }
-  private mark(
-    b: Battle,
-    cue: Event['cue'],
-    text: string,
-    actor?: Unit,
-    tone: Event['tone'] = 'neutral',
-  ) {
+  mark(b: Battle, cue: Event['cue'], text: string, actor?: Unit, tone: Event['tone'] = 'neutral') {
     b.log(text, tone, actor)
     const event = b.events[b.events.length - 1]
     event.cue = cue
@@ -68,6 +62,7 @@ export class Warfare {
   deploy(b: Battle, side: Side, reason: string) {
     const waiting = b.units.filter((u) => u.side === side && u.reserve)
     if (!waiting.length) return
+    if (!side && b.pending?.trigger) b.pending = undefined
     for (const u of waiting) {
       u.reserve = false
       u.state = 'Deploying'
@@ -140,7 +135,7 @@ export class Warfare {
             ? 'Under pressure'
             : b.progress[1 - side] > 0
               ? 'Zone threatened'
-              : b.time >= 14
+              : b.time >= (b.plan.mission.front?.reliefAt ?? 14)
                 ? 'Relief due'
                 : ''
         if (reason) this.deploy(b, side, reason)

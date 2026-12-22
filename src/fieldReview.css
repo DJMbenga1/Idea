@@ -66,3 +66,23 @@
 .fieldMoments button:hover {
   background: var(--line);
 }
+.frontNote {
+  border-left: 2px solid var(--gold);
+  padding: 3px 12px;
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.sectorReturn {
+  display: flex;
+  align-items: center;
+  padding: 15px 22px;
+  gap: 10px;
+}
+.sectorReturn p {
+  margin: 4px 0;
+}
+.sectorReturn small {
+  display: block;
+  margin-top: 5px;
+}

@@ -2,6 +2,7 @@ import { generatorOptions, notice, requisition, warning } from './civilDefence'
 import type { Station } from './shortwave'
 import {
   arrivals,
+  reopen,
   contents,
   forwardingFee,
   held,
@@ -946,6 +947,10 @@ export function morning(c: Company) {
       }
       continue
     }
+    if (d.kind === 'customs' && d.manifest && reopen(c, d.manifest)) {
+      finish(m, 'Road reopened. Shipment returned to customs for the usual checks.')
+      continue
+    }
     if ((d.person != null && !s) || (d.other != null && !c.team.some((v) => v.id === d.other))) {
       finish(m, 'Closed. Operator no longer on station.')
       continue
@@ -984,6 +989,9 @@ export function morning(c: Company) {
         'Transit papers withheld — ' + f.id,
         detail +
           f.reason +
+          (f.roadHold
+            ? ' Reopening the road in Contracts by the deadline triggers another customs check.'
+            : '') +
           ' The freight office needs instructions before ' +
           date(c.day + 2) +
           ' or the load goes back for a ' +

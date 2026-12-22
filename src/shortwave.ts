@@ -1,3 +1,5 @@
+import { reliefSize } from './warfare'
+import { roadReport } from './frontline'
 import { warning, requisition } from './civilDefence'
 import type { Company, Report } from './campaign'
 import { patrolKit, type Mission, type Route, clamp, random, weapons } from './model'
@@ -150,7 +152,8 @@ export function fieldNote(m: Mission) {
     if (kit.plates) armour++
   }
   const arms = [...models].map(([id, n]) => n + ' × ' + weapons[id].name).join(' · ')
-  return m.patrol + ' approach · ' + arms + (armour ? ' · ' + armour + ' in body armour' : '')
+  const relief = m.front && reliefSize(m.count) ? ' · Reserves by ' + m.front.reliefAt + 's' : ''
+  return m.patrol + ' approach · ' + arms + (armour ? ' · ' + armour + ' in body armour' : '') + relief
 }
 
 export function previous(c: Company) {
@@ -158,5 +161,9 @@ export function previous(c: Company) {
   if (!r)
     return c.day === 1 ? 'Orna bridge · First contact, 0540Z' : 'District command · No field return'
   const m = r.record.plan.mission
-  return 'Day ' + r.day + ' · ' + m.location + ' · ' + m.client + ' contract · ' + r.outcome
+  const note = ['Day ' + r.day, m.location, m.client + ' contract', r.outcome]
+  if (r.field?.retreat?.side === 1) note.push(m.enemy + ' withdrew')
+  if (r.field?.forces[1].prisoners) note.push(r.field.forces[1].prisoners + ' taken prisoner')
+  if (r.aftermath) note.push(roadReport(r.aftermath))
+  return note.join(' · ')
 }

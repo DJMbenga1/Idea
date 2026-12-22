@@ -1,12 +1,13 @@
+import { clearancePay, roadReport } from './frontline'
 import { FieldReview } from './fieldReview'
 import { openingZone, reliefSize } from './warfare'
 import { PowerNote } from './civilDesk'
 import { warning } from './civilDefence'
-import { openFreight } from './freight'
+import { openFreight, routes } from './freight'
 import { Agencies, FinanceDesk, Rota } from './headquarters'
 import { Deadline } from './telex'
 import { active, bunks, supplements } from './management'
-import { issued, kitProblem, outfitted, roundCount } from './logistics'
+import { issued, kitProblem, roundCount } from './logistics'
 import { tired, debt } from './nights'
 import { priority } from './outlookFile'
 import { FieldSchool, SchoolNav } from './fieldSchool'
@@ -17,7 +18,6 @@ import { ReceptionNote } from './receiver'
 import { fieldNote, onAir, sourceFor, stations, strengthLabel, type Station } from './shortwave'
 import { changeFocus, ranks, suspended, trainingLimit } from './career'
 import { disciplines, labelOf, rating, type Attribute } from './attributes'
-import { forecast } from './environment'
 import { portraitPosition, type Portrait } from './wardrobe'
 import { type ReactNode, useState, useEffect, useRef } from 'react'
 import {
@@ -36,6 +36,7 @@ import {
   type Soldier,
   type Mission,
   type Order,
+  type ReserveTrigger,
   type Plan,
   type Route,
   attributes,
@@ -64,6 +65,7 @@ import {
   available,
   hire,
   offers,
+  campaignPlan,
   afterContract,
   bulletin,
 } from './campaign'
@@ -343,7 +345,8 @@ function Register({ ui }: { ui: UI }) {
             risk[m.level] +
             ' risk, ' +
             cash(m.pay) +
-            (m.blackout ? ', blackout' : '')
+            (m.blackout ? ', blackout' : '') +
+            (m.front?.closedThrough ? ', road closed' : '')
           }
         >
           <span>{j === index ? '>' : ''}</span>
@@ -351,6 +354,12 @@ function Register({ ui }: { ui: UI }) {
           <span>
             {m.location}
             {m.blackout && <b className="cdMark"> · Blackout</b>}
+            {m.front?.closedThrough && (
+              <b className="cdMark" title="Road clearance available">
+                {' '}
+                +{cash(clearancePay)}
+              </b>
+            )}
           </span>
           <span>{risk[m.level]}</span>
           <span>{cash(m.pay)}</span>
@@ -484,6 +493,41 @@ export function Overview({ ui }: { ui: UI }) {
     </div>
   )
 }
+function FrontNote({ m, plan }: { m: Mission; plan?: Plan }) {
+  const f = m.front
+  if (!f) return null
+  return (
+    <div className="frontNote">
+      <b>
+        {m.enemy} · {f.posture}
+      </b>
+      <small>
+        {f.reason} · Last action {date(f.day)}
+      </small>
+      {f.closedThrough && (
+        <>
+          <b className="gold">
+            Road blocked through {date(f.closedThrough)} · +{cash(clearancePay)}
+          </b>
+          <small>
+            Win with an active operator in the final zone or a deployed Engineer still in action to
+            reopen the road.
+          </small>
+          {plan && (
+            <small>
+              Engineers selected ·{' '}
+              {plan.team
+                .filter((s) => plan.engineers?.includes(s.id))
+                .map(last)
+                .join(', ') || 'None'}
+            </small>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 export function Board({ ui }: { ui: UI }) {
   const archive = ui.c.lifeline
   const rescue = lifeline(ui.c.day, ui.c.seed, ui.c.standing.USA)
@@ -544,6 +588,7 @@ export function Board({ ui }: { ui: UI }) {
                 <h2>Operation {m.name}</h2>
               </div>
               <p>{m.story}</p>
+              <FrontNote m={m} />
               <PowerNote ui={ui} m={m} />
               <ReceptionNote ui={ui} m={m} />
               <Details m={m} source={sourceFor(ui.c, m)} />
@@ -575,25 +620,22 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
   )
   const [route, setRoute] = useState<Route>('Center'),
     [start, setStart] = useState<Order>('Balanced'),
-    [res, setRes] = useState(0)
+    [res, setRes] = useState(0),
+    [trigger, setTrigger] = useState<ReserveTrigger | ''>('')
   const team = selected.map((id) => c.team.find((s) => s.id === id)!)
   const [deputy, setDeputy] = useState<number | null>(
     team.slice(1).find((s) => c.management.terms[s.id]?.billet)?.id ?? null,
   )
   const choices = team.slice(1, team.length - res)
   const appointed = choices.some((v) => v.id === deputy) ? deputy : null
-  const conditions = forecast(m)
-  const plan: Plan = {
-    conditions,
-    ruins: c.ruins?.[m.map],
-    sector: c.sectors?.[m.map],
-    team: team.map((s) => outfitted(c, s)),
+  const plan = campaignPlan(c, m, team, {
     route,
     start,
     reserve: res,
-    mission: m,
+    reserveTrigger: trigger || undefined,
     deputies: [appointed, null],
-  }
+  })
+  const { conditions } = plan
   const unfit = c.team.find((s) => ready(s) && kitProblem(issued(c, s.id)))
   const size = team.length
   const active = team.slice(0, size - res)
@@ -627,6 +669,7 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             <Parties m={m} />
             <Location m={m} c={c} />
             <p>{m.story}</p>
+            <FrontNote m={m} plan={plan} />
             <PowerNote ui={ui} m={m} />
             <ReceptionNote ui={ui} m={m} />
             {conditions.light !== 'Day' && (
@@ -641,6 +684,18 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                   Payment from {m.client} will hold {f.client} shipment {f.id} for review on{' '}
                   {date(f.arrival)}. Check Freight [L].
                 </p>
+              ))}
+            {openFreight(c)
+              .filter((f) => f.state === 'Held' && f.roadHold && routes[f.client].gate === m.map)
+              .map((f) => (
+                <small key={f.id} className={f.client === m.client ? 'gold' : 'red'}>
+                  {f.id} ·{' '}
+                  {f.client === m.client
+                    ? 'Reopen this road to send the shipment back through customs.'
+                    : 'Payment from ' +
+                      m.client +
+                      ' will keep this shipment on hold even if you clear the road.'}
+                </small>
               ))}
             {c.management.retainer && m.client !== c.management.retainer.client && (
               <p className="red">
@@ -898,8 +953,8 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                   </div>
                 )}
                 <div className="field">
-                  <label>Reserves</label>
-                  <select value={res} onChange={(e) => setRes(+e.target.value)}>
+                  <label htmlFor="reserves">Reserves</label>
+                  <select id="reserves" value={res} onChange={(e) => setRes(+e.target.value)}>
                     {Array.from({ length: size }, (_, i) => (
                       <option value={i} key={i}>
                         {i} held back
@@ -907,6 +962,30 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
                     ))}
                   </select>
                 </div>
+                {res > 0 && !m.rescue && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="reserveCall">Call reserves</label>
+                      <select
+                        id="reserveCall"
+                        value={trigger}
+                        onChange={(e) => setTrigger(e.target.value as ReserveTrigger | '')}
+                      >
+                        <option value="">Manual</option>
+                        <option value="Contact">Leader sees enemy</option>
+                        <option value="Casualty">Known casualty</option>
+                        <option value="Zone threatened">Enemy starts capture</option>
+                      </select>
+                    </div>
+                    {trigger && (
+                      <small className={plan.team[0].equipment?.radio ? '' : 'gold'}>
+                        {plan.team[0].equipment?.radio
+                          ? 'The acting leader calls by radio. Command delay applies.'
+                          : 'Leader has no radio. Issue one in the Armory or call manually.'}
+                      </small>
+                    )}
+                  </>
+                )}
               </>
             )}
             <p>
@@ -958,7 +1037,7 @@ export function Personnel({ ui }: { ui: UI }) {
       {!!(c.captives?.length || c.prisoners?.length) && (
         <section className="panel">
           <PanelTitle title="Prisoners of war" />
-          {c.captives?.map(({ soldier: s, by, returnDay }) => {
+          {c.captives?.map(({ soldier: s, by, returnDay, operation }) => {
             const match = c.prisoners?.find((v) => v.army === by)
             return (
               <div key={s.id} className="row">
@@ -966,7 +1045,8 @@ export function Personnel({ ui }: { ui: UI }) {
                 <div className="name">
                   <button onClick={() => ui.profile(s.id)}>{s.name} ›</button>
                   <small>
-                    Held by the {armies[by]} · Returns {date(returnDay)}
+                    {operation && 'Operation ' + operation + ' · '}Held by the {armies[by]} · Returns{' '}
+                    {date(returnDay)}
                   </small>
                 </div>
                 <span className="spacer" />
@@ -994,6 +1074,12 @@ export function Personnel({ ui }: { ui: UI }) {
                 <b>
                   {p.name} · {armies[p.army]}
                 </b>
+                {p.operation && (
+                  <small>
+                    Operation {p.operation}
+                    {p.guard && ' · Guarded by ' + p.guard}
+                  </small>
+                )}
                 <small>In our custody · Automatic release {date(p.since + 7)}</small>
               </div>
               <span className="spacer" />
@@ -1292,6 +1378,10 @@ export function Debrief({
   replay: (e?: import('./sim').Event) => void
 }) {
   const m = r.record.plan.mission
+  const follow =
+    !m.rescue && r.field
+      ? offers(ui.c).find((v) => v.map === m.map && v.front?.day === r.day)
+      : undefined
   const talks = ui.c.team.filter((s) => {
     const f = ui.c.files[s.id]
     return ui.c.funds >= 0 && f.tours.at(-1)?.day === r.day && canReview(s, f)
@@ -1336,6 +1426,35 @@ export function Debrief({
           </div>
         </div>
       </section>
+      {(r.aftermath || follow || r.field?.forces.some((f) => f.prisoners)) && (
+        <section className="panel sectorReturn">
+          <div>
+            <label>{m.location} · Field return</label>
+            {r.aftermath && <p>{roadReport(r.aftermath)}</p>}
+            {follow && (
+              <small>
+                Today · {follow.enemy} {follow.front!.posture.toLowerCase()} · {follow.front!.reason}
+              </small>
+            )}
+          </div>
+          <span className="spacer" />
+          {!!r.field?.forces.some((f) => f.prisoners) && (
+            <button className="secondary" onClick={() => ui.go('Personnel')}>
+              Prisoners ↗
+            </button>
+          )}
+          {r.aftermath && m.map < 2 && (
+            <button className="secondary" onClick={() => ui.go('Freight')}>
+              Freight ↗
+            </button>
+          )}
+          {follow && (
+            <button className="secondary" onClick={() => ui.brief(follow)}>
+              Review return contract ↗
+            </button>
+          )}
+        </section>
+      )}
       <FieldReview report={r.field} review={replay} />
       {r.supplies && (
         <section className="panel">

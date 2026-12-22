@@ -1,4 +1,5 @@
 import { direct, type Cut } from './director'
+import { knownDown } from './cooperation'
 import { Warfare } from './warfare'
 import { fieldOutlook, observePressure, type FieldOutlook } from './outlook'
 import { sampleContacts } from './fallContacts'
@@ -36,7 +37,7 @@ import { loadKg, settleWeapon, malfunction, kick } from './handling'
 import type { Handover } from './command'
 import { formationPoint, inCommand, squadState, succeed, type SquadState } from './squad'
 import { moveUnit } from './motion'
-import { offerCover, updateTeam, type TeamCall } from './team'
+import { offerCover, radioMode, updateTeam, type TeamCall } from './team'
 import { launchPoint, shotHeight } from './posture'
 import { finishResponse, hesitating, recordResponse } from './psychology'
 import {
@@ -52,6 +53,7 @@ import {
   livingRules,
   type Rules,
   type Command,
+  type ReserveTrigger,
   type Order,
   type Route,
   type Plan,
@@ -118,7 +120,7 @@ const patrolNames = {
 type Side = 0 | 1
 export type TerrainEvent = 'door' | 'floor change' | 'smoke'
 export type Event = {
-  cue?: 'Reserves' | 'Withdrawal' | 'Surrender' | 'Custody' | 'Control' | 'Relocation'
+  cue?: 'Reserve call' | 'Reserves' | 'Withdrawal' | 'Surrender' | 'Custody' | 'Control' | 'Relocation'
   terrain?: TerrainEvent
   handover?: boolean
   decision?: boolean
@@ -431,7 +433,7 @@ export class Battle {
     return (u.side ? this.plan.mission.enemy + ' · ' : '') + last(u.s)
   }
   order: Order
-  pending?: { order: Order; due: number }
+  pending?: { order: Order; due: number; trigger?: ReserveTrigger }
   outcome?: Outcome
   progress = [0, 0]
   leader?: Unit
@@ -441,6 +443,9 @@ export class Battle {
   mode(u: Unit): Order {
     if (!u.side) return this.order
     if (this.plan.adversary) return this.plan.adversary.start
+    const front = this.war && this.plan.mission.front
+    if (front?.posture === 'Regrouping' && this.time < 8) return 'Balanced'
+    if (front?.posture === 'Entrenched' && !u.cover && this.time < 8) return 'Advance'
     // An attacking patrol keeps pushing. Other patrols alternate fire and movement.
     return this.plan.mission.defend || ((u.s.id % 3 === 0 || this.time > 24) && !u.cover)
       ? 'Advance'
@@ -703,14 +708,44 @@ export class Battle {
       (order === 'Reinforce' && !this.allies.some((u) => u.reserve))
     )
       return false
-    const delay = 1.4 + (20 - this.leaderSkill) * 0.21 + (this.leader?.stress ?? 0) * 0.022
-    this.pending = { order, due: this.tick + Math.round(delay * hz) }
+    this.pending = { order, due: this.radioDue() }
     this.orders.push({ order, tick: this.tick })
     this.log('Radio · ' + order + ' requested')
     return true
   }
+  private radioDue() {
+    const delay = 1.4 + (20 - this.leaderSkill) * 0.21 + (this.leader?.stress ?? 0) * 0.022
+    return this.tick + Math.round(delay * hz)
+  }
+  // Rebuilt from the plan and the leader's own information on every replay.
+  // Automatic calls never consume a slot in the player's command stream.
+  callReserves() {
+    const trigger = this.plan.reserveTrigger
+    const leader = this.leader
+    if (
+      !trigger ||
+      !this.war ||
+      this.plan.adversary ||
+      this.pending ||
+      this.war.retreat ||
+      !leader ||
+      !inCommand(this, leader) ||
+      radioMode(this, leader) !== 'Full' ||
+      !this.allies.some((u) => u.reserve)
+    )
+      return
+    const call =
+      trigger === 'Contact'
+        ? leader.mind.contacts.some((c) => c.visible)
+        : trigger === 'Casualty'
+          ? this.allies.some((u) => !u.reserve && knownDown(leader, u.s.id))
+          : this.progress[1] > 0
+    if (!call) return
+    this.pending = { order: 'Reinforce', trigger, due: this.radioDue() }
+    this.war.mark(this, 'Reserve call', 'Standing order · ' + trigger + ' · Reserves requested', leader)
+  }
   transmit() {
-    const o = this.pending!.order
+    const { order: o, trigger } = this.pending!
     this.pending = undefined
     if (o === 'Withdraw') {
       if (this.war) this.war.withdraw(this, 0, 'Radio order')
@@ -718,7 +753,7 @@ export class Battle {
       return
     }
     if (o === 'Reinforce') {
-      if (this.war) this.war.deploy(this, 0, 'Radio order')
+      if (this.war) this.war.deploy(this, 0, trigger ?? 'Radio order')
       else
         for (const u of this.allies)
           if (u.reserve) {
@@ -1115,6 +1150,7 @@ export class Battle {
       }
     }
     if (this.war?.update(this, 1 / hz)) return
+    if (this.plan.reserveTrigger) this.callReserves()
     const alive = this.units.filter(active)
     const present = alive.filter((u) => !u.lift && distance(u, this.center) <= radius)
     if (this.war && alive.some((u) => u.side) && alive.some((u) => !u.side)) {

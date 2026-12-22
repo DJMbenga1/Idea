@@ -1,3 +1,4 @@
+import { clearanceTeam, clearancePay } from './frontline'
 import { composition, type Cut } from './director'
 import { rescueCases, nextCase } from './rescue'
 import { graphicEffects, traumaCues, injuryEffect, type TraumaCue } from './trauma'
@@ -48,7 +49,7 @@ import {
 import { draw, collapseCamera, coverCamera, flightCamera, pick, screenY, type Camera } from './view'
 import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
 import { tunnelVision } from './human'
-import { currentRules, weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
+import { cash, currentRules, weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
 import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
@@ -2028,6 +2029,11 @@ export function Live({
                       </div>
                     ),
                   )}
+                {b.plan.mission.front?.closedThrough && (
+                  <div className="gold">
+                    Road +{cash(clearancePay)} · {clearanceTeam(b) ? 'Win to clear' : 'Enter zone'}
+                  </div>
+                )}
               </section>
               <section className="squad">
                 <div className="teamTabs">
@@ -2063,6 +2069,10 @@ export function Live({
                         </b>
                         <small className={u.down ? 'red' : ''}>
                           {u.state}
+                          {u.reserve &&
+                            !u.side &&
+                            b.plan.reserveTrigger &&
+                            ' · ' + b.plan.reserveTrigger}
                           {u.lost
                             ? ' · Lost ' + u.lost
                             : u.wounds.length && !u.dead

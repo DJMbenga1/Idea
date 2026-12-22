@@ -307,7 +307,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.11.3</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.11.4</span>
           </button>
           <span className="spacer" />
           <Alignment work={c.management.work} open={() => go('Contracts')} />
@@ -385,7 +385,7 @@ function App() {
                   .map((s) => s.id)
                   .join(',')
               }
-              m={job.blackout ? (offers(c).find((m) => m.seed === job.seed) ?? job) : job}
+              m={job.blackout || job.front ? (offers(c).find((m) => m.seed === job.seed) ?? job) : job}
               launch={(plan) => {
                 brief(undefined)
                 change(
@@ -739,7 +739,20 @@ function App() {
               Four seconds of contested control, or an empty capture zone after 45 seconds, can shift the
               objective once. The next operation starts on the last ground fought over. The depot stays
               fixed. Patrols keep one man in four back until pressure, losses or a capture attempt brings
-              them in, with relief due at 14 seconds. A depleted force can break and withdraw.
+              them in. Relief is due at 14 seconds on fresh ground, 8 for an entrenched force and 20 for
+              one regrouping. Shortwave can confirm timing and the approach lane.
+            </p>
+            <p>
+              With reserves selected you can set a standing order. The acting leader needs a radio and
+              must see an enemy, know about a casualty or see the enemy claim begin, depending on the
+              trigger. You can call manually before the trigger. If everyone in the field falls, reserves
+              take over immediately.
+            </p>
+            <p>
+              Fighting can close an access road for three days. Win the return contract with an active
+              operator in the final zone or a deployed Engineer still in action to earn $300 and reopen
+              it. Karsk affects Atlantic Line and Lesna affects Volga Export. A road hold gets another
+              customs check if the road opens by the inbox deadline. Other clearance rules still apply.
             </p>
             <h3>Cinema · v0.9.9</h3>
             <p>

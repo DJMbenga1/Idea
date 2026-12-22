@@ -1,3 +1,5 @@
+import { forecast } from './environment'
+import { aftermath, briefFront, roadReport, type Aftermath } from './frontline'
 import { captured as heldByOpponent, fieldReport } from './warfare'
 import { nightOrder, requisition, warning } from './civilDefence'
 import { patrol, sourceFor, type Station } from './shortwave'
@@ -24,6 +26,7 @@ import { post } from './ledger'
 export { post } from './ledger'
 import {
   initialIssue,
+  outfitted,
   reconcileMagazines,
   provision,
   emptyStores,
@@ -59,6 +62,7 @@ import {
   cash,
   missions,
   type Mission,
+  type Plan,
   type Standing,
   type Faction,
   armies,
@@ -117,6 +121,7 @@ export type Result = {
   notes?: string[]
 }
 export type Report = {
+  aftermath?: Aftermath
   field?: ReturnType<typeof fieldReport>
   source?: Station
   supplies?: ReturnSheet
@@ -131,8 +136,21 @@ export type Report = {
   results: Result[]
   standing: Standing
 }
-export type Captive = { soldier: Soldier; by: Faction; since: number; returnDay: number }
-export type Prisoner = { id: string; name: string; army: Faction; since: number }
+export type Captive = {
+  operation?: string
+  soldier: Soldier
+  by: Faction
+  since: number
+  returnDay: number
+}
+export type Prisoner = {
+  operation?: string
+  guard?: string
+  id: string
+  name: string
+  army: Faction
+  since: number
+}
 export interface Company {
   freight?: Manifest[]
   management: Management
@@ -551,12 +569,40 @@ export function offers(c: Company) {
   const order = nightOrder(c)
   return missions(c.day, c.rep, c.seed, c.standing)
     .map(patrol)
+    .map((m) => briefFront(c, m))
     .map((m) => {
       if (order?.map !== m.map) return m
       const { siren, cut, circuit } = order
       return { ...m, blackout: { siren, cut, circuit } }
     })
     .sort((a, b) => a.level - b.level)
+}
+
+// The briefing and automated campaign runs use the same equipment, qualification
+// and sector snapshot. The caller copies this draft when committing a deployment.
+export function campaignPlan(
+  c: Company,
+  mission: Mission,
+  team: Soldier[],
+  orders: Pick<Plan, 'reserve' | 'reserveTrigger' | 'route' | 'start' | 'deputies'>,
+) {
+  const { reserveTrigger, ...settings } = orders
+  return {
+    ...settings,
+    mission,
+    conditions: forecast(mission),
+    ruins: c.ruins?.[mission.map],
+    sector: c.sectors?.[mission.map],
+    team: team.map((s) => outfitted(c, s)),
+    ...(settings.reserve && !mission.rescue && reserveTrigger ? { reserveTrigger } : {}),
+    ...(mission.front?.closedThrough
+      ? {
+          engineers: team
+            .filter((s) => c.files[s.id].qualifications.includes('Engineer'))
+            .map((s) => s.id),
+        }
+      : {}),
+  } satisfies Plan
 }
 
 export function afterContract(standing: Standing, m: Mission, win: boolean): Standing {
@@ -692,13 +738,23 @@ export function settle(c: Company, b: Battle) {
   const roster = b.allies.filter((v) => v.convoyIndex == null)
   const participants = new Map(c.team.map((s) => [s.id, s]))
   const field = roster.filter((u) => !u.reserve)
+  const roads = aftermath(b)
+  const bonus = roads?.bonus ?? 0
   const supplies = checkIn(c, b, field)
   reconcileMagazines(c)
   if (b.revision >= 13 && !m.rescue) {
     for (const v of b.units)
       if (v.side && heldByOpponent(b, v)) {
         c.prisoners ??= []
-        c.prisoners.push({ name: v.s.name, army: m.enemy, since: c.day, id: c.day + '-' + v.s.id })
+        const guard = field.find((u) => u.s.id === v.human.guard)
+        c.prisoners.push({
+          operation: m.name,
+          guard: guard?.s.name,
+          name: v.s.name,
+          army: m.enemy,
+          since: c.day,
+          id: c.day + '-' + v.s.id,
+        })
         mail(
           c,
           'Prisoner in custody',
@@ -713,6 +769,15 @@ export function settle(c: Company, b: Battle) {
     const file = register(c, s)
     const captured = heldByOpponent(b, u) && !u.lost
     const notes: string[] = b.revision >= 14 ? careHistory(u, field) : []
+    if (b.war && !u.reserve) {
+      if (u.slot >= plan.team.length - plan.reserve) notes.push('Called from reserve')
+      const call = b.war.moments.find((e) => e.cue === 'Reserve call' && e.subject === s.id)
+      if (call) notes.push(call.text)
+      for (const v of b.units)
+        if (v.side && v.human.guard === s.id && heldByOpponent(b, v))
+          notes.push('Took custody of ' + v.s.name)
+      if (roads?.operatorId === s.id) notes.push('Road reopened · ' + cash(bonus))
+    }
     if (!u.reserve) {
       deployed.push(s.id)
       s.ops++
@@ -772,7 +837,13 @@ export function settle(c: Company, b: Battle) {
       if (captured) {
         s.training = false
         c.captives ??= []
-        c.captives.push({ soldier: s, by: m.enemy, since: c.day, returnDay: c.day + 6 })
+        c.captives.push({
+          operation: m.name,
+          soldier: s,
+          by: m.enemy,
+          since: c.day,
+          returnDay: c.day + 6,
+        })
         c.team = c.team.filter((v) => v !== s)
         mail(
           c,
@@ -835,6 +906,7 @@ export function settle(c: Company, b: Battle) {
     ;(result.notes ??= []).push(note)
     entry(c.files[survey.s.id], c.day, 'Service', 'Site inspection', m.name + ' · ' + note)
   }
+  if (bonus) post(c, 'Road clearance · ' + m.location, bonus)
   if (income) post(c, m.name + ' · ' + m.client, income)
   cost += medical
   if (cost) post(c, m.name + (supplies ? ' · treatment' : ' · medical & ammunition'), -cost)
@@ -847,12 +919,13 @@ export function settle(c: Company, b: Battle) {
     medical,
   )
   c.reports.unshift({
+    aftermath: roads,
     field: fieldReport(b),
     source: sourceFor(c, m),
     ...(supplies ? { supplies } : {}),
     ...(m.rescue ? { crew: rescueReport(b) } : {}),
     day: c.day,
-    income: income + allowance,
+    income: income + allowance + bonus,
     cost,
     rep,
     results,
@@ -903,8 +976,9 @@ export function settle(c: Company, b: Battle) {
     c,
     'Operation ' + m.name + ' · ' + b.outcome,
     bulletin(m, b.outcome) +
+      (roads ? ' ' + roadReport(roads) : '') +
       ' Field return ' +
-      cash(income + allowance - cost) +
+      cash(income + allowance + bonus - cost) +
       ' before payroll. ' +
       results.filter((r) => r.status === 'Killed').length +
       ' killed. Review individual performance and the battle replay.',
