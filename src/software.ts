@@ -1,3 +1,4 @@
+import { develop, type FieldLens } from './fieldLens'
 import {
   CanvasTexture,
   Color,
@@ -52,6 +53,7 @@ function imageData(material: MeshStandardMaterial) {
 export class SoftwareRenderer {
   private ctx: CanvasRenderingContext2D
   private image?: ImageData
+  private source?: Uint8ClampedArray
   private depth = new Float32Array()
   private transform = new Matrix4()
   private normals = new Matrix3()
@@ -71,9 +73,10 @@ export class SoftwareRenderer {
   }
   dispose() {
     this.image = undefined
+    this.source = undefined
     this.depth = new Float32Array()
   }
-  render(scene: Scene, camera: OrthographicCamera) {
+  render(scene: Scene, camera: OrthographicCamera, lens?: FieldLens) {
     const { width, height } = this.domElement
     if (!width || !height) return
     if (!this.image) {
@@ -97,6 +100,18 @@ export class SoftwareRenderer {
       this.batch(mesh, camera, this.image, lights)
     }
     if (scene.fog instanceof Fog) this.haze(this.image, scene.fog)
+    if (lens) {
+      if (this.source?.length !== this.image.data.length)
+        this.source = new Uint8ClampedArray(this.image.data.length)
+      develop(
+        this.image,
+        this.source,
+        this.depth,
+        camera.right - camera.left,
+        camera.top - camera.bottom,
+        lens,
+      )
+    }
     this.ctx.putImageData(this.image, 0, 0)
   }
   // Match Three's smoothstep fog in camera space. Only the nearest

@@ -4,6 +4,16 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## Camera v0.9.9 · Through the doorway
+
+Choose **P → Reset setup → Karsk Valley → Day → Clear** and start the battle. Press **C**, select **Evan Hayes**, then press **O** for Orbit. Slow to **0.5×** and press **H** to hide the controls. From 11 to 13 seconds, follow Hayes past the stairs and out of the house. Watch the patch of sunlight spread across the floor as the double doors swing open. Turn with **Q / E** to see the same moment from the other side.
+
+- In Orbit, sunlight reaches the ground, moving uniforms and airborne dust through windows, open doors and gaps in damaged roofs. Camera cutaways leave the actual shadows intact. Rain and fog soften the light.
+- Try **Drava Pass** with **Marek Voss** at 8 to 11 seconds. Zoom with the wheel. As leaves pass the camera, the lens keeps the soldier in focus. Branches cast moving shadows across him.
+- The isometric view and Orbit show the same door movement. The swing is visual and leaves the recorded time of entry unchanged.
+
+The camera keeps the low-resolution colour feed, capped at 352 × 288. This release includes the v0.11.2 campaign and uses its existing v0.9.9 combat rules. Earlier recordings retain their recorded rules.
+
 ## v0.11.2 · The morning watch
 
 **14 March 1986, 0600Z.** Press **R** at headquarters, then **Play audio**. Compare the accounts of the Orna crossing on all three presets. Tune with the arrow keys, the mouse wheel or a horizontal drag on the knob. Hold Shift with the keys or wheel for 5 kHz steps. A printed bulletin is always available at a tuned station.

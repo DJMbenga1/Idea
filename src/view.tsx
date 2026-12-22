@@ -382,7 +382,7 @@ function ground(
   for (const o of boxes) if (!o.part && (o.integrity || o.shell)) structure(g, o, rng, map)
   if (env) {
     const shown = floors?.shown ?? []
-    cutaway(g, env, floors)
+    cutaway(g, env, floors, time)
     // Lift the roof for visible occupants and nearby soldiers. Hidden enemies
     // must never change the observer's cutaway.
     for (const home of env.homes) {

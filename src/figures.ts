@@ -1,3 +1,6 @@
+import { LensPass } from './lensPass'
+import { directSun, SunMap } from './daylight'
+import type { FieldLens } from './fieldLens'
 import { airAt, fieldLights, lightLimit, orbitRange } from './fieldLight'
 import { canopyLight } from './canopy'
 import { wetness } from './precipitation'
@@ -100,6 +103,8 @@ export class Figures {
   private sky = new THREE.HemisphereLight(0xeaeffa, 0x958569, 2.15)
   private sun = new THREE.DirectionalLight(0xffecd0, 2.85)
   private orbit?: OrbitScene
+  private daylight?: SunMap
+  private lensPass?: LensPass
   private distant = false
   private detail = false
   private headPivot = new THREE.Vector3()
@@ -169,6 +174,7 @@ export class Figures {
     this.uniform.dispose()
     this.skinMaterial.dispose()
     this.orbit?.dispose()
+    this.lensPass?.dispose()
     this.renderer.dispose()
   }
   private part(
@@ -1041,14 +1047,18 @@ export class Figures {
       for (const j of [-1, 1])
         this.strap(barrel(0.89), offset(barrel(0.84), 0, j * 0.128, -0.22), 0.011, dim)
   }
-  private flush() {
+  private flush(lens?: FieldLens) {
     for (const m of this.batches) {
       m.visible = m.count > 0
       if (!m.visible) continue
       m.instanceMatrix.needsUpdate = true
       if (m.instanceColor) m.instanceColor.needsUpdate = true
     }
-    this.renderer.render(this.scene, this.camera)
+    if (this.renderer instanceof SoftwareRenderer) this.renderer.render(this.scene, this.camera, lens)
+    else if (lens) {
+      this.lensPass ??= new LensPass(lens.sun)
+      this.lensPass.render(this.renderer, this.scene, this.camera, lens)
+    } else this.renderer.render(this.scene, this.camera)
   }
   private sizeFeed(w: number, h: number) {
     const el = this.renderer.domElement
@@ -1250,9 +1260,14 @@ export class Figures {
       Math.max(2.4, c.right * 1.1),
     )
     for (const m of this.batches) m.count = 0
+    let lens: FieldLens | undefined
     if (view && orbit.paint && this.orbit) {
+      const strength = directSun(env, view, time)
+      const sun = (this.daylight ??= new SunMap())
+      if (strength) sun.update(view, b.terrain, b.boxes, time)
+      lens = { view, strength, sun }
       orbit.paint(this.orbit.paint(b, view, c.right * 2, c.top * 2))
-      this.orbit.build(b, view, orbit.floors, time, c.right * 2, c.top * 2, orbit.observer, gore)
+      this.orbit.build(b, lens, orbit.floors, time, c.right * 2, c.top * 2, orbit.observer, gore)
     }
     for (const u of shown) {
       const at = view?.project(u.x, u.y, altitude(b.terrain, u) + 0.85)
@@ -1274,6 +1289,6 @@ export class Figures {
       }
     }
     if (gore) this.scattered(b, time, !!view, orbit.floors, orbit.observer)
-    this.flush()
+    this.flush(lens)
   }
 }
