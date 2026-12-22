@@ -13,6 +13,7 @@ import {
   type Stair,
 } from './arena'
 import { windTo, winds, windNames, weathers, intensity, frontMix } from './weather'
+import { flareAt, flareLight, type Flare } from './flare'
 import { damageCover } from './destruction'
 import { restoreSector } from './sector'
 import { interiors } from './buildings'
@@ -80,6 +81,7 @@ export class Environment {
   private sources: (Point & { until: number })[] = []
   private deployed = [false, false]
   lights: Light[] = []
+  flare?: Flare
   readonly wind: Wind
   private readonly windStep: number
   time = 0
@@ -197,6 +199,10 @@ export class Environment {
     const hole = this.roofOpening(home, strip, p.lift ?? 0)
     return !hole || !inside(hole, p)
   }
+  flareStrength(p: Point, time: number) {
+    const source = this.flare && flareAt(this.flare, this.wind, time)
+    return source && flareLight(this, p, source)
+  }
   illumination(p: Point, time: number, units: Unit[]) {
     let light = this.ambient(time)
     const room = this.homes.find((h) => inside(h, p))
@@ -206,6 +212,7 @@ export class Environment {
       light *= 0.54 + 0.46 * Math.max(0, 1 - inset / 3.5)
     }
     if (light === 1) return light
+    if (this.flare) light += (1 - light) * (this.flareStrength(p, time) ?? 0)
     const z = altitude(this, p)
     for (const lamp of this.lights) {
       const d = distance(lamp, p)

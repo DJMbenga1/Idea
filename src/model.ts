@@ -280,6 +280,7 @@ export interface Plan {
   start: Order
 }
 export type Command =
+  | { order: 'Flare'; x: number; y: number; tick: number }
   | { order: 'Pickup'; route: Route; tick: number }
   | { order: Order; tick: number }
   | { order: 'Triage'; patient: number | null; tick: number }
@@ -300,9 +301,10 @@ export type Rules =
   | '0.8.1'
   | '0.8.2'
   | '0.8.3'
-export const currentRules: Rules = '0.8.3'
+  | '0.8.4'
+export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
-  rules === '0.8.0' || rules === '0.8.1' || rules === '0.8.2' || rules === '0.8.3'
+  rules === '0.8.0' || rules === '0.8.1' || rules === '0.8.2' || rules === '0.8.3' || rules === '0.8.4'
 export interface RecordBattle {
   rules?: Rules
   plan: Plan

@@ -1132,7 +1132,8 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={currentRules}>v{currentRules} — Shifting weather</option>
+                  <option value={currentRules}>v{currentRules} — Illumination flares</option>
+                  <option value="0.8.3">v0.8.3 — Shifting weather</option>
                   <option value="0.8.2">v0.8.2 — Battlefield acoustics</option>
                   <option value="0.8.1">v0.8.1 — Floors and visibility</option>
                   <option value="0.8.0">v0.8.0 — The living battlefield</option>
@@ -1205,7 +1206,7 @@ export function Playground() {
                     </div>
                   </>
                 )}
-                {version === currentRules && plan.conditions && (
+                {(version === currentRules || version === '0.8.3') && plan.conditions && (
                   <div className="weatherSetup">
                     <label>
                       Wind to

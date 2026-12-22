@@ -392,6 +392,19 @@ function App() {
               Compare Contacts and Hearing on either side. Rain slows exposed soldiers, masks footsteps
               and disperses smoke faster. The contract briefing shows the forecast before deployment.
             </p>
+            <h3>Illumination flares · v0.8.4</h3>
+            <p>
+              At dusk or night, press L or click Flare to pause and aim. The dashed ring marks the
+              initial reach of the light. With wind, the dotted ring shows where the light will end up.
+              Click the map to launch or move the reticle with the arrows and press Enter. Hold Shift for
+              five-metre steps. Esc cancels. You have one flare per battle.
+            </p>
+            <p>
+              The flare ignites after two seconds and burns for sixteen. It can expose either squad.
+              Trees and buildings cast shadows. Smoke, rain and fog weaken the light. In Inspector,
+              choose Next flare to pause at ignition, halfway and burnout. Open Contacts to compare flare
+              exposure with the soldier’s total local light.
+            </p>
             <h3>Squad coordination</h3>
             <p>
               Open Team and choose Next formation to follow a soldier’s instructions. Leaders call for a

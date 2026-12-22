@@ -578,3 +578,96 @@ button.frontTracker:hover {
   height: 2px;
   background: #a3f2ff;
 }
+
+.flareState,
+.zoom .flareButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font:
+    600 12px Terminal,
+    monospace;
+  color: #ffda90;
+  border: 1px solid #e6b45d88;
+  background: #241d0ff0;
+  padding: 0 10px;
+  width: auto;
+}
+.flareButton kbd,
+.flareAim kbd {
+  border: 1px solid #c8b88590;
+  font: inherit;
+  padding: 1px 4px;
+}
+.viewport.aiming > :not(canvas, dialog) {
+  visibility: hidden;
+}
+.flareAim {
+  position: fixed;
+  background: transparent;
+  max-width: none;
+  max-height: none;
+  color: #f3e7c8;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 1px solid #efc27677;
+  overflow: hidden;
+}
+.flareAim::backdrop {
+  background: transparent;
+}
+.flareAim svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  filter: drop-shadow(0 1px 2px #17100a);
+}
+.flareAim header,
+.flareAim footer {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 14px;
+  font-size: 12px;
+  background: #111b18f7;
+  border: 1px solid #e6b45d88;
+  pointer-events: none;
+}
+.flareAim header {
+  top: 10px;
+  height: auto;
+}
+.flareAim footer {
+  bottom: 10px;
+  padding: 5px 6px 5px 14px;
+}
+.flareAim strong,
+.flareAim output {
+  color: #ffda90;
+}
+.flareAim strong {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.flareAim output {
+  min-width: 78px;
+}
+.flareAim button {
+  pointer-events: auto;
+  padding: 8px;
+  font-size: 12px;
+}
+.flareAim .launch {
+  background: #ffda90;
+  color: #211e15;
+  padding: 8px 16px;
+}
+.flareAim .launch:hover {
+  background: #ffebbb;
+}

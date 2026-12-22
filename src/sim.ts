@@ -1,3 +1,4 @@
+import { flareEvent } from './flare'
 import { restorePiles } from './sector'
 import { fieldConditions, weatherEvent } from './weather'
 import { daylight, Environment } from './environment'
@@ -561,7 +562,31 @@ export class Battle {
     this.log('Ambulance redirected · ' + route + ' pickup')
     return true
   }
+  get canFlare() {
+    return (
+      this.revision >= 20 &&
+      !!this.environment &&
+      this.environment.conditions.light !== 'Day' &&
+      !this.plan.triageDrill &&
+      !this.outcome &&
+      !this.environment.flare
+    )
+  }
+  launchFlare(x: number, y: number) {
+    if (
+      !this.canFlare ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      !(x >= 0 && x <= 100 && y >= 0 && y <= 70)
+    )
+      return false
+    this.environment!.flare = { x, y, start: this.time }
+    this.orders.push({ order: 'Flare', tick: this.tick, x, y })
+    this.log('Illumination flare requested')
+    return true
+  }
   applyCommand(cmd: Command) {
+    if (cmd.order === 'Flare') return this.launchFlare(cmd.x, cmd.y)
     if (cmd.order === 'Pickup') return this.divert(cmd.route)
     return cmd.order === 'Triage' ? this.prioritize(cmd.patient) : this.command(cmd.order)
   }
@@ -898,6 +923,9 @@ export class Battle {
       this.environment.time = this.time
       const change = weatherEvent(this.environment.conditions, this.time)
       if (change) this.log(change)
+      const flare = this.environment.flare
+      const event = flare && flareEvent(flare, this.time)
+      if (event) this.log(event)
     }
     if (this.pending && this.tick >= this.pending.due) this.transmit()
     if (this.outcome) return

@@ -1,3 +1,4 @@
+import { flareMarker } from './flareView'
 import { Environment } from './environment'
 import { floorView, type Floor, type FloorView } from './floors'
 import { cutaway, undergrowth, lighting, weather, yard, frontLine } from './atmosphere'
@@ -873,6 +874,7 @@ export function draw(
   if (b.environment) {
     weather(overlay, b.environment, b.time, floors)
     if (showFront) frontLine(overlay, b.environment, b.time, scale)
+    if (b.environment.flare && !flight && !collapse) flareMarker(overlay, b.environment, scale)
   }
   if (observer && shown.includes(observer) && hearing)
     hearingField(overlay, b, observer, scale, (p) => screenY(b, p))

@@ -1,3 +1,4 @@
+import { FlareControl, FlareAim } from './flareControl'
 import { winds, crossing } from './weather'
 import { floors, nextFloor, type Floor } from './floors'
 import type { FlightReview, MapShot } from './ballistics'
@@ -120,7 +121,9 @@ export function Live({
   const [triage, showTriage] = useState(exercise && !replay)
   const [autoPause, setAutoPause] = useState(false)
   const [speed, setSpeed] = useState(moment ? 0.5 : 1),
-    [paused, pause] = useState(!!moment?.decision || (!replay && (exercise || record.tick > 0)))
+    [stopped, pause] = useState(!!moment?.decision || (!replay && (exercise || record.tick > 0)))
+  const [aiming, aim] = useState(false)
+  const paused = stopped || aiming
   const [confirm, ask] = useState(false),
     [focus, follow] = useState(() => b.units.find((u) => u.s.id === moment?.subject))
   const [audio, sound] = useState<BattleAudio>()
@@ -213,6 +216,11 @@ export function Live({
     !!front && !b.outcome && !flight && collapse == null && signal == null && plotted == null
   const frontAvailable = showTracker && b.environment?.wind !== 'Calm' && b.time < front.start + crossing
   const displayFront = frontAvailable && markFront
+  const showFlare = !b.outcome && !flight && collapse == null && signal == null && plotted == null
+  function aimFlare() {
+    if (replay || !b.canFlare || !showFlare) return
+    aim(true)
+  }
   const displayedFloor = canSelectFloor ? floor : 'Auto'
   function trace(id?: number, at = b.time, watch = false) {
     if (id == null) {
@@ -531,6 +539,12 @@ export function Live({
       advance(1)
     } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
+    if (found && stop === 'flare') {
+      reset()
+      camera.current = { x: 50, y: 25, zoom: 1 }
+      reportMiss(undefined)
+      return
+    }
     if (found && stop === 'weather change') {
       reset()
       if (perception === 'hearing') setPerception(true)
@@ -689,6 +703,7 @@ export function Live({
     function keydown(e: KeyboardEvent) {
       if (
         confirm ||
+        aiming ||
         b.outcome ||
         e.defaultPrevented ||
         e.ctrlKey ||
@@ -697,7 +712,9 @@ export function Live({
         (e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]'))
       )
         return
-      if (frontAvailable && e.key.toLowerCase() === 'w') {
+      if (showFlare && !replay && b.canFlare && e.key.toLowerCase() === 'l') {
+        if (!e.repeat) aimFlare()
+      } else if (frontAvailable && e.key.toLowerCase() === 'w') {
         if (!e.repeat) setMarkFront((v) => !v)
       } else if (inspecting && b.revision >= 18 && e.key.toLowerCase() === 'h') {
         if (!e.repeat) hearing ? showMap() : showHearing()
@@ -733,6 +750,8 @@ export function Live({
     }
   }, [
     confirm,
+    aiming,
+    showFlare,
     b,
     canSelectFloor,
     frontAvailable,
@@ -817,7 +836,7 @@ export function Live({
           cam.zoom = 1
         }
       }
-      if (director) {
+      if (director && !aiming) {
         if (
           !subjectForCamera ||
           b.time - cut > 4.5 ||
@@ -872,9 +891,9 @@ export function Live({
             hud.current,
             figures.current,
             b,
-            cam,
+            aiming ? { x: 50, y: 25, zoom: 1 } : cam,
             gore,
-            focus,
+            aiming ? undefined : focus,
             b.time + tail.current,
             watched,
             observer,
@@ -904,6 +923,7 @@ export function Live({
   }, [
     speed,
     paused,
+    aiming,
     confirm,
     focus,
     audio,
@@ -1048,7 +1068,21 @@ export function Live({
         )}
       </div>
       <div className="arena">
-        <div className="viewport">
+        <div className={aiming ? 'viewport aiming' : 'viewport'}>
+          {aiming && canvas.current && (
+            <FlareAim
+              canvas={canvas.current}
+              b={b}
+              close={(p) => {
+                aim(false)
+                if (p && b.launchFlare(p.x, p.y)) {
+                  reset()
+                  camera.current = { x: 50, y: 25, zoom: 1 }
+                  recordChange()
+                }
+              }}
+            />
+          )}
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
@@ -1307,6 +1341,7 @@ export function Live({
               <Maximize />
               <span>Map</span>
             </button>
+            {showFlare && <FlareControl b={b} replay={replay} aim={aimFlare} />}
           </div>
           {done && !flight && (
             <div className="outcome">
@@ -1586,6 +1621,9 @@ export function Live({
             u={subject}
             seek={seek}
             next={next}
+            hasFlare={
+              !!b.environment?.flare || initial.current.commands.some((c) => c.order === 'Flare')
+            }
             furthest={furthest.current}
           />
         )}

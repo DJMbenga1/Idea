@@ -546,6 +546,9 @@ export function Planning({ ui, m, launch }: { ui: UI; m: Mission; launch: (p: Pl
             <Location m={m} c={c} />
             <p>{m.story}</p>
             <small>Field conditions · {forecastText(conditions, m.seed)}</small>
+            {conditions.light !== 'Day' && (
+              <small>One illumination flare available · Press L during battle</small>
+            )}
             <Details m={m} />
             <small>
               {m.adjustment === 0

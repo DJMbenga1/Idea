@@ -1,3 +1,4 @@
+import { illuminateGround } from './flareView'
 import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
 import { smokePosition, type Environment } from './environment'
 import { intensity, winds, frontPosition } from './weather'
@@ -169,6 +170,7 @@ export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[], 
     g.fill('evenodd')
   }
   g.globalCompositeOperation = 'screen'
+  if (env.flare) illuminateGround(g, env, env.time, floors)
   if (shade)
     for (const p of env.lights) {
       if (p.home && !!p.lift !== !!floors?.above.has(p.home)) continue
