@@ -28,7 +28,9 @@ async function start() {
 
   // Keep the same storage origin across upgrades and never load remote pages.
   protocol.handle('blackridge', (request) => {
-    if (request.url !== url) return new Response(null, { status: 404 })
+    // Playground uses #playground and leaves a trailing # on returning.
+    // Both fragments still request the same bundled document on reload.
+    if (request.url.split('#', 1)[0] !== url) return new Response(null, { status: 404 })
     return new Response(game.html, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
