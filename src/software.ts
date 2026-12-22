@@ -1,3 +1,4 @@
+import { develop, type FieldLens } from './fieldLens'
 import {
   CanvasTexture,
   Color,
@@ -19,18 +20,20 @@ import {
 type Batch = InstancedMesh<BufferGeometry, MeshStandardMaterial>
 // Screen position, camera depth, diffuse intensity, UV and three light channels.
 const stride = 9
-const decoded = new WeakMap<HTMLImageElement, ImageData[]>()
+const decoded = new WeakMap<HTMLImageElement | HTMLCanvasElement, ImageData[]>()
 function imageData(material: MeshStandardMaterial) {
   const source = material.map?.image
   if (material.map instanceof CanvasTexture)
     return [source.getContext('2d')!.getImageData(0, 0, source.width, source.height)]
-  const image = source as HTMLImageElement | undefined
-  if (!image?.naturalWidth) return
+  // Immutable painted sheets are ordinary textures. Only the live ground
+  // CanvasTexture needs to be read back without caching each frame.
+  const image = source as HTMLImageElement | HTMLCanvasElement | undefined
+  if (!image || !image.width || ('naturalWidth' in image && !image.naturalWidth)) return
   const saved = decoded.get(image)
   if (saved) return saved
   const canvas = document.createElement('canvas')
-  canvas.width = image.naturalWidth
-  canvas.height = image.naturalHeight
+  canvas.width = 'naturalWidth' in image ? image.naturalWidth : image.width
+  canvas.height = 'naturalHeight' in image ? image.naturalHeight : image.height
   const ctx = canvas.getContext('2d')!
   const pixels: ImageData[] = []
   // Downsample each swatch once. A single nearest texel from the original
@@ -50,6 +53,7 @@ function imageData(material: MeshStandardMaterial) {
 export class SoftwareRenderer {
   private ctx: CanvasRenderingContext2D
   private image?: ImageData
+  private source?: Uint8ClampedArray
   private depth = new Float32Array()
   private transform = new Matrix4()
   private normals = new Matrix3()
@@ -69,9 +73,10 @@ export class SoftwareRenderer {
   }
   dispose() {
     this.image = undefined
+    this.source = undefined
     this.depth = new Float32Array()
   }
-  render(scene: Scene, camera: OrthographicCamera) {
+  render(scene: Scene, camera: OrthographicCamera, lens?: FieldLens) {
     const { width, height } = this.domElement
     if (!width || !height) return
     if (!this.image) {
@@ -95,6 +100,18 @@ export class SoftwareRenderer {
       this.batch(mesh, camera, this.image, lights)
     }
     if (scene.fog instanceof Fog) this.haze(this.image, scene.fog)
+    if (lens) {
+      if (this.source?.length !== this.image.data.length)
+        this.source = new Uint8ClampedArray(this.image.data.length)
+      develop(
+        this.image,
+        this.source,
+        this.depth,
+        camera.right - camera.left,
+        camera.top - camera.bottom,
+        lens,
+      )
+    }
     this.ctx.putImageData(this.image, 0, 0)
   }
   // Match Three's smoothstep fog in camera space. Only the nearest
@@ -123,6 +140,15 @@ export class SoftwareRenderer {
       points = position.array,
       normals = normal.array,
       texture = uv.array
+    const { start, count } = geo.drawRange
+    const end = Math.min(indices.length, start + count)
+    // A moving cutaway rewrites just the front of the wall buffer.
+    // Avoid lighting the unused part of the allocation on every frame.
+    let vertexCount = position.count
+    if (end < indices.length) {
+      vertexCount = 0
+      for (let j = start; j < end; j++) vertexCount = Math.max(vertexCount, indices[j] + 1)
+    }
     const shade = color?.array
     const map = imageData(mesh.material)
     const prelit = mesh.material.map instanceof CanvasTexture
@@ -143,13 +169,17 @@ export class SoftwareRenderer {
       this.modelPosition.setFromMatrixPosition(this.model)
       if (!prelit)
         for (const light of lights) {
-          if (light.position.distanceToSquared(this.modelPosition) < (light.distance + 1) ** 2)
+          // Merged cover geometry spans the view, unlike a local prop.
+          if (
+            Number.isFinite(count) ||
+            light.position.distanceToSquared(this.modelPosition) < (light.distance + 1) ** 2
+          )
             lit.push(light)
         }
       const red = Math.sqrt(this.color.r),
         green = Math.sqrt(this.color.g),
         blue = Math.sqrt(this.color.b)
-      for (let k = 0, q = 0, p = 0; k < position.count; k++, q += stride, p += 3) {
+      for (let k = 0, q = 0, p = 0; k < vertexCount; k++, q += stride, p += 3) {
         const x = points[p],
           y = points[p + 1],
           z = points[p + 2]
@@ -192,7 +222,7 @@ export class SoftwareRenderer {
       }
       // The projected triangles are affine. Test pixel centers against their three edges
       // and keep the nearest surface, including when two moving soldiers overlap.
-      for (let j = 0; j < indices.length; j += 3) {
+      for (let j = start; j < end; j += 3) {
         const a = stride * indices[j],
           b = stride * indices[j + 1],
           c = stride * indices[j + 2]

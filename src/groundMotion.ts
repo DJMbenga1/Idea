@@ -45,3 +45,31 @@ export function kickup(
     if (z > elevation(b.terrain, x, y)) emit(x, y, z, radius, wet)
   }
 }
+
+// A few dry leaves turn over under a boot, fall with drag and settle.
+// Use the existing footprint as the only source of position and time.
+export function leafLift(
+  step: ReturnType<typeof strikes>[number],
+  time: number,
+  wind: { x: number; y: number },
+  index: number,
+) {
+  const age = time - step.time
+  if (age < 0 || age >= 2.4 || step.wet > 0.5) return
+  const rng = random(
+    cellSeed(Math.round(step.x * 100), Math.round(step.y * 100)) ^ Math.imul(index + 1, 0x41879),
+  )
+  const heading = step.angle + Math.PI + 3.5 * (rng() - 0.5)
+  const span = 0.28 + 0.31 * rng()
+  const t = Math.min(age / span, 1)
+  const travel = (0.14 + 0.43 * rng()) * (1 - (1 - t) ** 2)
+  const reach = 0.04 + travel
+  return {
+    x: step.x + reach * Math.cos(heading) + wind.x * span * 0.39 * t * t,
+    y: step.y + reach * Math.sin(heading) + wind.y * span * 0.39 * t * t,
+    z: 4 * t * (1 - t) * (0.06 + 0.18 * rng()),
+    angle: heading + t * 5.6,
+    tilt: Math.sin(t * Math.PI * 4) * 1.45,
+    length: (0.085 + rng() * 0.088) * clamp((2.4 - age) / 0.5, 0, 1),
+  }
+}

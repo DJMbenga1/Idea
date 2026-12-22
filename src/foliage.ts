@@ -114,3 +114,51 @@ export function trunkGeometry() {
   geo.computeVertexNormals()
   return geo
 }
+
+// Five arching fronds. Build both sides of each leaflet so a gust can
+// roll the plant over without the undersides disappearing in software.
+export function bracken() {
+  const rng = random(632)
+  const geo = new THREE.BufferGeometry()
+  const points: number[] = [],
+    colors: number[] = [],
+    indices: number[] = []
+  for (let j = 0; j < 5; j++) {
+    const a = j * 2.4
+    const c = Math.cos(a),
+      s = Math.sin(a)
+    const rise = 0.4 + 0.5 * rng()
+    const reach = 0.35 + 0.38 * rng()
+    const height = (t: number) => rise * t * (2.65 - 1.86 * t)
+    const blade = (t: number, end: number, w: number, spread: number, bend: number) => {
+      for (const side of [1, -1]) {
+        const base = points.length / 3
+        const vertex = (d: number, k: number, h: number, shade: number) => {
+          points.push(c * d * reach - s * k, h, s * d * reach + c * k)
+          const l = shade * (side === 1 ? 1 : 0.58) * (0.61 + 0.65 * t)
+          colors.push(l, l, l * 0.82)
+        }
+        vertex(t, -w * side, height(t), 0.64)
+        vertex(t, w * side, height(t), 0.76)
+        vertex(end, spread + w * side, height(end) + bend, 1.31)
+        vertex(end, spread - w * side, height(end) + bend, 1.09)
+        indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
+      }
+    }
+    for (let k = 0; k < 8; k++) {
+      const t = k / 8
+      blade(t, t + 1 / 8, 0.013 - t * 0.008, 0, 0)
+      if (!k) continue
+      for (const sign of [-1, 1]) {
+        const width = 0.14 * (1 - t) ** 0.6
+        blade(t, t + 0.123, 0.029 - t * 0.013, width * sign, 0.05 - rng() * 0.115)
+      }
+    }
+  }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((points.length / 3) * 2), 2))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return geo
+}

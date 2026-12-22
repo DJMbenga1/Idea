@@ -1,3 +1,4 @@
+import { startDoor } from './doorMotion'
 import {
   clear,
   distance,
@@ -183,6 +184,7 @@ export function openDoor(b: Battle, u: Unit, q: Point) {
     )
       continue
     b.boxes.splice(b.boxes.indexOf(door), 1)
+    startDoor(door, b.time, u)
     b.environment!.open.push(door)
     b.environment!.changed()
     b.log(b.name(u) + ' · Opened door', 'neutral', u, 'door')

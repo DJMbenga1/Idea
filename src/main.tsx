@@ -716,7 +716,7 @@ function App() {
               again for the next one. To step through a specific hit, resolve the fight and choose a
               Battlefield trauma entry under Events. Press Play for a quarter-speed orbit.
             </p>
-            <h3>Cinema · v0.9.8</h3>
+            <h3>Cinema · v0.9.9</h3>
             <p>
               For a night patrol, reset the Playground and choose Belov Mill, Night and Rain. Start the
               battle, press C, select Evan Hayes and press O for Orbit. Watch the lamps and reflections

@@ -1,3 +1,4 @@
+import { doorLeaves } from './doorMotion'
 import { flashAt } from './fieldLight'
 import { risers } from './animation'
 import { illuminateGround } from './flareView'
@@ -54,7 +55,7 @@ export function undergrowth(g: Ctx, env: Environment) {
   }
 }
 
-export function cutaway(g: Ctx, env: Environment, floors?: FloorView) {
+export function cutaway(g: Ctx, env: Environment, floors?: FloorView, time = env.time) {
   const above = floors?.above ?? new Set<Box>()
   g.save()
   g.scale(1, sy)
@@ -145,10 +146,16 @@ export function cutaway(g: Ctx, env: Environment, floors?: FloorView) {
   }
   for (const o of env.open) {
     if (!active(o)) continue
-    const y = o.y - foundation(env.map, o)
-    g.fillStyle = '#dea956'
-    if (o.w > o.d) g.fillRect(o.x, y, 0.21, o.w)
-    else g.fillRect(o.x, y, o.face === 'West' ? o.d : -o.d, 0.21)
+    for (const leaf of doorLeaves(o, true, time)) {
+      g.save()
+      g.translate(leaf.cx, leaf.cy - foundation(env.map, o))
+      g.rotate(leaf.angle)
+      g.fillStyle = '#422918'
+      g.fillRect(-leaf.length / 2, -0.125, leaf.length, 0.25)
+      g.fillStyle = '#dea956'
+      g.fillRect(-leaf.length / 2, -0.081, leaf.length, 0.162)
+      g.restore()
+    }
   }
   g.restore()
 }

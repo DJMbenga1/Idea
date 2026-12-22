@@ -21,6 +21,16 @@ For the first night, review **Operation Sawmill**. During planning you can press
 
 **Radio Orna** on **6115 kHz** announces the district and reports on the shelter the next morning. Listening is optional. Later alerts recur every three to five days across the four sectors. Only the marked contract changes. Operation Lifeline, Playground scenarios, battles already in progress and earlier recordings retain their original lighting.
 
+## Camera v0.9.9 · Through the doorway
+
+Choose **P → Reset setup → Karsk Valley → Day → Clear** and start the battle. Press **C**, select **Evan Hayes**, then press **O** for Orbit. Slow to **0.5×** and press **H** to hide the controls. From 11 to 13 seconds, follow Hayes past the stairs and out of the house. Watch the patch of sunlight spread across the floor as the double doors swing open. Turn with **Q / E** to see the same moment from the other side.
+
+- In Orbit, sunlight reaches the ground, moving uniforms and airborne dust through windows, open doors and gaps in damaged roofs. Camera cutaways leave the actual shadows intact. Rain and fog soften the light.
+- Try **Drava Pass** with **Marek Voss** at 8 to 11 seconds. Zoom with the wheel. As leaves pass the camera, the lens keeps the soldier in focus. Branches cast moving shadows across him.
+- The isometric view and Orbit show the same door movement. The swing is visual and leaves the recorded time of entry unchanged.
+
+The camera keeps the low-resolution colour feed, capped at 352 × 288. This release includes the v0.11.3 campaign and uses its existing v0.9.9 combat rules. Earlier recordings retain their recorded rules.
+
 ## v0.11.2 · The morning watch
 
 **14 March 1986, 0600Z.** Press **R** at headquarters, then **Play audio**. Compare the accounts of the Orna crossing on all three presets. Tune with the arrow keys, the mouse wheel or a horizontal drag on the knob. Hold Shift with the keys or wheel for 5 kHz steps. A printed bulletin is always available at a tuned station.
@@ -76,6 +86,15 @@ The routes, schedules, rates and clearance rules are fictional assumptions for V
 - **8 · Finances.** Compare the next seven days of scheduled spending to a budget target. A 14-day war risk policy reimburses 70% of medical bills and surgical referrals. The bank advances $4,000 against twenty $220 instalments.
 
 Regular and Veteran saves retain their existing slots. Older companies start with 28-day papers, accommodation for the existing roster and a work tally reconstructed from surviving reports and service files. Operations absent from all records cannot be counted. The battle engine and recording format retain their existing versions.
+
+## v0.9.8 · Battlefield detail
+
+Reset the Playground setup before trying these shots. Press **C** in battle, choose a soldier and press **O** for Orbit. Use the wheel for a closer look at sleeve badges, pack flaps and the folds in the uniform.
+
+- In **Belov Mill**, follow **Evan Hayes** from 18 to 21 seconds. The paint on the loading lanes runs under the dirt and standing water. The doorway has striped steel guards, exposed pipework and worn brickwork. Lowering the wall for the camera crops the brick courses. Losing a section leaves the surviving paint in place.
+- In **Drava Pass**, follow **Marek Voss** from eight to eleven seconds. Ferns lean with the wind and bend underfoot. Boots turn over dry leaves along the trail. The personal recording uses only friendly footprints to animate this movement.
+
+This pass keeps the v0.9.8 rules, save format and camera resolution.
 
 ## v0.9.8 · Field lighting
 

@@ -1,13 +1,16 @@
+import type { FieldLens } from './fieldLens'
+import { doorLeaves } from './doorMotion'
+import { CoverFaces } from './coverFaces'
 import { lampHeight } from './fieldLight'
 import { impactFragments } from './impactArt'
 import { boughs } from './canopy'
 import { paved } from './millYard'
 import { rainField, cellSeed } from './precipitation'
-import { kickup, strikes, trample } from './groundMotion'
+import { kickup, leafLift, strikes, trample } from './groundMotion'
 import { droplets, surfaceMark } from './spatter'
 import { sprays, pools, poolSize, seepage, releases } from './trauma'
 import * as THREE from 'three'
-import { grassClump, foliageCluster, trunkGeometry } from './foliage'
+import { bracken, grassClump, foliageCluster, trunkGeometry } from './foliage'
 import { risers } from './animation'
 import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
 import type { FloorView } from './floors'
@@ -79,11 +82,14 @@ export class OrbitScene {
   private drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 6, 4), this.matte, 2304)
   private tinted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
   private stains = new THREE.InstancedMesh(stainGeometry(), this.tinted, 384)
+  private ferns = new THREE.InstancedMesh(bracken(), this.tinted, 180)
   private grass = new THREE.InstancedMesh(grassClump(), this.tinted, 2048)
   private leaves = new THREE.InstancedMesh(foliageCluster(), this.tinted, 1024)
   private trunk = new THREE.InstancedMesh(trunkGeometry(), this.tinted, 64)
   private bark = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.5, 1, 9), this.matte, 1024)
+  private faces = new CoverFaces()
   readonly meshes = [
+    this.faces.mesh,
     this.ground,
     this.wood,
     this.rock,
@@ -97,6 +103,7 @@ export class OrbitScene {
     this.shingle,
     this.stains,
     this.grass,
+    this.ferns,
     this.leaves,
     this.trunk,
     this.bark,
@@ -120,10 +127,12 @@ export class OrbitScene {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       scene.add(mesh)
     }
+    this.faces.mesh.castShadow = false
     this.ground.setMatrixAt(0, new THREE.Matrix4())
     this.ground.setColorAt(0, this.color.setHex(0xffffff))
   }
   dispose() {
+    this.faces.dispose()
     for (const m of [this.texture, this.matte, this.tinted, this.atlas, this.base, this.surface])
       m.dispose()
   }
@@ -181,7 +190,64 @@ export class OrbitScene {
     mesh.setColorAt(mesh.count++, this.color.setHex(tint).multiplyScalar(this.brightness))
   }
 
+  private doors(b: Battle, view: OrbitView, door: Box, open: boolean, time: number) {
+    const base = foundation(b.terrain, door)
+    for (const leaf of doorLeaves(door, open, time)) {
+      const h = cutHeight(leaf.bounds, b.terrain, view)
+      if (h < 0.02) continue
+      const { cx, cy, ux, uy, length, angle } = leaf
+      // Every fitting rides on the leaf. Clip vertical trim to the same
+      // cutaway as the panel so the latch never floats above a low wall.
+      const fitting = (
+        along: number,
+        out: number,
+        low: number,
+        high: number,
+        w: number,
+        d: number,
+        tint: number,
+        wood = false,
+      ) => {
+        const top = Math.min(h, high)
+        if (top <= low) return
+        this.part(
+          wood ? this.plank : this.block,
+          cx + along * ux - out * uy,
+          cy + along * uy + out * ux,
+          base + (low + top) / 2,
+          w,
+          d,
+          top - low,
+          tint,
+          angle,
+        )
+      }
+      fitting(0, 0, 0, h, length - 0.012, 0.082, 0x825134, true)
+      for (const j of [-1, 1]) {
+        const edge = j * (length * 0.5 - 0.058)
+        fitting(edge, 0, 0, h, 0.105, 0.118, 0xae7c4c, true)
+        for (const rail of [0.105, 0.93, 2.25])
+          fitting(0, j * 0.049, rail - 0.07, rail + 0.07, length - 0.18, 0.025, 0xa16e42, true)
+        for (const [bottom, top] of [
+          [0.23, 0.79],
+          [1.07, 2.11],
+        ]) {
+          fitting(0, j * 0.045, bottom, top, length - 0.32, 0.014, 0xb58956, true)
+          fitting(0, j * 0.054, bottom, bottom + 0.027, length - 0.29, 0.02, 0xcca26b)
+        }
+        fitting(length / 2 - 0.105, j * 0.062, 0.91, 1.12, 0.061, 0.02, 0x372922)
+        fitting(length / 2 - 0.114, j * 0.092, 1.03, 1.072, 0.041, 0.073, 0x977047)
+        fitting(length / 2 - 0.161, j * 0.132, 1.04, 1.07, 0.144, 0.027, 0xe0bd70)
+        for (const at of [0.3, 1.97]) {
+          fitting(-length / 2 + 0.041, j * 0.065, at, at + 0.128, 0.103, 0.019, 0x45372b)
+          fitting(-length / 2, j * 0.07, at - 0.01, at + 0.137, 0.028, 0.035, 0x896647)
+        }
+      }
+    }
+  }
+
   private cover(b: Battle, view: OrbitView, o: Box, time: number) {
+    if (o.part === 'door') return this.doors(b, view, o, false, time)
     const h = cutHeight(o, b.terrain, view)
     if (h < 0.02) return
     const { w, d } = o,
@@ -191,8 +257,7 @@ export class OrbitScene {
       top = base + h,
       z = base + h / 2
     const wood = o.kind === 'wood',
-      deck = o.part === 'deck',
-      door = o.part === 'door'
+      deck = o.part === 'deck'
     if (o.kind === 'tree') {
       this.part(this.trunk, x, y, z, w * 0.87, d * 0.87, h, 0x7b6048, x + y)
       const randomTree = random(Math.floor(x * 143 + y * 569))
@@ -246,16 +311,14 @@ export class OrbitScene {
         }
       return
     }
-    const mesh = deck || door ? this.plank : wood ? this.wood : this.rock
+    const mesh = deck ? this.plank : wood ? this.wood : this.rock
     const tint = deck
       ? 0xa78b71
-      : door
-        ? 0xbe9365
-        : o.kind === 'masonry'
-          ? 0xba7656
-          : o.kind === 'house'
-            ? 0xffedd0
-            : 0xffffff
+      : o.kind === 'masonry'
+        ? 0xba7656
+        : o.kind === 'house'
+          ? 0xffedd0
+          : 0xffffff
     // Subdivide long faces to keep the texel scale of mortar and grain.
     const nx = Math.ceil(w / 3),
       ny = Math.ceil(d / 3)
@@ -271,7 +334,26 @@ export class OrbitScene {
           h,
           tint,
         )
-    if (wood && !door) {
+    if (!deck) this.faces.add(o, view, base, h)
+    if (o.kind === 'masonry') {
+      // Rusted corner guards and seam pipes on the exposed mill entrances.
+      // Key the fittings to their original attachment so detached panels take
+      // the fixtures with them.
+      const alongX = w > d
+      const original = o.structure ?? o
+      const axis = original.w > original.d
+      if (alongX === axis) {
+        const px = axis ? original.x + 0.43 : x + w / 2 + 0.036
+        const py = axis ? y + d / 2 + 0.036 : original.y + 0.43
+        if (inside(o, { x: px, y: py }, -0.055)) {
+          this.part(this.bark, px, py, z, 0.096, 0.096, h, 0x62432a)
+          for (let k = 0.14; k + 0.05 < h; k += 0.71) {
+            this.part(this.bark, px, py, base + k, 0.133, 0.133, 0.06, 0x443a31)
+          }
+        }
+      }
+    }
+    if (wood) {
       for (const t of [-1, 1]) {
         // Raised metal straps, nail heads and recessed lifting handles.
         const bx = x + t * (w / 2 - 0.12)
@@ -318,10 +400,6 @@ export class OrbitScene {
         this.part(this.block, bx, y, z, 0.057, d + 0.022, h + 0.024, 0x454332)
         this.part(this.block, x, y + t * (d / 2 - 0.055), top, w, 0.084, 0.025, 0x937250)
       }
-    } else if (door) {
-      this.part(this.block, x, y, top, w + 0.025, d + 0.025, 0.065, 0x614628)
-      if (h > 1)
-        this.part(this.round, x + w * 0.35, y + d * 0.33, base + 0.98, 0.2, 0.077, 0.077, 0xa98747)
     } else if (!deck) {
       // The coping and wall used to share a plane, producing alternating
       // rows of brick and concrete in the low-resolution depth buffer.
@@ -343,6 +421,23 @@ export class OrbitScene {
             : [0x908b79, 0x8b8373, 0x99927f, 0x847f70][Math.floor(rand() * 4)],
         )
       }
+      if (o.part === 'sill' && h === o.h) {
+        // A painted reveal, drip lip and bare timber on the worn edges.
+        this.part(this.plank, x, y, top + 0.04, w + 0.17, d + 0.025, 0.068, 0xb3a589)
+        for (const j of [-1, 1]) {
+          this.part(this.block, x + j * (w / 2 + 0.071), y, top + 0.035, 0.027, d, 0.059, 0x876040)
+          this.part(this.block, x + j * (w / 2 + 0.064), y, top + 0.073, 0.036, d, 0.009, 0xe0cfab)
+          const edge = y + j * (d / 2 - 0.033)
+          const post: Box = { ...o, y: edge - 0.033, d: 0.066, base: top, h: 1.49, structure: undefined }
+          const rise = cutHeight(post, b.terrain, view)
+          if (rise > 0.01) {
+            this.part(this.plank, x, edge, top + rise / 2, w + 0.051, 0.074, rise, 0xa9865b)
+            this.part(this.block, x, edge - j * 0.04, top + rise / 2, 0.113, 0.049, rise, 0x426758)
+            if (rise > 0.29)
+              this.part(this.block, x, edge - j * 0.067, top + 0.205, 0.072, 0.023, 0.129, 0x604531)
+          }
+        }
+      }
       if (o.part === 'wall' && h > 0.45)
         this.part(this.plank, x, y, base + 0.072, w + 0.027, d + 0.027, 0.145, 0x89725d)
     }
@@ -361,7 +456,7 @@ export class OrbitScene {
   }
   build(
     b: Battle,
-    view: OrbitView,
+    lens: FieldLens,
     floors: FloorView,
     time: number,
     width: number,
@@ -370,6 +465,7 @@ export class OrbitScene {
     gore = false,
   ) {
     const env = b.environment
+    const { view, sun, strength } = lens
     const near = (x: number, y: number, z: number, pad: number) => {
       const p = view.project(x, y, z)
       return Math.abs(p.x) < width / 2 + pad && Math.abs(p.y) < height / 2 + pad
@@ -426,6 +522,37 @@ export class OrbitScene {
         )
       )
         this.cover(b, view, box, time)
+    }
+    for (const door of env?.open ?? []) {
+      if (!floors.onFloor(door, !!door.upper)) continue
+      if (near(door.x + door.w / 2, door.y + door.d / 2, foundation(b.terrain, door) + door.h / 2, 2.6))
+        this.doors(b, view, door, true, time)
+    }
+    this.faces.flush(this.brightness)
+    // A few specks of dust catch the light at a threshold. Use real
+    // depth-tested particles, so a passing hand can hide one from view.
+    if (env && strength > 0.3) {
+      const level = this.brightness
+      for (const room of env.homes) {
+        const z0 = room.base! + (floors.above.has(room) ? storey : 0)
+        if (
+          !near(room.x + room.w / 2, room.y + room.d / 2, z0 + 1.5, Math.hypot(room.w, room.d, 3) * 0.5)
+        )
+          continue
+        const rng = random(cellSeed(Math.floor(room.x), Math.floor(room.y)))
+        for (let i = 0; i < room.w * room.d * 4; i++) {
+          const x = room.x + 0.55 + rng() * (room.w - 1.1) + 0.13 * Math.sin(time * 0.9 + i * 2.4)
+          const y = room.y + 0.55 + rng() * (room.d - 1.1) + 0.12 * Math.cos(time * 1.2 + i * 1.6)
+          const z = z0 + 0.4 + 2.14 * rng() + 0.29 * Math.cos(time * 0.52 + i)
+          if (!near(x, y, z, 0.02)) continue
+          const intensity = strength * sun.visibility(x, y, z)
+          if (intensity < 0.25) continue
+          const r = (0.017 + 0.005 * Math.sin(i)) * intensity
+          this.brightness = 0.92 + intensity * (1 + 0.4 * Math.sin(1.7 * time + i))
+          this.part(this.spray, x, y, z, r, r, r, 0xffe7ad)
+        }
+      }
+      this.brightness = level
     }
     // Do not reveal off-camera engagements in the personal feed.
     if (!observer)
@@ -585,6 +712,24 @@ export class OrbitScene {
       near(p.x, p.y, elevation(b.terrain, p.x, p.y), 1),
     )
     for (const p of steps) {
+      if (b.map === 2)
+        for (let i = 0; i < 3; i++) {
+          const leaf = leafLift(p, time, wind, i)
+          if (!leaf) continue
+          const { x, y, z, angle, tilt, length } = leaf
+          this.part(
+            this.shingle,
+            x,
+            y,
+            elevation(b.terrain, x, y) + 0.018 + z,
+            length,
+            length * 0.49,
+            0.012,
+            [0x96743d, 0xc09450, 0x9b562f][i],
+            angle,
+            tilt,
+          )
+        }
       kickup(b, p, time, (x, y, z, r, wet) =>
         this.part(
           this.spray,
@@ -650,6 +795,27 @@ export class OrbitScene {
             env.homes.some((h) => inside(h, { x, y }, -0.4))
           )
             continue
+          if (b.map === 2) {
+            const f = random(cellSeed(i, j) ^ 0x75ac29)
+            if (f() < 0.48) {
+              const press = trample(steps, x, y, time)
+              const size = 0.38 + 0.29 * f()
+              const gust = 0.09 * Math.sin(time * 2.6 + x * 1.7 + y * 1.1)
+              this.part(
+                this.ferns,
+                x,
+                y,
+                elevation(env, x, y),
+                size,
+                size,
+                size * (1 - 0.82 * press),
+                f() < 0.6 ? 0x7e893c : 0x556a37,
+                0.41 * f(),
+                gust * wind.x,
+                -gust * wind.y,
+              )
+            }
+          }
           const concrete = b.map === 3 && paved(x, y)
           const seam =
             concrete &&
