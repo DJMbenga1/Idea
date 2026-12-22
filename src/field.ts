@@ -41,7 +41,7 @@ export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) 
     g.fillStyle = '#151328e6'
     g.fillRect(-19, -9, 38, 18)
     g.fillStyle = '#e0d8ff'
-    g.font = '600 10px Inter'
+    g.font = '600 10px Terminal, monospace'
     g.textAlign = 'center'
     g.fillText(Math.floor(b.time - area.at) + 's', 0, 4)
     g.restore()
@@ -169,7 +169,7 @@ export function annotate(
     g.fillStyle = '#10191cf5'
     g.fillRect(label.x - 16, label.y - 9, 32, 18)
     g.fillStyle = col
-    g.font = '700 11px Inter'
+    g.font = '700 11px Terminal, monospace'
     g.textAlign = 'center'
     g.fillText(tag(c), label.x, label.y + 4)
     g.restore()
@@ -220,7 +220,7 @@ export function routeMap(g: Ctx, u: Unit, scale: number, sy: (p: Point) => numbe
     g.lineWidth = 2
     g.stroke()
     g.fillStyle = color
-    g.font = '700 12px Inter'
+    g.font = '700 12px Terminal, monospace'
     g.textAlign = 'center'
     g.fillText('ABC'[i], p.x * scale, sy(p) * scale + 4)
   }
@@ -297,7 +297,7 @@ export function evidenceMap(
     g.fill()
     g.fillStyle = p.color
     g.fillRect(x, y - h / 2 + 2, 2, h - 4)
-    g.font = small ? '600 10px Inter' : '600 12px Inter'
+    g.font = small ? '600 10px Terminal, monospace' : '600 12px Terminal, monospace'
     g.textAlign = 'center'
     g.fillText(p.label, x + w / 2, y + 4)
   })
@@ -439,10 +439,10 @@ export function radioMap(
     g.fillStyle = color
     g.fillRect(x, y - h / 2 + 2, 2, h - 4)
     g.textAlign = 'left'
-    g.font = small ? '600 10px Inter' : '600 13px Inter'
+    g.font = small ? '600 10px Terminal, monospace' : '600 13px Terminal, monospace'
     g.fillText(text, x + (small ? 6 : 11), y + 4, wide * 0.52)
     g.textAlign = 'right'
-    g.font = small ? '500 9px Inter' : '500 11px Inter'
+    g.font = small ? '500 9px Terminal, monospace' : '500 11px Terminal, monospace'
     g.fillStyle = '#e3ebeb'
     g.fillText(role, x + wide - (small ? 5 : 10), y + 4, wide * 0.36)
   }

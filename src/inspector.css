@@ -11,7 +11,7 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #171b1f;
+  background: #141b17;
   border-left: 1px solid var(--line);
 }
 .labRail .intel {
@@ -38,14 +38,13 @@
   flex: none;
   padding: 10px 15px;
   gap: 5px;
-  background: #121518;
+  background: #121913;
   border-bottom: 1px solid var(--line);
 }
 .railTabs button,
 .fieldMode button {
   gap: 7px;
   font-size: 12px;
-  border-radius: 4px;
   color: #b4bbc2;
   min-height: 32px;
 }
@@ -62,7 +61,7 @@
 }
 .railTabs button[aria-pressed='true'],
 .fieldMode button[aria-pressed='true'] {
-  background: #31383d;
+  background: #2c3d2b;
   color: #fff;
   box-shadow:
     0 1px 4px #0003,
@@ -77,8 +76,7 @@
   top: 12px;
   left: 15px;
   padding: 4px;
-  border-radius: 6px;
-  background: #11161af0;
+  background: #101711f0;
   box-shadow: 0 2px 6px #0003;
 }
 .fieldMode button {
@@ -110,7 +108,6 @@
 }
 .identity .avatar {
   width: 50px;
-  border-radius: 7px;
   margin-right: 7px;
 }
 .who {
@@ -130,12 +127,12 @@
 }
 .who option,
 .who optgroup {
-  background: #1e2429;
+  background: #1d271f;
   color: #fff;
 }
 .personName {
   font:
-    600 23px Barlow,
+    600 23px Display,
     sans-serif;
   text-transform: uppercase;
   gap: 6px;
@@ -153,7 +150,6 @@
   height: 30px;
   width: 28px;
   border: 1px solid #ffffff20;
-  border-radius: 4px;
 }
 .mindTabs {
   padding: 0 16px;
@@ -174,7 +170,6 @@
 .mindTabs button span {
   background: #ffffff12;
   padding: 1px 5px;
-  border-radius: 4px;
   font-size: 10px;
 }
 .mindScroll {
@@ -251,7 +246,7 @@
 }
 .contactSummary b,
 .sensorRead b {
-  font: 600 22px Barlow;
+  font: 600 22px Display;
   color: #fff;
 }
 .contactSummary div:first-child b {
@@ -283,7 +278,6 @@
 .trackCertainty > span {
   height: 4px;
   background: #33393e;
-  border-radius: 2px;
   overflow: hidden;
   flex: 1;
 }
@@ -292,7 +286,6 @@
 .trackCertainty i {
   height: 100%;
   display: block;
-  border-radius: 2px;
 }
 .vitals {
   font-size: 10.5px;
@@ -413,7 +406,6 @@
 }
 .filter {
   border: 1px solid #ffffff20;
-  border-radius: 4px;
   padding: 5px 9px;
   font-size: 11px;
 }
@@ -463,7 +455,6 @@
   min-height: 29px;
   font-size: 11.5px;
   border: 1px solid #ffffff25;
-  border-radius: 4px;
   gap: 6px;
   padding: 0 9px;
 }
@@ -505,94 +496,6 @@
     font-size: 10.5px;
   }
 }
-@media (max-width: 820px) and (min-height: 521px), (max-width: 610px) {
-  .labRail {
-    width: 100%;
-    height: 49%;
-    border: 0;
-    border-top: 1px solid var(--line);
-  }
-  .railTabs {
-    padding: 5px 8px;
-  }
-  .railTabs button {
-    min-height: 26px;
-    font-size: 11px;
-  }
-  .identity {
-    padding: 6px 12px;
-  }
-  .identity .avatar {
-    width: 35px;
-  }
-  .identity small {
-    margin-top: 1px;
-    font-size: 10.5px;
-  }
-  .personName {
-    font-size: 18px;
-  }
-  .mindTabs button {
-    min-height: 29px;
-  }
-  .fieldMode {
-    top: 7px;
-    left: 8px;
-    padding: 3px;
-  }
-  .fieldMode button {
-    min-height: 24px;
-    padding: 0 7px;
-    font-size: 10px;
-    gap: 4px;
-  }
-  .labLive .orders {
-    padding: 7px 8px;
-    min-height: 40px;
-  }
-  .labLive:has(.studyControls) .radio {
-    display: none;
-  }
-  .studyControls {
-    width: 100%;
-    justify-content: center;
-    gap: 4px;
-  }
-  .studyControls button {
-    font-size: 10.5px;
-    padding: 0 6px;
-    gap: 3px;
-  }
-  .fineTime {
-    font-size: 10.5px;
-    margin-right: 2px;
-  }
-  .studyControls .fineTime svg {
-    display: none;
-  }
-  .labLive .orders > .spacer {
-    display: none;
-  }
-  .labLive .zoom {
-    left: 8px;
-    bottom: 7px;
-  }
-  .labLive .zoom .director.icon {
-    padding: 0 5px;
-    gap: 4px;
-  }
-}
-@media (max-width: 380px) {
-  .labLive .renderMode {
-    top: 42px;
-  }
-  .studyControls button svg {
-    display: none;
-  }
-  .studyControls button {
-    font-size: 10px;
-  }
-}
 @media (max-height: 520px) and (min-width: 611px) {
   .live {
     --rail: 285px;
@@ -625,7 +528,6 @@
 .reasonDetail {
   background: #0e141766;
   padding: 6px 10px 10px;
-  border-radius: 4px;
   margin: 2px 0 7px;
 }
 .reasonDetail > div {
@@ -639,34 +541,6 @@
   font-size: 10px;
   display: block;
   margin-top: 5px;
-}
-@media (max-width: 380px) {
-  .labLive .liveHead h3 {
-    font-size: 14px;
-  }
-  .labLive .liveHead {
-    padding: 6px;
-    gap: 4px;
-  }
-  .labLive .timer {
-    margin-left: 0;
-  }
-  .labLive .liveHead .secondary {
-    padding: 0 6px;
-    font-size: 11.5px;
-  }
-  .labLive .liveHead .primary {
-    font-size: 11px;
-    gap: 4px;
-  }
-  .labLive .renderMode {
-    font-size: 8px;
-    top: 9px;
-  }
-  .labLive .fieldMode button {
-    padding: 0 5px;
-    gap: 3px;
-  }
 }
 .mindTimeline {
   padding: 14px 0 3px;
@@ -683,7 +557,7 @@
   display: block;
   margin: 9px 0 5px;
   width: 100%;
-  background: #0f1418a0;
+  background: #0e150fa0;
   cursor: crosshair;
 }
 .mindTimeline svg {
@@ -716,8 +590,7 @@
   height: 33px;
   margin: 12px 0 8px;
   padding: 0 8px;
-  border-radius: 5px;
-  background: #11191d;
+  background: #101911;
   color: #eee;
   border: 1px solid #ffffff2b;
   font-variant-numeric: tabular-nums;
@@ -730,7 +603,7 @@
   color: #c1cbd0;
 }
 .timeTotal b {
-  font: 600 27px Barlow;
+  font: 600 27px Display;
   color: var(--aqua);
   margin-right: 4px;
 }
@@ -741,9 +614,8 @@
   display: flex;
   overflow: hidden;
   width: 100%;
-  border-radius: 3px;
   margin: 11px 0 7px;
-  background: #0e171c;
+  background: #0c170d;
   height: 11px;
 }
 .timeStack button {
@@ -774,7 +646,6 @@
   height: 7px;
   width: 7px;
   flex: none;
-  border-radius: 2px;
 }
 .timeKey b {
   font-size: 11px;
@@ -806,7 +677,6 @@
   width: 100%;
   gap: 4px;
   padding: 7px 5px;
-  border-radius: 4px;
 }
 .coverGrid span:first-child {
   text-align: left;
@@ -821,7 +691,6 @@
   font-size: 11px;
   padding: 2px 4px;
   background: #ffffff12;
-  border-radius: 3px;
 }
 .coverGrid.usedRoute {
   color: var(--aqua);
@@ -868,7 +737,7 @@
 .compare {
   padding: 10px 18px;
   border-bottom: 1px solid var(--line);
-  background: #14191c;
+  background: #141b17;
 }
 .compare select,
 .stopSelect select {
@@ -880,7 +749,6 @@
 }
 .compare select {
   padding: 5px 7px;
-  border-radius: 4px;
   border: 1px solid #ffffff21;
   max-width: 65%;
 }
@@ -938,7 +806,6 @@
   height: 6px;
   background: #414549;
   flex: 1;
-  border-radius: 1px;
 }
 .earScale .audible {
   background: #83cbbf;
@@ -956,10 +823,9 @@
   color: #b2c0c7;
 }
 .trackInfo {
-  background: #0f1418a8;
+  background: #0e150fa8;
   padding: 8px 10px 3px;
   margin: 9px 0 2px;
-  border-radius: 5px;
 }
 .weightDetail summary {
   cursor: pointer;
@@ -1040,6 +906,7 @@
   outline: 1px solid var(--aqua);
 }
 .stopSelect select {
+  padding: 0;
   opacity: 0;
   position: absolute;
   inset: 0;
@@ -1051,37 +918,9 @@
   padding: 7px 12px;
   top: 52px;
   left: 12px;
-  border-radius: 4px;
-  background: #11161af0;
+  background: #101711f0;
   font-size: 11px;
   color: #e6e6e6;
-}
-@media (max-width: 440px) {
-  .studyControls .studyNext button {
-    padding: 0 4px;
-  }
-  .studyControls .studyNext button svg {
-    display: none;
-  }
-  .studyControls button {
-    padding: 0 4px;
-  }
-  .stopSelect {
-    width: 22px;
-  }
-}
-@media (max-width: 358px) {
-  .labLive .studyControls {
-    gap: 2px;
-  }
-  .labLive .orders {
-    padding: 5px 3px;
-  }
-  .studyControls button,
-  .studyControls .studyNext button {
-    padding: 0 3px;
-    font-size: 9.7px;
-  }
 }
 .mapClues {
   color: var(--aqua);
@@ -1089,7 +928,6 @@
   font-size: 11px;
   margin: 4px 0 7px;
   padding: 5px 8px;
-  border-radius: 4px;
   background: #88d8cc13;
 }
 .mapClues[aria-pressed='true'],
@@ -1104,15 +942,14 @@
   top: 58px;
   left: 16px;
   padding: 7px 12px;
-  background: #11161af2;
+  background: #101711f2;
   font-size: 11px;
-  border-radius: 5px;
   color: var(--aqua);
 }
 .endPlot:hover {
   color: white;
 }
-@media (max-width: 820px), (max-height: 520px) {
+@media (max-height: 520px) {
   .endPlot {
     top: 44px;
     left: 8px;
@@ -1132,7 +969,7 @@
   margin: 9px 0 10px;
 }
 .radioStats b {
-  font: 600 24px 'Barlow Condensed';
+  font: 600 24px Display;
   margin-right: 5px;
   color: white;
 }
@@ -1173,9 +1010,8 @@
   min-width: 0;
   text-align: left;
   border: 1px solid #ffffff12;
-  background: #11161a;
+  background: #101711;
   padding: 7px;
-  border-radius: 5px;
 }
 .callPair .speaker:disabled {
   opacity: 1;
@@ -1225,7 +1061,6 @@
   color: var(--gold);
   font-size: 12px;
   padding: 9px;
-  border-radius: 4px;
   margin: 0 0 10px;
 }
 .boundRead small {
@@ -1242,7 +1077,6 @@
   text-align: left;
   min-height: 50px;
   font-size: 12px;
-  border-radius: 3px;
   padding: 7px;
 }
 .radioEvents button:hover,
@@ -1268,7 +1102,7 @@
   margin: auto;
   border-radius: 50%;
   background: var(--aqua);
-  box-shadow: 0 0 0 3px #171b1f;
+  box-shadow: 0 0 0 3px #141b17;
   z-index: 1;
 }
 .radioEvents .moved i,
@@ -1293,14 +1127,13 @@
 .inspector .pendingCall {
   font-size: 11px;
   padding: 8px;
-  background: #11161a;
+  background: #101711;
   color: #c7cfda;
 }
 .callFilters {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  border-radius: 5px;
-  background: #111519;
+  background: #111511;
   padding: 3px;
   gap: 3px;
   margin-bottom: 8px;
@@ -1310,7 +1143,6 @@
   padding: 6px 3px;
   color: #b2bfc8;
   justify-content: center;
-  border-radius: 4px;
 }
 .callFilters button[aria-pressed='true'] {
   color: var(--aqua);
@@ -1323,7 +1155,7 @@
 .radioRow svg {
   color: var(--aqua);
 }
-@media (max-width: 365px), (min-width: 861px) and (max-width: 1300px) {
+@media (max-width: 1300px) {
   .inspector .mindTabs {
     padding: 0 9px;
     gap: 2px;
@@ -1354,7 +1186,7 @@
 .callTools .mapClues {
   padding: 6px 8px;
 }
-@media (max-width: 369px), (min-width: 861px) and (max-width: 1300px) {
+@media (max-width: 1300px) {
   .callTools .mapClues {
     padding: 5px;
     font-size: 10px;
@@ -1389,7 +1221,6 @@
   cursor: pointer;
   font-weight: 500;
   padding: 9px 10px;
-  border-radius: 4px;
   background: #122123;
   color: #e0eeed;
 }
@@ -1448,7 +1279,6 @@
 }
 .watchBar {
   background: #494a40;
-  border-radius: 3px;
   height: 4px;
   margin: 7px 0 3px;
   overflow: hidden;
@@ -1466,7 +1296,7 @@
 .returnLink:hover {
   color: white;
 }
-@media (max-width: 369px), (min-width: 861px) and (max-width: 1300px) {
+@media (max-width: 1300px) {
   .callFilters button {
     font-size: 11px;
     padding: 6px 2px;
@@ -1476,7 +1306,6 @@
 .partnerChoice {
   font-size: 12px;
   background: #ffffff05;
-  border-radius: 4px;
   margin: 8px 0;
 }
 .partnerChoice summary {
@@ -1520,7 +1349,6 @@
 .cohesionTrack {
   margin: 6px 0;
   background: #101c20;
-  border-radius: 2px;
   overflow: hidden;
 }
 .cohesionTrack div {
@@ -1537,11 +1365,9 @@
   border: 0;
   font-weight: 500;
   padding: 6px;
-
   font-size: 11px;
   background: #ffffff0b;
   color: #bdcccf;
-  border-radius: 3px;
 }
 .formationLog .formationReplies button:enabled:hover {
   background: #ffffff18;
@@ -1565,7 +1391,6 @@
 .commandReview {
   background: #112124;
   border: 1px solid #34494a;
-  border-radius: 5px;
   margin-top: 10px;
   padding: 10px;
   font-size: 12px;
@@ -1591,7 +1416,7 @@
   color: var(--gold);
 }
 .succession strong {
-  font: 600 19px 'Barlow Condensed';
+  font: 600 19px Display;
 }
 .succession span {
   font-size: 11px;

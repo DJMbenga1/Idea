@@ -503,7 +503,7 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
       </div>
       {tool && (
         <div className="coverHint" role="status">
-          {placed.length}/16 · {notice || 'Tap to place. Select a marked object to remove it.'}
+          {placed.length}/16 · {notice || 'Click to place. Select a marked object to remove it.'}
         </div>
       )}
     </div>

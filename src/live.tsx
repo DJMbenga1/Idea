@@ -33,6 +33,8 @@ import { useFigures } from './useFigures'
 import { Inspector, StudyControls, type ReviewRequest } from './inspector'
 import { BattleAudio } from './sound'
 
+const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
+
 export function Live({
   record,
   replay,
@@ -473,75 +475,79 @@ export function Live({
     checkpoint()
     update()
   }
+  const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
   useEffect(() => {
-    const el = canvas.current!,
-      points = new Map<number, number[]>()
+    const el = canvas.current!
     function wheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey) return
       e.preventDefault()
       zoom(Math.exp(-e.deltaY * 0.0015))
     }
-    let tap: number[] | undefined
     function down(e: PointerEvent) {
-      tap = points.size ? undefined : [e.clientX, e.clientY]
+      if (e.button !== 0 || !e.isPrimary) return
       el.setPointerCapture(e.pointerId)
-      points.set(e.pointerId, [e.clientX, e.clientY])
+      drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
     }
     function move(e: PointerEvent) {
-      const p = points.get(e.pointerId)
-      if (!p) return
-      if (tap && Math.hypot(tap[0] - e.clientX, tap[1] - e.clientY) < 5) return
-      tap = undefined
-      const cam = camera.current,
-        s = Math.min(el.clientWidth / 100, el.clientHeight / 50) * cam.zoom
-      const q = [...points].find(([id]) => id !== e.pointerId)?.[1]
-      if (q)
-        zoom(
-          Math.hypot(e.clientX - q[0], e.clientY - q[1]) /
-            Math.max(1, Math.hypot(p[0] - q[0], p[1] - q[1])),
-        )
-      else {
-        opening.current = false
-        follow(undefined)
-        auto(false)
-        cam.x -= (e.clientX - p[0]) / s
-        cam.y -= (e.clientY - p[1]) / s
-      }
-      points.set(e.pointerId, [e.clientX, e.clientY])
+      const p = drag.current
+      if (!p || p.id !== e.pointerId) return
+      const dx = e.clientX - p.x,
+        dy = e.clientY - p.y
+      if (!p.moved && Math.hypot(dx, dy) < 5) return
+      const cam = camera.current
+      const scale = Math.min(el.clientWidth / 100, el.clientHeight / 50) * cam.zoom
+      opening.current = false
+      follow(undefined)
+      auto(false)
+      cam.x -= dx / scale
+      cam.y -= dy / scale
+      drag.current = { id: p.id, x: e.clientX, y: e.clientY, moved: true }
     }
     function up(e: PointerEvent) {
-      if (tap && e.type === 'pointerup') {
+      const p = drag.current
+      if (!p || p.id !== e.pointerId) return
+      drag.current = null
+      if (!p.moved && e.type === 'pointerup') {
         const unit = pick(b, camera.current, el, e.clientX, e.clientY, observer)
         if (unit) {
           if (inspecting && !focus && camera.current.zoom < 4) choose(unit)
           else track(unit)
         }
       }
-      tap = undefined
-      points.delete(e.pointerId)
     }
-    function space(e: KeyboardEvent) {
+    function keydown(e: KeyboardEvent) {
       if (
-        e.code === 'Space' &&
-        !e.repeat &&
-        !confirm &&
-        !(e.target instanceof HTMLButtonElement) &&
-        !(e.target instanceof HTMLSelectElement) &&
-        !(e.target instanceof HTMLInputElement)
-      ) {
-        e.preventDefault()
-        if (flight || plotted != null || (signal != null && watchUntil == null)) reset()
-        pause((v) => !v)
-      }
+        confirm ||
+        b.outcome ||
+        e.defaultPrevented ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        (e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]'))
+      )
+        return
+      if (e.key === '+' || e.key === '=') zoom(1.55)
+      else if (e.key === '-') zoom(1 / 1.55)
+      else if (e.key === '0') reset()
+      else if (/^[1-5]$/.test(e.key)) setSpeed(playbackSpeeds[Number(e.key) - 1])
+      else if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+        if (!e.repeat) {
+          if (flight || plotted != null || (signal != null && watchUntil == null)) reset()
+          pause((v) => !v)
+          checkpoint()
+        }
+      } else return
+      e.preventDefault()
     }
     el.addEventListener('wheel', wheel, { passive: false })
     el.onpointerdown = down
     el.onpointermove = move
     el.onpointerup = up
     el.onlostpointercapture = up
-    window.addEventListener('keydown', space)
+    window.addEventListener('keydown', keydown)
     return () => {
       el.removeEventListener('wheel', wheel)
-      window.removeEventListener('keydown', space)
+      window.removeEventListener('keydown', keydown)
     }
   }, [confirm, b, observer, inspecting, focus, director, plotted, signal, watchUntil, flight])
   useEffect(() => {
@@ -706,6 +712,8 @@ export function Live({
     }
   }, [audio, paused, confirm, b.outcome])
   const treatment = focus && (focus.aid ?? b.units.find((v) => v.aid?.patient === focus)?.aid)
+  const portrait = (u: Unit) =>
+    !lab && u.side ? <span className="unitCode">{b.plan.mission.enemy}</span> : <Avatar s={u.s} />
   const done = b.outcome
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
@@ -728,7 +736,10 @@ export function Live({
                     ? 'Playground'
                     : 'Live operation'}
           </label>
-          <h3>{b.plan.mission.name}</h3>
+          <h3>
+            {b.plan.mission.name}
+            {!lab && <span className="sponsor"> / {b.plan.mission.client}</span>}
+          </h3>
         </div>
         <div className="timer">
           {clock(b.time)} <small>/ {clock(b.duration)}</small>
@@ -771,9 +782,11 @@ export function Live({
               {paused ? <Play /> : <Pause />}
             </button>
             <div className="segments">
-              {[0.25, 0.5, 1, 2, 4].map((v) => (
+              {playbackSpeeds.map((v, i) => (
                 <button
                   key={v}
+                  aria-keyshortcuts={String(i + 1)}
+                  title={v + '× playback [' + (i + 1) + ']'}
                   className={speed === v ? 'on' : ''}
                   onClick={(e) => {
                     setSpeed(v)
@@ -801,9 +814,20 @@ export function Live({
           <canvas aria-label="Battlefield" ref={canvas} />
           <canvas key={software ? 'cpu' : 'gl'} className="actorLayer" ref={actors} aria-hidden />
           <canvas className="actorLayer" ref={hud} aria-hidden />
-          <small className="renderMode">
-            v0.6.10 · {b.rules !== '0.6.10' && 'Legacy physics · '}
-            {software ? 'Software 3D' : 'WebGL 3D'}
+          <div className="viewfinder" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <small
+            className="renderMode"
+            title={software ? 'v0.6.10 · Software 3D' : 'v0.6.10 · WebGL 3D'}
+          >
+            {b.rules !== '0.6.10' && 'Legacy physics · '}
+            <i />
+            {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
+            {focus ? '02' : director ? '03' : '01'}
           </small>
           {inspecting && (
             <div className="fieldMode">
@@ -864,7 +888,7 @@ export function Live({
           {focus && !inspecting && (
             <div className="focusCard">
               <div className="profile">
-                <Avatar s={focus.s} />
+                {portrait(focus)}
                 <div>
                   <b className={focus.side ? 'red' : 'gold'}>{focus.s.name}</b>
                   <small>
@@ -946,16 +970,22 @@ export function Live({
               <Video />
               Director
             </button>
-            <button className="icon" aria-label="Zoom in" onClick={() => zoom(1.55)}>
+            <button className="icon" aria-label="Zoom in" title="Zoom in [+]" onClick={() => zoom(1.55)}>
               <ZoomIn />
             </button>
-            <button className="icon" aria-label="Zoom out" onClick={() => zoom(1 / 1.55)}>
+            <button
+              className="icon"
+              aria-label="Zoom out"
+              title="Zoom out [−]"
+              onClick={() => zoom(1 / 1.55)}
+            >
               <ZoomOut />
             </button>
             <button
               className="icon director overview"
               aria-label="Reset camera"
-              title="Whole battlefield"
+              title="Whole battlefield [0]"
+              aria-keyshortcuts="0"
               onClick={reset}
             >
               <Maximize />
@@ -1046,7 +1076,7 @@ export function Live({
                     ? 'Elimination · active'
                     : b.plan.mission.defend
                       ? 'Defend A · 60s'
-                      : 'Junction A · Hold ' + captureTime + 's'}
+                      : (b.map === 3 ? 'Mill A · Hold ' : 'Junction A · Hold ') + captureTime + 's'}
                 </label>
                 {b.progress.map((n, i) =>
                   b.plan.elimination ? (
@@ -1071,7 +1101,7 @@ export function Live({
                     </div>
                   ) : (
                     <div key={i} className={i ? 'red' : 'gold'}>
-                      <span>{lab ? (i ? 'Red' : 'Gold') : i ? 'Enemy' : 'Allies'}</span>
+                      <span>{lab ? (i ? 'Red' : 'Gold') : i ? b.plan.mission.enemy : 'PMC'}</span>
                       <span className="meter">
                         <i style={{ width: (100 * n) / captureTime + '%' }} />
                       </span>
@@ -1083,10 +1113,10 @@ export function Live({
               <section className="squad">
                 <div className="teamTabs">
                   <button onClick={() => inspect(0)} className={side === 0 ? 'gold' : ''}>
-                    {lab ? 'Gold' : 'Allies'} · {active(0)}
+                    {lab ? 'Gold' : 'PMC'} · {active(0)}
                   </button>
                   <button onClick={() => inspect(1)} className={side === 1 ? 'red' : ''}>
-                    {lab ? 'Red' : 'Enemy'} · {active(1)}
+                    {lab ? 'Red' : b.plan.mission.enemy} · {active(1)}
                   </button>
                 </div>
                 <label className="followLabel">
@@ -1104,7 +1134,7 @@ export function Live({
                       }}
                       className={'row ' + (u === focus ? 'watch' : '')}
                     >
-                      <Avatar s={u.s} />
+                      {portrait(u)}
                       <div className="name">
                         <b>{last(u.s)}</b>
                         <small className={u.down ? 'red' : ''}>

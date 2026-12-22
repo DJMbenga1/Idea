@@ -9,7 +9,7 @@ import { arena, elevation, foundation, objective, radius, type Box, type Point }
 import { last, random, type Plan } from './model'
 import { type Battle, type Unit } from './sim'
 import { clamp, weapons } from './model'
-import { figureScale, type Figures } from './figures'
+import { cameraScale, figureScale, type Figures } from './figures'
 import { limb, pose } from './body'
 
 type Ctx = CanvasRenderingContext2D
@@ -340,7 +340,7 @@ export function Preview({ plan }: { plan: Plan }) {
   useEffect(() => {
     const g = ref.current!.getContext('2d')!
     function paint() {
-      g.setTransform(10, 0, 0, 10, 0, 0)
+      g.setTransform(4, 0, 0, 4, 0, 0)
       ground(
         g,
         plan.mission.map,
@@ -365,7 +365,7 @@ export function Preview({ plan }: { plan: Plan }) {
         g.stroke()
         g.fillStyle = colors[i]
         g.textAlign = 'center'
-        g.font = 'bold 3.4px Inter'
+        g.font = 'bold 3.4px monospace'
         g.fillText(String(i ? plan.mission.count : plan.team.length - plan.reserve), x, cy + 1.2)
       }
     }
@@ -380,8 +380,8 @@ export function Preview({ plan }: { plan: Plan }) {
   return (
     <canvas
       style={{ width: '100%', height: '100%' }}
-      width={1000}
-      height={500}
+      width={400}
+      height={200}
       ref={ref}
       aria-label={plan.elimination ? 'Deployment preview' : 'Approach to junction A'}
     />
@@ -699,16 +699,18 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number) {
   }
   g.globalAlpha = 1
 }
-function prepare(canvas: HTMLCanvasElement, cam: Camera, scale: number) {
+// Share the same raster between terrain and figures. Keep the separate
+// annotation layer at screen resolution so names and orders remain legible.
+function prepare(canvas: HTMLCanvasElement, cam: Camera, scale: number, feed = false) {
   const g = canvas.getContext('2d')!
   const w = canvas.clientWidth,
     h = canvas.clientHeight,
-    dpr = Math.min(devicePixelRatio, 2)
+    dpr = feed ? cameraScale(w, h) : Math.min(devicePixelRatio, 2)
   if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
     canvas.width = Math.floor(w * dpr)
     canvas.height = Math.floor(h * dpr)
   }
-  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  g.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
   g.clearRect(0, 0, w, h)
   g.translate(w / 2, h / 2)
   g.scale(scale, scale)
@@ -751,7 +753,7 @@ export function draw(
   }
   cam.x = width > scale * 100 ? 50 : clamp(cam.x, width / scale / 2, 100 - width / scale / 2)
   cam.y = height > scale * 50 ? 25 : clamp(cam.y, height / scale / 2, 50 - height / scale / 2)
-  const g = prepare(canvas, cam, scale),
+  const g = prepare(canvas, cam, scale, true),
     overlay = prepare(hud, cam, scale)
   ground(g, b.map, b.progress, b.center, b.boxes, b.plan.elimination)
   if (observer) {
@@ -843,9 +845,9 @@ export function draw(
         Math.abs(screenY(b, v) - y) * scale < 26,
     )
     if (u === focus || (!crowded && (scale > 23 || (shown.length <= 5 && width > 610)))) {
-      const name = last(u.s)
+      const name = last(u.s).toUpperCase()
       overlay.textAlign = 'center'
-      overlay.font = '600 11px Inter'
+      overlay.font = '600 12px Terminal, monospace'
       const w = overlay.measureText(name).width
       overlay.fillStyle = '#11161bea'
       overlay.fillRect(-w / 2 - 6, -26, w + 12, 18)

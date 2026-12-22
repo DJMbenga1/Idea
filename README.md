@@ -1,6 +1,22 @@
-# Blackridge
+# Blackridge · Vardania 1986
 
-A single-player browser game about running a private military company in fictional Vardania, March 2005. Follow a round from the muzzle to its last contact. Inspect the material it crossed, the energy it left behind and the changes that affected the next shot.
+> **Desktop only.** Blackridge is designed for a desktop or laptop computer with a keyboard and mouse. Use a browser window of 1280 × 720 or larger. Phones and tablets are unsupported.
+
+A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
+
+## Field terminal
+
+The overview combines the morning report, a dithered aerial photograph of the Orna crossing, the contract register and up to two personnel files, with available staff listed first. The 16 fictional identification photos are digitized at 40 × 40 pixels each.
+
+Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
+
+## Cold War campaign
+
+- **Pick a client each morning.** Each army offers two contracts, including one against a two-person patrol. On day one, choose Dustfall for the U.S. Army or Sawmill for the Soviet Army. You can switch clients the next day. The four sectors rotate through the risk levels, with 12 named operations in total.
+- **Watch the front.** Victory puts the sector under the client's control. Defeat or withdrawal gives it to the opposing army. A timeout leaves it contested. The overview reports the latest outcome and the board tracks sector control. Control records the front line and leaves all contracts available.
+- **Manage both rates.** Winning adds two standing points with the client and subtracts one with the enemy. Every other result costs one point with the client. Each point changes that army’s payout by 5% of base pay, capped at ±20%. Resting leaves both rates unchanged. The briefing previews a win and each report preserves its own rates.
+- **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
+- **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
 ## Physical reality in 0.6.10
 
@@ -60,7 +76,7 @@ Use **Karsk Valley** with the starting teams. Pause the battle and choose **Next
 | Seed | Time | Event | What to check |
 | --- | --- | --- | --- |
 | 42836 | 00:11.47 | Petric · Feed jam | G04-A round 1 is blocked. **Follow clearance** ends at 00:15.00 with the same round in the chamber. |
-| 42836 | 00:12.07 | Cole · Feed jam | G03-A round 9 is blocked while Petric is still clearing her weapon. |
+| 42836 | 00:12.07 | Cole · Feed jam | G03-A round 9 is blocked while Petric is still clearing his weapon. |
 | 42827 | 00:37.25 | Costa · Early reload | Costa stows R01-A with four rounds left. At 00:39.85 R01-B holds 30 and round 26 from R01-A remains chambered. |
 | 42827 | 00:40.60 | Novak · Misfire | Round 16 is discarded. Clearance chambers round 17 at 00:42.42. |
 | 42827 | 00:44.95 | Costa · Shot #26 | The round from R01-A fires with R01-B inserted. |
@@ -134,7 +150,7 @@ Select a **Deputy** in campaign deployment or for either Adaptive squad in the p
 Use Belov Mill with the starting four-on-four teams, Adaptive squad and Reports + cover. Set **Gold deputy** to **Evan Hayes**.
 
 1. With seed **42822**, select **Next command**. Voss falls at **00:43.55**. Hayes issues his first order at **00:45.65**. Cole understands an order at **00:49.42**. Compare with Automatic below. A quicker handover can still leave a soldier waiting longer.
-2. With seed **42826**, set **Noah Cole** to **Veteran** and keep Hayes as deputy. Start the match and select **Anja Petric**. Choose **Next rally**. At **00:35.62**, she starts keeping pace with Cole while Hayes reorganizes. Review both sides in the formation log.
+2. With seed **42826**, set **Noah Cole** to **Veteran** and keep Hayes as deputy. Start the match and select **Andrej Petric**. Choose **Next rally**. At **00:35.62**, he starts keeping pace with Cole while Hayes reorganizes. Review both sides in the formation log.
 
 ## The functioning squad in v0.5.2
 
@@ -163,9 +179,9 @@ Open **Playground** and choose **Reset setup** to restore the four-on-four match
 Use the default scenario with **Pairs only** on both sides and both radios on **Reports + cover**. Keep both sides in Pairs only after resetting for these examples.
 
 1. Start the battle, press **Resolve** and open **Results**. Select **Petric covered Voss · 3.3 m** under Gold. The game replays the exchange at half speed, then pauses.
-2. At **00:09.35**, Voss asks Petric for cover. Expand **Why Petric?** in **Team**. Hayes is his assigned partner, but he is moving. Petric reported the same area and has already stopped. Her score of 7.4 beats Cole’s 5.4 and Hayes’s 5.2.
+2. At **00:09.35**, Voss asks Petric for cover. Expand **Why Petric?** in **Team**. Hayes is his assigned partner, but he is moving. Petric reported the same area and has already stopped. His score of 7.4 beats Cole’s 5.4 and Hayes’s 5.2.
 3. Petric agrees at **00:09.80**. Voss starts moving at **00:10.60** and reaches his stop at **00:11.92**. The gold diamond marks the planned stop. The solid line traces actual movement. The meter shows how much of the move Petric could watch. The clock rounds down from 25 ms simulation steps.
-4. Select **See return offer**. At **00:12.90**, Voss offers to cover Petric. He loses sight before she can move. Use **Watch** to follow his withdrawal. To see Voss cover first aid later, choose **Voss guarded Petric · First aid** in Results.
+4. Select **See return offer**. At **00:12.90**, Voss offers to cover Petric. He loses sight before Petric can move. Use **Watch** to follow his withdrawal. To see Voss cover first aid later, choose **Voss guarded Petric · First aid** in Results.
 5. To follow the exchange live, pause near the start with **Marek Voss** selected. In the menu beside **Next decision**, choose **Next request** and press the button. Continue with **Next bound** and **Next handoff**. A bound is a short move supported by a teammate.
 6. Try **Karsk Valley** with seed **42837** and the same teams. In Red’s results, Nasser offers cover back to Costa at **00:33.67**. Costa moves toward shelter until incoming fire interrupts the move. He travels 4.7 m, including 4.6 m with Nasser watching.
 7. For an interrupted treatment, restore defaults and set seed **42836**. Inspect Karim Nasser’s history. Incoming fire interrupts care for Pavel Novak at **00:33.20**. Nasser returns and stabilizes Novak at **00:45.07**.
@@ -217,7 +233,11 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-The battlefield shows **v0.6.10 · WebGL 3D** or **v0.6.10 · Software 3D**. Both render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+Blackridge contractors wear mixed surplus fatigues, soft caps, bush hats and knit watch caps. Each portrait has a consistent outfit across contracts and replays. The squad leader carries a radio with a whip antenna. Equipping armor adds a flak vest. American patrols wear woodland camouflage and covered helmets, while Soviet patrols wear khaki and plain steel helmets. Clothing and headgear are cosmetic.
+
+Select a soldier in the playground setup to rotate the same model used in battle. Click **Inspect equipment** for a close view.
+
+Terrain and figures share a camera feed of up to 352 × 288 pixels with a monochrome picture, scanlines and a separate full-resolution annotation layer. WebGL and software mode render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -226,9 +246,9 @@ The battlefield shows **v0.6.10 · WebGL 3D** or **v0.6.10 · Software 3D**. Bot
 
 ## Battlefield playground
 
-Select **Playground** in the command sidebar or open `#playground`. The initial scenario is a four-on-four capture match at Belov Mill, seed 42822. The playground saves its settings separately and never settles a campaign contract.
+Select **Playground** in the terminal footer or open `#playground`. The initial scenario is a four-on-four capture match at Belov Mill, seed 42822. The playground saves its settings separately and never settles a campaign contract.
 
-1. Choose one of four maps and an objective. Use **Edit cover** to place up to 16 crates and barricades on the map. Tap a marked object to remove it. Switching terrain removes the extra cover.
+1. Choose one of four maps and an objective. Use **Edit cover** to place up to 16 crates and barricades on the map. Click a marked object to remove it. Switching terrain removes the extra cover.
 2. Set each team to 1–12 operators. Choose training, approach, doctrine and radio settings for each side. The first operator leads. Select a name to change identity, individual training, temperament, partner, role or command. The shield toggles a vest. If both teams use Hold, they may spend the whole match out of sight.
 3. Start the simulation. The playground is spectator-only. Enable **Director** to track the action or select a figure or name from either team. The ring marks the last position known to the selected soldier. Reset the camera for an overview. The speaker enables stereo sound. The droplet toggles graphic blood and limb loss, on by default. It has no effect on the simulation.
 4. In **Results**, select a log entry for a half-speed replay starting up to three seconds earlier. Use **Rematch** to reproduce the original fight, **New seed** to vary it, or **Edit setup** to test a change.
@@ -240,7 +260,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - Gold marks your company. Red marks the patrol. The camera can see everyone, while soldiers need line of sight to engage.
 - Secure a junction by controlling zone A alone for 12 continuous seconds or neutralizing the patrol. The patrol can also capture the zone. On depot defense, keep the patrol from capturing it for one minute.
 - Change doctrine, commit reserves or call for withdrawal over the radio. The field leader's skill and stress influence the delay. You cannot move individual soldiers.
-- Use the playback controls or Space to pause. Scroll or pinch to zoom, drag to pan, or select a name in the field team to follow that operator. Resolve finishes the same simulation immediately.
+- Use the playback controls or Space to pause. Use the mouse wheel or **+ / −** to zoom, drag to pan, or select a name in the field team to follow that operator. Press **0** to reset the camera. Keys **1–5** select the five playback speeds in order. Resolve finishes the same simulation immediately.
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
@@ -342,7 +362,7 @@ The total distance with a guard watching increased by about 50%. Its share of ac
 
 Spacing and firing holds count each active soldier on each step. A quick reversal means returning to a previous plan within fewer than 32 steps (0.8 seconds). That measure counts active time with a ranked plan, ignoring target numbers and involuntary responses. First-shot timing includes intervening changes of target.
 
-All 224 campaign checks finished before the limit. Difficulty still needs tuning. The eight-person team using Advance won all 32 runs in its scenario. These samples describe play in selected setups. The timing and cooperation models are gameplay approximations.
+In the earlier campaign, all 224 checks finished before the limit. Difficulty still needs tuning. The eight-person team using Advance won all 32 runs in its scenario. These samples describe play in selected setups. The timing and cooperation models are gameplay approximations.
 
 ## Implementation
 
@@ -367,6 +387,6 @@ All 224 campaign checks finished before the limit. Difficulty still needs tuning
 
 ## Scope
 
-Campaign contracts use the three original maps and two objectives, with up to 12 company operators and 14 opponents. Belov Mill and elimination are playground options. The mill has open doorways. Soldiers can enter houses after a wall section falls. Crates, low barricades and mill walls can also break. Vegetation at the edges is decorative. Figures are enlarged for readability. The 16 roster identities use four shared facial textures with variation in skin tone, equipment and camouflage. Injury, ballistics and behavior are game approximations.
+Campaign contracts use four maps and two objectives, with up to 12 company operators and 14 opponents. Elimination is a playground option. The mill has open doorways. Soldiers can enter houses after a wall section falls. Crates, low barricades and mill walls can also break. Vegetation at the edges is decorative. Figures are enlarged for readability. The 16 roster identities use four shared facial textures with variation in skin tone, equipment and camouflage. Injury, ballistics and behavior are game approximations.
 
 Generated artwork is under `public/art`. Third-party font, icon and runtime notices are in `public/notices.txt` and included in the standalone build.

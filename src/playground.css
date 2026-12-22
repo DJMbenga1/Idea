@@ -1,5 +1,5 @@
 .playground {
-  background: radial-gradient(ellipse at top, #202528, #101214 72%);
+  background: radial-gradient(ellipse at top, #202528, #0c110f 72%);
   min-height: 100vh;
 }
 .playground header {
@@ -31,10 +31,9 @@
 .seed input {
   width: 104px;
   padding: 9px;
-  background: #101214;
+  background: #0c110f;
   border: 1px solid var(--line);
   color: #eee;
-  border-radius: 4px;
   font: 13px monospace;
 }
 .labTitle {
@@ -78,7 +77,6 @@
   background: var(--gold);
   height: 17px;
   width: 6px;
-  border-radius: 2px;
 }
 .team1 .flag {
   background: var(--red);
@@ -92,7 +90,7 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   padding: 16px 20px;
-  background: #15181b;
+  background: #101612;
 }
 .forceSettings label {
   font-size: 9px;
@@ -145,93 +143,6 @@
 .playground .panel:not(.force) .row {
   min-height: 40px;
   padding-block: 10px;
-}
-@media (max-width: 970px) {
-  .scenario {
-    grid-template-columns: 1fr 1fr;
-  }
-  .scenarioControls {
-    padding: 15px;
-  }
-  .scenarioControls select {
-    max-width: 100%;
-    min-width: 0;
-  }
-  .scenarioControls {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .force .row,
-  .forceSettings {
-    padding: 10px;
-  }
-  .forceSettings label {
-    min-width: 0;
-  }
-  .force .avatar {
-    width: 33px;
-  }
-  .member .name b {
-    font-size: 12px;
-  }
-  .member svg {
-    display: none;
-  }
-}
-@media (max-width: 780px) {
-  .scenario {
-    grid-template-columns: 1fr;
-  }
-  .labTitle p {
-    display: none;
-  }
-  .labHelp {
-    font-size: 11px;
-  }
-  .labTitle button {
-    white-space: nowrap;
-  }
-  .playground header {
-    height: auto;
-    padding: 10px 14px;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .playground header .primary,
-  .playground header .secondary {
-    font-size: 12px;
-    padding: 0 10px;
-    min-height: 35px;
-  }
-  .seed {
-    order: 4;
-    width: 100%;
-    margin: 0;
-    gap: 10px;
-  }
-  .seed input {
-    flex: 1;
-  }
-  .labTitle {
-    padding: 16px 0;
-  }
-  .labTitle h2 {
-    font-size: 25px;
-  }
-  .scenarioControls p {
-    min-height: 0;
-  }
-  .force select {
-    padding: 0 5px;
-  }
-  .force .row {
-    gap: 8px;
-  }
-  .playground header .text {
-    font-size: 11px;
-  }
-  .force .name small {
-    font-size: 10.5px;
-  }
 }
 
 .playground .moment {
@@ -313,30 +224,11 @@
   min-width: 18px;
   min-height: 18px;
   color: #fff;
-  font: 16px Inter;
+  font: 16px Terminal;
   z-index: 2;
 }
 .placing .mark:hover {
   background: #a63f33;
-}
-@media (max-width: 970px) {
-  .coverTools,
-  .coverHint {
-    padding: 7px 10px;
-    gap: 9px;
-  }
-  .coverTools .segments button {
-    font-size: 11px;
-    padding-inline: 5px;
-    white-space: nowrap;
-  }
-  .coverTools small,
-  .coverHint {
-    font-size: 10px;
-  }
-  .coverTools .text {
-    font-size: 11px;
-  }
 }
 .playground .dialog:has(.inspection) {
   width: min(960px, 100%);
@@ -365,7 +257,6 @@
   min-width: 0;
   background: radial-gradient(ellipse at 50% 35%, #57594d, #343832 49%, #16191a 91%);
   overflow: hidden;
-  border-radius: 6px;
   border: 1px solid var(--line);
 }
 .inspection:before {
@@ -408,7 +299,6 @@
 .inspection small {
   background: #141617b8;
   padding: 6px 9px;
-  border-radius: 4px;
 }
 .inspection small {
   font-size: 10px;
@@ -417,23 +307,6 @@
   left: 10px;
   color: #ddd;
   pointer-events: none;
-}
-@media (max-width: 760px) {
-  .playground .dialog .flow:has(.inspection) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .inspection {
-    min-height: 300px;
-  }
-  .playground .dialog:has(.inspection) {
-    width: min(100%, 490px);
-  }
-  .editSettings .field select {
-    min-width: 0;
-  }
-  .playground .dialog:has(.inspection) .padding {
-    padding: 14px;
-  }
 }
 .reportHint {
   display: block;
@@ -446,7 +319,6 @@
   gap: 16px;
   background: #121516;
   padding: 17px;
-  border-radius: 6px;
 }
 .reportStats label {
   margin-bottom: 7px;
@@ -465,25 +337,13 @@
 .reportRow .name:nth-last-child(2) {
   text-align: right;
 }
-@media (max-width: 780px) {
-  .reportRow .name b,
-  .playground .dialog .moment {
-    font-size: 12px;
-  }
-  .reportStats {
-    font-size: 12px;
-  }
-  .reportStats label {
-    font-size: 9px;
-  }
-}
 .radioSetting {
   display: flex;
   align-items: center;
   gap: 8px;
   color: #c9d0d4;
   padding: 0 20px 12px;
-  background: #15181b;
+  background: #101612;
   font-size: 12px;
 }
 .radioSetting svg {
@@ -492,11 +352,6 @@
 .radioSetting select {
   margin-left: auto;
   max-width: 60%;
-}
-@media (max-width: 640px) {
-  .radioSetting {
-    padding: 0 10px 10px;
-  }
 }
 .teamRecap {
   padding: 12px 20px 14px;
@@ -521,7 +376,6 @@
   width: 100%;
   border: 1px solid #344642;
   background: #192927;
-  border-radius: 5px;
   margin-top: 10px;
   padding: 9px 11px;
   font-weight: 500;
@@ -535,21 +389,11 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 480px) {
-  .teamRecap {
-    padding: 12px;
-    font-size: 11px;
-  }
-  .radioHighlight {
-    font-size: 11px;
-  }
-}
 
 .pairEditor {
   background: #162628;
   padding: 12px;
   border: 1px solid #34504e;
-  border-radius: 6px;
   display: grid;
   gap: 10px;
 }

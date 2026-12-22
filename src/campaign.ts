@@ -1,5 +1,10 @@
 import {
   cash,
+  missions,
+  type Mission,
+  type Standing,
+  type Faction,
+  armies,
   clamp,
   last,
   soldier,
@@ -43,10 +48,13 @@ export type Report = {
   cost: number
   rep: number
   results: Result[]
+  standing: Standing
 }
 export interface Company {
   day: number
   funds: number
+  control: Partial<Record<number, Faction>>
+  standing: Standing
   seed: number
   rep: number
   leader: number
@@ -61,7 +69,27 @@ export interface Company {
   battle?: RecordBattle
   victories: number
 }
-export const key = 'blackridge.company.v1'
+export const key = 'blackridge.company.1986.v1'
+// The first 1986 build saved full names in messages, accounts and replay plans
+// as well as in the squad. Keep its IDs, attributes and battle history intact.
+const formerNames: Record<string, string> = {
+  Anja: 'Andrej',
+  Amina: 'Moussa',
+  Nora: 'Sean',
+  Mira: 'Stefan',
+  Awa: 'Idrissa',
+  Maeve: 'Patrick',
+}
+export function loadCompany(raw: string | null): Company {
+  if (!raw) return createCompany()
+  return (
+    JSON.parse(raw, (_, value) =>
+      typeof value === 'string'
+        ? value.replace(/\b(Anja|Amina|Nora|Mira|Awa|Maeve)(?= )/g, (name) => formerNames[name])
+        : value,
+    ) ?? createCompany()
+  )
+}
 export const maxTeam = 12
 export const payroll = (c: Company) => c.team.reduce((sum, s) => sum + s.pay + (s.training ? 40 : 0), 0)
 export const available = (c: Company) => c.pool.filter((s) => c.rep >= 30 || s.pay <= 150)
@@ -71,6 +99,8 @@ export function createCompany(): Company {
   return {
     day: 1,
     funds: 8000,
+    control: {},
+    standing: { USA: 0, USSR: 0 },
     rep: 0,
     leader: 0,
     team: [soldier(0), soldier(1)],
@@ -84,21 +114,21 @@ export function createCompany(): Company {
     inbox: [
       {
         day: 1,
-        title: 'First contracts available',
-        body: 'We have three offers in Vardania. Start with Operation Dustfall in Karsk Valley. Send both founders and watch their first contact. Rotate the wounded out before you take another job. Offers refresh each morning.',
+        title: 'Contract terms received from both liaison offices',
+        body: 'U.S. and Soviet liaison officers have submitted separate requests for local security teams. Each office will pay $2,400 for a two-person detail. The American assignment is at Karsk Valley and the Soviet assignment is at Belov Mill. Sign one agreement only. Unaccepted offers lapse at the end of the day.',
         link: 'Contracts',
         read: false,
       },
       {
         day: 1,
-        title: 'Recruitment shortlist ready',
+        title: 'Four operators seeking work',
         body: 'Four candidates have submitted their terms. A new shortlist arrives every four days. Check daily pay before signing. One more rifle could make a difference on the first deployment.',
         link: 'Recruitment',
         read: false,
       },
       {
         day: 1,
-        title: 'Company funds transferred',
+        title: 'Founding capital received',
         body: 'The founding partners have released $8,000. Wages are paid at the end of every day, even on rest days. All field operations take one day. Keep a reserve for ammunition and medical costs.',
         link: 'Finances',
         read: false,
@@ -191,6 +221,21 @@ export function advance(c: Company, deployed: number[] = []) {
     )
   }
 }
+export const offers = (c: Company) =>
+  missions(c.day, c.rep, c.seed, c.standing).sort((a, b) => a.level - b.level)
+
+export function afterContract(standing: Standing, m: Mission, win: boolean): Standing {
+  return {
+    ...standing,
+    [m.client]: clamp(standing[m.client] + (win ? 2 : -1), -4, 4),
+    [m.enemy]: clamp(standing[m.enemy] - (win ? 1 : 0), -4, 4),
+  }
+}
+export function bulletin(m: Mission, outcome: Outcome) {
+  if (outcome === 'Timed out') return m.location + ' is contested.'
+  const victor = outcome === 'Secured' ? m.client : m.enemy
+  return 'The ' + armies[victor] + ' controls ' + m.location + '.'
+}
 export function settle(c: Company, b: Battle) {
   if (!b.outcome || !c.battle || c.battle.plan.mission.seed !== b.plan.mission.seed) return
   const win = b.outcome === 'Secured',
@@ -274,7 +319,10 @@ export function settle(c: Company, b: Battle) {
     })
   }
   if (!c.team.some((s) => s.id === c.leader)) c.leader = c.team[0]?.id ?? -1
-  if (income) post(c, m.name + ' · contract', income)
+  if (b.outcome === 'Timed out') delete c.control[m.map]
+  else c.control[m.map] = win ? m.client : m.enemy
+  c.standing = afterContract(c.standing, m, win)
+  if (income) post(c, m.name + ' · ' + m.client, income)
   if (cost) post(c, m.name + ' · medical & ammunition', -cost)
   c.reports.unshift({
     day: c.day,
@@ -282,16 +330,19 @@ export function settle(c: Company, b: Battle) {
     cost,
     rep,
     results,
+    standing: { ...c.standing },
     record: { rules: b.rules, plan: b.plan, commands: b.orders, tick: b.tick },
     outcome: b.outcome,
     reason:
       b.outcome === 'Withdrawn'
         ? 'Withdrawal acknowledged.'
         : b.outcome === 'Timed out'
-          ? 'Time expired with the road still contested.'
+          ? 'Time expired with the objective still contested.'
           : b.progress.some((n) => n >= captureTime - 1e-8)
             ? win
-              ? 'Your squad secured the junction.'
+              ? m.map === 3
+                ? 'Your squad secured the mill.'
+                : 'Your squad secured the junction.'
               : 'The patrol captured zone A.'
             : m.defend && b.time >= b.duration && win
               ? 'Your squad held the depot for the full minute.'
@@ -305,7 +356,8 @@ export function settle(c: Company, b: Battle) {
   mail(
     c,
     'Operation ' + m.name + ' · ' + b.outcome,
-    'Field return ' +
+    bulletin(m, b.outcome) +
+      ' Field return ' +
       cash(income - cost) +
       ' before payroll. ' +
       results.filter((r) => r.status === 'Killed').length +

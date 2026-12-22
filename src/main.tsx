@@ -1,30 +1,10 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  LayoutDashboard,
-  Mail,
-  Users,
-  UserPlus,
-  Package,
-  ClipboardList,
-  Wallet,
-  Settings,
-  CalendarDays,
-  ChevronsRight,
-  GraduationCap,
-  Menu,
-  X,
-  ArrowLeft,
-  MapPin,
-  BookOpen,
-  ArrowRight,
-  Medal,
-  Crosshair,
-  Swords,
-} from 'lucide-react'
+import { ChevronsRight, ArrowLeft, ArrowRight } from 'lucide-react'
 import { currentRules, cash, date, rank, type Mission, type RecordBattle } from './model'
 import {
   createCompany,
+  loadCompany,
   advance,
   key,
   payroll,
@@ -49,38 +29,12 @@ import {
   Reports,
   Profile,
   Debrief,
-  Stars,
 } from './ui'
 import { Live } from './live'
 import './style.css'
 import { Playground } from './playground'
 
-const groups: [string, [Page, typeof Mail][]][] = [
-  [
-    'Command',
-    [
-      ['Overview', LayoutDashboard],
-      ['Inbox', Mail],
-      ['Contracts', Crosshair],
-    ],
-  ],
-  [
-    'Company',
-    [
-      ['Personnel', Users],
-      ['Recruitment', UserPlus],
-      ['Armory', Package],
-      ['Training', GraduationCap],
-    ],
-  ],
-  [
-    'Records',
-    [
-      ['Finances', Wallet],
-      ['Reports', ClipboardList],
-    ],
-  ],
-]
+import './terminal.css'
 const pages = {
   Overview,
   Inbox,
@@ -92,10 +46,11 @@ const pages = {
   Finances: Finance,
   Reports,
 }
+const programs = Object.keys(pages) as Page[]
 type Dialog = 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
 function start(): Company {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null') ?? createCompany()
+    return loadCompany(localStorage.getItem(key))
   } catch {
     return createCompany()
   }
@@ -105,7 +60,6 @@ function App() {
     [saved, setSaved] = useState(true),
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog>(),
-    [drawer, open] = useState(false),
     [index, setIndex] = useState(0)
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
@@ -133,7 +87,6 @@ function App() {
     show(undefined)
     brief(undefined)
     report(undefined)
-    open(false)
     window.scrollTo(0, 0)
   }
   const ui: UI = {
@@ -152,6 +105,32 @@ function App() {
       show('profile')
     },
   }
+  const end = bankrupt(c)
+  useEffect(() => {
+    if (c.battle || replay || modal) return
+    const keydown = (e: KeyboardEvent) => {
+      if (
+        e.altKey ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.repeat ||
+        (e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]'))
+      )
+        return
+      const key = e.key.toLowerCase()
+      if (key === 'escape') {
+        brief(undefined)
+        report(undefined)
+      } else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
+      else if (key === '+' && !end) go('Recruitment')
+      else if (key === 'm') show('manual')
+      else if (key === 's') show('settings')
+      else if (key === 'n' && !end) show('advance')
+      else if (key === 'p') location.hash = 'playground'
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  }, [c.battle, replay, modal, end])
   const record = replay ?? c.battle
   if (record)
     return (
@@ -172,7 +151,6 @@ function App() {
         }}
       />
     )
-  const unread = c.inbox.filter((m) => !m.read).length
   const Screen = pages[page]
   const s = c.team.find((t) => t.id === index),
     msg = c.inbox[index],
@@ -185,135 +163,53 @@ function App() {
       </Modal>
     )
   }
-  const end = bankrupt(c)
   return (
     <>
-      {drawer && <div className="veil" onClick={() => open(false)} />}
-      <aside className={drawer ? 'nav shown' : 'nav'}>
-        <button className="brand" onClick={() => go('Overview')}>
-          <img src="/crest.svg" alt="" />
-          <span>
-            Blackridge<small>PMC Manager · v0.6.10</small>
-          </span>
-        </button>
-        <button aria-label="Close menu" className="icon mobile close" onClick={() => open(false)}>
-          <X />
-        </button>
-        <nav>
-          {groups.map(([name, links]) => (
-            <div key={name}>
-              <label>{name}</label>
-              {links.map(([p, Icon]) => (
-                <button
-                  key={p}
-                  className={(r ? 'Reports' : job ? 'Contracts' : page) === p ? 'selected' : ''}
-                  onClick={() => go(p)}
-                >
-                  <Icon />
-                  {p}
-                  {p === 'Inbox' && unread > 0 && <span className="badge">{unread}</span>}
-                  {p === 'Contracts' && <span className="navcount">3</span>}
-                </button>
-              ))}
-            </div>
-          ))}
-          <div className="sandboxNav">
-            <button className="gold" onClick={() => (location.hash = 'playground')}>
-              <Swords />
-              Playground
-            </button>
-          </div>
-        </nav>
-        <div className="bottom">
-          <button
-            onClick={() => {
-              show('manual')
-              open(false)
-            }}
-          >
-            <BookOpen />
-            Field manual
-          </button>
-          <button
-            onClick={() => {
-              show('settings')
-              open(false)
-            }}
-          >
-            <Settings />
-            Settings
-          </button>
-        </div>
-      </aside>
       <div className="body">
-        <header>
-          <button className="icon mobile" aria-label="Menu" onClick={() => open(true)}>
-            <Menu />
+        <header className="systemLine">
+          <button className="brand" onClick={() => go('Overview')}>
+            Blackridge<span> / Operations terminal</span>
           </button>
-          <div className="day">
-            <CalendarDays />
-            <div>
-              <label>Day {String(c.day).padStart(2, '0')}</label>
-              <b>{date(c.day)}</b>
-            </div>
-          </div>
           <span className="spacer" />
-          <button className="topMetric" onClick={() => go('Finances')}>
-            <Wallet />
-            <div>
-              <label>Balance</label>
-              <b>{cash(c.funds)}</b>
-            </div>
-          </button>
-          <button
-            className="topMetric reputation"
-            onClick={() => go('Reports')}
-            title={c.rep + ' reputation points'}
-          >
-            <Medal />
-            <div>
-              <label>Reputation</label>
-              <Stars rep={c.rep} />
-            </div>
-          </button>
-          <button className="primary" disabled={end} onClick={() => show('advance')}>
-            Advance day
-            <ChevronsRight />
-          </button>
+          <span className="today">
+            {date(c.day)} <span> &nbsp; Day {String(c.day).padStart(3, '0')}</span>
+          </span>
         </header>
+        <nav className="programs" aria-label="Company">
+          {programs.map((p, i) => (
+            <button
+              key={p}
+              aria-keyshortcuts={String(i + 1)}
+              aria-current={(r ? 'Reports' : job ? 'Contracts' : page) === p ? 'page' : undefined}
+              onClick={() => go(p)}
+            >
+              <span>{i + 1}</span>
+              {p}
+            </button>
+          ))}
+        </nav>
         <main>
-          <div className="heading">
-            {(job || r) && (
-              <button
-                aria-label="Back"
-                className="icon"
-                onClick={() => {
-                  brief(undefined)
-                  report(undefined)
-                }}
-              >
-                <ArrowLeft />
-              </button>
-            )}
-            <h2>
-              {job
-                ? 'Operation ' + job.name
-                : r
-                  ? 'After-action report'
-                  : page === 'Overview'
-                    ? 'Command overview'
-                    : page}
-            </h2>
-            <span className="spacer" />
-            {page === 'Overview' && !job && !r ? (
-              <div className="sector">
-                <MapPin size={16} />
-                Vardania <span>/</span> Northern Sector
-              </div>
-            ) : (
-              <small className="tablet">{saved ? 'Autosaved' : 'Session only'}</small>
-            )}
-          </div>
+          {(job || r || page !== 'Overview' || end) && (
+            <div className="heading">
+              {(job || r) && (
+                <button
+                  aria-label="Back"
+                  className="icon"
+                  onClick={() => {
+                    brief(undefined)
+                    report(undefined)
+                  }}
+                >
+                  <ArrowLeft />
+                </button>
+              )}
+              <h2>{job ? 'Operation ' + job.name : r ? 'After-action report' : page}</h2>
+              <span className="spacer" />
+              <small className="tablet">
+                {cash(c.funds)} · Rank {rank(c.rep)} · {saved ? 'Saved' : 'Session only'}
+              </small>
+            </div>
+          )}
           {!saved && (
             <p className="red">Storage is unavailable. Keep this tab open to retain progress.</p>
           )}
@@ -354,6 +250,21 @@ function App() {
             <Screen key={c.day} ui={ui} />
           )}
         </main>
+        <footer className="shortcuts">
+          <button onClick={() => show('manual')}>
+            <kbd>M</kbd>Manual
+          </button>
+          <button onClick={() => (location.hash = 'playground')}>
+            <kbd>P</kbd>Playground
+          </button>
+          <button onClick={() => show('settings')}>
+            <kbd>S</kbd>Settings
+          </button>
+          <span className="spacer" />
+          <button disabled={end} onClick={() => show('advance')}>
+            <kbd>N</kbd>Advance day
+          </button>
+        </footer>
       </div>
       {modal === 'profile' && s && dialog('Personnel file', <Profile ui={ui} s={s} />)}
       {modal === 'read' &&
@@ -375,11 +286,33 @@ function App() {
         dialog(
           'Field manual',
           <>
+            <h3>Vardania, March 1986</h3>
+            <p>
+              War broke out when the Soviet Army crossed the Orna. U.S. troops are fighting back.
+              Blackridge is an independent private military company. Each day each army offers two jobs,
+              including one small patrol. Pick one client per day. You can switch sides tomorrow.
+            </p>
+            <p>
+              A win adds two points of standing with your client and costs one with the enemy. Failure or
+              withdrawal costs one with the client. Each point changes that army’s offers by 5%, up to
+              20% in either direction. Rest leaves standing unchanged.
+            </p>
+            <p>
+              Victory puts the sector under your client’s control. Defeat or withdrawal gives it to the
+              enemy. A timeout leaves the sector contested. Check the contract board to see who holds
+              each sector.
+            </p>
             <h3>Build Blackridge</h3>
             <p>
               Start with a pair of founders. Open a contract, choose your field team and deploy. The goal
-              is to reach five stars while staying solvent. Every 30 reputation points unlock another
-              rank and larger contracts. You can keep playing after rank five.
+              is to reach rank five while staying solvent. Every 30 reputation points unlock another rank
+              and larger contracts. You can keep playing after rank five.
+            </p>
+            <h3>Keyboard</h3>
+            <p>
+              Keys 1 through 9 open the corresponding menu. On Overview, use the up and down arrows to
+              select a contract and Enter to review it. Escape closes a file. M opens this manual, P
+              opens the playground, S opens settings and N opens the next-day confirmation.
             </p>
             <h3>Command by radio</h3>
             <p>
@@ -392,15 +325,16 @@ function App() {
               Issue squad orders from the radio bar. Stress and low leadership delay responses. A
               withdrawal ends the mission without payment when acknowledged. Space pauses the simulation.
               Choose Soldier for a close-up, Director to follow the action or Map for the whole
-              battlefield. Select a figure or roster name to follow that soldier. Scroll or pinch to zoom
-              and drag to pan. The droplet button hides blood and limb loss without changing injuries.
+              battlefield. Select a figure or roster name to follow that soldier. Drag to pan. Use the
+              mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
+              The droplet button hides blood and limb loss without changing injuries.
             </p>
             <h3>Battlefield playground</h3>
             <p>
               Test a matchup without risking your company. Edit cover on the map and choose each team's
               approach, training and equipment. Select a soldier to change their temperament, assign a
               partner or choose a preferred role. The inspector opens with the leader selected. Pick
-              another name, tap a map figure or use the arrows to switch soldiers. In Intent, choose a
+              another name, click a map figure or use the arrows to switch soldiers. In Intent, choose a
               second soldier under Compare to see both at the same time. Switch to Roster for the field
               log and score.
             </p>
