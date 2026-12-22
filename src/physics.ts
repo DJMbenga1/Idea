@@ -160,7 +160,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     hit.response.channel = permanentTrack(hit, b.revision >= 11)
   const flow =
     b.revision >= 11 && 'body' in hit && hit.response?.channel && track
-      ? initialFlow(hit.response.channel, track, track.remainder > 0)
+      ? initialFlow(hit.response.channel, track, track.remainder > 0, b.revision >= 12)
       : undefined
   u.wounds.push({
     ...(flow ? { flow } : {}),
@@ -528,7 +528,7 @@ function resolve(b: Battle, s: Segment) {
       r,
       s.fragment,
       weapons[r.from.s.gun].penetration,
-      b.revision >= 11,
+      b.revision >= 12 ? 'geometry' : b.revision >= 11,
     )
     record(b, incident, name + ' debris · piece ' + (piece + 1), result, after, {
       fragment,

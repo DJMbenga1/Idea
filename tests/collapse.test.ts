@@ -271,25 +271,33 @@ test('a fragment resting on high cover falls again if the supporting cover is re
   assert.ok(onRubble(b, p))
 })
 
-test('an exposed mill section buckles after the triggering shot and the whole sequence replays', () => {
-  const plan = toPlan({ ...defaults(), seed: 42822 })
-  const b = new Battle(plan)
-  while (!b.outcome && !b.collapses.some((e) => e.cause === 'Support')) b.step()
-  const failure = b.collapses.at(-1)!
-  assert.equal(failure.cause, 'Support')
-  assert.equal(failure.tick / hz, 73.925)
-  const copy = resume({ plan, commands: [], tick: b.tick - 1 }, false)
-  assert.equal(copy.collapses.length, 4)
-  assert.ok(copy.unstable.some((j) => j.due === b.tick))
-  assert.ok(!occurred(copy, copy.units[0], 'collapse'))
-  copy.step()
-  assert.ok(occurred(copy, copy.units[0], 'collapse'))
-  assert.ok(!occurred(copy, copy.units[0], 'breach'))
-  assert.deepEqual(copy.collapses, b.collapses)
-  assert.deepEqual(copy.boxes, b.boxes)
-  assert.ok(failure.support!.before < failure.support!.load)
-  assert.equal(failure.source.shot, 31)
-})
+for (const [rules, seconds, prior, shot] of [
+  ['0.6.11', 73.925, 4, 31],
+  ['0.6.12', 52.825, 3, 17],
+] as const)
+  test(
+    rules +
+      ' · an exposed mill section buckles after the triggering shot and the whole sequence replays',
+    () => {
+      const plan = toPlan({ ...defaults(), seed: 42822 })
+      const b = new Battle(plan, rules)
+      while (!b.outcome && !b.collapses.some((e) => e.cause === 'Support')) b.step()
+      const failure = b.collapses.at(-1)!
+      assert.equal(failure.cause, 'Support')
+      assert.equal(failure.tick / hz, seconds)
+      const copy = resume({ plan, rules, commands: [], tick: b.tick - 1 }, false)
+      assert.equal(copy.collapses.length, prior)
+      assert.ok(copy.unstable.some((j) => j.due === b.tick))
+      assert.ok(!occurred(copy, copy.units[0], 'collapse'))
+      copy.step()
+      assert.ok(occurred(copy, copy.units[0], 'collapse'))
+      assert.ok(!occurred(copy, copy.units[0], 'breach'))
+      assert.deepEqual(copy.collapses, b.collapses)
+      assert.deepEqual(copy.boxes, b.boxes)
+      assert.ok(failure.support!.before < failure.support!.load)
+      assert.equal(failure.source.shot, shot)
+    },
+  )
 
 test('v0.6.7 replay · a second wall gives way before the first roof drops and both piles settle on replay', () => {
   const plan = toPlan({ ...defaults(), map: 0, seed: 42830 })

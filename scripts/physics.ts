@@ -21,6 +21,9 @@ const totals = {
   punctures: 0,
   cracks: 0,
   flowChecks: 0,
+  flowCells: 0,
+  clottedChannels: 0,
+  headerFalls: 0,
   fracturedHeaders: 0,
   splits: 0,
   channels: 0,
@@ -105,6 +108,11 @@ for (let i = 0; i < runs; i++) {
         assert.ok(flow.retained.every((q) => q >= 0 && Number.isFinite(q)))
         assert.ok(Math.abs(flow.lost - flow.drained - flow.retained.reduce((s, v) => s + v, 0)) < 1e-7)
         lost += flow.lost
+        assert.ok(flow.path && flow.path.edges.length === flow.capacity.length + 1)
+        assert.ok(flow.path.bound.every((v, i) => v >= 0 && v <= flow.retained[i] + 1e-10))
+        assert.ok(flow.path.seal >= 0 && flow.path.seal <= 1 + 1e-10)
+        totals.flowCells += flow.retained.length
+        if (flow.path.bound.some((v) => v > 0)) totals.clottedChannels++
         totals.flowChecks++
       }
     assert.ok(Math.abs(lost + u.blood - 100) < 1e-7)
@@ -187,6 +195,9 @@ for (let i = 0; i < runs; i++) {
                 split.fraction > 0 &&
                 split.fraction < 1,
             )
+            assert.ok(split.cut && split.work! > split.limit! && split.cut.length > 0)
+            const [a, b] = split.cut.pieces
+            assert.ok(Math.abs(split.fraction - a.area / (a.area + b.area)) < 1e-10)
             totals.splits++
           }
           debrisCounts[fall]++
@@ -408,6 +419,7 @@ for (let i = 0; i < runs; i++) {
       if (walls.some((w) => w.beam?.fractures?.length)) totals.fracturedHeaders++
       for (const wall of walls)
         for (const fracture of wall.beam?.fractures ?? []) {
+          assert.ok(fracture.at != null && fracture.at > 0 && fracture.at < 1)
           assert.ok(fracture.demand > fracture.limit)
           assert.equal(wall.beam!.demand[fracture.span], 0)
         }
@@ -427,6 +439,7 @@ for (let i = 0; i < runs; i++) {
       totals.wallFailures++
     }
     if (e.cause === 'Roof') totals.roofFailures++
+    if (e.cause === 'Header') totals.headerFalls++
     assert.equal(
       e.settled != null,
       e.fragments.every((p) => p.resting),

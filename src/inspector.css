@@ -2125,3 +2125,8 @@
 .flowBars > span {
   padding: 6px;
 }
+.flowReport .pathPlot {
+  width: 100%;
+  fill: currentColor;
+  font-size: 11px;
+}

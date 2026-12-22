@@ -1,18 +1,18 @@
 import type { Box, Point } from './arena'
 import type { Fragment } from './collapse'
 
-import { outline, thickness, solid, solidContact } from './tumble'
+import { footprintLocal, outline, thickness, solid, solidContact } from './tumble'
 export { outline, thickness }
 // The broad phase encloses the prism at every orientation. Fragment z tracks its lowest vertex.
 export const reach = (p: Fragment) =>
-  (p.rotation ? Math.hypot(p.width, p.depth, thickness(p)) : Math.hypot(p.width, p.depth)) / 2
+  p.sectionShape
+    ? Math.max(...p.sectionShape.vertices.map(([x, y]) => Math.hypot(x, y, thickness(p) / 2)))
+    : (p.rotation ? Math.hypot(p.width, p.depth, thickness(p)) : Math.hypot(p.width, p.depth)) / 2
 export function corners(p: Fragment) {
   if (p.rotation) return solid(p).hull
   const c = Math.cos(p.angle),
     s = Math.sin(p.angle)
-  return outline.map(([u, v]) => {
-    const a = (u - 0.5) * p.width,
-      d = (v - 0.5) * p.depth
+  return footprintLocal(p).map(([a, d]) => {
     return { x: p.x + a * c - d * s, y: p.y + a * s + d * c }
   })
 }

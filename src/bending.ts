@@ -1,7 +1,7 @@
 // Vertical displacement and slope at each bay center. Four-by-four
 // Euler-Bernoulli elements share both degrees of freedom at interior nodes.
 // Game loads use a displacement scale of 10 mm per unit of spring travel.
-export type Fracture = { span: number; demand: number; limit: number }
+export type Fracture = { span: number; demand: number; limit: number; at?: number }
 export type Bending = {
   attached?: boolean[]
   demand: number[]

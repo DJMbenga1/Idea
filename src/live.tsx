@@ -822,9 +822,9 @@ export function Live({
           </div>
           <small
             className="renderMode"
-            title={software ? 'v0.6.11 · Software 3D' : 'v0.6.11 · WebGL 3D'}
+            title={software ? 'v0.6.12 · Software 3D' : 'v0.6.12 · WebGL 3D'}
           >
-            {b.rules !== '0.6.11' && 'Legacy physics · '}
+            {b.rules !== '0.6.12' && 'Legacy physics · '}
             <i />
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
             {focus ? '02' : director ? '03' : '01'}

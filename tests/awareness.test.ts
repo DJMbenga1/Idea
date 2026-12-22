@@ -204,46 +204,54 @@ test('plan continuity drops immediately with incoming fire', () => {
   decide(b, u, false)
   assert.ok(u.mind.options.every((o) => !('Continue current plan' in o.factors)))
 })
-test('event stepping finds the first matching tick and inspecting observations leaves replay identical', () => {
-  const plan = pairsReplay(42846),
-    b = new Battle(plan)
-  const seen = new Map<string, number>()
-  while (!b.outcome) {
-    b.step()
-    const u = b.units[0]
-    for (const s of stops) if (occurred(b, u, s) && !seen.has(s)) seen.set(s, b.tick)
-    for (const v of b.units) {
-      const m = v.mind
-      assert.ok(m.archive.length <= 10)
-      assert.ok(m.contacts.every((c) => c.trail.length <= 10))
-      assert.equal(new Set(m.contacts.map((c) => c.number)).size, m.contacts.length)
-    }
-  }
-  for (const key of [
-    'radio',
-    'request',
-    'assist',
-    'support',
-    'bound',
-    'report',
-    'sighting',
-    'cover',
-    'peek',
-    'aid',
-    'wound',
-    'shot',
-  ] as const) {
-    const tick = seen.get(key)!
-    assert.ok(tick > 1, key)
-    const r = resume({ plan, tick: tick - 1, commands: [] }, false)
-    assert.ok(!occurred(r, r.units[0], key))
-    r.step()
-    assert.ok(occurred(r, r.units[0], key))
-  }
-  const r = resume({ plan, tick: seen.get('report')!, commands: [] }, false)
-  while (!r.outcome) r.step()
-  assert.deepEqual(
-    r.units.map((v) => v.mind),
-    b.units.map((v) => v.mind),
+for (const [rules, seed] of [
+  ['0.6.11', 42846],
+  ['0.6.12', 42881],
+] as const)
+  test(
+    rules +
+      ' replay · event stepping finds the first matching tick and inspecting observations leaves replay identical',
+    () => {
+      const plan = pairsReplay(seed),
+        b = new Battle(plan, rules)
+      const seen = new Map<string, number>()
+      while (!b.outcome) {
+        b.step()
+        const u = b.units[0]
+        for (const s of stops) if (occurred(b, u, s) && !seen.has(s)) seen.set(s, b.tick)
+        for (const v of b.units) {
+          const m = v.mind
+          assert.ok(m.archive.length <= 10)
+          assert.ok(m.contacts.every((c) => c.trail.length <= 10))
+          assert.equal(new Set(m.contacts.map((c) => c.number)).size, m.contacts.length)
+        }
+      }
+      for (const key of [
+        'radio',
+        'request',
+        'assist',
+        'support',
+        'bound',
+        'report',
+        'sighting',
+        'cover',
+        'peek',
+        'aid',
+        'wound',
+        'shot',
+      ] as const) {
+        const tick = seen.get(key)!
+        assert.ok(tick > 1, key)
+        const r = resume({ plan, rules: b.rules, tick: tick - 1, commands: [] }, false)
+        assert.ok(!occurred(r, r.units[0], key))
+        r.step()
+        assert.ok(occurred(r, r.units[0], key))
+      }
+      const r = resume({ plan, rules: b.rules, tick: seen.get('report')!, commands: [] }, false)
+      while (!r.outcome) r.step()
+      assert.deepEqual(
+        r.units.map((v) => v.mind),
+        b.units.map((v) => v.mind),
+      )
+    },
   )
-})

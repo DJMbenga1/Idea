@@ -499,7 +499,7 @@ function debris(g: Ctx, b: Battle) {
               xy[(k + 3) % xy.length],
             )
         }
-        const n = outline.length
+        const n = points.length / 2
         for (let j = 0; j < n; j++) {
           const normal = normals[j + 1],
             k = (j + 1) % n
@@ -507,7 +507,7 @@ function debris(g: Ctx, b: Battle) {
         }
         const front = normals[0].y + normals[0].z > 0
         face(
-          outline.map((_, j) => (front ? j + n : j)),
+          Array.from({ length: n }, (_, j) => (front ? j + n : j)),
           tint[i % 3],
         )
         continue

@@ -1,4 +1,4 @@
-import { RoofProfile } from './fractureReview'
+import { RoofProfile, SplitPlot } from './fractureReview'
 import { Play } from 'lucide-react'
 import type { Contact, Shot } from './ballistics'
 
@@ -87,6 +87,7 @@ export function MaterialReview({
               </b>
             </div>
           )}
+          {fragment.split && <SplitPlot split={fragment.split} />}
           <button onClick={() => fall(fragment.fall)}>
             Replay collapse #{fragment.fall + 1} <Play size={12} aria-hidden="true" />
           </button>

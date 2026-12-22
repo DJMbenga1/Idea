@@ -1,5 +1,6 @@
-import { orient, rotate, solid, stopTurning } from './tumble'
-import { sweepPrism, corners, thickness } from './prism'
+import { detachedLengths } from './rupture'
+import { footprintLocal, orient, rotate, solid, stopTurning } from './tumble'
+import { reach, sweepPrism, corners, thickness } from './prism'
 import { advanceDebris } from './debris'
 import { elevation, foundation, intersect, type Box, type CoverState, type Point } from './arena'
 import { loadSnapshot, type LoadSnapshot } from './structure'
@@ -21,6 +22,7 @@ export type Fragment = Point & {
   vz: number
   angle: number
   generation?: number
+  sectionShape?: import('./sectionCut').Section
   split?: import('./fragmentation').Split
   spin: number
   rotation?: [number, number, number, number]
@@ -37,7 +39,7 @@ export type Collapse = {
   source: Source
   area: Box
   section: number
-  cause: 'Impact' | 'Support' | 'Roof'
+  cause: 'Impact' | 'Support' | 'Roof' | 'Header'
   support?: { before: number; load: number; wall: Point; marks: number }
   loads?: LoadSnapshot
   splits?: number
@@ -154,8 +156,9 @@ export function checkSupport(
     }
   }
   if (b.revision >= 7) {
+    const fall = fallen && b.collapses.at(-1)
     const loads = redistribute(b, box, source)
-    if (fallen) b.collapses.at(-1)!.loads = loads
+    if (fall) fall.loads = loads
     return
   }
   // v0.6.6 replays retain their original neighboring-section rule.
@@ -177,7 +180,12 @@ export function checkSupport(
 // Recompute every connected support after a loss of capacity
 // or weight. A scheduled failure can be relieved before it takes effect.
 function redistribute(b: Battle, box: Box, source: Source) {
-  const snapshot = loadSnapshot(box, b.revision >= 9, b.revision >= 10, b.revision >= 11)
+  const snapshot = loadSnapshot(
+    box,
+    b.revision >= 9,
+    b.revision >= 10,
+    b.revision >= 12 ? 'localized' : b.revision >= 11,
+  )
   if (box.frame && snapshot.faces && b.revision >= 9) {
     for (const { face, beam } of snapshot.faces)
       if (face === 'North' || face === 'South') box.frame.roof[face] = beam?.sag
@@ -185,7 +193,78 @@ function redistribute(b: Battle, box: Box, source: Source) {
   if (snapshot.faces)
     for (const row of snapshot.faces) schedule(b, box.frame!.walls[row.face], source, row)
   else schedule(b, box.structure!, source, snapshot)
+  if (b.revision >= 12) {
+    if (snapshot.faces)
+      for (const row of snapshot.faces)
+        releaseHeader(b, box.frame!.walls[row.face], box.frame!.height, source, row, row.face)
+    else releaseHeader(b, box.structure!, box.h, source, snapshot)
+  }
   return snapshot
+}
+
+function releaseHeader(
+  b: Battle,
+  wall: CoverState,
+  h: number,
+  source: Source,
+  loads: LoadSnapshot,
+  face?: Box['face'],
+) {
+  if (!loads.beam) return
+  const vertical = wall.d > wall.w
+  for (const { first, last, start, end } of detachedLengths(loads.beam)) {
+    if (wall.shed?.has(first)) continue
+    wall.shed ??= new Set()
+    for (let i = first; i <= last; i++) wall.shed.add(i)
+    const length = end - start,
+      depth = Math.min(wall.w, wall.d) * 0.62
+    const area: Box = {
+      kind: face ? 'house' : 'masonry',
+      face,
+      base: wall.base,
+      h,
+      x: wall.x + (vertical ? 0 : start),
+      y: wall.y + (vertical ? start : 0),
+      w: vertical ? wall.w : length,
+      d: vertical ? length : wall.d,
+    }
+    const p: Fragment = {
+      x: area.x + area.w / 2,
+      y: area.y + area.d / 2,
+      z: wall.base + h - 0.2,
+      width: length,
+      sectionShape: {
+        height: 0.2,
+        vertices: [
+          [-length / 2, -depth / 2],
+          [length / 2, -depth / 2],
+          [length / 2, depth / 2],
+          [-length / 2, depth / 2],
+        ],
+      },
+      depth,
+      angle: vertical ? Math.PI / 2 : 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      spin: 0,
+      mass: length * depth * (face ? 17 : 31),
+      resting: false,
+      bounced: false,
+    }
+    orient(p, 0, 0)
+    b.collapses.push({
+      tick: b.tick,
+      source,
+      area,
+      section: first,
+      cause: 'Header',
+      loads,
+      fragments: [p],
+      strikes: [],
+      contacts: 0,
+    })
+  }
 }
 function schedule(b: Battle, wall: CoverState, source: Source, snapshot: LoadSnapshot) {
   for (const [section, load] of snapshot.load.entries()) {
@@ -220,6 +299,30 @@ function stagger(b: Battle, u: Unit, event: Collapse, p: Fragment, region: strin
   b.log(b.name(u) + ' · Falling debris struck ' + region, 'neutral', u)
 }
 
+// Long headers can hit a body between their ends. Sweep the same local
+// samples before and after rotation, including across the underside.
+function headerPoints(p: Fragment) {
+  const { points, center } = solid(p)
+  const samples = points.slice()
+  const vertices = footprintLocal(p)
+  const half = vertices.length
+  const normal = points[half].clone().sub(points[0])
+  for (const base of [0, half]) {
+    const cap = center.clone().addScaledVector(normal, base === 0 ? -0.5 : 0.5)
+    samples.push(cap)
+    for (const [i, [x, y]] of vertices.entries()) {
+      const next = (i + 1) % half
+      const [u, v] = vertices[next]
+      const count = Math.ceil(Math.hypot(u - x, v - y) / 0.12)
+      for (let j = 0; j < count; j++) {
+        const edge = points[base + i].clone().lerp(points[base + next], j / count)
+        if (j) samples.push(edge)
+        samples.push(edge.clone().lerp(cap, 0.5))
+      }
+    }
+  }
+  return samples
+}
 function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   const dx = p.vx * dt,
     dy = p.vy * dt,
@@ -259,21 +362,25 @@ function move(b: Battle, event: Collapse, p: Fragment, dt: number) {
   const z = Math.max(floor, p.z + dz + shift)
   next.z = z
   p.vz -= 9.81 * dt
+  const long = event.cause === 'Header' && p.rotation
+  const range = long ? reach(p) + 1.6 : 1.6
+  const from = long ? headerPoints(p) : undefined
+  const to = long ? headerPoints(next) : undefined
   if (!p.bounced)
     for (const u of b.units) {
-      if (u.down || u.reserve || Math.hypot(p.x - u.x, p.y - u.y) > 1.6) continue
+      if (u.down || u.reserve || Math.hypot(p.x - u.x, p.y - u.y) > range) continue
       const c = Math.cos(u.face),
         s = Math.sin(u.face)
-      const probes = p.rotation ? solid(p).points : precise ? [p, ...corners(p)] : [p]
+      const probes = p.rotation ? (from ?? solid(p).points) : precise ? [p, ...corners(p)] : [p]
       let hit: ReturnType<typeof bodyHit>
       let contact = p as Point,
         height = p.z
       for (const [index, start] of probes.entries())
         for (const offset of precise && !p.rotation ? [0, thickness(p)] : [0]) {
-          const vertex = p.rotation ? solid(next).points[index] : undefined
+          const vertex = p.rotation ? (to ?? solid(next).points)[index] : undefined
           const sx = vertex ? vertex.x - start.x : t * dx,
             sy = vertex ? vertex.y - start.y : t * dy
-          const sz = p.rotation ? solid(p).points[index].z : p.z + offset
+          const sz = p.rotation ? (from ?? solid(p).points)[index].z : p.z + offset
           const rise = vertex ? vertex.z - sz : z - p.z
           const a = start.x - u.x,
             d = start.y - u.y
@@ -352,17 +459,18 @@ export function settleStructures(b: Battle, dt: number) {
     const { section, source } = job
     if ('roof' in job) {
       release(b, job.roof, section, source, 'Roof')
+      const roofFall = b.collapses.at(-1)!
       if (b.revision >= 7) {
         job.span.dropped.add(section)
         if (job.frame) {
-          b.collapses.at(-1)!.loads = redistribute(b, { ...job.roof, frame: job.frame }, source)
+          roofFall.loads = redistribute(b, { ...job.roof, frame: job.frame }, source)
         } else {
           const seen = new Set<CoverState>()
           for (const o of b.boxes) {
             if (o.roof !== job.span || !o.structure || seen.has(o.structure)) continue
             seen.add(o.structure)
             const loads = redistribute(b, o, source)
-            if (o.face === job.roof.face) b.collapses.at(-1)!.loads = loads
+            if (o.face === job.roof.face) roofFall.loads = loads
           }
         }
       }
@@ -378,13 +486,14 @@ export function settleStructures(b: Battle, dt: number) {
     if (!before || before >= load) continue
     const { fallen, survivors } = splitSection(box, section)
     removeSection(b, box, survivors)
+    const fallIndex = b.collapses.length
     checkSupport(b, box, section, source, fallen, {
       before,
       load,
       wall: { x: wall.x, y: wall.y },
       marks: wall.marks.length,
     })
-    if (loads) b.collapses.at(-1)!.loads = loads
+    if (loads) b.collapses[fallIndex].loads = loads
     b.log((box.face ?? 'Mill') + ' wall collapsed · lost support')
   }
   if (b.revision >= 7) return advanceDebris(b, dt, move)
@@ -408,8 +517,16 @@ export function onRubble(b: Battle, p: Point) {
     e.fragments.some(
       (f) =>
         f.resting &&
-        Math.abs(f.x - p.x) < 0.42 &&
-        Math.abs(f.y - p.y) < 0.42 &&
+        (e.cause === 'Header'
+          ? sweepPrism(f, 0, 0, {
+              x: p.x - 0.18,
+              y: p.y - 0.18,
+              w: 0.36,
+              d: 0.36,
+              h: 0,
+              kind: e.area.kind,
+            }) === 0
+          : Math.abs(f.x - p.x) < 0.42 && Math.abs(f.y - p.y) < 0.42) &&
         f.z <= elevation(b.map, f.x, f.y) + 0.01,
     ),
   )

@@ -1,12 +1,14 @@
+import { flowPath, perfuse, type FlowPath } from './flowPath'
 import type { Channel } from './channels'
 import type { Track } from './anatomy'
 import { collisionBody } from './body'
 import { channelInclination } from './deformation'
 import type { Unit } from './sim'
 
-// Three connected spaces in the local wound frame. All quantities use
+// Connected spaces in the local wound frame. All quantities use
 // the same normalized volume scale as circulating blood.
 export type Flow = {
+  path?: FlowPath
   retained: number[]
   capacity: number[]
   source: number[]
@@ -14,7 +16,8 @@ export type Flow = {
   lost: number
   through: boolean
 }
-export function initialFlow(c: Channel, track: Track, through: boolean): Flow {
+export function initialFlow(c: Channel, track: Track, through: boolean, detailed = false): Flow {
+  if (detailed) return flowPath(c, track, through)
   const source = [0, 0, 0],
     capacity = [0, 0, 0]
   const radii = c.profile!.radii
@@ -47,6 +50,7 @@ export function transport(
   moving: boolean,
   dressed: boolean,
 ) {
+  if (f.path) return perfuse(f, f.path, loss, incline, dt, moving, dressed)
   f.lost += loss
   const q = f.retained
   for (let i = 0; i < 3; i++) q[i] += loss * f.source[i]
@@ -69,7 +73,11 @@ export function transport(
 
 export function advanceFluid(u: Unit, time: number, dt: number, loss: number) {
   if (!u.wounds.some((w) => w.flow)) return 0
-  const active = u.wounds.reduce((sum, w) => sum + (w.dressed ? 0 : w.bleed), 0)
+  // A partial deposit first has to bridge the source before it can slow bleeding.
+  const rate = (w: Unit['wounds'][number]) =>
+    w.dressed ? 0 : w.bleed * (1 - (0.85 * Math.max(0, (w.flow?.path?.seal ?? 0) - 0.12)) / 0.88)
+  const totalRate = () => u.wounds.reduce((sum, w) => sum + rate(w), 0)
+  const active = totalRate()
   const body = collisionBody(u, time, true)
   let pressure = 0
   for (const w of u.wounds) {
@@ -78,10 +86,15 @@ export function advanceFluid(u: Unit, time: number, dt: number, loss: number) {
     if (!c || !f) continue
     const volume = body.volumes.find((v) => v.limb === w.limb && v.region === w.region)
     const incline = volume ? channelInclination(c, volume, body) : 0
-    transport(f, w.dressed || !active ? 0 : (loss * w.bleed) / active, incline, dt, u.moving, w.dressed)
+    transport(f, active ? (loss * rate(w)) / active : 0, incline, dt, u.moving, w.dressed)
     // Normal filling is already represented by trauma. Only overfilling
     // a local compartment adds a separate pressure floor.
-    for (const [i, q] of f.retained.entries()) pressure = Math.max(pressure, q / f.capacity[i] - 1)
+    if (f.path) {
+      const held = f.retained.reduce((s, q) => s + q, 0)
+      pressure = Math.max(pressure, held / f.capacity.reduce((s, v) => s + v, 0) - 1)
+    } else
+      for (const [i, q] of f.retained.entries()) pressure = Math.max(pressure, q / f.capacity[i] - 1)
   }
+  if (u.wounds.some((w) => w.flow?.path)) u.bleeding = totalRate()
   return Math.min(35, pressure * 1.5)
 }

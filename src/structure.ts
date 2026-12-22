@@ -1,3 +1,4 @@
+import { rupture } from './rupture'
 import { bend, fractureSpan, yieldJoints, system, type Matrix, type Bending } from './bending'
 import type { Box, CoverState } from './arena'
 import { sectionWidth } from './destruction'
@@ -153,7 +154,12 @@ export function houseLoads(frame: HouseFrame, flex = false): FaceLoads[] {
   return output
 }
 
-export function loadSnapshot(box: Box, flex = false, plastic = false, fracture = false): LoadSnapshot {
+export function loadSnapshot(
+  box: Box,
+  flex = false,
+  plastic = false,
+  fracture: boolean | 'localized' = false,
+): LoadSnapshot {
   function snapshot(): LoadSnapshot {
     if (!box.frame) return wallLoads(box, box.structure!, flex)
     const faces = houseLoads(box.frame, flex)
@@ -176,9 +182,13 @@ export function loadSnapshot(box: Box, flex = false, plastic = false, fracture =
       result = snapshot()
     }
     if (!fracture) break
+    const fail = (beam: Bending, wall: CoverState) =>
+      fracture === 'localized'
+        ? rupture(beam, wall, box.frame?.height ?? box.h)
+        : fractureSpan(beam, wall)
     const broken = result.faces
-      ? result.faces.some((row) => row.beam && fractureSpan(row.beam, box.frame!.walls[row.face]))
-      : result.beam && fractureSpan(result.beam, box.structure!)
+      ? result.faces.some((row) => row.beam && fail(row.beam, box.frame!.walls[row.face]))
+      : result.beam && fail(result.beam, box.structure!)
     if (!broken) break
     result = snapshot()
   }

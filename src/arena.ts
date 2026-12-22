@@ -5,6 +5,7 @@ export interface CoverState extends Point {
   base: number
   health: number[]
   hinges?: number[]
+  shed?: Set<number>
   fractures?: import('./bending').Fracture[]
   marks: (Point & { height: number; section: number })[]
 }

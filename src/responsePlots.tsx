@@ -113,7 +113,7 @@ export function HeaderBend({ beam }: { beam: Bending }) {
             d="M-4 -5L4 5M-4 5L4 -5"
             stroke="#ff987d"
             strokeWidth="2"
-            transform={'translate(' + x(f.span + 0.5) + ' 12)'}
+            transform={'translate(' + x(f.span + (f.at ?? 0.5)) + ' 12)'}
           />
         ))}
         {sag.map((d, i) => (
@@ -145,6 +145,7 @@ export function HeaderBend({ beam }: { beam: Bending }) {
         <div key={f.span}>
           <span>
             Fracture · {f.span + 1}–{f.span + 2}
+            {f.at != null && ' at ' + ((f.span + 0.5 + f.at) * step).toFixed(2) + ' m'}
           </span>
           <b>
             {f.demand.toFixed(2)} / {f.limit.toFixed(2)} limit

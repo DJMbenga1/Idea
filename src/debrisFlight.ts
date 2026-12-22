@@ -32,7 +32,7 @@ export function flightPieces(b: Battle) {
   )
 }
 
-// Clip a relative ray against both caps and the five edge planes. A hit
+// Clip a relative ray against both caps and the edge planes. A hit
 // on a clipped corner therefore pays only for the actual chord.
 export function fragmentContact(
   pieces: Piece[],
@@ -96,7 +96,12 @@ export function fragmentContact(
   return best
 }
 
-export function strikeFragment(r: Round, hit: Strike, penetration: number, fracture = false) {
+export function strikeFragment(
+  r: Round,
+  hit: Strike,
+  penetration: number,
+  fracture: boolean | 'geometry' = false,
+) {
   const { event, p, normal, incidence, thickness, arm } = hit
   const profile = event.cause === 'Roof' ? tile : event.area.kind === 'masonry' ? brick : timber
   const { name, resistance } = profile
@@ -115,7 +120,7 @@ export function strikeFragment(r: Round, hit: Strike, penetration: number, fract
   const impulse = incoming.sub(outgoing).multiplyScalar(0.004)
   const split =
     fracture && result.result !== 'Deflected'
-      ? planSplit(event, p, arm, r.energy - result.after)
+      ? planSplit(event, p, arm, r.energy - result.after, fracture === 'geometry')
       : undefined
   const resting = p.resting
   p.vx += impulse.x / p.mass

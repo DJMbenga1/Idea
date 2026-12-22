@@ -8,7 +8,11 @@ import { hz, type Battle } from './sim'
 import { Play, CornerUpLeft } from 'lucide-react'
 
 export const fallLabel = (e: Collapse) =>
-  e.cause === 'Roof' ? 'Roof strip' : coverLabel(e.area.kind, e.area.face)
+  e.cause === 'Header'
+    ? 'Header'
+    : e.cause === 'Roof'
+      ? 'Roof strip'
+      : coverLabel(e.area.kind, e.area.face)
 export type ReviewCollapse = (index: number, offset?: number, watch?: boolean) => void
 
 function Loads({ event }: { event: Collapse }) {
@@ -94,14 +98,20 @@ export function CollapseReview({
             '% of original capacity. Only ' +
             Math.round(support.before * 100) +
             '% remained.'
-          : cause === 'Roof'
-            ? 'The ' + area.face!.toLowerCase() + ' wall gave way. The roof strip lost one end support.'
-            : 'Shot #' +
-              (event.source.shot + 1) +
-              ' broke this section. The opening is clear for movement and fire.'}
+          : cause === 'Header'
+            ? 'The header lost its last support. A ' +
+              Math.max(area.w, area.d).toFixed(2) +
+              ' m length fell free.'
+            : cause === 'Roof'
+              ? 'The ' +
+                area.face!.toLowerCase() +
+                ' wall gave way. The roof strip lost one end support.'
+              : 'Shot #' +
+                (event.source.shot + 1) +
+                ' broke this section. The opening is clear for movement and fire.'}
       </p>
       {event.loads && <Loads key={index} event={event} />}
-      {b.revision >= 11 && <SpanTrial />}
+      {b.revision >= 11 && <SpanTrial localized={b.revision >= 12} />}
       <div className="fallStats">
         <span>
           <b>{airborne.length}</b>Airborne

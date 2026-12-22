@@ -1,13 +1,16 @@
 import { Quaternion, Vector3 } from 'three'
 import type { Fragment } from './collapse'
-export const outline = [
+import type { Vertex } from './sectionCut'
+export const outline: Vertex[] = [
   [0, 0.08],
   [0.92, 0],
   [1, 0.68],
   [0.83, 1],
   [0, 0.9],
 ]
-export const thickness = (p: Fragment) => Math.min(0.24, 0.65 * p.depth)
+export const thickness = (p: Fragment) => p.sectionShape?.height ?? Math.min(0.24, 0.65 * p.depth)
+export const footprintLocal = (p: Fragment): Vertex[] =>
+  p.sectionShape?.vertices ?? outline.map(([u, v]) => [(u - 0.5) * p.width, (v - 0.5) * p.depth])
 
 export function orient(p: Fragment, roll: number, pitch: number) {
   p.rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), p.angle).toArray()
@@ -55,16 +58,15 @@ function geometry(p: Fragment) {
     ? new Quaternion().fromArray(rotation)
     : new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), angle)
   const up = new Vector3(0, 0, 1).applyQuaternion(q)
+  const vertices = footprintLocal(p)
   const points = [-0.5, 0.5].flatMap((h) =>
-    outline.map(([u, v]) =>
-      new Vector3((u - 0.5) * width, (v - 0.5) * depth, h * thickness(p)).applyQuaternion(q),
-    ),
+    vertices.map(([u, v]) => new Vector3(u, v, h * thickness(p)).applyQuaternion(q)),
   )
   const bottom = Math.min(...points.map((v) => v.z))
   const center = new Vector3(x, y, z - bottom)
   for (const v of points) v.add(center)
-  const sides = outline.map((_, i) =>
-    points[(i + 1) % outline.length].clone().sub(points[i]).normalize(),
+  const sides = vertices.map((_, i) =>
+    points[(i + 1) % vertices.length].clone().sub(points[i]).normalize(),
   )
   const normals = [up, ...sides.map((v) => v.clone().cross(up))]
   return {

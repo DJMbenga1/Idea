@@ -411,8 +411,9 @@ function App() {
               Expand Tissue response and drag the slider to see how quickly the region compresses and
               recovers. The tear profile shows where the channel widens. Fluid distribution shows how
               much blood remains along the channel at the current replay time and how much has drained.
-              Prior channel in the table shows how far a later shot traveled through it without losing
-              energy. Expand Plate integrity to compare both plates at the current battle time.
+              Teal shows mobile blood. Coral shows clotted blood. Hover over a column to read the local
+              amounts. Prior channel in the table shows how far a later shot traveled through it without
+              losing energy. Expand Plate integrity to compare both plates at the current battle time.
             </p>
             <h3>Follow a magazine</h3>
             <p>
@@ -466,11 +467,14 @@ function App() {
               corners and roof supports. The gold bars show extra weight on each section. Teal shows
               remaining capacity. Header bend magnifies the sag at each section. Teal rings mark joints
               that have yielded. Coral crosses mark fractures between sections. Choose Test a wider gap
-              to remove supports from a separate mill wall without changing the replay. An overloaded
+              to remove supports from a separate mill wall without changing the replay. Move Prior strike
+              from left to compare break positions and the length of the falling header. An overloaded
               section may buckle after a delay. Losing either end support drops a roof strip and takes
               its weight off the wall. Falling pieces tumble, collide, dislodge earlier debris and can
               interrupt a soldier’s aim. Bullets can set resting pieces in motion again or split them in
-              two. Material contacts lists both new masses after a split. Rubble slows movement.
+              two. Material contacts shows the cut, the new masses and the energy absorbed relative to
+              the threshold for that material. Each generation can split again if large enough. Rubble
+              slows movement.
             </p>
             <h3>Wounds and first aid</h3>
             <p>

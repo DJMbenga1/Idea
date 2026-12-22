@@ -320,11 +320,13 @@ export function Shots({
                 .map((event, i) => (
                   <option key={i} value={i}>
                     {timecode(event.tick / hz)} · {fallLabel(event)} ·{' '}
-                    {event.cause === 'Support'
-                      ? 'Lost support'
-                      : event.cause === 'Roof'
-                        ? 'Lost end support'
-                        : 'Direct hit'}
+                    {event.cause === 'Header'
+                      ? 'Span fracture'
+                      : event.cause === 'Support'
+                        ? 'Lost support'
+                        : event.cause === 'Roof'
+                          ? 'Lost end support'
+                          : 'Direct hit'}
                   </option>
                 ))
                 .reverse()}
