@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   Color,
+  Fog,
   CanvasTexture,
   InstancedMesh,
   Matrix4,
@@ -109,4 +110,41 @@ test('a close muzzle warms facing surfaces for the duration of the flash', () =>
   assert.deepEqual(sample(5), base)
   flash.intensity = 0
   assert.deepEqual(sample(1), base)
+})
+
+test('fog blends once at the frontmost depth and leaves the transparent background untouched', () => {
+  const { renderer, mesh, scene, camera, pixel } = fixture()
+  mesh.setMatrixAt(0, new Matrix4().makeTranslation(0, 0, -1))
+  mesh.setMatrixAt(1, new Matrix4().makeTranslation(0, 0, 1))
+  scene.fog = new Fog(0x7799aa, 4, 6)
+  renderer.render(scene, camera)
+  assert.equal(pixel(8, 8)[0], 0)
+  assert.deepEqual([...pixel(0, 0)], [0, 0, 0, 0])
+  mesh.count = 1
+  renderer.render(scene, camera)
+  assert.deepEqual([...pixel(8, 8)], [119, 153, 170, 255])
+  mesh.setMatrixAt(0, new Matrix4())
+  renderer.render(scene, camera)
+  assert.ok(Math.abs(pixel(8, 8)[1] - 76.5) <= 0.5)
+})
+
+test('a warm lamp and a second light contribute independently to the same surface', () => {
+  const { renderer, mesh, scene, camera, pixel } = fixture()
+  mesh.count = 1
+  mesh.setMatrixAt(0, new Matrix4())
+  mesh.setColorAt(0, new Color(0x606060))
+  const lamp = new PointLight(0xff8800, 2, 5)
+  const pulse = new PointLight(0x0000ff, 0, 4)
+  lamp.position.z = pulse.position.z = 1
+  scene.add(lamp, pulse)
+  renderer.render(scene, camera)
+  const base = pixel(8, 8)
+  pulse.intensity = 3
+  renderer.render(scene, camera)
+  const lit = pixel(8, 8)
+  assert.equal(lit[0], base[0])
+  assert.ok(lit[2] > base[2])
+  lamp.intensity = 0
+  renderer.render(scene, camera)
+  assert.ok(pixel(8, 8)[0] < lit[0])
 })

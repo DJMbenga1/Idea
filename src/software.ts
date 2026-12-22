@@ -1,6 +1,8 @@
 import {
   CanvasTexture,
   Color,
+  Fog,
+  HemisphereLight,
   Matrix3,
   Matrix4,
   PointLight,
@@ -15,6 +17,8 @@ import {
 // A small orthographic renderer for browsers that cannot create a WebGL 2 context.
 // It reads the same instances, animated transforms, normals, UVs and textures as the GPU.
 type Batch = InstancedMesh<BufferGeometry, MeshStandardMaterial>
+// Screen position, camera depth, diffuse intensity, UV and three light channels.
+const stride = 9
 const decoded = new WeakMap<HTMLImageElement, ImageData[]>()
 function imageData(material: MeshStandardMaterial) {
   const source = material.map?.image
@@ -52,6 +56,8 @@ export class SoftwareRenderer {
   private model = new Matrix4()
   private modelPosition = new Vector3()
   private color = new Color()
+  private tint = new Color()
+  private nearby: PointLight[] = []
   private vertices = new Float32Array(0)
   constructor(public domElement: HTMLCanvasElement) {
     this.ctx = domElement.getContext('2d')!
@@ -75,17 +81,39 @@ export class SoftwareRenderer {
     this.image.data.fill(0)
     this.depth.fill(-Infinity)
     camera.updateMatrixWorld()
-    const flash = scene.children.find(
+    const sky = scene.children.find(
+      (light): light is HemisphereLight => light instanceof HemisphereLight,
+    )
+    this.tint.setHex(0xffffff)
+    if (sky) this.tint.copy(sky.color).convertLinearToSRGB()
+    const lights = scene.children.filter(
       (light): light is PointLight => light instanceof PointLight && light.intensity > 0,
     )
     for (const object of scene.children) {
       const mesh = object as Batch
       if (!mesh.isInstancedMesh || mesh.count === 0) continue
-      this.batch(mesh, camera, this.image, flash)
+      this.batch(mesh, camera, this.image, lights)
     }
+    if (scene.fog instanceof Fog) this.haze(this.image, scene.fog)
     this.ctx.putImageData(this.image, 0, 0)
   }
-  private batch(mesh: Batch, camera: OrthographicCamera, image: ImageData, flash?: PointLight) {
+  // Match Three's smoothstep fog in camera space. Only the nearest
+  // fragment needs blending, even where leaves overlap the terrain.
+  private haze({ data }: ImageData, fog: Fog) {
+    const tint = this.color.copy(fog.color).convertLinearToSRGB()
+    const inv = 1 / (fog.far - fog.near)
+    for (let i = 0; i < this.depth.length; i++) {
+      const z = -this.depth[i]
+      if (z <= fog.near || z === Infinity) continue
+      const k = Math.min(1, (z - fog.near) * inv)
+      const amount = k * k * (3 - 2 * k)
+      const p = i * 4
+      data[p] += (255 * tint.r - data[p]) * amount
+      data[p + 1] += (255 * tint.g - data[p + 1]) * amount
+      data[p + 2] += (255 * tint.b - data[p + 2]) * amount
+    }
+  }
+  private batch(mesh: Batch, camera: OrthographicCamera, image: ImageData, lights: PointLight[]) {
     const { width, height, data } = image
     const sx = width / (camera.right - camera.left),
       sy = height / (camera.top - camera.bottom)
@@ -98,7 +126,12 @@ export class SoftwareRenderer {
     const shade = color?.array
     const map = imageData(mesh.material)
     const prelit = mesh.material.map instanceof CanvasTexture
-    if (this.vertices.length < position.count * 7) this.vertices = new Float32Array(position.count * 7)
+    const lit = this.nearby
+    const skyR = prelit ? 1 : this.tint.r
+    const skyG = prelit ? 1 : this.tint.g
+    const skyB = prelit ? 1 : this.tint.b + 0.65 * (1 - this.tint.r)
+    if (this.vertices.length < position.count * stride)
+      this.vertices = new Float32Array(position.count * stride)
     const out = this.vertices
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, this.model)
@@ -106,15 +139,17 @@ export class SoftwareRenderer {
       const transform = this.transform.multiplyMatrices(camera.matrixWorldInverse, this.model).elements
       const n = this.normals.getNormalMatrix(this.model).elements
       const model = this.model.elements
-      const lit =
-        flash &&
-        !prelit &&
-        flash.position.distanceToSquared(this.modelPosition.setFromMatrixPosition(this.model)) <
-          (flash.distance + 1) ** 2
+      lit.length = 0
+      this.modelPosition.setFromMatrixPosition(this.model)
+      if (!prelit)
+        for (const light of lights) {
+          if (light.position.distanceToSquared(this.modelPosition) < (light.distance + 1) ** 2)
+            lit.push(light)
+        }
       const red = Math.sqrt(this.color.r),
         green = Math.sqrt(this.color.g),
         blue = Math.sqrt(this.color.b)
-      for (let k = 0, q = 0, p = 0; k < position.count; k++, q += 7, p += 3) {
+      for (let k = 0, q = 0, p = 0; k < position.count; k++, q += stride, p += 3) {
         const x = points[p],
           y = points[p + 1],
           z = points[p + 2]
@@ -135,17 +170,20 @@ export class SoftwareRenderer {
         out[q + 3] = prelit
           ? 1
           : Math.sqrt((0.305 + ny * inv * 0.165 + 0.92 * sun + 0.32 * rim) * (shade ? shade[p] : 1))
-        // The GPU sees the same short-lived light at the recorded muzzle.
-        // Interpolate warm spill across the nearby triangles, including hands.
-        out[q + 6] = 0
-        if (lit && flash) {
-          const dx = flash.position.x - (model[0] * x + model[4] * y + model[8] * z + model[12])
-          const dy = flash.position.y - (model[1] * x + model[5] * y + model[9] * z + model[13])
-          const dz = flash.position.z - (model[2] * x + model[6] * y + model[10] * z + model[14])
+        // Accumulate coloured light before interpolating across a triangle.
+        out[q + 6] = out[q + 7] = out[q + 8] = 0
+        for (let j = 0; j < lit.length; j++) {
+          const source = lit[j]
+          const dx = source.position.x - (model[0] * x + model[4] * y + model[8] * z + model[12])
+          const dy = source.position.y - (model[1] * x + model[5] * y + model[9] * z + model[13])
+          const dz = source.position.z - (model[2] * x + model[6] * y + model[10] * z + model[14])
           const d2 = dx * dx + dy * dy + dz * dz
           const normal = Math.max(0, ((dx * nx + dy * ny + dz * nz) * inv) / Math.sqrt(d2 + 1e-8))
-          const fade = Math.max(0, 1 - d2 / flash.distance ** 2)
-          out[q + 6] = Math.min(2, (normal * fade * fade * flash.intensity * 0.32) / (d2 + 0.12))
+          const fade = Math.max(0, 1 - d2 / source.distance ** 2)
+          const gain = Math.min(2.5, (normal * fade * fade * source.intensity * 0.34) / (d2 + 0.12))
+          out[q + 6] += gain * source.color.r
+          out[q + 7] += gain * source.color.g
+          out[q + 8] += gain * source.color.b
         }
         if (map) {
           out[q + 4] = texture[2 * k]
@@ -155,9 +193,9 @@ export class SoftwareRenderer {
       // The projected triangles are affine. Test pixel centers against their three edges
       // and keep the nearest surface, including when two moving soldiers overlap.
       for (let j = 0; j < indices.length; j += 3) {
-        const a = 7 * indices[j],
-          b = 7 * indices[j + 1],
-          c = 7 * indices[j + 2]
+        const a = stride * indices[j],
+          b = stride * indices[j + 1],
+          c = stride * indices[j + 2]
         const x = out[a],
           y = out[a + 1],
           bx = out[b] - x,
@@ -198,7 +236,9 @@ export class SoftwareRenderer {
             if (z <= this.depth[offset]) continue
             this.depth[offset] = z
             const intensity = w0 * out[a + 3] + w1 * out[b + 3] + w2 * out[c + 3]
-            const warm = flash ? w0 * out[a + 6] + w1 * out[b + 6] + w2 * out[c + 6] : 0
+            const r = skyR * intensity + w0 * out[a + 6] + w1 * out[b + 6] + w2 * out[c + 6]
+            const g = skyG * intensity + w0 * out[a + 7] + w1 * out[b + 7] + w2 * out[c + 7]
+            const bLight = skyB * intensity + w0 * out[a + 8] + w1 * out[b + 8] + w2 * out[c + 8]
             const p = offset * 4
             if (mip) {
               const pixels = mip.data
@@ -209,13 +249,13 @@ export class SoftwareRenderer {
                 (w0 * out[a + 5] + w1 * out[b + 5] + w2 * out[c + 5]) * (mip.height - 1),
               )
               const ix = (u + v * mip.width) * 4
-              data[p] = pixels[ix] * red * (intensity + warm)
-              data[p + 1] = pixels[ix + 1] * green * (intensity + 0.5 * warm)
-              data[p + 2] = pixels[ix + 2] * blue * (intensity + 0.18 * warm)
+              data[p] = pixels[ix] * red * r
+              data[p + 1] = pixels[ix + 1] * green * g
+              data[p + 2] = pixels[ix + 2] * blue * bLight
             } else {
-              data[p] = 255 * red * (intensity + warm)
-              data[p + 1] = 255 * green * (intensity + 0.5 * warm)
-              data[p + 2] = 255 * blue * (intensity + 0.18 * warm)
+              data[p] = 255 * red * r
+              data[p + 1] = 255 * green * g
+              data[p + 2] = 255 * blue * bLight
             }
             data[p + 3] = 255
           }

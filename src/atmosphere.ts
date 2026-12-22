@@ -1,3 +1,4 @@
+import { flashAt } from './fieldLight'
 import { risers } from './animation'
 import { illuminateGround } from './flareView'
 import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
@@ -175,8 +176,8 @@ function shelterPath(g: Ctx, env: Environment, home: Box, lift: number) {
 export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[], floors?: FloorView) {
   const shade = 1 - env.ambient(time)
   g.save()
-  g.fillStyle = '#071326'
-  g.globalAlpha = shade * 0.82
+  g.fillStyle = '#091c36'
+  g.globalAlpha = shade * 0.96
   g.fillRect(0, 0, 100, 50)
   g.scale(1, sy)
   g.globalAlpha = 0.28 * (1 - shade)
@@ -193,7 +194,7 @@ export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[], 
     g.fill('evenodd')
   }
   g.globalCompositeOperation = 'screen'
-  if (env.flare) illuminateGround(g, env, env.time, floors)
+  if (env.flare) illuminateGround(g, env, time, floors)
   if (shade)
     for (const p of env.lights) {
       if (p.home && !!p.lift !== !!floors?.above.has(p.home)) continue
@@ -203,14 +204,27 @@ export function lighting(g: Ctx, env: Environment, time: number, shown: Unit[], 
       for (const q of env.lightOutline(p)) g.lineTo(q.x, q.y)
       g.closePath()
       g.clip()
-      glow(g, p.x, y, p.radius, '#ffdf8a', shade * p.strength * 0.87)
-      glow(g, p.x, y, 0.55, '#ffffcf', shade)
+      // Keep the grain and tyre marks in the lit pavement. A broad amber
+      // fringe gives way to a smaller incandescent core under the shade.
+      const gain = shade * p.strength
+      glow(g, p.x, y, p.radius, '#ffa34e', gain * 0.57)
+      glow(g, p.x, y, p.radius * 0.43, '#ffce7d', gain * 0.49)
       g.restore()
     }
   for (const u of shown) {
-    const age = time - u.lastShot
-    if (age >= 0 && age < 0.45)
-      glow(g, u.x, u.y - altitude(env, u) - 1, 8, '#ffe394', (1 - age / 0.45) * (0.24 + shade * 0.68))
+    const power = flashAt(u, time)
+    const m = u.shotLog.at(-1)?.muzzle
+    if (!power || !m) continue
+    const floor = elevation(env, m.x, m.y) + (u.lift ?? 0)
+    const height = Math.max(0, m.z - floor)
+    glow(
+      g,
+      m.x,
+      m.y - floor,
+      1.3 + height,
+      '#ff9d43',
+      (power * (0.2 + 0.54 * shade)) / (1 + height * 0.4),
+    )
   }
   g.restore()
 }

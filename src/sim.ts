@@ -449,7 +449,7 @@ export class Battle {
     const patch = Number(rules.split('.')[2])
     const humanCost = rules.startsWith('0.7.')
     this.revision =
-      rules === campaignRules
+      rules === campaignRules || rules === '0.9.7'
         ? 28
         : rules === '0.9.6'
           ? 27
