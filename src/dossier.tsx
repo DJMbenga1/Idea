@@ -277,7 +277,9 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
             {s.id !== ui.c.leader && (
               <button onClick={() => ui.change((d) => nominate(d, s.id))}>Appoint squad leader</button>
             )}
-            <button onClick={() => ui.go('Armory')}>Open armory · {weapons[s.gun].name}</button>
+            <button onClick={() => ui.armory(s.id)}>
+              Open armory · {s.guns.length ? weapons[s.gun].name : 'Unarmed'}
+            </button>
             <button onClick={() => open('Development')}>
               Development · {capped ? 'Choose a new focus' : labelOf(s.focus) + ' ' + s.progress + '%'}
             </button>

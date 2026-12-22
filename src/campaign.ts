@@ -1,3 +1,8 @@
+import { post } from './ledger'
+export { post } from './ledger'
+import { initialIssue, provision, emptyStores, toggleIssue, type Stores } from './logistics'
+import { checkIn, type ReturnSheet } from './returns'
+import { listings, purchase } from './market'
 import { drills } from './drills'
 import { timetable, holdClass, returnFromField } from './school'
 import { offDuty, settleLinks, type Encounter } from './companyLife'
@@ -31,7 +36,6 @@ import {
   clamp,
   last,
   soldier,
-  weapons,
   rank,
   type Soldier,
   type RecordBattle,
@@ -68,6 +72,7 @@ export type Result = {
   notes?: string[]
 }
 export type Report = {
+  supplies?: ReturnSheet
   crew?: ReturnType<typeof rescueReport>
   day: number
   record: RecordBattle
@@ -82,6 +87,7 @@ export type Report = {
 export type Captive = { soldier: Soldier; by: Faction; since: number; returnDay: number }
 export type Prisoner = { id: string; name: string; army: Faction; since: number }
 export interface Company {
+  stores: Stores
   encounters?: Encounter[]
   files: Record<number, File>
   captives?: Captive[]
@@ -129,6 +135,10 @@ export function loadCompany(raw: string | null): Company {
   )
   for (const s of [...c.team, ...(c.captives ?? []).map((v) => v.soldier)])
     if (c.files[s.id]) recoverMemories(c, s, c.files[s.id])
+  if (!c.stores) {
+    c.stores = emptyStores()
+    provision(c)
+  }
   return c
 }
 export const maxTeam = 12
@@ -145,6 +155,7 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
   founders[0].bonds = { 1: 75 }
   founders[1].bonds = { 0: 75 }
   const c: Company = {
+    stores: emptyStores(),
     files: {},
     day: 1,
     funds: 8000,
@@ -184,6 +195,7 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
       },
     ],
   }
+  provision(c)
   for (const s of c.team) enlist(c, s)
   for (const s of c.pool) register(c, s)
   return c
@@ -191,10 +203,6 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
 export function mail(c: Company, title: string, body: string, link: Page) {
   c.inbox.unshift({ day: c.day, title, body, link, read: false })
   c.inbox.length = Math.min(c.inbox.length, 80)
-}
-export function post(c: Company, text: string, amount: number) {
-  c.funds += amount
-  c.ledger.unshift({ text, amount, day: c.day })
 }
 export function hire(c: Company, id: number) {
   const s = available(c).find((p) => p.id === id)
@@ -208,22 +216,26 @@ export function hire(c: Company, id: number) {
     return
   if (!c.team.length) c.leader = id
   c.team.push(s)
+  initialIssue(c, s)
   enlist(c, s)
   c.pool = c.pool.filter((p) => p !== s)
   post(c, 'Signed ' + s.name, -s.fee)
 }
+// Quick issue used by the automated career run. Draw from stores before
+// ordering a replacement through the same finite supply networks as the UI.
 export function equip(c: Company, id: number, item: number) {
-  const s = c.team.find((t) => t.id === id)
-  if (!s) return
-  const armor = item === -1
-  const price = armor ? (s.plates ? 0 : 900) : s.guns.includes(item) ? 0 : weapons[item].price
-  if (price > c.funds) return
-  if (price) post(c, last(s) + ' · ' + (armor ? 'Body armor' : weapons[item].name), -price)
-  if (armor) s.plates = true
-  else {
-    if (price) s.guns.push(item)
-    s.gun = item
+  const s = c.team.find((v) => v.id === id)
+  if (!s || c.battle) return
+  const slot = item === -1 ? 'Vest' : 'Weapon'
+  const model = item === -1 ? 0 : item
+  if (slot === 'Vest' ? s.plates : s.guns.includes(model)) return
+  let asset = c.stores.items.find((i) => i.holder == null && i.slot === slot && i.model === model)
+  if (!asset) {
+    const network = slot === 'Weapon' && (model === 0 || model === 3) ? 2 : 1
+    const offer = listings(c, network).find((o) => o.slot === slot && o.model === model)
+    if (offer) asset = purchase(c, network, offer.key)
   }
+  if (asset) toggleIssue(c, id, asset.id)
 }
 export const develop = gain
 export const counsellingCost = 120
@@ -262,7 +274,7 @@ function repatriate(c: Company, entry: Captive) {
   mail(
     c,
     last(s) + ' returned from captivity',
-    s.name + ' is back with the company. Check fitness and medical leave before deployment.',
+    s.name + ' is back with the company. Check fitness and issue replacement gear at the Armory.',
     'Personnel',
   )
 }
@@ -301,6 +313,7 @@ export function advance(c: Company, deployed: number[] = [], social = true) {
   const expense = payroll(c, deployed)
   if (expense) post(c, 'Daily pay & training', -expense)
   c.day++
+  c.stores.sold = {}
   for (const message of checkPromises(c, deployed, classroom))
     mail(c, 'Personnel follow-up', message, 'Personnel')
   const occupied = deployed.concat([...classroom.keys()])
@@ -506,6 +519,7 @@ export function settle(c: Company, b: Battle) {
   const roster = b.allies.filter((v) => v.convoyIndex == null)
   const participants = new Map(c.team.map((s) => [s.id, s]))
   const field = roster.filter((u) => !u.reserve)
+  const supplies = checkIn(c, b, field)
   if (b.revision >= 13 && win && !m.rescue) {
     for (const v of b.units)
       if (v.side && v.human.surrendered && !v.dead) {
@@ -531,7 +545,7 @@ export function settle(c: Company, b: Battle) {
       if (u.social && s.promiseEffect && --s.promiseEffect.deployments <= 0) delete s.promiseEffect
       rememberWound(s, u, file, c.day)
       s.kills += u.kills
-      cost += (u.shots + u.duds) * 2
+      if (!u.s.equipment) cost += (u.shots + u.duds) * 2
       s.fitness = clamp(s.fitness - 20 - u.fatigue * 0.28)
       s.morale = clamp(s.morale + (partial ? 0 : win ? 8 : -12) - (u.down ? 10 : 0))
       if (u.dead) {
@@ -647,8 +661,9 @@ export function settle(c: Company, b: Battle) {
     entry(c.files[survey.s.id], c.day, 'Service', 'Site inspection', m.name + ' · ' + note)
   }
   if (income) post(c, m.name + ' · ' + m.client, income)
-  if (cost) post(c, m.name + ' · medical & ammunition', -cost)
+  if (cost) post(c, m.name + (supplies ? ' · treatment' : ' · medical & ammunition'), -cost)
   c.reports.unshift({
+    ...(supplies ? { supplies } : {}),
     ...(m.rescue ? { crew: rescueReport(b) } : {}),
     day: c.day,
     income: income + allowance,

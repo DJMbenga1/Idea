@@ -1,0 +1,269 @@
+.body .heading:has(+ .armory) {
+  padding: 12px 0;
+}
+.armory {
+  display: grid;
+  grid-template-columns: 29fr 31fr 40fr;
+  gap: 14px;
+  height: clamp(460px, calc(100vh - 266px), 690px);
+  font-size: 13px;
+}
+.armory > .panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.kitPerson,
+.kitScale > div,
+.kitTitle,
+.stockName,
+.stockActions,
+.looseRounds,
+.stockFilters,
+.receipt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.kitPerson,
+.kitScale,
+.kitTitle,
+.kitSupply,
+.supplyRow,
+.network {
+  padding: 12px 14px;
+}
+.kitPerson > div {
+  flex: 1;
+}
+.armory select {
+  min-height: 32px;
+  padding: 0 8px;
+  background: #10271a;
+  font-size: 13px;
+}
+.kitPerson select {
+  width: 100%;
+  display: block;
+  margin-top: 4px;
+}
+.kitPerson .avatar {
+  width: 54px;
+}
+.kitFigure .inspection {
+  flex: 1;
+  min-height: 0;
+  border-width: 1px 0;
+  background:
+    linear-gradient(#a4ddb40e 1px, transparent 1px) center/32px 32px,
+    linear-gradient(90deg, #a4ddb40e 1px, transparent 1px) center/32px 32px,
+    radial-gradient(ellipse at 50% 48%, #435a48, #15261c 71%, #0c160f);
+}
+.kitFigure .inspectActions {
+  top: 7px;
+  left: 6px;
+  right: 6px;
+}
+.kitFigure .inspection small {
+  left: 6px;
+  bottom: 6px;
+  color: var(--bright);
+}
+.kitFigure .inspectActions span:first-child,
+.kitFigure .inspection small {
+  background: #08110cbd;
+}
+.loadBar {
+  height: 7px;
+  margin-top: 9px;
+  background: #213c2a;
+}
+.loadBar div {
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--screen) 0 7px, transparent 7px 9px);
+}
+.kitTitle,
+.stockTabs,
+.network {
+  background: #11251a;
+  border-bottom: 1px solid var(--line);
+}
+.kitTitle,
+.stockTabs {
+  height: 42px;
+  flex: none;
+}
+.kitTitle h3 {
+  font: 23px var(--crt);
+}
+.kitList > button {
+  flex: 1;
+  justify-content: flex-start;
+  border-bottom: 1px solid #294534;
+  padding: 0 11px;
+  gap: 8px;
+}
+.kitList > button:first-of-type {
+  flex: 1.46;
+}
+.kitList > button b {
+  text-align: right;
+  margin-left: auto;
+  font-size: 12px;
+}
+.armory small {
+  display: block;
+  color: var(--muted);
+  font:
+    12px/1.5 Terminal,
+    monospace;
+}
+.kitList > button span,
+.kitList > button svg,
+.kitSupply span,
+.looseRounds span,
+.stockHint {
+  color: var(--muted);
+}
+.kitList > button:hover,
+.kitList > button[aria-pressed='true'] {
+  background: #1a3927;
+}
+.kitList > button[aria-pressed='true'] {
+  box-shadow: inset 3px 0 var(--bright);
+}
+.armory .vacant {
+  color: var(--trace);
+  font-weight: 400;
+}
+.magStrip,
+.stockTabs {
+  display: flex;
+  gap: 4px;
+}
+.magStrip button {
+  flex: 1;
+  background: linear-gradient(#27533a, #27533a) no-repeat;
+  border: 1px solid var(--line);
+  min-height: 23px;
+  font: 18px var(--crt);
+}
+.magStrip:not(:empty) {
+  margin-bottom: 9px;
+}
+.magStrip button:hover {
+  border-color: var(--bright);
+}
+.stockTabs button {
+  flex: 1;
+  text-transform: uppercase;
+  font: 21px var(--crt);
+}
+.stockTabs button[aria-pressed='true'],
+.stockActions button:hover:enabled,
+.stockFilters button:hover {
+  background: var(--screen);
+  color: var(--bg);
+}
+.stockFilters,
+.looseRounds,
+.stockHint,
+.receipt {
+  padding: 9px 14px;
+  flex-wrap: wrap;
+}
+.stockFilters select {
+  flex: 1;
+}
+.stockActions button,
+.stockFilters button {
+  min-height: 28px;
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  padding: 4px 10px;
+  gap: 6px;
+  border: 1px solid var(--trace);
+}
+.looseRounds {
+  background: #06100a;
+  border-block: 1px solid var(--line);
+  font-size: 12px;
+}
+.looseRounds b,
+.stockName b,
+.network b {
+  color: var(--bright);
+}
+.stockScroll {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-color: var(--line) var(--bg);
+  min-height: 0;
+}
+.stockScroll p {
+  padding: 18px;
+}
+.supplyRow {
+  border-bottom: 1px solid #294534;
+}
+.stockName {
+  margin-bottom: 3px;
+}
+.stockName b,
+.network b {
+  font: 21px/1.05 var(--crt);
+  text-transform: uppercase;
+  margin-right: auto;
+}
+.stockActions {
+  margin-top: 8px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.kitSupply .stockActions {
+  justify-content: space-between;
+}
+.stockActions button:first-child:enabled {
+  background: var(--screen);
+  color: var(--bg);
+}
+.stockActions button:first-child:hover:enabled {
+  background: var(--bright);
+}
+.stockHint {
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.receipt {
+  background: #183523;
+}
+@media (max-height: 790px) {
+  .armory {
+    height: calc(100vh - 212px);
+    min-height: 455px;
+  }
+  .kitPerson,
+  .kitTitle,
+  .kitScale,
+  .kitSupply,
+  .supplyRow,
+  .network {
+    padding: 9px 12px;
+  }
+}
+@media (max-width: 1150px) {
+  .kitList > button {
+    padding: 0 6px;
+    gap: 5px;
+  }
+  .armory {
+    gap: 9px;
+    font-size: 12px;
+  }
+  .kitList > button svg:last-child {
+    display: none;
+  }
+}

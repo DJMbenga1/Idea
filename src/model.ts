@@ -92,6 +92,7 @@ export interface ServiceHistory {
   resentment: Record<number, number>
 }
 export interface Soldier {
+  equipment?: import('./logistics').Equipment
   prepared?: import('./drills').Prepared[]
   setback?: import('./drills').Setback
   course?: import('./school').Course
@@ -219,6 +220,7 @@ export function soldier(id: number): Soldier {
   }
 }
 export function role(s: Soldier, leader: number) {
+  if (!s.guns.length) return 'Unarmed'
   if (s.medic) return s.id === leader ? 'Leader · Medic' : 'Field medic'
   return s.id === leader ? 'Squad leader' : ['Rifleman', 'Assault', 'Marksman', 'Gunner'][s.gun]
 }

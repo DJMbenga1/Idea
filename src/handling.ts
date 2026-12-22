@@ -7,6 +7,7 @@ export function loadKg(u: Unit) {
   const gun = weapons[u.s.gun]
   return (
     gun.weight +
+    (u.s.equipment?.extraKg ?? 0) +
     (u.s.plates ? 6 : 0) +
     (u.kit ? 0.3 : 0) +
     u.sparesMedical * 0.3 +
@@ -29,6 +30,7 @@ export function settleWeapon(u: Unit, dt: number) {
 export function kick(u: Unit) {
   const impulse =
     weapons[u.s.gun].kick *
+    (u.s.equipment?.brake ? 0.8 : 1) *
     (u.stance === 'Prone' ? 0.46 : u.stance === 'Crouching' ? 0.74 : 1) *
     (1.8 - u.balance * 0.8 + impairment(u, 'arm') * 0.55 + u.fatigue * 0.004)
   u.rise += impulse
@@ -40,7 +42,11 @@ export function kick(u: Unit) {
 export function malfunction(b: Battle, u: Unit) {
   if (!u.chamber || u.jam || u.reload || u.down || u.reserve) return false
   const chance =
-    0.004 + 0.00036 * (20 - u.s.stats.Fieldcraft) + u.fatigue * 0.00005 + u.heat * u.heat * 0.025
+    (100 - (u.s.equipment?.condition ?? 100)) * 0.0006 +
+    0.004 +
+    0.00036 * (20 - u.s.stats.Fieldcraft) +
+    u.fatigue * 0.00005 +
+    u.heat * u.heat * 0.025
   const roll = b.rng()
   if (roll >= chance) return false
   const misfire = roll < chance * 0.4

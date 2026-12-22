@@ -64,7 +64,14 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
   let best = -Infinity,
     mate: Unit | undefined
   for (const v of b.units) {
-    if (v === u || v.reserve || v.side !== u.side || knownDown(u, v.s.id)) continue
+    if (
+      v === u ||
+      v.s.equipment?.radio === false ||
+      v.reserve ||
+      v.side !== u.side ||
+      knownDown(u, v.s.id)
+    )
+      continue
     const id = v.s.id
     const d = distance(u, v)
     const known = u.mind.team.mates.get(id)

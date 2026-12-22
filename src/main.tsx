@@ -23,7 +23,6 @@ import {
   Planning,
   Personnel,
   Recruit,
-  Armory,
   Training,
   Finance,
   Inbox,
@@ -40,6 +39,7 @@ import { timetable } from './school'
 import { Dossier } from './dossier'
 import { memberById } from './career'
 import './dossier.css'
+import { Armory } from './armory'
 const pages = {
   Overview,
   Inbox,
@@ -75,6 +75,7 @@ function App() {
   const [initialTab, showTab] = useState<'Debrief' | 'Relationships' | 'Development'>()
   const [other, showOther] = useState<number>()
   const [pair, choosePair] = useState<number[]>()
+  const [quartermaster, selectOperator] = useState<number>()
   const [student, chooseStudent] = useState<UI['student']>()
   const [job, brief] = useState<Mission>(),
     [r, report] = useState<Report>(),
@@ -127,6 +128,11 @@ function App() {
       }
       setReplay({ record: { ...r.record, tick: Math.round(e.time * hz) }, moment })
       window.scrollTo(0, 0)
+    },
+    quartermaster,
+    armory: (id) => {
+      selectOperator(id)
+      go('Armory')
     },
     student,
     train: (id, drill) => {
@@ -211,7 +217,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.4</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.10.0</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -362,6 +368,25 @@ function App() {
               Keys 1 through 9 open the corresponding menu. On Overview, use the up and down arrows to
               select a contract and Enter to review it. Escape closes a file. M opens this manual, P
               opens the playground, S opens settings and N opens the next-day confirmation.
+            </p>
+            <h3>Equipment and logistics · v0.10.0</h3>
+            <p>
+              Press 6 to open the Armory. Pick an operator, then select a slot to see his issue, matching
+              stores and dealer offers. Return an item before issuing it to a teammate. A weapon change
+              stows incompatible magazines and draws up to five loaded ones. Dealer weapons include three
+              full magazines. Spare magazines come empty. Top up draws loose rounds of the right caliber.
+              Everyone deploying needs a working weapon and ammunition.
+            </p>
+            <p>
+              Each recruit brings a starter kit. The pack raises the carrying limit from 12 to 22 kg.
+              Weight slows movement. Without a radio, the operator relies on nearby visual orders.
+              Weapons wear with use and jam more often in poor condition. Service restores condition and
+              repairs plate damage.
+            </p>
+            <p>
+              On a secured battlefield, crews collect dropped magazines and can bring back an enemy
+              weapon. Lost gear and spent supplies need replacing. See the return sheet after each
+              contract. Dealers restock daily. Standing affects prices and stock on foreign supply lines.
             </p>
             <h3>Field school · v0.9.4</h3>
             <p>
@@ -618,10 +643,11 @@ function App() {
             </p>
             <h3>Follow a magazine</h3>
             <p>
-              Open Shots and choose Weapon. Each magazine keeps its original team, roster position and
-              letter even when a teammate takes it. G03-A is Gold 03’s first magazine. Round numbers
-              count from the first cartridge fed. The chamber holds one round separately. An early reload
-              can leave a full magazine and one round from the previous magazine in the chamber.
+              Open Shots and choose Weapon. Campaign magazines retain their BR serial. In the playground
+              each magazine keeps its original team, roster position and letter even when a teammate
+              takes it. G03-A is Gold 03’s first magazine. Round numbers count from the first cartridge
+              fed. The chamber holds one round separately. An early reload can leave a full magazine and
+              one round from the previous magazine in the chamber.
             </p>
             <p>
               Next reload and Next malfunction search both teams. Follow the action to completion or
@@ -679,11 +705,12 @@ function App() {
             </p>
             <h3>Wounds and first aid</h3>
             <p>
-              Medics carry three dressings. Other soldiers carry one. They can treat themselves or move
-              to help nearby casualties when they feel safe. Incoming fire may interrupt treatment. A
-              stabilized casualty stops bleeding and stays out of action. Select a name in playground
-              results to review wounds and replay treatment. Select a name before deployment in the
-              playground to rotate the figure and inspect its gear.
+              Campaign soldiers carry issued dressings. In the playground medics carry three and others
+              carry one. They can treat themselves or move to help nearby casualties when they feel safe.
+              Incoming fire may interrupt treatment. A stabilized casualty stops bleeding and stays out
+              of action. Select a name in playground results to review wounds and replay treatment.
+              Select a name before deployment in the playground to rotate the figure and inspect its
+              gear.
             </p>
             <h3>The human cost · v0.7</h3>
             <p>

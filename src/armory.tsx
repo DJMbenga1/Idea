@@ -1,0 +1,419 @@
+import { useState } from 'react'
+import {
+  Backpack,
+  ChevronRight,
+  Cross,
+  Crosshair,
+  HardHat,
+  Layers,
+  Radio,
+  Shield,
+  ScanLine,
+  SlidersHorizontal,
+  Wrench,
+} from 'lucide-react'
+import { Avatar, type UI } from './ui'
+import { Inspection } from './inspection'
+import { cash, weapons, last } from './model'
+import {
+  caliber,
+  calibers,
+  capacity,
+  exchange,
+  issued,
+  kitProblem,
+  loadable,
+  loadRounds,
+  mass,
+  outfitted,
+  repair,
+  repairCost,
+  roundCount,
+  type Slot,
+  slots,
+  spec,
+  toggleIssue,
+  topUp,
+  weight,
+  type Asset,
+} from './logistics'
+import { dealers, listings, purchase, resale, sell } from './market'
+import './armory.css'
+
+const icons = {
+  Weapon: Crosshair,
+  Magazine: Layers,
+  Optic: ScanLine,
+  Brake: SlidersHorizontal,
+  Vest: Shield,
+  Helmet: HardHat,
+  Radio,
+  Pack: Backpack,
+  Dressing: Cross,
+}
+type View = 'Stores' | 'Dealers' | 'Service'
+type Filter = Slot | 'All' | 'Ammo'
+function condition(i: Asset) {
+  return ['Weapon', 'Helmet', 'Vest'].includes(i.slot) ? i.condition + '%' : ''
+}
+function AssetRow({
+  ui,
+  item: i,
+  id,
+  select,
+}: {
+  ui: UI
+  item: Asset
+  id?: number
+  select: (id: number) => void
+}) {
+  const { c, change } = ui
+  const [confirm, ask] = useState(false)
+  const data = spec(i)
+  const owner = c.team.find((v) => v.id === i.holder)
+  const free = i.holder == null
+  const result = id != null ? exchange(c, id, i) : 'No operator'
+  const reason = typeof result === 'string' ? result : ''
+  const mag = i.slot === 'Magazine'
+  const fee = repairCost(i)
+  return (
+    <article className="supplyRow">
+      <div className="stockName">
+        <b>{data.name}</b>
+        <span className={i.condition < 60 ? 'red' : ''}>{condition(i)}</span>
+        <span>{mass(i).toFixed(2)} kg</span>
+      </div>
+      <small>
+        {i.id} · {owner ? last(owner) : i.source}
+        {mag ? ' · ' + i.rounds + '/' + weapons[i.model].mag + ' rd' : ''}
+      </small>
+      <small>{mag ? caliber(i.model) : data.detail}</small>
+      <div className="stockActions">
+        {owner && owner.id !== id && (
+          <button onClick={() => select(owner.id)}>View {last(owner)} ↗</button>
+        )}
+        {(free || owner?.id === id) && (
+          <button disabled={!!reason} onClick={() => change((d) => toggleIssue(d, id!, i.id))}>
+            {reason || (free ? 'Issue' : 'Return')}
+          </button>
+        )}
+        {mag && (free || owner?.id === id) && (
+          <>
+            <button disabled={!loadable(c, i)} onClick={() => change((d) => loadRounds(d, i.id))}>
+              Fill +{loadable(c, i)}
+            </button>
+            <button disabled={!i.rounds} onClick={() => change((d) => loadRounds(d, i.id, true))}>
+              Unload
+            </button>
+          </>
+        )}
+        {fee > 0 && (
+          <button disabled={fee > c.funds} onClick={() => change((d) => repair(d, i.id))}>
+            <Wrench size={13} />
+            Repair {cash(fee)}
+          </button>
+        )}
+        {free && !!resale(i) && (
+          <button
+            className={confirm ? 'red' : ''}
+            onBlur={() => ask(false)}
+            onClick={() => (confirm ? change((d) => sell(d, i.id)) : ask(true))}
+          >
+            {confirm ? 'Confirm sale' : 'Sell'} {cash(resale(i))}
+          </button>
+        )}
+      </div>
+    </article>
+  )
+}
+
+export function Armory({ ui }: { ui: UI }) {
+  const { c, change } = ui
+  const [selected, select] = useState(ui.quartermaster)
+  const [view, open] = useState<View>('Stores')
+  const [filter, focus] = useState<Filter>('All')
+  const [network, choose] = useState(-1)
+  const [receipt, notify] = useState<{ name: string; slot: Filter }>()
+  const s = c.team.find((v) => v.id === selected) ?? c.team[0]
+  const items = s ? issued(c, s.id) : []
+  const actor = s && outfitted(c, s)
+  const kg = weight(items)
+  const limit = capacity(items)
+  const problem = kitProblem(items)
+  const mags = items.filter((i) => i.slot === 'Magazine')
+  const damaged = c.stores.items.filter((i) => i.condition < 100)
+  const position = (i: Asset) => (i.holder === s?.id ? 0 : i.holder == null ? 1 : 2)
+  const visible =
+    view === 'Dealers'
+      ? []
+      : (view === 'Service'
+          ? damaged
+          : c.stores.items.filter((i) => i.holder == null || filter !== 'All')
+        )
+          .filter((i) => filter === 'All' || filter === i.slot)
+          .sort((a, b) =>
+            view === 'Service'
+              ? a.condition - b.condition
+              : position(a) - position(b) || b.id.localeCompare(a.id),
+          )
+  const offers =
+    view !== 'Dealers'
+      ? []
+      : dealers.flatMap((dealer, n) =>
+          network !== -1 && network !== n
+            ? []
+            : listings(c, n)
+                .filter((o) => filter === 'All' || filter === o.slot)
+                .map((o) => ({ dealer, n, o })),
+        )
+  function show(v: View, f: Filter) {
+    open(v)
+    focus(f)
+    choose(-1)
+    notify(undefined)
+  }
+  return (
+    <div className="armory">
+      {s ? (
+        <section className="panel kitFigure">
+          <div className="kitPerson">
+            <Avatar s={s} />
+            <div>
+              <label htmlFor="operator">
+                Issue to · {c.team.indexOf(s) + 1} / {c.team.length}
+              </label>
+              <select
+                id="operator"
+                value={s.id}
+                onChange={(e) => {
+                  select(+e.target.value)
+                  notify(undefined)
+                }}
+              >
+                {c.team.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <Inspection operator={actor} leader={s.id === c.leader} side={0} />
+          <div className="kitScale">
+            <div>
+              <span className={problem ? 'red' : ''}>{problem || 'Carried load'}</span>
+              <b>
+                {kg.toFixed(2)} / {limit} kg
+              </b>
+            </div>
+            <div className="loadBar">
+              <div style={{ width: (100 * kg) / limit + '%' }} />
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="panel padding flow">
+          <p>No operators at base.</p>
+          <button onClick={() => ui.go('Recruitment')}>Recruit operators ↗</button>
+        </section>
+      )}
+      <section className="panel kitList">
+        <div className="kitTitle">
+          <h3>Loadout</h3>
+          <span>{items.length} items</span>
+        </div>
+        {slots.map((slot) => {
+          const group = items.filter((i) => i.slot === slot)
+          const i = group[0]
+          const Icon = icons[slot]
+          const detail = !i
+            ? 'Empty'
+            : slot === 'Magazine'
+              ? group.length + ' mags · ' + roundCount(group) + ' rd'
+              : slot === 'Dressing'
+                ? group.length + ' × dressing'
+                : spec(i).name
+          return (
+            <button
+              key={slot}
+              aria-pressed={filter === slot}
+              onClick={() => show('Stores', view === 'Stores' && filter === slot ? 'All' : slot)}
+              disabled={!s}
+            >
+              <Icon size={17} />
+              <span>{slot}</span>
+              <b className={!i ? 'vacant' : i.condition < 60 ? 'red' : ''}>
+                {detail} {i && condition(i)}
+                {slot === 'Weapon' && i && (
+                  <small>
+                    {i.id} · {caliber(i.model)}
+                  </small>
+                )}
+              </b>
+              <ChevronRight size={14} />
+            </button>
+          )
+        })}
+        <div className="kitSupply">
+          <div className="magStrip">
+            {mags.map((m) => (
+              <button
+                key={m.id}
+                title={m.id + ' · ' + m.rounds + ' rounds'}
+                onClick={() => show('Stores', 'Magazine')}
+                style={{ backgroundSize: (100 * m.rounds) / weapons[m.model].mag + '% 100%' }}
+              >
+                {m.rounds}
+              </button>
+            ))}
+          </div>
+          <div className="stockActions">
+            <button
+              disabled={!mags.some((i) => loadable(c, i))}
+              onClick={() => change((d) => topUp(d, s.id))}
+            >
+              Top up
+            </button>
+            <span>
+              {s?.guns.length
+                ? c.stores.loose[caliber(s.gun)] + ' loose rounds'
+                : 'Select a slot to issue'}
+            </span>
+          </div>
+        </div>
+      </section>
+      <section className="panel kitStock">
+        <div className="stockTabs">
+          {(['Stores', 'Dealers', 'Service'] as const).map((v) => (
+            <button key={v} aria-pressed={view === v} onClick={() => show(v, 'All')}>
+              {v}
+              {v === 'Service' ? ' · ' + damaged.length : ''}
+            </button>
+          ))}
+        </div>
+        <div className="stockFilters">
+          <select
+            aria-label="Item type"
+            value={filter}
+            onChange={(e) => {
+              focus(e.target.value as Filter)
+              notify(undefined)
+            }}
+          >
+            <option value="All">All items</option>
+            {[...slots, 'Ammo'].map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+          {view === 'Dealers' ? (
+            <select
+              aria-label="Supply network"
+              value={network}
+              onChange={(e) => {
+                choose(+e.target.value)
+                notify(undefined)
+              }}
+            >
+              <option value={-1}>All networks</option>
+              {dealers.map((d, n) => (
+                <option value={n} key={n}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <button onClick={() => show('Dealers', filter)}>
+              Buy {filter === 'All' ? 'supplies' : filter.toLowerCase()} ↗
+            </button>
+          )}
+        </div>
+        <div className="looseRounds">
+          {calibers.map((a) => (
+            <span key={a}>
+              {a} <b>{c.stores.loose[a]}</b>
+            </span>
+          ))}
+        </div>
+        {receipt && (
+          <div className="receipt" role="status">
+            {receipt.name} · added to stores
+            <button onClick={() => show('Stores', receipt.slot === 'Ammo' ? 'Magazine' : receipt.slot)}>
+              Stores ↗
+            </button>
+          </div>
+        )}
+        <div className="stockScroll" key={[view, filter, network, s?.id].join('/')}>
+          {view === 'Dealers' ? (
+            <>
+              {!offers.length && <p>No matching offers. Try another network.</p>}
+              {offers.map(({ dealer, n, o }, index) => {
+                const product = spec(o)
+                return (
+                  <div key={o.key}>
+                    {offers[index - 1]?.n !== n && (
+                      <div className="network">
+                        <b>{dealer.name}</b>
+                        <small>{dealer.note}</small>
+                      </div>
+                    )}
+                    <article className="supplyRow">
+                      <div className="stockName">
+                        <b>{product.name}</b>
+                        <span>{o.condition < 100 ? o.condition + '%' : ''}</span>
+                        <span>{o.left} left</span>
+                      </div>
+                      <small>
+                        {product.detail}
+                        {o.slot === 'Weapon' ? ' · includes 3 full mags' : ''}
+                      </small>
+                      <div className="stockActions">
+                        <button
+                          disabled={!o.left || o.price > c.funds}
+                          onClick={() => {
+                            change((d) => {
+                              purchase(d, n, o.key)
+                            })
+                            notify({ name: product.name, slot: o.slot })
+                          }}
+                        >
+                          {o.left ? 'Buy' : 'Sold out'} {cash(o.price)}
+                        </button>
+                        {o.slot !== 'Ammo' && <span>{product.kg} kg</span>}
+                      </div>
+                    </article>
+                  </div>
+                )
+              })}
+            </>
+          ) : (
+            <>
+              {!visible.length && (
+                <p>
+                  {view === 'Service'
+                    ? 'No matching equipment needs service.'
+                    : filter === 'Ammo'
+                      ? 'Loose round counts are shown above. Select Magazine to fill or unload.'
+                      : 'No matching items here. Return equipment from another operator or check dealer stock.'}
+                </p>
+              )}
+              {visible.map((i) => (
+                <AssetRow key={i.id} item={i} ui={ui} id={s?.id} select={select} />
+              ))}
+            </>
+          )}
+        </div>
+        <div className="stockHint">
+          {view === 'Service'
+            ? 'Repairs restore full condition and plate strength.'
+            : view === 'Dealers'
+              ? 'Offers refresh daily · Purchases go to stores'
+              : filter === 'All'
+                ? 'Unassigned stock · Select a loadout slot to return gear'
+                : filter === 'Weapon'
+                  ? 'Swaps draw up to five loaded magazines.'
+                  : 'Return items to share them with another operator.'}
+        </div>
+      </section>
+    </div>
+  )
+}

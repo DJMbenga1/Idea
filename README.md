@@ -10,6 +10,27 @@ The overview combines the morning report, a dithered aerial photograph of the Or
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
+## v0.10.0 · Equipment and logistics
+
+Press **6** at base. Select Voss and issue the steel helmet from **Stores**. Rotate the figure with the mouse or arrow keys and zoom with the wheel or magnifier. Switch to Hayes and select **Helmet**. Choose **View Voss**, return the helmet, then issue the same serial to Hayes. Each item belongs to the company and can be held by only one operator.
+
+### Packing for a contract
+
+- **Stores** opens on unassigned gear. Select a loadout slot to see the selected operator’s issue, spares and teammates’ assignments. A new recruit brings a weapon, five full magazines, a radio, a pack and a dressing. Each founding company also has a spare helmet, two dressings and 180 loose rounds.
+- **Magazines** keep their own serials and round counts. AKM and RPK magazines fit different weapons but draw from the same 7.62×39 stock. The CAR-15 uses 5.56×45 and the M14 uses 7.62×51. Fill or unload a single magazine, or use **Top up** to draw loose rounds for all issued magazines. Changing weapons returns incompatible magazines and draws up to five loaded ones that fit. A working weapon and at least one loaded magazine are required for deployment, including reserves.
+- **Carrying capacity** is 12 kg, or 22 kg with a pack. Load affects movement and fatigue. Each operator can carry up to eight magazines and four dressings. Medics still treat wounds faster. Assigning a medic consumes no supplies and creates no extra dressings.
+- **Protection and support.** A helmet reduces head impact energy according to its condition. Vest damage persists in individual front and back zones. The displayed vest condition is the weakest zone. A radio enables contact reports, calls for aid, cover requests and long-range formation orders. Without one, a soldier can still follow close visual signals. Optics reduce spread and brakes reduce recoil.
+
+### Supply and recovery
+
+**Dealers** refresh daily. Orna Supply stocks essentials. Atlantic Line and Volga Export offer different imports, with prices and availability affected by standing after opening day. Karsk Surplus carries single lots, including worn weapons and armor. A weapon purchase includes three full magazines. Separate magazines arrive empty. Loose rounds come in boxes of 60. Selling a spare magazine returns its contents to stores. Purchases, repairs and sales appear in Finances.
+
+The **Quartermaster return** lists spent ammunition, used dressings, recovered and lost items, and gear below 60% condition. The company pays for ammunition at purchase. A live chambered or jammed round comes back with its weapon. Passed magazines follow their final carrier. Securing a regular sector recovers dropped magazines and can yield one enemy weapon and magazine. A rescue mission has no battlefield sweep. Unrecovered gear carried by a dead, retired or captured operator is lost. Uncalled reserves keep their issue unchanged.
+
+**Service** lists worn items, including issued equipment. Wear increases the chance of a jam. At zero condition a weapon needs repair before deployment. Repairs restore full condition, including damaged plate zones. Try the veteran build for an established company with recovered stock and a repair backlog.
+
+Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the v0.9.4 simulation rules. The playground and older replays retain their original equipment.
+
 ## v0.9.4 · Field school
 
 Press **7** at base. Select **Marek Voss → Contact check** and choose **Evan Hayes** as mentor. Compare the next class with independent study, then start the course. Press **N** to review the bill and advance a day. The roster shows who is teaching, who is learning and why a class has paused. **Attribute training** still offers individual skill development and partner coaching.
@@ -129,7 +150,7 @@ npx tsx scripts/careers.ts > dist/company.json
 node scripts/standalone.mjs dist/company.json
 ```
 
-The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring, hires a five-person detail, chooses low-risk contracts, rests the squad, buys equipment, negotiates pay and reloads the campaign after each result. Combat is resolved by the normal simulation. Other seeds may end a career early. The example run illustrates the record system and does not estimate survival odds.
+The v0.10.0 script also buys supplies, loads magazines and services worn gear. This changes the simulated career from the v0.9.4 example above. The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring, hires a five-person detail, chooses low-risk contracts, rests the squad, buys equipment, negotiates pay and reloads the campaign after each result. Combat is resolved by the normal simulation. Other seeds may end a career early. The example run illustrates the record system and does not estimate survival odds.
 
 ## Cold War campaign
 
@@ -248,7 +269,7 @@ Choose **Playground → Medic drill → Start battle**. Pause, open **Inspector*
 
 ### Manage the company
 
-- **Medics.** Open **Personnel** and select an operator to assign or stand down a medic. In Playground use the **Field medic** selector for each team. Medics carry three dressings and take 35% less time to treat an injury. Anyone can still give first aid. A medic can drag a stable casualty, and an operator can pull out a close friend they just treated. The rescuer moves more slowly and needs both hands. Fire can force them to let go. An evacuated operator stays out of the fight and needs one fewer day of medical leave, with at least one day remaining.
+- **Medics.** Open **Personnel** and select an operator to assign or stand down a medic. In Playground use the **Field medic** selector for each team. In the playground medics carry three dressings. Campaign medics use issued supplies. Medics take 35% less time to treat an injury. Anyone can still give first aid. A medic can drag a stable casualty, and an operator can pull out a close friend they just treated. The rescuer moves more slowly and needs both hands. Fire can force them to let go. An evacuated operator stays out of the fight and needs one fewer day of medical leave, with at least one day remaining.
 - **Trauma and survivor’s guilt.** Injuries, breakdowns, captivity and witnessing a teammate fall and later die can affect future deployments. Losing a close friend leaves more guilt. Trauma and guilt lower the breaking point. Repeated exposure can bring on PTSD symptoms, including a startle response that interrupts aim. The percentages and thresholds are fictional game mechanics.
 - **Recovery and lasting change.** Check **Medical** for symptoms, the last loss and temperament changes. Days off ease trauma and guilt. Counselling costs **$120** once per operator per day and also reduces resentment. A change in temperament from severe trauma, guilt or repeated rescues persists after recovery.
 - **Rivalries.** A missed request for support or a friendly-fire injury can build resentment toward a specific teammate. At 25% that person is listed as a rival. Resentment weakens trust and friendship from the affected operator’s perspective. Reliable support and first aid can repair the relationship.
@@ -341,7 +362,7 @@ Use **Karsk Valley** with the starting teams. Pause the battle and choose **Next
 | 42827 | 00:40.60 | Novak · Misfire | Round 16 is discarded. Clearance chambers round 17 at 00:42.42. |
 | 42827 | 00:44.95 | Costa · Shot #26 | The round from R01-A fires with R01-B inserted. |
 
-Magazine IDs keep their original team, roster position and letter. **G03-A** is Gold 03’s first magazine. The number on a cartridge is its original feed order. Each soldier starts with five magazines’ worth of ammunition. The first cartridge comes out of the first magazine during setup. The roster shows rounds in the weapon, including the chamber or blocked feed, followed by spare rounds. After an early reload the weapon can hold a full magazine plus one chambered round.
+Campaign magazines use their BR serial. Playground and legacy magazine IDs keep their original team, roster position and letter. **G03-A** is Gold 03’s first magazine. The number on a cartridge is its original feed order. Playground soldiers start with five magazines’ worth of ammunition. Campaign soldiers start with the magazines and rounds issued at base. The first cartridge comes out of the first magazine during setup. The roster shows rounds in the weapon, including the chamber or blocked feed, followed by spare rounds. After an early reload the weapon can hold a full magazine plus one chambered round.
 
 Select a stage in **Weapon history** to inspect removal, insertion or completion. A soldier cannot fire during a reload or stoppage. First aid, a stun or panic can pause an action. Following it advances the whole battle, so overlapping events may appear in the **Both teams** menu. A soldier who falls or a battle that ends can leave a reload unfinished.
 
@@ -631,6 +652,8 @@ Spacing and firing holds count each active soldier on each step. A quick reversa
 In the earlier campaign, all 224 checks finished before the limit. Difficulty still needs tuning. The eight-person team using Advance won all 32 runs in its scenario. These samples describe play in selected setups. The timing and cooperation models are gameplay approximations.
 
 ## Implementation
+
+- `src/logistics.ts` tracks stock, assignment, capacity, ammunition and repairs. `src/market.ts` generates daily dealer offers. `src/returns.ts` reconciles field equipment on settlement. `src/armory.tsx` combines these with the existing soldier inspection model.
 
 - `src/school.ts` handles teaching eligibility, daily forecasts, field experience, setbacks and instructor records. `src/drills.ts` evaluates prepared drills and local coaching during combat. `src/fieldSchool.tsx` connects the training plan and both service files to recorded decisions.
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.

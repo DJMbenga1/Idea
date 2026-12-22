@@ -49,7 +49,7 @@ export function Inspection({
     return () => {
       cancelAnimationFrame(frame)
     }
-  }, [side, software, canvas, figures])
+  }, [side, software, canvas, figures, operator.equipment?.serial, operator.equipment?.magazines.length])
   return (
     <div className="inspection">
       <canvas
@@ -57,6 +57,7 @@ export function Inspection({
         ref={canvas}
         tabIndex={0}
         aria-label="Rotate soldier with drag or arrow keys"
+        onWheel={(e) => zoom(e.deltaY < 0)}
         onPointerDown={(e) => {
           drag.current = e.clientX
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -76,7 +77,8 @@ export function Inspection({
       />
       <div className="inspectActions">
         <span>
-          {weapons[operator.gun].name} · {operator.plates ? 'Armored' : 'Light'}
+          {operator.guns.length ? weapons[operator.gun].name : 'Unarmed'} ·{' '}
+          {operator.plates ? 'Armored' : 'Light'}
         </span>
         <span className="spacer" />
         <button className="icon" aria-label="Reset rotation" onClick={() => (angle.current = 0.94)}>

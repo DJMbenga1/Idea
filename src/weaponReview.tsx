@@ -158,6 +158,13 @@ export function WeaponReview({
             {u.shots} fired · {u.duds} {u.duds === 1 ? 'dud' : 'duds'}
           </span>
         </div>
+        {u.s.equipment && (
+          <small>
+            {u.s.equipment.serial} · {u.s.equipment.condition}% at issue
+            {u.s.equipment.optic ? ' · 4× optic' : ''}
+            {u.s.equipment.brake ? ' · Brake' : ''}
+          </small>
+        )}
         <select
           aria-label="Weapon events"
           value=""

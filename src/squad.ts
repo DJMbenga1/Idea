@@ -116,13 +116,21 @@ export function succeed(b: Battle, fallen: Unit) {
 export function callForAid(b: Battle, witness: Unit, patient: Unit) {
   if (
     !coordinated(b, witness) ||
+    witness.s.equipment?.radio === false ||
     b.plan.radio?.[witness.side] === 'Silent' ||
     witness.panickedUntil > b.time ||
     witness.stunnedUntil > b.time
   )
     return
   for (const v of b.units) {
-    if (v.side !== witness.side || v.reserve || v.down || v === witness) continue
+    if (
+      v.s.equipment?.radio === false ||
+      v.side !== witness.side ||
+      v.reserve ||
+      v.down ||
+      v === witness
+    )
+      continue
     const d = distance(v, witness)
     if (d > 30) continue
     v.squad.reports.push({
@@ -142,7 +150,8 @@ function dispatch(b: Battle, leader: Unit) {
     (v) => v.side === leader.side && !v.reserve && !knownDown(leader, v.s.id),
   )
   // Radio silence and reports-only allow short visual signals.
-  const local = (b.plan.radio?.[leader.side] ?? 'Full') !== 'Full'
+  const visual =
+    leader.s.equipment?.radio === false || (b.plan.radio?.[leader.side] ?? 'Full') !== 'Full'
   const sign = leader.side ? -1 : 1
   const x = leader.x + sign * 10
   // Preserve the approach lane while converging on the objective.
@@ -158,6 +167,7 @@ function dispatch(b: Battle, leader: Unit) {
     b.mode(leader) === 'Hold' ? 'Hold' : narrow ? 'Column' : threat ? 'Line' : 'Wedge'
   const interval = formation === 'Column' ? 2 : formation === 'Hold' ? 0 : threat ? 4.6 : 3.4
   for (const [i, v] of roster.entries()) {
+    const local = visual || v.s.equipment?.radio === false
     const d = distance(v, leader)
     if (
       v !== leader &&
@@ -204,10 +214,20 @@ function dispatch(b: Battle, leader: Unit) {
 // A reply belongs to one broadcast. Neither the request nor the leader's
 // clarification changes the other soldier's knowledge until delivery.
 function answer(b: Battle, u: Unit, order: Direction) {
-  if (order.from === u.s.id || (b.plan.radio?.[u.side] ?? 'Full') !== 'Full' || u.panickedUntil > b.time)
+  if (
+    u.s.equipment?.radio === false ||
+    order.from === u.s.id ||
+    (b.plan.radio?.[u.side] ?? 'Full') !== 'Full' ||
+    u.panickedUntil > b.time
+  )
     return false
   const leader = b.units.find((v) => v.side === u.side && v.s.id === order.from)
-  if (!leader || distance(u, leader) > 14 + leader.s.stats.Leadership * 1.8) return false
+  if (
+    !leader ||
+    leader.s.equipment?.radio === false ||
+    distance(u, leader) > 14 + leader.s.stats.Leadership * 1.8
+  )
+    return false
   // A sender cannot tell whether an unwitnessed casualty heard the reply.
   if (leader.down) return true
   leader.squad.replies.push({
