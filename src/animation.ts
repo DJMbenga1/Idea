@@ -1,7 +1,7 @@
 import { startlePose } from './experience'
 import { altitude, elevation, type Terrain } from './arena'
 import { blendPose, joint, mix, offset, pose, stanceProgress, type Vec } from './body'
-import { clamp } from './model'
+import { clamp, weapons } from './model'
 import { collapse } from './ragdoll'
 import { trackContacts } from './fallContacts'
 import type { Battle, Unit } from './sim'
@@ -150,6 +150,34 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const pitch = weight * (Math.sin(time * 2.6 + u.s.id) * 0.009 - Math.abs(sway) * 0.079)
   p.barrel = (length, z = 0) =>
     offset(react(barrel(length, z)), 0, weight * length * sway * 0.045, pitch * length)
+  // Bring the cheek to the comb while acquiring the sight picture. Rotate
+  // around the muzzle so the stock, sights and both grips move as a rigid
+  // assembly. The collision pose and recorded launch point stay independent.
+  if (free && u.target && !u.reload && !u.jam && u.aimed > 0 && time >= u.stunnedUntil) {
+    const t = clamp(u.aimed / 0.26, 0, 1)
+    const aim = t * t * (3 - 2 * t) * (1 - 0.68 * duck)
+    const sight = [0.081, 0.123, 0.112, 0.081][u.s.gun]
+    const raw = p.barrel
+    const tip = raw(weapons[u.s.gun].length)
+    const pitch = aim * (upright + crouched) * (sight > 0.1 ? 0.028 : 0.055)
+    const c = Math.cos(pitch),
+      s = Math.sin(pitch)
+    p.barrel = (length, z = 0) => {
+      const [x, y, h] = raw(length, z)
+      return [
+        tip[0] + (x - tip[0]) * c + (h - tip[2]) * s,
+        y,
+        tip[2] + (h - tip[2]) * c - (x - tip[0]) * s,
+      ]
+    }
+    const eye = p.barrel(p.head[0] - p.barrel(0)[0] + 0.11, sight)
+    p.head = offset(
+      p.head,
+      0.038 * aim,
+      clamp(eye[1] - 0.034 - p.head[1], -0.085, 0.085) * aim,
+      clamp(eye[2] - 0.006 - p.head[2], -0.065, 0.03) * aim,
+    )
+  }
   const patient = u.drag?.linked ? u.drag.patient : u.aid?.started ? u.aid.patient : undefined
   // Transform the actual patient sockets into the helper's moving frame.
   const partner = patient && patient !== u && patient.down ? patient : undefined

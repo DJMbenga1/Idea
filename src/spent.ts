@@ -1,4 +1,4 @@
-import { altitude, type Point, type Terrain } from './arena'
+import { altitude, inside, type Point, type Terrain } from './arena'
 import { pose } from './body'
 import { weapons } from './model'
 import type { Battle, Unit } from './sim'
@@ -54,10 +54,12 @@ export function eject(b: Battle, u: Unit, muzzle?: Point & { z: number }) {
   releases.set(b, list)
 }
 
+const bounceTime = (magazine: boolean) => (magazine ? 0.11 : 0.23)
+
 export function flight(terrain: Terrain, e: Release, time: number) {
   const { vx, vy, vz, impact, magazine } = e
   const age = Math.max(0, time - e.time)
-  const bounce = Math.min(magazine ? 0.11 : 0.23, Math.max(0, age - impact))
+  const bounce = Math.min(bounceTime(magazine), Math.max(0, age - impact))
   const t = Math.min(age, impact) + 0.45 * bounce
   const x = e.x + vx * t,
     y = e.y + vy * t
@@ -65,9 +67,37 @@ export function flight(terrain: Terrain, e: Release, time: number) {
   const z =
     age < impact
       ? Math.max(floor, e.z + age * (vz - 4.905 * age))
-      : floor + 4.905 * bounce * ((magazine ? 0.11 : 0.23) - bounce)
+      : floor + 4.905 * bounce * (bounceTime(magazine) - bounce)
   return { x, y, z, angle: e.angle + t * (magazine ? 9 : 42) }
 }
+// A short playback update may cross both contacts. Emit each once, from
+// the same position as the model, without exposing an unseen firer's brass.
+export function landings(b: Battle, since: number, ear: Point, observer?: Unit) {
+  const hits = []
+  const list = items(b)
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i]
+    if (e.time < since - 2) break
+    if (observer && e.side !== observer.side) continue
+    const first = e.time + e.impact
+    if (first > b.time || first + bounceTime(e.magazine) <= since) continue
+    for (const bounce of [false, true]) {
+      const time = first + (bounce ? bounceTime(e.magazine) : 0)
+      if (time <= since || time > b.time) continue
+      const p = flight(b.terrain, e, time)
+      if (Math.hypot(p.x - ear.x, p.y - ear.y) > 8) continue
+      const hard =
+        !!e.lift ||
+        b.environment?.homes.some((h) => inside(h, p)) ||
+        (b.map === 3 &&
+          ((p.x >= 20 && p.x <= 80 && p.y >= 25 && p.y <= 45) ||
+            (p.x >= 40 && p.x <= 60 && p.y >= 20 && p.y <= 50)))
+      hits.push({ ...p, time, hard, magazine: e.magazine, bounce })
+    }
+  }
+  return hits
+}
+
 export function settled(b: Battle) {
   const spent: Spent[] = [...(b.plan.sector?.spent ?? [])]
   const round = (n: number) => Math.round(n * 1000) / 1000

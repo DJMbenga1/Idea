@@ -1,3 +1,4 @@
+import { bearing, type Angles } from './orbit'
 import { flybys } from './experience'
 import { burn, burnout, flareEvent, ignition } from './flare'
 import { crossing, weatherEvent } from './weather'
@@ -35,6 +36,9 @@ export function CinemaSlate({
   personal,
   toggle,
   choose,
+  angles,
+  rotate,
+  toggleSweep,
   replay,
 }: {
   b: Battle
@@ -43,6 +47,9 @@ export function CinemaSlate({
   personal: boolean
   toggle: () => void
   replay?: () => void
+  angles: Angles
+  rotate: (dx: number, dy: number) => void
+  toggleSweep: () => void
   choose: (v: ShotStyle) => void
   track: (u: Unit) => void
 }) {
@@ -75,17 +82,20 @@ export function CinemaSlate({
         {!focus.down && !focus.reserve && ' · ' + focus.stance}
       </span>
       <div role="group" aria-label="Camera framing" className="framing">
-        {(['Follow', 'Close', 'Contact', 'Auto'] as const).map((v) => (
+        {(['Follow', 'Close', 'Contact', 'Auto', 'Orbit'] as const).map((v) => (
           <button
             key={v}
+            aria-keyshortcuts={v === 'Orbit' ? 'O' : undefined}
             title={
-              v === 'Follow'
-                ? 'Track the soldier and nearby care'
-                : v === 'Close'
-                  ? 'Frame the upper body and weapon'
-                  : v === 'Auto'
-                    ? 'Follow this soldier, moving in for shots, reloads and near misses'
-                    : 'Include the current target'
+              v === 'Orbit'
+                ? 'Orbit the soldier · Drag to turn and tilt [O]'
+                : v === 'Follow'
+                  ? 'Track the soldier and nearby care'
+                  : v === 'Close'
+                    ? 'Frame the upper body and weapon'
+                    : v === 'Auto'
+                      ? 'Follow this soldier, moving in for shots, reloads and near misses'
+                      : 'Include the current target'
             }
             aria-pressed={style === v}
             onClick={(e) => {
@@ -97,6 +107,54 @@ export function CinemaSlate({
           </button>
         ))}
       </div>
+      {style === 'Orbit' && (
+        <div className="orbitControls" role="group" aria-label="Orbit controls">
+          <button
+            title="Rotate left [Q]"
+            aria-label="Rotate left"
+            aria-keyshortcuts="Q"
+            onClick={(e) => {
+              e.currentTarget.blur()
+              rotate(-15, 0)
+            }}
+          >
+            ‹ Q
+          </button>
+          <button
+            title="Reset view [O] · Drag the battlefield to turn and tilt"
+            aria-label="Reset orbit"
+            onClick={(e) => {
+              e.currentTarget.blur()
+              choose('Orbit')
+            }}
+          >
+            {String(Math.round(bearing(angles, b.time)) % 360).padStart(3, '0')}° /{' '}
+            {Math.round(angles.tilt)}°
+          </button>
+          <button
+            title="Rotate right [E]"
+            aria-label="Rotate right"
+            aria-keyshortcuts="E"
+            onClick={(e) => {
+              e.currentTarget.blur()
+              rotate(15, 0)
+            }}
+          >
+            E ›
+          </button>
+          <button
+            aria-pressed={angles.sweepAt != null}
+            title="Turn with the replay clock"
+            onClick={(e) => {
+              e.currentTarget.blur()
+              toggleSweep()
+            }}
+          >
+            Sweep
+          </button>
+          <div>Drag to turn and tilt · Wheel to zoom</div>
+        </div>
+      )}
       <button
         className="personalFeed"
         aria-label="Personal feed"

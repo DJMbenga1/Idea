@@ -329,12 +329,17 @@ function App() {
               mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
               The droplet button hides blood and limb loss without changing injuries.
             </p>
-            <h3>Cinema · v0.9.2</h3>
+            <h3>Cinema · v0.9.3</h3>
             <p>
               Press C in battle and choose a name at the upper left. Follow keeps the soldier in frame
               during movement and field care. Close shows weapon handling. Contact widens the view to
               include the current target. Turn on sound for spatial audio. Press C again for the
               instruments or 0 for the map.
+            </p>
+            <p>
+              Choose Orbit or press O in Cinema to turn around the soldier. Drag sideways to rotate and
+              vertically to tilt. Q and E turn in 15° steps. O resets the angle and zoom. Sweep rotates
+              with playback. H hides the controls for a clean shot. Press H or Escape to bring them back.
             </p>
             <p>
               Press V for the Personal feed. Follow your soldier’s sightings, radio reports, decisions

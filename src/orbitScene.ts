@@ -1,0 +1,351 @@
+import * as THREE from 'three'
+import { risers } from './animation'
+import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
+import type { FloorView } from './floors'
+import { clamp, random } from './model'
+import { cutHeight, type OrbitView } from './orbit'
+import type { Battle, Unit } from './sim'
+import { flight, items } from './spent'
+import { thickness } from './tumble'
+import { winds } from './weather'
+
+// The original map is painted in east, (south − elevation) × 5/7.
+// Sample that exact raster on a height grid, including the fresh shadows,
+// tracks and damage. Both renderers use the same triangles and depth test.
+const steps = 36
+const raster = 512
+const scaleY = 5 / 7
+function tile(x: number, y: number) {
+  const geometry = new THREE.BoxGeometry(1, 1, 1)
+  const uv = geometry.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, x * 0.5 + 0.009 + uv.getX(i) * 0.482, y * 0.5 + 0.009 + uv.getY(i) * 0.482)
+  return geometry
+}
+export class OrbitScene {
+  private canvas = document.createElement('canvas')
+  private surface = new THREE.CanvasTexture(this.canvas)
+  private base = new THREE.MeshBasicMaterial({ map: this.surface })
+  private ground = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, steps, steps), this.base, 1)
+  private atlas = new THREE.TextureLoader().load('/art/materials.webp')
+  private texture = new THREE.MeshStandardMaterial({ map: this.atlas, roughness: 0.92 })
+  private matte = new THREE.MeshStandardMaterial({ roughness: 0.82 })
+  private wood = new THREE.InstancedMesh(tile(0, 0), this.texture, 512)
+  private rock = new THREE.InstancedMesh(tile(1, 1), this.texture, 512)
+  private plank = new THREE.InstancedMesh(tile(0, 1), this.texture, 512)
+  private block = new THREE.InstancedMesh(new THREE.BoxGeometry(), this.matte, 4096)
+  private round = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 7, 5), this.matte, 2048)
+  readonly meshes = [this.ground, this.wood, this.rock, this.plank, this.block, this.round]
+  private object = new THREE.Object3D()
+  private color = new THREE.Color()
+  private brightness = 1
+  constructor(scene: THREE.Scene) {
+    this.canvas.width = this.canvas.height = raster
+    this.surface.colorSpace = this.atlas.colorSpace = THREE.SRGBColorSpace
+    this.surface.minFilter = THREE.LinearFilter
+    this.surface.generateMipmaps = false
+    this.atlas.anisotropy = 4
+    for (const mesh of this.meshes) {
+      mesh.count = 0
+      mesh.frustumCulled = false
+      mesh.castShadow = mesh.receiveShadow = mesh !== this.ground
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+      scene.add(mesh)
+    }
+    this.ground.setMatrixAt(0, new THREE.Matrix4())
+    this.ground.setColorAt(0, this.color.setHex(0xffffff))
+  }
+  dispose() {
+    for (const m of [this.texture, this.matte, this.atlas, this.base, this.surface]) m.dispose()
+  }
+  paint(b: Battle, view: OrbitView, width: number, height: number) {
+    const z0 = elevation(b.terrain, view.x, view.y)
+    const ahead = ((view.z - z0) * view.run) / view.rise
+    const cx = view.x - view.sx * ahead,
+      cy = view.y - view.sy * ahead
+    const radius = Math.max(Math.abs(ahead) + 1, Math.hypot(width, height / view.rise) * 0.62 + 0.55)
+    const span = radius * 2
+    const g = this.canvas.getContext('2d', { willReadFrequently: true })!
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.fillStyle = '#413e2d'
+    g.fillRect(0, 0, raster, raster)
+    const sy = span * 1.36
+    g.setTransform(raster / span, 0, 0, raster / (sy * scaleY), raster / 2, raster / 2)
+    g.translate(-cx, -(cy - z0) * scaleY)
+    g.lineCap = 'round'
+    const geometry = this.ground.geometry
+    const pos = geometry.getAttribute('position'),
+      uv = geometry.getAttribute('uv')
+    for (let j = 0, k = 0; j <= steps; j++)
+      for (let i = 0; i <= steps; i++, k++) {
+        const x = cx + (i / steps - 0.5) * span,
+          y = cy + (j / steps - 0.5) * span
+        const z = elevation(b.terrain, x, y)
+        pos.setXYZ(k, x, z, y)
+        uv.setXY(k, i / steps, clamp(0.5 - (y - z - cy + z0) / sy, 0, 1))
+      }
+    pos.needsUpdate = uv.needsUpdate = this.surface.needsUpdate = true
+    this.ground.count = 1
+    return g
+  }
+
+  private part(
+    mesh: THREE.InstancedMesh,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    d: number,
+    h: number,
+    tint: number,
+    yaw = 0,
+    tilt = 0,
+    roll = 0,
+  ) {
+    if (mesh.count === mesh.instanceMatrix.count) return
+    const o = this.object
+    o.position.set(x, z, y)
+    o.rotation.set(roll, -yaw, tilt, 'YXZ')
+    o.scale.set(w, h, d)
+    o.updateMatrix()
+    mesh.setMatrixAt(mesh.count, o.matrix)
+    mesh.setColorAt(mesh.count++, this.color.setHex(tint).multiplyScalar(this.brightness))
+  }
+
+  private cover(b: Battle, view: OrbitView, o: Box) {
+    const h = cutHeight(o, b.terrain, view)
+    if (h < 0.02) return
+    const { w, d } = o,
+      x = o.x + w / 2,
+      y = o.y + d / 2
+    const base = foundation(b.terrain, o),
+      top = base + h,
+      z = base + h / 2
+    const wood = o.kind === 'wood',
+      deck = o.part === 'deck',
+      door = o.part === 'door'
+    if (o.kind === 'tree') {
+      this.part(this.plank, x, y, z, w * 0.72, d * 0.72, h, 0x705337)
+      const rand = random(Math.floor(x * 164 + y * 359))
+      if (h === o.h)
+        for (let j = 0; j < 11; j++) {
+          const a = j * 2.4
+          this.part(
+            this.round,
+            x + Math.cos(a) * 0.77,
+            y + Math.sin(a) * 0.77,
+            top + rand(),
+            1.4,
+            1.5,
+            1.7,
+            j % 2 ? 0x4f5934 : 0x505128,
+          )
+        }
+      return
+    }
+    const mesh = deck || door ? this.plank : wood ? this.wood : this.rock
+    const tint = deck
+      ? 0xa78b71
+      : door
+        ? 0xbe9365
+        : o.kind === 'masonry'
+          ? 0xba7656
+          : o.kind === 'house'
+            ? 0xffedd0
+            : 0xffffff
+    // Subdivide long faces to keep the texel scale of mortar and grain.
+    const nx = Math.ceil(w / 3),
+      ny = Math.ceil(d / 3)
+    for (let i = 0; i < nx; i++)
+      for (let j = 0; j < ny; j++)
+        this.part(
+          mesh,
+          o.x + ((i + 0.5) * w) / nx,
+          o.y + ((j + 0.5) * d) / ny,
+          z,
+          w / nx,
+          d / ny,
+          h,
+          tint,
+        )
+    if (wood && !door) {
+      for (const t of [-1, 1]) {
+        const bx = x + t * (w / 2 - 0.12)
+        this.part(this.block, bx, y, z, 0.057, d + 0.022, h + 0.024, 0x454332)
+        this.part(this.block, x, y + t * (d / 2 - 0.055), top, w, 0.084, 0.025, 0x937250)
+      }
+    } else if (door) {
+      this.part(this.block, x, y, top, w + 0.025, d + 0.025, 0.065, 0x614628)
+      if (h > 1)
+        this.part(this.round, x + w * 0.35, y + d * 0.33, base + 0.98, 0.2, 0.077, 0.077, 0xa98747)
+    } else if (!deck) {
+      this.part(
+        this.block,
+        x,
+        y,
+        top - 0.026,
+        w + 0.03,
+        d + 0.03,
+        0.052,
+        o.part === 'sill' ? 0xc1b599 : 0x908b79,
+      )
+      if (o.part === 'wall' && h > 0.45)
+        this.part(this.plank, x, y, base + 0.072, w + 0.027, d + 0.027, 0.145, 0x89725d)
+    }
+    for (const m of o.structure?.marks ?? []) {
+      if (m.height > h || !inside(o, m, -0.001) || !o.structure?.health[m.section]) continue
+      // Chips sit on the recorded face and remain there when viewed from the other side.
+      const mz = base + m.height
+      this.part(this.round, m.x, m.y, mz, 0.139, 0.142, 0.115, 0xceb58d)
+      const edge =
+        Math.min(Math.abs(m.x - o.x), Math.abs(m.x - o.x - w)) <
+        Math.min(Math.abs(m.y - o.y), Math.abs(m.y - o.y - d))
+      const dx = edge ? Math.sign(m.x - x) * 0.028 : 0,
+        dy = edge ? 0 : Math.sign(m.y - y) * 0.028
+      this.part(this.round, m.x + dx, m.y + dy, mz, 0.102, 0.102, 0.088, 0x342b23)
+    }
+  }
+  build(
+    b: Battle,
+    view: OrbitView,
+    floors: FloorView,
+    time: number,
+    width: number,
+    height: number,
+    observer?: Unit,
+  ) {
+    const env = b.environment
+    const near = (x: number, y: number, z: number, pad: number) => {
+      const p = view.project(x, y, z)
+      return Math.abs(p.x) < width / 2 + pad && Math.abs(p.y) < height / 2 + pad
+    }
+    const light =
+      env?.illumination(
+        { ...view, lift: view.z - elevation(b.terrain, view.x, view.y) - 0.82 },
+        time,
+        floors.shown,
+      ) ?? 1
+    this.brightness = 0.25 + 0.71 * light
+    for (const box of b.boxes) {
+      if (box.integrity === 0) continue
+      if (box.part === 'deck') {
+        if (!floors.onFloor(box, true)) continue
+      } else if (box.upper && !floors.onFloor(box, true)) continue
+      const base = foundation(b.terrain, box)
+      if (
+        near(
+          box.x + box.w / 2,
+          box.y + box.d / 2,
+          base + box.h / 2,
+          Math.hypot(box.w, box.d, box.h) / 2 + 0.2,
+        )
+      )
+        this.cover(b, view, box)
+    }
+    for (const { lower, home } of env?.stairs ?? []) {
+      const run = 2.5 / risers,
+        rise = storey / risers
+      if (!near(lower.x + 1.25, lower.y, home.base! + storey / 2, 2.7)) continue
+      for (const side of [-1, 1]) {
+        this.part(
+          this.plank,
+          lower.x + 1.25,
+          lower.y + side * 0.68,
+          home.base! + storey * 0.5 - 0.21,
+          Math.hypot(2.5, storey),
+          0.09,
+          0.19,
+          0xa77958,
+          0,
+          Math.atan2(storey, 2.5),
+        )
+      }
+      for (let i = 0; i < risers; i++) {
+        const x = lower.x + (i + 0.5) * run,
+          z = home.base! + (i + 0.5) * rise
+        this.part(this.plank, x, lower.y, z - rise / 2, run, 1.5, rise, 0xb49369)
+        this.part(this.block, x - run / 2, lower.y, z - 0.019, 0.04, 1.5, 0.038, 0xc5a577)
+      }
+    }
+    // Sway is keyed to the plant's position, independent of frame count.
+    const wind = winds[env?.wind ?? 'Calm']
+    for (const p of env?.brush ?? []) {
+      if (!near(p.x, p.y, altitude(b.terrain, p), p.radius + 0.5)) continue
+      const rng = random(Math.round(p.x * 4123 + p.y * 173))
+      for (let k = 0; k < 48; k++) {
+        const a = k * 2.4,
+          r = Math.sqrt(rng()) * p.radius,
+          x = p.x + Math.cos(a) * r,
+          y = p.y + Math.sin(a) * r
+        const h = (0.17 + 0.44 * rng()) * (1 - (0.55 * r) / p.radius)
+        const z = elevation(b.terrain, x, y)
+        if (!near(x, y, z, 0.75) || env!.homes.some((h) => inside(h, { x, y }))) continue
+        const sway = 0.058 * Math.sin(time * 3 + 2 * x + y) * h
+        this.part(
+          this.round,
+          x + sway * wind.x,
+          y + sway * wind.y,
+          z + h * 0.35,
+          0.31,
+          0.14,
+          h,
+          [0x495126, 0x758049, 0x575f36][k % 3],
+          a,
+          Math.sin(a) * 0.67,
+        )
+      }
+    }
+    for (const e of b.debris) {
+      for (const p of e.fragments) {
+        if (
+          !near(p.x, p.y, p.z, Math.max(p.width, p.depth)) ||
+          !floors.onFloor(p, p.z - elevation(b.terrain, p.x, p.y) >= storey - 0.01)
+        )
+          continue
+        const h = thickness(p)
+        const q = p.rotation
+        // Convert the fragment's east/south/up quaternion to Three's east/up/south axes.
+        const rot = q
+          ? new THREE.Euler().setFromQuaternion(new THREE.Quaternion(-q[0], -q[2], -q[1], q[3]), 'YXZ')
+          : undefined
+        this.part(
+          this.block,
+          p.x,
+          p.y,
+          p.z + h / 2,
+          p.width,
+          p.depth,
+          h,
+          e.cause === 'Roof' ? 0xb26442 : e.area.kind === 'masonry' ? 0xa06c53 : 0xc1ac8c,
+          rot ? -rot.y : p.angle,
+          rot?.z,
+          rot?.x,
+        )
+      }
+    }
+    const piece = (x: number, y: number, lift: number, angle: number, mag: boolean, z?: number) => {
+      if (!floors.onFloor({ x, y, lift })) return
+      const floor = altitude(b.terrain, { x, y, lift })
+      if (!near(x, y, z ?? floor, 0.3)) return
+      const tilt = Math.min(1, ((z ?? floor) - floor) * 12) * Math.sin(angle * 0.7)
+      this.part(
+        mag ? this.block : this.round,
+        x,
+        y,
+        (z ?? floor) + (mag ? 0.023 : 0.011),
+        mag ? 0.188 : 0.07,
+        mag ? 0.073 : 0.026,
+        mag ? 0.046 : 0.024,
+        mag ? 0x454640 : 0xe6b455,
+        angle,
+        tilt,
+      )
+    }
+    for (const p of b.plan.sector?.spent ?? []) piece(...p)
+    for (const e of items(b)) {
+      if (e.time > time || (observer && observer.side !== e.side)) continue
+      const p = flight(b.terrain, e, time)
+      piece(p.x, p.y, e.lift ?? 0, p.angle, e.magazine, p.z)
+    }
+  }
+}

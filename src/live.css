@@ -953,3 +953,50 @@ button.frontTracker:hover {
 .cinema .outcome button {
   display: none;
 }
+
+.orbitControls {
+  display: grid;
+  grid-template-columns: 1fr 2.2fr 1fr 1.35fr;
+  gap: 3px;
+  margin-top: 3px;
+}
+.orbitControls button {
+  color: #efd9a9;
+  font: inherit;
+  min-height: 27px;
+  padding: 1px 4px;
+  background: #241f15;
+  border: 1px solid #796641;
+  text-transform: uppercase;
+}
+.orbitControls button:is(:hover, [aria-pressed='true']) {
+  color: #171510;
+  background: #ffd695;
+}
+.orbitControls div {
+  color: var(--trace);
+  font-size: 16px;
+  grid-column: 1/-1;
+  padding-block: 3px;
+}
+.cleanFilm :is(.liveHead, .orders),
+.cleanFilm .viewport > :not(canvas, .viewfinder, .restoreFilm) {
+  display: none;
+}
+.restoreFilm {
+  display: none;
+}
+.cleanFilm .restoreFilm {
+  display: block;
+  position: absolute;
+  bottom: 16px;
+  left: 20px;
+  font: 18px var(--crt);
+  text-transform: uppercase;
+  opacity: 0;
+  background: var(--bg);
+  padding: 7px 12px;
+}
+.restoreFilm:is(:hover, :focus-visible) {
+  opacity: 1;
+}

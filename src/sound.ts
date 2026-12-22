@@ -1,6 +1,7 @@
 import { altitude, type Point } from './arena'
 import { soundPath } from './acoustics'
 import { reflections } from './echo'
+import { landings } from './spent'
 import { flybys } from './experience'
 import { observable } from './field'
 import { eyeHeight } from './body'
@@ -89,6 +90,13 @@ export class BattleAudio {
       listener.positionY.value = z
       listener.positionZ.value = y
     } else listener.setPosition(x, z, y)
+    // Keep the ear at the subject, and screen right in the right ear.
+    const sx = cam.orbit?.sx ?? 0,
+      sy = cam.orbit?.sy ?? 1
+    if (listener.forwardX) {
+      listener.forwardX.value = -sx
+      listener.forwardZ.value = -sy
+    } else listener.setOrientation(-sx, 0, -sy, 0, 1, 0)
   }
   private source(p: Point, z: number) {
     const pan = this.ctx.createPanner()
@@ -103,7 +111,15 @@ export class BattleAudio {
     } else pan.setPosition(p.x, z, p.y)
     return pan
   }
-  private noise(p: Point, z: number, frequency: number, strength: number, tail: number, delay = 0) {
+  private noise(
+    p: Point,
+    z: number,
+    frequency: number,
+    strength: number,
+    tail: number,
+    delay = 0,
+    ring = 0,
+  ) {
     if (this.effects.size >= 48) return
     const c = this.ctx,
       t = c.currentTime + delay
@@ -112,6 +128,10 @@ export class BattleAudio {
       filter = c.createBiquadFilter(),
       gain = c.createGain()
     src.buffer = this.buffer
+    if (ring) {
+      filter.type = 'bandpass'
+      filter.Q.value = ring
+    }
     filter.frequency.value = frequency / (1 + d * 0.025)
     gain.gain.setValueAtTime(strength, t)
     gain.gain.exponentialRampToValueAtTime(0.0001, t + tail)
@@ -246,6 +266,15 @@ export class BattleAudio {
         const z = altitude(b.terrain, u) + eyeHeight(u, b.time) - 0.32
         this.noise(u, z, 3400, 0.28, 0.082)
         this.noise(u, z, 1850, 0.2, 0.11, 0.06)
+      }
+    }
+    if (listener) {
+      for (const p of landings(b, since, this.ear, observer)) {
+        const gain = (p.bounce ? 0.38 : 1) * (p.hard ? 1 : 0.32)
+        const delay = Math.hypot(p.x - this.ear.x, p.y - this.ear.y, p.z - this.ear.z) / 343
+        this.noise(p, p.z, p.magazine ? 780 : 2260, gain * (p.magazine ? 0.31 : 0.096), 0.082, delay)
+        if (p.hard && !p.magazine)
+          this.noise(p, p.z, 4760 + Math.sin(p.angle) * 370, 0.27 * gain, 0.18, delay, 22)
       }
     }
     if (observer) return

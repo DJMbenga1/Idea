@@ -18,6 +18,17 @@ Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract
 - **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
+## v0.9.3 · Orbit camera
+
+In battle, press **C** for Cinema, select a soldier and press **O** for Orbit. Drag sideways to circle the soldier or vertically to change elevation from 16° to 68°. The wheel zooms from a whole figure to the shoulder and sights. **Q** and **E** turn 15° at a time. **O** restores the starting angle and zoom. **H** hides the controls and fills the window with the field monitor. Press **H** or **Esc** to bring the controls back.
+
+**Watch a burst at Belov Mill.** Open **P → Reset setup → Start battle**. Turn on the speaker, press **C** and choose **Moussa Traoré**. Choose **Resolve**, then his first shot in **Events**. Press **O**, turn toward his right side with **Q**, choose **Sweep**, select **0.5×** and press **Space**. He fires at **00:08.35**. Sweep turns 16° per second of battle time. Pause to hold the frame, rewind to repeat the same sweep or drag to take over.
+
+- Orbit projects the terrain heights, stair treads, open interiors, damaged walls, soldiers, brass and magazines into the same 3D scene. Foreground cover cuts away to keep the subject visible. Both renderers keep the muted color and 352 × 288 maximum field resolution.
+- As a soldier aims, the cheek settles against the stock and both hands follow the rifle. The muzzle stays in place. Smoke from each shot drifts away from the original firing position. Rain and smoke respond to the camera angle.
+- Stereo direction follows the view while the listener stays with the soldier. Nearby ejected cases and magazines sound on impact and again when they settle. The Personal feed omits sounds from opposing brass.
+- Orbit is a close-range cutaway. Ground relief uses a sampled grid, rubble uses simplified shapes and smoke is composited over the view. None of these effects change visibility, hits, AI hearing or stored combat rules.
+
 ## v0.9.2 · Soldier replay
 
 Press **C** and choose a soldier. In the Playground or a saved replay, press **R** to watch them from deployment with **Auto** framing and the **Personal feed**. Auto moves closer for shots, near misses and weapon handling, then widens as the soldier moves. It stays with the same person through a fall or rescue. **From start** keeps your existing camera choices. Live campaign orders remain irreversible.

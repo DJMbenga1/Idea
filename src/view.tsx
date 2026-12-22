@@ -1,3 +1,5 @@
+import { orbitWeather, gunSmoke } from './orbitEffects'
+import type { OrbitView } from './orbit'
 import { printLayer } from './footfalls'
 import { surfaceDetail, groundDamage } from './surface'
 import { winds } from './weather'
@@ -162,7 +164,7 @@ function structure(g: Ctx, b: Box, rand: () => number, map: number) {
   }
   g.restore()
 }
-function structureShadow(g: Ctx, b: Box, map: number) {
+function structureShadow(g: Ctx, b: Box, map: Battle['terrain']) {
   const x = b.x,
     w = b.w,
     d = b.d * scaleY,
@@ -497,8 +499,9 @@ export function pick(
           : u.stance === 'Crouching'
             ? 0.68
             : 0.93
-    const dx = x - rect.left - rect.width / 2 - (u.x - cam.x) * scale
-    const dy = y - rect.top - rect.height / 2 - (screenY(b, u, height * size) - cam.y) * scale
+    const p = cam.orbit?.project(u.x, u.y, altitude(b.terrain, u) + height)
+    const dx = x - rect.left - rect.width / 2 - (p?.x ?? u.x - cam.x) * scale
+    const dy = y - rect.top - rect.height / 2 - (p?.y ?? screenY(b, u, height * size) - cam.y) * scale
     const d = Math.hypot(dx, dy * 0.8)
     if (d < Math.max(14, size * scale * 0.8) && d < distance) {
       distance = d
@@ -713,7 +716,7 @@ export function collapseCamera(e: Collapse): Camera {
   }
 }
 
-function stains(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorView) {
+function stains(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorView, orbit = false) {
   for (const box of b.rubble) {
     if (!floors.onFloor(box, !!box.upper)) continue
     if (b.rules !== '0.6.5' && (box.kind === 'house' || box.kind === 'masonry')) continue
@@ -733,7 +736,7 @@ function stains(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorVie
       )
     }
   }
-  debris(g, b, floors)
+  if (!orbit) debris(g, b, floors)
   if (!gore) return
   const drip = random(92)
   for (const p of b.drops) {
@@ -848,22 +851,17 @@ function spentAmmo(g: Ctx, fx: Ctx, b: Battle, time: number, floors: FloorView, 
   }
 }
 
-function effects(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorView) {
+function effects(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorView, view?: OrbitView) {
+  const project = view?.project ?? ((x: number, y: number, z: number) => ({ x, y: (y - z) * scaleY }))
   // Keep tracers visible on the field monitor even at map scale.
   const tracerWidth = Math.max(0.017, 0.85 / g.getTransform().a)
   for (const t of b.traces) {
     const age = time - t.when
     if (age > 0.105 || !floors.onFloor(t.a, t.z - elevation(b.terrain, t.a.x, t.a.y) >= storey)) continue
     g.globalAlpha = (1 - age / 0.105) * 0.83
-    line(
-      g,
-      t.side ? '#ffa561' : '#ffe08d',
-      tracerWidth,
-      t.a.x,
-      (t.a.y - t.z) * scaleY,
-      t.b.x,
-      (t.b.y - t.end) * scaleY,
-    )
+    const a = project(t.a.x, t.a.y, t.z),
+      end = project(t.b.x, t.b.y, t.end)
+    line(g, t.side ? '#ffa561' : '#ffe08d', tracerWidth, a.x, a.y, end.x, end.y)
   }
   g.globalAlpha = 1
   for (let i = b.effects.length - 1; i >= 0; i--) {
@@ -872,37 +870,42 @@ function effects(g: Ctx, b: Battle, gore: boolean, time: number, floors: FloorVi
     if (age > 1.35) break
     if (!floors.onFloor(e, e.z - elevation(b.terrain, e.x, e.y) >= storey)) continue
     const rand = random(i + 470)
-    const y = (e.y - e.z) * scaleY
+    const source = project(e.x, e.y, e.z)
     const blood = gore && e.type === 'blood',
       spark = e.type === 'spark' || e.type === 'armor'
-    if (spark && age < 0.11) flash(g, e.x, y, 0.75)
+    if (spark && age < 0.11) flash(g, source.x, source.y, 0.75)
     g.globalAlpha = clamp(1 - age / (blood ? 0.59 : spark ? 0.32 : 1.34), 0, 1)
     for (let j = 0; j < (blood ? 25 : 10); j++) {
       const angle = e.angle + (rand() - 0.5) * (blood ? 1.78 : 5)
       const s = age * (1 + rand() * 4)
-      const x = e.x + Math.cos(angle) * s,
-        cy = y + Math.sin(angle) * s * 0.71
+      const dx = Math.cos(angle),
+        dy = Math.sin(angle)
       if (blood || spark || e.type === 'splinter') {
-        const py = cy + 0.71 * (4.905 * age * age - age * (1 + rand() * 3.7))
-        if (py <= screenY(b, e))
-          line(
-            g,
-            blood ? '#931810' : spark ? '#ffdc87' : '#664025',
-            blood ? 0.065 : 0.035,
-            x,
-            py,
-            x - 0.14 * Math.cos(angle),
-            py - 0.11 * Math.sin(angle),
-          )
-      } else
-        puff(
+        const vz = 1 + rand() * 3.7
+        const z = e.z + age * (vz - 4.905 * age)
+        const x = e.x + dx * s,
+          y = e.y + dy * s
+        if (z < elevation(b.terrain, x, y)) continue
+        const a = project(x, y, z),
+          end = project(x - 0.14 * dx, y - 0.14 * dy, z - 0.034 * (vz - 9.81 * age))
+        line(
           g,
-          e.x + (x - e.x) * 0.28,
-          cy * 0.16 + y * 0.84 - age * 0.77,
-          0.14 + age * 0.58,
-          b.environment?.wind ?? 'Calm',
-          age,
+          blood ? '#931810' : spark ? '#ffdc87' : '#664025',
+          blood ? 0.065 : 0.035,
+          a.x,
+          a.y,
+          end.x,
+          end.y,
         )
+      } else {
+        const wind = winds[b.environment?.wind ?? 'Calm']
+        const p = project(
+          e.x + dx * s * 0.28 + wind.x * age * 0.42,
+          e.y + dy * s * 0.16 + wind.y * age * 0.42,
+          e.z + age * 1.078,
+        )
+        puff(g, p.x, p.y, 0.14 + age * 0.58, 'Calm', age)
+      }
     }
   }
   g.globalAlpha = 1
@@ -956,6 +959,34 @@ export function draw(
   const size = figureScale(cam.zoom)
   const floors = floorView(b, floor, observer, focus ?? selected)
   const { shown } = floors
+  if (cam.orbit && cinema && focus) {
+    const view = cam.orbit
+    const center = { x: 0, y: 0, zoom: cam.zoom }
+    prepare(canvas, center, scale, true)
+    const fx = prepare(particles, center, scale, true)
+    prepare(hud, center, scale)
+    figures?.render(b, cam, width, height, scale, gore, time, shown, {
+      floors,
+      observer,
+      paint: (g) => {
+        g.drawImage(landscape(b.map, b.environment), 0, 0, 100, 50)
+        if (g.getTransform().a > 24) {
+          grit(g)
+          surfaceDetail(g, b.map, b.environment)
+        }
+        for (const o of b.boxes) if (!o.part || o.part === 'wall') structureShadow(g, o, b.terrain)
+        if (b.environment) lighting(g, b.environment, time, shown, floors)
+        groundDamage(g, b, !observer, floors)
+        printLayer(g, b, time, observer)
+        if (!observer || b.environment) stains(g, b, gore && !observer, time, floors, true)
+        for (const u of shown) if (!u.lift) shadow(g, u, b, 1, time, gore)
+      },
+    })
+    if (!observer) effects(fx, b, gore, time, floors, view)
+    gunSmoke(fx, b, shown, time, view)
+    orbitWeather(fx, b, view, focus, floors, time, width / scale, height / scale)
+    return
+  }
   if (focus && !floors.onFloor(focus)) {
     // Keep the same spot in frame when looking one floor above or below.
     cam.x = focus.x
@@ -1030,6 +1061,8 @@ export function draw(
     overlay.restore()
   }
   if (!observer) effects(fx, b, gore, time, floors)
+  const detailedSmoke = cinema && cam.zoom >= 10
+  if (detailedSmoke) gunSmoke(fx, b, shown, time)
   if (!cinema)
     for (const [home, count] of floors.hidden) {
       const upper = floors.above.has(home)
@@ -1139,7 +1172,7 @@ export function draw(
     const x = u.x,
       y = screenY(b, u)
     const age = time - u.lastShot
-    if (age < 1.13 && !u.down) {
+    if (!detailedSmoke && age < 1.13 && !u.down) {
       const p = animatedPose(b.terrain, u, time).barrel(weapons[u.s.gun].length)
       const mx = x + size * (Math.cos(u.face) * p[0] - Math.sin(u.face) * p[1])
       const my = y + size * scaleY * (Math.sin(u.face) * p[0] + Math.cos(u.face) * p[1] - p[2])

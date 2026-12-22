@@ -1,3 +1,5 @@
+import { OrbitScene } from './orbitScene'
+import type { FloorView } from './floors'
 import { flex, sling } from './webbing'
 import { Cloth } from './cloth'
 import { altitude } from './arena'
@@ -74,6 +76,7 @@ export class Figures {
   private faces = [0, 1, 2, 3].map((i) => this.shape('face', i))
   private flare = new THREE.PointLight(0xffb45f, 0, 4)
   private sun = new THREE.DirectionalLight(0xffecd0, 2.85)
+  private orbit?: OrbitScene
   private distant = false
   private detail = false
   private headPivot = new THREE.Vector3()
@@ -142,6 +145,7 @@ export class Figures {
     this.portraits.dispose()
     this.uniform.dispose()
     this.skinMaterial.dispose()
+    this.orbit?.dispose()
     this.renderer.dispose()
   }
   private part(
@@ -288,6 +292,7 @@ export class Figures {
     b: Pick<Battle, 'map' | 'commander' | 'environment'>,
     gore: boolean,
     time: number,
+    orbit = false,
   ) {
     const { hip, head, shoulders, limbs, barrel, angle, fall } = animatedPose(
       b.environment ?? b.map,
@@ -295,11 +300,8 @@ export class Figures {
       time,
     )
     this.turn.setFromAxisAngle(up, -angle)
-    this.base.set(
-      u.x,
-      (altitude(b.environment ?? b.map, u) * Math.SQRT2 * 5) / 7,
-      (u.y * Math.SQRT2 * 5) / 7,
-    )
+    const factor = orbit ? 1 : (Math.SQRT2 * 5) / 7
+    this.base.set(u.x, altitude(b.environment ?? b.map, u) * factor, u.y * factor)
     const id = u.s.face
     const skin = flesh[id]
     const kit = fieldKit(u.s, u.side)
@@ -681,6 +683,20 @@ export class Figures {
     component(0.741, 0.028, 0.021, 0.027, 0.072, dim)
     component(0.743, 0.066, 0.037, 0.029, 0.011, black)
     if (this.detail) {
+      if (gun === 0 || gun === 3) {
+        component(0.449, 0.068, 0.073, 0.029, 0.016, dim)
+        for (const j of [-1, 1])
+          this.part(
+            this.box,
+            offset(barrel(0.419, 0.079), 0, j * 0.012, 0),
+            0.013,
+            0.009,
+            0.016,
+            black,
+            rotation,
+          )
+        component(0.742, 0.076, 0.009, 0.006, 0.018, black)
+      }
       if (!treating) {
         // Let the sling hang under gravity and take up slack close to the ground.
         const heel = barrel(0.065, -0.065)
@@ -764,6 +780,7 @@ export class Figures {
     gore: boolean,
     time: number,
     shown: Unit[],
+    orbit?: { floors: FloorView; observer?: Unit; paint: (g: CanvasRenderingContext2D) => void },
   ) {
     this.sizeFeed(w, h)
     const c = this.camera
@@ -771,9 +788,24 @@ export class Figures {
     c.right = -c.left
     c.top = h / (2 * scale)
     c.bottom = -c.top
-    c.position.set(cam.x, 140, 140 + cam.y * Math.SQRT2)
+    const view = cam.orbit
+    if (view && orbit) {
+      if (!this.orbit) {
+        this.orbit = new OrbitScene(this.scene)
+        this.batches.push(...this.orbit.meshes)
+      }
+      c.position.set(
+        view.x + view.sx * view.run * 150,
+        view.z + view.rise * 150,
+        view.y + view.sy * view.run * 150,
+      )
+      c.lookAt(view.x, view.z, view.y)
+    } else {
+      c.position.set(cam.x, 140, 140 + cam.y * Math.SQRT2)
+      c.lookAt(cam.x, 0, cam.y * Math.SQRT2)
+    }
     c.updateProjectionMatrix()
-    this.size = figureScale(cam.zoom)
+    this.size = view ? 1 : figureScale(cam.zoom)
     // Lift the smallest silhouettes against shaded ground as the camera pulls back.
     const brightness = 1.15 + 0.55 * clamp((65 - scale * this.size) / 45, 0, 1)
     this.distant = scale * this.size < 30
@@ -783,12 +815,24 @@ export class Figures {
     this.sun.intensity = 1.12 + 1.73 * ambient
     this.flare.intensity = 0
     const height = altitude(b.terrain, { x: cam.x, y: cam.y * 1.4 })
-    this.light(cam.x, height + 1, cam.y * Math.SQRT2 + height, Math.max(2.4, c.right * 1.1))
+    this.light(
+      cam.x,
+      view?.z ?? height + 1,
+      view?.y ?? cam.y * Math.SQRT2 + height,
+      Math.max(2.4, c.right * 1.1),
+    )
     for (const m of this.batches) m.count = 0
-    for (const u of shown)
+    if (view && orbit && this.orbit) {
+      orbit.paint(this.orbit.paint(b, view, c.right * 2, c.top * 2))
+      this.orbit.build(b, view, orbit.floors, time, c.right * 2, c.top * 2, orbit.observer)
+    }
+    for (const u of shown) {
+      const at = view?.project(u.x, u.y, altitude(b.terrain, u) + 0.85)
       if (
-        Math.abs(u.x - cam.x) < c.right + 4 &&
-        Math.abs((u.y - altitude(b.terrain, u)) * 0.714 - cam.y) < c.top + 7
+        at
+          ? Math.abs(at.x) < c.right + 1.9 && Math.abs(at.y) < c.top + 1.9
+          : Math.abs(u.x - cam.x) < c.right + 4 &&
+            Math.abs((u.y - altitude(b.terrain, u)) * 0.714 - cam.y) < c.top + 7
       ) {
         // The grip and casualty must stay in contact even at map zoom.
         const normal = this.size
@@ -798,18 +842,16 @@ export class Figures {
         if (this.detail && flash > 0 && !u.down && flash * 4 > this.flare.intensity) {
           const muzzle = u.shotLog.at(-1)?.muzzle
           if (muzzle) {
-            this.flare.position.set(
-              muzzle.x,
-              (muzzle.z * 5 * Math.SQRT2) / 7,
-              (muzzle.y * 5 * Math.SQRT2) / 7,
-            )
+            const factor = view ? 1 : (5 * Math.SQRT2) / 7
+            this.flare.position.set(muzzle.x, muzzle.z * factor, muzzle.y * factor)
             this.flare.intensity = flash * 4
           }
         }
         this.brightness = brightness * (0.32 + 0.68 * light)
-        this.unit(u, b, gore, time)
+        this.unit(u, b, gore, time, !!view)
         this.size = normal
       }
+    }
     this.flush()
   }
 }

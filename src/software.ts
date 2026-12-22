@@ -1,4 +1,5 @@
 import {
+  CanvasTexture,
   Color,
   Matrix3,
   Matrix4,
@@ -14,7 +15,10 @@ import {
 type Batch = InstancedMesh<BufferGeometry, MeshStandardMaterial>
 const decoded = new WeakMap<HTMLImageElement, ImageData[]>()
 function imageData(material: MeshStandardMaterial) {
-  const image = material.map?.image as HTMLImageElement | undefined
+  const source = material.map?.image
+  if (material.map instanceof CanvasTexture)
+    return [source.getContext('2d')!.getImageData(0, 0, source.width, source.height)]
+  const image = source as HTMLImageElement | undefined
   if (!image?.naturalWidth) return
   const saved = decoded.get(image)
   if (saved) return saved
@@ -87,6 +91,7 @@ export class SoftwareRenderer {
       texture = uv.array
     const shade = color?.array
     const map = imageData(mesh.material)
+    const prelit = mesh.material.map instanceof CanvasTexture
     if (this.vertices.length < position.count * 6) this.vertices = new Float32Array(position.count * 6)
     const out = this.vertices
     for (let i = 0; i < mesh.count; i++) {
@@ -115,9 +120,9 @@ export class SoftwareRenderer {
         const inv = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz + 1e-15)
         const sun = Math.max(0, (nx * 0.512 + ny * 0.768 + nz * 0.384) * inv)
         const rim = Math.max(0, (-nx * 0.39 + ny * 0.42 - nz * 0.82) * inv)
-        out[q + 3] = Math.sqrt(
-          (0.305 + ny * inv * 0.165 + 0.92 * sun + 0.32 * rim) * (shade ? shade[p] : 1),
-        )
+        out[q + 3] = prelit
+          ? 1
+          : Math.sqrt((0.305 + ny * inv * 0.165 + 0.92 * sun + 0.32 * rim) * (shade ? shade[p] : 1))
         if (map) {
           out[q + 4] = texture[2 * k]
           out[q + 5] = 1 - texture[2 * k + 1]

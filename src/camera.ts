@@ -1,3 +1,4 @@
+import { orbitCenter, orbitView, type Angles, type OrbitView } from './orbit'
 import { flybys } from './experience'
 import { animatedPose } from './animation'
 import { observable } from './field'
@@ -5,7 +6,7 @@ import { altitude } from './arena'
 import { clamp } from './model'
 import type { Battle, Unit } from './sim'
 
-export type ShotStyle = 'Follow' | 'Close' | 'Contact' | 'Auto'
+export type ShotStyle = 'Follow' | 'Close' | 'Contact' | 'Auto' | 'Orbit'
 
 // Compose the shot from information already available at this tick. A seek
 // or a slow machine cannot consume a different sequence of camera cues.
@@ -18,7 +19,7 @@ export function autoFrame(u: Unit, time: number) {
   const close = working ? 0.86 : Math.max(fired * 0.78, surprise)
   return { tight: close, widen: close ? 0 : u.moving ? 0.1 : 0 }
 }
-export type Camera = { x: number; y: number; zoom: number }
+export type Camera = { x: number; y: number; zoom: number; orbit?: OrbitView }
 export function closeZoom(w: number, h: number) {
   return clamp(Math.min(h * 0.34, w * 0.3) / Math.min(w / 100, h / 50), 9, 30)
 }
@@ -66,7 +67,26 @@ export class TrackingShot {
     lens: number,
     style: ShotStyle = 'Follow',
     personal = false,
+    orbit?: { angles: Angles; lens: number },
   ) {
+    if (style === 'Orbit' && orbit) {
+      const center = orbitCenter(b, u, time, orbit.lens)
+      const age = this.last?.unit === u && this.last.style === style ? time - this.last.time : Infinity
+      const prev = cam.orbit
+      if (prev && age >= 0 && age < 0.22 && this.last?.zoom === lens) {
+        const damp = Math.exp(-age * 19)
+        center.x += (prev.x - center.x) * damp
+        center.y += (prev.y - center.y) * damp
+        center.z += (prev.z - center.z) * damp
+      }
+      cam.orbit = orbitView(center, orbit.angles, time)
+      cam.x = center.x
+      cam.y = ((center.y - center.z) * 5) / 7
+      cam.zoom = clamp(lens * 1.06, 9, 44)
+      this.last = { unit: u, time, zoom: lens, style, personal }
+      return
+    }
+    delete cam.orbit
     const target = framing(b, u, time, 1, true)
     target.zoom *= lens
     if (

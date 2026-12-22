@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   Color,
+  CanvasTexture,
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
@@ -66,4 +67,23 @@ test('software figures follow camera pans and canvas resizes', () => {
   renderer.render(scene, camera)
   assert.equal(pixel(4, 8)[3], 255)
   assert.equal(pixel(16, 8)[3], 0)
+})
+
+test('a live orbit texture keeps the ground lighting and updates after a fresh footprint', () => {
+  const { renderer, mesh, camera, scene, pixel } = fixture()
+  const data = new Uint8ClampedArray([78, 95, 42, 255])
+  const ground = {
+    width: 1,
+    height: 1,
+    getContext: () => ({ getImageData: () => ({ width: 1, height: 1, data }) }),
+  }
+  mesh.material.map = new CanvasTexture(ground as unknown as HTMLCanvasElement)
+  mesh.count = 1
+  mesh.setColorAt(0, new Color(0xffffff))
+  mesh.setMatrixAt(0, new Matrix4())
+  renderer.render(scene, camera)
+  assert.deepEqual([...pixel(8, 8)], [78, 95, 42, 255])
+  data[1] = 62
+  renderer.render(scene, camera)
+  assert.equal(pixel(8, 8)[1], 62)
 })

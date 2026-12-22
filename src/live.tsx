@@ -1,3 +1,4 @@
+import { initialAngles, turn, sweep } from './orbit'
 import { RouteMonitor } from './routeMonitor'
 import { FlareControl, FlareAim } from './flareControl'
 import { winds, crossing } from './weather'
@@ -135,6 +136,19 @@ export function Live({
   const [personal, setPersonal] = useState(false)
   const [style, setStyle] = useState<ShotStyle>('Follow')
   const lens = useRef(1)
+  const angles = useRef(initialAngles())
+  const [clean, hideControls] = useState(false)
+  function chooseCamera(v: ShotStyle) {
+    lens.current = 1
+    setStyle(v)
+    if (v === 'Orbit') angles.current = initialAngles()
+    update()
+  }
+  function rotate(dx: number, dy: number) {
+    if (style !== 'Orbit') chooseCamera('Orbit')
+    angles.current = turn(angles.current, b.time, dx, dy)
+    update()
+  }
   const shot = useRef(new TrackingShot())
   const [director, auto] = useState(false)
   const [floor, setFloor] = useState<Floor>('Auto')
@@ -368,6 +382,7 @@ export function Live({
     return shotZoom(width, height)
   }
   function toggleCinema() {
+    hideControls(false)
     if (cinema) {
       film(false)
       camera.current.zoom = closeZoom()
@@ -395,6 +410,7 @@ export function Live({
     track(unit)
     film(true)
     setPersonal(true)
+    hideControls(false)
     setStyle('Auto')
     pause(false)
   }
@@ -715,6 +731,11 @@ export function Live({
       const dx = e.clientX - p.x,
         dy = e.clientY - p.y
       if (!p.moved && Math.hypot(dx, dy) < 5) return
+      drag.current = { id: p.id, x: e.clientX, y: e.clientY, moved: true }
+      if (cinema && style === 'Orbit') {
+        rotate(-dx * 0.44, dy * 0.22)
+        return
+      }
       const cam = camera.current
       const scale = Math.min(el.clientWidth / 100, el.clientHeight / 50) * cam.zoom
       opening.current = false
@@ -723,7 +744,6 @@ export function Live({
       auto(false)
       cam.x -= dx / scale
       cam.y -= dy / scale
-      drag.current = { id: p.id, x: e.clientX, y: e.clientY, moved: true }
     }
     function up(e: PointerEvent) {
       const p = drag.current
@@ -750,7 +770,10 @@ export function Live({
       if (
         confirm ||
         aiming ||
-        (b.outcome && !['c', 'v', 'r', '0', 'escape'].includes(e.key.toLowerCase())) ||
+        (b.outcome &&
+          !['c', 'v', 'r', '0', 'escape', 'h', 'o', 'q', 'e', '+', '=', '-'].includes(
+            e.key.toLowerCase(),
+          )) ||
         e.defaultPrevented ||
         e.ctrlKey ||
         e.metaKey ||
@@ -758,7 +781,14 @@ export function Live({
         (e.target instanceof HTMLElement && e.target.matches('input,select,textarea,[contenteditable]'))
       )
         return
-      if (e.key.toLowerCase() === 'c' || (cinema && e.key === 'Escape')) {
+      const key = e.key.toLowerCase()
+      if (cinema && (key === 'h' || (key === 'escape' && clean))) {
+        if (!e.repeat) hideControls((v) => !v)
+      } else if (cinema && (key === 'q' || key === 'e')) {
+        rotate(key === 'q' ? -15 : 15, 0)
+      } else if (cinema && key === 'o') {
+        if (!e.repeat) chooseCamera('Orbit')
+      } else if (key === 'c' || (cinema && e.key === 'Escape')) {
         if (!e.repeat) toggleCinema()
       } else if (reviewable && e.key.toLowerCase() === 'r') {
         if (!e.repeat) replaySoldier()
@@ -814,6 +844,8 @@ export function Live({
     inspecting,
     focus,
     cinema,
+    style,
+    clean,
     director,
     plotted,
     signal,
@@ -834,6 +866,7 @@ export function Live({
     let lastDraw = '',
       refreshAt = 0
     function loop(now: number) {
+      if (!cinema) delete camera.current.orbit
       if (!paused && !confirm && !document.hidden && !b.outcome) {
         acc += Math.min(0.15, (now - t) / 1000) * speed * hz
         const n = Math.floor(acc)
@@ -940,6 +973,7 @@ export function Live({
           lens.current * closeZoom() * 1.13,
           style,
           personal,
+          { angles: angles.current, lens: lens.current },
         )
       }
       if (canvas.current && particles.current && hud.current) {
@@ -949,6 +983,10 @@ export function Live({
           cam.x,
           cam.y,
           cam.zoom,
+          cam.orbit?.sx,
+          cam.orbit?.sy,
+          cam.orbit?.rise,
+          cam.orbit?.z,
           canvas.current.clientWidth,
           canvas.current.clientHeight,
         ].join('/')
@@ -1049,7 +1087,13 @@ export function Live({
       : undefined
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   return (
-    <div className={(reviewable ? 'live labLive' : 'live') + (cinema ? ' cinema' : '')}>
+    <div
+      className={
+        (reviewable ? 'live labLive' : 'live') +
+        (cinema ? ' cinema' : '') +
+        (cinema && clean && !aiming && !confirm && !done ? ' cleanFilm' : '')
+      }
+    >
       <div className="liveHead">
         {leave && (
           <button className="icon" aria-label="Edit setup" title="Edit setup" onClick={leave}>
@@ -1178,9 +1222,12 @@ export function Live({
               style={style}
               personal={personal}
               toggle={() => setPersonal((v) => !v)}
-              choose={(v) => {
-                lens.current = 1
-                setStyle(v)
+              choose={chooseCamera}
+              rotate={rotate}
+              angles={angles.current}
+              toggleSweep={() => {
+                angles.current = sweep(angles.current, b.time)
+                update()
               }}
             />
           )}
@@ -1201,7 +1248,7 @@ export function Live({
               : b.rules !== currentRules && 'Legacy rules · '}
             <i />
             {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
-            {cinema ? '04' : focus ? '02' : director ? '03' : '01'}
+            {cinema ? (style === 'Orbit' ? '05' : '04') : focus ? '02' : director ? '03' : '01'}
           </small>
           {cinema && focus && personal && <PersonalReport b={b} u={focus} />}
           {showTracker && !terrainMoment && (
@@ -1379,7 +1426,25 @@ export function Live({
               ))}
             </div>
           )}
+          {cinema && clean && (
+            <button className="restoreFilm" onClick={() => hideControls(false)}>
+              Show controls <kbd>H</kbd>
+            </button>
+          )}
           <div className="zoom">
+            {cinema && (
+              <button
+                className="icon director"
+                aria-keyshortcuts="H"
+                title="Hide controls · H or Esc to restore"
+                onClick={(e) => {
+                  e.currentTarget.blur()
+                  hideControls(true)
+                }}
+              >
+                Clean view <kbd>H</kbd>
+              </button>
+            )}
             <button
               className={'icon director ' + (cinema ? 'gold' : '')}
               aria-pressed={cinema}
