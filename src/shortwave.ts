@@ -1,0 +1,152 @@
+import type { Company, Report } from './campaign'
+import { patrolKit, type Mission, type Route, clamp, random, weapons } from './model'
+import { forecast } from './environment'
+import { forecastText } from './weather'
+import { dispatch, openCase } from './management'
+import scripts from './shortwave/bulletins.json'
+
+export const stations = {
+  USA: {
+    frequency: 6005,
+    name: 'Forces Radio Europe',
+    desk: 'U.S. liaison',
+    source: 'American convoy logs',
+  },
+  Orna: {
+    frequency: 6115,
+    name: 'Radio Orna',
+    desk: 'District service',
+    source: 'Road crews and weather stations',
+  },
+  USSR: {
+    frequency: 6205,
+    name: 'Moscow Service',
+    desk: 'Soviet liaison',
+    source: 'Soviet railway reports',
+  },
+}
+export type Station = keyof typeof stations
+export const band = Object.keys(stations) as Station[]
+export const lower = 5950,
+  upper = 6250
+export const onAir = (c: Company) =>
+  c.management.watch?.day === c.day ? c.management.watch.station : undefined
+export const hasWire = (c: Company) => (c.management.wireUntil ?? 0) > c.day
+
+export function reception(khz: number) {
+  const nearest = band.reduce((a, b) =>
+    Math.abs(khz - stations[b].frequency) < Math.abs(khz - stations[a].frequency) ? b : a,
+  )
+  const offset = khz - stations[nearest].frequency
+  const strength = clamp(1 - Math.abs(offset) / 12, 0, 1)
+  return { nearest, offset, strength, station: Math.abs(offset) <= 2 ? nearest : undefined }
+}
+
+export function headline(c: Company): Exclude<keyof typeof scripts.USA, 'id'> {
+  const r = c.reports[0]
+  if (c.day === 1) return 'crossing'
+  if (!r || r.day !== c.day - 1) {
+    if (c.freight?.some((f) => f.state === 'Held')) return 'freight'
+    return c.day % 2 ? 'quiet' : 'night'
+  }
+  const m = r.record.plan.mission
+  if (m.rescue)
+    return r.outcome === 'Secured' ? 'rescue' : r.outcome === 'Partial rescue' ? 'partial' : 'lost'
+  if (r.outcome === 'Timed out') return 'disputed'
+  if (c.captives?.some((p) => p.since === r.day)) return 'detainees'
+  if (c.prisoners?.some((p) => p.since === r.day)) return 'prisoners'
+  const victor = r.outcome === 'Secured' ? m.client : m.enemy
+  const prior = c.reports[1]
+  const last = prior?.record.plan.mission
+  const repeated =
+    prior?.day === r.day - 1 &&
+    last &&
+    !last.rescue &&
+    prior.outcome !== 'Timed out' &&
+    victor === (prior.outcome === 'Secured' ? last.client : last.enemy)
+  return victor === 'USA' ? (repeated ? 'westAgain' : 'west') : repeated ? 'eastAgain' : 'east'
+}
+
+export function broadcast(c: Company, station: Station) {
+  const key = headline(c)
+  return { key, id: scripts[station].id, text: scripts[station][key] }
+}
+
+// An independent draw fixes the actual starting lane before the player picks
+// a listening watch. Weather, field RNG and the original quoted fees are unchanged.
+export function patrol(m: Mission): Mission {
+  if (m.rescue) return m
+  const rng = random(m.seed ^ Math.imul(m.map + 1, 0x9e3779b1) ^ Math.imul(m.day, 0x85ebca6b))
+  const lanes: Route[] = ['North', 'Center', 'South']
+  const approach = lanes[Math.floor(rng() * lanes.length)]
+  const count = m.level ? clamp(m.count + Math.floor(rng() * 3) - 1, 3, 14) : m.count
+  return { ...m, patrol: approach, estimate: m.count, count }
+}
+
+export const localSpot = (c: Company, list: Mission[]) => {
+  const routine = list.filter((m) => !m.rescue && m.level === 0)
+  return routine[(c.day - 1) % routine.length]
+}
+
+export function listen(c: Company, khz: number, list: Mission[]) {
+  const station = reception(khz).station
+  if (!station || onAir(c) || c.battle) return
+  const local = localSpot(c, list)
+  if (!local || local.day !== c.day) return
+  const h = c.management
+  h.watch = { day: c.day, station, sector: local.map }
+  if (
+    station === 'Orna' &&
+    !hasWire(c) &&
+    !openCase(c, 'weather') &&
+    (!h.wireOffered || c.day - h.wireOffered >= 7)
+  ) {
+    h.wireOffered = c.day
+    dispatch(
+      c,
+      'weather',
+      'The line to Orna Hill',
+      'The telephone wire to the hill observatory came down in last night’s shelling. Chief observer Ilija Petrov can send wind and front reports straight to our office if we give his crew a field radio or rent a circuit at the exchange. That leaves the receiver free for a military watch.',
+      'Shortwave',
+      2,
+    )
+  }
+}
+export function sourceFor(c: Company, m: Mission): Station | undefined {
+  if (!m.patrol || m.rescue || m.day !== c.day) return
+  const station = onAir(c)
+  if (station === m.client || (station === 'Orna' && c.management.watch?.sector === m.map))
+    return station
+}
+
+export function strengthLabel(m: Mission, source?: Station) {
+  if (source || !m.estimate || m.level === 0) return String(m.count)
+  return Math.max(3, m.estimate - 1) + '–' + Math.min(14, m.estimate + 1)
+}
+
+export function outlook(c: Company, m: Mission) {
+  const sky = forecast(m)
+  return !m.patrol || onAir(c) === 'Orna' || hasWire(c)
+    ? forecastText(sky, m.seed)
+    : sky.light + ' · ' + sky.weather + ' at departure'
+}
+
+export function fieldNote(m: Mission) {
+  const models = new Map<number, number>()
+  let armour = 0
+  for (let i = 0; i < m.count; i++) {
+    const kit = patrolKit(m, i)
+    models.set(kit.gun, (models.get(kit.gun) ?? 0) + 1)
+    if (kit.plates) armour++
+  }
+  const arms = [...models].map(([id, n]) => n + ' × ' + weapons[id].name).join(' · ')
+  return m.patrol + ' approach · ' + arms + (armour ? ' · ' + armour + ' in body armour' : '')
+}
+
+export function previous(c: Company) {
+  const r: Report | undefined = c.reports[0]
+  if (!r)
+    return c.day === 1 ? 'Orna bridge · First contact, 0540Z' : 'District command · No field return'
+  const m = r.record.plan.mission
+  return 'Day ' + r.day + ' · ' + m.location + ' · ' + m.client + ' contract · ' + r.outcome
+}

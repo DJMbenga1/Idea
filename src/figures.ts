@@ -968,7 +968,13 @@ export class Figures {
           direction.y * x + vertical.y * z,
         )
       this.part(this.box, point(0, 0.033), 0.075, 0.046, 0.13, steel, rotation)
-      this.strap(point(0, -0.002), point(0.047, gun === 3 ? -0.145 : -0.082), 0.037, dim)
+      const box = carrying ? u.spares.find((m) => m.id === carrying) : u.inserted
+      this.strap(
+        point(0, -0.002),
+        point(0.047, (box?.capacity ?? weapons[gun].mag) > 30 ? -0.145 : -0.082),
+        0.037,
+        dim,
+      )
       if (this.detail)
         for (let n = 0; n < 3; n++)
           this.part(this.box, point(-0.02 + n * 0.02, 0.017), 0.008, 0.049, 0.084, 0x50544b, rotation)

@@ -45,6 +45,7 @@ import {
   weapons,
   type RecordBattle,
   campaignRules,
+  patrolKit,
   currentRules,
   livingRules,
   type Rules,
@@ -269,6 +270,7 @@ export function makeUnit(
   n: number,
   route: number,
   reserve = false,
+  legacyFeed = false,
 ): Unit {
   const lane = (i % 6) - (Math.min(n, 6) - 1) / 2
   const angle = (2 * Math.PI * i) / n
@@ -289,7 +291,8 @@ export function makeUnit(
     human: humanState(),
     path: [],
     travel: 0,
-    ...issue(side, i, weapons[s.gun].mag, s.equipment?.magazines),
+    // Versioned default also applies to patrols without a company inventory.
+    ...issue(side, i, legacyFeed && s.gun === 3 ? 45 : weapons[s.gun].mag, s.equipment?.magazines),
     get mag(): number {
       return (this.inserted?.rounds ?? 0) + (this.chamber || this.blockedRound ? 1 : 0)
     },
@@ -449,27 +452,29 @@ export class Battle {
     const patch = Number(rules.split('.')[2])
     const humanCost = rules.startsWith('0.7.')
     this.revision =
-      rules === campaignRules || rules === '0.9.7'
-        ? 28
-        : rules === '0.9.6'
-          ? 27
-          : rules === '0.9.5'
-            ? 26
-            : rules === '0.9.4' || rules === '0.9.6-visual'
-              ? 25
-              : rules === '0.9.3'
-                ? 24
-                : rules === '0.9.2'
-                  ? 23
-                  : rules === '0.9.1' || rules === '0.9.5-visual'
-                    ? 22
-                    : rules === '0.9.0'
-                      ? 21
-                      : livingRules(rules)
-                        ? 16 + patch
-                        : humanCost
-                          ? 12 + patch
-                          : Math.min(patch, 11)
+      rules === campaignRules
+        ? 29
+        : rules === '0.9.8' || rules === '0.9.7'
+          ? 28
+          : rules === '0.9.6'
+            ? 27
+            : rules === '0.9.5'
+              ? 26
+              : rules === '0.9.4' || rules === '0.9.6-visual'
+                ? 25
+                : rules === '0.9.3'
+                  ? 24
+                  : rules === '0.9.2'
+                    ? 23
+                    : rules === '0.9.1' || rules === '0.9.5-visual'
+                      ? 22
+                      : rules === '0.9.0'
+                        ? 21
+                        : livingRules(rules)
+                          ? 16 + patch
+                          : humanCost
+                            ? 12 + patch
+                            : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
@@ -495,6 +500,7 @@ export class Battle {
           team.length,
           route === 'Center' ? 0 : route === 'North' ? -11 : 11,
           i >= team.length - reserve,
+          this.revision < 29,
         ),
       ),
     )
@@ -503,7 +509,15 @@ export class Battle {
       if (plan.adversary) {
         const { team: other, route: r } = plan.adversary
         this.units.push(
-          makeUnit(other[i], 1, i, other.length, r === 'Center' ? 0 : r === 'North' ? -11 : 11),
+          makeUnit(
+            other[i],
+            1,
+            i,
+            other.length,
+            r === 'Center' ? 0 : r === 'North' ? -11 : 11,
+            false,
+            this.revision < 29,
+          ),
         )
         continue
       }
@@ -514,11 +528,12 @@ export class Battle {
       s.name = (american ? 'Pvt. ' : 'Rfn. ') + patrolNames[mission.enemy][i]
       for (const k of Object.keys(s.stats) as (keyof Soldier['stats'])[])
         s.stats[k] = Math.round(7 + mission.level * 1.6 + this.rng() * 4)
-      const specialist = mission.level > 0 && i % 4 === 2
-      s.gun = american ? (specialist ? 2 : 1) : specialist ? 3 : 0
+      const kit = patrolKit(mission, i)
+      s.gun = kit.gun
       s.guns = [s.gun]
-      s.plates = mission.level === 2 && i % 3 === 1
-      this.units.push(makeUnit(s, 1, i, mission.count, 0))
+      s.plates = kit.plates
+      const lane = mission.patrol === 'North' ? -11 : mission.patrol === 'South' ? 11 : 0
+      this.units.push(makeUnit(s, 1, i, mission.count, lane, false, this.revision < 29))
     }
     if (!plan.adversary)
       generateLooks(
@@ -535,7 +550,15 @@ export class Battle {
           i,
           this.units.map((v) => v.s.face),
         )
-        const p = makeUnit(s, 0, team.length + i, team.length + convoy.length, 0)
+        const p = makeUnit(
+          s,
+          0,
+          team.length + i,
+          team.length + convoy.length,
+          0,
+          false,
+          this.revision < 29,
+        )
         strand(p, i)
         this.crew.push(p)
         this.units.push(p)

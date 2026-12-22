@@ -1,3 +1,4 @@
+import { scheduled, trainingBoost } from './management'
 import type { Company, Result } from './campaign'
 import { bondChange, entry, memberById, type File } from './career'
 import { rating } from './attributes'
@@ -82,23 +83,25 @@ export function forecastLesson(c: Company, s: Soldier, course: Course, deployed:
     { drill: d, mentor, pace } = course
   const v = mentor == null ? undefined : memberById(c, mentor)
   const plan = workloads[pace]
-  const availability = s.restDay
-    ? 'Student resting'
-    : v?.restDay
-      ? 'Mentor resting'
-      : s.days
-        ? 'On medical leave'
-        : deployed.includes(s.id)
-          ? 'Student deployed'
-          : v?.days
-            ? 'Mentor on medical leave'
-            : v && deployed.includes(v.id)
-              ? 'Mentor deployed'
-              : s.fitness < plan.minimum
-                ? last(s) + ' needs ' + plan.minimum + '% fitness'
-                : v && v.fitness < 35
-                  ? last(v) + ' needs 35% fitness'
-                  : ''
+  const availability = !scheduled(c, s)
+    ? 'Off timetable'
+    : s.restDay
+      ? 'Student resting'
+      : v?.restDay
+        ? 'Mentor resting'
+        : s.days
+          ? 'On medical leave'
+          : deployed.includes(s.id)
+            ? 'Student deployed'
+            : v?.days
+              ? 'Mentor on medical leave'
+              : v && deployed.includes(v.id)
+                ? 'Mentor deployed'
+                : s.fitness < plan.minimum
+                  ? last(s) + ' needs ' + plan.minimum + '% fitness'
+                  : v && v.fitness < 35
+                    ? last(v) + ' needs 35% fitness'
+                    : ''
   const reason = grade(recordOf(f, d))
     ? 'Already trained'
     : teaching(c, s)
@@ -134,21 +137,23 @@ export function forecastLesson(c: Company, s: Soldier, course: Course, deployed:
           ? 7
           : -3
         : 3
-  const bonus = !v
-    ? 0
-    : Math.round(
-        clamp(
-          3 +
-            rating(v, 'Leadership') * 0.32 +
-            (reputation(s, v.id) - 50) * 0.095 +
-            affinity(s, v.id) * 0.045 +
-            Math.min(4, (c.files[v.id].school?.taught ?? 0) * 0.5) +
-            (grade(recordOf(c.files[v.id], d)) === 3 ? 4 : 0) +
-            style,
-          3,
-          29,
-        ),
-      )
+  const bonus =
+    trainingBoost(c) +
+    (!v
+      ? 0
+      : Math.round(
+          clamp(
+            3 +
+              rating(v, 'Leadership') * 0.32 +
+              (reputation(s, v.id) - 50) * 0.095 +
+              affinity(s, v.id) * 0.045 +
+              Math.min(4, (c.files[v.id].school?.taught ?? 0) * 0.5) +
+              (grade(recordOf(c.files[v.id], d)) === 3 ? 4 : 0) +
+              style,
+            3,
+            29,
+          ),
+        ))
   const remaining = 100 - (recordOf(f, d)?.points ?? 0)
   const points = Math.min(remaining, base + reflection + bonus)
   return {

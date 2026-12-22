@@ -99,7 +99,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !u.pinned &&
     !incoming &&
     now - u.lastShot > 2.4 &&
-    u.mag / gun.mag < (bold ? 0.15 : watch || protective ? 0.24 : 0.31) &&
+    u.mag / (u.inserted?.capacity ?? gun.mag) < (bold ? 0.15 : watch || protective ? 0.24 : 0.31) &&
     beginReload(b, u, 3.45 - u.s.stats.Fieldcraft * 0.06)
   ) {
     note(b, u, 'Action', 'Early reload', u.mag + ' rounds left and no visible threat.')

@@ -1,3 +1,4 @@
+import { trainingBoost } from './management'
 import { useState } from 'react'
 import { Avatar, type UI } from './ui'
 import { cash, date, last, timecode, clamp, type Soldier } from './model'
@@ -298,6 +299,8 @@ function CoursePlan({ ui, s, drill }: Props) {
   const plan = { drill, pace, mentor }
   const { v, style, bonus, base, points, days, reason, availability, recovery, cost, reflection } =
     forecastLesson(c, s, plan)
+  const staffBonus = trainingBoost(c)
+  const mentorBonus = bonus - staffBonus
   const same = active && pace === s.course?.pace && mentor === s.course.mentor
   const pupil = teaching(c, s)
   const options = instructors.map((t) => ({ t, reason: eligibility(c, s, t, drill) }))
@@ -352,7 +355,7 @@ function CoursePlan({ ui, s, drill }: Props) {
               <Avatar s={v} />
               <div>
                 <b>
-                  {style} · +{bonus} coaching
+                  {style} · +{mentorBonus} coaching
                 </b>
                 <small>
                   {style === 'Patient'
@@ -398,7 +401,8 @@ function CoursePlan({ ui, s, drill }: Props) {
                 availability ||
                 base +
                   ' base' +
-                  (bonus ? ' + ' + bonus + ' mentor' : '') +
+                  (mentorBonus ? ' + ' + mentorBonus + ' mentor' : '') +
+                  (staffBonus ? ' + ' + staffBonus + ' HQ' : '') +
                   (reflection ? ' + 12 setback review' : '') +
                   ' · About ' +
                   days +

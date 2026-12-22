@@ -1,10 +1,13 @@
+import { Alignment, Deadline, Inbox } from './telex'
+import { Headquarters } from './headquarters'
+import { active } from './management'
 import { Barracks } from './barracks'
 import { tired } from './nights'
 import { priority } from './outlookFile'
 import { hz, type Event as BattleEvent } from './sim'
 import { useState, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ChevronsRight, ArrowLeft, ArrowRight } from 'lucide-react'
+import { ChevronsRight, ArrowLeft } from 'lucide-react'
 import { campaignRules, cash, date, rank, type Mission, type RecordBattle } from './model'
 import {
   createCompany,
@@ -13,6 +16,7 @@ import {
   advance,
   key,
   payroll,
+  projection,
   bankrupt,
   settle,
   type Report,
@@ -29,7 +33,6 @@ import {
   Recruit,
   Training,
   Finance,
-  Inbox,
   Reports,
   Debrief,
 } from './ui'
@@ -38,6 +41,7 @@ import './style.css'
 import { Playground } from './playground'
 
 import './terminal.css'
+import './management.css'
 import type { Bookmark, Playback } from './tapes'
 import { OffDuty } from './offDuty'
 import { timetable } from './school'
@@ -45,6 +49,9 @@ import { Dossier } from './dossier'
 import { memberById } from './career'
 import './dossier.css'
 import { Armory } from './armory'
+import { Freight } from './freightBoard'
+import { Shortwave } from './receiver'
+import { openFreight } from './freight'
 const pages = {
   Overview,
   Inbox,
@@ -55,9 +62,13 @@ const pages = {
   Training,
   Finances: Finance,
   Reports,
+  HQ: Headquarters,
+  Freight,
+  Shortwave,
 }
-const programs = Object.keys(pages) as Page[]
-type Dialog = 'barracks' | 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile' | 'read'
+const programs = (Object.keys(pages) as Page[]).filter((p) => p !== 'Freight' && p !== 'Shortwave')
+type Dialog =
+  'shortwave' | 'barracks' | 'offDuty' | 'manual' | 'settings' | 'advance' | 'reset' | 'profile'
 // The optional veteran edition opens a simulated squad in its own save slot.
 const example = document.getElementById('example-company')?.textContent
 const storageKey = example ? key + '.combined.veteran' : key + '.combined'
@@ -84,8 +95,11 @@ function App() {
   const [reminder, chooseReminder] = useState<UI['reminder']>()
   const [tape, project] = useState<Playback>()
   const [bookmark, mark] = useState<Bookmark>()
+  const [message, jump] = useState<number>()
   const [other, showOther] = useState<number>()
   const [pair, choosePair] = useState<number[]>()
+  const [facilities, openFacilities] = useState(false)
+  const [network, setNetwork] = useState<number>()
   const [quartermaster, selectOperator] = useState<number>()
   const [student, chooseStudent] = useState<UI['student']>()
   const [job, brief] = useState<Mission>(),
@@ -113,6 +127,13 @@ function App() {
     })
   }
   function go(p: Page) {
+    if (job && p === 'Shortwave') {
+      show('shortwave')
+      return
+    }
+    jump(undefined)
+    setNetwork(undefined)
+    openFacilities(false)
     setPage(p)
     show(undefined)
     brief(undefined)
@@ -125,10 +146,11 @@ function App() {
     go,
     brief,
     report,
+    message,
     read: (i) => {
       change((d) => (d.inbox[i].read = true))
-      setIndex(i)
-      show('read')
+      go('Inbox')
+      jump(i)
     },
     reminder,
     watchOutlook: (r, id, e) => {
@@ -160,10 +182,17 @@ function App() {
       setReplay({ record: { ...r.record, tick: Math.round(e.time * hz) }, moment })
       window.scrollTo(0, 0)
     },
+    facilities,
+    depot: () => {
+      go('HQ')
+      openFacilities(true)
+    },
     quartermaster,
-    armory: (id) => {
+    network,
+    armory: (id, n) => {
       selectOperator(id)
       go('Armory')
+      setNetwork(n)
     },
     student,
     train: (id, drill) => {
@@ -207,11 +236,14 @@ function App() {
       if (key === 'escape') {
         brief(undefined)
         report(undefined)
-      } else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
+      } else if (key === '0') go('HQ')
+      else if (/^[1-9]$/.test(key)) go(programs[Number(key) - 1])
       else if (key === '+' && !end) go('Recruitment')
       else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
       else if (key === 'b') ui.barracks()
       else if (key === 'o') ui.offDuty()
+      else if (key === 'l') go('Freight')
+      else if (key === 'r') go('Shortwave')
       else if (key === 'm') show('manual')
       else if (key === 's') show('settings')
       else if (key === 'n' && !end) show('advance')
@@ -219,7 +251,7 @@ function App() {
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [c, replay, tape, modal, end])
+  }, [c, replay, tape, modal, end, job])
   const record = tape?.record ?? replay?.record ?? c.battle
   if (record)
     return (
@@ -249,7 +281,6 @@ function App() {
     )
   const Screen = pages[page]
   const s = memberById(c, index),
-    msg = c.inbox[index],
     cost = payroll(c)
   const close = () => show(undefined)
   function dialog(title: string, children: ReactNode) {
@@ -264,8 +295,10 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.8</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.11.2</span>
           </button>
+          <span className="spacer" />
+          <Alignment work={c.management.work} open={() => go('Contracts')} />
           <span className="spacer" />
           <span className="today">
             {date(c.day)} <span> &nbsp; Day {String(c.day).padStart(3, '0')}</span>
@@ -275,12 +308,15 @@ function App() {
           {programs.map((p, i) => (
             <button
               key={p}
-              aria-keyshortcuts={String(i + 1)}
+              aria-keyshortcuts={String((i + 1) % 10)}
               aria-current={(r ? 'Reports' : job ? 'Contracts' : page) === p ? 'page' : undefined}
               onClick={() => go(p)}
             >
-              <span>{i + 1}</span>
+              <span>{(i + 1) % 10}</span>
               {p}
+              {p === 'Inbox' && c.inbox.some(active) && (
+                <em className="dispatchCount">{c.inbox.filter(active).length}</em>
+              )}
             </button>
           ))}
         </nav>
@@ -329,10 +365,14 @@ function App() {
           ) : job ? (
             <Planning
               ui={ui}
-              key={c.team
-                .filter((s) => s.restDay)
-                .map((s) => s.id)
-                .join(',')}
+              key={
+                job.seed +
+                '-' +
+                c.team
+                  .filter((s) => s.restDay)
+                  .map((s) => s.id)
+                  .join(',')
+              }
               m={job}
               launch={(plan) => {
                 brief(undefined)
@@ -367,6 +407,12 @@ function App() {
             <kbd>B</kbd>Barracks{' '}
             {c.team.some(tired) ? ' · ' + c.team.filter(tired).length + ' tired' : ''}
           </button>
+          <button aria-keyshortcuts="R" onClick={() => go('Shortwave')}>
+            <kbd>R</kbd>Shortwave
+          </button>
+          <button aria-keyshortcuts="L" onClick={() => go('Freight')}>
+            <kbd>L</kbd>Freight{openFreight(c).length ? ' · ' + openFreight(c).length : ''}
+          </button>
           <span className="spacer" />
           <button disabled={end} onClick={() => show('advance')}>
             <kbd>N</kbd>Advance day
@@ -387,25 +433,41 @@ function App() {
           close={close}
         />
       )}
-      {modal === 'read' &&
-        msg &&
+      {modal === 'shortwave' &&
+        job &&
         dialog(
-          'Inbox',
-          <>
-            <label className="gold">
-              {msg.link} · {date(msg.day)}
-            </label>
-            <h3>{msg.title}</h3>
-            <p>{msg.body}</p>
-            <button className="primary" onClick={() => go(msg.link)}>
-              Open {msg.link.toLowerCase()} <ArrowRight />
-            </button>
-          </>,
+          'Shortwave · Operation ' + job.name,
+          <Shortwave
+            initial={job.client}
+            ui={{
+              ...ui,
+              brief: (m) => {
+                close()
+                if (m.seed !== job.seed) brief(m)
+              },
+            }}
+          />,
         )}
       {modal === 'manual' &&
         dialog(
           'Field manual',
           <>
+            <h3>Company command · 1986</h3>
+            <p>
+              The top bar counts paid operations for each side, including a partial Lifeline rescue. More
+              work moves the marker toward that client. Standing affects prices independently. Select the
+              bar for the contract register.
+            </p>
+            <p>
+              Press 2 for priority cables. Reply before the date shown. Reading or filing a cable does
+              not settle a grievance. A day passes on deployment or rest. Close colleagues share the cost
+              of a delayed answer.
+            </p>
+            <p>
+              Press 0 for HQ. Renew service papers, assign allowances, check injuries, hire staff and
+              expand the base. Press 5 to commission an agency, 7 for the weekly rota and 8 for the
+              budget, insurance and bank.
+            </p>
             <h3>Vardania, March 1986</h3>
             <p>
               War broke out when the Soviet Army crossed the Orna. U.S. troops are fighting back.
@@ -430,17 +492,49 @@ function App() {
             </p>
             <h3>Keyboard</h3>
             <p>
-              Keys 1 through 9 open the corresponding menu. On Overview, use the up and down arrows to
-              select a contract and Enter to review it. Escape closes a file. M opens this manual, P
-              opens the playground, S opens settings and N opens the next-day confirmation.
+              Keys 1 through 9 open the corresponding menu. Press 0 for HQ and L for freight. On
+              Overview, use the up and down arrows to select a contract and Enter to review it. Escape
+              closes a file. M opens this manual, P opens the playground, S opens settings and N opens
+              the next-day confirmation.
             </p>
-            <h3>Equipment and logistics · v0.10.0</h3>
+            <h3>Shortwave · R</h3>
+            <p>
+              Use a preset or tune with the mouse wheel and arrow keys. Hold Shift for five-kilohertz
+              steps. Switch on audio for the station calls and morning news. Each service has its own
+              version of yesterday’s fighting. The company log records what your men reported.
+            </p>
+            <p>
+              You can listen to all three stations but only follow up one set of leads per day. Forces
+              Radio covers both U.S. contracts. Moscow covers both Soviet contracts. Radio Orna covers
+              one local road and supplies wind and front forecasts for every sector. Check the Inbox for
+              a chance to arrange a separate weather line.
+            </p>
+            <p>
+              A question mark on the map means the patrol’s approach is unknown. A confirmed report marks
+              its entry lane and strength. Patrols can change direction once fighting begins. Contract
+              fees stay fixed even if the opposition is stronger than expected.
+            </p>
+            <h3>Wartime freight · L</h3>
+            <p>
+              On 14 March, buy from stocks already in Orna or save 20% by ordering on the next flight or
+              train. From 15 March, all imports travel on scheduled services. Orna Supply and Karsk
+              Surplus still issue locally. Orders are prepaid and reserve depot space. Check Freight for
+              arrival dates and answer any hold in the Inbox.
+            </p>
+            <p>
+              The liaison office checks the route on arrival. Enemy control, standing at −2 or below, an
+              opposing retainer or an opposing lead of two paid jobs can stop a load. Getting paid by the
+              other side in transit also triggers a hold. Request an escort, pay a neutral carrier or
+              recover 80% of the invoice.
+            </p>
+            <h3>Equipment and logistics</h3>
             <p>
               Press 6 to open the Armory. Pick an operator, then select a slot to see his issue, matching
               stores and dealer offers. Return an item before issuing it to a teammate. A weapon change
               stows incompatible magazines and draws up to five loaded ones. Dealer weapons include three
-              full magazines. Spare magazines come empty. Top up draws loose rounds of the right caliber.
-              Everyone deploying needs a working weapon and ammunition.
+              full magazines. The AKM and RPK share 30- and 40-round magazines. Spare magazines come
+              empty. Top up draws loose rounds of the right caliber. Everyone deploying needs a working
+              weapon and ammunition.
             </p>
             <p>
               Each recruit brings a starter kit. The pack raises the carrying limit from 12 to 22 kg.
@@ -713,7 +807,8 @@ function App() {
               Press W or click the forecast during a battle to toggle the moving front marker. In the
               Inspector, Next weather change pauses at the start, midpoint and end of the crossing.
               Compare Contacts and Hearing on either side. Rain slows exposed soldiers, masks footsteps
-              and disperses smoke faster. The contract briefing shows the forecast before deployment.
+              and disperses smoke faster. The briefing shows initial conditions. Radio Orna provides the
+              extended forecast.
             </p>
             <h3>Illumination flares · v0.8.4</h3>
             <p>
@@ -1009,6 +1104,13 @@ function App() {
               {!c.lifeline && ' Operation Lifeline will remain available.'} Wounded operators recover a
               day and healthy trainees progress toward their next improvement.
             </p>
+            <Deadline c={c} />
+            {c.funds - projection(c).at(-1)!.balance > c.management.budget && (
+              <p className="red">
+                Projected costs exceed your seven-day budget of {cash(c.management.budget)}. Review
+                Finances [8].
+              </p>
+            )}
             {timetable(c).map(({ s, v, course, cost, points }) => (
               <small key={s.id}>
                 {s.name} · {course.drill}
@@ -1016,7 +1118,7 @@ function App() {
               </small>
             ))}
             <div className="row">
-              Pay & training <span className="spacer" />
+              Operating costs <span className="spacer" />
               {cash(-cost)}
             </div>
             <div className="row">
@@ -1035,7 +1137,11 @@ function App() {
                 className="primary"
                 onClick={() => {
                   change((d) => advance(d))
-                  go(page === 'Training' && !job && !r ? 'Training' : 'Overview')
+                  go(
+                    (page === 'Training' || page === 'Freight' || page === 'Shortwave') && !job && !r
+                      ? page
+                      : 'Overview',
+                  )
                 }}
               >
                 Confirm <ChevronsRight />

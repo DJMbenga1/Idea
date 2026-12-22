@@ -1,9 +1,9 @@
 import { eject } from './spent'
 import { recallDrill, applied, witnessed } from './drills'
-import { weapons } from './model'
+import { acceptsMagazine, weapons } from './model'
 import type { Battle, Unit } from './sim'
 
-export type Magazine = { readonly id: string; rounds: number }
+export type Magazine = { readonly id: string; rounds: number; readonly capacity?: number }
 // Position in the original magazine, counted from the first cartridge fed.
 // The source survives a magazine change or a transfer to another soldier.
 export type Cartridge = { readonly source: string; readonly number: number }
@@ -33,16 +33,17 @@ export interface LaunchFeed {
 function take(magazine: Magazine, capacity: number): Cartridge | undefined {
   if (!magazine.rounds) return
   magazine.rounds--
-  return { source: magazine.id, number: capacity - magazine.rounds }
+  return { source: magazine.id, number: (magazine.capacity ?? capacity) - magazine.rounds }
 }
 
 export function issue(side: number, slot: number, capacity: number, stock?: Magazine[]): Feed {
   const prefix = (side ? 'R' : 'G') + String(slot + 1).padStart(2, '0')
   const [inserted, ...spares] =
-    stock?.map((m) => ({ ...m })) ??
+    stock?.map((m) => ({ ...m, capacity: m.capacity ?? capacity })) ??
     Array.from('ABCDE', (letter) => ({
       id: prefix + '-' + letter,
       rounds: capacity,
+      capacity,
     }))
   return { inserted, spares, chamber: inserted && take(inserted, capacity) }
 }
@@ -65,7 +66,7 @@ export function shareMagazine(b: Battle, u: Unit) {
       donor.down ||
       donor.reserve ||
       donor.side !== u.side ||
-      donor.s.gun !== u.s.gun ||
+      (b.revision >= 29 ? !acceptsMagazine(u.s.gun, donor.s.gun) : donor.s.gun !== u.s.gun) ||
       donor.reload ||
       donor.jam ||
       donor.aid ||

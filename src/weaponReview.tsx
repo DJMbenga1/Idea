@@ -43,7 +43,7 @@ function eventText(b: Battle, u: Unit, e: WeaponEvent) {
 }
 
 function FeedDiagram({ u, fired }: { u: Unit; fired: boolean }) {
-  const capacity = weapons[u.s.gun].mag
+  const capacity = u.inserted?.capacity ?? weapons[u.s.gun].mag
   const round = u.chamber ?? u.blockedRound
   const m = u.inserted
   const cells = 15
@@ -220,7 +220,7 @@ export function WeaponReview({
             <div key={m.id} className={m.id === u.swap?.next ? 'reserved' : ''}>
               <span>{m.id}</span>
               <b>{m.rounds}</b>
-              <i style={{ width: pct(m.rounds / gun.mag) }} />
+              <i style={{ width: pct(m.rounds / (m.capacity ?? gun.mag)) }} />
             </div>
           ))}
         </div>

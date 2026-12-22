@@ -1,12 +1,14 @@
+import { fits } from './management'
 import type { Company } from './campaign'
 import { post } from './ledger'
-import { addAsset, caliber, slots, spec, type Product, type Asset, loadRounds } from './logistics'
-import { random, weapons } from './model'
+import { arrival, book, receive, routes } from './freight'
+import { slots, spec, type Product, type Asset, loadRounds } from './logistics'
+import { random } from './model'
 
 export const dealers = [
   { name: 'Orna Supply', note: 'Local essentials · fresh stock daily' },
-  { name: 'Atlantic Line', note: 'U.S. imports · rates follow U.S. standing', faction: 'USA' },
-  { name: 'Volga Export', note: 'Eastern imports · rates follow Soviet standing', faction: 'USSR' },
+  { name: routes.USA.name, note: 'U.S. imports · rates follow U.S. standing', faction: 'USA' },
+  { name: routes.USSR.name, note: 'Eastern imports · rates follow Soviet standing', faction: 'USSR' },
   { name: 'Karsk Surplus', note: 'Used equipment · limited lots, variable condition' },
 ] as const
 const line = (slot: Product['slot'], ...models: number[]): Product[] =>
@@ -62,22 +64,35 @@ export function listings(c: Company, network: number) {
     return { key, slot, model, price, condition, left: quantity - (c.stores.sold[key] ?? 0) }
   })
 }
-export function purchase(c: Company, network: number, key: string) {
+// Immediate release of pre-positioned imports is available on mobilisation day.
+// An order placed with the same dealer draws down the same finite allocation.
+export function quotes(c: Company, network: number, price: number) {
+  const dealer = dealers[network]
+  if (!('faction' in dealer)) return [{ price, delivery: c.day }]
+  const shipment = {
+    price: c.day === 1 ? Math.round(price * 0.8) : price,
+    delivery: arrival(c.day, dealer.faction),
+  }
+  return c.day === 1 ? [{ price, delivery: c.day }, shipment] : [shipment]
+}
+
+export function purchase(c: Company, network: number, key: string, scheduled = false) {
   const offer = listings(c, network).find((o) => o.key === key)
-  if (c.battle || !offer || offer.left <= 0 || c.funds < offer.price) return
-  const { slot, model, price, condition } = offer
-  const source = dealers[network].name
+  if (c.battle || !offer || !fits(c, offer.slot) || offer.left <= 0) return
+  const choices = quotes(c, network, offer.price)
+  const quote = scheduled ? choices.find((q) => q.delivery > c.day) : choices[0]
+  if (!quote || c.funds < quote.price) return
+  const { slot, model, condition } = offer
+  const dealer = dealers[network]
+  const item = { slot, model, condition, price: quote.price }
   c.stores.sold[key] = (c.stores.sold[key] ?? 0) + 1
-  post(c, source + ' · ' + spec(offer).name, -price)
-  if (slot === 'Ammo') {
-    c.stores.loose[caliber(model)] += 60
+  if ('faction' in dealer && quote.delivery > c.day) {
+    const manifest = book(c, dealer.faction, item)
+    post(c, manifest.id + ' · ' + dealer.name + ' · ' + spec(offer).name, -quote.price)
     return
   }
-  const asset = addAsset(c, slot, source, model, undefined, condition)
-  if (slot === 'Weapon')
-    for (let i = 0; i < 3; i++)
-      addAsset(c, 'Magazine', source, model, undefined, 100, weapons[model].mag)
-  return asset
+  post(c, dealer.name + ' · ' + spec(offer).name, -quote.price)
+  return receive(c, item, dealer.name)
 }
 export const resale = (item: Asset) => Math.floor(spec(item).price * item.condition * 0.003)
 export function sell(c: Company, serial: string) {

@@ -1,3 +1,4 @@
+import { fits } from './management'
 import { useState } from 'react'
 import {
   Backpack,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react'
 import { Avatar, type UI } from './ui'
 import { Inspection } from './inspection'
-import { cash, weapons, last } from './model'
+import { cash, date, weapons, last } from './model'
 import {
   caliber,
   calibers,
@@ -37,7 +38,8 @@ import {
   weight,
   type Asset,
 } from './logistics'
-import { dealers, listings, purchase, resale, sell } from './market'
+import { clearance } from './freight'
+import { dealers, listings, purchase, quotes, resale, sell } from './market'
 import './armory.css'
 
 const icons = {
@@ -130,10 +132,10 @@ function AssetRow({
 export function Armory({ ui }: { ui: UI }) {
   const { c, change } = ui
   const [selected, select] = useState(ui.quartermaster)
-  const [view, open] = useState<View>('Stores')
+  const [view, open] = useState<View>(ui.network == null ? 'Stores' : 'Dealers')
   const [filter, focus] = useState<Filter>('All')
-  const [network, choose] = useState(-1)
-  const [receipt, notify] = useState<{ name: string; slot: Filter }>()
+  const [network, choose] = useState(ui.network ?? -1)
+  const [receipt, notify] = useState<{ name: string; slot: Filter; arrival?: number }>()
   const s = c.team.find((v) => v.id === selected) ?? c.team[0]
   const items = s ? issued(c, s.id) : []
   const actor = s && outfitted(c, s)
@@ -259,7 +261,16 @@ export function Armory({ ui }: { ui: UI }) {
             {mags.map((m) => (
               <button
                 key={m.id}
-                title={m.id + ' · ' + m.rounds + ' rounds'}
+                title={
+                  m.id +
+                  ' · ' +
+                  weapons[m.model].name +
+                  ' · ' +
+                  m.rounds +
+                  '/' +
+                  weapons[m.model].mag +
+                  ' rounds'
+                }
                 onClick={() => show('Stores', 'Magazine')}
                 style={{ backgroundSize: (100 * m.rounds) / weapons[m.model].mag + '% 100%' }}
               >
@@ -336,10 +347,16 @@ export function Armory({ ui }: { ui: UI }) {
         </div>
         {receipt && (
           <div className="receipt" role="status">
-            {receipt.name} · added to stores
-            <button onClick={() => show('Stores', receipt.slot === 'Ammo' ? 'Magazine' : receipt.slot)}>
-              Stores ↗
-            </button>
+            {receipt.name} · {receipt.arrival ? 'Due ' + date(receipt.arrival) : 'added to stores'}
+            {receipt.arrival ? (
+              <button onClick={() => ui.go('Freight')}>Track ↗</button>
+            ) : (
+              <button
+                onClick={() => show('Stores', receipt.slot === 'Ammo' ? 'Magazine' : receipt.slot)}
+              >
+                Stores ↗
+              </button>
+            )}
           </div>
         )}
         <div className="stockScroll" key={[view, filter, network, s?.id].join('/')}>
@@ -354,6 +371,18 @@ export function Armory({ ui }: { ui: UI }) {
                       <div className="network">
                         <b>{dealer.name}</b>
                         <small>{dealer.note}</small>
+                        {'faction' in dealer && (
+                          <div className="importNote">
+                            {c.day === 1
+                              ? 'Buy local stock now or order at 20% off. '
+                              : 'Prepaid imports. '}
+                            {clearance(c, dealer.faction) ? (
+                              <span className="red">Hold likely · {clearance(c, dealer.faction)}</span>
+                            ) : (
+                              'Opposing paid work will delay orders.'
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                     <article className="supplyRow">
@@ -367,17 +396,35 @@ export function Armory({ ui }: { ui: UI }) {
                         {o.slot === 'Weapon' ? ' · includes 3 full mags' : ''}
                       </small>
                       <div className="stockActions">
-                        <button
-                          disabled={!o.left || o.price > c.funds}
-                          onClick={() => {
-                            change((d) => {
-                              purchase(d, n, o.key)
-                            })
-                            notify({ name: product.name, slot: o.slot })
-                          }}
-                        >
-                          {o.left ? 'Buy' : 'Sold out'} {cash(o.price)}
-                        </button>
+                        {quotes(c, n, o.price).map(({ price, delivery }) => {
+                          const scheduled = delivery > c.day
+                          return (
+                            <button
+                              key={delivery}
+                              disabled={!fits(c, o.slot) || !o.left || price > c.funds}
+                              onClick={() => {
+                                change((d) => {
+                                  purchase(d, n, o.key, scheduled)
+                                })
+                                notify({
+                                  name: product.name,
+                                  slot: o.slot,
+                                  arrival: scheduled ? delivery : undefined,
+                                })
+                              }}
+                            >
+                              {!fits(c, o.slot)
+                                ? 'Depot full'
+                                : !o.left
+                                  ? 'Sold out'
+                                  : scheduled
+                                    ? 'Order'
+                                    : 'Buy now'}{' '}
+                              {cash(price)}
+                              {scheduled ? ' · ' + date(delivery).slice(0, 6) : ''}
+                            </button>
+                          )
+                        })}
                         {o.slot !== 'Ammo' && <span>{product.kg} kg</span>}
                       </div>
                     </article>
@@ -403,15 +450,17 @@ export function Armory({ ui }: { ui: UI }) {
           )}
         </div>
         <div className="stockHint">
-          {view === 'Service'
-            ? 'Repairs restore full condition and plate strength.'
-            : view === 'Dealers'
-              ? 'Offers refresh daily · Purchases go to stores'
-              : filter === 'All'
-                ? 'Unassigned stock · Select a loadout slot to return gear'
-                : filter === 'Weapon'
-                  ? 'Swaps draw up to five loaded magazines.'
-                  : 'Return items to share them with another operator.'}
+          {view === 'Service' ? (
+            'Repairs restore full condition and plate strength.'
+          ) : view === 'Dealers' ? (
+            <button onClick={() => ui.go('Freight')}>[L] Freight · Schedules and depot space ↗</button>
+          ) : filter === 'All' ? (
+            'Unassigned stock · Select a loadout slot to return gear'
+          ) : filter === 'Weapon' ? (
+            'Swaps draw up to five loaded magazines.'
+          ) : (
+            'Return items to share them with another operator.'
+          )}
         </div>
       </section>
     </div>

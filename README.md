@@ -4,6 +4,62 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
+## v0.11.2 · The morning watch
+
+**14 March 1986, 0600Z.** Press **R** at headquarters, then **Play audio**. Compare the accounts of the Orna crossing on all three presets. Tune with the arrow keys, the mouse wheel or a horizontal drag on the knob. Hold Shift with the keys or wheel for 5 kHz steps. A printed bulletin is always available at a tuned station.
+
+Listen to any broadcast. The duty desk has time to follow up **one source per campaign day**. Select **Assign today’s watch** to check the reports against the source’s convoy, rail or road records. Listening has no effect on your contracts, standing or pay. The assignment survives reloading and clears after an operation or rest day.
+
+| Preset | Service | Daily watch |
+| --- | --- | --- |
+| 6005 kHz | Forces Radio Europe | Patrol strength, approach, weapons and body armour on the two U.S. contracts |
+| 6115 kHz | Radio Orna | One local patrol report plus wind and approaching weather fronts across all four sectors |
+| 6205 kHz | Moscow Service | Patrol strength, approach, weapons and body armour on the two Soviet contracts |
+
+- **At briefing**, a question mark marks an unknown approach. Press **R** to check the receiver without losing your squad or route. A confirmed report marks the patrol’s starting lane. The unit may change direction once the battle starts. Medium and high-risk patrols can have one more or one fewer man than the client budgeted for. The contracted fee stays fixed. Low-risk patrols remain two men.
+- **In the Inbox**, look for *The line to Orna Hill* after assigning Radio Orna. Give the observatory a spare field radio for the next fourteen days of forecasts, pay $120 for four days of telephone service, or keep the equipment and money. An active line supplies weather reports even during a military watch.
+- **After a deployment**, compare your field return with the following morning’s news. The broadcasters respond to sector changes, rescue outcomes, detentions and stalled freight. Each service has its own account of events.
+
+The stations, frequencies, dispatches and wartime events are fictional. All three broadcast in English. The 45 station IDs and news clips were synthesized locally from original scripts using FFmpeg and CMU Flite. The clips ship with the game, including the offline HTML. To rebuild them after changing `src/shortwave/bulletins.json`, run `node scripts/shortwave.mjs` with a Flite-enabled FFmpeg installation.
+
+Existing saves can continue. New contracts carry the patrol’s starting lane in the recorded mission. Older plans, the Playground and Operation Lifeline retain their original starting positions.
+
+## v0.11.1 · Wartime supply
+
+**L · Freight** opens the quartermaster’s register between operations. On Friday 14 March, choose between immediate release from pre-positioned stock in Orna and a 20% saving on scheduled imports. Both draw on the same dealer allocation. From 15 March the two import houses take prepaid orders only. Local essentials and used equipment remain available for immediate purchase.
+
+| Supplier | Service | Transit point | Departure days |
+| --- | --- | --- | --- |
+| Atlantic Line · U.S. | Airlift | Karsk Valley | Monday, Wednesday, Friday |
+| Volga Export · Soviet | Rail | Lesna Depot | Tuesday, Thursday, Saturday |
+
+Each departure reaches Orna the next morning. Orders from one supplier on the same day share a manifest. Weapons reserve four depot slots including the three loaded magazines. Until the quartermaster signs for a shipment, you cannot issue or resell it. **L** still selects the flare in battle.
+
+**The choice at the checkpoint.** Try ordering a CAR-15 on Atlantic Line, then completing a paid Soviet patrol before it arrives. The briefing warns you that the U.S. liaison will hold the order. Rival control of the transit point, an opposing retainer, a lead of two paid jobs for the other side or supplier standing of −2 or worse can also block clearance on arrival.
+
+- Request a military escort for delivery the next day. Filing the certificate costs one point of standing with the opposing side.
+- Pay a neutral carrier 10% of the invoice, rounded up with a $40 minimum. Delivery takes two more days.
+- Return the shipment for an 80% credit. This also happens if the reply deadline passes after two days.
+
+The routes, schedules, rates and clearance rules are fictional assumptions for Vardania.
+
+**Magazine issue.** The 7.62×39 AKM and RPK accept both 30- and 40-round boxes. The magazine’s serial, capacity and remaining rounds follow it through swaps and battlefield handovers. v0.9.9 combat rules apply to new engagements. Older recordings and battles in progress retain their original supply. Legacy 45-round RPK magazines convert to 40 rounds with the surplus returned to loose stores, after check-in if a battle is underway.
+
+## v0.11.0 · Company command
+
+**14 March 1986, Orna bridge.** Press **2** and open the cable from Evan Hayes. He wants a better day rate after the evacuation. Negotiate in $5 steps, promise a hearing in seven days, offer a promotion or refuse. An acting deputy gets first consideration for the second post during deployment. Formal promotion still uses the service and qualification rules. Voss is close to Hayes, so watch what happens to both men. A higher rate can bring a matching request, an appointment can cause a rivalry, and refusal can trigger a retention demand.
+
+- **USA / USSR.** The top line tallies paid field operations. The marker moves towards the client you work for more often. A partial Lifeline rescue counts once. Rest, failure without payment, Playground battles and replay do not count. After a two-job lead the liaison office can offer a four-day retainer. Taking opposing work during that period costs $1,200, including withdrawal. Click the bar to check contracts. Standing still determines offers and import prices.
+- **2 · Inbox.** Search cables, filter pending requests and bookmark important traffic. Only answered or informational cables can be archived. Reply before the displayed date. Advancing the day and taking an operation both move the clock. Ignoring pay disputes hurts morale across actual relationships.
+- **0 · HQ.** Service contracts last 14, 28 or 56 days. Signing costs $5 per day of validity up front. Win bonuses and high-risk allowances are paid to deployed operators only. Expiry ends allowances and puts the operator on a casual rate at an extra $10 a day. Confidence below 40 costs two morale per day and loyalty below 40 costs four.
+- **Sick bay.** Standard care is included in the field bill. A surgical referral can clear someone earlier. Supervised rehabilitation improves confidence and shortens residual injury. Neither erases permanent impairments. The full medical history remains in Personnel.
+- **Staff and facilities.** Hire a doctor, recruiter, trainer or mechanic. Staff draw a mobilisation fee and daily wages. Quarters start with six bunks, expandable to twelve. Depot expansion increases unassigned storage. Returned gear is always accepted. Improve the infirmary and range to shorten treatment and accelerate training.
+- **5 · Recruitment.** Buy a lead from either agency once a day. Agency leads share the regular four-day shortlist and use the same contract negotiation and equipment issue as other applicants.
+- **7 · Training.** Open Weekly schedule. Toggle days for each individual program, then select field school, a mentor or attribute training. A skipped day costs no tuition.
+- **8 · Finances.** Compare the next seven days of scheduled spending to a budget target. A 14-day war risk policy reimburses 70% of medical bills and surgical referrals. The bank advances $4,000 against twenty $220 instalments.
+
+Regular and Veteran saves retain their existing slots. Older companies start with 28-day papers, accommodation for the existing roster and a work tally reconstructed from surviving reports and service files. Operations absent from all records cannot be counted. The battle engine and recording format retain their existing versions.
+
 ## v0.9.8 · Battlefield detail
 
 Reset the Playground setup before trying these shots. Press **C** in battle, choose a soldier and press **O** for Orbit. Use the wheel for a closer look at sleeve badges, pack flaps and the folds in the uniform.
@@ -23,7 +79,7 @@ This is a visual update. v0.9.7 and v0.9.8 share the same combat rules. Earlier 
 
 ## v0.9.7 · Field camera
 
-The camera and simulation run alongside the v0.10.0 logistics preview, Barracks and combat psychology. The package version retains the logistics version with the camera release in its build metadata. The field monitor still uses muted colour at a maximum of 352 × 288 pixels.
+The camera and simulation run alongside the v0.10.0 logistics preview, Barracks and combat psychology. The package version retains the company command version with the camera release in its build metadata. The field monitor still uses muted colour at a maximum of 352 × 288 pixels.
 
 - **Watch the woodland crossing.** Press **P → Reset setup**, select **Drava Pass** and start the battle. Press **C**, select **Marek Voss**, then press **O** for Orbit. Choose **0.5×** and press **H** to fill the screen. Between eight and ten seconds, branches pass in front of the lens. Leaves move with the wind and cast broken shade across the trail. The cutaway keeps the soldier in view.
 - **Check the issued kit.** At base, press **6** and issue a helmet in Stores. Inspect the soldier with the wheel and arrow keys. The battlefield camera carries the same face, build, uniform, helmet, radio, pack and weapon fittings through the action. Clothing follows bent joints, including when a casualty is being moved.
@@ -35,7 +91,7 @@ Regular and Veteran campaigns have separate save slots. The combined build opens
 
 The overview combines the morning report, a dithered aerial photograph of the Orna crossing, the contract register and up to two personnel files, with available staff listed first. The 32 fictional identification photos are digitized at 40 × 40 pixels each.
 
-Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
+Use **1–9** to switch sections or **0** for HQ, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
 ## v0.9.6 · Battlefield camera
 
@@ -111,19 +167,19 @@ Press **6** at base. Select Voss and issue the steel helmet from **Stores**. Rot
 ### Packing for a contract
 
 - **Stores** opens on unassigned gear. Select a loadout slot to see the selected operator’s issue, spares and teammates’ assignments. A new recruit brings a weapon, five full magazines, a radio, a pack and a dressing. Each founding company also has a spare helmet, two dressings and 180 loose rounds.
-- **Magazines** keep their own serials and round counts. AKM and RPK magazines fit different weapons but draw from the same 7.62×39 stock. The CAR-15 uses 5.56×45 and the M14 uses 7.62×51. Fill or unload a single magazine, or use **Top up** to draw loose rounds for all issued magazines. Changing weapons returns incompatible magazines and draws up to five loaded ones that fit. A working weapon and at least one loaded magazine are required for deployment, including reserves.
+- **Magazines** keep their own serials and round counts. AKM and RPK magazines are interchangeable and draw from the same 7.62×39 stock. The CAR-15 uses 5.56×45 and the M14 uses 7.62×51. Fill or unload a single magazine, or use **Top up** to draw loose rounds for all issued magazines. Changing weapons returns incompatible magazines and draws up to five loaded ones that fit. A working weapon and at least one loaded magazine are required for deployment, including reserves.
 - **Carrying capacity** is 12 kg, or 22 kg with a pack. Load affects movement and fatigue. Each operator can carry up to eight magazines and four dressings. Medics still treat wounds faster. Assigning a medic consumes no supplies and creates no extra dressings.
 - **Protection and support.** A helmet reduces head impact energy according to its condition. Vest damage persists in individual front and back zones. The displayed vest condition is the weakest zone. A radio enables contact reports, calls for aid, cover requests and long-range formation orders. Without one, a soldier can still follow close visual signals. Optics reduce spread and brakes reduce recoil.
 
 ### Supply and recovery
 
-**Dealers** refresh daily. Orna Supply stocks essentials. Atlantic Line and Volga Export offer different imports, with prices and availability affected by standing after opening day. Karsk Surplus carries single lots, including worn weapons and armor. A weapon purchase includes three full magazines. Separate magazines arrive empty. Loose rounds come in boxes of 60. Selling a spare magazine returns its contents to stores. Purchases, repairs and sales appear in Finances.
+**Dealers** refresh daily. Orna Supply stocks essentials. Atlantic Line and Volga Export offer different imports, with prices and availability affected by standing after opening day. Karsk Surplus carries single lots, including worn weapons and armor. Track scheduled imports in **Freight [L]**. A weapon purchase includes three full magazines. Separate magazines arrive empty. Loose rounds come in boxes of 60. Selling a spare magazine returns its contents to stores. Purchases, repairs and sales appear in Finances.
 
 The **Quartermaster return** lists spent ammunition, used dressings, recovered and lost items, and gear below 60% condition. The company pays for ammunition at purchase. A live chambered or jammed round comes back with its weapon. Passed magazines follow their final carrier. Securing a regular sector recovers dropped magazines and can yield one enemy weapon and magazine. A rescue mission has no battlefield sweep. Unrecovered gear carried by a dead, retired or captured operator is lost. Uncalled reserves keep their issue unchanged.
 
 **Service** lists worn items, including issued equipment. Wear increases the chance of a jam. At zero condition a weapon needs repair before deployment. Repairs restore full condition, including damaged plate zones. Older companies start recording wear when their equipment enters service.
 
-Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the v0.9.8 simulation rules. The playground and older replays retain their original equipment.
+Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the v0.9.9 simulation rules. Older replays retain their original equipment.
 
 ## v0.9.6 · Barracks
 
@@ -363,7 +419,7 @@ Open **Playground → Reset setup** and choose **Karsk Valley**. Keep **Day**, *
 
 Each battle can have one change starting at 5, 10, 20 or 40 seconds. A front takes 20 seconds to cross the map. Conditions at any one point change over four seconds. With **Calm**, the whole map changes gradually over 20 seconds and smoke spreads without a preferred direction. Wind also controls smoke drift in **Steady** weather.
 
-Playground defaults to **Steady** with the original seed-based east or west wind. Campaign contracts show the forecast before deployment. The same mission keeps its forecast through saves and replays. Select **Simulation → v0.8.2** for the earlier rules. Run `npm run fronts` to compare all five wind settings on each of the four maps.
+Playground defaults to **Steady** with the original seed-based east or west wind. Campaign contracts show the starting conditions. Radio Orna or an active observatory line supplies the extended forecast. The same mission keeps its forecast through saves and replays. Select **Simulation → v0.8.2** for the earlier rules. Run `npm run fronts` to compare all five wind settings on each of the four maps.
 
 ## v0.8.2 · Battlefield acoustics
 
@@ -407,7 +463,7 @@ The table shows Gold’s first confirmed contact in one v0.8.4 run with steady w
 - **Terrain.** Banks, ridges and slopes affect walking speed, fatigue, vision and bullet flight. The shot profile shows the ground along the route. Trees stop rounds. Brush conceals soldiers and slows movement.
 - **Light and weather.** Dusk fades over 90 seconds. Walls and floors block room lights and brief muzzle flashes. A roof collapse cuts the building’s lights. Fog shortens identification range. Rain slows movement outdoors and disperses exposed smoke faster.
 - **Smoke.** Each side can deploy one screen under fire. Smoke drifts with the wind, passes through openings and rises through stairwells. Slabs and closed doors separate air volumes. The simulation uses six vertical layers over a one-metre grid. Smoke obscures sight while rounds can still pass through it.
-- **Campaign.** The briefing shows the forecast and damage from earlier visits. Open doors, weakened walls, roof damage and destroyed sections persist by sector. Fallen wall and roof fragments settle between fights. Later shots and collapses can move them again. Broken crates and stone barricades leave slowing rubble at their footprints. Smoke clears between operations. Reports replay the sector as it was at deployment. Playground rematches start fresh.
+- **Campaign.** The briefing shows conditions at departure and damage from earlier visits. Open doors, weakened walls, roof damage and destroyed sections persist by sector. Fallen wall and roof fragments settle between fights. Later shots and collapses can move them again. Broken crates and stone barricades leave slowing rubble at their footprints. Smoke clears between operations. Reports replay the sector as it was at deployment. Playground rematches start fresh.
 - **Drills.** Operation Lifeline and the triage and medic drills work with v0.8 conditions. For the v0.8 Lifeline demonstration use **Day**, **Clear** and the center pickup. Versions 0.8.0 and 0.8.1 use seed 736. For the archived walkthroughs below, choose **Simulation → v0.7.3** before opening Lifeline or Triage, or **v0.7.1** for the Medic drill.
 
 ## v0.7.3 — Operation Lifeline
@@ -474,7 +530,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.8.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.9.
 
 ## Physical reality in 0.6.12
 
@@ -726,7 +782,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.7 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.8. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.8 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.9. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

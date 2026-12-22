@@ -267,3 +267,9 @@
     display: none;
   }
 }
+.importNote {
+  color: var(--light);
+  font-size: 12px;
+  line-height: 1.45;
+  margin-top: 5px;
+}
