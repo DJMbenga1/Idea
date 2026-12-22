@@ -2,6 +2,7 @@ import { bloodGround, bloodAir } from './blood'
 import { orbitWeather, gunSmoke } from './orbitEffects'
 import type { OrbitView } from './orbit'
 import { printLayer } from './footfalls'
+import { water } from './water'
 import { surfaceDetail, groundDamage } from './surface'
 import { winds } from './weather'
 import { flareAt, flareLight } from './flare'
@@ -328,12 +329,14 @@ function ground(
   env?: Environment,
   floors?: FloorView,
   time = 0,
+  wetSurface?: () => void,
 ) {
   g.drawImage(landscape(map, env), 0, 0, 100, 50)
   if (g.getTransform().a > 24) {
     grit(g)
     surfaceDetail(g, map, env)
   }
+  wetSurface?.()
   const rng = random(map + 314)
   for (const o of boxes) if (!o.part && (o.integrity || o.shell)) structureShadow(g, o, map)
   for (const o of boxes) if (!o.part && (o.integrity || o.shell)) structure(g, o, rng, map)
@@ -513,7 +516,7 @@ export function pick(
 }
 
 // Project the same rig onto the earth to anchor feet and follow the fall.
-function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: boolean) {
+function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: boolean, mirror?: Point) {
   const p = animatedPose(b.terrain, u, time),
     c = Math.cos(p.angle),
     s = Math.sin(p.angle)
@@ -522,7 +525,10 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
   let sx = 0.75,
     sy = 0.36,
     light = daylight
-  if (env && daylight < 0.85) {
+  if (mirror) {
+    sx = -mirror.x
+    sy = -mirror.y
+  } else if (env && daylight < 0.85) {
     for (const lamp of env.lights) {
       const dx = lamp.x - u.x,
         dy = lamp.y - u.y
@@ -535,7 +541,7 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
     }
   }
   const flare = env?.flare && flareAt(env.flare, env.wind, b.time)
-  if (env && flare) {
+  if (!mirror && env && flare) {
     const strength = flareLight(env, u, flare)
     if (strength > light) {
       const height = Math.max(1, flare.altitude - altitude(env, u))
@@ -579,6 +585,12 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
     }
     stroke(l.shoulder, l.elbow, 0.102)
     if (!gore || !missing(u, limb(l.j, 'arm'))) stroke(l.elbow, l.hand, 0.076)
+  }
+  if (mirror) {
+    g.fillStyle = '#0f1c21ae'
+    g.fill()
+    g.restore()
+    return
   }
   g.fillStyle = 'rgba(23,15,9,' + (0.14 + light * 0.31) + ')'
   if (g.getTransform().a > 45) {
@@ -893,6 +905,18 @@ export function draw(
   const size = figureScale(cam.zoom)
   const floors = floorView(b, floor, observer, focus ?? selected)
   const { shown } = floors
+  const wetSurface = (g: Ctx, scale: number) => {
+    if (b.environment)
+      water(
+        g,
+        b.environment,
+        time,
+        floors,
+        (u, slope) =>
+          shadow(g, u, b, u.drag?.linked || u.draggedBy?.drag?.linked ? 1 : scale, time, gore, slope),
+        cam.orbit,
+      )
+  }
   if (cam.orbit && cinema && focus) {
     const view = cam.orbit
     const center = { x: 0, y: 0, zoom: cam.zoom }
@@ -908,10 +932,11 @@ export function draw(
           grit(g)
           surfaceDetail(g, b.map, b.environment)
         }
+        wetSurface(g, 1)
         for (const o of b.boxes) if (!o.part || o.part === 'wall') structureShadow(g, o, b.terrain)
         if (b.environment) lighting(g, b.environment, time, shown, floors)
         groundDamage(g, b, !observer, floors)
-        printLayer(g, b, time, observer, gore)
+        printLayer(g, b, time, observer, gore, true)
         if (!observer || b.environment) stains(g, b, floors, true)
         if (gore) bloodGround(g, b, time, floors, observer, true)
         for (const u of shown) if (!u.lift) shadow(g, u, b, 1, time, gore)
@@ -947,6 +972,7 @@ export function draw(
     b.environment,
     floors,
     time,
+    () => wetSurface(g, size),
   )
   if (observer && shown.includes(observer) && !hearing && signal == null)
     field(g, b, observer, scale, (p) => screenY(b, p))

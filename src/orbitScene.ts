@@ -1,3 +1,6 @@
+import { paved } from './millYard'
+import { rainField, cellSeed } from './precipitation'
+import { kickup, strikes, trample } from './groundMotion'
 import { droplets, surfaceMark } from './spatter'
 import { sprays, pools, poolSize, seepage, releases } from './trauma'
 import * as THREE from 'three'
@@ -66,6 +69,8 @@ export class OrbitScene {
   private plank = new THREE.InstancedMesh(tile(0, 1), this.texture, 512)
   private block = new THREE.InstancedMesh(new THREE.BoxGeometry(), this.matte, 4096)
   private round = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 7, 5), this.matte, 2048)
+  private shingle = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 5, 3), this.matte, 1024)
+  private spray = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 4, 3), this.matte, 1024)
   private drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 6, 4), this.matte, 2304)
   private tinted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
   private stains = new THREE.InstancedMesh(stainGeometry(), this.tinted, 384)
@@ -80,6 +85,8 @@ export class OrbitScene {
     this.block,
     this.round,
     this.drops,
+    this.spray,
+    this.shingle,
     this.stains,
     this.grass,
     this.leaves,
@@ -100,7 +107,7 @@ export class OrbitScene {
       mesh.count = 0
       mesh.frustumCulled = false
       mesh.castShadow = mesh.receiveShadow =
-        mesh !== this.ground && mesh !== this.drops && mesh !== this.stains
+        mesh !== this.ground && mesh !== this.drops && mesh !== this.spray && mesh !== this.stains
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       scene.add(mesh)
     }
@@ -452,6 +459,116 @@ export class OrbitScene {
     }
     // Sway is keyed to the plant's position, independent of frame count.
     const wind = winds[env?.wind ?? 'Calm']
+    const steps = strikes(b, time, observer).filter((p) =>
+      near(p.x, p.y, elevation(b.terrain, p.x, p.y), 1),
+    )
+    for (const p of steps) {
+      kickup(b, p, time, (x, y, z, r, wet) =>
+        this.part(
+          this.spray,
+          x,
+          y,
+          z,
+          r,
+          r,
+          wet ? r * 1.68 : r * 0.72,
+          wet ? 0xd6e3e4 : 0x89725c,
+          p.angle,
+        ),
+      )
+    }
+    if (env) {
+      // Cover the visible ground and the displaced tops of the rain streaks.
+      const radius = Math.min(16, 3 + Math.hypot(width, height / view.rise) * 0.6 + 2 / view.rise)
+      const yaw = Math.atan2(wind.y, wind.x)
+      const tilt = Math.atan(0.23 * Math.hypot(wind.x, wind.y))
+      rainField(
+        env,
+        time,
+        {
+          left: view.x - radius,
+          right: view.x + radius,
+          top: view.y - radius,
+          bottom: view.y + radius,
+        },
+        ({ x, y, z, age, length }) => {
+          if (!near(x, y, z, 0.32)) return
+          if (age > 0) {
+            if (age < 0.12)
+              this.part(this.spray, x, y, z + age * (0.65 - age * 4.905), 0.024, 0.024, 0.04, 0xbbcfd1)
+            return
+          }
+          const r = 0.011 + length * 0.026
+          this.part(
+            this.spray,
+            x - wind.x * 0.115 * length,
+            y - wind.y * 0.115 * length,
+            z + length / 2,
+            r,
+            r,
+            length / Math.cos(tilt),
+            length > 0.18 ? 0xafd0e5 : 0x899d9d,
+            yaw,
+            tilt,
+          )
+        },
+      )
+    }
+    if (env) {
+      // Clusters of loose stone and short verge grass give the foreground
+      // depth between the taller brush clumps. Leave the paths indoors clear.
+      const radius = Math.min(14, Math.hypot(width, height / view.rise) * 0.56 + view.z / view.rise + 1)
+      for (let i = Math.floor(view.x - radius); i < view.x + radius; i++)
+        for (let j = Math.floor(view.y - radius); j < view.y + radius; j++) {
+          const rng = random(cellSeed(i, j) ^ 0x1ca54)
+          const x = i + rng(),
+            y = j + rng()
+          if (
+            !near(x, y, elevation(env, x, y), 0.66) ||
+            env.homes.some((h) => inside(h, { x, y }, -0.4))
+          )
+            continue
+          const concrete = b.map === 3 && paved(x, y)
+          const seam =
+            concrete &&
+            Math.min(Math.abs(x - 5 * Math.round(x / 5)), Math.abs(y - 5 * Math.round(y / 5))) < 0.085
+          if (concrete && !seam && rng() < 0.67) continue
+          if (seam || (!concrete && rng() < 0.48)) {
+            const h = (0.06 + 0.11 * rng()) * (1 - 0.82 * trample(steps, x, y, time))
+            this.part(
+              this.grass,
+              x,
+              y,
+              elevation(env, x, y),
+              0.28,
+              0.24,
+              h,
+              rng() < 0.55 ? 0x939653 : 0x75743a,
+              rng() * 6,
+            )
+          }
+          const tint = [0x978569, 0x615342, 0x766953, 0xb3a183, 0x524b41]
+          for (let k = 0; k < 6; k++) {
+            const a = rng() * 6.28,
+              d = 0.45 * rng()
+            const px = x + d * Math.cos(a),
+              py = y + d * Math.sin(a)
+            const r = (0.04 + rng() ** 2 * 0.115) * (concrete ? 0.66 : 1)
+            this.part(
+              this.shingle,
+              px,
+              py,
+              elevation(env, px, py) + r * 0.08,
+              r,
+              r * 0.7,
+              r * 0.43,
+              tint[Math.floor(rng() * tint.length)],
+              a,
+              0.23 * (rng() - 0.5),
+            )
+          }
+        }
+    }
     for (const p of env?.brush ?? []) {
       if (!near(p.x, p.y, altitude(b.terrain, p), p.radius + 0.5)) continue
       const rng = random(Math.round(p.x * 4123 + p.y * 173))
@@ -465,7 +582,8 @@ export class OrbitScene {
         if (!near(x, y, z, 0.75) || env!.homes.some((h) => inside(h, { x, y }))) continue
         const sway = 0.058 * Math.sin(time * 3 + 2 * x + y) * h
         // Bend about the roots in the local wind direction.
-        const tilt = 0.09 * Math.sin(a)
+        const pressure = trample(steps, x, y, time)
+        const tilt = 0.09 * Math.sin(a) + 0.93 * pressure
         this.part(
           this.grass,
           x,
@@ -473,7 +591,7 @@ export class OrbitScene {
           z,
           0.46,
           0.41,
-          h,
+          h * (1 - 0.66 * pressure),
           [0x77803d, 0x999456, 0x617442][k % 3],
           a,
           tilt - sway * (wind.x * Math.cos(a) + wind.y * Math.sin(a)),

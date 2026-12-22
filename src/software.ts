@@ -3,6 +3,8 @@ import {
   Color,
   Matrix3,
   Matrix4,
+  PointLight,
+  Vector3,
   type BufferGeometry,
   type InstancedMesh,
   type MeshStandardMaterial,
@@ -48,6 +50,7 @@ export class SoftwareRenderer {
   private transform = new Matrix4()
   private normals = new Matrix3()
   private model = new Matrix4()
+  private modelPosition = new Vector3()
   private color = new Color()
   private vertices = new Float32Array(0)
   constructor(public domElement: HTMLCanvasElement) {
@@ -72,14 +75,17 @@ export class SoftwareRenderer {
     this.image.data.fill(0)
     this.depth.fill(-Infinity)
     camera.updateMatrixWorld()
+    const flash = scene.children.find(
+      (light): light is PointLight => light instanceof PointLight && light.intensity > 0,
+    )
     for (const object of scene.children) {
       const mesh = object as Batch
       if (!mesh.isInstancedMesh || mesh.count === 0) continue
-      this.batch(mesh, camera, this.image)
+      this.batch(mesh, camera, this.image, flash)
     }
     this.ctx.putImageData(this.image, 0, 0)
   }
-  private batch(mesh: Batch, camera: OrthographicCamera, image: ImageData) {
+  private batch(mesh: Batch, camera: OrthographicCamera, image: ImageData, flash?: PointLight) {
     const { width, height, data } = image
     const sx = width / (camera.right - camera.left),
       sy = height / (camera.top - camera.bottom)
@@ -92,17 +98,23 @@ export class SoftwareRenderer {
     const shade = color?.array
     const map = imageData(mesh.material)
     const prelit = mesh.material.map instanceof CanvasTexture
-    if (this.vertices.length < position.count * 6) this.vertices = new Float32Array(position.count * 6)
+    if (this.vertices.length < position.count * 7) this.vertices = new Float32Array(position.count * 7)
     const out = this.vertices
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, this.model)
       mesh.getColorAt(i, this.color)
       const transform = this.transform.multiplyMatrices(camera.matrixWorldInverse, this.model).elements
       const n = this.normals.getNormalMatrix(this.model).elements
+      const model = this.model.elements
+      const lit =
+        flash &&
+        !prelit &&
+        flash.position.distanceToSquared(this.modelPosition.setFromMatrixPosition(this.model)) <
+          (flash.distance + 1) ** 2
       const red = Math.sqrt(this.color.r),
         green = Math.sqrt(this.color.g),
         blue = Math.sqrt(this.color.b)
-      for (let k = 0, q = 0, p = 0; k < position.count; k++, q += 6, p += 3) {
+      for (let k = 0, q = 0, p = 0; k < position.count; k++, q += 7, p += 3) {
         const x = points[p],
           y = points[p + 1],
           z = points[p + 2]
@@ -123,6 +135,18 @@ export class SoftwareRenderer {
         out[q + 3] = prelit
           ? 1
           : Math.sqrt((0.305 + ny * inv * 0.165 + 0.92 * sun + 0.32 * rim) * (shade ? shade[p] : 1))
+        // The GPU sees the same short-lived light at the recorded muzzle.
+        // Interpolate warm spill across the nearby triangles, including hands.
+        out[q + 6] = 0
+        if (lit && flash) {
+          const dx = flash.position.x - (model[0] * x + model[4] * y + model[8] * z + model[12])
+          const dy = flash.position.y - (model[1] * x + model[5] * y + model[9] * z + model[13])
+          const dz = flash.position.z - (model[2] * x + model[6] * y + model[10] * z + model[14])
+          const d2 = dx * dx + dy * dy + dz * dz
+          const normal = Math.max(0, ((dx * nx + dy * ny + dz * nz) * inv) / Math.sqrt(d2 + 1e-8))
+          const fade = Math.max(0, 1 - d2 / flash.distance ** 2)
+          out[q + 6] = Math.min(2, (normal * fade * fade * flash.intensity * 0.32) / (d2 + 0.12))
+        }
         if (map) {
           out[q + 4] = texture[2 * k]
           out[q + 5] = 1 - texture[2 * k + 1]
@@ -131,9 +155,9 @@ export class SoftwareRenderer {
       // The projected triangles are affine. Test pixel centers against their three edges
       // and keep the nearest surface, including when two moving soldiers overlap.
       for (let j = 0; j < indices.length; j += 3) {
-        const a = 6 * indices[j],
-          b = 6 * indices[j + 1],
-          c = 6 * indices[j + 2]
+        const a = 7 * indices[j],
+          b = 7 * indices[j + 1],
+          c = 7 * indices[j + 2]
         const x = out[a],
           y = out[a + 1],
           bx = out[b] - x,
@@ -174,6 +198,7 @@ export class SoftwareRenderer {
             if (z <= this.depth[offset]) continue
             this.depth[offset] = z
             const intensity = w0 * out[a + 3] + w1 * out[b + 3] + w2 * out[c + 3]
+            const warm = flash ? w0 * out[a + 6] + w1 * out[b + 6] + w2 * out[c + 6] : 0
             const p = offset * 4
             if (mip) {
               const pixels = mip.data
@@ -184,13 +209,13 @@ export class SoftwareRenderer {
                 (w0 * out[a + 5] + w1 * out[b + 5] + w2 * out[c + 5]) * (mip.height - 1),
               )
               const ix = (u + v * mip.width) * 4
-              data[p] = pixels[ix] * red * intensity
-              data[p + 1] = pixels[ix + 1] * green * intensity
-              data[p + 2] = pixels[ix + 2] * blue * intensity
+              data[p] = pixels[ix] * red * (intensity + warm)
+              data[p + 1] = pixels[ix + 1] * green * (intensity + 0.5 * warm)
+              data[p + 2] = pixels[ix + 2] * blue * (intensity + 0.18 * warm)
             } else {
-              data[p] = 255 * red * intensity
-              data[p + 1] = 255 * green * intensity
-              data[p + 2] = 255 * blue * intensity
+              data[p] = 255 * red * (intensity + warm)
+              data[p + 1] = 255 * green * (intensity + 0.5 * warm)
+              data[p + 2] = 255 * blue * (intensity + 0.18 * warm)
             }
             data[p + 3] = 255
           }

@@ -1,3 +1,4 @@
+import { wornYard } from './millYard'
 import type { FloorView } from './floors'
 import { random } from './model'
 import type { Environment } from './environment'
@@ -88,6 +89,7 @@ export function surfaceDetail(g: Context, map: number, env?: Environment) {
   }
   if (map === 3) {
     if (env) {
+      wornYard(g)
       exclude(20, 25, 60, 20)
       exclude(40, 20, 20, 30)
     } else exclude(40, 26.5, 20, 17)

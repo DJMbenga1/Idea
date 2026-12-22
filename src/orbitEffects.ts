@@ -2,7 +2,7 @@ import { altitude, storey } from './arena'
 import type { Shot } from './ballistics'
 import { smokePosition } from './environment'
 import type { FloorView } from './floors'
-import { clamp, random } from './model'
+import { clamp } from './model'
 import type { OrbitView } from './orbit'
 import { hz, type Battle, type Unit } from './sim'
 import { winds, intensity } from './weather'
@@ -144,23 +144,6 @@ export function orbitWeather(
     g.fillRect(-width / 2, -height / 2, width, height)
     g.fillStyle = 'rgba(34,61,79,' + rain * 0.18 + ')'
     g.fillRect(-width / 2, -height / 2, width, height)
-  }
-  if (rain > 0) {
-    const rng = random(7925)
-    const wind = winds[env.wind]
-    const dx = 0.23 * (wind.x * view.sy - wind.y * view.sx)
-    const dy = view.run + 0.23 * (wind.x * view.sx + wind.y * view.sy) * view.rise
-    g.beginPath()
-    for (let i = 0; i < rain * 99; i++) {
-      const len = rng() * 0.18 + 0.04
-      const x = ((((rng() + time * dx * 4) % 1) + 1) % 1) * width - width / 2
-      const y = ((rng() + time * dy * (3 + len * 5)) % 1) * height - height / 2
-      g.moveTo(x, y)
-      g.lineTo(x + dx * len, y + dy * len)
-    }
-    g.strokeStyle = '#d7e1e953'
-    g.lineWidth = 0.85 / g.getTransform().a
-    g.stroke()
   }
   g.restore()
 }

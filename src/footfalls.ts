@@ -67,6 +67,7 @@ export function printLayer(
   time: number,
   observer?: Unit,
   gore = false,
+  orbit = false,
 ) {
   const sy = 5 / 7
   const matrix = g.getTransform()
@@ -102,11 +103,12 @@ export function printLayer(
       g.ellipse(0.04, 0, 0.11 + age * 0.6, 0.055 + age * 0.6, 0, 0, Math.PI * 2)
       g.stroke()
       g.fillStyle = '#d6dfd6'
-      for (let i = 0; i < 7; i++) {
-        const a = i * 2.4 + p.foot
-        const r = 0.07 + age * (0.45 + (i % 3) * 0.22)
-        g.fillRect(Math.cos(a) * r, Math.sin(a) * r - age * (1.26 - 4.905 * age), 0.017, 0.027)
-      }
+      if (!orbit)
+        for (let i = 0; i < 7; i++) {
+          const a = i * 2.4 + p.foot
+          const r = 0.07 + age * (0.45 + (i % 3) * 0.22)
+          g.fillRect(Math.cos(a) * r, Math.sin(a) * r - age * (1.26 - 4.905 * age), 0.017, 0.027)
+        }
     }
     g.restore()
   }

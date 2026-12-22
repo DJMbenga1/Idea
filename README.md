@@ -10,6 +10,12 @@ The overview combines the morning report, a dithered aerial photograph of the Or
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
+## v0.9.6 · Battlefield camera
+
+For a close look, press **P → Reset setup**, choose **Dusk** and **Rain** at Belov Mill and start the battle. Press **C**, select **Marek Voss** and press **O** for Orbit. Choose **Sweep** and **0.5×**, then press **H** to fill the screen. Around six to nine seconds in, watch his boots as he runs from the grass onto the loading apron.
+
+Rain falls through the scene with the wind. Puddles catch moving silhouettes and muzzle flashes, then drain after a shower. Boot strikes scatter water or grit and bend the grass. Try the same crossing in daylight for the chipped concrete, cracks and tyre tracks. Orbit uses the same muted colour and 352 × 288 maximum field resolution. The new effects follow the replay clock and leave the combat rules and save format unchanged.
+
 ## v0.9.6 · Field rescue
 
 Press **P → Reset setup → Start battle**, then **C** for Cinema and **K** for **Next rescue**. The first search runs on a separate replay. Press **K** during the scan to cancel it. Once a case opens, playback starts three quarters of a second before care at half speed. Press **K** again to switch patients. Each casualty has one case even when several soldiers help.

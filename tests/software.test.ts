@@ -8,6 +8,7 @@ import {
   MeshStandardMaterial,
   OrthographicCamera,
   PlaneGeometry,
+  PointLight,
   Scene,
 } from 'three'
 import { SoftwareRenderer } from '../src/software'
@@ -86,4 +87,26 @@ test('a live orbit texture keeps the ground lighting and updates after a fresh f
   data[1] = 62
   renderer.render(scene, camera)
   assert.equal(pixel(8, 8)[1], 62)
+})
+
+test('a close muzzle warms facing surfaces for the duration of the flash', () => {
+  const { renderer, mesh, camera, scene, pixel } = fixture()
+  mesh.count = 1
+  mesh.setColorAt(0, new Color(0x606060))
+  mesh.setMatrixAt(0, new Matrix4())
+  const flash = new PointLight(0xffb45f, 0, 4)
+  scene.add(flash)
+  function sample(z: number) {
+    flash.position.z = z
+    renderer.render(scene, camera)
+    return pixel(8, 8)
+  }
+  const base = sample(1)
+  flash.intensity = 4
+  const [r, g, b] = sample(1)
+  assert.ok(r > g && g > b && b > base[2])
+  assert.deepEqual(sample(-1), base)
+  assert.deepEqual(sample(5), base)
+  flash.intensity = 0
+  assert.deepEqual(sample(1), base)
 })

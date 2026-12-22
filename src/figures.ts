@@ -1,3 +1,4 @@
+import { wetness } from './precipitation'
 import { dressingSite, rollHand } from './aidMotion'
 import { mainWound, wrapping } from './rescue'
 import type { Wound } from './care'
@@ -98,6 +99,7 @@ export class Figures {
   private delta = new THREE.Vector3()
   private size = 1
   private brightness = 1
+  private fabricLight = 1
   constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext | null) {
     this.renderer = context
       ? new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
@@ -184,7 +186,12 @@ export class Figures {
     if (rotation) o.quaternion.multiply(rotation)
     o.updateMatrix()
     m.setMatrixAt(m.count, o.matrix)
-    m.setColorAt(m.count++, color.setHex(c).multiplyScalar(this.brightness))
+    m.setColorAt(
+      m.count++,
+      color
+        .setHex(c)
+        .multiplyScalar(this.brightness * (m.material === this.uniform ? this.fabricLight : 1)),
+    )
   }
   private oval(p: Vec, x: number, y: number, z: number, c: number) {
     this.part(this.ball, p, x, y, z, c)
@@ -594,6 +601,23 @@ export class Figures {
           }
           this.part(this.boots, foot(0.049, 0, 0.003), 0.153, 0.065, 0.163, 0x867262, ankle)
           this.part(this.ball, foot(0.05, 0, -0.067), 0.152, 0.071, 0.021, black, ankle)
+          // Dried dirt accumulates along the welt, following ankle rotation.
+          if (this.detail && u.travel > 0) {
+            const count = Math.min(7, Math.floor(u.travel * 0.6))
+            const dirt = this.fabricLight < 0.9 ? 0x56432f : 0x827050
+            for (let n = 0; n < count; n++) {
+              const a = n * 2.4 + j + u.slot
+              this.part(
+                this.ball,
+                foot(0.052 + 0.137 * Math.cos(a), 0.064 * Math.sin(a), -0.054 + (n % 3) * 0.009),
+                0.022,
+                0.009,
+                0.011,
+                dirt,
+                ankle,
+              )
+            }
+          }
           if (this.detail)
             for (let n = 1; n <= 5; n++) {
               const x = n * 0.018,
@@ -1046,7 +1070,10 @@ export class Figures {
           }
         }
         this.brightness = brightness * (0.32 + 0.68 * light)
+        const env = b.environment
+        this.fabricLight = env && !env.sheltered(u) ? 1 - 0.27 * wetness(env, u, time) : 1
         this.unit(u, b, gore, time, !!view)
+        this.fabricLight = 1
         this.size = normal
       }
     }
