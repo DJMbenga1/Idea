@@ -1,3 +1,5 @@
+import { recordRescue } from './rescue'
+import { transferPose } from './animation'
 import { clear, distance, type Point } from './arena'
 import { handoff } from './lifeline'
 import { changeStance } from './care'
@@ -100,11 +102,13 @@ export function collect(b: Battle, u: Unit) {
 export function releasePatient(b: Battle, u: Unit) {
   if (!u.drag) return
   const p = u.drag.patient
+  if (u.drag.linked && p.evacuatedAt == null) transferPose(b, p)
   // If the grip breaks mid-flight, the patient comes to rest on a landing.
   if (u.drag.linked && u.stair) {
     const stop = u.stair.progress < 0.5 ? u.stair.from : u.stair.to
     Object.assign(p, { x: stop.x, y: stop.y, lift: stop.lift })
   }
+  if (u.drag.linked && p.evacuatedAt == null && !b.outcome) recordRescue(b, u, p, 'Grip lost')
   p.draggedBy = undefined
   if (!p.dead && p.evacuatedAt == null) {
     if (u.drag.linked) p.state = p.treatedAt != null ? 'Stabilized' : 'Unconscious'
@@ -138,6 +142,8 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
     return false
   }
   if (!drag.linked && !u.stair && !!u.lift === !!drag.pickup.lift && distance(u, drag.pickup) < 0.16) {
+    transferPose(b, p)
+    recordRescue(b, u, p, 'Lift')
     drag.linked = true
     drag.linkedAt = b.time
     p.state = 'Being evacuated'
@@ -149,7 +155,7 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
   }
   const target = drag.linked ? drag.exit : drag.pickup
   if (!u.stair && (!u.path.length || u.path.at(-1) !== target)) u.path = b.paths.find(u, target)
-  changeStance(u, drag.linked ? 'Crouching' : 'Standing', b.time)
+  changeStance(u, drag.linked ? 'Crouching' : 'Standing', b.time, b.terrain)
   moveUnit(b, u, u.path[0], dt)
   if (u.moving) drag.lastMove = b.time
   if (!drag.linked) {
@@ -173,6 +179,7 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
   p.y = next.y
   u.face = p.face = Math.atan2(p.y - u.y, p.x - u.x)
   if (!u.lift && !u.stair && distance(u, drag.exit) < 0.18) {
+    recordRescue(b, u, p, 'Evacuated')
     p.evacuatedAt = b.time
     if (b.revision >= 14) p.evacuatedBy = u.s.id
     p.state = 'Evacuated'

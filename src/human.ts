@@ -199,7 +199,7 @@ export function checkNerve(b: Battle, u: Unit) {
     u.target = undefined
     u.cover = undefined
     u.pinned = false
-    changeStance(u, 'Crouching', b.time)
+    changeStance(u, 'Crouching', b.time, b.terrain)
     respond(
       b,
       u,

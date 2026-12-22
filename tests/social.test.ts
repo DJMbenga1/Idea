@@ -80,11 +80,11 @@ test('changing only initiative on the same mill encounter changes the first move
   assert.equal(low.shots + high.shots, 0)
 })
 
-test('changing only how much Voss trusts Hayes changes his decision, partner choice and the result at the mill', () => {
+test('v0.9.1 · changing only how much Voss trusts Hayes changes his decision, partner choice and the result at the mill', () => {
   function mill(confidence: number) {
     const setup = defaults(daylight)
     setup.teams[0].roster[0].confidence = confidence
-    const b = new Battle(toPlan(setup, true), campaignRules)
+    const b = new Battle(toPlan(setup, true), '0.9.1')
     while (!b.outcome && b.tick < 293) b.step()
     const u = b.allies[0]
     const decision = u.mind.options[0].title

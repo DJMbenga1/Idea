@@ -4,7 +4,7 @@ import { priority } from './outlookFile'
 import { FieldSchool, SchoolNav } from './fieldSchool'
 import { teaching } from './school'
 import { canReview } from './debrief'
-import { last } from './model'
+import { last, campaignRules } from './model'
 import { forecastText } from './weather'
 import { changeFocus, ranks, suspended, trainingLimit } from './career'
 import { disciplines, labelOf, rating, type Attribute } from './attributes'
@@ -1304,14 +1304,18 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
           ))}
         </section>
       )}
-      {(r.record.rules === '0.9.5' || r.record.rules === '0.9.6') && (
+      {(r.record.rules === '0.9.5' ||
+        r.record.rules === '0.9.6' ||
+        r.record.rules === campaignRules) && (
         <section className="panel talkQueue">
           <label>Combat strain</label>
-          {r.day === ui.c.day - 1 && ui.c.team.length > 0 && r.record.rules === '0.9.6' && (
-            <button className="secondary" onClick={() => ui.barracks()}>
-              [B] Barracks · {ui.c.team.filter(tired).length} tired
-            </button>
-          )}
+          {r.day === ui.c.day - 1 &&
+            ui.c.team.length > 0 &&
+            (r.record.rules === '0.9.6' || r.record.rules === campaignRules) && (
+              <button className="secondary" onClick={() => ui.barracks()}>
+                [B] Barracks · {ui.c.team.filter(tired).length} tired
+              </button>
+            )}
           {r.results.map((v) => {
             const study = ui.c.files[v.id]?.tours.find((t) => t.day === r.day)?.reflection
             return (

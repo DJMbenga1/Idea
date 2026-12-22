@@ -1,3 +1,4 @@
+import { risers } from './animation'
 import { illuminateGround } from './flareView'
 import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
 import { smokePosition, type Environment } from './environment'
@@ -67,11 +68,33 @@ export function cutaway(g: Ctx, env: Environment, floors?: FloorView) {
         g.fillRect(home.x, home.y - lift + row, home.w, 0.33)
       }
     }
+    if (g.getTransform().a > 20) {
+      // Close camera uses the same projected tread centres as the boot IK.
+      const run = 2.5 / risers,
+        rise = storey / risers
+      const base = lower.y - home.base! - 0.74
+      for (let i = 0; i < risers; i++) {
+        const x = lower.x + i * run,
+          top = base - (i + 0.5) * rise
+        g.fillStyle = '#261f18'
+        g.fillRect(x - 0.02, top - 0.015, run + 0.04, 1.54 + rise)
+        g.fillStyle = '#554535'
+        g.fillRect(x, top + 1.48, run, rise)
+        g.fillStyle = 'hsl(34 22% ' + (40 + i * 2) + '%)'
+        g.fillRect(x, top, run, 1.48)
+        g.fillStyle = '#372b2170'
+        for (let j = 0; j < 6; j++) g.fillRect(x + 0.02 + j * 0.036, top, 0.013, 1.48)
+        g.fillStyle = '#e5c596'
+        g.fillRect(x, top, 0.032, 1.48)
+        g.fillRect(x, top + 1.44, run, 0.04)
+      }
+      continue
+    }
     g.fillStyle = '#1d1813'
     g.fillRect(lower.x - 0.12, y - 0.12, 2.74, 1.72)
-    for (let i = 0; i < 7; i++) {
-      g.fillStyle = 'hsl(39 28% ' + (35 + i * 7) + '%)'
-      g.fillRect(lower.x + i * 0.36, y, 0.26, 1.48)
+    for (let i = 0; i < risers; i++) {
+      g.fillStyle = 'hsl(39 28% ' + (35 + (i * 45) / risers) + '%)'
+      g.fillRect(lower.x + i * (2.5 / risers), y, 2 / risers, 1.48)
     }
     g.strokeStyle = '#e8cd9e'
     g.lineWidth = 0.09
@@ -223,7 +246,13 @@ export function frontLine(g: Ctx, env: Environment, time: number, scale: number)
   g.restore()
 }
 
-export function weather(g: Ctx, env: Environment, time: number, floors?: FloorView) {
+export function weather(
+  g: Ctx,
+  env: Environment,
+  time: number,
+  floors?: FloorView,
+  close?: { back: Ctx; subject: Unit },
+) {
   const { conditions, wind } = env
   const { x: wx, y: wy } = winds[wind]
   g.save()
@@ -284,20 +313,28 @@ export function weather(g: Ctx, env: Environment, time: number, floors?: FloorVi
     g.restore()
   }
   g.scale(1, sy)
+  // In a close shot part of the smoke is behind the subject. Split the
+  // volume along the viewing direction, keeping the full map view intact.
+  const rear = close?.back
+  rear?.save()
+  rear?.scale(1, sy)
+  const depth = close ? close.subject.y + altitude(env, close.subject) + 1 : 0
   for (const [k, mass] of env.smoke) {
     const p = smokePosition(k, env.legacyAir)
     if (floors && !floors.onFloor(p, p.lift >= storey)) continue
     const { x, y } = p
     const z = altitude(env, p)
-    glow(
-      g,
-      x + 0.24 * Math.sin(time * 2 + k),
-      y - z - 0.9 + 0.17 * Math.cos(time * 2 + k),
-      1.95,
-      '#c8c9bc',
-      Math.min(0.78, mass * 1.24),
-    )
+    const cx = x + 0.24 * Math.sin(time * 2 + k)
+    const cy = y - z - 0.9 + 0.17 * Math.cos(time * 2 + k)
+    const opacity = Math.min(0.78, mass * 1.24)
+    if (rear) {
+      const front = Math.max(0, Math.min(1, (y + z + 1.4 - depth) * 0.6))
+      const tint = ['#9c9e91', '#c8c9bc', '#a7a99f'][k % 3]
+      glow(rear, cx, cy, 1.95, tint, opacity * (1 - front * 0.34))
+      if (front) glow(g, cx, cy, 1.95, tint, opacity * front * 0.135)
+    } else glow(g, cx, cy, 1.95, '#c8c9bc', opacity)
   }
+  rear?.restore()
   g.restore()
 }
 

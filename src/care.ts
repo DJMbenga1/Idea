@@ -1,3 +1,5 @@
+import { recordRescue } from './rescue'
+import { changingStance } from './animation'
 import { recallDrill, applied, witnessed } from './drills'
 import { memoryOf, strength } from './impressions'
 import { rememberDuring, careExchange, aidReach } from './social'
@@ -6,7 +8,7 @@ import { triageScore, waiting } from './triage'
 import { collect } from './evacuation'
 import { speak } from './voice'
 import { note } from './psychology'
-import { clear, distance, type Point } from './arena'
+import { clear, distance, type Point, type Terrain } from './arena'
 import { last, clamp } from './model'
 import type { Limb, Part, Stance } from './body'
 import type { Unit, Battle } from './sim'
@@ -21,6 +23,9 @@ export interface Wound {
   severity: number
   bleed: number
   organs?: string[]
+  entry?: -1 | 1
+  severed?: boolean
+  burn?: number
   blunt: boolean
   dressed: boolean
   angle: number
@@ -36,6 +41,8 @@ export interface Aid {
 }
 
 export function injuryName(w: Wound) {
+  if (w.severed) return 'Loss of ' + w.limb
+  if (w.burn) return w.blunt ? 'Plate flash burn' : 'Flash burn · ' + (w.organs?.join(' + ') || w.part)
   return w.blunt ? 'Vest impact' : w.organs?.length ? w.organs.join(' + ') : (w.limb ?? w.part)
 }
 export const bloodLossRate = (u: Unit) =>
@@ -55,8 +62,9 @@ export function condition(u: Unit) {
   if (u.wounds.some((w) => w.dressed)) return 'Bandaged'
   return u.injury ? 'Bruised' : 'Fit'
 }
-export function changeStance(u: Unit, stance: Stance, now: number) {
+export function changeStance(u: Unit, stance: Stance, now: number, terrain: Terrain = 0) {
   if (stance === u.stance) return
+  changingStance(terrain, u, now)
   u.previousStance = u.stance
   u.stanceAt = now
   u.stance = stance
@@ -73,6 +81,7 @@ export function cancelAid(b: Battle, u: Unit) {
   if (!u.aid) return
   if (u.aid.patient.compression === u) u.aid.patient.compression = undefined
   if (u.aid.started) {
+    recordRescue(b, u, u.aid.patient, 'Treatment interrupted')
     b.log(b.name(u) + ' · Treatment interrupted', 'neutral', u)
     const reason = u.aid.patient.dead
       ? 'The casualty died.'
@@ -262,17 +271,19 @@ export function treat(b: Battle, u: Unit, dt: number) {
           ' s.',
       )
     }
+    recordRescue(b, u, patient, self ? 'Self-aid' : 'First aid')
     if (!self) speak(b, u, 'aid')
     b.log(b.name(u) + (self ? ' · Applying dressing' : ' · Treating ' + last(patient.s)), 'neutral', u)
   }
   u.moving = false
   u.velocity.x = u.velocity.y = 0
   u.state = self ? 'Self-aid' : 'Treating ' + last(patient.s)
-  changeStance(u, self && u.stance === 'Prone' ? 'Prone' : 'Crouching', b.time)
+  changeStance(u, self && u.stance === 'Prone' ? 'Prone' : 'Crouching', b.time, b.terrain)
   aid.elapsed += dt
   if (b.revision >= 14 && aid.elapsed >= (aid.pressureDelay ?? 0.4) && !patient.compression) {
     patient.compression = u
     patient.pressureAt = b.time
+    recordRescue(b, u, patient, 'Pressure')
     b.log(b.name(patient) + ' · Pressure applied', 'neutral', patient)
   }
   if (aid.elapsed >= aid.duration) {
@@ -282,6 +293,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
     patient.bleeding = 0
     patient.treatedAt = b.time
     patient.treatedBy = u.s.id
+    recordRescue(b, u, patient, 'Dressing secured')
     if (!self) {
       u.helped++
       careExchange(b, u, patient)

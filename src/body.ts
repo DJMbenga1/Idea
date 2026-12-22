@@ -1,6 +1,5 @@
 import { applyResponses, deform, type Strain } from './deformation'
 import { contourEntry, contourFor, type Contour } from './contours'
-import { swapProgress } from './feed'
 import { plateAt, type Plate, type PlateContact } from './armor'
 import { clamp } from './model'
 import type { Unit } from './sim'
@@ -14,11 +13,16 @@ export const mix = (a: Vec, b: Vec, t: number): Vec => [
   a[2] + t * (b[2] - a[2]),
 ]
 export const offset = (a: Vec, x: number, y: number, z: number): Vec => [a[0] + x, a[1] + y, a[2] + z]
+export const missing = (u: Unit, part: Limb) =>
+  u.lost === part || u.wounds.some((w) => w.severed && w.limb === part)
 export const limb = (j: number, part: 'arm' | 'leg'): Limb =>
   j < 0 ? (('left ' + part) as Limb) : (('right ' + part) as Limb)
 const eye = { Standing: 1.64, Crouching: 1.15, Prone: 0.42 }
 const center = { Standing: 1.22, Crouching: 0.88, Prone: 0.27 }
-function progress(u: Unit, time: number) {
+export function swapProgress(u: Unit) {
+  return u.swap ? 1 - u.reload / u.swap.duration : 0
+}
+export function stanceProgress(u: Unit, time: number) {
   if (!u.previousStance) return 1
   const t = clamp(
     (time - u.stanceAt) / (u.stance === 'Prone' || u.previousStance === 'Prone' ? 0.38 : 0.25),
@@ -29,7 +33,7 @@ function progress(u: Unit, time: number) {
 }
 function height(u: Unit, time: number, levels: Record<Stance, number>) {
   const start = levels[u.previousStance ?? u.stance]
-  return start + (levels[u.stance] - start) * progress(u, time)
+  return start + (levels[u.stance] - start) * stanceProgress(u, time)
 }
 export const eyeHeight = (u: Unit, time: number) => height(u, time, eye)
 export const aimHeight = (u: Unit, time: number) => height(u, time, center)
@@ -52,11 +56,14 @@ export function headPose(u: Unit, time: number) {
 }
 
 // Collision, muzzle location, shadows and rendering use the same interpolated skeleton.
-export function pose(u: Unit, time: number) {
-  const p = rig(u, time, u.stance)
-  const t = progress(u, time)
+// The display can ease the pitch during reloads without changing hit volumes.
+export function pose(u: Unit, time: number, actionWeight = 1) {
+  const p = rig(u, time, u.stance, actionWeight)
+  const t = stanceProgress(u, time)
   if (t === 1 || !u.previousStance) return p
-  const a = rig(u, time, u.previousStance)
+  return blendPose(rig(u, time, u.previousStance, actionWeight), p, t)
+}
+export function blendPose(a: ReturnType<typeof rig>, p: ReturnType<typeof rig>, t: number) {
   const blend = (x: Vec, y: Vec) => mix(x, y, t)
   return {
     ...p,
@@ -79,7 +86,7 @@ export function pose(u: Unit, time: number) {
   }
 }
 // Two-link inverse kinematics. The pole determines where the elbow or knee bends.
-function joint(root: Vec, end: Vec, pole: Vec, upper: number, lower: number): Vec {
+export function joint(root: Vec, end: Vec, pole: Vec, upper: number, lower: number): Vec {
   const d = offset(end, -root[0], -root[1], -root[2])
   const len = Math.max(0.001, Math.hypot(...d))
   const axis: Vec = [d[0] / len, d[1] / len, d[2] / len]
@@ -90,7 +97,7 @@ function joint(root: Vec, end: Vec, pole: Vec, upper: number, lower: number): Ve
     Math.sqrt(Math.max(0.00025, upper * upper - along * along)) / Math.max(0.001, Math.hypot(...side))
   return offset(mix(root, end, along / len), side[0] * bend, side[1] * bend, side[2] * bend)
 }
-function rig(u: Unit, time: number, stance: Stance) {
+function rig(u: Unit, time: number, stance: Stance, actionWeight: number) {
   const prone = stance === 'Prone',
     low = stance === 'Crouching'
   const hit = u.wounds.at(-1)
@@ -159,16 +166,15 @@ function rig(u: Unit, time: number, stance: Stance) {
   )
   const handsDown = frozen || u.reload > 0 || u.jam > 0
   const actionPitch = prone ? 0.07 : -0.42
+  const readyPitch = u.target?.down || !u.target ? -0.205 : 0.018
   const pitch =
     (u.down
       ? 0
       : caring
         ? -0.78
         : handsDown
-          ? actionPitch
-          : u.target?.down || !u.target
-            ? -0.205
-            : 0.018) +
+          ? actionPitch + (readyPitch - actionPitch) * (1 - actionWeight)
+          : readyPitch) +
     u.rise -
     guard * (prone ? 0.095 : 0.53) -
     flinch * 0.23
@@ -406,13 +412,13 @@ export function collisionBody(u: Unit, time: number, detailed = false) {
     joint('arm', 'shoulder', l.shoulder, [0.091, 0.085, 0.092])
     bone('arm', 'upper arm', l.shoulder, l.elbow, 0.086, 0.071, arm)
     joint('arm', 'elbow', l.elbow, [0.077, 0.074, 0.077])
-    if (u.lost !== arm) {
+    if (!missing(u, arm)) {
       bone('arm', 'forearm', l.elbow, l.hand, 0.072, 0.048, arm)
       joint('arm', 'hand', l.hand, [0.068, 0.052, 0.059])
     }
     bone('leg', 'thigh', l.thigh, l.knee, 0.11, 0.083, leg)
     joint('leg', 'knee', l.knee, [0.098, 0.089, 0.1])
-    if (u.lost !== leg) {
+    if (!missing(u, leg)) {
       bone('leg', 'shin', l.knee, l.boot, 0.086, 0.065, leg)
       joint('leg', 'foot', offset(l.boot, 0.05, 0, -0.012), [0.15, 0.071, 0.077])
     }

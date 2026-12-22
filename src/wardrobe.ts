@@ -179,3 +179,11 @@ export function fieldKit(s: Identity & { origin?: string }, side: 0 | 1 = 0) {
   }
 }
 export type Kit = ReturnType<typeof fieldKit>
+
+export function wornKit(s: Soldier, side: 0 | 1): Kit {
+  const kit = fieldKit(s, side)
+  return s.equipment?.helmet ? { ...kit, cover: 'steel', hat: 0x80805a, helmetTrim: 'plain' } : kit
+}
+
+// Older sector records only stored the portrait index.
+export const oldSkin = (index: number) => skinColors[index] ?? skinColors[0]

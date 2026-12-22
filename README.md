@@ -4,15 +4,88 @@
 
 A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
 
-## Barracks and logistics preview
+## v0.9.7 · Field camera
 
-This local build combines Barracks and combat psychology with the v0.10.0 company inventory. It uses separate regular and veteran save slots so that testing the preview leaves your existing campaigns alone. The issued equipment travels with the v0.9.6 combat simulation in each new campaign replay.
+The v0.9.7 camera and simulation run alongside the v0.10.0 logistics preview, Barracks and combat psychology. The package version retains the logistics version with the camera release in its build metadata. The field monitor still uses muted colour at a maximum of 352 × 288 pixels.
+
+- **Watch the woodland crossing.** Press **P → Reset setup**, select **Drava Pass** and start the battle. Press **C**, select **Marek Voss**, then press **O** for Orbit. Choose **0.5×** and press **H** to fill the screen. Between eight and ten seconds, branches pass in front of the lens. Leaves move with the wind and cast broken shade across the trail. The cutaway keeps the soldier in view.
+- **Check the issued kit.** At base, press **6** and issue a helmet in Stores. Inspect the soldier with the wheel and arrow keys. The battlefield camera carries the same face, build, uniform, helmet, radio, pack and weapon fittings through the action. Clothing follows bent joints, including when a casualty is being moved.
+- **Inspect a hit.** Orbit shows flying wood chips, grit, spray and ricochet sparks. Solid fragments bounce and settle during the engagement. Rewinding reconstructs them from each strike. The extra fragments and leaf shadows are cosmetic. They cannot cause injury or affect what a soldier sees.
+
+Regular and Veteran campaigns have separate save slots. The combined build opens its existing slot first. If it is empty, it copies an older standalone company when available and leaves the original slot intact. Playground lists both versions of v0.9.5 and v0.9.6 by name so you can replay the earlier camera and campaign rules independently.
 
 ## Field terminal
 
 The overview combines the morning report, a dithered aerial photograph of the Orna crossing, the contract register and up to two personnel files, with available staff listed first. The 32 fictional identification photos are digitized at 40 × 40 pixels each.
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
+
+## v0.9.6 · Battlefield camera
+
+For a close look, press **P → Reset setup**, choose **Dusk** and **Rain** at Belov Mill and start the battle. Press **C**, select **Marek Voss** and press **O** for Orbit. Choose **Sweep** and **0.5×**, then press **H** to fill the screen. Around six to nine seconds in, watch his boots as he runs from the grass onto the loading apron.
+
+Rain falls through the scene with the wind. Puddles catch moving silhouettes and muzzle flashes, then drain after a shower. Boot strikes scatter water or grit and bend the grass. Try the same crossing in daylight for the chipped concrete, cracks and tyre tracks. Orbit uses the same muted colour and 352 × 288 maximum field resolution. The new effects follow the replay clock and leave the combat rules and save format unchanged.
+
+## v0.9.6 · Field rescue
+
+Press **P → Reset setup → Start battle**, then **C** for Cinema and **K** for **Next rescue**. The first search runs on a separate replay. Press **K** during the scan to cancel it. Once a case opens, playback starts three quarters of a second before care at half speed. Press **K** again to switch patients. Each casualty has one case even when several soldiers help.
+
+- **Follow the whole rescue.** In the default Belov Mill battle, choose **Rescue chapters → 00:08.55 · Wounded**, then press **Space**. Watch Cole reach Petric at 00:12.10, secure the dressing at 00:16.60 and get him to the collection line at 00:20.05. The chapter menu pauses on the exact frame. The field care monitor shows the responder, blood remaining, treatment time and distance to handoff as they change.
+- **Follow an interrupted evacuation.** Choose **Operation Lifeline**, then **C** and **K**. Hayes reaches Park first. Press **K** again for Voss and Ortega. Choose **00:12.05 · Grip lost** and watch for the next lift at 00:15.90. The chapter list includes changes of rescuer, self-aid and interrupted treatment.
+- **Watch the medic work.** The camera moves in as the responder kneels beside the wound, then pulls back for the lift. One hand steadies the dressing as the other unrolls it. A First aid drill changes how soon pressure begins and how long the animation takes. Listen for cloth, equipment and the drag behind the rescuer. Press **H** for a clean picture or drag the mouse to adjust the view.
+- **Where it works.** Rescue review is available in the Playground or a recording in the single observer view, even with graphic effects off. Leave paired view with **B** and switch off Personal feed with **V**. Live campaign orders cannot be rewound. Only treatment that actually started or a successful pickup opens a case. The camera and hand placement leave the simulation’s positions and hit volumes unchanged.
+
+New deployments combine battlefield injuries with field memories, off-duty relationships and field school. Press **7** at base to train a responder. **Simulation** in Playground retains the earlier presets. The original v0.9.5 branch used v0.9.1 social rules with battlefield trauma. Its recordings still do.
+
+## v0.9.5 · Battlefield trauma
+
+**Graphic violence is on by default.** Use the droplet button above the battlefield to hide the effects. That setting also applies to the two personal monitors and Field tapes. It has no effect on the simulation.
+
+Open **Playground → Reset setup → Start battle**, press **C** for Cinema, then **J** for **Next impact**. The camera finds the next major injury, frames the affected joint or part of the torso, and plays through the fall at half speed. On limb loss it pulls back to include the landing. Press **J** again to move on. After the last injury the sequence wraps to the first.
+
+For frame-by-frame review, choose **Resolve** and pick a **Battlefield trauma** entry under **Events**. This pauses half a second before the hit. Press **Space** for quarter speed, **H** for a clean picture, or **,** and **.** to step through the recording. Both controls cover both sides and are available only in the single observer view of the Playground or a replay with graphic effects enabled.
+
+For these examples, use Belov Mill in clear daylight with the default squads. Change the seed after resetting the setup.
+
+| Seed | Time | What to watch |
+| --- | --- | --- |
+| 42822 | 00:08.55 | Petric loses his left lower leg. Follow the fall and wait for evacuation. The boot and leg remain on the road. |
+| 42822 | 00:24.32 | Traoré loses his left forearm. |
+| 42822 | 00:28.82 | Voss takes a plate hit. The flash subsides and leaves scorched equipment. |
+| 42826 | 00:15.10 | Traoré takes an abdominal wound. The exposed tissue moves with his body as he falls. |
+| 42830 | 00:16.25 | A head impact dislodges Traoré’s headgear and fractures his skull. |
+| 42830 | 00:30.97 | Hayes suffers a chest wound. Turn the camera to inspect the torn vest and exposed ribs. |
+| 42830 | 00:34.50 | Nasser is hit upstairs. Watch the spatter strike the walls and floor as you turn the camera. |
+
+The simulation uses the hit region, deposited energy, bone and organ tracks, and previous injuries. Severe joint damage can take off a lower arm or leg. Major chest and abdominal wounds can cause a delayed collapse. A strong plate impact can cause a brief flash burn, pain and lasting scorch marks. These are local burns. There is no spreading fire.
+
+Detached parts start at the animated joints, tumble and settle independently of the casualty. Headgear and boots keep their original shape. With sound on, the first landing is audible at the point of contact.
+
+Follow-up pulses move with the wound and weaken under compression. Droplets stop at cover and larger marks run down vertical surfaces. A moving casualty leaves a smear between pools. Treatment stops further pooling. Outdoors, each boot can pick up fresh blood and leave a fading tread. Rain shortens the trail.
+
+Each campaign sector retains up to 32 detached parts and pieces of headgear and 96 dried pools. Individual droplets and footprints last at most one engagement.
+
+Each existing recording retains its original simulation rules. The example veteran company keeps its v0.9.1 history so the field tape numbers below remain reproducible.
+
+## v0.9.5 · Paired cameras
+
+In the veteran edition open **Marek Voss → Field tapes → 045 Nightjar**. Select **00:22.40 · Report confirmed · Park** and choose **Paired view**. Watch Park make contact and Voss confirm the report. Each monitor shows that soldier’s own observations, weapon state, stress and trust in the other person.
+
+- Press **B** in Cinema during a recording or Playground battle to open a second personal camera. Use the two name menus to select squadmates. The person involved in the recorded exchange takes priority, followed by an assigned partner when available. **B** returns to camera A.
+- Turn on battle sound. Click either picture or press **X** to switch the audio between soldiers. The amber header marks the selected listener. Each ear position follows its soldier, and stereo orientation follows that camera.
+- Drag either picture to orbit independently. **Q / E** turn the monitored camera, the wheel zooms both, **O** resets the angles and **H** hides the controls. One timeline drives both cameras. Events above the timeline belong to A, those below to B. Comma and period move both views by one frame.
+- Watch formation orders travel. When their hands are free, soldiers touch the earpiece or make a visual signal during radio silence. Acknowledgments and radio clicks follow the recipient’s actual delivery time. The animation skips routine repeats. Close views now show bent grass blades and irregular tree crowns.
+- The two cameras share a battle and render separate pictures at up to 352 × 288 each. The single view remains available on slower machines. Both views share the same injuries and elapsed time.
+
+## v0.9.4 · Field tapes
+
+Open a soldier’s file and choose **Field tapes**. In the veteran edition, try **Marek Voss → Field tapes → 045 Nightjar → Play moment**. Voss fires as he crosses the track. Press **H** to hide the instruments, turn on sound for stereo playback and use **Sweep** to circle him as the action unfolds.
+
+- **Pick a recording.** The list follows one soldier through the company’s last 30 reports and any separately retained Lifeline rescue. **Career → View field tape** jumps to the matching recording. Earlier written records remain in Career. Soldiers who spent the whole operation in reserve have no footage.
+- **Choose a moment.** Use the arrows or the list below the still. The preview is rendered from the original simulation, including that frame’s equipment, weather and damage. Repeated shots and reports are grouped in this list. The Cinema timeline includes the individual events.
+- **Play moment** begins up to one second before the selected event in Orbit at half speed. **From deployment** uses Auto at normal speed from the soldier’s arrival, including reinforcements. **Back to tapes** restores the selected recording and moment. Watching leaves the campaign and orders untouched.
+- **Inspect the motion.** In Cinema during a recording or Playground battle, press **,** or **.** to pause and move one simulation frame (25 ms) backward or forward. Reloads show the support hand stowing a partial magazine, drawing its replacement and cycling the action when the chamber is empty. Jam clearance moves the bolt with the hand. Load, direction of travel and fatigue change how soldiers carry the rifle.
+- **Compatibility.** The camera keeps the miniature isometric view and muted 352 × 288 maximum color signal. Each recording retains its original rules.
 
 ## v0.10.0 · Equipment and logistics
 
@@ -31,9 +104,9 @@ Press **6** at base. Select Voss and issue the steel helmet from **Stores**. Rot
 
 The **Quartermaster return** lists spent ammunition, used dressings, recovered and lost items, and gear below 60% condition. The company pays for ammunition at purchase. A live chambered or jammed round comes back with its weapon. Passed magazines follow their final carrier. Securing a regular sector recovers dropped magazines and can yield one enemy weapon and magazine. A rescue mission has no battlefield sweep. Unrecovered gear carried by a dead, retired or captured operator is lost. Uncalled reserves keep their issue unchanged.
 
-**Service** lists worn items, including issued equipment. Wear increases the chance of a jam. At zero condition a weapon needs repair before deployment. Repairs restore full condition, including damaged plate zones. Try the veteran build for an established company with recovered stock and a repair backlog.
+**Service** lists worn items, including issued equipment. Wear increases the chance of a jam. At zero condition a weapon needs repair before deployment. Repairs restore full condition, including damaged plate zones. Older companies start recording wear when their equipment enters service.
 
-Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the v0.9.6 simulation rules. The playground and older replays retain their original equipment.
+Older saves convert personal weapons and vests to company inventory once. Previously purchased spare weapons go into stores. Battles already underway keep their existing magazine supply and ammunition bill. New campaign plans save the issued kit alongside the v0.9.7 simulation rules. The playground and older replays retain their original equipment.
 
 ## v0.9.6 · Barracks
 
@@ -161,7 +234,7 @@ Open **Personnel** and select a soldier. In **Personality**, the gold tick on ea
 
 ### Try the same fight twice
 
-Open **Playground → Reset setup**. Choose **Simulation → v0.9.1 — Personalities** after each reset. Keep Belov Mill, clear daylight, seed **42822** and the default squads. Select Gold's Marek Voss. Set **Partner trust** to 5 and play the battle. Reset the setup and change only that value to 95. Leave Hayes's opinion of Voss alone.
+Open **Playground → Reset setup** and select **Simulation → v0.9.1 — Personalities**. Keep Belov Mill, clear daylight, seed **42822** and the default squads. Select Gold's Marek Voss. Set **Partner trust** to 5 and play the battle. Repeat with the same v0.9.1 setup and change only that value to 95. Leave Hayes's opinion of Voss alone.
 
 At 7.325 seconds, Voss checks a contact in the first run and advances in the second. With high trust, he chooses Hayes for cover at 10.775 seconds. Gold loses the first fight and secures the mill in the second. This is one reproducible encounter. Trusting a poor report can also send a soldier in the wrong direction.
 
@@ -182,7 +255,7 @@ Select a name in **Personnel**, a debrief or the duty roster. Applicants have a 
 
 The regular standalone edition starts a new company when there is no saved game. The optional veteran edition opens Marek Voss's file after 50 simulated deployments. It uses its own browser save slot. **Settings → Restore veteran campaign** resets only that example.
 
-In the combined veteran campaign, press **B** from Voss’s file. Pick a soldier and use the list below the morning log to replay a sighting. Press **Esc**, then **6** to inspect the same roster in the Armory. Sleep debt and kit readiness are tracked independently. Before accepting a contract, check that the people you want to deploy are rested, fit and equipped.
+In a company with a Barracks history, press **B** from Voss’s file. Pick a soldier and use the list below the morning log to replay a sighting. Press **Esc**, then **6** to inspect the same roster in the Armory. Sleep debt and kit readiness are tracked independently. Before accepting a contract, check that the people you want to deploy are rested, fit and equipped.
 
 To build both editions from source after installing dependencies, run the following commands.
 
@@ -211,6 +284,44 @@ In **Playground**, choose **PMC**, **U.S. Army** or **Soviet Army** under **Appe
 The generator uses 32 male face textures and matching dithered ID photos. It assigns faces without replacement across a battle, then varies the jaw, cheekbones, brow, nose, build, grooming and equipment. Contractors mix private and surplus clothing. U.S. troops wear woodland uniforms and fabric-covered helmets with ear protection. Soviet troops wear khaki uniforms, round steel helmets and leather webbing.
 
 Voss and Hayes keep their signature kit. The other original applicants keep their photos and draw gear at the start of each campaign or when their shortlist arrives. Later candidates draw from the full portrait library. Patrols use the contract seed. The appearance generator runs independently of the simulation, so changing a model leaves collision volumes, random draws and replay timing intact.
+
+## v0.9.3 · Orbit camera
+
+In battle, press **C** for Cinema, select a soldier and press **O** for Orbit. Drag sideways to circle the soldier or vertically to change elevation from 16° to 68°. The wheel zooms from a whole figure to the shoulder and sights. **Q** and **E** turn 15° at a time. **O** restores the starting angle and zoom. **H** hides the controls and fills the window with the field monitor. Press **H** or **Esc** to bring the controls back.
+
+**Watch a burst at Belov Mill.** Open **P → Reset setup → Start battle**. Turn on the speaker, press **C** and choose **Moussa Traoré**. Choose **Resolve**, then his first shot in **Events**. Press **O**, turn toward his right side with **Q**, choose **Sweep**, select **0.5×** and press **Space**. He fires at **00:08.35**. Sweep turns 16° per second of battle time. Pause to hold the frame, rewind to repeat the same sweep or drag to take over.
+
+- Orbit projects the terrain heights, stair treads, open interiors, damaged walls, soldiers, brass and magazines into the same 3D scene. Foreground cover cuts away to keep the subject visible. Both renderers keep the muted color and 352 × 288 maximum field resolution.
+- As a soldier aims, the cheek settles against the stock and both hands follow the rifle. The muzzle stays in place. Smoke from each shot drifts away from the original firing position. Rain and smoke respond to the camera angle.
+- Stereo direction follows the view while the listener stays with the soldier. Nearby ejected cases and magazines sound on impact and again when they settle. The Personal feed omits sounds from opposing brass.
+- Orbit is a close-range cutaway. Ground relief uses a sampled grid, rubble uses simplified shapes and smoke is composited over the view. None of these effects change visibility, hits, AI hearing or stored combat rules.
+
+## v0.9.2 · Soldier replay
+
+Press **C** and choose a soldier. In the Playground or a saved replay, press **R** to watch them from deployment with **Auto** framing and the **Personal feed**. Auto moves closer for shots, near misses and weapon handling, then widens as the soldier moves. It stays with the same person through a fall or rescue. **From start** keeps your existing camera choices. Live campaign orders remain irreversible.
+
+**Try a near miss.** Open **P → Reset setup → Start battle**. Turn on the speaker, press **C**, choose **Evan Hayes**, then **Resolve**. Press **R** and choose **00:08.40 · Near miss · Left** in **Events**. Press **1** for quarter speed and **Space** to play. A second round passes on his right at **00:08.55**. Watch his shoulders, grip and stress readout. Left and right refer to the soldier’s facing at the instant of the pass.
+
+- **Track.** The lower-right map shows the route so far against the original cover layout. Amber dots mark close passes. Hover over a route to preview its time and click to rewind. Where paths overlap, the latest visit wins. With the map focused, use **← / →** to move one second and **Enter** to jump. Click **Track** to collapse it. Distance is approximate, sampled four times per second.
+- **Movement.** The rifle sling swings with gait and recoil and drapes onto the ground during a fall. The radio aerial flexes. Outdoor boot prints fade over several seconds, with darker tread and a splash in rain. The 80 Hz fall solver now samples moving bystanders and changing cover at 20 Hz for 1.5 seconds. Contacts affect the falling figure and weapon only.
+- **Sound.** Close passes produce a local crack or rush. The Personal feed omits the shooter’s identity and exact miss distance. Direct gunfire travels at the speed of sound. While following a soldier, up to three echoes can arrive from different directions, with one or two reflections each. The playback effects leave combat and AI hearing unchanged.
+- **Display.** The muted colors, scanlines and 352 × 288 maximum field resolution remain in place. The v0.8.4 preset remains available in Playground.
+
+## v0.9.1 · Visual realism
+
+The 1986 field monitor shows muted colors and fine scanlines. Zoom in to see a soldier plant a boot, shoulder a rifle or change magazines on the same low-resolution feed.
+
+**Follow a single engagement.** Press **P** → **Reset setup** → **Start battle**. Press **C** for Cinema, pick **Moussa Traoré** from the name menu, then choose **Resolve**. Select his first shot in **Events**. Playback pauses half a second before he fires at **00:08.35**. Choose **Close**, press **1** for quarter speed and **Space** to play. Switch to **Contact** to see both ends of the exchange. Use **From start** to watch his whole run.
+
+- **Follow** tracks the soldier through stance changes and falls. It widens to include a nearby rescuer or patient. Try **Operation Lifeline** and follow Marek Voss around **00:15**. **Close** frames the upper body and weapon. **Contact** shows more ground and includes the current target when there is one. The camera follows the soldier between floors.
+- **Personal feed** (**V** in Cinema) shows the soldier’s latest observation, radio message or estimated sound bearing alongside their ammunition, stress and floor. The view keeps teammates visible. Contact can only frame opponents the soldier actually sees. Toggle **V** again for the spectator view.
+- **Listen to a contact.** In the default battle select Marek Voss, enable the speaker, press **V** and use **Events** after **Resolve** to jump to **Sound · Gunfire** at **00:13.15**. Play through the cue. Voss hears gunfire roughly 28 metres east. A hidden sound comes from the estimated location. For direct gunfire the listener hears muffling from obstructions and can hear wall reflections whose delays depend on the extra distance.
+- **Controls.** Click a figure or choose a name to change subjects. Use the mouse wheel or **+ / −** for zoom. Press **C** again to restore the instruments, or **0** to reset the camera. **Director** switches between soldiers automatically. The speaker enables spatial voices, gunfire, impacts, nearby footfalls and reloads. The droplet still controls blood and limb loss.
+- **Timeline.** In the Playground and recorded replays, drag to seek or use the five-second rewind and quarter-second step. Events lists shots, injuries, care, terrain interactions, flares, weather changes and weapon actions through the furthest observed tick. The Personal feed adds sightings, sounds, radio messages and decisions from the whole engagement, including entries that rolled out of the Inspector. Rewinding retains the selected soldier. Changing a Playground order after a rewind clears the abandoned future. Live campaign orders remain irreversible.
+- **Animation.** Close-ups show sleeves and trousers bending over the elbows and knees. Boots plant on slopes and individual stair treads. A new stance order starts from the current pose, even halfway through a kneel. The support hand follows the magazine during reloads. Rescuers reach for their patient and grip both shoulders during a drag.
+- **Impacts.** Direction, injury and movement drive the soldier’s reaction. On a fall, the body and rifle meet the ground, nearby cover and other soldiers. The solver tracks nearby obstacles and settles after 1.5 seconds. These visual contacts do not push other soldiers or change hit volumes and results.
+- **Battlefield.** Lamps and drifting flares cast directional shadows in low light. At close range, dust lifts at footfalls and smoke passes in front of and behind the subject. Spent cases and empty magazines bounce and settle. Up to 192 of these items and 160 ground strikes persist per campaign sector alongside wall, roof and rubble damage. Older saves start with empty histories for new effects.
+- **Compatibility.** The Playground Simulation menu includes **v0.8.4**. Earlier recordings keep their stored rules.
 
 ## v0.8.4 · Illumination flares
 
@@ -246,7 +357,7 @@ Open **Playground → Reset setup**. Leave **Belov Mill**, **Day**, **Clear** an
 3. Open **Contacts → Recent sounds** and select a time to revisit one of the last six estimates. Rewind five seconds, enable battle sound and press Play. In Hearing, hidden enemy cues play from the estimated direction. The map and log work with sound muted.
 
 - **Listen for movement.** Standing footsteps carry farther than crouched steps. Crawling makes no footstep cue. Opening a nearby door can alert opponents even when they cannot see the person entering. Gunfire temporarily masks quiet sounds.
-- **Compare terrain.** Walls, floors, closed doors, brush and ridges reduce hearing range. Openings and stairwells let more sound through. Rain makes exposed sounds harder to place and reduces outdoor footstep range. The game estimates a direct sound path and does not simulate echoes around corners.
+- **Compare terrain.** Walls, floors, closed doors, brush and ridges reduce hearing range. Openings and stairwells let more sound through. Rain makes exposed sounds harder to place and reduces outdoor footstep range. Soldiers estimate the direct sound path. The reflection in playback does not affect AI hearing.
 - **Keep track of the floor.** Sightings, radio reports and their recorded positions distinguish **G** from **2F**. Checking a room downstairs will leave a reported upstairs contact unresolved. A sound alone carries no enemy identity or confirmed floor.
 - **Practice Lifeline.** The v0.8.2 through v0.8.4 drills use seed **743**. In clear daylight the center pickup gets both crew out by 00:25.275. South gets Park out first and leaves Ortega behind. Saved missions and earlier Playground versions keep their own seeds and rules.
 
@@ -346,7 +457,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.6.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.9.7.
 
 ## Physical reality in 0.6.12
 
@@ -571,7 +682,7 @@ Blackridge contractors wear mixed surplus fatigues, soft caps, bush hats and kni
 
 Select a soldier in the playground setup to rotate the same model used in battle. Click **Inspect equipment** for a close view.
 
-Terrain and figures share a camera feed of up to 352 × 288 pixels with a monochrome picture, scanlines and a separate full-resolution annotation layer. WebGL and software mode render the same textured figures. Software rendering works without WebGL 2 and uses simpler lighting. The standalone HTML embeds all textures.
+The camera fits terrain, soldiers, smoke and flashes into a shared grid of up to 352 × 288 pixels. Names, orders and map annotations use a separate full-resolution layer. Map views enlarge silhouettes for readability. Close views use metre-scale figures with textured clothing, equipment and moving weapon parts. WebGL and software rendering share the same camera resolution and poses. Software rendering uses simpler lighting. The standalone HTML embeds all textures.
 
 - Individual perception combines attention, repeated glimpses, sounds, radio reports and visual confirmation. Soldiers weigh injuries, fatigue, equipment, personality, experience, cover and supporting fire. They check firing lanes for teammates, can change position and may reload during a lull.
 - A hit can interrupt a burst, break a grip, buckle a leg or knock the wind out of someone wearing armor. Pain, stress and accumulated wounds affect how people move, recover and handle a weapon. Wounds can bleed faster during movement.
@@ -598,7 +709,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.5 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.6. The sleep log starts with the first new night in this version. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.9.6 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.9.7. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 
@@ -736,6 +847,8 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 - `src/collapse.ts` schedules support failures. `src/structure.ts` distributes loads using the beam elements in `src/bending.ts` and `src/debris.ts` resolves fragment contacts using the shapes in `src/prism.ts` and `src/tumble.ts`. `src/collapseReview.tsx` shows the cause, elapsed time, debris counts and strikes.
 - `src/body.ts` shares an articulated pose between collision volumes and animated models. `src/contours.ts` defines section profiles and `src/passages.ts` orders subsequent contacts. `src/anatomy.ts` builds internal volumes and traces their energy losses. `src/physics.ts` handles gravity, penetration, ricochet, damage to cover, injuries and bleeding. `src/care.ts` manages treatment decisions, interruptions and stabilization. `src/deformation.ts` applies transient strain. `src/responsePlots.tsx` draws tissue recovery and header bending.
 - `src/figures.ts` and `src/tailoring.ts` use instanced Three.js meshes with an orthographic camera. `src/inspection.tsx` uses the same animated figures for the soldier editor. `src/view.tsx` composites it over painted Canvas terrain and adds shadows, tracers and impact effects. `src/useFigures.ts` switches to the CPU renderer in `src/software.ts` if WebGL 2 is unavailable or the context is lost. `src/sound.ts` synthesizes wind, shots and impacts with Web Audio.
+- `src/paired.tsx` draws the second monitor from the main animation callback. `src/signals.ts` records formation dispatch and delivery cues in memory for animation, playback and audio.
+- `src/tapes.ts` and `src/fieldTapes.tsx` rebuild personal previews from archived orders. `src/weaponMotion.ts` drives the hand, magazine and bolt from the action timers in `src/feed.ts`.
 - `src/playground.tsx`, `src/main.tsx`, `src/ui.tsx` and `src/live.tsx` provide the React interface, saves, playback and radio commands.
 
 ## Scope

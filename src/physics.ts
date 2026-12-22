@@ -1,3 +1,6 @@
+import { recordInjury, injuryEffect } from './trauma'
+import { recordFlyby } from './experience'
+import { beginFall } from './animation'
 import { criticalBlood } from './triage'
 import { speak } from './voice'
 import { releasePatient } from './evacuation'
@@ -17,13 +20,15 @@ import { strikePlate } from './armor'
 import { storey, altitude, distance, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
 import { clamp, weapons } from './model'
-import { tissuePath, bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
+import { missing, tissuePath, bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
 import { noticeCasualty, observeFall } from './perception'
 import { react } from './tactics'
 import { cancelAid, bloodLossRate } from './care'
 import type { Battle, Unit, Round } from './sim'
 
 export type Impact = Point & {
+  face?: number
+  ground?: boolean
   z: number
   time: number
   angle: number
@@ -50,12 +55,13 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   if (first) {
     cancelAid(b, u)
     u.fell = b.time
-    u.moving = false
-    u.velocity.x = u.velocity.y = 0
     if (u.stair) {
       const stop = u.stair.progress < 0.5 ? u.stair.from : u.stair.to
       Object.assign(u, { x: stop.x, y: stop.y, lift: stop.lift, stair: undefined })
     }
+    beginFall(b, u)
+    u.moving = false
+    u.velocity.x = u.velocity.y = 0
     u.down = true
     u.burst = 0
     u.target = undefined
@@ -78,6 +84,16 @@ export function vitals(b: Battle, u: Unit, dt: number) {
     b.revision >= 12 ? circulation(u, dt) : u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
   u.conscious = clamp(u.conscious + dt * ((u.down ? 0 : 0.86) - shock), 0, u.blood)
   if (u.blood < criticalBlood) casualty(b, u, true, 'Blood loss')
+  else if (
+    b.battlefieldTrauma &&
+    !u.down &&
+    u.wounds.some((w) => {
+      if (w.dressed || b.time - w.time < 0.85) return false
+      const effect = injuryEffect(w)
+      return effect === 'Evisceration' || effect === 'Open chest'
+    })
+  )
+    casualty(b, u, false, 'Traumatic shock')
   else if (!u.down && (u.conscious <= 12 || u.blood < 60)) casualty(b, u, false, 'Lost consciousness')
 }
 function loseEnergy(r: Round, after: number) {
@@ -174,12 +190,25 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   u.stunnedUntil = b.time + recovery * delay * (0.58 + 0.48 * incident)
   u.threatAngle = Math.atan2(r.vy, r.vx)
   react(b, u, r.from, amount * 58, u.threatAngle)
-  const sever =
+  const legacySever =
     limb &&
     !graze &&
     deposited > 0.73 &&
     ((u.injuries.includes(limb) && deposited >= 0.995) ||
       b.rng() < (u.injuries.includes(limb) ? 0.18 : r.from.s.gun === 2 ? 0.045 : 0.016))
+  // Keep the random draw above in the original order for older tapes.
+  const joint = hit.region === 'knee' || hit.region === 'elbow'
+  const shattered =
+    (hit.region === 'forearm' || hit.region === 'shin') && track?.layers.some((l) => l.kind === 'Bone')
+  const sever = !b.battlefieldTrauma
+    ? legacySever
+    : limb &&
+      !missing(u, limb) &&
+      !graze &&
+      (legacySever || (deposited > 0.73 && (joint || shattered || u.injuries.includes(limb))))
+  const absorbed = incident - penetrating
+  const burn = b.battlefieldTrauma && plate && absorbed >= 0.32 ? Math.min(1, absorbed) : 0
+  if (burn) u.pain = clamp(u.pain + burn * 19)
   if (limb) u.injuries.push(limb)
   if (sever) u.lost = limb
   u.conscious = clamp(u.conscious - amount * 82 - (sever ? 50 : 0))
@@ -194,6 +223,9 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
       ? initialFlow(hit.response.channel, track, track.remainder > 0, b.physicsRevision >= 12)
       : undefined
   u.wounds.push({
+    entry: plate ? (plate === 'back' ? -1 : 1) : Math.cos(u.threatAngle - u.face) > 0 ? -1 : 1,
+    ...(sever ? { severed: true } : {}),
+    ...(burn ? { burn } : {}),
     ...(flow ? { flow } : {}),
     region: hit.region,
     response: 'body' in hit ? hit.response : undefined,
@@ -209,6 +241,8 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     dressed: false,
     angle: u.threatAngle,
   })
+  const injury = u.wounds.at(-1)!
+  recordInjury(b, u, injury, r)
   u.bleeding += bleed
   const type = armor ? 'armor' : 'blood'
   b.effects.push({
@@ -222,11 +256,18 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     limb: sever ? limb : undefined,
   })
   const detail =
-    (armor ? 'Vest hit' : sever ? 'Lost ' + limb : (limb ?? part) + ' hit') +
+    (burn ? 'Plate flash burn' : armor ? 'Vest hit' : sever ? 'Lost ' + limb : (limb ?? part) + ' hit') +
     (u.side === r.from.side ? ' · Friendly fire' : '')
   if (u.dead) return
   const killed = amount >= 1.3 || u.trauma >= 1.65 || (amount >= 0.92 && b.rng() < 0.19)
-  if (killed || sever || u.conscious <= 12 || u.trauma >= 1.05) casualty(b, u, killed, detail)
+  if (
+    killed ||
+    sever ||
+    (b.battlefieldTrauma && injuryEffect(injury) === 'Open skull') ||
+    u.conscious <= 12 ||
+    u.trauma >= 1.05
+  )
+    casualty(b, u, killed, detail)
   else if (!u.down) {
     speak(b, u, amount >= 0.5 ? 'cry' : bleed > 0.35 ? 'medic' : 'hurt')
     u.state = armor
@@ -469,6 +510,14 @@ function passUnit(b: Battle, s: Segment) {
     v.aimed *= 0.55
   }
   react(b, v, r.from, amt * 1.54, Math.atan2(r.vy, r.vx))
+  recordFlyby(
+    v,
+    b.time,
+    point,
+    altitude(b.terrain, v) + eyeHeight(v, b.time),
+    d,
+    Math.hypot(r.vx, r.vy, r.vz),
+  )
   r.near.add(v)
   r.from.pins += amt
   r.shot.closePasses.push({ name: b.name(v), gap: d, seconds: r.shot.seconds + s.dt * t, tick: b.tick })
@@ -644,7 +693,15 @@ function resolve(b: Battle, s: Segment) {
   }
   if (ground) {
     record(b, r, 'Ground', 'Stopped')
-    b.effects.push({ time: b.time, x: r.x, y: r.y, z: r.z, type: 'dust', angle: Math.atan2(dy, dx) })
+    b.effects.push({
+      time: b.time,
+      x: r.x,
+      y: r.y,
+      z: r.z,
+      ground: true,
+      type: 'dust',
+      angle: Math.atan2(dy, dx),
+    })
     return false
   }
   if (box && hitSurface) {
@@ -657,6 +714,17 @@ function resolve(b: Battle, s: Segment) {
       x: r.x,
       y: r.y,
       z: r.z,
+      // Outward surface bearing for the particle renderer.
+      face:
+        hitSurface.normal === 0
+          ? dx > 0
+            ? Math.PI
+            : 0
+          : hitSurface.normal === 1
+            ? dy > 0
+              ? -Math.PI / 2
+              : Math.PI / 2
+            : undefined,
       type: box.kind === 'wood' || box.kind === 'tree' ? 'splinter' : bounce ? 'spark' : 'dust',
       angle: Math.atan2(dy, dx),
     })

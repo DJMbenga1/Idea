@@ -32,7 +32,8 @@ import { nominate, asking, promote, negotiate, trainAs } from '../src/career'
 import { specialties } from '../src/attributes'
 // A reproducible management run. Save and reload every deployment, including
 // all mission damage and casualties. Stdout is the resulting company save.
-const seed = Number(process.argv[2] ?? 1988)
+const rules = process.argv.includes('--school') ? '0.9.4' : campaignRules
+const seed = Number(process.argv.slice(2).find((v) => v !== '--school') ?? 1988)
 let c = createCompany(seed)
 assignPair(c, 0, 1)
 // Hayes tutors Voss. Later, Voss takes on a pupil of his own.
@@ -118,8 +119,8 @@ while (last < 50 && c.day < 230 && !bankrupt(c)) {
     sector: c.sectors?.[m.map],
     deputies: [null, null],
   }
-  const b = new Battle(plan, campaignRules)
-  c.battle = { plan, rules: campaignRules, tick: 0, commands: [] }
+  const b = new Battle(plan, rules)
+  c.battle = { plan, rules, tick: 0, commands: [] }
   while (!b.outcome) b.step()
   settle(c, b)
   c = loadCompany(JSON.stringify(c))

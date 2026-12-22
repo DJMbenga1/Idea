@@ -87,7 +87,7 @@ export function think(b: Battle, u: Unit) {
   if (!shouldDuck && (u.mind.peekUntil > now || u.mind.raisedUntil > now)) next = 'Standing'
   if (hurt && !shouldDuck)
     next = u.injury === 'leg' && !u.cover && now - u.woundTime < 1.6 ? 'Prone' : 'Crouching'
-  if (!treating) changeStance(u, next, now)
+  if (!treating) changeStance(u, next, now, b.terrain)
   if (u.pinned && !previousPin) b.log(b.name(u) + ' · Pinned down', u.side ? 'neutral' : 'bad', u)
 }
 export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: number) {

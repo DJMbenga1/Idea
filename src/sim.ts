@@ -1,4 +1,8 @@
 import { fieldOutlook, observePressure, type FieldOutlook } from './outlook'
+import { sampleContacts } from './fallContacts'
+import { recordFix } from './experience'
+import { recordPool } from './trauma'
+import { eject } from './spent'
 import { burstSize, steadyShot, shotFactor, witnessed, fieldStudy, type FieldStudy } from './drills'
 import { impressions, type Impressions } from './impressions'
 import { socialState, type Social } from './social'
@@ -388,7 +392,7 @@ export class Battle {
   orders: Command[] = []
   priority: number | null = null
   dirty = false
-  drops: Point[] = []
+  drops: (Point & { side: number })[] = []
   effects: Impact[] = []
   collapses: Collapse[] = []
   piles: Collapse[] = []
@@ -398,6 +402,11 @@ export class Battle {
   unstable: Pending[] = []
   rubble: (Box & { tick: number; shooter: number; shot: number; contact: number })[] = []
   oppositionLeader?: Unit
+  // The v0.9.5 visual branch added trauma to v0.9.1 personalities.
+  // Memories, routines and field school were developed independently.
+  get battlefieldTrauma() {
+    return this.rules === '0.9.5-visual' || this.rules === '0.9.6-visual' || this.revision >= 28
+  }
   readonly revision: number
   readonly physicsRevision: number
   get terrain() {
@@ -441,24 +450,26 @@ export class Battle {
     const humanCost = rules.startsWith('0.7.')
     this.revision =
       rules === campaignRules
-        ? 27
-        : rules === '0.9.5'
-          ? 26
-          : rules === '0.9.4'
-            ? 25
-            : rules === '0.9.3'
-              ? 24
-              : rules === '0.9.2'
-                ? 23
-                : rules === '0.9.1'
-                  ? 22
-                  : rules === '0.9.0'
-                    ? 21
-                    : livingRules(rules)
-                      ? 16 + patch
-                      : humanCost
-                        ? 12 + patch
-                        : Math.min(patch, 11)
+        ? 28
+        : rules === '0.9.6'
+          ? 27
+          : rules === '0.9.5'
+            ? 26
+            : rules === '0.9.4' || rules === '0.9.6-visual'
+              ? 25
+              : rules === '0.9.3'
+                ? 24
+                : rules === '0.9.2'
+                  ? 23
+                  : rules === '0.9.1' || rules === '0.9.5-visual'
+                    ? 22
+                    : rules === '0.9.0'
+                      ? 21
+                      : livingRules(rules)
+                        ? 16 + patch
+                        : humanCost
+                          ? 12 + patch
+                          : Math.min(patch, 11)
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
@@ -575,6 +586,7 @@ export class Battle {
     }
     this.log(this.name(this.leader) + ' in command', 'neutral', this.leader)
     if (this.revision >= 14 && plan.triageDrill) beginDrill(this)
+    for (const u of this.units) recordFix(u, 0)
     if (plan.adversary && this.oppositionLeader)
       this.log(this.name(this.oppositionLeader) + ' in command', 'neutral', this.oppositionLeader)
   }
@@ -959,6 +971,7 @@ export class Battle {
       contacts: [],
     }
     u.shotLog.push(shot)
+    eject(this, u, muzzle)
     this.rounds.push({
       ...muzzle,
       intended: v,
@@ -1009,12 +1022,16 @@ export class Battle {
       this.paths = new Paths(this.boxes, this.environment?.stairs)
       for (const u of this.units) u.path = []
     }
+    sampleContacts(this)
     if (this.environment && this.tick % (hz / 4) === 0) this.environment.update(this)
     for (const u of this.units) {
       if (u.reserve) continue
       updateTeam(this, u)
       recordResponse(this, u)
       recordIntent(this, u)
+      if (u.down && (this.tick % 4 === 0 || u.fell === this.time)) recordPool(this, u)
+      if (this.tick % (hz / 4) === 0 || u.evacuatedAt === this.time || u.fell === this.time)
+        recordFix(u, this.tick)
       if (this.tick % (hz / 4) === 0 && !u.down)
         u.mind.samples.push({ tick: this.tick, confidence: u.mind.confidence, stress: u.stress })
     }
@@ -1084,12 +1101,15 @@ export function tick(b: Battle, r: RecordBattle) {
   }
   b.step()
 }
+// Include orders issued on the paused frame, before the next step runs.
+export function restoreOrders(b: Battle, record: RecordBattle) {
+  for (const cmd of record.commands.slice(b.orders.length)) if (cmd.tick === b.tick) b.applyCommand(cmd)
+}
 export function resume(record: RecordBattle, replay: boolean) {
   const b = new Battle(record.plan, record.rules)
   if (!replay) {
     while (!b.outcome && b.tick < record.tick) tick(b, record)
-    for (const cmd of record.commands.slice(b.orders.length))
-      if (cmd.tick === b.tick) b.applyCommand(cmd)
+    restoreOrders(b, record)
   }
   return b
 }

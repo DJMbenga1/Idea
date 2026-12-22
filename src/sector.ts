@@ -1,3 +1,5 @@
+import { remains, type Remnant, type Stain } from './trauma'
+import { settled, type Spent } from './spent'
 import type { Box, CoverState } from './arena'
 import type { Channel } from './channels'
 import { settledPiles, type Collapse, type Fragment } from './collapse'
@@ -23,7 +25,12 @@ type Stone = [
   generation: number,
 ]
 type Pile = Pick<Collapse, 'cause' | 'area' | 'source' | 'section'> & { pieces: Stone[] }
+export type Divot = [x: number, y: number, angle: number]
 export interface Sector {
+  divots?: Divot[]
+  spent?: Spent[]
+  remains?: Remnant[]
+  blood?: Stain[]
   doors: string[]
   walls: Wall[]
   scars: Record<string, Scar>
@@ -86,7 +93,19 @@ export function saveSector(b: Battle): Sector {
       p.generation ?? 0,
     ]),
   }))
-  return structuredClone({ doors: env.open.map(key), walls, scars, roofs, piles })
+  // Bound the cosmetic history copied into future campaign reports.
+  const divots = [...(b.plan.sector?.divots ?? [])]
+  for (const e of b.effects) if (e.ground) divots.push([e.x, e.y, e.angle])
+  return structuredClone({
+    doors: env.open.map(key),
+    walls,
+    scars,
+    roofs,
+    piles,
+    divots: divots.slice(-160),
+    spent: settled(b),
+    ...remains(b),
+  })
 }
 
 export function restoreSector(env: Environment, sector: Sector) {

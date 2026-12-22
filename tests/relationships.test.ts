@@ -269,7 +269,9 @@ test('a soldier can return a favour by offering cover, but still rules out an un
   assert.equal(choose(), a)
   assert.ok(occurred(b, u, 'bond'))
 })
-function mill(kind?: Slot['routine'], rules: Rules = campaignRules) {
+// Use the original Relationships preset. The v0.9.5 knee injury takes
+// Petric out of action before the scheduled check-in at 9.60 s.
+function mill(kind?: Slot['routine'], rules: Rules = '0.9.3') {
   const setup = defaults(daylight)
   Object.assign(setup.teams[0].roster[0], { rememberFace: 3, routine: kind })
   const plan = toPlan(setup, true),
@@ -289,6 +291,13 @@ test('Petric receives an earlier check-in at Belov Mill, fully replayable withou
   assert.deepEqual(old.allies[0].social!.events, plain.allies[0].social!.events)
   assert.ok(plain.allies[0].social!.events.every((e) => e.kind !== 'Buddy check'))
   assert.ok(petric.stress < plain.allies[3].stress || petric.human.fear < plain.allies[3].human.fear)
+})
+test('a buddy check never targets an incapacitated teammate in the combined rules', () => {
+  const b = mill('Buddy check', campaignRules)
+  const [voss, , , petric] = b.allies
+  assert.ok(petric.down && petric.wounds.some((w) => w.severed))
+  assert.ok(voss.social!.links?.[petric.s.id])
+  assert.ok(!voss.social!.events.some((e) => e.kind === 'Buddy check' && e.peer === petric.s.id))
 })
 test('the first real use of a routine stays on the original conversation after repeated operations', () => {
   const c = createCompany(1988)

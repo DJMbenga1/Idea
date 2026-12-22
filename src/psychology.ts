@@ -12,11 +12,22 @@ export type Entry = {
   title: string
   detail: string
 }
+// Preserve early observations for playback while the inspector keeps its
+// rolling window. Rebuilding the battle on a seek also rebuilds this tape.
+const early = new WeakMap<Unit, Entry[]>()
+export function journal(u: Unit) {
+  const past = early.get(u)
+  return past ? past.concat(u.mind.journal) : u.mind.journal
+}
 export function note(b: Battle, u: Unit, kind: Entry['kind'], title: string, detail: string) {
   const m = u.mind
   m.journal.push({ time: b.time, kind, title, detail })
   m.changes++
-  if (m.journal.length > 180) m.journal.shift()
+  if (m.journal.length > 180) {
+    const past = early.get(u) ?? []
+    past.push(m.journal.shift()!)
+    early.set(u, past)
+  }
 }
 
 // The same seed and soldier always produce the same decisions. Sampling a

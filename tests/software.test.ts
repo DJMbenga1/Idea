@@ -2,11 +2,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   Color,
+  CanvasTexture,
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
   OrthographicCamera,
   PlaneGeometry,
+  PointLight,
   Scene,
 } from 'three'
 import { SoftwareRenderer } from '../src/software'
@@ -66,4 +68,45 @@ test('software figures follow camera pans and canvas resizes', () => {
   renderer.render(scene, camera)
   assert.equal(pixel(4, 8)[3], 255)
   assert.equal(pixel(16, 8)[3], 0)
+})
+
+test('a live orbit texture keeps the ground lighting and updates after a fresh footprint', () => {
+  const { renderer, mesh, camera, scene, pixel } = fixture()
+  const data = new Uint8ClampedArray([78, 95, 42, 255])
+  const ground = {
+    width: 1,
+    height: 1,
+    getContext: () => ({ getImageData: () => ({ width: 1, height: 1, data }) }),
+  }
+  mesh.material.map = new CanvasTexture(ground as unknown as HTMLCanvasElement)
+  mesh.count = 1
+  mesh.setColorAt(0, new Color(0xffffff))
+  mesh.setMatrixAt(0, new Matrix4())
+  renderer.render(scene, camera)
+  assert.deepEqual([...pixel(8, 8)], [78, 95, 42, 255])
+  data[1] = 62
+  renderer.render(scene, camera)
+  assert.equal(pixel(8, 8)[1], 62)
+})
+
+test('a close muzzle warms facing surfaces for the duration of the flash', () => {
+  const { renderer, mesh, camera, scene, pixel } = fixture()
+  mesh.count = 1
+  mesh.setColorAt(0, new Color(0x606060))
+  mesh.setMatrixAt(0, new Matrix4())
+  const flash = new PointLight(0xffb45f, 0, 4)
+  scene.add(flash)
+  function sample(z: number) {
+    flash.position.z = z
+    renderer.render(scene, camera)
+    return pixel(8, 8)
+  }
+  const base = sample(1)
+  flash.intensity = 4
+  const [r, g, b] = sample(1)
+  assert.ok(r > g && g > b && b > base[2])
+  assert.deepEqual(sample(-1), base)
+  assert.deepEqual(sample(5), base)
+  flash.intensity = 0
+  assert.deepEqual(sample(1), base)
 })

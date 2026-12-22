@@ -1,3 +1,4 @@
+import { footfall } from './footfalls'
 import { edge } from './attributes'
 import { climb as takeStairs, openDoor } from './buildings'
 import { onRubble } from './collapse'
@@ -110,7 +111,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
     1,
   )
   if (u.bleeding > 0.16 && u.travel - u.lastDrop > 0.58 / Math.min(1, u.bleeding)) {
-    b.drops.push({ x: u.x, y: u.y, lift: u.lift })
+    b.drops.push({ side: u.side, x: u.x, y: u.y, lift: u.lift })
     u.lastDrop = u.travel
   }
   v.x = x
@@ -119,6 +120,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   u.x = q.x
   u.y = q.y
   u.travel += step
+  footfall(b, u, step)
   u.moving = true
   u.movingTime += dt
   if (p && u.path[0] === p && distance(u, p) <= (b.environment ? 0.08 : 0.001)) u.path.shift()

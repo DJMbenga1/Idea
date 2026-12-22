@@ -1323,6 +1323,9 @@ export function Playground() {
         }}
       />
     )
+  const nights = version === campaignRules || version === '0.9.6'
+  const outlook = nights || version === '0.9.5'
+  const school = outlook || version === '0.9.4' || version === '0.9.6-visual'
   const plan = toPlan(
     {
       ...setup,
@@ -1330,13 +1333,17 @@ export function Playground() {
         ? fieldConditions(setup.conditions ?? daylight, version)
         : undefined,
     },
-    version === '0.9.1' ||
-      version === '0.9.2' ||
-      version === '0.9.3' ||
-      version === '0.9.4' ||
-      version === '0.9.5'
-      ? version
-      : version === campaignRules,
+    version === '0.9.5-visual'
+      ? '0.9.1'
+      : version === '0.9.6-visual'
+        ? '0.9.4'
+        : version === '0.9.1' ||
+            version === '0.9.2' ||
+            version === '0.9.3' ||
+            version === '0.9.4' ||
+            version === '0.9.5'
+          ? version
+          : nights,
   )
   function exercise(drill: Plan) {
     if (livingRules(version)) run({ ...drill, conditions: plan.conditions })
@@ -1467,8 +1474,11 @@ export function Playground() {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Barracks</option>
+                  <option value={campaignRules}>v{campaignRules} — Field camera</option>
+                  <option value="0.9.6">v0.9.6 — Barracks</option>
+                  <option value="0.9.6-visual">v0.9.6 — Field rescue</option>
                   <option value="0.9.5">v0.9.5 — Combat psychology</option>
+                  <option value="0.9.5-visual">v0.9.5 — Battlefield trauma</option>
                   <option value="0.9.4">v0.9.4 — Field school</option>
                   <option value="0.9.3">v0.9.3 — Relationships</option>
                   <option value="0.9.2">v0.9.2 — Field memories</option>
@@ -1547,12 +1557,7 @@ export function Playground() {
                     </div>
                   </>
                 )}
-                {(version === campaignRules ||
-                  version === '0.9.4' ||
-                  version === '0.9.5' ||
-                  version === '0.9.1' ||
-                  version === '0.9.2' ||
-                  version === '0.9.3' ||
+                {((version.startsWith('0.9.') && version !== '0.9.0') ||
                   version === currentRules ||
                   version === '0.8.3') &&
                   plan.conditions && (
@@ -1654,30 +1659,12 @@ export function Playground() {
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team
-                  lived={
-                    version === campaignRules ||
-                    version === '0.9.4' ||
-                    version === '0.9.5' ||
-                    version === '0.9.3' ||
-                    version === '0.9.2'
-                  }
-                  nights={version === campaignRules}
-                  outlook={version === campaignRules || version === '0.9.5'}
-                  school={version === campaignRules || version === '0.9.4' || version === '0.9.5'}
-                  relations={
-                    version === campaignRules ||
-                    version === '0.9.4' ||
-                    version === '0.9.5' ||
-                    version === '0.9.3'
-                  }
-                  personal={
-                    version === campaignRules ||
-                    version === '0.9.4' ||
-                    version === '0.9.5' ||
-                    version === '0.9.3' ||
-                    version === '0.9.2' ||
-                    version === '0.9.1'
-                  }
+                  nights={nights}
+                  outlook={outlook}
+                  lived={school || version === '0.9.3' || version === '0.9.2'}
+                  school={school}
+                  relations={school || version === '0.9.3'}
+                  personal={version.startsWith('0.9.') && version !== '0.9.0'}
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

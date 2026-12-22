@@ -128,6 +128,24 @@ const formerNames: Record<string, string> = {
   Awa: 'Idrissa',
   Maeve: 'Patrick',
 }
+// The standalone camera builds predate company stores and procedural recruits.
+// Disambiguate their recordings once when copying the old, separate slot.
+// Keep the logistics and Barracks builds' original version meanings.
+export function loadPreviousCompany(raw: string): Company {
+  const old: Company = JSON.parse(raw)
+  if (
+    old &&
+    !old.stores &&
+    ![...old.team, ...old.pool, ...old.fallen].some((s) => s.appearance || s.outlook || s.sleep)
+  ) {
+    for (const record of [old.battle, old.lifeline?.record, ...old.reports.map((r) => r.record)]) {
+      if (record?.rules === '0.9.5') record.rules = '0.9.5-visual'
+      else if (record?.rules === '0.9.6') record.rules = '0.9.6-visual'
+    }
+    return loadCompany(JSON.stringify(old))
+  }
+  return loadCompany(raw)
+}
 export function loadCompany(raw: string | null): Company {
   if (!raw) return createCompany()
   const c = restoreCareers(

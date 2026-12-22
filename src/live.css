@@ -495,6 +495,115 @@
   gap: 6px;
   padding: 10px;
 }
+
+.zoom kbd {
+  font:
+    11px Terminal,
+    monospace;
+  border: 1px solid currentColor;
+  padding: 1px 4px;
+  opacity: 0.8;
+}
+.cinema .labRail,
+.cinema .campaignRail {
+  display: none;
+}
+.cinema .viewfinder {
+  box-shadow: inset 0 0 140px #020903a6;
+}
+.cinema .slate {
+  position: absolute;
+  top: 22px;
+  left: 23px;
+  background: #07110df2;
+  border: 1px solid var(--trace);
+  padding: 6px 12px 10px;
+  display: grid;
+  gap: 3px;
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  color: var(--screen);
+}
+.slate select {
+  min-height: 28px;
+  background: var(--bg);
+  border: 0;
+  font: 22px/1 var(--crt);
+  padding: 0;
+  cursor: pointer;
+}
+.slate select option {
+  color: var(--light);
+}
+.filmControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 2 0 55%;
+  font: 20px/1 var(--crt);
+}
+.filmControls .singleFrame {
+  width: 44px;
+  gap: 0;
+}
+.filmControls .singleFrame kbd {
+  font: 22px/1 var(--crt);
+  padding: 0 3px 5px;
+}
+.filmControls input {
+  flex: 1;
+  cursor: ew-resize;
+  appearance: none;
+  height: 24px;
+  background:
+    linear-gradient(var(--trace), var(--trace)) center / 100% 2px no-repeat,
+    repeating-linear-gradient(to right, var(--trace) 0 1px, transparent 1px 12px) center / 100% 9px
+      no-repeat;
+}
+.filmControls input::-webkit-slider-thumb {
+  appearance: none;
+  width: 8px;
+  height: 22px;
+  background: var(--bright);
+}
+.filmControls input::-moz-range-thumb {
+  border: none;
+  border-radius: 0;
+  width: 8px;
+  height: 22px;
+  background: var(--bright);
+}
+.filmControls .secondary {
+  font: inherit;
+  text-transform: uppercase;
+}
+.live:not(.cinema) .outcome {
+  bottom: 62px;
+}
+.filmControls select {
+  width: 124px;
+  font: 18px/1 var(--crt);
+  min-height: 34px;
+  padding: 0 7px;
+}
+.framing {
+  display: flex;
+  gap: 3px;
+  margin-top: 7px;
+}
+.framing button {
+  flex: 1;
+  font: inherit;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  transition: none;
+}
+.framing button:hover,
+.framing button[aria-pressed='true'] {
+  color: var(--bg);
+  background: var(--screen);
+}
 .floorSwitch,
 .terrainMoment {
   position: absolute;
@@ -541,6 +650,87 @@
   padding: 7px 10px;
   color: #a6eddd;
   pointer-events: none;
+}
+.personalFeed {
+  padding: 6px 1px 0;
+  justify-content: space-between;
+  font: inherit;
+  text-transform: uppercase;
+  color: var(--trace);
+}
+.personalFeed span::before {
+  content: '[ ] ';
+}
+.personalFeed[aria-pressed='true'] span::before {
+  content: '[X] ';
+}
+.personalFeed:is(:hover, [aria-pressed='true']) {
+  color: var(--bright);
+}
+.personalFeed kbd {
+  font: 15px/1 var(--crt);
+  border: 1px solid currentColor;
+  padding: 0 4px;
+}
+.personalReport {
+  position: absolute;
+  top: 58px;
+  right: 20px;
+  display: grid;
+  width: 275px;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--trace);
+  background: #07110ded;
+  color: var(--screen);
+  pointer-events: none;
+  font:
+    12px/1.4 Terminal,
+    monospace;
+}
+.personalReport .readouts {
+  display: flex;
+  justify-content: space-between;
+  font: 17px/1 var(--crt);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.personalReport strong {
+  color: var(--bright);
+  font: 20px/1 var(--crt);
+}
+.filmStrip {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 100px;
+}
+.filmStrip input {
+  margin: 0;
+  min-width: 0;
+}
+.filmMarks {
+  position: absolute;
+  inset: -3px 4px auto;
+  pointer-events: none;
+}
+.filmMarks i {
+  position: absolute;
+  height: 5px;
+  width: 2px;
+  background: #d7b478;
+}
+.filmMarks i:is([data-kind='Sight'], [data-kind='Sound'], [data-kind='Radio']) {
+  background: #93e9de;
+}
+.filmMarks i[data-kind='Decision'] {
+  background: var(--trace);
+  height: 3px;
+}
+.filmMarks i:is([data-kind='Hit'], [data-kind='Down'], [data-kind='Killed']) {
+  background: #ff8967;
+  height: 7px;
 }
 .frontTracker {
   display: flex;
@@ -670,4 +860,357 @@ button.frontTracker:hover {
 }
 .flareAim .launch:hover {
   background: #ffebbb;
+}
+
+.cinema .slate {
+  min-width: 268px;
+}
+.replaySoldier {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  color: #ffd695;
+  background: #272416ee;
+  border: 1px solid #ad9051;
+}
+.slate .replaySoldier {
+  margin-top: 4px;
+  justify-content: space-between;
+}
+.replaySoldier:hover {
+  color: #fff3d8;
+  background: #483d25;
+}
+.slate .impactReplay {
+  color: #ffb09a;
+  background: #2b1916;
+  border-color: #a06151;
+}
+.slate .impactReplay:hover {
+  background: #492621;
+}
+.replaySoldier kbd {
+  font: inherit;
+}
+.routeMonitor {
+  position: absolute;
+  right: 20px;
+  bottom: 21px;
+  width: clamp(207px, 16vw, 260px);
+  background: #07110df2;
+  border: 1px solid var(--trace);
+  color: var(--screen);
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  padding: 0 7px;
+}
+.routeToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 1px;
+  font: inherit;
+  text-transform: uppercase;
+}
+.routeToggle span:last-child,
+.passAlert strong {
+  color: #ffbf79;
+}
+.routePlot {
+  display: block;
+  width: 100%;
+  background: #0e1f15;
+  border: 1px solid #38513a;
+  padding: 0;
+  cursor: crosshair;
+}
+.routePlot:hover,
+.routePlot:focus-visible {
+  border-color: var(--bright);
+}
+.routePlot svg {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+.stressPlot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 1px;
+  font-size: 16px;
+}
+.stressPlot svg {
+  min-width: 0;
+  width: 0;
+  flex: 1;
+  height: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.filmMarks i[data-kind='Near miss'] {
+  background: #ffa55e;
+  height: 9px;
+}
+.cinema .outcome {
+  bottom: 14px;
+  right: 50%;
+  transform: translateX(50%);
+  padding: 6px 10px;
+  pointer-events: none;
+}
+.cinema .outcome h2 {
+  font: 22px/1 var(--crt);
+  text-transform: uppercase;
+}
+.cinema .outcome button {
+  display: none;
+}
+
+.orbitControls {
+  display: grid;
+  grid-template-columns: 1fr 2.2fr 1fr 1.35fr;
+  gap: 3px;
+  margin-top: 3px;
+}
+.orbitControls button {
+  color: #efd9a9;
+  font: inherit;
+  min-height: 27px;
+  padding: 1px 4px;
+  background: #241f15;
+  border: 1px solid #796641;
+  text-transform: uppercase;
+}
+.orbitControls button:is(:hover, [aria-pressed='true']) {
+  color: #171510;
+  background: #ffd695;
+}
+.orbitControls div {
+  color: var(--trace);
+  font-size: 16px;
+  grid-column: 1/-1;
+  padding-block: 3px;
+}
+.cleanFilm :is(.liveHead, .orders),
+.cleanFilm .viewport > :not(canvas, .viewfinder, .restoreFilm) {
+  display: none;
+}
+.restoreFilm {
+  display: none;
+}
+.cleanFilm .restoreFilm {
+  display: block;
+  position: absolute;
+  bottom: 16px;
+  left: 20px;
+  font: 18px var(--crt);
+  text-transform: uppercase;
+  opacity: 0;
+  background: var(--bg);
+  padding: 7px 12px;
+}
+.restoreFilm:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+/* Two synchronised 1986 field monitors. Each signal keeps its own raster. */
+.paired .viewport > canvas,
+.paired .viewport > .viewfinder {
+  width: calc(50% - 2px);
+  left: 0;
+  right: auto;
+}
+.paired .viewport > .otherFeed {
+  left: calc(50% + 2px);
+}
+.paired .renderMode,
+.paired .zoom .singleControl {
+  display: none;
+}
+.paired .channel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 50%;
+  pointer-events: none;
+  font: 20px/1 var(--crt);
+  color: var(--bright);
+  text-transform: uppercase;
+}
+.channel.rightChannel {
+  left: 50%;
+}
+.channel header,
+.channelLog {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  border: 1px solid #639978ba;
+  padding: 5px;
+  background: #05130ee8;
+}
+.channel header {
+  height: auto;
+  top: 22px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  pointer-events: auto;
+}
+.channel header > span,
+.channel header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 11px;
+}
+.channel header > span {
+  background: #183f2c;
+}
+.channel select {
+  height: 32px;
+  min-height: 32px;
+  flex: 1;
+  padding: 3px 6px;
+  min-width: 0;
+  background: #0e2117;
+  color: var(--bright);
+  border: 1px solid #325f47;
+  font: 20px/1 var(--crt);
+  text-transform: uppercase;
+}
+.channel header button {
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  border: 1px solid var(--trace);
+  gap: 8px;
+}
+.channel header button:hover {
+  background: #255136;
+}
+.channel.tuned header {
+  border-color: #e5be75;
+}
+.channel.tuned header > span,
+.channel header button[aria-pressed='true'] {
+  color: #191907;
+  background: #e5be75;
+  border-color: #e5be75;
+}
+.channelLog {
+  bottom: 67px;
+  padding: 8px 12px;
+}
+.channelLog strong {
+  font: 22px/1 var(--crt);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.channelLog > div {
+  font: 18px/1 var(--crt);
+  color: var(--screen);
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  border-top: 1px solid #305039;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.paired .zoom {
+  left: 0;
+  right: 0;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+.paired .zoom button {
+  pointer-events: auto;
+}
+.pairKeys {
+  background: #08120be8;
+  color: var(--screen);
+  font: 17px/1 var(--crt);
+  text-transform: uppercase;
+  padding: 9px 11px;
+}
+.paired .filmMarks i[data-channel='B'] {
+  top: 25px;
+}
+.paired .filmControls select {
+  width: 160px;
+}
+.paired .viewport .battleCaption {
+  bottom: 150px;
+}
+
+.slate .rescueReplay {
+  background: #10251c;
+  border-color: #5e9c7c;
+  color: #a0e3be;
+}
+.slate .rescueReplay:hover {
+  background: #214332;
+}
+.rescueMonitor {
+  position: absolute;
+  top: 56px;
+  right: 22px;
+  width: 244px;
+  display: grid;
+  gap: 6px;
+  border: 1px solid #51856b;
+  background: #07110df2;
+  color: #bfcebb;
+  padding: 10px 12px;
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+}
+.caseHead,
+.careLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.caseHead {
+  color: #96dfb0;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #395343;
+}
+.rescueMonitor strong {
+  font: 23px/1 var(--crt);
+  color: #ffda91;
+}
+.careLine span:first-child {
+  color: #89ad98;
+}
+.careMeter {
+  height: 6px;
+  margin-bottom: 3px;
+  background: #26382e;
+}
+.careMeter i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, #8bc799 0 6px, transparent 6px 8px);
+}
+.careMeter.bloodMeter i {
+  background: repeating-linear-gradient(90deg, #dfab77 0 6px, transparent 6px 8px);
+}
+.rescueMonitor select {
+  color: #bde5c6;
+  background: #10251c;
+  border: 1px solid #426952;
+  width: 100%;
+  min-width: 0;
+  font: 17px/1 var(--crt);
+  min-height: 29px;
+  padding: 2px;
+  margin-top: 3px;
+  cursor: pointer;
 }

@@ -1,7 +1,7 @@
 {
   "name": "blackridge",
   "private": true,
-  "version": "0.10.0+barracks",
+  "version": "0.10.0+camera.0.9.7",
   "type": "module",
   "scripts": {
     "dev": "vite",

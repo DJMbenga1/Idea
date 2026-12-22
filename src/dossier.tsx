@@ -1,5 +1,7 @@
 import { OutlookFile } from './outlookFile'
 import { hasBurden } from './aftercare'
+import { FieldTapes } from './fieldTapes'
+import { tapesFor, type Playback, type Bookmark } from './tapes'
 import { SchoolSummary } from './fieldSchool'
 import { timecode } from './model'
 import { perspective, together } from './companyLife'
@@ -74,6 +76,7 @@ const sections = [
   'Outlook',
   'Debrief',
   'Career',
+  'Field tapes',
   'Statistics',
   'Relationships',
   'Medical',
@@ -322,6 +325,7 @@ function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) =>
   const r = [...c.reports, ...(c.lifeline ? [c.lifeline] : [])].find(
     (r) => r.day === t.day && r.results.some((v) => v.id === s.id),
   )
+  const recorded = r && tapesFor(c, s.id).some((tape) => tape.report === r)
   const peers = everyone(c).filter((v) => t.peers.includes(v.id))
   const field = t.field
   return (
@@ -416,6 +420,11 @@ function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) =>
             </button>
           ))}
         </div>
+      )}
+      {recorded && (
+        <button className="fileButton playTour" onClick={() => p.open('Field tapes', t.day)}>
+          View field tape
+        </button>
       )}
       {r ? (
         <button
@@ -1412,17 +1421,22 @@ export function Dossier({
   close,
   initial,
   peer,
+  play,
+  bookmark,
 }: {
   peer?: number
   ui: UI
   s: Soldier
   close: () => void
   initial?: 'Debrief' | 'Relationships' | 'Development' | 'Outlook'
+  play: (t: Playback) => void
+  bookmark?: Bookmark
 }) {
   const c = ui.c,
     f = c.files[s.id]
-  const [tab, view] = useState<Section>(initial ?? 'Profile')
-  const [day, jump] = useState<number>()
+  const [tab, view] = useState<Section>(bookmark ? 'Field tapes' : (initial ?? 'Profile'))
+  const [day, jump] = useState<number | undefined>(bookmark?.day)
+  const tapes = tapesFor(c, s.id)
   const ref = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const pool = everyone(c)
@@ -1490,6 +1504,9 @@ export function Dossier({
           {sections.map((name) => (
             <button key={name} aria-pressed={tab === name} onClick={() => open(name)}>
               {name}
+              {name === 'Field tapes' && !!tapes.length && (
+                <span className="tapeCount"> {tapes.length}</span>
+              )}
             </button>
           ))}
         </nav>
@@ -1506,6 +1523,15 @@ export function Dossier({
             <AfterAction {...p} />
           ) : tab === 'Career' ? (
             <Career {...p} day={day} />
+          ) : tab === 'Field tapes' ? (
+            <FieldTapes
+              tapes={tapes}
+              day={day}
+              bookmark={bookmark}
+              jump={jump}
+              play={play}
+              total={f.tours.length}
+            />
           ) : tab === 'Statistics' ? (
             <Statistics {...p} />
           ) : tab === 'Relationships' ? (

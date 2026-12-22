@@ -9,6 +9,7 @@ import { campaignRules, cash, date, rank, type Mission, type RecordBattle } from
 import {
   createCompany,
   loadCompany,
+  loadPreviousCompany,
   advance,
   key,
   payroll,
@@ -37,6 +38,7 @@ import './style.css'
 import { Playground } from './playground'
 
 import './terminal.css'
+import type { Bookmark, Playback } from './tapes'
 import { OffDuty } from './offDuty'
 import { timetable } from './school'
 import { Dossier } from './dossier'
@@ -64,7 +66,10 @@ function initialCompany() {
 }
 function start(): Company {
   try {
-    return loadCompany(localStorage.getItem(storageKey) ?? example ?? null)
+    const combined = localStorage.getItem(storageKey)
+    if (combined) return loadCompany(combined)
+    const previous = localStorage.getItem(example ? key + '.veteran' : key)
+    return previous ? loadPreviousCompany(previous) : initialCompany()
   } catch {
     return initialCompany()
   }
@@ -77,6 +82,8 @@ function App() {
     [index, setIndex] = useState(0)
   const [initialTab, showTab] = useState<'Debrief' | 'Relationships' | 'Development' | 'Outlook'>()
   const [reminder, chooseReminder] = useState<UI['reminder']>()
+  const [tape, project] = useState<Playback>()
+  const [bookmark, mark] = useState<Bookmark>()
   const [other, showOther] = useState<number>()
   const [pair, choosePair] = useState<number[]>()
   const [quartermaster, selectOperator] = useState<number>()
@@ -179,13 +186,14 @@ function App() {
       chooseReminder(undefined)
       showOther(withId)
       showTab(tab)
+      mark(undefined)
       setIndex(id)
       show('profile')
     },
   }
   const end = bankrupt(c)
   useEffect(() => {
-    if (c.battle || replay || modal) return
+    if (c.battle || replay || tape || modal) return
     const keydown = (e: KeyboardEvent) => {
       if (
         e.altKey ||
@@ -211,16 +219,22 @@ function App() {
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [c, replay, modal, end])
-  const record = replay?.record ?? c.battle
+  }, [c, replay, tape, modal, end])
+  const record = tape?.record ?? replay?.record ?? c.battle
   if (record)
     return (
       <Live
         record={{ ...record, rules: record.rules ?? '0.6.5' }}
-        replay={!!replay}
+        replay={!!replay || !!tape}
+        tape={tape}
         moment={replay?.moment}
         save={(record) => change((d) => (d.battle = record))}
         finish={(b) => {
+          if (tape) {
+            mark(tape.marker)
+            project(undefined)
+            return
+          }
           if (replay) {
             setReplay(undefined)
             return
@@ -250,8 +264,7 @@ function App() {
       <div className="body">
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
-            Blackridge
-            <span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.10.0+barracks</span>
+            Blackridge<span> / {example ? 'Veteran campaign' : 'Operations terminal'} · v0.9.7</span>
           </button>
           <span className="spacer" />
           <span className="today">
@@ -363,7 +376,16 @@ function App() {
       {modal === 'barracks' && c.team.length > 0 && <Barracks ui={ui} initial={index} close={close} />}
       {modal === 'offDuty' && <OffDuty ui={ui} initial={pair} close={close} />}
       {modal === 'profile' && s && (
-        <Dossier peer={other} initial={initialTab} key={s.id} ui={ui} s={s} close={close} />
+        <Dossier
+          play={project}
+          bookmark={bookmark}
+          peer={other}
+          initial={initialTab}
+          key={s.id}
+          ui={ui}
+          s={s}
+          close={close}
+        />
       )}
       {modal === 'read' &&
         msg &&
@@ -565,7 +587,63 @@ function App() {
               Choose Soldier for a close-up, Director to follow the action or Map for the whole
               battlefield. Select a figure or roster name to follow that soldier. Drag to pan. Use the
               mouse wheel or + and − to zoom, 0 to reset the view and 1 through 5 to set playback speed.
-              The droplet button hides blood and limb loss without changing injuries.
+              The droplet button hides blood, exposed organs, skull damage, severed limbs and burns
+              without changing injuries. In Playground or a replay, choose Cinema and turn off the
+              personal feed. Press J for Next impact to follow a major injury at half speed. Press J
+              again for the next one. To step through a specific hit, resolve the fight and choose a
+              Battlefield trauma entry under Events. Press Play for a quarter-speed orbit.
+            </p>
+            <h3>Cinema · v0.9.7</h3>
+            <p>
+              Press K for Next rescue in the Playground or a recording. Use the single observer view.
+              Press K during the search to cancel it, or after playback starts to follow another patient.
+              Use Rescue chapters to pause at an injury, treatment, lift or handoff. The field care
+              monitor follows the responder, blood remaining and treatment time. Try Operation Lifeline
+              to see an interrupted evacuation. Rescue review also works with graphic effects off.
+            </p>
+            <p>
+              Open a personnel file and choose Field tapes. Select a deployment and a recorded moment.
+              Play moment rolls back one second and follows the operator at half speed. From deployment
+              starts with their arrival in the field. Back to tapes returns to the same moment. The
+              company keeps the last 30 battle recordings. Older entries remain in Career.
+            </p>
+            <p>
+              In Field tapes choose Paired view, or press B in Cinema during a replay or Playground
+              battle. Select a squadmate in each name menu. Drag either picture to orbit and use the
+              wheel to zoom both. Turn on sound and press X or click a picture to switch listeners. Q and
+              E turn the selected camera. Events above the timeline belong to A and those below to B.
+              Press B again to keep just camera A.
+            </p>
+            <p>
+              Press C in battle and choose a name at the upper left. Follow keeps the soldier in frame
+              during movement and field care. Close shows weapon handling. Contact widens the view to
+              include the current target. Turn on sound for spatial audio. Press C again for the
+              instruments or 0 for the map.
+            </p>
+            <p>
+              Choose Orbit or press O in Cinema to turn around the soldier. Drag sideways to rotate and
+              vertically to tilt. Q and E turn in 15° steps. O resets the angle and zoom. Sweep rotates
+              with playback. H hides the controls for a clean shot. Press H or Escape to bring them back.
+            </p>
+            <p>
+              Press V for the Personal feed. Follow your soldier’s sightings, radio reports, decisions
+              and estimates of where a sound came from. Contact only frames opponents they can see. The
+              camera and listener follow them upstairs. Press V again for the spectator view.
+            </p>
+            <p>
+              In the Playground or a recording, press R to replay your selected soldier from deployment.
+              Auto keeps them in frame and moves in for firing, reloading and near misses. From start
+              restarts with the current camera settings. Use comma and period to pause and move one frame
+              back or forward. Live campaign battles cannot rewind.
+            </p>
+            <p>
+              Click a point on the personal track to rewind to that spot. With the map focused, use the
+              left and right arrows to select a time and Enter to jump. Amber dots show where rounds
+              passed close. The graph tracks stress. Click Track to fold the map away.
+            </p>
+            <p>
+              Drag the timeline to seek. Events lists moments observed so far for that soldier. Choose
+              one to pause half a second before it, then press 1 for quarter speed and Space to play.
             </p>
             <h3>Battlefield playground</h3>
             <p>
