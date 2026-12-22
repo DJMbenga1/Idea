@@ -43,6 +43,7 @@ import { Analysis, timecode } from './analysis'
 import { last, weapons } from './model'
 import { condition, injuryName, bloodLossRate } from './care'
 import { bearing, senses, tag, currentContact, reaction } from './perception'
+import { tendencies } from './temperament'
 import { intention, personalities } from './judgment'
 import './inspector.css'
 
@@ -120,6 +121,12 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         </div>
         <h2>{action.title}</h2>
         <p>{action.reason}</p>
+        {!u.down && seen > 1 && target?.visible && target.personalReason && (
+          <small>
+            Focus {tag(target)} · {target.personalReason} (+
+            {Number(target.reasons[target.personalReason].toFixed(1))})
+          </small>
+        )}
         {b.revision >= 13 && (
           <small>
             {u.medic ? 'Field medic' : 'Field kit'} · Dressings {Number(u.kit) + u.sparesMedical} ·
@@ -278,7 +285,7 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             {u.s.ops} deployments · {b.mode(u)}
           </span>
         </div>
-        <p>{personalities[u.trait]}</p>
+        <p>{b.revision >= 32 ? tendencies[u.trait] : personalities[u.trait]}</p>
         <div className="vitals">
           <span>
             Awareness <b>{u.s.stats.Awareness}</b>

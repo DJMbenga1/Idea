@@ -1,3 +1,4 @@
+import { chooseWatch } from './temperament'
 import { recallDrill, applied, aftereffect, witnessed } from './drills'
 import { memoryOf, strength, preference } from './impressions'
 import { beginReload } from './feed'
@@ -74,6 +75,20 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const committed = !!support && support.recipients[0].result === 'Moving'
   const coveringCall = t.covering == null ? undefined : b.signals[t.covering]
   const gun = weapons[u.s.gun]
+  const personal = b.revision >= 32
+  const urgent = b.progress[1 - u.side] >= 2 || b.duration - now < 20
+  const prepare =
+    personal &&
+    u.trait === 'Methodical' &&
+    !urgent &&
+    !contact &&
+    u.cover &&
+    m.shelter &&
+    distance(u, u.cover) < 0.2 &&
+    b.boxes.includes(m.shelter) &&
+    b.war?.retreat?.side !== u.side &&
+    !t.requests.length &&
+    !support
   m.confidence = Math.round(
     clamp(
       18 +
@@ -100,7 +115,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !u.pinned &&
     !incoming &&
     now - u.lastShot > 2.4 &&
-    u.mag / (u.inserted?.capacity ?? gun.mag) < (bold ? 0.15 : watch || protective ? 0.24 : 0.31) &&
+    u.mag / (u.inserted?.capacity ?? gun.mag) <
+      (prepare ? 0.5 : bold ? 0.15 : watch || protective ? 0.24 : 0.31) &&
     beginReload(b, u, 3.45 - u.s.stats.Fieldcraft * 0.06)
   ) {
     note(b, u, 'Action', 'Early reload', u.mag + ' rounds left and no visible threat.')
@@ -111,7 +127,6 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const shift = m.coverKind === 'clear lane'
   const advance = mode === 'Advance'
   const lowAmmo = u.mag + u.ammo === 0
-  const urgent = b.progress[1 - u.side] >= 2 || b.duration - now < 20
   patrol(b, u)
   const arrived = distance(u, u.goal) < 0.2
   const formation = formationPoint(b, u)
@@ -123,7 +138,12 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     urgent,
     lane: formation ?? u.goal,
   })
-  const behind = u.cover && distance(u, u.cover) < 0.2
+  const behind = !!u.cover && distance(u, u.cover) < 0.2
+  const watchPlan =
+    personal && !contact && !urgent && !danger && b.war?.retreat?.side !== u.side
+      ? chooseWatch(b, u, behind && scout)
+      : undefined
+  const guarding = watchPlan?.ally != null
   const confidence = (m.confidence - 55) * 0.25
   const weights: Option[] = []
   const previous = m.options[0]?.title
@@ -197,6 +217,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       [u.trait]: watch || protective ? 8 : 0,
     })
   }
+  if (guarding) {
+    add('Watch teammate', watchPlan.reason + ' to the ' + bearing(u, watchPlan.point) + '.', {
+      'Teammate occupied': 78,
+      Protective: protective ? 15 : 0,
+      'Willing to help': (u.social?.values.Empathy ?? 50) * 0.15,
+    })
+  }
   if (mode !== 'Hold' && !arrived && !lowAmmo) {
     const go = advance ? 83 : 61
     const advanceReason = b.plan.elimination
@@ -223,6 +250,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           ? {
               'Exposed advance': -exposed * (support ? 8 : urgent ? 15 : 32),
               'Move by cover': scout && point ? -40 : 0,
+              ...(guarding ? { 'Watch teammate': -23 } : {}),
               'Finish taking cover': u.cover && !behind && !shift && !support ? -30 : 0,
               'Under direct fire': incoming && !support ? -20 : 0,
               'Weapon unavailable': u.reload || u.jam ? -22 : 0,
@@ -385,12 +413,14 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : 'Base priority']: lowAmmo ? 69 : mode === 'Hold' || arrived ? 46 : 22,
     },
   )
-  if (point && scout) {
+  if (point && scout && !guarding) {
     const kind = candidate?.kind ?? m.coverKind
     add(
       behind ? 'Use cover' : 'Seek cover',
       behind
-        ? 'Scan the approaches from the ' + kind + ' before moving on.'
+        ? watchPlan
+          ? watchPlan.reason + ' to the ' + bearing(u, watchPlan.point) + ' from the ' + kind + '.'
+          : 'Scan the approaches from the ' + kind + ' before moving on.'
         : 'Move behind the ' + kind + ' along the assigned route. No confirmed contact.',
       { 'Sheltered approach': 90, 'Position chosen': u.cover ? 10 : 0 },
     )
@@ -425,7 +455,21 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : seen > 1
               ? 'Multiple threats'
               : 'Contact ' + tag(contact)
-    if (shift && u.cover)
+    if (candidate && u.cover) {
+      add(
+        'Seek cover',
+        'The view is blocked. Move to the ' +
+          kind +
+          ' for another angle on the last sighting of ' +
+          tag(contact) +
+          '.',
+        {
+          'Blocked view': 65,
+          'Protected firing position': 24,
+          'Short crossing': 8 - candidate.exposure * candidate.length,
+        },
+      )
+    } else if (shift && u.cover)
       add('Clear firing lane', 'A teammate is in the line of fire. Step aside to get a clear angle.', {
         'Line blocked': 96,
       })
@@ -516,7 +560,14 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   m.lastFocus = m.primary
   m.evaluatedAt = now
   m.options = weights
-  if (choice === 'Seek cover' || choice === 'Use cover' || choice === 'Clear firing lane') {
+  if (personal) {
+    m.watch = choice === 'Watch teammate' || choice === 'Use cover' ? watchPlan : undefined
+    if (m.watch?.ally != null) m.nextGuard = m.watch.until + 3
+  }
+  if (choice === 'Watch teammate') {
+    // Keep an occupied stop. A proposed diversion has not been accepted.
+    u.path = []
+  } else if (choice === 'Seek cover' || choice === 'Use cover' || choice === 'Clear firing lane') {
     if (candidate) {
       u.cover = candidate.point
       u.leaveAt = now + (watch || cautious ? 7 : bold ? 3.6 : 5.1) + veteran
@@ -556,6 +607,7 @@ export function lookAt(b: Battle, u: Unit) {
   }
   const c = currentContact(u)
   if (c && c.source !== 'Sight' && b.time < u.mind.orientAt) return
+  if (!c && u.mind.watch && b.time < u.mind.watch.until) return u.mind.watch.point
   const ahead = u.moving ? u.heading : u.side ? Math.PI : 0
   let angle = ahead,
     offset = u.mind.sweep
@@ -575,7 +627,8 @@ export function lookAt(b: Battle, u: Unit) {
     if (phase % 2 === 0) {
       const side = (phase % 4 === 0) !== !!(u.slot % 2) ? 1 : -1
       const wide = phase >= 4
-      offset = side * (wide ? (u.moving ? 1.42 : 2.35) : 1.04)
+      const checkingFlank = b.revision >= 32 && u.trait === 'Watchful' && u.moving
+      offset = side * (wide ? (u.moving ? (checkingFlank ? 1.98 : 1.42) : 2.35) : 1.04)
     } else offset *= 0.4
   } else if (u.moving) offset *= 0.64
   return { x: u.x + Math.cos(angle + offset), y: u.y + Math.sin(angle + offset) }

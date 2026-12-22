@@ -1,3 +1,4 @@
+import { observeAllies, personalPriority, type Ally, type Watch } from './temperament'
 import { confirmReport } from './social'
 import { edge } from './attributes'
 import { soundPath, stepRange, type Heard } from './acoustics'
@@ -52,6 +53,7 @@ export type Contact = Point & {
   strength: number
   priority: number
   reasons: Record<string, number>
+  personalReason?: string
   trail: Observation[]
   lastAim?: number
   clearedSince?: number
@@ -74,6 +76,9 @@ export type Option = { title: string; reason: string; score: number; factors: Re
 export function createMind() {
   return {
     contacts: [] as Contact[],
+    allies: [] as Ally[],
+    watch: undefined as Watch | undefined,
+    nextGuard: 0,
     team: station(),
     yieldSince: -1,
     sequence: 0,
@@ -493,6 +498,7 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
 }
 function lose(b: Battle, u: Unit, c: Contact) {
   c.visible = false
+  if (b.revision >= 32) c.personalReason = undefined
   c.lastLost = b.time
   c.cued = false
   c.lastAim = u.target?.s.id === c.id ? Math.min(0.75, u.aimed) : 0
@@ -575,7 +581,12 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
   const firing = b.time - v.lastShot < 1.45
   const facingMe = facing(v, u, d) > 0.94
   c.cue = firing ? (facingMe ? 'Firing this way' : 'Firing') : v.moving ? 'Moving' : v.stance
+  const obstructed = blocked(b, u, v)
+  const preference =
+    b.revision >= 32 ? personalPriority(b, u, v, firing, facingMe, obstructed) : undefined
+  if (preference) c.personalReason = Object.keys(preference)[0]
   c.reasons = {
+    ...preference,
     'In sight': 85,
     'Requested sector': u.mind.team.requests.some((id) => distance(b.signals[id].point, c) < 5) ? 6 : 0,
     'Guarding this sector':
@@ -586,7 +597,7 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
     Proximity: Math.max(0, 55 - d) * 0.47,
     'Close contact': d < 10 ? 18 : 0,
     'Already focused': u.target === v ? (u.mind.responses[0]?.end == null ? 16 : 11) : 0,
-    'Teammate in the way': blocked(b, u, v)
+    'Teammate in the way': obstructed
       ? u.target === v && u.mind.laneSince >= 0 && b.time - u.mind.laneSince > 0.78
         ? -42
         : -22
@@ -621,6 +632,7 @@ function prune(b: Battle, u: Unit) {
 }
 export function perceive(b: Battle, u: Unit) {
   listen(b, u)
+  if (b.revision >= 32) observeAllies(b, u, senses(u))
   const m = u.mind,
     now = b.time
   let best: Unit | undefined, primary: Contact | undefined

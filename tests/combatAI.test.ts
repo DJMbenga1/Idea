@@ -256,3 +256,201 @@ test('recorded 0.10 approaches keep their original behavior and new tactical dec
     ])
   assert.deepEqual(state(copy), state(b))
 })
+
+test('on either side, cautious and assertive soldiers choose different safe stops on the same lane', () => {
+  for (const side of [0, 1]) {
+    const picks = (['Cautious', 'Assertive'] as const).map((trait) => {
+      const { b, terrain } = lane('Balanced')
+      const u = b.units[side]
+      const mirror = (x: number) => (side ? 100 - x : x)
+      const near = wall(mirror(17), 30.8),
+        far = wall(mirror(24))
+      terrain(near, far)
+      u.trait = trait
+      u.social!.values.Initiative = 50
+      think(b, u)
+      assert(u.cover && u.mind.shelter)
+      assert.equal(u.mind.shelter, trait === 'Cautious' ? near : far)
+      assert.equal(u.mind.contacts.length, 0)
+      return distance(u, u.cover)
+    })
+    assert(picks[0] + 4 < picks[1])
+  }
+})
+
+test('a protective guard watches a visible reloader, then returns to the mission', () => {
+  for (const side of [0, 1]) {
+    const { b, terrain } = lane('Balanced', campaignRules, 2)
+    const [u, mate] = b.units.slice(side * 2)
+    u.trait = 'Protective'
+    Object.assign(mate, { x: u.x + (side ? -5 : 5), y: 37, reload: 2 })
+    const screen = { ...wall(u.x + (side ? -2 : 2)), h: 3 }
+    terrain(screen)
+    think(b, u)
+    assert(!u.mind.allies.some((a) => a.id === mate.s.id))
+    assert.equal(u.mind.watch?.ally, undefined)
+    terrain()
+    b.tick += hz
+    think(b, u)
+    assert.equal(u.mind.watch?.ally, mate.s.id)
+    assert.equal(u.mind.options[0].title, 'Watch teammate')
+    assert.match(u.mind.options[0].reason, /reloading/)
+    assert(!u.advancing && !u.target && !u.mind.primary && !u.shots)
+    mate.reload = 0
+    b.tick += hz / 2
+    think(b, u)
+    assert.equal(u.mind.watch?.ally, undefined)
+    assert(u.advancing)
+  }
+})
+
+test('personal scores influence helping, with a deadline, cooldown and immediate capture override', () => {
+  const { b, u } = lane('Balanced', campaignRules, 2)
+  u.trait = 'Methodical'
+  Object.assign(b.units[1], { x: 16, y: 32, jam: 3 })
+  Object.assign(u.social!.values, { Empathy: 20, Cooperation: 30 })
+  think(b, u)
+  assert(u.advancing)
+  Object.assign(u.social!.values, { Empathy: 85, Cooperation: 90 })
+  b.tick += hz
+  think(b, u)
+  const until = u.mind.watch!.until
+  assert(until > b.time)
+  b.tick = Math.ceil(until * hz)
+  think(b, u)
+  assert(u.advancing && !u.mind.watch)
+  b.tick += 4 * hz
+  think(b, u)
+  assert.equal(u.mind.options[0].title, 'Watch teammate')
+  b.progress[1] = 3
+  think(b, u)
+  assert(u.advancing && !u.mind.watch)
+})
+
+test('two visible shooters split priorities between self-preservation and protecting a teammate', () => {
+  for (const trait of ['Protective', 'Cautious'] as const) {
+    const { b, u, v } = lane('Hold', campaignRules, 2)
+    u.trait = trait
+    u.social!.values.Empathy = 50
+    u.x = 20
+    const mate = b.units[1],
+      flank = b.units[3]
+    Object.assign(mate, { x: 22, y: 43, reload: 1 })
+    Object.assign(v, { x: 33, y: 35, face: Math.PI, lastShot: b.time })
+    Object.assign(flank, { x: 35, y: 38, face: Math.atan2(5, -13), lastShot: b.time })
+    perceive(b, u)
+    assert.equal(u.mind.contacts.filter((c) => c.visible).length, 2)
+    assert.equal(u.target?.s.id, trait === 'Protective' ? flank.s.id : v.s.id)
+    assert.equal(currentContact(u)?.id, u.target?.s.id)
+    assert.equal(u.shots, 0)
+  }
+})
+
+test('a watchful soldier scans a different sector from a teammate at the same stop', () => {
+  const { b, u, terrain } = lane('Balanced', campaignRules, 2)
+  u.trait = 'Watchful'
+  u.social!.values.Cooperation = 90
+  terrain(wall(20))
+  Object.assign(b.units[1], { x: 16, y: 37, face: 1.27 })
+  think(b, u)
+  assert(u.cover)
+  Object.assign(u, { x: u.cover.x, y: u.cover.y, face: Math.PI })
+  b.tick += hz
+  think(b, u)
+  const point = u.mind.watch?.point
+  assert(point && point.y < u.y - 5)
+  assert.equal(u.mind.options[0].title, 'Use cover')
+  assert(!u.target && !u.shots)
+})
+
+test('a methodical soldier uses a sheltered pause for a partial magazine change', () => {
+  for (const trait of ['Methodical', 'Assertive'] as const) {
+    const { b, u, terrain } = lane('Balanced')
+    u.trait = trait
+    terrain(wall(20))
+    u.inserted!.rounds = Math.floor(u.inserted!.capacity! * 0.4)
+    think(b, u)
+    assert(u.cover && !u.reload)
+    Object.assign(u, { x: u.cover.x, y: u.cover.y })
+    b.tick += hz
+    think(b, u)
+    assert.equal(u.reload > 0, trait === 'Methodical')
+    if (u.reload) {
+      b.tick += hz * 2
+      think(b, u)
+      assert(u.cover && !u.advancing)
+    }
+  }
+})
+
+test('a blocked sighting can prompt a short move to another protected angle without tracking a hidden unit', () => {
+  for (const trait of ['Assertive', 'Cautious'] as const) {
+    const { b, u, v, terrain } = lane('Balanced')
+    u.trait = trait
+    Object.assign(u, { x: 19.68, y: 35 })
+    Object.assign(v, { x: 37, y: 35 })
+    perceive(b, u)
+    assert(u.target)
+    const screen = { ...wall(21), h: 3 }
+    const next = { ...wall(21), y: 38.5, d: 4 }
+    terrain(screen, next)
+    u.mind.shelter = screen
+    u.mind.coverKind = 'stone wall'
+    u.cover = { x: u.x, y: u.y }
+    u.leaveAt = 10
+    u.mind.settledAt = b.time
+    b.tick++
+    perceive(b, u)
+    assert(!u.target)
+    Object.assign(v, { x: 98, y: 5 })
+    b.tick += hz / 2
+    think(b, u)
+    assert.equal(currentContact(u)?.x, 37)
+    assert.equal(u.mind.shelter, trait === 'Assertive' ? next : screen)
+    if (trait === 'Assertive') {
+      assert.match(u.mind.options[0].reason, /another angle/)
+      assert(u.cover && distance(u, u.cover) <= 7)
+      assert(!sight(b.boxes, b.terrain, u.cover, currentContact(u)!, 0.73, 1.45))
+      assert(sight(b.boxes, b.terrain, u.cover, currentContact(u)!, 1.43, 1.05))
+    }
+    assert(!u.target && !u.shots)
+  }
+})
+
+test('one visible helper watches a jammed teammate and a sighting immediately interrupts the watch', () => {
+  for (const rules of ['0.11.0', campaignRules] as const) {
+    const { b, u, v } = lane('Balanced', rules, 3)
+    const [, mate, second] = b.units
+    u.trait = second.trait = 'Protective'
+    Object.assign(mate, { x: 16, y: 38, jam: 2 })
+    Object.assign(second, { x: 10, y: 34 })
+    think(b, u)
+    think(b, second)
+    assert.equal(u.mind.watch?.ally, rules === '0.11.0' ? undefined : mate.s.id)
+    assert.equal(second.mind.watch?.ally, undefined)
+    assert.equal(u.mind.contacts.length, 0)
+    Object.assign(v, { x: 24, y: 31 })
+    b.tick++
+    think(b, u)
+    assert.equal(u.target?.s.id, v.s.id)
+    assert(!u.mind.watch && !u.shots)
+  }
+})
+
+test('a watchful observer prioritizes the flank while a methodical one prefers the open stationary shot', () => {
+  for (const trait of ['Watchful', 'Methodical'] as const) {
+    const { b, u, v } = lane('Hold', campaignRules, 2)
+    const flank = b.units[3]
+    u.trait = trait
+    Object.assign(u, { x: 25, face: 0.62 })
+    Object.assign(b.units[1], { x: 10, y: 10 })
+    Object.assign(v, { x: 38, y: 35, face: 0, moving: false })
+    Object.assign(flank, { x: 30, y: 48, face: 0, moving: true })
+    perceive(b, u)
+    assert.equal(u.mind.contacts.filter((c) => c.visible).length, 2)
+    const chosen = currentContact(u)!
+    assert.equal(chosen.id, trait === 'Watchful' ? flank.s.id : v.s.id)
+    assert.equal(chosen.personalReason, trait === 'Watchful' ? 'Flank threat' : 'Clear stationary shot')
+    assert(chosen.reasons[chosen.personalReason!] > 0)
+  }
+})

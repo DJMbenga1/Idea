@@ -504,7 +504,9 @@ export class Battle {
     this.revision = warfareRules(rules)
       ? rules === '0.10.0'
         ? 30
-        : 31
+        : rules === '0.11.0'
+          ? 31
+          : 32
       : rules === '0.9.9'
         ? 29
         : rules === '0.9.8' || rules === '0.9.7'

@@ -337,6 +337,17 @@ impact to follow a major injury at half speed. Press J again for the next one. T
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
 
+# Combat personalities · v0.11.1
+
+Watch two soldiers approach the same wall. An Assertive soldier takes longer steps and moves
+on sooner. A Cautious soldier prefers short crossings and solid shelter. A Methodical soldier uses
+a pause to check a firing lane or replace a low magazine. A Watchful soldier checks an open flank.
+A Protective soldier may stop to watch over a teammate who is reloading or giving first aid.
+
+Look for Watch teammate in Intent. Seeing the teammate finish, spotting a threat or running out of
+time ends the watch. When several threats are visible, check Contacts → Threat priority to see
+how the soldier chose a target. People shows individual tendencies within each temperament.
+
 # Cover and movement · v0.11
 
 Both sides use nearby cover on the way to an objective. Soldiers check their flanks, pause at

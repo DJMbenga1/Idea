@@ -88,6 +88,7 @@ import {
   toPlan,
   changeSquad,
 } from './scenario'
+import { tendencies } from './temperament'
 import { personalities } from './judgment'
 const key = 'blackridge.playground.v2'
 const fieldSetup = () => defaults(daylight)
@@ -110,6 +111,7 @@ function Team({
   side,
   change,
   medical,
+  newTactics,
   personal,
   lived,
   relations,
@@ -122,6 +124,7 @@ function Team({
   school: boolean
   relations: boolean
   lived: boolean
+  newTactics: boolean
   personal: boolean
   medical: boolean
   squad: Squad
@@ -427,7 +430,9 @@ function Team({
               <Shield size={15} />
               {selected.plates ? 'Remove vest' : 'Equip vest'}
             </button>
-            <p className="personalityNote">{personalities[selected.trait]}</p>
+            <p className="personalityNote">
+              {newTactics ? tendencies[selected.trait] : personalities[selected.trait]}
+            </p>
             {lived && (
               <div className="historyEditor">
                 {nights && (
@@ -1528,7 +1533,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Cover and movement</option>
+                  <option value={campaignRules}>v{campaignRules} — Combat personalities</option>
+                  <option value="0.11.0">v0.11.0 — Cover and movement</option>
                   <option value="0.10.0">v0.10.0 — Emergent warfare</option>
                   <option value="0.9.9">v0.9.9 — Magazine compatibility</option>
                   <option value="0.9.8">v0.9.8 — Field lighting</option>
@@ -1768,6 +1774,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   lived={school || version === '0.9.3' || version === '0.9.2'}
                   school={school}
                   relations={school || version === '0.9.3'}
+                  newTactics={version === campaignRules}
                   personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
                   medical={
                     livingRules(version) ||
