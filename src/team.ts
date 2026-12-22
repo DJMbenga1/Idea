@@ -1,3 +1,4 @@
+import { edge } from './attributes'
 import {
   recall,
   knownDown,
@@ -157,7 +158,8 @@ function enqueue(v: Unit, msg: Message) {
     v.mind.messages.sort((a, b) => a.at - b.at)
   }
 }
-const delay = (from: Unit, to: Unit) => 0.25 + distance(from, to) * 0.018 + from.stress * 0.008
+const delay = (from: Unit, to: Unit) =>
+  (0.25 + distance(from, to) * 0.018 + from.stress * 0.008) * (1 - edge(from.s, 'Teamwork') * 0.02)
 export function radioMode(b: Battle, u: Unit) {
   return b.plan.radio?.[u.side] ?? 'Full'
 }

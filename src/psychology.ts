@@ -1,3 +1,4 @@
+import { edge } from './attributes'
 import { clamp } from './model'
 import type { Battle, Unit } from './sim'
 import type { Contact, Option } from './perception'
@@ -27,7 +28,9 @@ function roll(b: Battle, u: Unit) {
 export const experience = (u: Unit) => Math.min(1, u.s.ops / 18)
 export function strain(u: Unit) {
   return clamp(
-    0.11 +
+    0.11 -
+      edge(u.s, 'Discipline') * 0.005 -
+      edge(u.s, 'Decisions') * 0.008 +
       (15 - u.s.stats.Composure) * 0.021 +
       (14 - u.s.stats.Awareness) * 0.012 +
       u.stress * 0.006 +
@@ -44,7 +47,8 @@ export function strain(u: Unit) {
 export function reaction(u: Unit) {
   return clamp(
     0.213 +
-      0.14 +
+      0.14 -
+      edge(u.s, 'Reflexes') * 0.009 +
       (15 - u.s.stats.Awareness) * 0.011 -
       experience(u) * 0.065 +
       u.stress * 0.0028 +

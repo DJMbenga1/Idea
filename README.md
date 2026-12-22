@@ -10,6 +10,31 @@ The overview combines the morning report, a dithered aerial photograph of the Or
 
 Use **1–9** to switch sections, **↑ / ↓** on Overview to select a contract and **Enter** to review it. **Esc** closes a file. **M** opens the manual, **P** the playground, **S** settings, **+** recruitment and **N** the advance-day confirmation. These shortcuts are inactive during battle.
 
+## v0.9.0 · Soldier careers
+
+Select a name in **Personnel**, a debrief or the duty roster. Applicants have a file under **Recruitment**. Use **[** and **]** to move between people and **Esc** to close a file. A soldier keeps the same record during captivity, after medical retirement and after death. If the company folds, open **Service archive** on the final screen.
+
+- **Profile** shows the posting and personal history each operator brought to Blackridge, a staff assessment and 24 grades across Combat, Mental and Physical. Select a grade to see its effect. Changes beside each grade are measured since the file opened. Endurance is a long-term attribute. Fitness is today's readiness.
+- **Career** keeps every new deployment, the people present, field contributions, weapons, awards, pay agreements and major events. Search by operation, location or teammate, or filter for a type of event. Select a ribbon for its citation. **Read in order** groups the record into chapters of ten deployments. **Download record** saves a printable HTML copy. The copy contains the visible career history and cannot be loaded as a campaign.
+- **Statistics** breaks performance down by weapon, activity and outcome. Select a bar in the last 50 field ratings to open that operation. The service log outlives the rolling window of 30 full replays.
+- **Relationships** tracks shared deployments, friendship and strain from each operator's perspective. A teammate's name opens his file. Leadership, stress, repeated support and caring for casualties can all change a soldier's temperament.
+- **Medical** records treatment, loss, counselling, clearance and permanent scars. A severe wound can cost one point of agility, coordination, reflexes or stamina and lower its training ceiling. Limb loss ends field service.
+- **Development** offers seven specialties. Selecting one sets the focus to its weaker skill. Each grade retains its own progress. Paid training costs $40 per day and runs on healthy days at base. Learning rates reflect age, aptitude, professionalism and specialty. Qualifications require three deployments and grades of 14 in both skills. A qualified engineer's Explosives grade sets the survey fee for a victory at the depot or a damaged site.
+- **Promotion** is a management decision at 3, 10, 25 and 50 deployments. Sergeant requires a qualification. The two senior ranks also require Leadership 12. Field command and medic assignments are separate. Birthdays affect judgment and, later, physical ability.
+- **Contract** handles starting terms and reviews after five more deployments or a promotion. Make an offer in $5 steps. A second refusal suspends talks for three days. An overdue review reduces morale at weekly checks. Signing fees stay fixed. Professionalism, loyalty, ambition, injury proneness, potential ability and psychological resilience remain hidden.
+
+### Try a veteran squad
+
+The regular standalone edition starts a new company when there is no saved game. The optional veteran edition opens Marek Voss's file after 50 simulated deployments. It uses its own browser save slot. **Settings → Restore veteran campaign** resets only that example. To build both editions from source after installing dependencies, run the following commands.
+
+```sh
+npm run build
+npx tsx scripts/careers.ts > dist/company.json
+node scripts/standalone.mjs dist/company.json
+```
+
+The script uses seed 1988, hires a five-person detail, chooses low-risk contracts, rests the squad, buys equipment, negotiates pay and reloads the campaign after each result. Combat is resolved by the normal simulation. Other seeds may end a career early. The example run illustrates the record system and does not estimate survival odds.
+
 ## Cold War campaign
 
 - **Pick a client each morning.** Each army offers two contracts, including one against a two-person patrol. On day one, choose Dustfall for the U.S. Army or Sawmill for the Soviet Army. You can switch clients the next day. The four sectors rotate through the risk levels, with 12 named operations in total.
@@ -129,7 +154,7 @@ Choose **Playground → Medic drill → Start battle**. Pause, open **Inspector*
 
 - **Medics.** Open **Personnel** and select an operator to assign or stand down a medic. In Playground use the **Field medic** selector for each team. Medics carry three dressings and take 35% less time to treat an injury. Anyone can still give first aid. A medic can drag a stable casualty, and an operator can pull out a close friend they just treated. The rescuer moves more slowly and needs both hands. Fire can force them to let go. An evacuated operator stays out of the fight and needs one fewer day of medical leave, with at least one day remaining.
 - **Trauma and survivor’s guilt.** Injuries, breakdowns, captivity and witnessing a teammate fall and later die can affect future deployments. Losing a close friend leaves more guilt. Trauma and guilt lower the breaking point. Repeated exposure can bring on PTSD symptoms, including a startle response that interrupts aim. The percentages and thresholds are fictional game mechanics.
-- **Recovery and lasting change.** Check an operator’s **After combat** section for symptoms, the last loss and any permanent temperament change. Days off ease trauma and guilt. Counselling costs **$120** once per operator per day and also reduces resentment. A change in temperament from severe trauma, guilt or repeated rescues persists after recovery.
+- **Recovery and lasting change.** Check **Medical** for symptoms, the last loss and temperament changes. Days off ease trauma and guilt. Counselling costs **$120** once per operator per day and also reduces resentment. A change in temperament from severe trauma, guilt or repeated rescues persists after recovery.
 - **Rivalries.** A missed request for support or a friendly-fire injury can build resentment toward a specific teammate. At 25% that person is listed as a rival. Resentment weakens trust and friendship from the affected operator’s perspective. Reliable support and first aid can repair the relationship.
 - **Prisoners of war.** Isolated soldiers who see an opponent can surrender when overwhelmed. Securing the field puts surrendered enemies in your custody. Otherwise your surrendered operators become prisoners and keep their roster slots. **Personnel → Prisoners of war** offers a one-for-one exchange with the holding army, a **$600** negotiated return or a voluntary release. Captured operators return six days after capture and held enemies go home after seven days if no earlier action is taken.
 
@@ -404,7 +429,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.8.3 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New battles use v0.8.4. Completed campaign results stay on file. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.8.4 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign battles use v0.9.0 with soldier attributes, shifting weather and illumination flares. Playground keeps the v0.8.4 presets and their original balance. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

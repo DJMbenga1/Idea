@@ -1,4 +1,20 @@
 import {
+  anniversary,
+  bondChange,
+  enlist,
+  entry,
+  gain,
+  qualify,
+  recordTour,
+  register,
+  suspended,
+  trainingLimit,
+  rememberWound,
+  restoreCareers,
+  type File,
+} from './career'
+import { labelOf, rating } from './attributes'
+import {
   cash,
   missions,
   type Mission,
@@ -10,7 +26,6 @@ import {
   soldier,
   weapons,
   rank,
-  type Skill,
   type Soldier,
   type RecordBattle,
   type Ruin,
@@ -60,6 +75,7 @@ export type Report = {
 export type Captive = { soldier: Soldier; by: Faction; since: number; returnDay: number }
 export type Prisoner = { id: string; name: string; army: Faction; since: number }
 export interface Company {
+  files: Record<number, File>
   captives?: Captive[]
   prisoners?: Prisoner[]
   day: number
@@ -96,25 +112,27 @@ const formerNames: Record<string, string> = {
 }
 export function loadCompany(raw: string | null): Company {
   if (!raw) return createCompany()
-  return (
+  return restoreCareers(
     JSON.parse(raw, (_, value) =>
       typeof value === 'string'
         ? value.replace(/\b(Anja|Amina|Nora|Mira|Awa|Maeve)(?= )/g, (name) => formerNames[name])
         : value,
-    ) ?? createCompany()
+    ) ?? createCompany(),
   )
 }
 export const maxTeam = 12
 export const strength = (c: Company) => c.team.length + (c.captives?.length ?? 0)
 export const payroll = (c: Company) => c.team.reduce((sum, s) => sum + s.pay + (s.training ? 40 : 0), 0)
-export const available = (c: Company) => c.pool.filter((s) => c.rep >= 30 || s.pay <= 150)
+export const available = (c: Company) =>
+  c.pool.filter((s) => c.rep >= 30 || (c.files[s.id]?.contract.base ?? s.pay) <= 150)
 export const bankrupt = (c: Company) =>
   c.funds < 0 || (!strength(c) && !available(c).some((s) => s.fee <= c.funds))
-export function createCompany(): Company {
+export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Company {
   const founders = [soldier(0), soldier(1)]
   founders[0].bonds = { 1: 75 }
   founders[1].bonds = { 0: 75 }
-  return {
+  const c: Company = {
+    files: {},
     day: 1,
     funds: 8000,
     control: {},
@@ -127,7 +145,7 @@ export function createCompany(): Company {
     fallen: [],
     reports: [],
     victories: 0,
-    seed: Math.floor(Math.random() * 4294967296),
+    seed,
     ledger: [{ day: 1, text: 'Founding capital', amount: 8000 }],
     inbox: [
       {
@@ -153,6 +171,9 @@ export function createCompany(): Company {
       },
     ],
   }
+  for (const s of c.team) enlist(c, s)
+  for (const s of c.pool) register(c, s)
+  return c
 }
 export function mail(c: Company, title: string, body: string, link: Page) {
   c.inbox.unshift({ day: c.day, title, body, link, read: false })
@@ -164,9 +185,17 @@ export function post(c: Company, text: string, amount: number) {
 }
 export function hire(c: Company, id: number) {
   const s = available(c).find((p) => p.id === id)
-  if (!s || c.funds < s.fee || strength(c) >= maxTeam) return
+  if (
+    !s ||
+    c.battle ||
+    (c.files[id] && suspended(c.files[id], c.day)) ||
+    c.funds < s.fee ||
+    strength(c) >= maxTeam
+  )
+    return
   if (!c.team.length) c.leader = id
   c.team.push(s)
+  enlist(c, s)
   c.pool = c.pool.filter((p) => p !== s)
   post(c, 'Signed ' + s.name, -s.fee)
 }
@@ -183,17 +212,7 @@ export function equip(c: Company, id: number, item: number) {
     s.gun = item
   }
 }
-export function develop(s: Soldier, points: number) {
-  if (s.stats[s.focus] >= 20) return
-  s.progress += points
-  if (s.progress >= 100) {
-    const focus: Skill = s.focus
-    s.stats[focus]++
-    s.progress -= 100
-    if (s.stats[focus] === 20) s.training = false
-    return focus
-  }
-}
+export const develop = gain
 export const counsellingCost = 120
 export const releaseCost = 600
 export function counsel(c: Company, id: number) {
@@ -202,12 +221,29 @@ export function counsel(c: Company, id: number) {
   if (!s.history.trauma && !s.history.guilt && !Object.keys(s.history.resentment).length) return
   post(c, 'Counselling · ' + last(s), -counsellingCost)
   recoverHistory(s, true)
+  entry(
+    register(c, s),
+    c.day,
+    'Character',
+    'Attended counselling',
+    'Follow-up care at company headquarters.',
+  )
   s.history.counselledDay = c.day
 }
 
+function returned(c: Company, s: Soldier, since: number) {
+  entry(
+    register(c, s),
+    c.day,
+    'Service',
+    'Returned from captivity',
+    'Held for ' + (c.day - since) + ' days.',
+  )
+}
 function repatriate(c: Company, entry: Captive) {
   c.captives = c.captives!.filter((v) => v !== entry)
   const s = entry.soldier
+  returned(c, s, entry.since)
   if (!c.team.length) c.leader = s.id
   c.team.push(s)
   mail(
@@ -244,9 +280,17 @@ export function advance(c: Company, deployed: number[] = []) {
   const expense = payroll(c)
   if (expense) post(c, 'Daily pay & training', -expense)
   c.day++
+  for (const held of c.captives ?? []) anniversary(c, held.soldier)
   for (const s of c.team) {
+    const file = register(c, s)
+    anniversary(c, s)
+    if (file.contract.due <= s.ops && c.day % 7 === 0) {
+      s.morale = clamp(s.morale - 2 - Math.floor(file.traits.ambition / 4))
+    }
     if (deployed.includes(s.id)) continue
     recoverHistory(s)
+    if (s.history && s.history.trauma > 0 && file.traits.coping > 13)
+      s.history.trauma = clamp(s.history.trauma - 1)
     if (s.recovery) {
       s.recovery = s.recovery.filter((w) => --w.days > 0)
       if (!s.recovery.length) delete s.recovery
@@ -254,6 +298,13 @@ export function advance(c: Company, deployed: number[] = []) {
     if (s.days) {
       s.days--
       if (!s.days) {
+        entry(
+          file,
+          c.day,
+          'Medical',
+          'Cleared for duty',
+          s.injury + (s.recovery ? ' · Light duties recommended.' : ' · Returned to full duty.'),
+        )
         s.injury = ''
         mail(
           c,
@@ -266,22 +317,25 @@ export function advance(c: Company, deployed: number[] = []) {
         )
       }
     } else if (s.training) {
-      const skill = develop(s, 25)
+      const skill = develop(s, 25, file, c.day)
+      const cert = qualify(s, file, c.day)
+      if (cert) mail(c, last(s) + ' qualified', cert + ' field assessment passed.', 'Personnel')
       if (skill)
         mail(
           c,
           last(s) + ' completed training',
-          skill + ' has improved to ' + s.stats[skill] + '/20.',
+          labelOf(skill) + ' has improved to ' + rating(s, skill) + '/20.',
           'Training',
         )
     }
-    s.fitness = clamp(s.fitness + (s.training && !s.days ? 15 : 35))
+    s.fitness = clamp(s.fitness + (s.training && !s.days ? 15 : 35) + (rating(s, 'Recovery') - 12))
     s.morale = clamp(s.morale + 3)
   }
   for (const entry of c.captives ?? []) if (c.day >= entry.returnDay) repatriate(c, entry)
   for (const prisoner of c.prisoners ?? [])
     if (c.day - prisoner.since >= 7) releasePrisoner(c, prisoner.id)
   if ((c.day - 1) % 4 === 0) {
+    for (const candidate of c.pool) delete c.files[candidate.id]
     c.pool = []
     while (c.pool.length < 4) {
       const s = soldier(c.next++)
@@ -289,8 +343,10 @@ export function advance(c: Company, deployed: number[] = []) {
         !c.team.some((p) => p.face === s.face) &&
         !c.captives?.some((p) => p.soldier.face === s.face) &&
         !c.pool.some((p) => p.face === s.face)
-      )
+      ) {
         c.pool.push(s)
+        register(c, s)
+      }
     }
     mail(
       c,
@@ -332,6 +388,7 @@ function updateBonds(c: Company, deployed: Unit[]) {
       const attachment = s.bonds?.[id] ?? 0
       if (mate.dead || mate.lost) {
         if (attachment >= 50) {
+          bondChange(c, s, mate.s, attachment, 0, mate.dead ? 'Killed in action.' : 'Medically retired.')
           const penalty = Math.min(s.morale, Math.round(attachment / 5))
           s.morale -= penalty
           mail(
@@ -362,6 +419,8 @@ function updateBonds(c: Company, deployed: Unit[]) {
             Math.min(8, supported * 2) +
             (aid ? 20 : 0),
         )
+        const tension = s.history?.resentment[id] ?? 0
+        bondChange(c, s, mate.s, attachment - (u.s.history?.resentment[id] ?? 0), s.bonds[id] - tension)
       }
     }
   }
@@ -403,6 +462,7 @@ export function settle(c: Company, b: Battle) {
   const deployed: number[] = []
   let cost = 0
   const roster = b.allies.filter((v) => v.convoyIndex == null)
+  const participants = new Map(c.team.map((s) => [s.id, s]))
   const field = roster.filter((u) => !u.reserve)
   if (b.revision >= 13 && win && !m.rescue) {
     for (const v of b.units)
@@ -420,11 +480,13 @@ export function settle(c: Company, b: Battle) {
   }
   for (const u of roster) {
     const s = c.team.find((p) => p.id === u.s.id)!
+    const file = register(c, s)
     const captured = b.revision >= 13 && !win && u.human.surrendered && !u.dead && !u.lost
     const notes: string[] = b.revision >= 14 ? careHistory(u, field) : []
     if (!u.reserve) {
       deployed.push(s.id)
       s.ops++
+      rememberWound(s, u, file, c.day)
       s.kills += u.kills
       cost += (u.shots + u.duds) * 2
       s.fitness = clamp(s.fitness - 20 - u.fatigue * 0.28)
@@ -474,6 +536,8 @@ export function settle(c: Company, b: Battle) {
     if (b.revision >= 13 && !u.reserve && !u.dead && !u.lost) {
       if (u.evacuations) notes.push('Medical evacuations · ' + u.evacuations)
       notes.push(...recordService(s, u, field, c.day, captured))
+      if (s.history && s.history.trauma > 0 && u.breakdowns && file.traits.coping > 14)
+        s.history.trauma = clamp(s.history.trauma - 2)
       if (captured) {
         s.training = false
         c.captives ??= []
@@ -488,7 +552,7 @@ export function settle(c: Company, b: Battle) {
       }
     }
     const improvement =
-      !captured && !u.dead && !u.lost && !u.reserve ? develop(s, win ? 50 : 30) : undefined
+      !captured && !u.dead && !u.lost && !u.reserve ? develop(s, win ? 50 : 30, file, c.day) : undefined
     results.push({
       id: s.id,
       name: s.name,
@@ -512,7 +576,7 @@ export function settle(c: Company, b: Battle) {
             1,
             10,
           ),
-      improvement,
+      improvement: improvement ? labelOf(improvement) : undefined,
     })
   }
   if (b.revision >= 12) updateBonds(c, field)
@@ -522,12 +586,29 @@ export function settle(c: Company, b: Battle) {
     else c.control[m.map] = win ? m.client : m.enemy
   }
   if (!partial) c.standing = afterContract(c.standing, m, win)
+  // A client can pay for one post-operation survey at the depot or a damaged site.
+  const survey =
+    win && !m.rescue && (m.map === 1 || b.collapses.length || b.rubble.length)
+      ? field
+          .filter(
+            (u) => !u.down && !u.dead && !u.lost && c.files[u.s.id].qualifications.includes('Engineer'),
+          )
+          .sort((a, b) => rating(b.s, 'Explosives') - rating(a.s, 'Explosives'))[0]
+      : undefined
+  const allowance = survey ? rating(survey.s, 'Explosives') * 10 : 0
+  if (survey) {
+    post(c, 'Site inspection · ' + last(survey.s), allowance)
+    const note = 'Explosives survey · ' + cash(allowance)
+    const result = results.find((v) => v.id === survey.s.id)!
+    ;(result.notes ??= []).push(note)
+    entry(c.files[survey.s.id], c.day, 'Service', 'Site inspection', m.name + ' · ' + note)
+  }
   if (income) post(c, m.name + ' · ' + m.client, income)
   if (cost) post(c, m.name + ' · medical & ammunition', -cost)
   c.reports.unshift({
     ...(m.rescue ? { crew: rescueReport(b) } : {}),
     day: c.day,
-    income,
+    income: income + allowance,
     cost,
     rep,
     results,
@@ -552,6 +633,29 @@ export function settle(c: Company, b: Battle) {
                 ? 'The enemy patrol is out of action.'
                 : 'No operators remain in the fight.',
   })
+  for (const u of field) {
+    const row = results.find((v) => v.id === u.s.id)!
+    const s = participants.get(u.s.id)!
+    recordTour(c, s, u, b, c.reports[0], row)
+    const f = c.files[s.id]
+    if (c.team.includes(s) && row.improvement && rating(s, s.focus) >= trainingLimit(f, s.focus))
+      mail(
+        c,
+        last(s) + ' reached his training limit',
+        labelOf(s.focus) + ' is at its maximum. Choose another skill in Development.',
+        'Personnel',
+      )
+    if (c.team.includes(s) && s.ops === f.contract.due)
+      mail(
+        c,
+        last(s) + ' requests a pay review',
+        s.name +
+          ' has completed ' +
+          s.ops +
+          ' deployments. Open his personnel file to discuss daily pay.',
+        'Personnel',
+      )
+  }
   // Keep the one-time rescue available after it ages out of the recent reports.
   if (m.rescue) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)
@@ -562,7 +666,7 @@ export function settle(c: Company, b: Battle) {
     'Operation ' + m.name + ' · ' + b.outcome,
     bulletin(m, b.outcome) +
       ' Field return ' +
-      cash(income - cost) +
+      cash(income + allowance - cost) +
       ' before payroll. ' +
       results.filter((r) => r.status === 'Killed').length +
       ' killed. Review individual performance and the battle replay.',

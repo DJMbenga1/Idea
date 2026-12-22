@@ -1,4 +1,6 @@
 import { forecastText } from './weather'
+import { changeFocus, ranks, suspended, trainingLimit } from './career'
+import { disciplines, labelOf, rating, type Attribute } from './attributes'
 import { forecast } from './environment'
 import { type ReactNode, useState, useEffect, useRef } from 'react'
 import {
@@ -24,8 +26,6 @@ import {
   type Order,
   type Plan,
   type Route,
-  type Skill,
-  temperaments,
   attributes,
   ready,
   cash,
@@ -46,8 +46,7 @@ import {
   type Report,
   maxTeam,
   strength,
-  counsel,
-  counsellingCost,
+  bankrupt,
   secureReturn,
   releasePrisoner,
   releaseCost,
@@ -218,14 +217,20 @@ function SoldierRow({ s, ui, full = false }: { s: Soldier; ui: UI; full?: boolea
       <Avatar s={s} />
       <div className="name">
         <b>{s.name}</b>
-        <small>{role(s, ui.c.leader)}</small>
+        <small>
+          {full ? ranks[ui.c.files[s.id].grade] + ' · ' : ''}
+          {role(s, ui.c.leader)}
+        </small>
       </div>
       {full && (
         <>
           <div className="col desktop">
             {weapons[s.gun].name} {s.plates && <ShieldCheck size={14} />}
           </div>
-          <div className="col desktop">{s.ops} ops</div>
+          <div className="col desktop">
+            {s.ops} ops{' '}
+            {s.ops >= ui.c.files[s.id].contract.due && <small className="gold">Pay review</small>}
+          </div>
           <div className="col tablet">{cash(s.pay)}/day</div>
         </>
       )}
@@ -742,7 +747,7 @@ export function Personnel({ ui }: { ui: UI }) {
         </Metric>
         <Metric title="Ready">{c.team.filter(ready).length}</Metric>
         <Metric title="Daily cost">{cash(payroll(c))}</Metric>
-        <button className="primary" onClick={() => ui.go('Recruitment')}>
+        <button className="primary" disabled={bankrupt(c)} onClick={() => ui.go('Recruitment')}>
           <UserPlus />
           Recruit
         </button>
@@ -756,13 +761,13 @@ export function Personnel({ ui }: { ui: UI }) {
               <div key={s.id} className="row">
                 <Avatar s={s} />
                 <div className="name">
-                  <b>{s.name}</b>
+                  <button onClick={() => ui.profile(s.id)}>{s.name} ›</button>
                   <small>
                     Held by the {armies[by]} · Returns {date(returnDay)}
                   </small>
                 </div>
                 <span className="spacer" />
-                {match && (
+                {match && !bankrupt(c) && (
                   <button
                     className="primary"
                     onClick={() => ui.change((d) => secureReturn(d, s.id, match.id))}
@@ -772,7 +777,7 @@ export function Personnel({ ui }: { ui: UI }) {
                 )}
                 <button
                   className="secondary"
-                  disabled={c.funds < releaseCost}
+                  disabled={bankrupt(c) || c.funds < releaseCost}
                   onClick={() => ui.change((d) => secureReturn(d, s.id))}
                 >
                   Negotiate · {cash(releaseCost)}
@@ -789,7 +794,11 @@ export function Personnel({ ui }: { ui: UI }) {
                 <small>In our custody · Automatic release {date(p.since + 7)}</small>
               </div>
               <span className="spacer" />
-              <button className="secondary" onClick={() => ui.change((d) => releasePrisoner(d, p.id))}>
+              <button
+                className="secondary"
+                disabled={bankrupt(c)}
+                onClick={() => ui.change((d) => releasePrisoner(d, p.id))}
+              >
                 Release prisoner
               </button>
             </div>
@@ -813,7 +822,7 @@ export function Personnel({ ui }: { ui: UI }) {
         <section className="panel">
           <PanelTitle title="Medical retirements" />
           {c.retired.map((s) => (
-            <div key={s.id} className="row">
+            <button key={s.id} className="row archiveName" onClick={() => ui.profile(s.id)}>
               <Avatar s={s} />
               <div className="name">
                 <b>{s.name}</b>
@@ -821,7 +830,8 @@ export function Personnel({ ui }: { ui: UI }) {
               </div>
               <span className="spacer" />
               <small>{s.ops} operations</small>
-            </div>
+              <ChevronRight size={16} />
+            </button>
           ))}
         </section>
       )}
@@ -829,12 +839,13 @@ export function Personnel({ ui }: { ui: UI }) {
         <section className="panel">
           <PanelTitle title="In memoriam" />
           {c.fallen.map((s) => (
-            <div className="row" key={s.id}>
+            <button key={s.id} className="row archiveName" onClick={() => ui.profile(s.id)}>
               <Avatar s={s} />
               {s.name}
               <span className="spacer" />
               <small>{s.ops} operations</small>
-            </div>
+              <ChevronRight size={16} />
+            </button>
           ))}
         </section>
       )}
@@ -846,7 +857,7 @@ function Stats({ s }: { s: Soldier }) {
     <div className="stats">
       {attributes.map((a) => (
         <div key={a}>
-          <span>{a}</span>
+          <span>{labelOf(a)}</span>
           <b className={s.stats[a] >= 15 ? 'green' : ''}>{s.stats[a]}</b>
         </div>
       ))}
@@ -863,13 +874,15 @@ export function Recruit({ ui }: { ui: UI }) {
       <div className="grid">
         {c.pool.map((s) => {
           const locked = !available(c).includes(s)
-          const reason = locked
-            ? 'Requires rank 2'
-            : c.funds < s.fee
-              ? 'Insufficient funds'
-              : strength(c) >= maxTeam
-                ? 'Roster full'
-                : ''
+          const reason = suspended(c.files[s.id], c.day)
+            ? 'Talks suspended'
+            : locked
+              ? 'Requires rank 2'
+              : c.funds < s.fee
+                ? 'Insufficient funds'
+                : strength(c) >= maxTeam
+                  ? 'Roster full'
+                  : ''
           return (
             <div key={s.id} className="panel padding flow">
               <div className="profile">
@@ -882,6 +895,9 @@ export function Recruit({ ui }: { ui: UI }) {
                 </div>
               </div>
               <Stats s={s} />
+              <button className="secondary wide" onClick={() => ui.profile(s.id)}>
+                Personnel file · Discuss terms
+              </button>
               <button
                 className="primary wide"
                 disabled={!!reason}
@@ -897,149 +913,9 @@ export function Recruit({ ui }: { ui: UI }) {
     </div>
   )
 }
-export function Profile({ ui, s }: { ui: UI; s: Soldier }) {
-  const { c, go } = ui
-  const h = s.history
-  return (
-    <>
-      <div className="profile">
-        <Avatar s={s} />
-        <div>
-          <label className="gold">{role(s, c.leader)}</label>
-          <h2>{s.name}</h2>
-          <p>
-            {s.origin} · Age {s.age} · {cash(s.pay)}/day
-          </p>
-        </div>
-      </div>
-      <div className="actions">
-        <Status s={s} />
-        <small>
-          {s.days ? s.injury + ' injury · ' : ''}
-          {Math.round(s.fitness)}% fitness · {s.morale}% morale
-        </small>
-      </div>
-      <p>{s.temperament ?? temperaments[s.face % temperaments.length]} temperament</p>
-      <button
-        className="secondary wide"
-        aria-pressed={!!s.medic}
-        onClick={() =>
-          ui.change((d) => {
-            const member = d.team.find((v) => v.id === s.id)
-            if (member) member.medic = !member.medic
-          })
-        }
-      >
-        <HeartPulse />
-        {s.medic ? 'Stand down as medic' : 'Assign as medic'}
-      </button>
-      <small>
-        {s.medic
-          ? 'Medic · 3 dressings · Faster treatment · Evacuates nearby casualties'
-          : 'Standard kit · 1 dressing'}
-      </small>
-      {h && (
-        <section>
-          <h3>After combat</h3>
-          <p>
-            Trauma {h.trauma}% · Survivor’s guilt {h.guilt}%
-            {h.guilt > 0 && h.lastLoss ? ' · ' + h.lastLoss : ''}
-          </p>
-          {!!h.rescues && <p>Career evacuations · {h.rescues}</p>}
-          {h.ptsd && <p className="gold">PTSD symptoms · Sudden fire can interrupt aim.</p>}
-          {h.shift && (
-            <p>
-              Permanent change · {h.shift.from} → {s.temperament} · {h.shift.reason} on{' '}
-              {date(h.shift.day)}
-            </p>
-          )}
-          {!!(h.trauma || h.guilt || Object.keys(h.resentment).length || h.counselledDay === c.day) && (
-            <>
-              <small>Days off ease trauma and guilt. Counselling also reduces resentment.</small>
-              <button
-                className="secondary wide"
-                disabled={c.funds < counsellingCost || h.counselledDay === c.day}
-                onClick={() => ui.change((d) => counsel(d, s.id))}
-              >
-                {h.counselledDay === c.day
-                  ? 'Counselled today'
-                  : 'Counselling · ' + cash(counsellingCost)}
-              </button>
-            </>
-          )}
-        </section>
-      )}
-      {s.recovery?.map((w, i) => (
-        <small className="gold" key={i}>
-          Recovering · {w.name} · {w.days} rest {w.days === 1 ? 'day' : 'days'} left
-        </small>
-      ))}
-      {c.team
-        .filter((v) => s.bonds?.[v.id] || h?.resentment[v.id])
-        .map((v) => {
-          const tension = h?.resentment[v.id] ?? 0
-          const bond = Math.max(0, (s.bonds?.[v.id] ?? 0) - tension)
-          return (
-            <small key={v.id}>
-              {tension >= 25 ? 'Rival' : bond >= 50 ? 'Close friend' : 'Teammate'} · {v.name} · Bond{' '}
-              {bond}%{tension > 0 ? ' · Resentment ' + tension + '%' : ''}
-            </small>
-          )
-        })}
-      <Stats s={s} />
-      <div className="details">
-        <Metric title="Operations">{s.ops}</Metric>
-        <Metric title="Kills">{s.kills}</Metric>
-        <Metric title="Equipment">
-          {weapons[s.gun].name}
-          {s.plates && <ShieldCheck />}
-        </Metric>
-      </div>
-      <p>
-        Development · {s.focus} ({s.progress}%)
-      </p>
-      {s.id !== c.leader && (
-        <button className="primary wide" onClick={() => ui.change((d) => (d.leader = s.id))}>
-          <ChevronsUp />
-          Appoint squad leader
-        </button>
-      )}
-      <div className="segments">
-        <button onClick={() => go('Armory')}>Open armory</button>
-        <button onClick={() => go('Training')}>Training</button>
-      </div>
-      {s.ops > 0 && (
-        <section>
-          <label>Recent operations</label>
-          {c.reports
-            .filter((r) => r.results.some((row) => row.id === s.id && row.rating))
-            .slice(0, 3)
-            .map((r) => {
-              const result = r.results.find((row) => row.id === s.id)!
-              return (
-                <button
-                  className="row"
-                  key={r.day}
-                  onClick={() => {
-                    go('Reports')
-                    ui.report(r)
-                  }}
-                >
-                  <small>Day {r.day}</small>
-                  {r.record.plan.mission.name}
-                  <span className="spacer" />
-                  <small>{result.status}</small>
-                  <b className="gold">{result.rating.toFixed(1)}</b>
-                  <ChevronRight size={15} />
-                </button>
-              )
-            })}
-        </section>
-      )}
-    </>
-  )
-}
-function Focus({ s, ui }: { s: Soldier; ui: UI }) {
+export function Focus({ s, ui }: { s: Soldier; ui: UI }) {
+  const file = ui.c.files[s.id]
+  const capped = rating(s, s.focus) >= trainingLimit(file, s.focus)
   const update = (fn: (p: Soldier) => void) => ui.change((d) => fn(d.team.find((t) => t.id === s.id)!))
   return (
     <div className="padding flow">
@@ -1056,26 +932,40 @@ function Focus({ s, ui }: { s: Soldier; ui: UI }) {
       <div className="field">
         <label>Focus</label>
         <select
+          aria-label={'Training focus for ' + s.name}
           value={s.focus}
           onChange={(e) =>
-            update((p) => {
-              p.focus = e.target.value as Skill
-            })
+            ui.change((d) =>
+              changeFocus(
+                d.team.find((v) => v.id === s.id)!,
+                d.files[s.id],
+                e.target.value as Attribute,
+              ),
+            )
           }
         >
-          {attributes.map((a) => (
-            <option key={a} value={a} disabled={s.stats[a] === 20}>
-              {a} · {s.stats[a]}/20
-            </option>
+          {Object.entries(disciplines).map(([group, list]) => (
+            <optgroup label={group} key={group}>
+              {list.map((a) => (
+                <option key={a} value={a} disabled={rating(s, a) >= trainingLimit(file, a)}>
+                  {labelOf(a)} · {rating(s, a)}/20
+                  {trainingLimit(file, a) < 20 ? ' · Limit ' + trainingLimit(file, a) : ''}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </div>
       <button
         className={s.training ? 'secondary' : 'primary'}
-        disabled={!s.training && s.stats[s.focus] >= 20}
+        disabled={!s.training && capped}
         onClick={() => update((t) => (t.training = !t.training))}
       >
-        {s.training ? 'Stop training' : 'Start training · $40/day'}
+        {s.training
+          ? 'Stop training'
+          : capped
+            ? 'At limit · Choose another skill'
+            : 'Start training · $40/day'}
       </button>
     </div>
   )
@@ -1084,8 +974,9 @@ export function Training({ ui }: { ui: UI }) {
   return (
     <div className="flow">
       <p>
-        Survivors earn 50% progress for a win and 30% otherwise. Paid training adds 25% on healthy days
-        at base. It slows fitness recovery and stays on the payroll until stopped.
+        Base progress is 50 points for a win, 30 for other deployments and 25 per healthy training day at
+        base. Age, aptitude and specialty affect learning. Each skill keeps its own progress. Training
+        slows recovery and stays on the payroll until stopped or the skill reaches its limit.
       </p>
       <div className="grid">
         {ui.c.team.map((s) => (
@@ -1278,7 +1169,7 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
       <section className="panel">
         <PanelTitle title="Operator performance" />
         {r.results.map((s) => (
-          <div className="row result" key={s.id}>
+          <button className="row result archiveName" key={s.id} onClick={() => ui.profile(s.id)}>
             <Avatar s={s} />
             <div className="name">
               <b>{s.name}</b>
@@ -1295,7 +1186,8 @@ export function Debrief({ ui, r, replay }: { ui: UI; r: Report; replay: () => vo
             <span className="spacer" />
             <small className={s.status === 'Killed' ? 'red' : ''}>{s.status}</small>
             <b className="gold">{s.rating ? s.rating.toFixed(1) : '—'}</b>
-          </div>
+            <ChevronRight size={16} />
+          </button>
         ))}
       </section>
       <p>
