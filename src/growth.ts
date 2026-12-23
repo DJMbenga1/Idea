@@ -1,5 +1,5 @@
 import { adjust, labelOf, rating, type Attribute } from './attributes'
-import { bondChange, entry, memberById, trainingLimit, type File } from './career'
+import { bondChange, entry, memberById, relationship, trainingLimit, type File } from './career'
 import type { Company, Result } from './campaign'
 import type { Unit } from './sim'
 import { clamp, last, type Soldier } from './model'
@@ -121,8 +121,8 @@ export function unpair(c: Company, s: Soldier, why: string) {
   delete s.partner
   if (peer?.partner === s.id) {
     delete peer.partner
-    entry(c.files[id], c.day, 'Relationship', 'Partnership ended · ' + s.name, why)
-    entry(c.files[s.id], c.day, 'Relationship', 'Partnership ended · ' + peer.name, why)
+    relationship(c.files[id], c.day, s.id, 'Partnership ended · ' + s.name, why)
+    relationship(c.files[s.id], c.day, peer.id, 'Partnership ended · ' + peer.name, why)
   }
 }
 export function assignPair(c: Company, id: number, withId?: number) {
@@ -139,10 +139,10 @@ export function assignPair(c: Company, id: number, withId?: number) {
     [peer, s],
   ]) {
     a.partner = b.id
-    entry(
+    relationship(
       c.files[a.id],
       c.day,
-      'Relationship',
+      b.id,
       'Partnered with ' + b.name,
       'Paired for field support and individual instruction at base.',
     )
@@ -234,10 +234,10 @@ export function studyPairs(c: Company, deployed: number[]) {
         if (left) a.history.resentment[b.id] = left
         else delete a.history.resentment[b.id]
         if (tension >= 25 && left < 25)
-          entry(
+          relationship(
             c.files[a.id],
             c.day,
-            'Relationship',
+            b.id,
             'Reconciled with ' + last(b),
             'Joint training eased a rivalry.',
           )
@@ -296,10 +296,10 @@ export function fieldBonds(c: Company, s: Soldier, u: Unit, mate: Unit) {
               .filter((e) => e.delta)
               .map((e) => e.kind)
               .join(', ') || 'Unanswered support request'
-      entry(
+      relationship(
         f,
         c.day,
-        'Relationship',
+        id,
         (next > trust ? 'Gained' : 'Lost') + ' trust in ' + mate.s.name,
         reason + ' · ' + trust + ' → ' + next + '%.',
       )

@@ -54,6 +54,7 @@ import {
   asking,
   nominate,
   everyone,
+  hasRelationship,
   historyText,
   medals,
   negotiate,
@@ -939,7 +940,7 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
         p.shared.length ||
         p.bond ||
         p.tension ||
-        f.events.some((e) => e.kind === 'Relationship' && e.title.includes(p.v.name)),
+        hasRelationship(f, p.v),
     )
     .sort(
       (a, b) =>

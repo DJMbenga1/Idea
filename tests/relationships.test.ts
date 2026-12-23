@@ -1,7 +1,18 @@
 import { millRules } from './fixtures'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createCompany, loadCompany, advance, offers, hire, settle, type Company } from '../src/campaign'
+import { hasRelationship } from '../src/career'
+import { assignPair } from '../src/growth'
+import {
+  createCompany,
+  loadCompany,
+  advance,
+  offers,
+  hire,
+  renameSoldier,
+  settle,
+  type Company,
+} from '../src/campaign'
 import { arrange, options, offDuty, together } from '../src/companyLife'
 import { participant } from '../src/cooperation'
 import { daylight } from '../src/environment'
@@ -335,4 +346,31 @@ test('switching the simulation to 0.9.2 keeps old habits and memories and suppre
   const b = new Battle(plan, '0.9.2')
   assert.equal(b.allies[0].social?.links, undefined)
   assert.equal(b.allies[0].impressions?.habit, a.habit)
+})
+
+test('former partners retain their links after renaming, even with duplicate callsigns', () => {
+  const c = createCompany(83)
+  hire(c, 2)
+  renameSoldier(c, 2, 'Kite')
+  assignPair(c, 0, 2)
+  assignPair(c, 0)
+  renameSoldier(c, 2, 'Rook')
+  renameSoldier(c, 1, 'Kite')
+  const restored = loadCompany(JSON.stringify(c))
+  const file = restored.files[0]
+  assert.ok(hasRelationship(file, restored.team[2]))
+  assert.ok(!hasRelationship(file, restored.team[1]))
+  assert.equal(file.events.at(-1)!.title, 'Partnership ended · Kite')
+  renameSoldier(restored, 1, 'Rook')
+  assert.ok(!hasRelationship(file, restored.team[1]))
+})
+
+test('legacy partnership entries still identify the original operator after a rename', () => {
+  const c = createCompany(83)
+  hire(c, 2)
+  c.files[0].events.push({ day: 1, kind: 'Relationship', title: 'Partnered with Noah Cole', detail: '' })
+  renameSoldier(c, 2, 'Kite')
+  renameSoldier(c, 1, 'Noah Cole')
+  assert.ok(hasRelationship(c.files[0], c.team[2]))
+  assert.ok(!hasRelationship(c.files[0], c.team[1]))
 })

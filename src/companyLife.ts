@@ -1,4 +1,4 @@
-import { bondChange, entry } from './career'
+import { bondChange, relationship } from './career'
 import { affinity, reputation, signed } from './social'
 import { clamp, date, last, random, type Soldier } from './model'
 import { service } from './history'
@@ -56,18 +56,18 @@ function apply(c: Company, s: Soldier, v: Soldier, change: Change) {
     if (t) service(s).resentment[v.id] = t
     else if (s.history) delete s.history.resentment[v.id]
     if (prior >= 25 && t < 25)
-      entry(
+      relationship(
         c.files[s.id],
         c.day,
-        'Relationship',
+        v.id,
         'Reconciled with ' + v.name,
         'They talked through their differences at base.',
       )
     if (prior < 25 && t >= 25)
-      entry(
+      relationship(
         c.files[s.id],
         c.day,
-        'Relationship',
+        v.id,
         'Rivalry with ' + v.name,
         'An argument at base brought the tension into the open.',
       )
@@ -143,10 +143,10 @@ export function meet(c: Company, a: Soldier, b: Soldier, scene: Scene, arranged 
     [a, b],
     [b, a],
   ]) {
-    entry(
+    relationship(
       c.files[s.id],
       c.day,
-      'Relationship',
+      v.id,
       title + ' · ' + v.name,
       [
         context,
@@ -804,7 +804,7 @@ export function settleLinks(c: Company, field: Unit[], results: Result[]) {
           old === 3
             ? 'Lost confidence after a lapse in support.'
             : 'Three reliable operations. Recognises his calls faster, even without rehearsal.'
-        entry(c.files[a.id], c.day, 'Relationship', title, detail)
+        relationship(c.files[a.id], c.day, id, title, detail)
         if (row) (row.notes ??= []).push(title)
       }
       if (!link.plan && !link.proof) delete a.links[id]

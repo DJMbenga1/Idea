@@ -1,4 +1,4 @@
-import { entry, memberById, type File, type Tour } from './career'
+import { entry, memberById, relationship, type File, type Tour } from './career'
 import type { Company, Result } from './campaign'
 import type { Unit } from './sim'
 import { last, type Soldier } from './model'
@@ -199,10 +199,10 @@ export function review(c: Company, id: number, day: number, choice: Habit | Reco
       if (tension <= 8) delete strain[issue.peer]
       else strain[issue.peer] = tension - 8
       if (tension >= 25 && tension - 8 < 25)
-        entry(
+        relationship(
           f,
           c.day,
-          'Relationship',
+          issue.peer,
           'Reconciled with ' + issue.name,
           'Talking through ' + t.name + ' eased the rivalry.',
         )

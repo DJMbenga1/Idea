@@ -6,6 +6,7 @@ import {
   clamp,
   last,
   random,
+  soldier,
   temperaments,
   weapons,
   type Soldier,
@@ -47,6 +48,7 @@ export type Category =
   | 'Relationship'
   | 'Contract'
 export type Entry = {
+  peer?: number
   day: number
   kind: Category
   title: string
@@ -142,6 +144,19 @@ export function entry(f: File, day: number, kind: Category, title: string, detai
   const row: Entry = { day, kind, title, detail }
   f.events.push(row)
   return row
+}
+export function relationship(f: File, day: number, peer: number, title: string, detail: string) {
+  entry(f, day, 'Relationship', title, detail).peer = peer
+}
+export function hasRelationship(f: File, peer: Soldier) {
+  // Before renaming was available, entries identified a peer by their original full name.
+  let original: string | undefined
+  return f.events.some((e) => {
+    if (e.kind !== 'Relationship') return false
+    if (e.peer != null) return e.peer === peer.id
+    original ??= soldier(peer.id).name
+    return e.title.endsWith(' ' + original)
+  })
 }
 function initCharacter(c: Company, s: Soldier, f: File) {
   s.character ??= disposition(s, c.seed)
@@ -655,20 +670,20 @@ export function bondChange(
 ) {
   const f = c.files[s.id]
   if (!f) return
-  if (loss && prior >= 50) entry(f, c.day, 'Relationship', 'Lost a friend · ' + mate.name, loss)
+  if (loss && prior >= 50) relationship(f, c.day, mate.id, 'Lost a friend · ' + mate.name, loss)
   else if (prior < 50 && now >= 50)
-    entry(
+    relationship(
       f,
       c.day,
-      'Relationship',
+      mate.id,
       'Close friends with ' + mate.name,
       'Grew closer through shared service.',
     )
   else if (prior >= 50 && now < 50)
-    entry(
+    relationship(
       f,
       c.day,
-      'Relationship',
+      mate.id,
       'Drifted apart from ' + mate.name,
       'Recent operations strained their relationship.',
     )
