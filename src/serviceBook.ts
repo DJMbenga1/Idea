@@ -146,7 +146,9 @@ export function chapters(f: File, s: Soldier, peers?: ReadonlyMap<number, string
           name + ' became an instructor in ' + e.title.slice(13) + ' after four field applications.',
           4,
         )
-      if (e.kind === 'Promotion')
+      if (e.kind === 'Promotion' && e.title.startsWith('Elite '))
+        note(e.day, name + ' earned the designation ' + e.title + '. “' + e.detail + '”', 6)
+      else if (e.kind === 'Promotion' && e.title.startsWith('Promoted to '))
         note(
           e.day,
           'On ' +

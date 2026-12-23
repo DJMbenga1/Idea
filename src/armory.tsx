@@ -191,9 +191,13 @@ function AssetRow({
 export function Armory({ ui }: { ui: UI }) {
   const { c, change } = ui
   const [selected, select] = useState(ui.quartermaster)
-  const [view, open] = useState<View>(ui.network == null ? 'Stores' : 'Dealers')
+  const [view, open] = useState<View>(
+    ui.factionGear ? 'Faction gear' : ui.network == null ? 'Stores' : 'Dealers',
+  )
   const [filter, focus] = useState<Filter>('All')
-  const [network, choose] = useState(ui.network ?? -1)
+  const [network, choose] = useState(
+    networks.find((v) => v.side === ui.factionGear)?.n ?? ui.network ?? -1,
+  )
   const [receipt, notify] = useState<{ name: string; slot: Filter; arrival?: number }>()
   const s = c.team.find((v) => v.id === selected) ?? c.team[0]
   const items = s ? issued(c, s.id) : []

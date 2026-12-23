@@ -1,3 +1,4 @@
+import { share } from './war'
 import { factions, influenceLead, type Balance } from './factions'
 import { stations } from './liaison'
 import { useState, useEffect } from 'react'
@@ -29,7 +30,7 @@ export function Alignment({ influence, open }: { influence: Balance; open: () =>
       <span className="influenceLabels">
         {factions.map((side) => (
           <span key={side} style={{ color: stations[side].color }}>
-            {side}
+            {side} {share(influence[side])}
           </span>
         ))}
       </span>

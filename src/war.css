@@ -1,0 +1,187 @@
+.home .warGoal {
+  display: grid;
+  justify-content: start;
+  gap: 5px;
+  color: var(--terminalAmber);
+}
+.warGoal strong {
+  font: 32px/1 var(--crt);
+  color: var(--bright);
+}
+.warGoal span {
+  font-size: 20px;
+}
+.warGoal:hover strong,
+.warGoal:focus-visible strong {
+  text-decoration: underline;
+}
+.warBoard,
+.epilogue,
+.warReturn {
+  padding: 14px 19px;
+  border-color: var(--terminalLine);
+  background: linear-gradient(110deg, #10241a, #091610 80%);
+}
+.warHeadline,
+.warSide,
+.warCompany,
+.finalOrder,
+.warReturn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.warHeadline,
+.warSide strong,
+.finalOrder b,
+.warReturn b {
+  font: 23px/1 var(--crt);
+  text-transform: uppercase;
+  color: var(--terminalAmber);
+  letter-spacing: 0.4px;
+}
+.warHeadline strong,
+.warSide strong {
+  color: inherit;
+  font-weight: 400;
+}
+.warHeadline span {
+  font-size: 20px;
+  color: var(--bright);
+}
+.warBoard p,
+.stakes p,
+.epilogue p {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 5px 0 0;
+}
+.warSides {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 12px 0;
+  padding: 10px 0;
+  border-block: 1px dashed var(--line);
+}
+.warSides > div {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding-right: 20px;
+}
+.warSides > div + div {
+  border-left: 1px solid var(--terminalLine);
+  padding-left: 20px;
+}
+.warSides > div:last-child {
+  padding-right: 0;
+}
+.warSide {
+  gap: 8px;
+}
+.warSide span {
+  margin-left: auto;
+}
+.warSides button,
+.warCompany button,
+.warReturn button:not(.primary),
+.epilogue button {
+  justify-self: start;
+  font: 19px/1.1 var(--crt);
+  color: var(--bright);
+  text-transform: uppercase;
+}
+.warSides button,
+.epilogue button {
+  margin-top: 6px;
+}
+.warBoard button:hover:not(.primary),
+.warReturn button:hover,
+.epilogue button:hover {
+  text-decoration: underline;
+  color: var(--terminalAmber);
+}
+.finalOrder {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--line);
+}
+.stakes,
+.warReturn > div,
+.epilogue > div {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 4px;
+}
+.stakes {
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+  font-size: 13px;
+}
+.stakes p {
+  margin: 0;
+}
+.epilogue {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 28px;
+  padding: 24px;
+}
+.epilogue h1 {
+  margin: 0;
+  font: 42px/1 var(--crt);
+}
+.epilogue small {
+  margin-top: 12px;
+  color: var(--terminalAmber);
+}
+.epilogue > div + div {
+  border-left: 1px dashed var(--line);
+  padding-left: 24px;
+}
+@media (max-height: 790px) {
+  .home .warGoal {
+    gap: 2px;
+  }
+  .warGoal strong {
+    font-size: 27px;
+  }
+  .warBoard {
+    padding-block: 10px;
+  }
+  .warSides {
+    margin: 8px 0;
+    padding: 6px 0;
+  }
+  .contractBoard {
+    gap: 10px;
+  }
+}
+
+.warLedger,
+.serviceRoll {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+}
+.warLedger {
+  font: 20px/1.1 var(--crt);
+  text-transform: uppercase;
+  padding-top: 12px;
+  margin-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.epilogue .fieldNotes {
+  margin-top: 12px;
+}
+.epilogue .fieldNotes summary {
+  color: var(--terminalAmber);
+}
+.serviceRoll button {
+  text-align: left;
+}
+.roster .name .careerStep {
+  color: var(--terminalAmber);
+  font-size: 17px;
+}

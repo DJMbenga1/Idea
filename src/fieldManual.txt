@@ -3,7 +3,8 @@
 # Quick start
 
 Your campaign starts in Drevnik on 14 March 1986. You command two operators with $8,000 in company
-funds. Reach rank five while keeping the company solvent.
+funds. Your clients are fighting over who will govern Drevnik. Keep the company solvent, build an
+elite field team and win the final operation for the side you choose.
 
 Choose New game and enter a company name of up to 32 characters. At base, press S and choose
 Rename company to change it. On Overview, point to a contract or use the arrows to see the district.
@@ -15,6 +16,22 @@ to pause and 0 to see the whole battlefield.
 
 At base, press D for the command directory. Use the numbered shortcuts to change sections. Press M
 to reopen this manual.
+
+# Decide the war
+
+Press 3 to compare the three clients. At rank 5 (120 reputation), a client with at least 50%
+influence offers a final operation. First finish any two-day commitment or let it lapse. Every
+district your client holds removes one opponent from the final battle. A local guide can remove
+another. The three offices have different plans.
+
+USA · Negative Space. Retrieve evidence of Soviet supply movements for the Home Guard.
+Drevnik · Open Session. Escort the Interior Minister to a vote on disarmament.
+USSR · Iron Schedule. Get fuel through to the Workers’ Front to reopen the railway.
+
+You can still change employers. Take other contracts to shift influence. Only winning the final
+operation settles the war. A failed attempt costs the usual standing and reputation. Reach the
+requirements again to retry. Press 9 to see the ceasefire record. You can keep your company in
+free play. The front still moves, but the recorded winner is permanent.
 
 # Save and continue
 
@@ -112,9 +129,17 @@ hostile on larger jobs.
 
 # Build your company
 
-Start with a pair of founders. Open a contract, choose your field team and deploy. The goal is to
-reach rank five while staying solvent. Every 30 reputation points unlock another rank and larger
-contracts. You can keep playing after rank five.
+A win earns 10, 15 or 20 reputation depending on risk. Every 30 points increases company rank
+up to rank 5. The briefing gives the minimum influence and gear progress for a full win.
+The field report records actual changes before the front moves overnight.
+
+Recruit with 5. At rank 2 the more expensive candidates will sign. At HQ, open Facilities to
+expand Quarters from 6 bunks to 10, then 12. Captives still occupy beds. Watch the daily bill.
+At rank 3, install a radio direction finder for $2,400. Issue radios to two starting operators.
+
+Each client grants permanent access to four pieces of equipment. On Contracts, select a client's
+gear to open its catalog. The percentage shows progress toward the next item. Once unlocked,
+order it and issue it from the Armory.
 
 # Civil defence · C
 
@@ -226,6 +251,17 @@ Under Profile, Development sets a specialty and training focus. Qualify with thr
 promotion. Two refused offers suspend talks for three days. Medical lists lasting injuries and
 counselling. Use [ and ] to switch files and Esc to close.
 
+# Elite specialists and field letters
+
+Check the field report and Profile for letters after the first and third deployments. Only
+operators who enter the field and return to the company write home. A reserve who stays behind
+earns no deployment.
+
+Open Profile → Development. Promote to Corporal after three deployments. With six deployments,
+medical clearance and at least one qualification, select an elite specialty. The choice is permanent.
+Both specialty skills gain one grade up to their training limits. An elite instructor adds eight
+points to each field school lesson they teach. Normal mentor requirements still apply.
+
 # Personalities and partners
 
 Personality shows how a soldier has changed and what he wants to learn. Each lesson counts once per
@@ -331,8 +367,9 @@ Leave two metres between positions. Select an operator again to move them or pre
 clear their position. Auto-fill follows your chosen approach for anyone still waiting. Reserves
 wait behind the line until called. Esc returns to the briefing.
 
-A local source or a matching shortwave watch marks occupied 20 m squares in red. Combine both
-reports for precise enemy starts. Red diamonds exclude reserves. Once the fight begins, your
+A local source, matching shortwave watch or radio direction finder marks occupied 20 m squares
+in red. The finder needs two operators with radios outside reserve. Combine any two reports for
+precise enemy starts. Red diamonds exclude reserves. Once the fight begins, your
 squad must spot the patrol. Drag to pan and press 0 to see the whole field.
 
 In Playground, choose Major operation to try a larger battle. Original layout restores the fixed

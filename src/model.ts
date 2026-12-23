@@ -359,6 +359,7 @@ export type Order = 'Balanced' | 'Advance' | 'Hold' | 'Withdraw' | 'Reinforce'
 export type Route = 'North' | 'Center' | 'South'
 export type ReserveTrigger = 'Contact' | 'Casualty' | 'Zone threatened'
 export interface Mission {
+  finale?: true
   site?: import('./sites').Site
   front?: import('./frontline').Front
   // Absent in previous saves and in fixed scenarios.
@@ -617,7 +618,9 @@ const jobs = [
     ],
   ],
 ]
-export const rank = (rep: number) => Math.min(5, 1 + Math.floor(rep / 30))
+export const rankStep = 30
+export const maxRank = 5
+export const rank = (rep: number) => Math.min(maxRank, 1 + Math.floor(rep / rankStep))
 export const rate = (standing: number) => standing * 5
 export function missions(
   day: number,

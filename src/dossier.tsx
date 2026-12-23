@@ -1,3 +1,4 @@
+import { fieldLetter } from './fieldLetters'
 import { clients } from './factions'
 import { openCase, reply, bunks } from './management'
 import { OutlookFile } from './outlookFile'
@@ -52,6 +53,10 @@ import {
 } from './attributes'
 import {
   asking,
+  designateElite,
+  eliteRequirement,
+  eliteCoaching,
+  eliteTours,
   nominate,
   everyone,
   hasRelationship,
@@ -144,7 +149,7 @@ function Identity(p: Props) {
       <div className="fileIdentity">
         <div className="fileRank">
           {candidate ? 'Applicant' : ranks[f.grade]} <span>/</span>{' '}
-          {active ? role(s, ui.c.leader) : biography(s).specialty}
+          {f.elite ? '★ Elite ' + f.elite : active ? role(s, ui.c.leader) : biography(s).specialty}
         </div>
         <SoldierName
           heading="h1"
@@ -201,6 +206,7 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
   const [selection, select] = useState<Attribute>()
   const [all, showAll] = useState(false)
   const bg = biography(s)
+  const letters = f.events.filter((e) => e.title.startsWith('Field letter · '))
   const capped = rating(s, s.focus) >= trainingLimit(f, s.focus)
   return (
     <div className="fileIntro">
@@ -211,6 +217,24 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
           </h3>
           <b>{bg.posting}</b>
           <p>{bg.bio}</p>
+          {letters.length > 0 && (
+            <details className="fieldNotes">
+              <summary>Field letters · {letters.length}</summary>
+              {letters.map((letter) => (
+                <p key={letter.day}>
+                  <b>{date(letter.day)}</b> · “{letter.detail}”
+                </p>
+              ))}
+            </details>
+          )}
+          {!candidate && (
+            <button className="fileLink" onClick={() => open('Development')}>
+              {f.elite
+                ? '★ Elite ' + f.elite
+                : 'Elite path · ' + (eliteRequirement(s, f) || 'Select specialty')}{' '}
+              ↗
+            </button>
+          )}
           {!candidate && (
             <button className="fileLink" onClick={() => open('Relationships')}>
               Relationships ↗
@@ -1195,6 +1219,7 @@ function Development({ s, f, ui, active }: Props) {
   const coach = coaching(ui.c, s)
   const next = ranks[f.grade + 1]
   const reason = promotion(s, f)
+  const requirement = eliteRequirement(s, f)
   return (
     <div className="fileColumns development">
       <section>
@@ -1252,6 +1277,34 @@ function Development({ s, f, ui, active }: Props) {
           >
             {reason || 'Promote to ' + next}
           </button>
+        )}
+
+        <h3>
+          Elite specialist<span>{requirement || 'Eligible'}</span>
+        </h3>
+        {f.elite ? (
+          <p>
+            “{fieldLetter(s, 2)}”<br />+{eliteCoaching} coaching points per lesson as a mentor.
+          </p>
+        ) : (
+          <>
+            <p>
+              Complete {eliteTours} deployments, make Corporal and qualify in a specialty. Choose once
+              for +1 to both skills up to their limits and +{eliteCoaching} coaching points per lesson as
+              a mentor.
+            </p>
+            {active &&
+              !requirement &&
+              f.qualifications.map((path) => (
+                <button
+                  key={path}
+                  className="fileButton"
+                  onClick={() => ui.change((c) => designateElite(c, s.id, path))}
+                >
+                  Designate elite {path}
+                </button>
+              ))}
+          </>
         )}
 
         <h3>

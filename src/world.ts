@@ -1,3 +1,4 @@
+import { finalOrders, finalist, held, territorial } from './war'
 import { groups, opposition, resistance } from './factions'
 import { missionSite, type Site } from './sites'
 import { nightOrder } from './civilDefence'
@@ -6,7 +7,7 @@ import { patrol } from './shortwave'
 import { stations, cable } from './liaison'
 import type { Company } from './campaign'
 import { post } from './ledger'
-import { clamp, missions, random, rate, type Faction, type Mission } from './model'
+import { clamp, missions, places, random, rate, type Faction, type Mission } from './model'
 import type { Outcome } from './sim'
 import { orders, type Task } from './operations'
 
@@ -171,15 +172,63 @@ function assignment(c: Company, m: Mission, assigned: Set<Task>): Task | undefin
     .map(([task, weight]) => ({ task, score: weight + rng() * 48 }))
     .sort((a, b) => b.score - a.score)[0].task
 }
-export function contracts(c: Company) {
+function applyBlackout<T extends Mission>(c: Company, m: T) {
   const order = nightOrder(c)
-  const list = assignments(c)
-  const job = order && list.find((m) => m.map === order.map)
-  if (order && job) {
+  if (order?.map === m.map) {
     const { siren, cut, circuit } = order
-    job.blackout = { siren, cut, circuit }
+    m.blackout = { siren, cut, circuit }
   }
-  return list
+  return m
+}
+
+export function contracts(c: Company) {
+  return assignments(c).map((m) => applyBlackout(c, m))
+}
+
+function prepareMission(c: Company, m: Mission) {
+  const order = briefFront(
+    c,
+    patrol(resistance(m, c.management.influence), c.world.regions[m.map].intel > 0),
+  )
+  return { ...order, site: missionSite(c, order) }
+}
+
+// A separate commission leaves all four daily offers available. Never
+// replace a signed follow-up or force the player to take the ending.
+export function finalMission(c: Company): Mission | undefined {
+  const client = finalist(c)
+  if (!client) return
+  const { name, map, task, story } = finalOrders[client]
+  const enemy =
+    client === 'USA'
+      ? 'Vympel'
+      : client === 'USSR'
+        ? 'Northstar'
+        : c.management.influence.USA > c.management.influence.USSR
+          ? 'Northstar'
+          : 'Vympel'
+  const base = 16000
+  const adjustment = (base * rate(c.standing[client])) / 100
+  return applyBlackout(
+    c,
+    prepareMission(c, {
+      finale: true,
+      client,
+      task,
+      enemy,
+      name,
+      map,
+      story,
+      level: 2,
+      defend: orders[task].defend,
+      location: places[map],
+      count: 11 - held(c, client),
+      adjustment,
+      pay: base + adjustment,
+      day: c.day,
+      seed: (c.seed + c.day * 317 + 4 * 79) >>> 0,
+    }),
+  )
 }
 
 export function assignments(c: Company) {
@@ -246,13 +295,7 @@ export function assignments(c: Company) {
   }
   // Quotes use budgeted manpower. Resolve the lane and sentry count once
   // for both receivers, the signed plan and the deployment preview.
-  return list.map((m) => {
-    const order = briefFront(
-      c,
-      patrol(resistance(m, c.management.influence), c.world.regions[m.map].intel > 0),
-    )
-    return { ...order, site: missionSite(c, order) }
-  })
+  return list.map((m) => prepareMission(c, m))
 }
 
 // Keep a single morning-to-morning comparison. Include both the company's
@@ -278,7 +321,7 @@ export function fieldImpact(c: Company, m: Mission, outcome: Outcome, destructio
   const win = outcome === 'Secured'
   const partial = outcome === 'Partial rescue'
   const aid = m.rescue || m.task === 'Evacuation' || m.task === 'Village defense'
-  if (!m.rescue && (!m.task || orders[m.task].territorial)) {
+  if (territorial(m)) {
     const holder = win ? m.client : groups[m.enemy].backer
     if (!holder || outcome === 'Timed out') delete c.control[m.map]
     else c.control[m.map] = holder

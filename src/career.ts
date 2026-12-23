@@ -1,3 +1,4 @@
+import { fieldLetter } from './fieldLetters'
 import type { Habit } from './impressions'
 import { disposition, type Exchange } from './social'
 import type { Growth } from './growth'
@@ -99,6 +100,7 @@ type Nature = {
   coping: number
 }
 export interface File {
+  elite?: Specialty
   nights?: import('./nights').Night[]
   mornings?: { count: number; tired: number; lost: number }
   school?: import('./school').School
@@ -418,6 +420,36 @@ export function promote(c: Company, id: number) {
     s.ops + ' deployments · Pay review opened.',
   )
 }
+export const eliteTours = 6
+export const eliteCoaching = 8
+export function eliteRequirement(s: Soldier, f: File) {
+  if (f.elite) return 'Elite ' + f.elite
+  if (s.days) return 'Awaiting medical clearance'
+  if (!f.grade && s.ops >= thresholds[1]) return 'Promote to Corporal'
+  if (!f.qualifications.length && s.ops >= 3) return 'Earn a qualification'
+  if (s.ops < eliteTours) return s.ops + '/' + eliteTours + ' deployments'
+  return ''
+}
+
+export function designateElite(c: Company, id: number, specialty: Specialty) {
+  const s = c.team.find((v) => v.id === id)
+  const f = c.files[id]
+  if (!s || !f || c.battle || eliteRequirement(s, f) || !f.qualifications.includes(specialty)) return
+  f.elite = specialty
+  entry(f, c.day, 'Promotion', 'Elite ' + specialty, fieldLetter(s, 2))
+  for (const k of paths[specialty]) {
+    if (rating(s, k) >= trainingLimit(f, k)) continue
+    const n = adjust(s, k, 1)
+    const e = entry(f, c.day, 'Training', labelOf(k) + ' +1', 'Elite ' + specialty + ' · ' + n + '/20')
+    e.skill = k
+    e.delta = 1
+    if (s.focus === k && n >= trainingLimit(f, k)) {
+      s.training = false
+      s.progress = 0
+    }
+  }
+}
+
 export function asking(s: Soldier, f: File, candidate: boolean) {
   if (f.contract.counter != null) return f.contract.counter
   if (candidate) return f.contract.base
@@ -645,6 +677,11 @@ export function recordTour(c: Company, s: Soldier, u: Unit, b: Battle, report: R
     if (f.events.length !== before) (row.notes ??= []).push(f.events.at(-1)!.title)
     const cert = qualify(s, f, c.day)
     if (cert) (row.notes ??= []).push(cert + ' qualified')
+    if (s.ops === 1 || s.ops === 3) {
+      const note = fieldLetter(s, s.ops === 1 ? 0 : 1)
+      entry(f, c.day, 'Character', 'Field letter · ' + t.name, note)
+      ;(row.notes ??= []).push('“' + note + '”')
+    }
   }
   function award(id: Medal) {
     if (f.ribbons.includes(id)) return

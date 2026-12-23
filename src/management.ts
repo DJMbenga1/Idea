@@ -23,7 +23,17 @@ import {
   type Cargo,
 } from './freight'
 import type { Company, Mail, Page } from './campaign'
-import { cash, clamp, date, last, soldier, type Soldier, type Mission, type Standing } from './model'
+import {
+  cash,
+  clamp,
+  date,
+  last,
+  rank,
+  soldier,
+  type Soldier,
+  type Mission,
+  type Standing,
+} from './model'
 import { entry, register, negotiate, asking, promote, promotion, ranks } from './career'
 import { post } from './ledger'
 import { affinity } from './social'
@@ -70,6 +80,7 @@ export type Terms = {
   treated?: boolean
 }
 export type Management = {
+  directionFinder?: true
   watch?: { day: number; station: Station; sector: number }
   wireOffered?: number
   wireUntil?: number
@@ -297,6 +308,12 @@ export function employ(c: Company, job: Job) {
     post(c, 'Mobilisation · ' + job, -staff[job][1])
     h.staff.push(job)
   }
+}
+export const finderCost = 2400
+export function installFinder(c: Company) {
+  if (c.battle || c.management.directionFinder || rank(c.rep) < 3 || c.funds < finderCost) return
+  post(c, 'HQ works · Radio direction finder', -finderCost)
+  c.management.directionFinder = true
 }
 export const buildingCost = (c: Company, k: Room) => facilities[k][0] * (c.management.levels[k] + 1)
 export function build(c: Company, k: Room) {

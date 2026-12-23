@@ -29,6 +29,20 @@ Use the mouse or **↑ / ↓** and **Enter** on the title screen. **M** opens th
 
 Keep using the same app or browser profile. Browser saves belong to the site or local file, so moving or renaming a standalone HTML file may change which saves are available. The regular and Veteran editions each have their own autosave and manual save.
 
+## Decide who governs Drevnik
+
+Press **3** to compare clients. Paid contracts shift influence, and each win earns 10–20 reputation. Reach **rank 5 (120 reputation)** with **50% influence for one client** to unlock their final operation. Every district they hold takes one opponent out of that battle. A two-day commitment takes precedence. Keep taking other work to change sides, or win the final operation to settle the war. Your ceasefire record stays in **Reports [9]** if you continue in free play.
+
+| Client | Final operation | What you’re fighting for |
+| --- | --- | --- |
+| USA | Negative Space | Recover the film that can force a Soviet withdrawal. |
+| Drevnik | Open Session | Get the minister to a vote on disarming both militias. |
+| USSR | Iron Schedule | Escort the fuel that lets the Workers’ Front control the railway. |
+
+Read field letters after deployments one and three. In **Personnel → Profile → Development**, promote a qualified veteran to Corporal and choose an elite specialty after six deployments. This gives up to one grade in both specialty skills and eight extra points per lesson taught. Quarters expand the roster from 6 to 10 to 12. At rank 3, install the **radio direction finder** at HQ and field two operators with radios. A local source or Shortwave watch then gives exact enemy starts. Choose a client’s gear on the Contracts board to see their four permanent unlocks and buy equipment.
+
+[Campaign progression audit and balance notes](PROGRESSION.md)
+
 ## Campaign v0.11.5 · Battlefield expansion
 
 **Choose your ground.** Review a contract to see the field dimensions. **Deploy squad** opens a survey before the clock starts. Pick an operator from the roster or press their number, then click in the gold strip. Select an operator again to move them. Keep two metres between positions and leave a route to the objective. The wheel zooms the map. Use the arrows and Enter to place by keyboard, Delete to remove one position and Esc to return to the briefing. **Auto-fill** places the remaining operators along your chosen approach. Reserves wait behind the line. **Start battle** confirms the formation.

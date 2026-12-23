@@ -163,10 +163,15 @@ export function sourceFor(c: Company, m: Mission): Station | undefined {
     return station
 }
 
+export function minimumStrength(m: Mission, source?: Station) {
+  if (source || !m.estimate || m.level === 0) return m.count
+  return Math.max(m.guided ? 2 : 3, m.estimate - 1)
+}
+
 export function strengthLabel(m: Mission, source?: Station) {
   if (source || !m.estimate || m.level === 0) return String(m.count)
   const guide = m.guided ? 1 : 0
-  return Math.max(3 - guide, m.estimate - 1) + '–' + Math.min(14 - guide, m.estimate + 1)
+  return minimumStrength(m, source) + '–' + Math.min(14 - guide, m.estimate + 1)
 }
 
 export function outlook(c: Company, m: Mission) {
