@@ -12,6 +12,7 @@ import {
   type Point,
   type Stair,
 } from './arena'
+import { note } from './psychology'
 import { onRoute, type Landscape } from './siteTerrain'
 import { playable, terrainFor } from './terrain'
 import { fieldBounds, original, type Bounds } from './bounds'
@@ -419,17 +420,32 @@ export class Environment {
     this.lights = this.lights.filter((lamp) => !lamp.home?.shell?.[0].roof?.dropped.size)
   }
   update(b: Battle) {
-    for (const u of b.units) {
+    // Each side has a single screen. Give exposed soldiers changing a
+    // magazine or breaking contact first use, without moving the squad list.
+    const urgent = (u: Unit) => !!u.mind.refuge && !u.mind.refuge.protected
+    const candidates =
+      b.revision >= 38 && this.deployed.includes(false)
+        ? [...b.units].sort((a, d) => Number(urgent(d)) - Number(urgent(a)))
+        : b.units
+    for (const u of candidates) {
+      const screen = b.revision >= 38 && urgent(u)
       if (
         this.deployed[u.side] ||
         u.reserve ||
         u.down ||
         u.stair ||
-        b.time - u.lastThreat > 0.65 ||
-        u.stress < 12
+        (b.revision >= 38 &&
+          (u.mind.refuge?.protected ||
+            u.aid?.started ||
+            u.stunnedUntil > b.time ||
+            u.drag ||
+            u.panickedUntil > b.time)) ||
+        b.time - u.lastThreat > (screen ? 1.4 : 0.65) ||
+        u.stress < (screen ? 6 : 12)
       )
         continue
-      const p = { x: u.x + 3 * Math.cos(u.face), y: u.y + 3 * Math.sin(u.face), lift: u.lift }
+      const bearing = screen && u.memory ? Math.atan2(u.memory.y - u.y, u.memory.x - u.x) : u.face
+      const p = { x: u.x + 3 * Math.cos(bearing), y: u.y + 3 * Math.sin(bearing), lift: u.lift }
       if (
         p.x < this.bounds.left + 1 ||
         p.x >= this.bounds.right - 1 ||
@@ -448,6 +464,8 @@ export class Environment {
       if (!this.legacyAir && u.lift && !this.stairs.some(({ home }) => inside(home, p))) p.lift = 0
       this.deployed[u.side] = true
       this.sources.push({ ...p, until: b.time + 5 })
+      if (screen)
+        note(b, u, 'Action', 'Smoke deployed', 'Screen the exposed position. ' + u.mind.refuge!.reason)
       b.log(b.name(u) + ' · Smoke deployed', 'neutral', u, 'smoke')
     }
     this.sources = this.sources.filter((p) => p.until > b.time)

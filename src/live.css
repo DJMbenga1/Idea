@@ -646,6 +646,11 @@
   color: #a6eddd;
   pointer-events: none;
 }
+.terrainMoment.moraleAlert {
+  color: var(--gold);
+  border-color: var(--gold);
+  max-width: 45%;
+}
 .personalFeed {
   padding: 6px 1px 0;
   justify-content: space-between;

@@ -1,3 +1,4 @@
+import { takingRefuge } from './human'
 import { clamp } from './model'
 import { experience } from './psychology'
 import type { Battle, Unit } from './sim'
@@ -29,7 +30,7 @@ export interface Handover {
 function unavailable(b: Battle, u: Unit) {
   if (u.down) return 'Down'
   if (u.reserve) return 'In reserve'
-  if (u.panickedUntil > b.time) return 'Shaken'
+  if (u.panickedUntil > b.time || (b.revision >= 39 && takingRefuge(u))) return 'Shaken'
   if (u.stunnedUntil > b.time) return 'Recovering from impact'
 }
 

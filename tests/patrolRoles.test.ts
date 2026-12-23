@@ -186,3 +186,20 @@ test('a patrol teammate entering the breach area interrupts the action without c
   assert.equal(demo.charges, 2)
   assert.equal(b.rubble.length, 0)
 })
+
+test('generated patrols combine squad morale with mixed roles only in the new rules', () => {
+  for (const faction of factions) {
+    for (const rules of ['0.12.2', '0.13.0', '0.14.0'] as const) {
+      const b = patrol(mission(faction), rules)
+      const [leader, mate] = enemies(b)
+      assert.equal(!!mate.s.demolition, rules !== '0.13.0')
+      b.tick = 5 * hz
+      Object.assign(leader, { x: 89, y: 35, face: Math.PI, nextThink: 0 })
+      Object.assign(mate, { x: 85, y: 35 })
+      mate.human.response = { kind: 'Broken', at: b.time, until: b.time + 6, detail: 'Seeking shelter' }
+      b.update(leader)
+      assert.equal(!!leader.mind.weapon, rules !== '0.12.2')
+      assert.equal(leader.human.rally?.mate, rules === '0.14.0' ? mate.s.id : undefined)
+    }
+  }
+})

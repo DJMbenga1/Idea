@@ -54,6 +54,7 @@ import {
 import { draw, collapseCamera, coverCamera, flightCamera, pick, screenY, type Camera } from './view'
 import { Battle, captureTime, hz, type Unit, type Event, tick, resume } from './sim'
 import { tunnelVision } from './human'
+import { partnerName } from './cooperation'
 import { cash, currentRules, weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
 import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
@@ -116,6 +117,26 @@ function FrontTracker({ b, enabled, toggle }: { b: Battle; enabled: boolean; tog
   )
 }
 
+function fieldMessage(b: Battle, u: Unit) {
+  if (u.drag?.rescue) {
+    const duty = u.mind.team.duty
+    const action = u.drag.linked ? 'Pulling ' + last(u.drag.patient.s) + ' to cover' : u.state
+    return duty == null ? action : action + ' · Covered by ' + partnerName(b, b.signals[duty].from)
+  }
+  const { response, rally, steadied, momentum } = u.human
+  if (rally) return 'Rallying ' + rally.name
+  if (steadied && b.time - steadied.at < 4)
+    return 'Steadied by ' + steadied.by + ' · recovery ' + steadied.saved.toFixed(1) + ' s sooner'
+  if (response && b.time - response.at < 4) {
+    if (response.kind === 'Broken') return 'Morale broke · ' + (u.mind.refuge?.title ?? 'Seeking cover')
+    if (response.kind === 'Fleeing') return 'Fleeing after losing a friend'
+    if (response.kind === 'Reckless attack') return 'Reckless attack after losing a friend'
+    if (b.revision >= 39 && (response.kind === 'Panicking' || response.kind === 'Frozen'))
+      return response.kind
+  }
+  if (momentum?.reckless && momentum.until - b.time > 11) return 'Overconfident · taking risks'
+}
+
 const finishTime = 1.55
 function objectiveTitle(b: Battle) {
   if (b.crew.length) return rescueTitle(b)
@@ -176,7 +197,9 @@ export function Live({
   const [autoPause, setAutoPause] = useState(false)
   const [speed, setSpeed] = useState(moment || tape?.angles ? 0.5 : 1),
     [stopped, pause] = useState(
-      !!startPaused || !!moment?.decision || (!replay && (exercise || record.tick > 0)),
+      !!startPaused ||
+        !!moment?.decision ||
+        (!replay && (exercise || b.plan.rescueDrill || record.tick > 0)),
     )
   const [aiming, aim] = useState(false)
   const paused = stopped || aiming
@@ -356,7 +379,7 @@ export function Live({
     const playThrough = watch
       ? Math.round(
           (root.kind === 'Request'
-            ? root.sent + (root.task === 'Aid' ? 9.5 : 7.5)
+            ? root.sent + (root.task === 'Rescue' ? 11 : root.task === 'Aid' ? 9.5 : 7.5)
             : call.kind === 'Cover'
               ? call.until + 1.55
               : call.sent + 2) * hz,
@@ -427,16 +450,20 @@ export function Live({
   const furthest = useRef(tape?.end ?? b)
   const { canvas: actors, figures, software } = useFigures()
   const tail = useRef(0)
-  const opening = useRef(!b.plan.field && !tape && !exercise && !moment && b.tick === 0)
+  const opening = useRef(
+    !b.plan.field && !tape && !exercise && !b.plan.rescueDrill && !moment && b.tick === 0,
+  )
   const particles = useRef<HTMLCanvasElement>(null)
   const hud = useRef<HTMLCanvasElement>(null)
   const [, refresh] = useState(0)
   const overview = () =>
-    rescue && !b.plan.field
-      ? { x: 21, y: 25, zoom: 2.35 }
-      : drill
-        ? { x: 16, y: 24.5, zoom: 4.5 }
-        : { x: 50, y: 25, zoom: b.bounds.zoom }
+    b.plan.rescueDrill
+      ? { x: 28, y: 16, zoom: 3.25 }
+      : rescue && !b.plan.field
+        ? { x: 21, y: 25, zoom: 2.35 }
+        : drill
+          ? { x: 16, y: 24.5, zoom: 4.5 }
+          : { x: 50, y: 25, zoom: b.bounds.zoom }
   const canvas = useRef<HTMLCanvasElement>(null),
     camera = useRef<Camera>(focus ? { x: 50, y: 25, zoom: 10.5 } : overview())
   const initial = useRef(record)
@@ -867,8 +894,11 @@ export function Live({
     if (found && medicalStops.includes(stop)) {
       const v = careEvent(b, stop)!
       setPerception(false)
-      if (v.evacuatedAt == null) track(v.compression ?? v)
-      else {
+      if (v.evacuatedAt == null) {
+        track(v.compression ?? v)
+        // Frame the firing lane and the destination as the pull starts.
+        if (stop === 'rescue') camera.current.zoom = 5
+      } else {
         reset()
         selectUnit(v.s.id)
         inspect(v.side)
@@ -880,7 +910,12 @@ export function Live({
     if (found && (teamWide || stop === 'rally' || stop === 'shot')) {
       if (teamWide) choose(b.commander(subject.side)!)
       requestReview((previous) => ({
-        tab: stop === 'shot' ? 'Shots' : 'Team',
+        tab:
+          stop === 'shot'
+            ? 'Shots'
+            : stop === 'rally' && subject.squad.lastRally !== b.time
+              ? 'Intent'
+              : 'Team',
         sequence: (previous?.sequence ?? 0) + 1,
       }))
     }
@@ -1377,6 +1412,18 @@ export function Live({
     focus &&
     !observer &&
     b.events.findLast((e) => e.terrain && e.time === b.time && e.subject === focus.s.id)
+  // Only the subject's own state belongs in a personal view.
+  const moraleAlert =
+    b.revision >= 38 &&
+    !done &&
+    !cinema &&
+    !terrainMoment &&
+    !flight &&
+    !collapse &&
+    b.units.find((v) => {
+      if (v.down || v.reserve || (observer ? v !== observer : !lab && v.side)) return false
+      return fieldMessage(b, v)
+    })
   const cue = b.voices.at(-1)
   const speaker =
     cue && b.time - cue.time < 1.85 && !flight && !collapse && (!observer || observer.side === cue.side)
@@ -1624,11 +1671,16 @@ export function Live({
             <RescueMonitor b={b} end={furthest.current} u={focus} seek={seek} />
           )}
           {cinema && focus && !paired && personal && <PersonalReport b={b} u={focus} />}
-          {showTracker && !terrainMoment && (
+          {showTracker && !terrainMoment && !moraleAlert && (
             <FrontTracker b={b} enabled={displayFront} toggle={() => setMarkFront((v) => !v)} />
           )}
           {cinema && personal && !paired && focus && reviewable && (
             <RouteMonitor key={focus.s.id} b={b} u={focus} seek={seek} />
+          )}
+          {moraleAlert && (
+            <div className="terrainMoment moraleAlert" role="status">
+              {b.name(moraleAlert)} · {fieldMessage(b, moraleAlert)}
+            </div>
           )}
           {terrainMoment && (
             <div className="terrainMoment" role="status">

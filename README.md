@@ -122,6 +122,46 @@ Existing recordings keep their original plans. New deployments record the sector
 
 Run `npm run campaign-warfare` for 15 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 30 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
 
+## Combat v0.15.0 · Rescue under fire
+
+Choose **Playground → Rescue drill**. The battle opens paused in Karsk Valley. Click **Next rescue** to see Marek Voss start pulling Evan Hayes behind the wall as Noah Cole covers them. The dashed line ends at **+ COVER**. Press **Space** to watch, or select **Next pressure** to see Voss work on the wound. **Inspector → Intent** explains the risk Voss accepted for a close friend. **Team** shows the request and Cole’s reply.
+
+Both squads make these decisions during play. A soldier who knows about a bleeding casualty looks for a short, clear pull on the same floor. The destination must shield both people from the known threat and other visible opponents. If there is too little time before critical blood loss, the soldier considers treating the wound on the spot. The original Triage drill and Operation Lifeline keep their collection objectives.
+
+Temperament, empathy, medical training, stress and the soldier’s own bond with the casualty affect how far they will go and when they require covering fire. A close friend can risk an exposed approach. A pinned soldier still has to recover first. A guard needs a clear lane, a matching sighting and an actual shot before confirming support. The rescuer can turn back if support is withdrawn before pickup or if the shelter is compromised.
+
+Pulling takes both hands. The patient keeps bleeding until treated. Reaching cover, securing the dressing and reaching the collection line appear separately in the medical record. Only the last step earns evacuation credit.
+
+Run `node --import tsx --test tests/extraction.test.ts` to check decisions on both sides, failed rescues and replay from the middle of a pull.
+
+## Combat v0.14.0 · Rally and friendship
+
+Choose **Playground → Rally drill → Deploy squad → Auto-fill → Start battle**. Pause with **Space**. The drill sets Evan Hayes’s morale to 15% and uses seed **42823** at Belov Mill. Every decision comes from the regular simulation.
+
+1. With Gold leader Marek Voss selected, choose **Next rally** in the playback controls. At about 23 seconds he holds fire to call to Hayes, who broke under pressure.
+2. Select Hayes and press **Next rally** again. The call cuts about 1.4 seconds off his recovery. He stays in shelter until he can regroup.
+3. Use **Inspector → Intent** and **Next reaction** to see how each soldier responds to trouble nearby. **People** records who helped whom.
+
+Both sides use the same rules. A leader can reach someone on the same floor with a clear path within 9 m, or up to 15 m with visual contact. A close threat, lost contact, a casualty needing treatment or a covering assignment can interrupt the call. Leadership, empathy and trust affect relief. Each breakdown can receive one successful call.
+
+Soldiers recognize a nearby panic once per episode. A witnessed death can change their priorities even when the casualty was a stranger. Cautious soldiers favor cover, Assertive soldiers favor return fire, Watchful soldiers check contacts, Methodical soldiers favor holding position and Protective soldiers look for someone to guard. Seeing a close friend in trouble can draw a soldier’s attention to that friend’s approach or to a visible opponent firing at them. The previous grief and rare extreme reactions still apply.
+
+New campaign battles combine mixed patrols, equipment decisions and squad morale. Older recordings keep their original rules. For example, v0.12.2 uses mixed patrols while v0.13.0 uses the earlier patrol kits with the newer equipment decisions.
+
+Run `node --import tsx --test tests/rally.test.ts tests/patrolRoles.test.ts` to check both teams, interrupted calls, personal decisions and replay.
+
+## Combat v0.13.0 · Equipment and morale
+
+Open **Playground → Reset setup → Simulation → v0.13.0**. Edit Gold’s **Marek Voss**. Set **Morale** to **15%**, **Career kills** to **12**, **Ammunition** to **9 rounds + 1 spare** and **Weapon fitting** to **4× optic**. Keep Belov Mill on **District operation** with seed **42822**. Choose **Done → Deploy squad → Auto-fill → Start battle**. Follow Voss in **Inspector → Intent**. He changes magazines in cover at the start. Watch his morale around 35 seconds.
+
+- **Equipment.** Both sides reassess their issued weapon, fittings and supplies. A steady soldier can take extra time to aim through a fitted optic at range. Movement, recoil, weapon wear, heat, ammunition and covering duty influence burst length. Medics and demolition specialists keep their own kits.
+- **Reloading.** Soldiers compare their remaining rounds with the fullest compatible spare. They look for a short route to shelter, get low for the swap and can ask a teammate for cover. They can spend the last few rounds on a close threat. A pinned soldier or one without a route can reload in place. Each side has one smoke screen and gives priority to exposed soldiers trying to reload or break contact.
+- **Morale.** Low morale under pressure can make someone break. They stop firing, leave their squad assignment and try to hide. They cannot command or claim ground until they regroup. The alert, battle events and Inspector explain what happened.
+- **Friendship.** Witnessing a close friend’s death usually causes grief and greater caution. A rare response is to flee or rush visible opponents with poorly aimed fire. Temperament and morale affect the odds. Each witness reacts once per loss, even if they saw the friend wounded earlier.
+- **Confidence.** Career kills contribute a small lasting bonus. Seeing two or more of their own kills in a battle gives soldiers a temporary confidence boost. A streak can lead to an exposed advance, longer bursts and less accurate fire. Wounds, pressure or time can end it. Hidden deaths give no immediate feedback.
+
+Playground changes stay in the battle record. Earlier recordings retain their rules, including the separate specialist and cover releases. Run `node --import tsx --test tests/readiness.test.ts` to check decisions on both sides.
+
 ## Combat v0.12.2 · Campaign patrols
 
 U.S. and Soviet patrols now use the same six combat roles as your company. Assault troops lead the push, riflemen support the line, gunners suppress contacts and marksmen cover longer lanes. Medics carry a reusable trauma bag and three dressings. Demolition specialists carry two charges for clearing obstacles. Each army supplies its own equipment.
@@ -808,7 +848,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.12.2.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.15.0.
 
 ## Physical reality in 0.6.12
 
@@ -1060,7 +1100,7 @@ On **Contracts**, select **Dustfall**. Open **Background & pay** for the dispatc
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.12.1 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.12.2. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.14.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.15.0. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

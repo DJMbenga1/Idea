@@ -1,3 +1,4 @@
+import { takingRefuge } from './human'
 import { rifleman, lostRole } from './rifleman'
 import { recordRescue } from './rescue'
 import { changingAction, changingStance } from './animation'
@@ -6,7 +7,8 @@ import { memoryOf, strength } from './impressions'
 import { rememberDuring, careExchange, aidReach } from './social'
 import { edge } from './attributes'
 import { triageScore, waiting } from './triage'
-import { collect } from './evacuation'
+import { collect, type Drag } from './evacuation'
+import { beginRescue, planRescue } from './extraction'
 import { speak } from './voice'
 import { note } from './psychology'
 import { clear, distance, type Point, type Terrain } from './arena'
@@ -51,7 +53,8 @@ export const bloodLossRate = (u: Unit) =>
 export function condition(u: Unit) {
   if (u.dead) return 'Killed'
   if (u.evacuatedAt != null) return 'Evacuated'
-  if (u.draggedBy?.drag?.linked) return 'Being evacuated'
+  if (u.draggedBy?.drag?.linked)
+    return u.draggedBy.drag.rescue ? 'Being pulled to cover' : 'Being evacuated'
   if (u.human.surrendered) return u.human.guard != null ? 'Detained' : 'Surrendered'
   if (u.down)
     return u.bleeding > 0.05
@@ -111,7 +114,14 @@ export function assess(b: Battle, u: Unit) {
     u.down ||
     u.stunnedUntil > now ||
     u.nextAid > now ||
+    takingRefuge(u) ||
+    (!!u.mind.refuge && u.bleeding <= 0.15) ||
     u.panickedUntil > now ||
+    (b.revision >= 40 &&
+      (u.pinned ||
+        (u.mind.team.covering != null &&
+          b.signals[u.mind.team.covering].task === 'Rescue' &&
+          u.bleeding <= 0.15))) ||
     u.stress > 46
   )
     return
@@ -121,22 +131,33 @@ export function assess(b: Battle, u: Unit) {
   const equipped = u.medic && u.traumaBag
   const protective = u.medic || u.trait === 'Protective' || rescue != null
   const danger = now - u.lastThreat
-  if (danger < (protective ? 1.1 : 1.45)) return
   const self = u.kit && u.bleeding > 0.15 && now - u.woundTime > 1.65
-  if (u.target && distance(u, u.target) < (self ? 12 : protective ? 15 : 19)) return
+  const unsafe =
+    danger < (protective ? 1.1 : 1.45) ||
+    (u.target && distance(u, u.target) < (self ? 12 : protective ? 15 : 19))
+  const canPull =
+    b.revision >= 40 &&
+    !self &&
+    !u.reserve &&
+    b.war?.retreat?.side !== u.side &&
+    !b.plan.mission.rescue &&
+    !b.plan.triageDrill
+  if (unsafe && !canPull) return
+  const canTreat = !unsafe && (!u.target || danger > (protective ? 2.5 : 3.5))
+  let drag: Drag | undefined
   let patient: Unit | undefined,
     stop: Point | undefined,
     score = -1
   if (self && (!u.target || (u.cover && distance(u, u.cover) < 0.4) || danger > 2.8 || u.blood < 77)) {
     patient = u
     stop = { x: u.x, y: u.y, lift: u.lift }
-  } else if (!u.target || danger > (protective ? 2.5 : 3.5)) {
+  } else if (canPull || canTreat) {
     for (const mate of b.units) {
       const crew = mate.convoyIndex != null
       const reported = crew || now - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < 10
       if (
         mate.side !== u.side ||
-        (!u.kit && !mate.kit) ||
+        (!canPull && !u.kit && !mate.kit) ||
         mate.reserve ||
         mate.dead ||
         mate.draggedBy ||
@@ -149,7 +170,11 @@ export function assess(b: Battle, u: Unit) {
       )
         continue
       const d = distance(u, mate)
+      if (b.units.some((v) => !v.down && v.aid?.patient === mate)) continue
+      const pull = canPull && !crew ? planRescue(b, u, mate) : undefined
+      if (!pull && (!canTreat || (!u.kit && !mate.kit))) continue
       if (
+        !pull &&
         !crew &&
         (d -
           (u.reflection?.patient === mate.s.id && u.reflection.protectUntil > now ? 3 : 0) -
@@ -164,12 +189,16 @@ export function assess(b: Battle, u: Unit) {
           (!b.environment && !clear(b.boxes, u, mate, 0, 0.36)))
       )
         continue
-      if (b.units.some((v) => !v.down && v.aid?.patient === mate)) continue
       const urgency =
         b.revision >= 14
           ? triageScore(b, u, mate, d, rescue)
           : (mate.s.id === rescue ? 34 : 14) - d + (100 - mate.blood) * 0.1 + mate.bleeding
       if (urgency <= score) continue
+      if (pull) {
+        score = urgency
+        drag = pull
+        continue
+      }
       const t = Math.max(0, 1 - 1.18 / Math.max(0.01, d))
       let approach: Point = crew
         ? { x: mate.x - 1.04, y: mate.y }
@@ -191,11 +220,19 @@ export function assess(b: Battle, u: Unit) {
       if (crew && (!clear(b.boxes, approach, mate, 0, 0.36) || !b.paths.find(u, approach).length))
         continue
       score = urgency
+      drag = undefined
       patient = mate
       stop = approach
     }
   }
+  if (drag) return beginRescue(b, u, drag)
+  if (unsafe) return
   if (!patient || !stop) return collect(b, u)
+  startAid(b, u, patient, stop)
+}
+
+export function startAid(b: Battle, u: Unit, patient: Unit, stop: Point, afterPull = false) {
+  const equipped = u.medic && u.traumaBag
   const memory = memoryOf(u, patient.s.id, 'Rescue')
   if (memory)
     rememberDuring(
@@ -233,7 +270,8 @@ export function assess(b: Battle, u: Unit) {
         (u.kit ? 'Using own dressing.' : 'Using casualty’s dressing.'),
     )
   }
-  if (patient !== u) b.log(b.name(u) + ' · Moving to help ' + last(patient.s), 'neutral', u)
+  if (patient !== u && !afterPull)
+    b.log(b.name(u) + ' · Moving to help ' + last(patient.s), 'neutral', u)
 }
 export function treat(b: Battle, u: Unit, dt: number) {
   const aid = u.aid

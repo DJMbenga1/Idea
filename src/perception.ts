@@ -1,10 +1,10 @@
-import { combatRole, targetFactors, type Suppression } from './combatRoles'
 import { observeAllies, personalPriority, type Ally, type Watch } from './temperament'
+import { combatRole, targetFactors, type Suppression } from './combatRoles'
 import { confirmReport } from './social'
 import { edge } from './attributes'
 import { soundPath, stepRange, type Heard } from './acoustics'
 import { visibleFraction } from './environment'
-import { tunnelVision, witness } from './human'
+import { tunnelVision, witness, recognizeLoss, confirmKill } from './human'
 import { callForAid } from './squad'
 import { station, contactCall, receive, type ReportResult } from './team'
 import {
@@ -76,6 +76,8 @@ export type Message = {
 export type Option = { title: string; reason: string; score: number; factors: Record<string, number> }
 export function createMind() {
   return {
+    refuge: undefined as import('./readiness').Refuge | undefined,
+    weapon: undefined as import('./readiness').WeaponPlan | undefined,
     contacts: [] as Contact[],
     allies: [] as Ally[],
     watch: undefined as Watch | undefined,
@@ -394,7 +396,8 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
     u.down ||
     u.reserve ||
     u.side !== mate.side ||
-    u.mind.witnessed.has(mate.s.id)
+    (u.mind.witnessed.has(mate.s.id) &&
+      (b.revision < 38 || !mate.dead || u.human.losses?.includes(mate.s.id)))
   )
     return
   const d = distance(u, mate)
@@ -417,6 +420,10 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
       falling || mate.human.surrendered ? eyeHeight(mate, b.time) : 0.35,
     )
   if (!heard && !seen) return
+  if (u.mind.witnessed.has(mate.s.id)) {
+    if (seen) recognizeLoss(b, u, mate)
+    return
+  }
   u.mind.witnessed.add(mate.s.id)
   if (mate.human.surrendered) {
     note(b, u, 'Sight', last(mate.s) + ' surrendered', 'Saw a teammate put down his weapon.')
@@ -517,6 +524,7 @@ function lose(b: Battle, u: Unit, c: Contact) {
       combatRole(b, u) === 'Gunner' &&
       // An agreed fire mission owns all follow-up rounds and its own budget.
       (u.mind.team.covering == null || !b.signals[u.mind.team.covering].fire) &&
+      (b.revision < 38 || (u.trait !== 'Cautious' && u.heat < 0.8 && u.mag > 2)) &&
       u.burst > 0 &&
       u.burstHeight != null &&
       !u.moving &&
@@ -561,8 +569,18 @@ export function observeFall(b: Battle, u: Unit, v: Unit) {
   }
   m.contacts = m.contacts.filter((t) => t !== c)
   m.observedFalls++
+  confirmKill(b, u, v)
   closeTrack(b, u, c, 'Saw fall')
-  note(b, u, 'Sight', 'Saw ' + tag(c) + ' fall', 'Stopped tracking this contact. Condition unknown.')
+  const confirmed = b.revision >= 38 && v.attacker === u && v.dead
+  note(
+    b,
+    u,
+    'Sight',
+    'Saw ' + tag(c) + ' fall',
+    confirmed
+      ? 'Confirmed kill. Stopped tracking this contact.'
+      : 'Stopped tracking this contact. Condition unknown.',
+  )
   rank(b, u)
 }
 function observeMotion(b: Battle, c: Contact, v: Unit) {
@@ -784,7 +802,13 @@ export function blockedPoint(b: Battle, u: Unit, v: Point, height: number, origi
   const allowance =
     (0.019 + (20 - u.s.stats.Marksmanship) * 0.0014 + u.stress * 0.00023) * (u.moving ? 1.55 : 1)
   for (const mate of b.units) {
-    if (mate === u || mate.side !== u.side || mate.down || mate.reserve) continue
+    if (
+      mate === u ||
+      mate.side !== u.side ||
+      (mate.down && !mate.draggedBy?.drag?.rescue) ||
+      mate.reserve
+    )
+      continue
     const x = mate.x - origin.x,
       y = mate.y - origin.y,
       along = x * c + y * s

@@ -87,6 +87,8 @@ import {
   slot,
   defaults,
   medicDrill,
+  rallyDrill,
+  rescueDrill,
   sixRoles,
   breachDrill,
   triageDrill,
@@ -94,6 +96,7 @@ import {
   member,
   fieldExercise,
   toPlan,
+  applyReadiness,
   changeSquad,
 } from './scenario'
 import { tendencies } from './temperament'
@@ -119,8 +122,9 @@ function Team({
   side,
   change,
   medical,
-  specialists,
   newTactics,
+  readiness,
+  specialists,
   personal,
   lived,
   relations,
@@ -134,6 +138,7 @@ function Team({
   relations: boolean
   lived: boolean
   newTactics: boolean
+  readiness: boolean
   personal: boolean
   medical: boolean
   specialists: boolean
@@ -480,6 +485,60 @@ function Team({
             </p>
             {lived && (
               <div className="historyEditor">
+                {readiness && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="morale">Morale</label>
+                      <select
+                        id="morale"
+                        value={selected.morale ?? 85}
+                        onChange={(e) => update(editing, { morale: +e.target.value })}
+                      >
+                        {[15, 35, 55, 70, 85, 100].map((n) => (
+                          <option key={n} value={n}>
+                            {n}%
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="careerKills">Career kills</label>
+                      <select
+                        id="careerKills"
+                        value={selected.careerKills ?? 0}
+                        onChange={(e) => update(editing, { careerKills: +e.target.value })}
+                      >
+                        {[0, 3, 6, 12, 20].map((n) => (
+                          <option key={n}>{n}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="supply">Ammunition</label>
+                      <select
+                        id="supply"
+                        value={selected.supply ?? 'Standard'}
+                        onChange={(e) => update(editing, { supply: e.target.value as Slot['supply'] })}
+                      >
+                        <option value="Standard">5 full magazines</option>
+                        <option value="Short">9 rounds + 1 spare</option>
+                        <option value="Last">1 full magazine</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="fitting">Weapon fitting</label>
+                      <select
+                        id="fitting"
+                        value={selected.fitting ?? 'Standard'}
+                        onChange={(e) => update(editing, { fitting: e.target.value as Slot['fitting'] })}
+                      >
+                        <option value="Standard">Standard</option>
+                        <option value="Optic">4× optic</option>
+                        <option value="Brake">Muzzle brake</option>
+                      </select>
+                    </div>
+                  </>
+                )}
                 {nights && (
                   <>
                     <div className="field">
@@ -1406,6 +1465,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
     version === '0.9.6'
   const outlook = nights || version === '0.9.5'
   const school = outlook || version === '0.9.4' || version === '0.9.6-visual'
+  const readiness = warfareRules(version) && warfareVersions[version].revision >= 38
   const tier = setup.fieldTier ?? 4
   function setupPlan(settings: Setup) {
     const base = toPlan(
@@ -1427,11 +1487,17 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
             ? version
             : nights,
     )
+    if (readiness) applyReadiness(settings, base)
     return warfareRules(version) && tier
       ? fieldExercise(base, tier, settings.site, settings.assignment)
       : base
   }
   const plan = setupPlan(setup)
+  function preset(drill: Setup) {
+    setVersion(campaignRules)
+    set(drill)
+    type(String(drill.seed))
+  }
   function prepare(order: Plan) {
     if (order.field) deploy(order)
     else run(order)
@@ -1554,36 +1620,25 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               >
                 Medic drill
               </button>
+              <button className="secondary" onClick={() => preset(rallyDrill())}>
+                Rally drill
+              </button>
               <button
                 className="secondary"
                 onClick={() => {
-                  const drill = sixRoles()
                   setVersion(campaignRules)
-                  set(drill)
-                  type(String(drill.seed))
+                  run(rescueDrill())
                 }}
               >
+                Rescue drill
+              </button>
+              <button className="secondary" onClick={() => preset(sixRoles())}>
                 Six roles
               </button>
-              <button
-                className="secondary"
-                onClick={() => {
-                  const drill = breachDrill()
-                  setVersion(campaignRules)
-                  set(drill)
-                  type(String(drill.seed))
-                }}
-              >
+              <button className="secondary" onClick={() => preset(breachDrill())}>
                 Breach drill
               </button>
-              <button
-                className="text"
-                onClick={() => {
-                  setVersion(campaignRules)
-                  set(fieldSetup())
-                  type(String(defaults().seed))
-                }}
-              >
+              <button className="text" onClick={() => preset(fieldSetup())}>
                 <RefreshCw size={14} />
                 Reset setup
               </button>
@@ -1600,7 +1655,10 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Mixed patrols</option>
+                  <option value={campaignRules}>v{campaignRules} — Rescue under fire</option>
+                  <option value="0.14.0">v0.14.0 — Rally and friendship</option>
+                  <option value="0.13.0">v0.13.0 — Equipment and morale</option>
+                  <option value="0.12.2">v0.12.2 — Mixed patrols</option>
                   <option value="0.12.1">v0.12.1 — Squad AI and combat roles</option>
                   <option value="0.12.0">v0.12.0 — Fire and movement</option>
                   <option value="0.11.1">v0.11.1 — Combat personalities</option>
@@ -1875,6 +1933,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   lived={school || version === '0.9.3' || version === '0.9.2'}
                   school={school}
                   relations={school || version === '0.9.3'}
+                  readiness={readiness}
                   personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
                   specialists={warfareRules(version) && warfareVersions[version].roles >= 2}
                   newTactics={warfareRules(version) && warfareVersions[version].revision >= 35}

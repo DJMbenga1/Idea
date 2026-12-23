@@ -10,6 +10,7 @@ export type RescueStage =
   | 'Treatment interrupted'
   | 'Lift'
   | 'Grip lost'
+  | 'In cover'
   | 'Evacuated'
 
 export type RescueMark = {

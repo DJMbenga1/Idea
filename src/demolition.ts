@@ -43,6 +43,7 @@ function obstruction(b: Battle, u: Unit): Breach | undefined {
 
 function readyToBreach(b: Battle, u: Unit) {
   return !(
+    !!u.mind.refuge ||
     !u.charges ||
     !u.s.demolition ||
     u.medic ||

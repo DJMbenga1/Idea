@@ -1,3 +1,4 @@
+import { bond, takingRefuge, reactToSquad } from './human'
 import { cautionWith, reassurance, familiarHelp } from './outlook'
 import { radioLink, originOf, type Routine } from './links'
 import { memoryOf, origin, strength, type Recollection } from './impressions'
@@ -315,6 +316,16 @@ export function supportBias(u: Unit, id: number) {
   if (!u.social) return 0
   return clamp(Math.round((u.social.values.Cooperation - 50) * 0.14 + rapport(u, id) * 0.65), -7, 9)
 }
+// Close voices can be heard behind the listener. Farther away, require
+// a visual observation from this scan. Neither crosses floors or a wall.
+export function withinCall(b: Battle, u: Unit, v: Unit, d: number) {
+  return (
+    Math.abs((v.lift ?? 0) - (u.lift ?? 0)) <= 0.6 &&
+    (d <= 9 || (d <= 15 && u.mind.allies.some((a) => a.id === v.s.id))) &&
+    sight(b.boxes, b.terrain, u, v, eyeHeight(u, b.time), eyeHeight(v, b.time))
+  )
+}
+
 // Nearby speech requires the same floor and an unobstructed view. Panic is
 // observed once per episode. Helpers have a cooldown and cannot chain a rally.
 export function nearbySupport(b: Battle, u: Unit) {
@@ -326,6 +337,7 @@ export function nearbySupport(b: Battle, u: Unit) {
     u.reserve ||
     u.stunnedUntil > now ||
     u.panickedUntil > now ||
+    (b.revision >= 39 && takingRefuge(u)) ||
     now < state.nextCheck
   )
     return
@@ -346,28 +358,39 @@ export function nearbySupport(b: Battle, u: Unit) {
     )
       continue
     const d = distance(u, v)
-    if (d > 9 || !sight(b.boxes, b.terrain, u, v, eyeHeight(u, now), eyeHeight(v, now))) continue
-    if (v.panickedUntil > now) {
-      if (state.panic.get(v.s.id) === v.panickedUntil) continue
-      state.panic.set(v.s.id, v.panickedUntil)
+    const panic = v.panickedUntil > now || (b.revision >= 39 && takingRefuge(v))
+    if (b.revision >= 39 && panic) {
+      if (!withinCall(b, u, v, d)) continue
+    } else if (d > 9 || !sight(b.boxes, b.terrain, u, v, eyeHeight(u, now), eyeHeight(v, now))) continue
+    if (panic) {
+      // A leader can shorten an episode. Its starting time stays fixed.
+      const episode = b.revision >= 39 ? (v.human.response?.at ?? v.panickedUntil) : v.panickedUntil
+      if (state.panic.get(v.s.id) === episode) continue
+      state.panic.set(v.s.id, episode)
       const m = memoryOf(u, v.s.id, 'Nerves')
       const shock = m?.kind === 'Shared panic' ? strength(m) : 0
       if (shock) rememberDuring(b, u, m, 'Fear +' + shock + ' on seeing him panic again.')
-      const fear = shock + Math.round(2 + sensitive * 0.1 + affinity(u.s, v.s.id) * 0.045)
+      const closeness = b.revision >= 39 ? bond(b, u, v) : affinity(u.s, v.s.id)
+      const fear = shock + Math.round(2 + sensitive * 0.1 + closeness * 0.045)
       const prior = u.human.fear
       u.human.fear = clamp(prior + fear)
+      if (b.revision >= 39) reactToSquad(b, u, v, 'Panic')
       exchange(
         b,
         u,
         v.s.id,
         'Caught panic',
-        'Saw ' + last(v.s) + ' break nearby. Fear +' + Math.round(u.human.fear - prior) + '.',
+        (b.revision >= 39 ? last(v.s) + ' broke nearby.' : 'Saw ' + last(v.s) + ' break nearby.') +
+          ' Fear +' +
+          Math.round(u.human.fear - prior) +
+          '.',
       )
       continue
     }
     if (
       now < state.nextCalm ||
       now < other.nextCall ||
+      (b.revision >= 39 && v.human.rally) ||
       v.pinned ||
       v.stress > 27 ||
       v.human.fear > 48 ||

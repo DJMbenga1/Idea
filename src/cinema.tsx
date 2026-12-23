@@ -597,7 +597,9 @@ export function RescueMonitor({
     : u.evacuatedAt != null
       ? 'Evacuated'
       : drag?.linked
-        ? 'Evacuating'
+        ? drag.rescue
+          ? 'Pulling to cover'
+          : 'Evacuating'
         : aid?.started
           ? u.compression
             ? aid.elapsed / aid.duration > 0.32
@@ -646,7 +648,7 @@ export function RescueMonitor({
       )}
       {drag?.linked && (
         <div className="careLine">
-          <span>To handoff</span>
+          <span>{drag.rescue ? 'To cover' : 'To handoff'}</span>
           <span>{Math.ceil(Math.hypot(helper!.x - drag.exit.x, helper!.y - drag.exit.y))} m</span>
         </div>
       )}

@@ -1471,7 +1471,7 @@ export function draw(
     overlay.fillStyle = '#91f5d2'
     overlay.font = 'bold 11px monospace'
     overlay.textAlign = 'center'
-    overlay.fillText('+ EVAC', 0, 4)
+    overlay.fillText(u.drag.rescue ? '+ COVER' : '+ EVAC', 0, 4)
     overlay.restore()
   }
   if (!cinema && signal == null && plot == null && selected && shown.includes(selected) && cam.zoom < 6)

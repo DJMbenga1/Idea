@@ -2,7 +2,11 @@ import { recordRescue } from './rescue'
 import { changingAction, transferPose } from './animation'
 import { clear, distance, type Point } from './arena'
 import { handoff } from './lifeline'
-import { changeStance } from './care'
+import { changeStance, startAid } from './care'
+import { checkNerve, takingRefuge } from './human'
+import { gripLength, sheltered, type Rescue } from './extraction'
+import { considerSupport, endDuty } from './team'
+import { perceive } from './perception'
 import { clamp, last } from './model'
 import { moveUnit } from './motion'
 import { note } from './psychology'
@@ -11,6 +15,7 @@ import { speak } from './voice'
 
 export interface Drag {
   patient: Unit
+  rescue?: Rescue
   pickup: Point
   exit: Point
   linked: boolean
@@ -101,9 +106,11 @@ export function collect(b: Battle, u: Unit) {
   }
 }
 
-export function releasePatient(b: Battle, u: Unit) {
+export function releasePatient(b: Battle, u: Unit, safe = false) {
   if (!u.drag) return
   const p = u.drag.patient
+  const rescue = u.drag.rescue
+  if (rescue && u.mind.team.duty != null) endDuty(b, u, safe ? 'Rescue finished' : 'Rescue interrupted')
   if (u.drag.linked) changingAction(b, u)
   if (u.drag.linked && p.evacuatedAt == null) transferPose(b, p)
   // If the grip breaks mid-flight, the patient comes to rest on a landing.
@@ -111,11 +118,21 @@ export function releasePatient(b: Battle, u: Unit) {
     const stop = u.stair.progress < 0.5 ? u.stair.from : u.stair.to
     Object.assign(p, { x: stop.x, y: stop.y, lift: stop.lift })
   }
-  if (u.drag.linked && p.evacuatedAt == null && !b.outcome) recordRescue(b, u, p, 'Grip lost')
+  if (u.drag.linked && p.evacuatedAt == null && !b.outcome)
+    recordRescue(b, u, p, safe ? 'In cover' : 'Grip lost')
   p.draggedBy = undefined
   if (!p.dead && p.evacuatedAt == null) {
-    if (u.drag.linked) p.state = p.treatedAt != null ? 'Stabilized' : 'Unconscious'
-    if (!b.outcome) b.log(b.name(u) + ' · Evacuation interrupted · ' + last(p.s), 'neutral', u)
+    if (u.drag.linked)
+      p.state =
+        rescue && p.bleeding > 0.05 ? 'Bleeding out' : p.treatedAt != null ? 'Stabilized' : 'Unconscious'
+    if (!b.outcome) {
+      const action = rescue
+        ? safe
+          ? 'Pulled to cover'
+          : 'Rescue interrupted'
+        : 'Evacuation interrupted'
+      b.log(b.name(u) + ' · ' + action + ' · ' + last(p.s), 'neutral', u)
+    }
   }
   u.drag = undefined
   u.path = []
@@ -123,26 +140,71 @@ export function releasePatient(b: Battle, u: Unit) {
   u.nextAid = b.time + 2
   u.moving = false
   u.velocity.x = u.velocity.y = 0
-  u.state = 'Holding'
+  if (!rescue || (!u.down && u.panickedUntil <= b.time)) u.state = 'Holding'
+  if (safe) {
+    p.shelteredAt = b.time
+    p.shelteredBy = u.s.id
+    note(b, u, 'Action', 'Reached cover', last(p.s) + ' is behind cover and still needs first aid.')
+    if ((u.kit || p.kit) && p.bleeding > 0.05) startAid(b, u, p, { x: u.x, y: u.y, lift: u.lift }, true)
+  }
 }
 
 export function advanceDrag(b: Battle, u: Unit, dt: number) {
   const drag = u.drag
   if (!drag) return false
   const p = drag.patient
+  const rescue = drag.rescue
+  if (rescue && u.nextThink <= b.time && !u.down && u.stunnedUntil <= b.time) {
+    // The ordinary decision loop is suspended while pulling. Still listen
+    // for the guard's reply and update only this rescuer's own contacts.
+    u.nextThink = b.time + 0.25
+    perceive(b, u)
+    checkNerve(b, u)
+    if (!u.down && u.panickedUntil <= b.time) considerSupport(b, u)
+    if (
+      !sheltered(b, rescue.rest, drag.exit, rescue.threat) ||
+      u.mind.contacts.some(
+        (c) => c.visible && (distance(c, u) < 9 || !sheltered(b, rescue.rest, drag.exit, c)),
+      )
+    ) {
+      note(b, u, 'Action', 'Rescue interrupted', 'The route no longer leads to safety.')
+      releasePatient(b, u)
+      return false
+    }
+  }
   if (
     u.down ||
     p.dead ||
-    p.bleeding > 0.05 ||
+    (!rescue && p.bleeding > 0.05) ||
     u.stunnedUntil > b.time ||
     u.panickedUntil > b.time ||
-    u.stress > 55 ||
-    b.time - u.lastThreat < 0.45 ||
+    u.stress > (rescue?.limit ?? 55) ||
+    (rescue
+      ? u.pinned || takingRefuge(u) || b.war?.retreat?.side === u.side
+      : b.time - u.lastThreat < 0.45) ||
     b.time - drag.lastMove > 2.5 ||
     (u.target && distance(u, u.target) < 9)
   ) {
     releasePatient(b, u)
     return false
+  }
+  if (rescue) {
+    if (!drag.linked && u.mind.team.duty == null) {
+      const request = u.mind.team.requesting
+      if (b.time < rescue.waitUntil && request != null && request === rescue.request) {
+        u.moving = false
+        u.velocity.x = u.velocity.y = 0
+        u.state = 'Waiting for covering fire'
+        drag.lastMove = b.time
+        return true
+      }
+      if (rescue.needsGuard) {
+        note(b, u, 'Action', 'Rescue held', 'The crossing needs covering fire. No guard confirmed.')
+        releasePatient(b, u)
+        return false
+      }
+    }
+    if (!drag.linked) u.state = 'Reaching ' + last(p.s)
   }
   if (!drag.linked && !u.stair && !!u.lift === !!drag.pickup.lift && distance(u, drag.pickup) < 0.16) {
     changingAction(b, u, 0.36)
@@ -150,11 +212,17 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
     recordRescue(b, u, p, 'Lift')
     drag.linked = true
     drag.linkedAt = b.time
-    p.state = 'Being evacuated'
+    p.state = rescue ? 'Being pulled to cover' : 'Being evacuated'
     u.state = 'Dragging ' + last(p.s)
     u.path = []
     b.log(b.name(u) + ' · ' + u.state, 'neutral', u)
-    note(b, u, 'Action', u.state, 'Both hands occupied. Heading for the collection line.')
+    note(
+      b,
+      u,
+      'Action',
+      u.state,
+      rescue ? rescue.detail : 'Both hands occupied. Heading for the collection line.',
+    )
     speak(b, u, 'drag')
   }
   const target = drag.linked ? drag.exit : drag.pickup
@@ -171,7 +239,7 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
   const d = distance(p, u)
   // Shorten the grip on the stairs. Both bodies must finish the flight
   // before a ground-floor handoff can take place.
-  const grip = u.stair ? 1.04 * Math.max(0, 1 - u.stair.progress * 4) : 1.04
+  const grip = u.stair ? gripLength * Math.max(0, 1 - u.stair.progress * 4) : gripLength
   const t = Math.max(0, 1 - grip / Math.max(0.01, d))
   const next = { x: p.x + (u.x - p.x) * t, y: p.y + (u.y - p.y) * t, lift: u.lift }
   if (!clear(b.boxes, p, next, 0, 0.28) || !clear(b.boxes, next, u, 0, 0.18)) {
@@ -182,6 +250,15 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
   p.x = next.x
   p.y = next.y
   u.face = p.face = Math.atan2(p.y - u.y, p.x - u.x)
+  if (rescue) {
+    if (distance(u, drag.exit) < 0.16) {
+      const safe =
+        sheltered(b, p, u, rescue.threat) &&
+        !u.mind.contacts.some((c) => c.visible && !sheltered(b, p, u, c))
+      releasePatient(b, u, safe)
+    }
+    return true
+  }
   if (!u.lift && !u.stair && distance(u, drag.exit) < 0.18) {
     recordRescue(b, u, p, 'Evacuated')
     p.evacuatedAt = b.time

@@ -1,6 +1,6 @@
 import { incomingRecall } from './outlook'
 import { nearbySupport } from './social'
-import { alarm as startle, checkNerve } from './human'
+import { alarm as startle, checkNerve, takingRefuge } from './human'
 import { shareMagazine } from './feed'
 import { inCommand, updateSquad } from './squad'
 import { checkCover, shotHeight } from './posture'
@@ -49,10 +49,12 @@ export function think(b: Battle, u: Unit) {
   if (u.panickedUntil > 0 && now >= u.panickedUntil) {
     u.ralliedAt = now
     u.panickedUntil = 0
-    u.stress *= supported ? 0.48 : 0.72
-    u.human.fear *= supported ? 0.52 : 0.76
+    const passive = b.revision < 39 && supported
+    u.stress *= passive ? 0.48 : 0.72
+    u.human.fear *= passive ? 0.52 : 0.76
+    const helper = passive && leader !== u ? last(leader.s) : u.human.steadied?.by
     b.log(
-      b.name(u) + (supported && leader !== u ? ' · Rallied by ' + last(leader.s) : ' · Regrouped'),
+      b.name(u) + (helper ? ' · Rallied by ' + helper : ' · Regrouped'),
       u.side ? 'neutral' : 'good',
       u,
     )
@@ -60,7 +62,7 @@ export function think(b: Battle, u: Unit) {
   if (u.mag + u.ammo === 0) shareMagazine(b, u)
 
   const previousPin = u.pinned
-  u.pinned = pinned || u.panickedUntil > now
+  u.pinned = (pinned && !takingRefuge(u)) || u.panickedUntil > now
   updateSquad(b, u)
   decide(b, u, supported)
   const behind = !!u.cover && distance(u, u.cover) < 0.2
@@ -70,7 +72,8 @@ export function think(b: Battle, u: Unit) {
     !!u.mind.shelter &&
     (u.jam > 0 || !u.mag || now < u.duckUntil || now - u.lastThreat < 0.72 || now - u.woundTime < 1.25)
   const shouldDuck =
-    pinned ||
+    (!!u.mind.refuge && !u.mind.refuge.moving) ||
+    u.pinned ||
     u.panickedUntil > now ||
     breakSight ||
     u.mind.options[0]?.title === 'Get low' ||
@@ -81,7 +84,7 @@ export function think(b: Battle, u: Unit) {
   let next: Unit['stance'] =
     shouldDuck || (brace && u.s.gun === 3) ? 'Prone' : brace || u.stress > 30 ? 'Crouching' : 'Standing'
   // A calm gunner stays high enough to see over the obstacle while bracing.
-  if (!shouldDuck && best && next !== 'Standing') {
+  if (!shouldDuck && !takingRefuge(u) && best && next !== 'Standing') {
     const height = eyeHeight(best, now)
     if (
       next === 'Prone' &&
