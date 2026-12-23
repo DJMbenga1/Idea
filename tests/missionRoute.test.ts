@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { clear, distance, radius, type Point } from '../src/arena'
 import { advance, campaignPlan, createCompany, offers } from '../src/campaign'
-import { deploymentStrip, patrolSurvey } from '../src/deployment'
+import { deploymentStrip, patrolSurvey, placementError } from '../src/deployment'
 import { aftermath } from '../src/frontline'
 import { planOperation, routeAssignments, type Operation } from '../src/missionRoute'
 import { campaignRules, type Mission } from '../src/model'
@@ -458,33 +458,54 @@ test('Playground exercises use campaign routes and win conditions without alteri
   assert.equal(classic.playgroundResult, 'Draw')
 })
 
-test('timed contracts can be won with the opening squad and replay through the final checkpoint', () => {
-  for (const [seed, day, task] of [
-    [1, 4, 'Demolition raid'],
-    [2, 7, 'Supply drop'],
-    [1, 11, 'Signal hunt'],
-    [1, 13, 'Road interception'],
-  ] as const) {
-    const c = createCompany(seed)
-    while (c.day < day) advance(c)
-    const m = offers(c).find((m) => m.task === task && !m.level)!
-    const p = campaignPlan(c, m, c.team, standing)
-    const a = p.operation!.stops[0]
-    p.field.positions = [
-      { x: 15, y: a.y - 2 },
-      { x: 15, y: a.y + 2 },
-    ]
-    const b = new Battle(p)
-    while (!b.outcome && b.time < b.duration) b.step()
-    assert.equal(b.outcome, 'Secured')
-    assert.ok(b.war!.phases.length >= 2)
-    const replay = resume(
-      JSON.parse(JSON.stringify({ plan: p, rules: campaignRules, commands: [], tick: b.tick })),
-      false,
-    )
-    assert.equal(replay.outcome, b.outcome)
-    assert.deepEqual(replay.events, b.events)
-    assert.deepEqual(replay.fieldCalls, b.fieldCalls)
-    assert.deepEqual(replay.war!.phases, b.war!.phases)
-  }
-})
+// Keep the original four victories as replay fixtures. Squad AI changes who
+// reaches a checkpoint first, so also exercise live wins under current rules.
+for (const [rules, cases] of [
+  [
+    '0.10.0',
+    [
+      [1, 4, 'Demolition raid'],
+      [2, 7, 'Supply drop'],
+      [1, 11, 'Signal hunt'],
+      [1, 13, 'Road interception'],
+    ],
+  ],
+  [
+    campaignRules,
+    [
+      [1, 4, 'Demolition raid'],
+      [1, 6, 'Supply drop'],
+      [3, 12, 'Signal hunt'],
+      [3, 11, 'Road interception'],
+    ],
+  ],
+] as const) {
+  test(`v${rules} opening squads win timed contracts and replay through the final checkpoint`, () => {
+    for (const [seed, day, task] of cases) {
+      const c = createCompany(seed)
+      while (c.day < day) advance(c)
+      const m = offers(c).find((m) => m.task === task && !m.level)!
+      const p = campaignPlan(c, m, c.team, standing)
+      const a = p.operation!.stops[0]
+      p.field.positions = [
+        { x: 15, y: a.y - 2 },
+        { x: 15, y: a.y + 2 },
+      ]
+      const b = new Battle(p, rules)
+      for (const [i, point] of p.field.positions.entries()) {
+        assert.equal(placementError(b, point, p.field.positions.slice(0, i)), undefined, task)
+      }
+      while (!b.outcome && b.time < b.duration) b.step()
+      assert.equal(b.outcome, 'Secured', task)
+      assert.ok(b.war!.phases.length >= 2)
+      const replay = resume(
+        JSON.parse(JSON.stringify({ plan: p, rules, commands: [], tick: b.tick })),
+        false,
+      )
+      assert.equal(replay.outcome, b.outcome)
+      assert.deepEqual(replay.events, b.events)
+      assert.deepEqual(replay.fieldCalls, b.fieldCalls)
+      assert.deepEqual(replay.war!.phases, b.war!.phases)
+    }
+  })
+}

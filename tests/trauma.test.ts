@@ -1,3 +1,4 @@
+import { millRules } from './fixtures'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { altitude, elevation } from '../src/arena'
@@ -38,7 +39,7 @@ function strike(b: Battle, hit: Strike, energy = 1) {
 }
 
 test('the mill cut is rebuilt on seek and the same earlier tape retains its knee injury', () => {
-  const b = fight('0.10.0')
+  const b = fight(millRules)
   while (b.tick < 365) b.step()
   const cues = traumaCues(b)
   assert.deepEqual(

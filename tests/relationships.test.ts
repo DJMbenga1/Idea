@@ -1,3 +1,4 @@
+import { millRules } from './fixtures'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createCompany, loadCompany, advance, offers, hire, settle, type Company } from '../src/campaign'
@@ -293,7 +294,7 @@ test('Petric receives an earlier check-in at Belov Mill, fully replayable withou
   assert.ok(petric.stress < plain.allies[3].stress || petric.human.fear < plain.allies[3].human.fear)
 })
 test('a buddy check never targets an incapacitated teammate in the combined rules', () => {
-  const b = mill('Buddy check', '0.10.0')
+  const b = mill('Buddy check', millRules)
   const [voss, , , petric] = b.allies
   assert.ok(petric.down && petric.wounds.some((w) => w.severed))
   assert.ok(voss.social!.links?.[petric.s.id])

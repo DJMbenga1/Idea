@@ -1,5 +1,6 @@
 import { breach, type Breach } from './demolition'
 import { suppressing, type Suppression } from './combatRoles'
+import { followUp, lastSighting, recordFire } from './suppression'
 import { deployField } from './deployment'
 import { original } from './bounds'
 import { recordStride } from './locomotion'
@@ -66,6 +67,7 @@ import {
   type RecordBattle,
   campaignRules,
   warfareRules,
+  warfareVersions,
   patrolKit,
   currentRules,
   livingRules,
@@ -474,6 +476,7 @@ export class Battle {
     return this.rules === '0.9.5-visual' || this.rules === '0.9.6-visual' || this.revision >= 28
   }
   readonly revision: number
+  readonly roleRevision: number
   readonly physicsRevision: number
   get bounds() {
     return this.environment?.bounds ?? original
@@ -530,8 +533,9 @@ export class Battle {
     // The two sets of rules first run together in v0.7.3.
     const patch = Number(rules.split('.')[2])
     const humanCost = rules.startsWith('0.7.')
+    this.roleRevision = warfareRules(rules) ? warfareVersions[rules].roles : 0
     this.revision = warfareRules(rules)
-      ? 30 + patch
+      ? warfareVersions[rules].revision
       : rules === '0.9.9'
         ? 29
         : rules === '0.9.8' || rules === '0.9.7'
@@ -686,7 +690,7 @@ export class Battle {
       }
       if (this.revision >= 13) {
         u.medic = !!u.s.medic
-        if (this.revision >= 32) {
+        if (this.roleRevision >= 2) {
           const kit = u.s.equipment
           // Playground issues practice supplies. Campaign inventory is authoritative.
           u.traumaBag = kit ? !!kit.traumaBag : !!plan.adversary && u.medic
@@ -998,6 +1002,7 @@ export class Battle {
     if (
       sector &&
       (v ||
+        (u.mind.team.covering != null && !!this.signals[u.mind.team.covering].fire) ||
         this.time >= sector.until ||
         u.moving ||
         u.pinned ||
@@ -1049,10 +1054,19 @@ export class Battle {
           u.suppression = undefined
           return
         }
-        this.fire(u, point)
+        this.launch(u, point, 1, undefined, point.height)
         if (--point.remaining === 0) u.suppression = undefined
         u.cool = u.suppression ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
         return
+      }
+      if (this.revision >= 36 && aligned && u.mind.team.covering != null) {
+        const point = lastSighting(this, u)
+        if (point && !malfunction(this, u)) {
+          this.launch(u, point, 1.25)
+          u.cool = 0.44 + gun.interval
+          u.state = 'Suppressing'
+          return
+        }
       }
       if (!u.moving && (u.memory || u.mind.recheck)) u.state = 'Scanning'
       return
@@ -1099,7 +1113,7 @@ export class Battle {
       3.1,
     ))
     if (!u.moving) u.state = u.aimed < needed ? 'Aiming' : u.cover ? 'In cover' : 'Engaging'
-    if (u.cool > 0 || u.aimed < needed) return
+    if (u.aimed < needed || (u.cool > 0 && (this.revision < 36 || !followUp(this, u)))) return
     if (!sight(this.boxes, this.terrain, u, v, eyeHeight(u, this.time), eyeHeight(v, this.time))) {
       u.target = undefined
       u.burst = 0
@@ -1132,19 +1146,15 @@ export class Battle {
     u.burst--
     u.cool = u.burst ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
   }
-  fire(u: Unit, v: Unit | Suppression, discipline = 1) {
-    const intended = 'height' in v ? undefined : v
-    if (
-      u.drag ||
-      intended?.evacuatedAt != null ||
-      intended?.human.surrendered ||
-      u.panickedUntil > this.time
-    )
-      return
+  fire(u: Unit, v: Unit, discipline = 1) {
+    if (u.drag || v.evacuatedAt != null || v.human.surrendered || u.panickedUntil > this.time) return
+    this.launch(u, v, discipline, v)
+  }
+  private launch(u: Unit, point: Point, discipline: number, v?: Unit, height?: number) {
     if (!u.chamber || !u.inserted || u.jam || u.reload || u.down || u.reserve) return
     const gun = weapons[u.s.gun]
-    const muzzle = launchPoint(this, u, v)
-    const range = distance(muzzle, v)
+    const muzzle = launchPoint(this, u, point)
+    const range = distance(muzzle, point)
     if (gun.burst === 1 && range >= 18) witnessed(u, 'Fire discipline')
     const error =
       discipline *
@@ -1166,10 +1176,10 @@ export class Battle {
     const jitter = () => (this.rng() + this.rng() + this.rng() - 1.5) * 2
     const lateral = jitter() * error + u.drift
     const vertical = jitter() * error * 0.73 + u.rise
-    const dir = Math.atan2(v.y - muzzle.y, v.x - muzzle.x) + lateral
-    const aim = 'height' in v ? v.height : (shotHeight(this, u, v) ?? aimHeight(v, this.time))
-    if (this.revision >= 31 && u.s.gun === 3) u.burstHeight = aim
-    const dz = altitude(this.terrain, v) + aim - muzzle.z
+    const dir = Math.atan2(point.y - muzzle.y, point.x - muzzle.x) + lateral
+    const aim = v ? (shotHeight(this, u, v) ?? aimHeight(v, this.time)) : (height ?? 1.2)
+    if (this.roleRevision && u.s.gun === 3) u.burstHeight = aim
+    const dz = altitude(this.terrain, point) + aim - muzzle.z
     const pitch =
       Math.atan2(dz, Math.max(range, 0.01)) + (4.905 * range) / (gun.speed * gun.speed) + vertical
     const speed = gun.speed * Math.cos(pitch)
@@ -1182,8 +1192,8 @@ export class Battle {
         load: loadKg(u),
       },
       tick: this.tick,
-      target: intended ? this.name(intended) : 'Suppression · last sighting',
-      aim: { x: v.x, y: v.y, z: altitude(this.terrain, v) + aim },
+      target: v ? this.name(v) : height == null ? 'Last sighting' : 'Suppression · last sighting',
+      aim: { x: point.x, y: point.y, z: altitude(this.terrain, point) + aim },
       closePasses: [],
       stance: u.stance,
       moving: u.moving,
@@ -1204,7 +1214,7 @@ export class Battle {
     eject(this, u, muzzle)
     this.rounds.push({
       ...muzzle,
-      intended,
+      intended: v,
       shot,
       vx: Math.cos(dir) * speed,
       vy: Math.sin(dir) * speed,
@@ -1220,7 +1230,8 @@ export class Battle {
     kick(u)
     u.lastShot = this.time
     hear(this, u)
-    offerCover(this, u)
+    if (v) offerCover(this, u)
+    if (this.revision >= 36) recordFire(this, u, shot, !v)
   }
   fly(r: Round) {
     return fly(this, r, 1 / hz)

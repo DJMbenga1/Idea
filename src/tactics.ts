@@ -64,7 +64,17 @@ export function think(b: Battle, u: Unit) {
   updateSquad(b, u)
   decide(b, u, supported)
   const behind = !!u.cover && distance(u, u.cover) < 0.2
-  const shouldDuck = pinned || u.panickedUntil > now || (behind && (u.reload > 0 || u.stress > 32))
+  const breakSight =
+    b.revision >= 34 &&
+    behind &&
+    !!u.mind.shelter &&
+    (u.jam > 0 || !u.mag || now < u.duckUntil || now - u.lastThreat < 0.72 || now - u.woundTime < 1.25)
+  const shouldDuck =
+    pinned ||
+    u.panickedUntil > now ||
+    breakSight ||
+    u.mind.options[0]?.title === 'Get low' ||
+    (behind && (u.reload > 0 || u.stress > 32))
   checkCover(b, u, behind, shouldDuck || hurt)
   const brace = (!u.advancing && !!best && !u.cover) || behind
   const treating = u.aid?.started

@@ -6,8 +6,8 @@ import type { Battle, Unit } from './sim'
 // A weapon changes the soldier's preferences. Explicit orders, the individual
 // mover/guard assignment and urgent tasks still take precedence.
 export function combatRole(b: Battle, u: Unit) {
-  if (b.revision < 31 || u.convoyIndex != null) return
-  if (b.revision >= 32) {
+  if (b.roleRevision < 1 || u.convoyIndex != null) return
+  if (b.roleRevision >= 2) {
     if (u.medic) return 'Medic'
     if (u.s.demolition) return 'Demolition'
   }
@@ -79,13 +79,14 @@ export function targetFactors(
       'Marksman · steady target': !v.moving && v.stance !== 'Prone' ? 6 : 0,
     }
   if (
-    b.revision >= 33 &&
+    b.roleRevision >= 3 &&
     role === 'Rifleman' &&
     Math.abs(v.y - u.y) > (v.x - u.x) * (u.side ? -1 : 1) * 0.8
   )
     return { 'Protect the flank': 14 }
   if (role === 'Gunner') return { 'Suppress active fire': firing ? 12 : 0 }
-  if (role === 'Assault') return { 'Clear the approach': range < 14 ? 12 : 0 }
+  if (role === 'Assault' && (b.revision < 37 || (b.mode(u) !== 'Hold' && u.s.role !== 'Guard')))
+    return { 'Clear the approach': range < 14 ? 12 : 0 }
 }
 
 export function suppressing(b: Battle, u: Unit, v: Unit) {

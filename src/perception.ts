@@ -1,4 +1,5 @@
 import { combatRole, targetFactors, type Suppression } from './combatRoles'
+import { observeAllies, personalPriority, type Ally, type Watch } from './temperament'
 import { confirmReport } from './social'
 import { edge } from './attributes'
 import { soundPath, stepRange, type Heard } from './acoustics'
@@ -53,6 +54,7 @@ export type Contact = Point & {
   strength: number
   priority: number
   reasons: Record<string, number>
+  personalReason?: string
   trail: Observation[]
   lastAim?: number
   clearedSince?: number
@@ -65,7 +67,7 @@ export type Contact = Point & {
 }
 export type Message = {
   call?: number
-  notice?: 'Reply' | 'Recall' | 'Done' | 'Decline'
+  notice?: 'Maneuver' | 'Reply' | 'Recall' | 'Done' | 'Decline'
   point: Point
   at: number
   seen: number
@@ -75,6 +77,9 @@ export type Option = { title: string; reason: string; score: number; factors: Re
 export function createMind() {
   return {
     contacts: [] as Contact[],
+    allies: [] as Ally[],
+    watch: undefined as Watch | undefined,
+    nextGuard: 0,
     team: station(),
     yieldSince: -1,
     sequence: 0,
@@ -118,6 +123,7 @@ export function createMind() {
     readyAt: 0,
     orientAt: 0,
     nextSweep: 0,
+    scanStep: 0,
     sweep: 0,
     options: [] as Option[],
     chosenAt: 0,
@@ -128,6 +134,9 @@ export function createMind() {
     current: '',
     coverReview: undefined as CoverReview | undefined,
     coverKind: '',
+    coverGoal: undefined as Point | undefined,
+    lastStop: undefined as (Point & { at: number }) | undefined,
+    holdPoint: undefined as Point | undefined,
     shelter: undefined as Box | undefined,
     nextPatrol: 0,
     patrol: 0,
@@ -490,6 +499,7 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
 }
 function lose(b: Battle, u: Unit, c: Contact) {
   c.visible = false
+  if (b.revision >= 35) c.personalReason = undefined
   c.lastLost = b.time
   c.cued = false
   c.lastAim = u.target?.s.id === c.id ? Math.min(0.75, u.aimed) : 0
@@ -505,6 +515,8 @@ function lose(b: Battle, u: Unit, c: Contact) {
   if (u.target?.s.id === c.id) {
     if (
       combatRole(b, u) === 'Gunner' &&
+      // An agreed fire mission owns all follow-up rounds and its own budget.
+      (u.mind.team.covering == null || !b.signals[u.mind.team.covering].fire) &&
       u.burst > 0 &&
       u.burstHeight != null &&
       !u.moving &&
@@ -590,19 +602,31 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
   const firing = b.time - v.lastShot < 1.45
   const facingMe = facing(v, u, d) > 0.94
   c.cue = firing ? (facingMe ? 'Firing this way' : 'Firing') : v.moving ? 'Moving' : v.stance
+  const obstructed = blocked(b, u, v)
+  const preference =
+    b.revision >= 35 ? personalPriority(b, u, v, firing, facingMe, obstructed) : undefined
+  if (preference) c.personalReason = Object.keys(preference)[0]
+  const guard = u.mind.team.covering == null ? undefined : b.signals[u.mind.team.covering]
   c.reasons = {
+    ...preference,
+    ...(b.revision >= 36 &&
+    u.mind.team.routes.some(
+      (r) => r.until > b.time && r.flank && distance(v, r.stop) < 16 && distance(v, r.sector) > 6.5,
+    )
+      ? { 'Threat to flanking teammate': u.trait === 'Watchful' || u.trait === 'Protective' ? 18 : 10 }
+      : {}),
     'In sight': 85,
     ...targetFactors(b, u, v, d, firing),
     'Requested sector': u.mind.team.requests.some((id) => distance(b.signals[id].point, c) < 5) ? 6 : 0,
     'Guarding this sector':
-      u.mind.team.covering != null && b.signals[u.mind.team.covering].track === c.number ? 9 : 0,
+      (guard?.fire?.focus ?? guard?.track) === c.number ? (guard?.fire ? 14 : 9) : 0,
     [facingMe ? 'Firing this way' : 'Firing']: firing ? (facingMe ? 24 : 13) : 0,
     'Facing me': facingMe ? 5 : 0,
     'Support weapon': v.s.gun === 3 ? 4 : 0,
     Proximity: Math.max(0, 55 - d) * 0.47,
     'Close contact': d < 10 ? 18 : 0,
     'Already focused': u.target === v ? (u.mind.responses[0]?.end == null ? 16 : 11) : 0,
-    'Teammate in the way': blocked(b, u, v)
+    'Teammate in the way': obstructed
       ? u.target === v && u.mind.laneSince >= 0 && b.time - u.mind.laneSince > 0.78
         ? -42
         : -22
@@ -637,6 +661,7 @@ function prune(b: Battle, u: Unit) {
 }
 export function perceive(b: Battle, u: Unit) {
   listen(b, u)
+  if (b.revision >= 35) observeAllies(b, u, senses(u))
   const m = u.mind,
     now = b.time
   let best: Unit | undefined, primary: Contact | undefined
@@ -747,12 +772,15 @@ export function maintain(b: Battle, u: Unit) {
 
 // Allow for the arc down to a low target, terrain height, crossing teammates and dispersion.
 export function blocked(b: Battle, u: Unit, v: Unit | Suppression, origin: Point = u) {
+  return blockedPoint(b, u, v, 'height' in v ? v.height : aimHeight(v, b.time), origin)
+}
+export function blockedPoint(b: Battle, u: Unit, v: Point, height: number, origin: Point = u) {
   const range = distance(origin, v)
   if (range < 0.1) return false
   const c = (v.x - origin.x) / range,
     s = (v.y - origin.y) / range
   const muzzle = altitude(b.terrain, origin) + eyeHeight(u, b.time) - (u.stance === 'Prone' ? 0.1 : 0.18)
-  const target = altitude(b.terrain, v) + ('height' in v ? v.height : aimHeight(v, b.time))
+  const target = altitude(b.terrain, v) + height
   const allowance =
     (0.019 + (20 - u.s.stats.Marksmanship) * 0.0014 + u.stress * 0.00023) * (u.moving ? 1.55 : 1)
   for (const mate of b.units) {
