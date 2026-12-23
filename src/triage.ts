@@ -91,6 +91,9 @@ export function beginRescueDrill(b: Battle) {
       lift: undefined,
     })
   }
+  // Start the medic looking between the casualty on his left and the
+  // opposition ahead. Discovery and the call for cover still happen in play.
+  if (b.revision >= 42) medic.mind.headTurn = -Math.PI / 4
   initialCasualty(patient, 1, 78, 0)
   b.log('Rescue drill · ' + last(patient.s) + ' is wounded in the open.', 'neutral', patient)
 }

@@ -3,16 +3,17 @@ import { test } from 'node:test'
 import { distance, Paths } from '../src/arena'
 import { checkingFlank, considerFlank } from '../src/attention'
 import { gaze, headPose } from '../src/body'
-import { changeStance } from '../src/care'
+import { assess, changeStance } from '../src/care'
 import { daylight } from '../src/environment'
 import { intention } from '../src/judgment'
 import { campaignRules, type Rules } from '../src/model'
 import { moveUnit } from '../src/motion'
-import { maintain, noticeCasualty, perceive } from '../src/perception'
+import { maintain, noticeCasualty, perceive, senses } from '../src/perception'
 import { occurred } from '../src/review'
 import { defaults, perimeterDrill, toPlan } from '../src/scenario'
 import { Battle, hz, resume } from '../src/sim'
 import { think, turn } from '../src/tactics'
+import { observeAllies } from '../src/temperament'
 
 function patrol(side = 0, rules: Rules = campaignRules) {
   const s = defaults(daylight)
@@ -233,5 +234,41 @@ test('looking over a shoulder does not redirect a visible rifle', () => {
     perceive(b, u)
     const c = u.mind.contacts.find((c) => c.id === front.s.id)
     assert.equal(c?.cue, aligned ? 'Firing this way' : 'Firing')
+  }
+})
+
+test('a protective guard only weighs a vulnerable teammate they can actually see', () => {
+  for (const situation of ['reloading', 'ready', 'out of view']) {
+    const { b, u, mate } = distracted()
+    u.trait = 'Protective'
+    // A quiet footfall at the edge of hearing, just outside the guard's view.
+    const noise = u.mind.contacts.find((c) => c.source === 'Sound')!
+    Object.assign(noise, { x: u.x - 1, y: u.y + 6 })
+    Object.assign(mate, {
+      x: u.x + (situation === 'out of view' ? -2 : 2),
+      y: u.y + 3,
+      reload: situation === 'ready' ? 0 : 1,
+    })
+    b.tick += hz / 2
+    observeAllies(b, u, senses(u))
+    considerFlank(b, u)
+    assert.equal(!!checkingFlank(b, u), situation === 'reloading', situation)
+  }
+})
+
+test('a nearby but unobserved casualty needs discovery or a report before aid starts', () => {
+  for (const side of [0, 1]) {
+    const { b, u, mate, step } = patrol(side)
+    Object.assign(mate, { x: u.x - 2 * step, y: u.y, down: true, bleeding: 1, fell: b.time - 1 })
+    Object.assign(u, { kit: true, medic: true, nextAid: 0 })
+    noticeCasualty(b, u, mate)
+    assess(b, u)
+    const treating = () => u.aid?.patient.s.id
+    assert(!u.drag)
+    assert.equal(treating(), undefined)
+    b.tick += hz
+    u.squad.casualties.set(mate.s.id, b.time)
+    assess(b, u)
+    assert.equal(treating(), mate.s.id)
   }
 })

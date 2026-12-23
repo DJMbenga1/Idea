@@ -133,6 +133,8 @@ A soldier can glance across the route without swinging the rifle all the way aro
 
 Someone watching a distant opponent can still hear nearby footsteps. A fresh sound from the flank can interrupt aim. Watchful soldiers check more readily, Assertive soldiers stay focused longer and Protective soldiers give more weight to sounds near a busy teammate. A close attacker, covering duty or a burst in progress takes priority. **Check flank** in Intent and History records why the soldier turned. A sound supplies an estimated location. Aimed fire requires a sighting and time to line the weapon up again.
 
+A soldier can hear a nearby squadmate fall and go to help, but confirming a death takes a look. To start a rescue, the soldier needs to discover the casualty or receive a report. In **Rescue drill**, Voss starts with Hayes in his field of view.
+
 Run `node --import tsx scripts/attentionStudy.ts` to compare the first 45 seconds of eight seeded battles under v0.16.0 and current rules. The study counts movement faster than 2 m/s while facing over 120° away from travel, stance changes less than 0.45 seconds apart and turns reversing faster than 1.5 radians/s on consecutive ticks. Outcomes and total movement time can vary between versions.
 
 ## Combat v0.16.0 · Perimeter defense
