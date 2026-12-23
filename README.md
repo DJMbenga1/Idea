@@ -120,7 +120,9 @@ Both sides use the same rules. A leader can reach someone on the same floor with
 
 Soldiers recognize a nearby panic once per episode. A witnessed death can change their priorities even when the casualty was a stranger. Cautious soldiers favor cover, Assertive soldiers favor return fire, Watchful soldiers check contacts, Methodical soldiers favor holding position and Protective soldiers look for someone to guard. Seeing a close friend in trouble can draw a soldier’s attention to that friend’s approach or to a visible opponent firing at them. The previous grief and rare extreme reactions still apply.
 
-Run `node --import tsx --test tests/rally.test.ts` to check both teams, interrupted calls, personal decisions and replay.
+New campaign battles combine mixed patrols, equipment decisions and squad morale. Older recordings keep their original rules. For example, v0.12.2 uses mixed patrols while v0.13.0 uses the earlier patrol kits with the newer equipment decisions.
+
+Run `node --import tsx --test tests/rally.test.ts tests/patrolRoles.test.ts` to check both teams, interrupted calls, personal decisions and replay.
 
 ## Combat v0.13.0 · Equipment and morale
 
@@ -133,6 +135,18 @@ Open **Playground → Reset setup → Simulation → v0.13.0**. Edit Gold’s **
 - **Confidence.** Career kills contribute a small lasting bonus. Seeing two or more of their own kills in a battle gives soldiers a temporary confidence boost. A streak can lead to an exposed advance, longer bursts and less accurate fire. Wounds, pressure or time can end it. Hidden deaths give no immediate feedback.
 
 Playground changes stay in the battle record. Earlier recordings retain their rules, including the separate specialist and cover releases. Run `node --import tsx --test tests/readiness.test.ts` to check decisions on both sides.
+
+## Combat v0.12.2 · Campaign patrols
+
+U.S. and Soviet patrols now use the same six combat roles as your company. Assault troops lead the push, riflemen support the line, gunners suppress contacts and marksmen cover longer lanes. Medics carry a reusable trauma bag and three dressings. Demolition specialists carry two charges for clearing obstacles. Each army supplies its own equipment.
+
+On Moderate and High risk contracts, count the whole patrol, including reserves.
+
+- **Three soldiers** cover assault, rifleman and either marksman or gunner duties.
+- **Four or five soldiers** prioritize a demolition specialist when attacking your position and a medic when defending theirs. Five soldiers on High risk bring both specialists.
+- **Six or more soldiers** cover all six roles. At ten soldiers the patrol adds another specialist for its objective.
+
+Low risk patrols and the scripted Lifeline rescue keep their original equipment. Press **T** for Shortwave and assign the watch to your client’s station. Confirmed briefings list medic and demolition numbers alongside weapons and armour. The after-action report shows the patrol’s original equipment even if you went in without a watch.
 
 ## Combat v0.12.1 · Squad AI and combat roles
 
@@ -623,7 +637,7 @@ The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring
 - **Pick a client each morning.** Outside a second-stage commitment each army offers two contracts, including one against a two-person patrol. On day one, choose Dustfall for the U.S. Army or Sawmill for the Soviet Army. You can switch clients the next day. The four sectors rotate through the risk levels, with 12 named operations in total.
 - **Watch the front.** On capture, escort, facility, recovery and village assignments, victory puts the sector under the client's control. Defeat or withdrawal gives it to the opposing army. A timeout leaves it contested. Other tasks leave control unchanged.
 - **Manage both rates.** Winning adds two standing points with the client and subtracts one with the enemy. Losses cost one point with the client. A partial rescue preserves standing. Each point changes that army’s payout by 5% of base pay, capped at ±20%. Resting leaves both rates unchanged unless you abandon a second stage. The briefing previews a win and each report preserves its own rates.
-- **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
+- **Command by radio.** American patrols favour CAR-15s and M14s. Soviet patrols favour AKMs and RPKs. Mixed patrols and your company can use weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
 ## Soldier appearances

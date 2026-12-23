@@ -291,11 +291,42 @@ export interface Mission {
   seed: number
   day: number
 }
-// The briefing and the generated opposition share this order of battle.
-export function patrolKit(m: Mission, index: number) {
-  const specialist = m.level > 0 && index % 4 === 2
-  const gun = m.enemy === 'USA' ? (specialist ? 2 : 1) : specialist ? 3 : 0
-  return { gun, plates: m.level === 2 && index % 3 === 1 }
+export function mixedPatrol(m: Mission, rules: Rules) {
+  return (
+    warfareRules(rules) &&
+    warfareVersions[rules].roles >= 4 &&
+    m.level > 0 &&
+    m.count >= 3 &&
+    !(m.rescue && !m.task)
+  )
+}
+
+// Slot order matters. The last quarter may start in reserve, so put the
+// specialists in the first element. Never draw from the battle's random stream.
+export function patrolKit(
+  m: Mission,
+  index: number,
+  rules: Rules = campaignRules,
+): Pick<Soldier, 'gun' | 'plates' | 'medic' | 'demolition'> {
+  const american = m.enemy === 'USA'
+  const line = american ? 1 : 0
+  const support = american ? 2 : 3
+  const plates = m.level === 2 && index % 3 === 1
+  const gun = m.level > 0 && index % 4 === 2 ? support : line
+  if (index === 2 || !mixedPatrol(m, rules)) return { gun, plates }
+
+  // Defend describes the player's job. The opposing force is attacking.
+  const both = m.count >= 6 || (m.count === 5 && m.level === 2)
+  if ((index === 1 && m.count >= 4) || (index === 3 && both) || (index === 6 && m.count >= 10)) {
+    const breach = index === 3 ? !m.defend : m.defend
+    return breach ? { gun: line, plates, demolition: true } : { gun: line, plates, medic: true }
+  }
+  // Fill the complementary line and support jobs around the faction's
+  // regular carbine/rifle and its marksman/gunner in the third slot.
+  const otherLine = m.count === 3 ? 1 : both ? 4 : 3
+  if (index === otherLine) return { gun: american ? 0 : 1, plates }
+  if (index === otherLine + 1) return { gun: american ? 3 : 2, plates }
+  return { gun, plates }
 }
 export type RadioMode = 'Full' | 'Reports' | 'Silent'
 export type Coordination = 'Squad' | 'Pairs'
@@ -374,6 +405,7 @@ export type Rules =
   | '0.11.1'
   | '0.12.0'
   | '0.12.1'
+  | '0.12.2'
   | '0.13.0'
   | '0.14.0'
 export const campaignRules: Rules = '0.14.0'
@@ -388,8 +420,10 @@ export const warfareVersions = {
   '0.11.1': { revision: 35, roles: 0 },
   '0.12.0': { revision: 36, roles: 0 },
   '0.12.1': { revision: 37, roles: 3 },
+  // Mixed patrols and equipment decisions shipped separately.
+  '0.12.2': { revision: 37, roles: 4 },
   '0.13.0': { revision: 38, roles: 3 },
-  '0.14.0': { revision: 39, roles: 3 },
+  '0.14.0': { revision: 39, roles: 4 },
 } as const
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)

@@ -1504,7 +1504,8 @@ export function Debrief({
               {r.reason} {bulletin(m, r.outcome)}
               {m.patrol && (
                 <div className="patrolDebrief">
-                  {r.source ? r.source + ' watch' : 'Unconfirmed at departure'} · {fieldNote(m)}
+                  {r.source ? r.source + ' watch' : 'Unconfirmed at departure'} ·{' '}
+                  {fieldNote(m, r.record.rules ?? '0.6.5')}
                 </div>
               )}
               {r.impact && (

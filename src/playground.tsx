@@ -1640,6 +1640,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                 >
                   <option value={campaignRules}>v{campaignRules} — Rally and friendship</option>
                   <option value="0.13.0">v0.13.0 — Equipment and morale</option>
+                  <option value="0.12.2">v0.12.2 — Mixed patrols</option>
                   <option value="0.12.1">v0.12.1 — Squad AI and combat roles</option>
                   <option value="0.12.0">v0.12.0 — Fire and movement</option>
                   <option value="0.11.1">v0.11.1 — Combat personalities</option>

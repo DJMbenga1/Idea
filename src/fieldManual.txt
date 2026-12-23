@@ -372,6 +372,18 @@ get overconfident. Look for rushed shots and risky advances. Injury or pressure 
 In Playground, edit any soldier to set morale, career kills, ammunition and weapon fittings.
 Use the same seed to compare their choices. Company stores are unaffected.
 
+# Campaign patrols · v0.12.2
+
+Both armies field assault troops, riflemen, gunners, marksmen, medics and demolition specialists.
+On Moderate and High risk assignments, a patrol of six or more covers all six roles. Count reserves
+as part of the patrol. A medic carries a trauma bag and three dressings. A demolition specialist
+can spend two charges opening routes through obstacles.
+
+Patrols of four or five favour demolition when attacking your position and a medic when defending
+their own. Five soldiers on High risk bring both. Low risk patrols and Lifeline keep their usual
+equipment. Press T and assign the watch to your client’s station to check the numbers before a fight.
+The after-action report identifies the specialists even if you missed the watch.
+
 # Squad AI and combat roles · v0.12.1
 
 Choose Playground → Six roles. Keep Adaptive squad and Reports + cover. Open Inspector → Intent

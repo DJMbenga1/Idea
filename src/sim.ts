@@ -1,7 +1,7 @@
 import { chooseWeapon } from './readiness'
 import { followUp, lastSighting, recordFire } from './suppression'
 import { breach, type Breach } from './demolition'
-import { suppressing, type Suppression } from './combatRoles'
+import { combatRole, suppressing, type Suppression } from './combatRoles'
 import { deployField } from './deployment'
 import { original } from './bounds'
 import { recordStride } from './locomotion'
@@ -69,6 +69,7 @@ import {
   campaignRules,
   warfareRules,
   warfareVersions,
+  mixedPatrol,
   patrolKit,
   currentRules,
   livingRules,
@@ -503,6 +504,16 @@ export class Battle {
     const front = this.war && this.plan.mission.front
     if (front?.posture === 'Regrouping' && this.time < 8) return 'Balanced'
     if (front?.posture === 'Entrenched' && !u.cover && this.time < 8) return 'Advance'
+    // Let the supporting element hold a lane, regroup or treat casualties
+    // while the assault and demolition soldiers lead the attack.
+    if (
+      mixedPatrol(this.plan.mission, this.rules) &&
+      this.duration - this.time >= 20 &&
+      this.progress[0] < 2
+    ) {
+      const role = combatRole(this, u)
+      if (role !== 'Assault' && role !== 'Demolition') return 'Balanced'
+    }
     // An attacking patrol keeps pushing. Other patrols alternate fire and movement.
     return this.plan.mission.defend || ((u.s.id % 3 === 0 || this.time > 24) && !u.cover)
       ? 'Advance'
@@ -597,10 +608,8 @@ export class Battle {
       s.name = (american ? 'Pvt. ' : 'Rfn. ') + patrolNames[mission.enemy][i]
       for (const k of Object.keys(s.stats) as (keyof Soldier['stats'])[])
         s.stats[k] = Math.round(7 + mission.level * 1.6 + this.rng() * 4)
-      const kit = patrolKit(mission, i)
-      s.gun = kit.gun
+      Object.assign(s, patrolKit(mission, i, this.rules))
       s.guns = [s.gun]
-      s.plates = kit.plates
       const lane = mission.patrol === 'North' ? -11 : mission.patrol === 'South' ? 11 : 0
       this.units.push(makeUnit(s, 1, i, mission.count, lane, false, this.revision < 29))
     }
@@ -675,9 +684,11 @@ export class Battle {
         u.medic = !!u.s.medic
         if (this.roleRevision >= 2) {
           const kit = u.s.equipment
-          // Playground issues practice supplies. Campaign inventory is authoritative.
-          u.traumaBag = kit ? !!kit.traumaBag : !!plan.adversary && u.medic
-          u.charges = kit ? (kit.charges ?? 0) : plan.adversary && u.s.demolition ? 2 : 0
+          // Generated patrols and Playground squads carry their own supplies.
+          // Company soldiers must still draw every item from Stores.
+          const supplied = !!plan.adversary || (u.side === 1 && this.roleRevision >= 4)
+          u.traumaBag = kit ? !!kit.traumaBag : supplied && u.medic
+          u.charges = kit ? (kit.charges ?? 0) : supplied && u.s.demolition ? 2 : 0
         }
         if (!u.s.equipment) u.sparesMedical = u.medic ? 2 : 0
         const history = u.s.history
