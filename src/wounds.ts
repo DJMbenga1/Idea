@@ -300,10 +300,7 @@ export function closeOpenWounds(s: Soldier, injuries?: InjuryRecord[]) {
     w.need = aftercareNeed(w.kind ?? 'penetrating', 'dressed')
     closed++
     const chart = chartRow(injuries, w.day, w.name)
-    if (chart) {
-      chart.fieldCare = 'dressed'
-      chart.need = w.need
-    }
+    if (chart) chart.need = w.need
   }
   return closed
 }

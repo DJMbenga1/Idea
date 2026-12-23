@@ -91,7 +91,12 @@ test('settlement keeps every wound on the injury chart and aftercare continues b
   assert.ok(s.days >= 3)
   const loaded = loadCompany(JSON.stringify(c))
   assert.equal(loaded.files[s.id].injuries?.length, 3)
-  const days = Math.max(...(s.recovery ?? []).map((w) => w.days))
+  advance(c)
+  const night = c.team.find((v) => v.id === s.id)!
+  assert.ok(night.recovery?.every((w) => w.fieldCare !== 'untreated'))
+  assert.ok(c.files[s.id].injuries?.some((w) => w.fieldCare === 'untreated'))
+  assert.ok(c.files[s.id].injuries?.some((w) => w.name.includes('leg') && w.fieldCare === 'dressed'))
+  const days = Math.max(...(night.recovery ?? []).map((w) => w.days))
   for (let i = 0; i < days + 2; i++) advance(c)
   const after = c.team.find((v) => v.id === s.id)!
   assert.equal(after.recovery, undefined)
