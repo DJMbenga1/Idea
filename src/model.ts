@@ -350,6 +350,7 @@ export interface Plan {
   sector?: import('./sector').Sector
   relief?: boolean
   triageDrill?: boolean
+  rescueDrill?: boolean
   deputies?: [number | null, number | null]
   coordination?: [Coordination, Coordination]
   radio?: [RadioMode, RadioMode]
@@ -408,7 +409,8 @@ export type Rules =
   | '0.12.2'
   | '0.13.0'
   | '0.14.0'
-export const campaignRules: Rules = '0.14.0'
+  | '0.15.0'
+export const campaignRules: Rules = '0.15.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -424,6 +426,7 @@ export const warfareVersions = {
   '0.12.2': { revision: 37, roles: 4 },
   '0.13.0': { revision: 38, roles: 3 },
   '0.14.0': { revision: 39, roles: 4 },
+  '0.15.0': { revision: 40, roles: 4 },
 } as const
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)

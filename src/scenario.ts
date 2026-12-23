@@ -130,6 +130,23 @@ export function triageDrill(): Plan {
   plan.mission.name = 'Triage drill'
   return plan
 }
+export function rescueDrill(): Plan {
+  const setup = defaults({ light: 'Day', weather: 'Clear' })
+  setup.map = 0
+  setup.objective = 2
+  setup.seed = 42825
+  setup.placements = []
+  const [gold, red] = setup.teams
+  gold.roster.length = 3
+  red.roster.length = 2
+  gold.order = red.order = 'Hold'
+  Object.assign(gold.roster[0], { trait: 'Protective', attachment: 90, medic: true })
+  Object.assign(red.roster[0], { level: 0, gun: 2 })
+  const plan = toPlan(setup, true)
+  plan.rescueDrill = true
+  plan.mission.name = 'Rescue drill'
+  return plan
+}
 export function sixRoles(): Setup {
   const setup = defaults({ light: 'Day', weather: 'Clear' })
   setup.fieldTier = 0

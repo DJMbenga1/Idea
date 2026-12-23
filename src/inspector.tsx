@@ -158,7 +158,8 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         )}
         {u.drag && (
           <small>
-            Evacuation · {last(u.drag.patient.s)} · {Math.ceil(distance(u, u.drag.exit))} m to collection
+            {u.drag.rescue ? 'Rescue' : 'Evacuation'} · {last(u.drag.patient.s)} ·{' '}
+            {Math.ceil(distance(u, u.drag.exit))} m to {u.drag.rescue ? 'cover' : 'collection'}
           </small>
         )}
         {delayed && <small>Ready in {(m.readyAt - b.time).toFixed(2)}s</small>}
@@ -978,7 +979,9 @@ export function StudyControls({
   furthest: number
   hasFlare: boolean
 }) {
-  const [stop, setStop] = useState<Stop>(medical ? 'pressure' : 'decision')
+  const [stop, setStop] = useState<Stop>(
+    medical ? 'pressure' : b.plan.rescueDrill ? 'rescue' : 'decision',
+  )
   return (
     <div className="studyControls">
       <span className="fineTime">
@@ -1013,7 +1016,11 @@ export function StudyControls({
               b.time >= (b.environment?.conditions.front?.start ?? 0) + crossing) ||
             (u.down && stop !== 'command' && !fieldEvent(stop))
           }
-          onClick={() => next(stop)}
+          onClick={(e) => {
+            // Restore the battlefield Space shortcut after a mouse click.
+            if (e.detail > 0) e.currentTarget.blur()
+            next(stop)
+          }}
           title={
             fieldEvent(stop)
               ? 'Find the next ' + stop + ' anywhere on the field'
@@ -1049,7 +1056,11 @@ export function StudyControls({
               .filter(
                 (s) =>
                   !medicalStops.includes(s) ||
-                  (s === 'evacuation' ? b.revision >= 13 : b.revision >= 14),
+                  (s === 'rescue'
+                    ? b.revision >= 40
+                    : s === 'evacuation'
+                      ? b.revision >= 13
+                      : b.revision >= 14),
               )
               .map((s) => (
                 <option key={s} value={s}>

@@ -40,6 +40,16 @@
   justify-content: space-between;
   padding: 28px 0 20px;
 }
+.labTitle.exercises {
+  flex-wrap: wrap;
+  padding-top: 18px;
+}
+.exercises > div {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 20px;
+}
 .labTitle > button {
   white-space: nowrap;
   padding-inline: 12px;

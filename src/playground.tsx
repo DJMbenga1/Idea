@@ -86,6 +86,7 @@ import {
   defaults,
   medicDrill,
   rallyDrill,
+  rescueDrill,
   sixRoles,
   breachDrill,
   triageDrill,
@@ -1580,7 +1581,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           <Results battle={result} review={review} />
         ) : (
           <>
-            <div className="labTitle">
+            <div className="labTitle exercises">
               <div>
                 <h2>Battlefield playground</h2>
                 <p>Keep the seed and squads fixed to compare terrain, weather and light.</p>
@@ -1615,6 +1616,15 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               <button className="secondary" onClick={() => preset(rallyDrill())}>
                 Rally drill
               </button>
+              <button
+                className="secondary"
+                onClick={() => {
+                  setVersion(campaignRules)
+                  run(rescueDrill())
+                }}
+              >
+                Rescue drill
+              </button>
               <button className="secondary" onClick={() => preset(sixRoles())}>
                 Six roles
               </button>
@@ -1638,7 +1648,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Rally and friendship</option>
+                  <option value={campaignRules}>v{campaignRules} — Rescue under fire</option>
+                  <option value="0.14.0">v0.14.0 — Rally and friendship</option>
                   <option value="0.13.0">v0.13.0 — Equipment and morale</option>
                   <option value="0.12.2">v0.12.2 — Mixed patrols</option>
                   <option value="0.12.1">v0.12.1 — Squad AI and combat roles</option>

@@ -499,11 +499,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     add(
       'Engage ' + tag(contact),
       (covering
-        ? coveringCall?.task === 'Aid'
-          ? 'Watch the approach during treatment.'
-          : coveringCall?.task === 'Reload'
-            ? 'Cover a teammate during a reload.'
-            : 'Cover a teammate while they move.'
+        ? coveringCall?.task === 'Rescue'
+          ? 'Cover the rescue while a teammate pulls a casualty to shelter.'
+          : coveringCall?.task === 'Aid'
+            ? 'Watch the approach during treatment.'
+            : coveringCall?.task === 'Reload'
+              ? 'Cover a teammate during a reload.'
+              : 'Cover a teammate while they move.'
         : reason) +
         ' ' +
         Math.round(distance(u, contact)) +
@@ -830,9 +832,11 @@ export function intention(b: Battle, u: Unit) {
   if (u.drag)
     return {
       title: u.state,
-      reason: u.drag.linked
-        ? 'Pull the casualty to the collection line. Both hands are occupied.'
-        : 'Reach the casualty for evacuation.',
+      reason: u.drag.rescue
+        ? u.drag.rescue.detail
+        : u.drag.linked
+          ? 'Pull the casualty to the collection line. Both hands are occupied.'
+          : 'Reach the casualty for evacuation.',
     }
   if (u.stunnedUntil > b.time)
     return {

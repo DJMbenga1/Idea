@@ -50,12 +50,13 @@ export const stops = [
   'wound',
   'aid',
   'casualty',
+  'rescue',
   'pressure',
   'stabilization',
   'evacuation',
 ] as const
 export type Stop = (typeof stops)[number]
-export const medicalStops: Stop[] = ['casualty', 'pressure', 'stabilization', 'evacuation']
+export const medicalStops: Stop[] = ['casualty', 'rescue', 'pressure', 'stabilization', 'evacuation']
 export function careEvent(b: Battle, stop: Stop) {
   return b.units.find((v) =>
     stop === 'casualty'
@@ -64,7 +65,9 @@ export function careEvent(b: Battle, stop: Stop) {
         ? v.pressureAt === b.time
         : stop === 'stabilization'
           ? v.treatedAt === b.time
-          : v.drag?.linkedAt === b.time || v.evacuatedAt === b.time,
+          : stop === 'rescue'
+            ? !!v.drag?.rescue && v.drag.linkedAt === b.time
+            : (!v.drag?.rescue && v.drag?.linkedAt === b.time) || v.evacuatedAt === b.time,
   )
 }
 export function fieldEvent(stop: Stop) {
@@ -96,6 +99,7 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
   if (terrainStop(stop)) return !!terrainActor(b, stop)
   switch (stop) {
     case 'casualty':
+    case 'rescue':
     case 'pressure':
     case 'stabilization':
     case 'evacuation':

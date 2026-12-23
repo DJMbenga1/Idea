@@ -802,7 +802,13 @@ export function blockedPoint(b: Battle, u: Unit, v: Point, height: number, origi
   const allowance =
     (0.019 + (20 - u.s.stats.Marksmanship) * 0.0014 + u.stress * 0.00023) * (u.moving ? 1.55 : 1)
   for (const mate of b.units) {
-    if (mate === u || mate.side !== u.side || mate.down || mate.reserve) continue
+    if (
+      mate === u ||
+      mate.side !== u.side ||
+      (mate.down && !mate.draggedBy?.drag?.rescue) ||
+      mate.reserve
+    )
+      continue
     const x = mate.x - origin.x,
       y = mate.y - origin.y,
       along = x * c + y * s

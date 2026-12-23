@@ -66,6 +66,7 @@ export function chooseWeapon(b: Battle, u: Unit): WeaponPlan {
     haste,
   })
   if (takingRefuge(u)) return plan('Hold fire', 'Trying to get out of sight.', 0)
+  if (u.drag?.rescue) return plan('Hold fire', 'Both hands needed for the rescue.', 0)
   if (u.aid)
     return plan(
       u.traumaBag && u.aid.patient !== u ? 'Trauma bag' : 'Field dressing',

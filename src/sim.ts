@@ -24,7 +24,7 @@ import { restorePiles } from './sector'
 import { fieldConditions, weatherEvent } from './weather'
 import { daylight, Environment, forecast } from './environment'
 import { overwatch, checkPost } from './buildings'
-import { beginDrill, drillResult, needsAid } from './triage'
+import { beginDrill, beginRescueDrill, drillResult, needsAid } from './triage'
 import {
   beacon,
   convoy,
@@ -250,6 +250,8 @@ export interface Unit extends Point, Feed {
   helped: number
   lastDrop: number
   lastTreatment?: number
+  shelteredAt?: number
+  shelteredBy?: number
   treatedAt?: number
   treatedBy?: number
   injuries: Limb[]
@@ -713,6 +715,7 @@ export class Battle {
     this.cut = direct(this)
     this.log(this.name(this.leader) + ' in command', 'neutral', this.leader)
     if (this.revision >= 14 && plan.triageDrill) beginDrill(this)
+    if (this.revision >= 40 && plan.rescueDrill) beginRescueDrill(this)
     for (const u of this.units) recordFix(u, 0)
     if (plan.adversary && this.oppositionLeader)
       this.log(this.name(this.oppositionLeader) + ' in command', 'neutral', this.oppositionLeader)
@@ -921,7 +924,7 @@ export class Battle {
     if (u.drag) {
       if (u.human.rally) u.human.rally = undefined
       maintain(this, u)
-      if (advanceDrag(this, u, dt)) return
+      if (advanceDrag(this, u, dt) || u.down) return
     }
     const scanning = u.nextThink <= this.time && u.stunnedUntil <= this.time
     if (scanning) {

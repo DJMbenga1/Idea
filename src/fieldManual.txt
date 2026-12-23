@@ -337,6 +337,19 @@ impact to follow a major injury at half speed. Press J again for the next one. T
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
 
+# Rescue under fire · v0.15.0
+
+Choose Playground → Rescue drill. Click Next rescue to see Voss pull Hayes toward + COVER
+while Cole covers the approach. Press Space to watch or use Next pressure to follow treatment.
+Inspector → Intent shows what the rescuer considered. Team shows the covering request and reply.
+
+A soldier needs a clear pull to shelter for both people. Close friends can take greater risks.
+Cautious soldiers are more likely to wait for covering fire. A guard must see the threat and
+fire down that lane before confirming. A hit, panic or the loss of cover can break the grip.
+
+The casualty keeps bleeding during the pull. If time runs short, soldiers may give first aid
+where the casualty fell. Evacuation to the collection line comes after stabilization.
+
 # Rally and friendship · v0.14.0
 
 Choose Playground → Rally drill → Deploy squad → Auto-fill → Start battle. Pause with Space.

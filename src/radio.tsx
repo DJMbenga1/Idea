@@ -424,11 +424,13 @@ function Thread({ b, u, signal, trace, choose, c: root }: { c: TeamCall } & Prop
             : cover
               ? c.returnedFor != null
                 ? 'Return offer'
-                : c.task === 'Aid'
-                  ? 'First aid'
-                  : c.task === 'Reload'
-                    ? 'Reload'
-                    : 'Covering fire'
+                : c.task === 'Rescue'
+                  ? 'Rescue cover'
+                  : c.task === 'Aid'
+                    ? 'First aid'
+                    : c.task === 'Reload'
+                      ? 'Reload'
+                      : 'Covering fire'
               : 'Contact report'}
         </label>
         <div className="callTools">
