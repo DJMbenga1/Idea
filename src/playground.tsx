@@ -104,17 +104,7 @@ import {
 } from './scenario'
 import { tendencies } from './temperament'
 import { personalities } from './judgment'
-const key = 'blackridge.playground.v2'
-const fieldSetup = () => defaults(daylight)
-function restore() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Setup | null
-    if (!saved) return fieldSetup()
-    return { ...saved, conditions: saved.conditions ?? daylight }
-  } catch {
-    return fieldSetup()
-  }
-}
+import { readPlayground, writePlayground, type PlaygroundSetup } from './playgroundSave'
 function randomSeed() {
   return Math.floor(Math.random() * 999999) + 1
 }
@@ -1449,13 +1439,15 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
 }
 export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
   const [draftPlan, deploy] = useState<Plan>()
-  const [version, setVersion] = useState<Rules>(campaignRules)
-  const [setup, set] = useState(restore),
-    [live, run] = useState<Plan>(),
+  const [initial] = useState(readPlayground)
+  const [warning, warn] = useState(initial.warning)
+  const [setup, set] = useState(initial.setup),
+    [live, run] = useState<{ plan: Plan; rules: Rules }>(),
     [result, end] = useState<Battle>()
   const [moment, review] = useState<Event>()
   const [draft, type] = useState(String(setup.seed))
-  const update = (patch: Partial<Setup>) => {
+  const version = setup.simulation ?? campaignRules
+  const update = (patch: Partial<PlaygroundSetup>) => {
     const reroll =
       warfareRules(version) && setup.fieldTier !== 0 && patch.seed != null && patch.seed !== setup.seed
     set({ ...setup, ...(reroll ? { placements: [] } : {}), ...patch })
@@ -1465,10 +1457,11 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
     update({ seed: n })
   }
   useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify({ ...setup, conditions: setup.conditions ?? null }))
-    } catch {}
-  }, [setup])
+    if (setup === initial.setup) return
+    warn(
+      writePlayground(setup) ? undefined : 'Could not save the Playground setup. Check storage space.',
+    )
+  }, [setup, initial])
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [live, result, moment])
@@ -1493,7 +1486,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
   if (live)
     return (
       <Live
-        record={{ rules: version, plan: live, tick: 0, commands: [] }}
+        record={{ ...live, tick: 0, commands: [] }}
         replay={false}
         save={() => {}}
         finish={(battle) => {
@@ -1542,21 +1535,17 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
       : base
   }
   const plan = setupPlan(setup)
-  function preset(drill: Setup) {
-    setVersion(campaignRules)
+  function preset(drill: PlaygroundSetup) {
     set(drill)
     type(String(drill.seed))
   }
-  function prepare(order: Plan) {
+  function prepare(order: Plan, rules = version) {
     if (order.field) deploy(order)
-    else run(order)
+    else run({ plan: order, rules })
   }
   function exercise(drill: Plan) {
-    if (livingRules(version)) run({ ...drill, conditions: plan.conditions })
-    else {
-      setVersion('0.7.3')
-      run(drill)
-    }
+    if (livingRules(version)) run({ plan: { ...drill, conditions: plan.conditions }, rules: version })
+    else run({ plan: drill, rules: '0.7.3' })
   }
   const rescue = !!result?.plan.mission.rescue
   const drill =
@@ -1571,7 +1560,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           start={(p) => {
             if (setup.seed !== p.mission.seed) seed(p.mission.seed)
             deploy(undefined)
-            run(p)
+            run({ plan: p, rules: version })
           }}
         />
       )}
@@ -1588,7 +1577,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
         </button>
         <span className="spacer" />
         {!result && (
-          <button className="text" onClick={() => preset(fieldSetup())}>
+          <button className="text" onClick={() => preset(defaults(daylight))}>
             <RefreshCw size={14} />
             Reset setup
           </button>
@@ -1635,7 +1624,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
             New seed
           </button>
         )}
-        <button className="primary" onClick={() => prepare(result?.plan ?? plan)}>
+        <button className="primary" onClick={() => prepare(result?.plan ?? plan, result?.rules)}>
           {result ? <RotateCcw /> : <Play />}
           {result ? 'Rematch' : plan.field ? 'Deploy squad' : 'Start battle'}
         </button>
@@ -1645,6 +1634,11 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           <Results battle={result} review={review} />
         ) : (
           <>
+            {warning && (
+              <p className="gold" role="alert">
+                {warning}
+              </p>
+            )}
             <div className="labTitle exercises">
               <div>
                 <h2>Playground</h2>
@@ -1668,10 +1662,11 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               <button
                 className="secondary"
                 onClick={() => {
-                  const drill = medicDrill()
-                  if (!livingRules(version)) setVersion('0.7.1')
-                  set({ ...drill, conditions: setup.conditions })
-                  type(String(drill.seed))
+                  preset({
+                    ...medicDrill(),
+                    conditions: setup.conditions,
+                    simulation: livingRules(version) ? setup.simulation : '0.7.1',
+                  })
                 }}
               >
                 Medic drill
@@ -1681,19 +1676,13 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               </button>
               <button
                 className="secondary"
-                onClick={() => {
-                  setVersion(campaignRules)
-                  run(rescueDrill())
-                }}
+                onClick={() => run({ plan: rescueDrill(), rules: campaignRules })}
               >
                 Rescue drill
               </button>
               <button
                 className="secondary"
-                onClick={() => {
-                  setVersion(campaignRules)
-                  run(perimeterDrill())
-                }}
+                onClick={() => run({ plan: perimeterDrill(), rules: campaignRules })}
               >
                 Perimeter drill
               </button>
@@ -1712,8 +1701,11 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   id="simulation"
                   value={version}
                   onChange={(e) => {
-                    setVersion(e.target.value as Rules)
-                    update({ conditions: setup.conditions ?? daylight, placements: [] })
+                    update({
+                      simulation: e.target.value as Rules,
+                      conditions: setup.conditions ?? daylight,
+                      placements: [],
+                    })
                   }}
                 >
                   <option value={campaignRules}>v{campaignRules} — Movement and attention</option>

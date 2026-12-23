@@ -11,6 +11,9 @@ import {
   hire,
   settle,
 } from '../src/campaign'
+import { daylight } from '../src/environment'
+import { readPlayground, writePlayground } from '../src/playgroundSave'
+import { defaults, breachDrill } from '../src/scenario'
 import { serviceBook } from '../src/serviceBook'
 import { campaignRules, last, soldierNameLimit, type Plan } from '../src/model'
 import { Battle, hz, resume } from '../src/sim'
@@ -240,4 +243,72 @@ test('a named applicant keeps their identity through hiring, deployment and repl
   const report = restored.reports[0]
   assert.equal(report.results.find((v) => v.id === id)?.name, 'Anja Blackridge')
   assert.equal(resume(report.record, true).allies.find((u) => u.s.id === id)?.s.name, 'Anja Blackridge')
+})
+
+test('Playground saves restore the chosen rules, custom names and cover independently of campaign slots', (t) => {
+  const device = storage(t)
+  const setup = breachDrill()
+  setup.teams[0].roster[0].name = 'Hawk'
+  for (const simulation of ['0.6.11', '0.7.3', '0.9.5-visual', campaignRules] as const) {
+    const config = { ...setup, simulation }
+    assert.ok(writePlayground(config))
+    assert.deepEqual(readPlayground(), { setup: config })
+  }
+  assert.equal(device.getItem(regular.auto), null)
+  assert.equal(device.getItem(regular.manual), null)
+})
+
+test('older Playground setups keep their teams and use supported defaults for missing settings', (t) => {
+  const device = storage(t)
+  const setup = defaults()
+  setup.seed = 23
+  setup.teams[1].roster[0].name = 'Rook'
+  for (const simulation of [undefined, '0.9.0', 'unsupported']) {
+    device.setItem('blackridge.playground.v2', JSON.stringify({ ...setup, simulation }))
+    assert.deepEqual(readPlayground(), { setup: { ...setup, conditions: daylight } })
+  }
+})
+
+test('invalid Playground data falls back to a playable setup without overwriting the original', (t) => {
+  const device = storage(t)
+  const key = 'blackridge.playground.v2'
+  const setup = defaults()
+  const [gold, red] = setup.teams
+  for (const raw of [
+    '{',
+    '{}',
+    'null',
+    JSON.stringify({ ...setup, map: 24 }),
+    JSON.stringify({ ...setup, site: null }),
+    JSON.stringify({ ...setup, teams: [] }),
+    JSON.stringify({ ...setup, placements: [null] }),
+    JSON.stringify({ ...setup, conditions: { light: 'Day', weather: 'Rain', wind: 'invalid' } }),
+    JSON.stringify({ ...setup, teams: [{ ...gold, roster: [] }, red] }),
+    JSON.stringify({ ...setup, teams: [{ ...gold, force: 'Unknown' }, red] }),
+    JSON.stringify({ ...setup, teams: [{ ...gold, roster: [{ ...gold.roster[0], habit: '?' }] }, red] }),
+  ]) {
+    device.setItem(key, raw)
+    const restored = readPlayground()
+    assert.ok(restored.warning)
+    assert.deepEqual(restored.setup, defaults(daylight))
+    assert.equal(device.getItem(key), raw)
+  }
+  device.setItem = () => {
+    throw Error('Storage full')
+  }
+  assert.equal(writePlayground(setup), false)
+  device.getItem = () => {
+    throw Error('Storage blocked')
+  }
+  assert.ok(readPlayground().warning)
+})
+
+test('a damaged service history does not offer a broken Continue or replace the save', (t) => {
+  const device = storage(t)
+  const c = createCompany(23)
+  Reflect.deleteProperty(c.files[0], 'tours')
+  const raw = JSON.stringify(c)
+  device.setItem(regular.auto, raw)
+  assert.deepEqual(readSlot(regular.auto), { error: 'damaged' })
+  assert.equal(device.getItem(regular.auto), raw)
 })

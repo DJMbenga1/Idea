@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Battle, hz, limit, tick, resume } from '../src/sim'
 import { listings } from '../src/market'
+import { enlist } from '../src/career'
 import {
   advance,
   createCompany,
@@ -176,7 +177,13 @@ test('maximum engagement finishes on each map with all units in bounds', () => {
 
 test('updated personnel names carry through existing contracts, saved mail and replay plans', () => {
   const c = createCompany()
-  c.team.push(soldier(3), soldier(9), soldier(14), soldier(19), soldier(25), soldier(30))
+  for (const id of [3, 9, 14, 19, 25, 30]) {
+    const recruit = c.pool.find((s) => s.id === id) ?? soldier(id)
+    c.pool = c.pool.filter((s) => s.id !== id)
+    enlist(c, recruit)
+    c.team.push(recruit)
+    c.next = id + 1
+  }
   c.battle = { plan: { ...plan(), team: c.team }, commands: [], tick: 42 }
   c.inbox[0].body = 'Medical check complete. Sean Ryan can be assigned to the next operation.'
   c.ledger[0].text = 'Signed Andrej Petric'

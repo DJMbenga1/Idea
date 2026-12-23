@@ -1,4 +1,5 @@
 import { key, loadCompany, loadPreviousCompany, type Company } from './campaign'
+import { everyone } from './career'
 
 export function slots(veteran: boolean) {
   const suffix = veteran ? '.veteran' : ''
@@ -37,6 +38,10 @@ export function readSlot(name: string, previous?: string): SaveSlot {
       !Number.isFinite(c.funds) ||
       !Array.isArray(c.inbox) ||
       !Array.isArray(c.reports) ||
+      everyone(c).some((s) => {
+        const f = c.files[s.id]
+        return !s.name?.trim() || !f.contract || !Array.isArray(f.events) || !Array.isArray(f.tours)
+      }) ||
       (b &&
         (!Number.isInteger(b.tick) ||
           b.tick < 0 ||

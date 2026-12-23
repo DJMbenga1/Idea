@@ -339,3 +339,20 @@ test('a career checkpoint preserves soldier skills, a moving weather front and a
   assert.deepEqual(copy.environment!.flare, { x: 51, y: 34, start: 0 })
   assert.equal(copy.canFlare, false)
 })
+
+test('a missing personnel file is rebuilt once without replacing surviving files or applying a tour twice', () => {
+  const c = createCompany(42)
+  win(c, deploy(c))
+  const intact = structuredClone(c.files[1])
+  const applicant = c.pool[0]
+  delete c.files[0]
+  delete c.files[applicant.id]
+  const restored = loadCompany(JSON.stringify(c))
+  assert.deepEqual(restored.files[1], intact)
+  assert.deepEqual(restored.team, c.team)
+  assert.equal(restored.files[0].tours.length, 1)
+  assert.equal(restored.files[0].tours[0].name, c.reports[0].record.plan.mission.name)
+  assert.equal(restored.files[applicant.id].joined, undefined)
+  assert.equal(restored.funds, c.funds)
+  assert.deepEqual(loadCompany(JSON.stringify(restored)).files, restored.files)
+})

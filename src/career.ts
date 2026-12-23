@@ -228,16 +228,18 @@ function fromReport(r: Report, row: Result, number: number): Tour {
 // Retain the company totals even when some older details have aged out.
 // Do not invent missing contracts or apply the outcomes a second time.
 export function restoreCareers(c: Company) {
-  if (c.files) {
-    for (const s of everyone(c))
-      if (c.files[s.id] && !c.files[s.id].growth) initCharacter(c, s, c.files[s.id])
-    return c
+  c.files ??= {}
+  const missing: Soldier[] = []
+  for (const s of everyone(c)) {
+    const f = c.files[s.id]
+    if (!f) missing.push(s)
+    else if (!f.growth) initCharacter(c, s, f)
   }
-  c.files = {}
+  if (!missing.length) return c
   const reports = [...c.reports]
   if (c.lifeline && !reports.some((r) => r.day === c.lifeline!.day)) reports.push(c.lifeline)
   reports.sort((a, b) => a.day - b.day)
-  for (const s of everyone(c)) {
+  for (const s of missing) {
     const f = register(c, s)
     if (c.pool.includes(s)) continue
     const rows = reports.flatMap((r) => {

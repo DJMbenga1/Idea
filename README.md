@@ -708,7 +708,7 @@ The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring
 
 Open a **Personnel** file and choose **Kit** to see a contractor in his current gear. Drag him or focus the model and use the arrow keys to turn him. Choose **Inspect equipment** for a closer view.
 
-In **Playground**, choose **PMC**, **U.S. Army** or **Soviet Army** under **Appearance** for each team. **Generate** gives that team new appearances. Select a name to inspect the result. The operator names, skills, weapons, armor and battle seed stay the same, so you can compare runs. The browser saves your setup automatically.
+In **Playground**, choose **PMC**, **U.S. Army** or **Soviet Army** under **Appearance** for each team. **Generate** gives that team new appearances. Select a name to inspect the result. The operator names, skills, weapons, armor and battle seed stay the same, so you can compare runs. The game saves your setup and your choice of simulation automatically. Running a standalone drill leaves your custom setup intact.
 
 The generator uses 32 male face textures and matching dithered ID photos. It assigns faces without replacement across a battle, then varies the jaw, cheekbones, brow, nose, build, grooming and equipment. Contractors mix private and surplus clothing. U.S. troops wear woodland uniforms and fabric-covered helmets with ear protection. Soviet troops wear khaki uniforms, round steel helmets and leather webbing.
 
