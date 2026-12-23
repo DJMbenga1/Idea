@@ -1709,7 +1709,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Fire and movement</option>
+                  <option value={campaignRules}>v{campaignRules} — Moving together</option>
+                  <option value="0.18.0">v0.18.0 — Fire and movement</option>
                   <option value="0.17.0">v0.17.0 — Movement and attention</option>
                   <option value="0.16.0">v0.16.0 — Perimeter defense</option>
                   <option value="0.15.0">v0.15.0 — Rescue under fire</option>

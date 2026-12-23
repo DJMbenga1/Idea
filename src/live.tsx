@@ -20,6 +20,7 @@ import { originCall, activeCall } from './cooperation'
 import {
   medicalStops,
   heldShot,
+  paceChange,
   perimeterEvent,
   careEvent,
   fieldEvent,
@@ -862,9 +863,10 @@ export function Live({
       mark(undefined)
       requestReview((previous) => ({ tab: 'People', sequence: (previous?.sequence ?? 0) + 1 }))
     }
-    if (found && stop === 'held shot') {
-      const mover = heldShot(b)!
-      const target = mover.target!
+    if (found && (stop === 'held shot' || stop === 'pace change')) {
+      const mover = (stop === 'held shot' ? heldShot(b) : paceChange(b))!
+      const target =
+        stop === 'held shot' ? mover.target! : b.units.find((v) => v.s.id === mover.mind.pace!.mate)!
       showMap()
       inspect(mover.side)
       selectUnit(mover.s.id)

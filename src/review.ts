@@ -1,4 +1,5 @@
 import { flareEvent } from './flare'
+import { adjustedPace, paceTicks } from './spacing'
 import { weatherEvent } from './weather'
 import type { Battle, Unit, TerrainEvent } from './sim'
 
@@ -22,6 +23,7 @@ export const stops = [
   'perimeter',
   'glance',
   'held shot',
+  'pace change',
   'repeat',
   'sighting',
   'sound',
@@ -89,9 +91,14 @@ export function heldShot(b: Battle) {
   return b.units.find((v) => !v.down && v.mind.firePause?.since === b.time && v.target)
 }
 
+export function paceChange(b: Battle) {
+  return b.units.find((u) => adjustedPace(b, u)?.startTick === b.tick - paceTicks)
+}
+
 export function fieldEvent(stop: Stop) {
   return (
     stop === 'held shot' ||
+    stop === 'pace change' ||
     stop === 'perimeter' ||
     stop === 'weather change' ||
     stop === 'flare' ||
@@ -131,6 +138,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       )
     case 'held shot':
       return !!heldShot(b)
+    case 'pace change':
+      return !!paceChange(b)
     case 'glance':
       return b.revision >= 42 && !u.down && m.glanceAt === b.time
     case 'perimeter':

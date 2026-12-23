@@ -11,6 +11,7 @@ export type Ally = Point & {
   id: number
   name: string
   face: number
+  stride?: { x: number; y: number; at: number }
   busy?: keyof typeof tasks
   guarding?: number
   bond?: number
@@ -63,6 +64,7 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
       y: v.y,
       lift: v.lift,
       face: gaze(v),
+      ...(b.revision >= 44 && v.moving && { stride: { ...v.velocity, at: b.time } }),
       bond: b.revision >= 39 ? bond(b, u, v) : undefined,
       busy:
         b.revision >= 39 && (v.panickedUntil > b.time || takingRefuge(v))

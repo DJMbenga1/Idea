@@ -485,6 +485,18 @@ a visible threat or incoming fire can interrupt the action without spending a ch
 Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
 Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
 
+# Moving together
+
+Reset Playground, choose Original layout on Karsk Valley and start the battle. Press Space
+to pause. Choose pace change in the next-event menu and click Next pace change.
+Watch Novak ease off behind Traoré. Click again to see Nasser let Novak cross.
+Step forward with 0.25s. Inspector → Intent shows the reason and current speed.
+
+A soldier can match the pace of a slower squadmate ahead or let one cross first.
+Cautious soldiers allow more space. Close friends and soldiers helping a casualty get
+extra room. Incoming fire can interrupt these courtesies. Even when rushing to safety,
+soldiers still have to get around one another.
+
 # Fire and movement
 
 Reset Playground, choose Original layout on Karsk Valley and start the battle.

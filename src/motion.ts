@@ -1,4 +1,5 @@
 import { footfall } from './footfalls'
+import { checkBump } from './attention'
 import { edge } from './attributes'
 import { climb as takeStairs, openDoor } from './buildings'
 import { onRubble } from './collapse'
@@ -6,7 +7,7 @@ import { clear, distance, elevation, type Point } from './arena'
 import { impairment } from './care'
 import { loadKg } from './handling'
 import { clamp } from './model'
-import { spacedStep } from './spacing'
+import { matchPace, spacedStep } from './spacing'
 import type { Battle, Unit } from './sim'
 
 function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
@@ -51,7 +52,10 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
 // The path planner requests a velocity. Braking and steering share a finite
 // acceleration budget. A collision overrides momentum, even between waypoints.
 export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
-  if ((u.stair || u.lift || p?.lift) && takeStairs(b, u, p, dt)) return
+  if ((u.stair || u.lift || p?.lift) && takeStairs(b, u, p, dt)) {
+    u.mind.pace = undefined
+    return
+  }
   const load = loadKg(u)
   const acceleration =
     ((14 + u.s.stats.Fitness * 0.25 + edge(u.s, 'Agility') * 0.38) / (1 + load * 0.042)) *
@@ -65,6 +69,10 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
     const forward = ((p.x - u.x) * Math.cos(u.face) + (p.y - u.y) * Math.sin(u.face)) / d
     const back = 1.05 + u.s.stats.Fitness * 0.025
     speed = Math.min(speed, back + Math.max(0, forward + 0.65) * 1.8)
+  }
+  if (b.revision >= 44) {
+    u.mind.pace = p && speed ? matchPace(b, u, p, d, speed) : undefined
+    if (u.mind.pace) speed = u.mind.pace.speed
   }
   const next = speed && p ? spacedStep(b, u, p, d, Math.min(d, speed * dt)) : undefined
   if (p && !next && u.path[0] === p && d > 0.001) {
@@ -92,17 +100,25 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
     Math.hypot(x, y) < 0.001 ||
     !b.bounds.contains(q) ||
     !clear(b.boxes, u, q, 0, 0.38) ||
-    (p && !clear(b.boxes, q, p, 0, 0.38)) ||
-    b.units.some(
-      (m) =>
-        m !== u &&
-        m.side === u.side &&
-        !!m.lift === !!u.lift &&
-        !m.reserve &&
-        !m.down &&
-        distance(m, q) < Math.min(0.86, distance(m, u)),
-    )
+    (p && !clear(b.boxes, q, p, 0, 0.38))
   ) {
+    v.x = v.y = 0
+    return
+  }
+  const blocker = b.units.find(
+    (m) =>
+      m !== u &&
+      (b.revision >= 44 || m.side === u.side) &&
+      !!m.lift === !!u.lift &&
+      !m.reserve &&
+      !m.down &&
+      distance(m, q) < Math.min(0.86, distance(m, u)),
+  )
+  if (blocker) {
+    if (blocker.side !== u.side && clear(b.boxes, u, blocker, 0)) {
+      checkBump(b, u, blocker)
+      checkBump(b, blocker, u)
+    }
     v.x = v.y = 0
     return
   }

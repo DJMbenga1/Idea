@@ -49,6 +49,26 @@ export function checkingFlank(b: Battle, u: Unit) {
   if (check && check.until > b.time && available(b, u)) return check
 }
 
+// A bump from behind gives a direction, not a sighting. Either person
+// can turn to check it, even when the other was standing still.
+export function checkBump(b: Battle, u: Unit, point: Point) {
+  if (
+    !available(b, u) ||
+    checkingFlank(b, u) ||
+    (u.target && distance(u, u.target) < 9) ||
+    Math.cos(Math.atan2(point.y - u.y, point.x - u.x) - gaze(u)) >= 0.4
+  )
+    return
+  u.mind.flankCheck = {
+    x: point.x,
+    y: point.y,
+    until: b.time + (u.stance === 'Prone' ? 1.95 : 1.3),
+    reason: 'Felt someone brush past. Turn and identify them before firing.',
+  }
+  u.aimed = u.mind.carryAim = 0
+  u.mind.firePause = undefined
+}
+
 export function considerFlank(b: Battle, u: Unit) {
   const m = u.mind
   const target = u.target
