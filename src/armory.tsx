@@ -252,7 +252,7 @@ export function Armory({ ui }: { ui: UI }) {
           const i = group[0]
           const Icon = icons[slot]
           const detail = !i
-            ? 'Empty'
+            ? '—'
             : slot === 'Magazine'
               ? group.length + ' mags · ' + roundCount(group) + ' rd'
               : slot === 'Dressing'
@@ -263,6 +263,7 @@ export function Armory({ ui }: { ui: UI }) {
           return (
             <button
               key={slot}
+              aria-label={!i ? slot + ' · Empty' : undefined}
               aria-pressed={filter === slot}
               onClick={() => show('Stores', view === 'Stores' && filter === slot ? 'All' : slot)}
               disabled={!s}
@@ -464,10 +465,10 @@ export function Armory({ ui }: { ui: UI }) {
               {!visible.length && (
                 <p>
                   {view === 'Service'
-                    ? 'No matching equipment needs service.'
+                    ? 'No repairs needed for this selection.'
                     : filter === 'Ammo'
-                      ? 'Loose round counts are shown above. Select Magazine to fill or unload.'
-                      : 'No matching items here. Return equipment from another operator or check dealer stock.'}
+                      ? 'Select Magazine to fill or unload.'
+                      : 'No matching items. Check Dealers.'}
                 </p>
               )}
               {visible.map((i) => (
@@ -480,13 +481,13 @@ export function Armory({ ui }: { ui: UI }) {
           {view === 'Service' ? (
             'Repairs restore full condition and plate strength.'
           ) : view === 'Dealers' ? (
-            <button onClick={() => ui.go('Freight')}>[L] Freight · Schedules and depot space ↗</button>
+            <button onClick={() => ui.go('Freight')}>[L] Freight ↗</button>
           ) : filter === 'All' ? (
-            'Unassigned stock · Select a loadout slot to return gear'
+            'Select a loadout slot to return gear'
           ) : filter === 'Weapon' ? (
             'Swaps draw up to five loaded magazines.'
           ) : (
-            'Return items to share them with another operator.'
+            'Return gear to share it.'
           )}
         </div>
       </section>

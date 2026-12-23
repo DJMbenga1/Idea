@@ -30,9 +30,12 @@ Playground and replay sessions leave the campaign alone.
 
 # Company command · 1986
 
-The top bar counts paid operations for each side, including a partial Lifeline rescue. More work
-moves the marker toward that client. Standing affects prices independently. Select the bar for the
-contract register.
+Press 3 to compare contracts. Choose an operation for orders, patrol reports and deployment.
+Open Background & pay for the dispatch, sector conditions and rates after victory. You can take
+one contract per day.
+
+After your first paid operation, the top bar tracks work for each side. A partial Lifeline rescue
+counts. Select the bar to view contracts. Standing affects prices separately.
 
 Press 2 for priority cables. Reply before the date shown. Reading or filing a cable does not settle
 a grievance. A day passes on deployment or rest. Close colleagues share the cost of a delayed
@@ -41,6 +44,10 @@ answer.
 Press H for HQ. Renew service papers, assign allowances, check injuries, hire staff and expand the
 base. Press 5 to commission an agency, 7 for the weekly rota and 8 for the budget, insurance and
 bank.
+
+Only deployed operators earn allowances. Confidence or loyalty below 40 hurts morale. Referrals
+shorten medical leave and rehabilitation helps injured limbs recover. Permanent damage can limit
+training.
 
 # Vardania, March 1986
 
@@ -559,8 +566,10 @@ pause half a second before it, then press 1 for quarter speed and Space to play.
 
 # Battlefield playground
 
-Test a matchup without risking your company. Edit cover on the map and choose each team's approach,
-training and equipment. Under Appearance, choose PMC, U.S. Army or Soviet Army. Generate gives the
+Test a matchup without risking your company. Open Wind & weather changes to set wind direction
+and schedule a change. Edit cover on the map and choose each team's approach,
+training and equipment. Open Command, radio & appearance to set coordination, deputy and radio
+orders or choose PMC, U.S. Army or Soviet Army. Generate gives the
 squad new faces and field gear while keeping its weapons and battle seed. Select a soldier to
 inspect him, change his temperament, assign a partner or set a team preference. The inspector
 opens with the leader selected. Pick another name, click a map figure or use the arrows to switch

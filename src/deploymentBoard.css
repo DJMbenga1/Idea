@@ -275,12 +275,10 @@
 .surveyIntel {
   padding: 15px 17px 6px;
   border-top: 1px solid #3f6149;
-  min-height: 135px;
 }
 .surveyIntel b {
   color: #ffb69b;
 }
-.surveyIntel p,
 .surveyIntel small {
   display: block;
   font:
@@ -288,9 +286,6 @@
     monospace;
   margin: 7px 0;
   color: #a4c3a8;
-}
-.surveyIntel p {
-  color: #d1e6cf;
 }
 .deployStart {
   padding: 11px;
@@ -426,7 +421,6 @@
     min-height: auto;
     padding-block: 9px 0;
   }
-  .surveyIntel p,
   .surveyIntel small {
     margin-block: 4px;
   }

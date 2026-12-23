@@ -65,10 +65,12 @@ export function SchoolNav({
         Attribute training
       </button>
       <span className="spacer" />
-      <span>
-        {sessions.length} field {sessions.length === 1 ? 'class' : 'classes'} ·{' '}
-        {cash(sessions.reduce((n, p) => n + p.cost, 0))} on rest day
-      </span>
+      {sessions.length > 0 && (
+        <span>
+          {sessions.length} {sessions.length === 1 ? 'class' : 'classes'} ·{' '}
+          {cash(sessions.reduce((n, p) => n + p.cost, 0))} on rest day
+        </span>
+      )}
       <button onClick={ui.rest}>[N] Advance day</button>
     </div>
   )
@@ -481,76 +483,78 @@ function LearningLog({ ui, s }: { ui: UI; s: Soldier }) {
       })),
     ),
   ].sort((a, b) => b.day - a.day)
-  if (!rows.length && !school?.taught) return null
   return (
-    <div className="schoolBelow">
-      <section className="panel">
-        <h3>
-          Learning record <span>{rows.length} entries</span>
-        </h3>
-        {rows.slice(0, all ? undefined : 5).map((e, i) => {
-          const lesson = e.lesson
-          const r = lesson && lessonReport(ui, e.day)
-          return (
-            <div className="schoolLog" key={i}>
-              <time>{date(e.day)}</time>
-              <div>
-                <b>{e.title}</b>
-                <small>{e.detail}</small>
+    <details className="fieldNotes">
+      <summary>Learning &amp; teaching record</summary>
+      <div className="schoolBelow">
+        <section className="panel">
+          <h3>
+            Learning record <span>{rows.length} entries</span>
+          </h3>
+          {rows.slice(0, all ? undefined : 5).map((e, i) => {
+            const lesson = e.lesson
+            const r = lesson && lessonReport(ui, e.day)
+            return (
+              <div className="schoolLog" key={i}>
+                <time>{date(e.day)}</time>
+                <div>
+                  <b>{e.title}</b>
+                  <small>{e.detail}</small>
+                </div>
+                {r && lesson && (
+                  <button
+                    title={'Watch ' + e.title + ' at ' + timecode(lesson.time)}
+                    onClick={() => ui.watchLesson(r, s.id, lesson)}
+                  >
+                    Watch ↗
+                  </button>
+                )}
               </div>
-              {r && lesson && (
-                <button
-                  title={'Watch ' + e.title + ' at ' + timecode(lesson.time)}
-                  onClick={() => ui.watchLesson(r, s.id, lesson)}
-                >
-                  Watch ↗
-                </button>
-              )}
-            </div>
-          )
-        })}
-        {rows.length > 5 && (
-          <button className="schoolMore" onClick={() => show(!all)}>
-            {all ? 'Recent only' : 'Read all ' + rows.length + ' entries'}
-          </button>
-        )}
-      </section>
-      <section className="panel">
-        <h3>
-          Teaching record
-          <span>
-            {school?.taught ?? 0} {school?.taught === 1 ? 'lesson' : 'lessons'}
-          </span>
-        </h3>
-        <p>
-          <b>{teachingStyle(s)} tutor</b> · Leadership {s.stats.Leadership}/20
-        </p>
-        <small>Teaching slows fitness recovery.</small>
-        {Object.entries(school?.students ?? {}).map(([id, count]) => {
-          const v = memberById(ui.c, +id)!
-          const studies = drillNames.filter((d) => recordOf(ui.c.files[v.id], d)?.teacher === s.id)
-          return (
-            <button
-              className="schoolStudent"
-              key={id}
-              onClick={() => (ui.c.team.includes(v) ? ui.train(v.id, studies[0]) : ui.profile(v.id))}
-            >
-              <Avatar s={v} />
-              <div>
-                {v.name} · {count} {count === 1 ? 'lesson' : 'lessons'} ↗
-                {studies.map((d) => {
-                  const p = recordOf(ui.c.files[v.id], d)!
-                  return (
-                    <small key={d}>
-                      {d} · {grade(p) ? stages[grade(p)] + ' · ' + p.uses + ' ops' : p.points + '/100'}
-                    </small>
-                  )
-                })}
-              </div>
+            )
+          })}
+          {rows.length > 5 && (
+            <button className="schoolMore" onClick={() => show(!all)}>
+              {all ? 'Recent only' : 'Read all ' + rows.length + ' entries'}
             </button>
-          )
-        })}
-      </section>
-    </div>
+          )}
+        </section>
+        <section className="panel">
+          <h3>
+            Teaching record
+            <span>
+              {school?.taught ?? 0} {school?.taught === 1 ? 'lesson' : 'lessons'}
+            </span>
+          </h3>
+          <p>
+            <b>{teachingStyle(s)} tutor</b> · Leadership {s.stats.Leadership}/20
+          </p>
+          <small>Teaching slows fitness recovery.</small>
+          {Object.entries(school?.students ?? {}).map(([id, count]) => {
+            const v = memberById(ui.c, +id)!
+            const studies = drillNames.filter((d) => recordOf(ui.c.files[v.id], d)?.teacher === s.id)
+            return (
+              <button
+                className="schoolStudent"
+                key={id}
+                onClick={() => (ui.c.team.includes(v) ? ui.train(v.id, studies[0]) : ui.profile(v.id))}
+              >
+                <Avatar s={v} />
+                <div>
+                  {v.name} · {count} {count === 1 ? 'lesson' : 'lessons'} ↗
+                  {studies.map((d) => {
+                    const p = recordOf(ui.c.files[v.id], d)!
+                    return (
+                      <small key={d}>
+                        {d} · {grade(p) ? stages[grade(p)] + ' · ' + p.uses + ' ops' : p.points + '/100'}
+                      </small>
+                    )
+                  })}
+                </div>
+              </button>
+            )
+          })}
+        </section>
+      </div>
+    </details>
   )
 }

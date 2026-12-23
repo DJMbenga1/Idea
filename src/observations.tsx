@@ -47,10 +47,7 @@ export function Listening({ b, u, now, seek }: { b: Battle; u: Unit; now: number
       </div>
       {env && (
         <>
-          <p className="explain">
-            Press H for the amber footstep range on this floor. Sounds give an estimate until someone
-            sees the source.
-          </p>
+          <p className="explain">[H] Footstep range on this floor</p>
           {u.mind.heard.length > 0 && (
             <div className="soundLog">
               <label>Recent sounds</label>

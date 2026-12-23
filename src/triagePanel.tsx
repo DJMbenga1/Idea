@@ -99,11 +99,7 @@ export function TriagePanel({
         )}
       </div>
       <div className="triageList">
-        {patients.length === 0 && (
-          <p className="triageEmpty">
-            No casualties. Downed teammates will appear here in order of urgency.
-          </p>
-        )}
+        {patients.length === 0 && <p className="triageEmpty">No casualties.</p>}
         {patients.map((p) => {
           const helper = team.find((v) => v.aid?.patient === p) ?? p.draggedBy
           const aid = helper?.aid
@@ -206,10 +202,8 @@ export function TriagePanel({
             dressings
           </span>
         </div>
-        {live && (
-          <small>
-            Times estimate blood loss without care. Priority applies to the next safe assignment.
-          </small>
+        {live && patients.length > 0 && (
+          <small>Time left without care · Priority applies when safe.</small>
         )}
         {!drill && live && (
           <label>
@@ -218,7 +212,7 @@ export function TriagePanel({
               checked={autoPause}
               onChange={(e) => setAutoPause(e.target.checked)}
             />{' '}
-            Pause on new friendly casualty
+            Pause on friendly casualty
           </label>
         )}
       </div>

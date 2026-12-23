@@ -400,10 +400,7 @@ export function CampaignMap({ ui }: { ui: UI }) {
               </>
             ) : (
               <>
-                <p>
-                  Pay for five daily radio checks. Track rival patrols and bypass one sentry on larger
-                  jobs.
-                </p>
+                <p>Five days of patrol reports · One fewer sentry on larger jobs.</p>
                 <button
                   disabled={c.funds < sourceCost(r)}
                   onClick={() => ui.change((draft) => recruitSource(draft, map))}
@@ -431,9 +428,7 @@ export function CampaignMap({ ui }: { ui: UI }) {
         </div>
       </section>
       <section className="wireLog">
-        <header>
-          District wire <span>Field telex · Latest first</span>
-        </header>
+        <header>District wire</header>
         <div tabIndex={0}>
           {w.dispatches.map((entry, i) => (
             <div key={i}>

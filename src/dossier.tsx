@@ -765,16 +765,10 @@ function Temperament({ s, f, open, ui, active }: Props) {
             <p>“{f.request.quote}”</p>
             <b>{f.request.terms}</b>
             {f.request.promised ? (
-              <small>
-                Follow through before the deadline. Your word affects his morale and how much pressure he
-                can take on his next two deployments.
-              </small>
+              <small>Affects morale and stress tolerance for two deployments.</small>
             ) : (
               <>
-                <small>
-                  A promise gives you four days to follow through. Your decision affects morale and his
-                  next two deployments. Listening alone leaves assignments open.
-                </small>
+                <small>A promise lasts four days and affects morale for two deployments.</small>
                 <div>
                   <button className="fileButton" onClick={() => ui.change((c) => answer(c, s.id, true))}>
                     Make a promise
@@ -813,10 +807,7 @@ function Temperament({ s, f, open, ui, active }: Props) {
             </div>
           )
         })}
-        <small>
-          The gold line marks the first assessment. Field experience can shift each tendency by up to 18
-          points.
-        </small>
+        <small>Gold marks the initial assessment · Maximum change ±18</small>
         <button className="fileLink" onClick={() => open('Relationships')}>
           {partner ? 'Partner · ' + partner.name : 'View relationships'} ↗
         </button>
@@ -872,10 +863,7 @@ function Temperament({ s, f, open, ui, active }: Props) {
             </div>
           )
         })}
-        <small>
-          Each completed lesson adds one grade where possible. Only one credit per lesson per day.
-          Training focus is separate.
-        </small>
+        <small>Up to +1 grade per lesson · One credit each per day</small>
         <button className="fileLink" onClick={() => open('Development')}>
           View development ↗
         </button>
@@ -964,10 +952,7 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
           )
         })}
         {!peers.length && <p>No shared service yet.</p>}
-        <p>
-          Trust is confidence in someone’s calls and promises. A close bond makes a friend’s loss harder
-          to bear. Resentment weakens that bond.
-        </p>
+        <p>Trust affects calls and promises. Strong bonds make loss harder.</p>
         <h3>Personal history</h3>
         {f.events
           .filter((e) => e.kind === 'Relationship')
@@ -1043,8 +1028,8 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                   </span>
                 </div>
                 <p>
-                  Partners favour each other for cover. At base, a partner two grades ahead in the
-                  trainee’s focus can coach him. Both must be healthy and off deployment.
+                  Partners cover each other. At base, a two-grade lead allows coaching when both are
+                  healthy.
                 </p>
                 <small>
                   {last(v)} has taught {lessonsTaken} sessions and received {lessonsGiven} from {last(s)}
@@ -1148,10 +1133,7 @@ function Medical({ s, f, ui, active }: Props) {
         )}
         {active && (
           <>
-            <p>
-              Rest eases trauma and guilt. Counselling can also address resentment. Scars remain after
-              medical leave.
-            </p>
+            <p>Rest eases trauma and guilt. Counselling also eases resentment.</p>
             <button
               className="fileButton"
               disabled={!hasBurden(s) || ui.c.funds < counsellingCost || h?.counselledDay === ui.c.day}
@@ -1188,10 +1170,7 @@ function Development({ s, f, ui, active }: Props) {
         <h3>
           Qualification board<span>{f.qualifications.length} earned</span>
         </h3>
-        <p>
-          Choose a specialty to focus on its weaker skill. Earn a certificate with three deployments and
-          both grades at 14 or higher. Assessment follows training or deployment.
-        </p>
+        <p>Train the weaker skill. Qualify after three deployments with both grades at 14+.</p>
         {specialties.map((path) => {
           const [a, b] = paths[path]
           return (
@@ -1211,10 +1190,7 @@ function Development({ s, f, ui, active }: Props) {
             </button>
           )
         })}
-        <small>
-          Graduation adds a skill point where possible. A qualified engineer can earn a site inspection
-          fee at a depot or damaged site after a win.
-        </small>
+        <small>Graduation grants up to +1 skill. Engineers can earn inspection fees after a win.</small>
       </section>
       <section>
         <h3>
@@ -1274,12 +1250,7 @@ function Development({ s, f, ui, active }: Props) {
             )}
           </div>
         )}
-        {active && (
-          <small>
-            Each skill retains its progress. Paid training runs on healthy rest days and slows fitness
-            recovery.
-          </small>
-        )}
+        {active && <small>Paid training on healthy rest days slows fitness recovery.</small>}
       </section>
     </div>
   )

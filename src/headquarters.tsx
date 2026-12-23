@@ -238,7 +238,10 @@ export function Headquarters({ ui }: Desk) {
                       ? strength(c) + ' / ' + bunks(c) + ' beds'
                       : ''}
                 </h3>
-                <p>{facilities[k][1]} Each expansion costs $10/day in upkeep.</p>
+                <p>
+                  {facilities[k][1]}
+                  {n < 2 && ' · Upkeep +$10/day'}
+                </p>
                 <button
                   disabled={n === 2 || c.funds < price}
                   className="secondary"
@@ -291,12 +294,10 @@ export function Rota({ ui }: Desk) {
   return (
     <details className="panel rota">
       <summary>
-        Weekly schedule · {days[(c.day - 1) % 7]} / Instructor & range bonus +{trainingBoost(c)}
+        Weekly schedule · {days[(c.day - 1) % 7]}
+        {trainingBoost(c) > 0 && ' · Training bonus +' + trainingBoost(c)}
       </summary>
-      <p>
-        Select training days. Enrol below in field school with a mentor or choose an individual
-        attribute. A blank day pauses study and fees. The rota repeats each week.
-      </p>
+      <p>Select weekly training days. Days off are free.</p>
       {c.team.map((s) => (
         <div className="caseRow" key={s.id}>
           <b>{last(s)}</b>

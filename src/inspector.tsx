@@ -390,9 +390,7 @@ function Contacts({
               {areas.length} {areas.length === 1 ? 'area' : 'areas'}
             </span>
           </div>
-          <p className="explain">
-            Violet circles mark old sightings. A soldier can check the area without knowing who is there.
-          </p>
+          <p className="explain">Violet circles mark past sightings.</p>
           {areas.map((s, i) => (
             <div className="mindLine" key={i}>
               <b>
@@ -406,25 +404,25 @@ function Contacts({
           ))}
         </div>
       )}
-      <div className="mindSection fieldKey">
-        <label>Reading the perception map</label>
+      <details className="mindSection fieldKey fieldNotes">
+        <summary>Map key</summary>
         <p>
           <Eye />
-          Teal shows approximate vision for standing figures. Movement, posture and gunfire affect
-          detection.
+          Teal · Estimated view of standing targets
         </p>
         <p>
           <CircleDot />
-          Solid coral rings mark visible contacts. Dashed amber areas grow as evidence ages.
+          Coral · Visible contacts. Amber · Estimated positions.
         </p>
         <p>
-          <Footprints />A teal dashed line shows the intended route. A crosshair marks the current focus.
+          <Footprints />
+          Dashed line · Route. Crosshair · Focus.
         </p>
         <p>
           <Shield />
-          Contact numbers belong to this soldier. Several clues may refer to one person.
+          Contact numbers are unique to each observer.
         </p>
-      </div>
+      </details>
     </>
   )
 }

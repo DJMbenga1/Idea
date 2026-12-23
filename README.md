@@ -1051,7 +1051,7 @@ Select **Playground** in the terminal footer or open `#playground`. The initial 
 
 ## First deployment
 
-Open **Review contract** on Operation Dustfall. Choose a field leader, route, initial doctrine and reserves. Deploy both founders for a two-on-two skirmish. You can buy equipment and sign more operators before deploying.
+On **Contracts**, select **Dustfall**. Open **Background & pay** for the dispatch and projected rates. Choose a field leader, route, initial doctrine and reserves. Deploy both founders for a two-on-two skirmish. You can buy equipment and sign more operators before deploying.
 
 - Gold marks your company. Red marks the patrol. The camera can see everyone, while soldiers need line of sight to engage.
 - Secure a junction by controlling zone A alone for 12 continuous seconds or neutralizing the patrol. The patrol can also capture the zone. On depot defense, keep the patrol from capturing it for one minute.

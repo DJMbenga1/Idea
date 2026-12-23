@@ -36,7 +36,7 @@
   font: 13px monospace;
 }
 .labTitle {
-  padding: 20px 0;
+  padding: clamp(12px, calc(5vh - 24px), 20px) 0;
 }
 .labTitle > div {
   margin-right: auto;
@@ -58,11 +58,10 @@
   aspect-ratio: 2;
   display: flex;
 }
-.mapSetup {
-  min-width: 0;
-}
-.mapSetup > .fieldBrief {
-  padding: 10px 18px;
+.coverTools .fieldSize {
+  margin-left: auto;
+  color: var(--gold);
+  white-space: nowrap;
 }
 .scenarioControls {
   padding: 18px 22px;
@@ -83,9 +82,6 @@
 }
 .scenarioControls p {
   font-size: 12px;
-}
-.scenarioControls .segments button {
-  padding-inline: 6px;
 }
 .teamOptions {
   padding: 5px 20px;
@@ -471,6 +467,7 @@
   margin: 2px 0 0;
 }
 .scenarioControls .segments button {
+  padding-inline: 6px;
   gap: 7px;
   min-height: 34px;
 }

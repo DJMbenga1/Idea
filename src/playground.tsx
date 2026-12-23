@@ -1,7 +1,7 @@
 import { fieldKit } from './combatRoles'
 import { routeAssignments, routeRisk, type Assignment } from './missionRoute'
 import { operationReturn } from './operations'
-import { DeploymentBoard, FieldBrief, RouteBrief } from './deploymentBoard'
+import { DeploymentBoard, RouteBrief } from './deploymentBoard'
 import { sites, type Site } from './sites'
 import { canBuild, playable, terrainFor } from './terrain'
 import { FieldReview } from './fieldReview'
@@ -964,6 +964,11 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
                 : null}
           </small>
         )}
+        {!tool && plan.field && (
+          <small className="fieldSize">
+            {bounds.width} × {bounds.height} m
+          </small>
+        )}
       </div>
       {tool && (
         <div className="coverHint" role="status">
@@ -1584,10 +1589,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               </button>
             </div>
             <section className="panel scenario">
-              <div className="mapSetup">
-                {plan.field && <FieldBrief plan={plan} />}
-                <Terrain key={setup.map} plan={plan} change={(placements) => update({ placements })} />
-              </div>
+              <Terrain key={setup.map} plan={plan} change={(placements) => update({ placements })} />
               <div className="scenarioControls">
                 <label htmlFor="simulation">Simulation</label>
                 <select
@@ -1709,7 +1711,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     </div>
                     <p>
                       {rules[setup.objective]}{' '}
-                      {warfareRules(version) && !setup.objective && 'Stalemate shifts A to B.'}
+                      {warfareRules(version) && !setup.objective && 'Stalemate → B.'}
                     </p>
                   </>
                 )}

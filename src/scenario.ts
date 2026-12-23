@@ -38,9 +38,9 @@ export const maps = [
 ]
 export const objectives = ['Capture', 'Defense', 'Elimination'] as const
 export const rules = [
-  'Control A alone for 12 seconds or defeat the opposing force.',
-  'Gold defends A for one minute. Red needs 12 seconds of uncontested control.',
-  'Take the opposing force out of action before 02:15. No capture zone.',
+  'Hold A alone for 12s or defeat the other team.',
+  'Gold defends A for 60s. Red needs 12s alone.',
+  'Defeat the other team by 02:15.',
 ]
 export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments

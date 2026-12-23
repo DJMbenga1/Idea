@@ -431,7 +431,6 @@ export function Overview({ ui }: { ui: UI }) {
   const { c, go } = ui
   const sector = warning(c)
   const station = onAir(c)
-  const radio = broadcasters[station ?? 'Orna']
   const list = offers(c)
   const index = Math.max(
     0,
@@ -530,7 +529,7 @@ export function Overview({ ui }: { ui: UI }) {
         </button>
         <button className="radioWire" onClick={() => go('Shortwave')}>
           <i aria-hidden="true" />
-          <b>[T] Shortwave</b> {station ? radio.name + ' · Listening' : ''} ↗
+          <b>[T] Shortwave</b> {station && broadcasters[station].name} ↗
         </button>
       </div>
     </div>
@@ -593,7 +592,7 @@ export function Board({ ui }: { ui: UI }) {
         <p className="red">Second deployment due today. Resting breaks the contract.</p>
       )}
       <table className="contractList">
-        <caption>Today's contracts</caption>
+        <caption>Today’s contracts</caption>
         <thead>
           <tr>
             <th>Client</th>
@@ -731,6 +730,7 @@ export function Planning({
     deputies: [appointed, null],
   })
   const { conditions } = plan
+  const source = sourceFor(c, m)
   const unfit = c.team.find((s) => ready(s) && kitProblem(issued(c, s.id)))
   const size = team.length
   const active = team.slice(0, size - res)
@@ -764,7 +764,7 @@ export function Planning({
         <DeploymentBoard
           plan={plan}
           local={c.world.regions[m.map].intel > 0}
-          watch={!!sourceFor(c, m)}
+          watch={!!source}
           close={() => deploy(false)}
           start={(order) => launch(order, audio)}
         />
@@ -777,7 +777,7 @@ export function Planning({
             <p className="missionOrder">
               {m.rescue ? (
                 <>
-                  <b>Stabilize both crew and reach the green cross within {rescueLimit}s.</b>{' '}
+                  <b>Stabilize both casualties and bring them to the green cross in {rescueLimit}s.</b>{' '}
                   {cash(m.pay / 2)} per survivor. One rescue preserves standing and reputation.
                 </>
               ) : plan.operation ? (
@@ -793,19 +793,17 @@ export function Planning({
               ) : m.task ? (
                 <>
                   <b>{orders[m.task].goal}</b>{' '}
-                  {!timedDefense(m.task) && (
-                    <>Limit {duration(m.task)}s · Enemy wins after 12s alone in the zone.</>
-                  )}
+                  {!timedDefense(m.task) && <>Limit {duration(m.task)}s · Enemy wins after 12s alone.</>}
                 </>
               ) : m.defend ? (
                 <b>
                   Hold for 60s or defeat the patrol. They win after {captureTime}s alone in the zone.
                 </b>
               ) : (
-                <b>Hold the zone alone for {captureTime}s or defeat the patrol within 02:15.</b>
+                <b>Hold the zone alone for {captureTime}s or defeat the patrol by 02:15.</b>
               )}
             </p>
-            <Details m={m} source={sourceFor(c, m)} />
+            <Details m={m} source={source} />
             {m.stage && <ContractTerms m={m} />}
             <FrontNote m={m} plan={plan} />
             <PowerNote ui={ui} m={m} />
@@ -849,7 +847,7 @@ export function Planning({
               <small className="gold">Expect a counterattack after A.</small>
             )}
             <details className="fieldNotes">
-              <summary>Mission background &amp; pay</summary>
+              <summary>Background &amp; pay</summary>
               <div className="flow">
                 <p>{m.story}</p>
                 <small>
@@ -875,7 +873,7 @@ export function Planning({
                       m.task === 'Reconnaissance' &&
                       'An unused listening post can move after 45s. '}
                     {!m.task && !m.defend && 'A stalemate can shift the objective once. '}
-                    {sourceFor(c, m)
+                    {source
                       ? 'Patrol reserves · ' + reliefSize(m.count)
                       : 'Larger patrols can call reserves.'}
                   </small>
@@ -889,7 +887,7 @@ export function Planning({
             </details>
             <div className="briefOrders">
               <div className="field">
-                <label>{m.rescue ? 'Approach and initial pickup' : 'Approach'}</label>
+                <label>{m.rescue ? 'Approach & pickup' : 'Approach'}</label>
                 <div className="segments">
                   {(['North', 'Center', 'South'] as const).map((r) => (
                     <button key={r} className={route === r ? 'on' : ''} onClick={() => setRoute(r)}>
@@ -913,7 +911,7 @@ export function Planning({
             </div>
             <FieldBrief plan={plan} />
             <div className="mapPreview">
-              <Preview plan={plan} identified={!!sourceFor(c, m)} />
+              <Preview plan={plan} identified={!!source} />
             </div>
           </div>
         </section>
