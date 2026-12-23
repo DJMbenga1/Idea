@@ -1597,7 +1597,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           <Results battle={result} review={review} />
         ) : (
           <>
-            <div className="labTitle">
+            <div className="labTitle exercises">
               <div>
                 <h2>Playground</h2>
               </div>

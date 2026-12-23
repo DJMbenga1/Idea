@@ -36,8 +36,10 @@
   font: 13px monospace;
 }
 .labTitle {
-  flex-wrap: wrap;
   padding: clamp(12px, calc(5vh - 24px), 20px) 0;
+}
+.labTitle.exercises {
+  flex-wrap: wrap;
 }
 .labTitle > div {
   margin-right: auto;
