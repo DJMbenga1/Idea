@@ -241,7 +241,13 @@ function SquadReadout({ b, u, seek }: Props) {
               ' at ' +
               timecode(s.lastHeard)
             : s.refusal
-              ? 'Refused move · holding ' + Math.max(0, s.refusal.until - b.time).toFixed(1) + 's'
+              ? s.refusal.until == null
+                ? (s.refusal.backing == null
+                    ? 'Insubordination'
+                    : 'Mutiny with ' + partnerName(b, s.refusal.backing)) +
+                  ' · rejecting ' +
+                  partnerName(b, s.refusal.from)
+                : 'Refused move · holding ' + Math.max(0, s.refusal.until - b.time).toFixed(1) + 's'
               : s.status === 'Taking command'
                 ? 'Reorganizing · ' + Math.max(0, s.ready - b.time).toFixed(1) + 's'
                 : s.status === 'Initiative'

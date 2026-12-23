@@ -14,6 +14,7 @@ export type Ally = Point & {
   name: string
   face: number
   stopping?: boolean
+  rebelAgainst?: number
   stride?: { x: number; y: number; at: number }
   busy?: keyof typeof tasks
   guarding?: number
@@ -68,7 +69,11 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
       y: v.y,
       lift: v.lift,
       face: gaze(v),
-      ...(b.revision >= 48 && resisting(b, v) && { stopping: true }),
+      ...(b.revision >= 48 &&
+        resisting(b, v) && {
+          stopping: true,
+          ...(v.squad.refusal?.until == null && { rebelAgainst: v.squad.commander }),
+        }),
       ...(b.revision >= 44 && v.moving && { stride: { ...v.velocity, at: b.time } }),
       bond: b.revision >= 39 ? bond(b, u, v) : undefined,
       busy:

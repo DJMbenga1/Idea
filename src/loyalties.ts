@@ -678,6 +678,7 @@ export function loyalties(c: Company, s: Soldier, team: Soldier[]) {
   const r = ties(c, s),
     l = c.files[s.id]?.life
   const out: Record<number, FieldTie> = {}
+  const refusal = c.files[s.id]?.dissent?.refused
   for (const v of team) {
     const id = v.id
     if (s.id === id) continue
@@ -717,6 +718,7 @@ export function loyalties(c: Company, s: Soldier, team: Soldier[]) {
       day: g?.day ?? rescue?.day ?? rival?.since ?? l?.regular?.since ?? l?.vow?.day ?? t?.recent ?? 0,
       ...(loyalty ? { loyalty, reason } : {}),
       ...(circle ? { circle: true } : {}),
+      ...(g && refusal?.against === id && c.day - refusal.day <= 12 ? { previous: true } : {}),
       ...(g ? { heat: g.heat, incident: g.cause, cause: g.cause + ' · ' + g.place } : {}),
       ...(rival ? { chasing: rival.lost >= rival.won ? 13 : 7 } : {}),
     }

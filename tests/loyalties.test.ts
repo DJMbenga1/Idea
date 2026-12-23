@@ -35,6 +35,7 @@ function start(c: Company, ids = [0, 1, 2, 3], rules: Rules = campaignRules) {
       offers(c)[0],
       ids.map((id) => c.team.find((v) => v.id === id)!),
       { start: 'Advance', route: 'Center', reserve: 0 },
+      rules,
     ),
   )
   c.battle = { plan, rules, commands: [], tick: 0 }
@@ -111,12 +112,12 @@ test('free evenings form cliques without player selection and time apart erodes 
     assert.deepEqual(c.files[s.id].loyalties, v.files[s.id].loyalties)
   }
 })
-test('a personal grievance changes one understood order, the leader hears later and the replay preserves both decisions', () => {
+test('v0.23.0 · a personal grievance changes one understood order, the leader hears later and the replay preserves both decisions', () => {
   const c = fired()
   const [leader, , cole] = c.team
   assert.equal(grudge(c, cole, leader.id)?.cause, 'Friendly fire')
   assert(!grudge(c, leader, cole.id))
-  const b = start(c),
+  const b = start(c, [0, 1, 2, 3], '0.23.0'),
     old = new Battle(b.plan, '0.22.0')
   const u = b.allies[2],
     l = b.allies[0]
@@ -156,9 +157,9 @@ test('a personal grievance changes one understood order, the leader hears later 
   const replay = resume(JSON.parse(JSON.stringify({ ...record, tick: hz * 3 })), false)
   assert.deepEqual(replay.allies[2].reflection, view.allies[2].reflection)
 })
-test('a new command ends a refusal, mishearing and radio silence never create a report', () => {
+test('v0.23.0 · a new command ends a refusal, mishearing and radio silence never create a report', () => {
   const c = fired()
-  const b = start(c),
+  const b = start(c, [0, 1, 2, 3], '0.23.0'),
     u = b.allies[2],
     l = b.allies[0]
   b.tick = hz * 2

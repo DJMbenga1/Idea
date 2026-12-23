@@ -1,3 +1,4 @@
+import { wronged } from './mutiny'
 import {
   arsenalThresholds,
   arsenalTier,
@@ -562,7 +563,9 @@ export function options(c: Company, m: Mail) {
         add(
           'promise',
           'Promise a future review',
-          'Reopen on ' + date(c.day + 7) + '. Breaking your word doubles the loyalty loss.',
+          'Reopen on ' +
+            date(c.day + 7) +
+            '. Breaking your word doubles the loyalty loss and can trigger a walkout.',
         )
       if (!promotion(s, f) || (!t.billet && !s.days))
         add(
@@ -574,7 +577,10 @@ export function options(c: Company, m: Mail) {
       add(
         'refuse',
         'Refuse request',
-        '−14 morale, −' + (d.kind === 'review' ? 24 : 12) + ' loyalty. Close ties lose 6 morale.',
+        '−14 morale, −' +
+          (d.kind === 'review' ? 24 : 12) +
+          ' loyalty. Close ties lose 6 morale.' +
+          (d.kind === 'review' ? ' A broken review can start a mutiny.' : ''),
       )
       break
     }
@@ -683,11 +689,22 @@ function settlePay(c: Company, m: Mail, s: Soldier, action: string) {
     t.review = c.day + 7
     morale(s, 3)
   } else if (action === 'refuse') {
+    wronged(
+      c,
+      s,
+      broken ? 'Hearing denied' : 'Pay dispute',
+      broken ? 63 : 18,
+      broken
+        ? '“You asked me to give you a week. I did. You made a liar of me in front of the others.”'
+        : '“It’s my name on the rate sheet. I wish they’d let me finish a sentence.”',
+    )
     morale(s, -14)
     t.loyalty = clamp(t.loyalty - (broken ? 24 : 12))
     t.confidence = clamp(t.confidence - 8)
     friends.forEach((v) => morale(v, -6))
   } else {
+    if (f.dissent?.hurt?.kind === 'Pay dispute' || f.dissent?.hurt?.kind === 'Hearing denied')
+      delete f.dissent.hurt
     const promoted = action === 'promote'
     morale(s, promoted ? 4 : 5)
     t.loyalty = clamp(t.loyalty + 12)

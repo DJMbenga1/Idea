@@ -1,3 +1,4 @@
+import { DeadlineNotice, Muster, Deserters, MusterFlag } from './muster'
 import { CampaignGoal, Epilogue, WarBoard, WarReturn, Stakes } from './warBoard'
 import { reputationGain, territorial } from './war'
 import { radioFix } from './deployment'
@@ -156,15 +157,19 @@ export function Status({ s, missing = false }: { s: Soldier; missing?: boolean }
   return (
     <span className={'tag ' + (ready(s) ? 'green' : 'red')}>
       <i />
-      {s.restDay
-        ? 'Protected rest'
-        : s.days
-          ? 'Wounded · ' + s.days + 'd'
-          : ready(s)
-            ? s.recovery?.length
-              ? 'Light duty'
-              : 'Ready'
-            : 'Resting'}
+      {s.strike != null
+        ? 'Refusing duty'
+        : s.stoodDown
+          ? 'Stood down · ' + s.stoodDown + 'd'
+          : s.restDay
+            ? 'Protected rest'
+            : s.days
+              ? 'Wounded · ' + s.days + 'd'
+              : ready(s)
+                ? s.recovery?.length
+                  ? 'Light duty'
+                  : 'Ready'
+                : 'Resting'}
     </span>
   )
 }
@@ -522,7 +527,7 @@ export function Overview({ ui }: { ui: UI }) {
       <div className="homeGrid">
         <Register ui={ui} index={index} select={select} list={list} />
         <section className="file roster">
-          <h2>On duty</h2>
+          <h2>{c.challenges?.length ? <MusterFlag ui={ui} /> : 'On duty'}</h2>
           {[...c.team]
             .sort((a, b) => Number(deployable(c, b)) - Number(deployable(c, a)))
             .slice(0, 2)
@@ -752,7 +757,9 @@ export function Planning({
     [start, setStart] = useState<Order>('Balanced'),
     [res, setRes] = useState(0),
     [trigger, setTrigger] = useState<ReserveTrigger | ''>('')
-  const team = selected.map((id) => c.team.find((s) => s.id === id)!)
+  const team = selected
+    .map((id) => c.team.find((s) => s.id === id)!)
+    .filter((s) => s && deployable(c, s))
   const [deputy, setDeputy] = useState<number | null>(
     team.slice(1).find((s) => c.management.terms[s.id]?.billet)?.id ?? null,
   )
@@ -1024,7 +1031,7 @@ export function Planning({
               key={'dissent' + s.id}
               onClick={() => ui.profile(s.id, 'Journal')}
             >
-              {last(s)} may refuse {last(leader)}’s move · {s.ties!.peers[leader.id].cause} ↗
+              {last(s)} may break with {last(leader)} · {s.ties!.peers[leader.id].cause} ↗
             </button>
           ))}
           {!!routines.length && <div className="briefLinks">{routines}</div>}
@@ -1186,6 +1193,7 @@ export function Planning({
               </p>
             )}
             {plan.operation && <RouteBrief operation={plan.operation} />}
+            <DeadlineNotice ui={ui} />
             <div className="deployRow">
               <button className="primary" disabled={!size} onClick={() => deploy(true)}>
                 Deploy squad <ArrowRight />
@@ -1237,6 +1245,7 @@ export function Personnel({ ui }: { ui: UI }) {
           Recruit
         </button>
       </div>
+      <Muster ui={ui} />
       {!!(c.captives?.length || c.prisoners?.length) && (
         <section className="panel">
           <PanelTitle title="Prisoners of war" />
@@ -1316,6 +1325,7 @@ export function Personnel({ ui }: { ui: UI }) {
           </p>
         )}
       </section>
+      <Deserters ui={ui} />
       {!!c.retired?.length && (
         <section className="panel">
           <PanelTitle title="Medical retirements" />

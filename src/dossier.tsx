@@ -124,27 +124,33 @@ function group(ui: UI, s: Soldier) {
   const c = ui.c
   return c.team.includes(s)
     ? 'Serving'
-    : c.pool.includes(s)
-      ? 'Candidate'
-      : c.fallen.includes(s)
-        ? 'Killed in action'
-        : c.retired?.includes(s)
-          ? 'Retired'
-          : 'Prisoner of war'
+    : c.deserted?.includes(s)
+      ? 'Deserted'
+      : c.pool.includes(s)
+        ? 'Candidate'
+        : c.fallen.includes(s)
+          ? 'Killed in action'
+          : c.retired?.includes(s)
+            ? 'Retired'
+            : 'Prisoner of war'
 }
 function Identity(p: Props) {
   const { ui, s, f, active, candidate, open } = p
   const empty = !f.tours.length
   const status = active
-    ? s.restDay
-      ? 'Protected rest'
-      : s.days
-        ? 'Leave · ' + s.days + 'd'
-        : s.fitness < 35
-          ? 'Resting'
-          : s.recovery
-            ? 'Light duty'
-            : 'Ready'
+    ? s.strike != null
+      ? 'Refusing duty'
+      : s.stoodDown
+        ? 'Stood down · ' + s.stoodDown + 'd'
+        : s.restDay
+          ? 'Protected rest'
+          : s.days
+            ? 'Leave · ' + s.days + 'd'
+            : s.fitness < 35
+              ? 'Resting'
+              : s.recovery
+                ? 'Light duty'
+                : 'Ready'
     : group(ui, s)
   return (
     <header className="fileHead">

@@ -935,7 +935,7 @@ export class Battle {
         u.squad.listeners = []
         u.squad.replies = []
         u.squad.nextCall = 0
-        if (u.squad.refusal && o !== 'Reinforce') {
+        if (u.squad.refusal?.until != null && o !== 'Reinforce') {
           delete u.squad.refusal
           u.squad.status = 'Assembling'
         }

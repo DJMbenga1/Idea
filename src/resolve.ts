@@ -9,6 +9,7 @@ export type FieldTie = {
   day: number
   circle?: boolean
   heat?: number
+  previous?: boolean
   cause?: string
   incident?: import('./loyalties').Grudge['cause']
   chasing?: number
@@ -17,6 +18,8 @@ export type FieldTie = {
 }
 export type Allegiance = { peers: Record<number, FieldTie>; discipline: number }
 export const motives = [
+  'Insubordination',
+  'Mutiny',
   'Refused order',
   'Refusal heard',
   'Risked rescue',
@@ -36,7 +39,12 @@ export function acted(b: Battle, u: Unit, id: number, kind: Motive, detail: stri
 }
 export function resisting(b: Battle, u: Unit) {
   const r = u.squad.refusal
-  return !!r && b.time < r.until && r.from === u.squad.commander && b.war?.retreat?.side !== u.side
+  return (
+    !!r &&
+    (r.until == null || b.time < r.until) &&
+    r.from === u.squad.commander &&
+    b.war?.retreat?.side !== u.side
+  )
 }
 export function refuse(b: Battle, u: Unit, from: number, hold: boolean) {
   const state = u.reflection
@@ -71,10 +79,29 @@ export function refuse(b: Battle, u: Unit, from: number, hold: boolean) {
   // A visible stop signal can tip a fence-sitter. It tells him nothing
   // about the other man's grievance or the leader's actual position.
   const friend = u.mind.allies.find((a) => a.stopping && relation(u, a.id)?.circle)
+  // A visible public break can draw in a friend. The observer weighs his
+  // own loyalties and sees a signal, never the other soldier's memories.
+  const back =
+    b.revision >= 51 &&
+    u.mind.allies.find(
+      (a) => a.rebelAgainst === from && relation(u, a.id)?.circle && !relation(u, a.id)?.heat,
+    )
   const pressure = b.time - u.lastThreat < 3 || u.mind.contacts.some((v) => v.visible) || u.stress >= 30
   const trust =
     u.social.trust[from] ?? u.s.trust?.[from] ?? (u.s.id < 2 && from === 1 - u.s.id ? 65 : 50)
-  if (heat < 25 && !(friend && trust < 50 && pressure)) return false
+  const joins =
+    !!back &&
+    pressure &&
+    !leader?.loyalty &&
+    trust < 60 &&
+    (u.social.trust[back.id] ?? u.s.trust?.[back.id] ?? 50) -
+      trust +
+      (relation(u, back.id)?.loyalty ?? 0) * 4 +
+      heat * 0.4 +
+      u.social.values.Cooperation * 0.18 +
+      u.stress * 0.25 >=
+      17 + state.ties.discipline
+  if (!joins && heat < 25 && !(friend && trust < 50 && pressure)) return false
   // A close round while the same officer orders another crossing brings
   // back the particular failure. Seeing a contact alone is not a repeat.
   const exposedAgain = leader?.incident === 'Broken cover' && b.time - u.lastThreat < 2.3
@@ -85,11 +112,22 @@ export function refuse(b: Battle, u: Unit, from: number, hold: boolean) {
     u.stress * 0.38 +
     (pressure ? 18 : 0) +
     (b.order === 'Advance' ? 12 : 0) +
-    (friend ? 38 : 0)
+    (friend ? 38 : 0) +
+    (b.revision >= 51 && leader?.previous ? 10 : 0)
   const obedience = 46 + state.ties.discipline * 1.15 + u.social.values.Cooperation * 0.16
-  if (cost < obedience || (!pressure && b.order !== 'Advance')) return false
+  if (!joins && (cost < obedience || (!pressure && b.order !== 'Advance'))) return false
+  const breaks =
+    b.revision >= 51 &&
+    (joins ||
+      exposedAgain ||
+      leader?.previous ||
+      (heat >= 50 && trust < 35) ||
+      (heat >= 25 && cost - obedience >= 22))
   const duration = clamp(3 + Math.round((cost - obedience) / 10), 3, 8)
-  u.squad.refusal = { from, until: b.time + duration }
+  u.squad.refusal = breaks
+    ? { from, ...(joins && { backing: back.id }) }
+    : { from, until: b.time + duration }
+  if (breaks) u.squad.guide = undefined
   u.squad.order = undefined
   u.advancing = false
   u.path = []
@@ -123,25 +161,31 @@ export function refuse(b: Battle, u: Unit, from: number, hold: boolean) {
       'I’m done letting you set the pace.',
     ],
   }
-  const line = friend
-    ? '“I can see ' + friend.name + ' waving me down. I’m staying with him.”'
-    : exposedAgain
-      ? '“Hear that? That’s when your gun went quiet last time. I’m staying here.”'
-      : '“' +
-        (leader?.incident
-          ? lines[leader.incident][Number(u.social.values.Initiative >= 50)]
-          : 'I heard you, ' + name + '. You go first.') +
-        '”'
+  const line = joins
+    ? '“' + back.name + ' has put his hand up. You’ll have to write both our names down.”'
+    : friend
+      ? '“I can see ' + friend.name + ' waving me down. I’m staying with him.”'
+      : exposedAgain
+        ? '“Hear that? That’s when your gun went quiet last time. I’m staying here.”'
+        : '“' +
+          (leader?.incident
+            ? lines[leader.incident][Number(u.social.values.Initiative >= 50)]
+            : 'I heard you, ' + name + '. You go first.') +
+          '”'
   const detail =
     (leader?.cause ? leader.cause + '. ' : '') +
     line +
     ' Refused ' +
     name +
-    '’s move. Holding for ' +
-    duration +
-    ' s.'
+    (breaks
+      ? '’s command. Will defend this position until relieved or withdrawn.'
+      : '’s move. Holding for ' + duration + ' s.')
   acted(b, u, from, 'Refused order', detail)
-  b.log(b.name(u) + ' · Refused ' + name + '’s move · holding ' + duration + ' s', 'neutral', u)
+  if (breaks) {
+    const kind = joins ? 'Mutiny' : 'Insubordination'
+    acted(b, u, joins ? back.id : from, kind, detail)
+    b.log(b.name(u) + ' · ' + kind + ' · rejecting ' + name + '’s command', 'neutral', u)
+  } else b.log(b.name(u) + ' · Refused ' + name + '’s move · holding ' + duration + ' s', 'neutral', u)
   return true
 }
 

@@ -1,3 +1,4 @@
+import { wronged } from './mutiny'
 import { clamp, date, last, type Soldier } from './model'
 import { entry, memberById, trainingLimit } from './career'
 import { affinity, reputation, signed } from './social'
@@ -138,6 +139,7 @@ export function checkPromises(
     ...c.team,
     ...(c.captives ?? []).map((x) => x.soldier),
     ...(c.retired ?? []),
+    ...(c.deserted ?? []),
     ...c.fallen,
   ]) {
     const f = c.files[s.id],
@@ -178,6 +180,15 @@ export function checkPromises(
     // Keep this consequence tangible even at maximum morale. Count only
     // future field deployments, so staying in reserve never uses it up.
     const nerve = met ? 3 : -4
+    if (!met)
+      wronged(
+        c,
+        s,
+        'Broken promise',
+        32,
+        r.terms + ' “I’d have taken a straight no. I made plans on the strength of a yes.”',
+      )
+    else if (f.dissent?.hurt?.kind === 'Broken promise') delete f.dissent.hurt
     s.promiseEffect = { nerve, deployments: 2 }
     const detail =
       r.terms +

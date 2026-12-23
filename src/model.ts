@@ -189,6 +189,8 @@ export interface ServiceHistory {
 export type Force = 'PMC' | Foreign
 export type Appearance = { force: Force; seed: number; portrait: number }
 export interface Soldier {
+  strike?: number
+  stoodDown?: number
   ties?: import('./resolve').Allegiance
   intentions?: import('./convictions').Intentions
   appearance?: Appearance
@@ -332,7 +334,8 @@ export function role(s: Soldier, leader: number) {
   if (s.id === leader) return 'Leader · ' + soldierRole(s)
   return s.medic ? 'Field medic' : soldierRole(s)
 }
-export const ready = (s: Soldier) => !s.restDay && !s.days && s.fitness >= 35
+export const ready = (s: Soldier) =>
+  s.strike == null && !s.stoodDown && !s.restDay && !s.days && s.fitness >= 35
 export const soldierNameLimit = 24
 export function normalizeSoldierName(input: string) {
   return input.replace(/\s+/g, ' ').trim().slice(0, soldierNameLimit).trimEnd()
@@ -531,7 +534,8 @@ export type Rules =
   | '0.23.0-wide'
   | '0.24.0'
   | '0.25.0'
-export const campaignRules: Rules = '0.25.0'
+  | '0.26.0'
+export const campaignRules: Rules = '0.26.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -561,6 +565,7 @@ export const warfareVersions = {
   '0.23.0-wide': { revision: 46, roles: 4 },
   '0.24.0': { revision: 49, roles: 4 },
   '0.25.0': { revision: 50, roles: 4 },
+  '0.26.0': { revision: 51, roles: 4 },
 } as const
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)

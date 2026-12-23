@@ -32,7 +32,7 @@ export interface SquadState {
   nextCall: number
   lastChange: number
   cohesion: number
-  refusal?: { from: number; until: number }
+  refusal?: { from: number; until?: number; backing?: number }
   status:
     'Refusing' | 'Assembling' | 'Linked' | 'Unclear' | 'Scattered' | 'Initiative' | 'Taking command'
   listeners: Listener[]
@@ -304,7 +304,16 @@ function receive(b: Battle, u: Unit, order: Direction) {
   s.commander = order.from
   if (order.from !== u.s.id)
     recordSignal(u, b.time, order, (b.plan.radio?.[u.side] ?? 'Full') !== 'Full')
-  if (s.refusal && (s.refusal.from !== order.from || order.formation === 'Hold')) delete s.refusal
+  if (
+    s.refusal &&
+    (s.refusal.from !== order.from || (s.refusal.until != null && order.formation === 'Hold'))
+  )
+    delete s.refusal
+  if (s.refusal && s.refusal.until == null && resisting(b, u)) {
+    // Acknowledging an instruction to stay put does not restore command.
+    if (!order.misheard) answer(b, u, order, order.formation !== 'Hold')
+    return
+  }
   const declined = !order.misheard && refuse(b, u, order.from, order.formation === 'Hold')
   const replied = answer(b, u, order, declined)
   if (declined) {
@@ -429,6 +438,10 @@ export function updateSquad(b: Battle, u: Unit) {
   } else if (s.repeat && s.repeat.due <= b.time) {
     if (s.status === 'Unclear' && s.commander === s.repeat.from) receive(b, u, s.repeat)
     s.repeat = undefined
+  }
+  if (s.refusal && s.refusal.until == null) {
+    s.cohesion = Math.min(s.cohesion, 25)
+    return
   }
   const lost = knownDown(u, s.commander) || b.time - s.lastHeard > 4.5
   const initiative = experience(u) >= 0.6 && u.stress < 55 && !u.pinned

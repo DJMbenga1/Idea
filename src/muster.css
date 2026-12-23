@@ -1,0 +1,98 @@
+.muster {
+  border: 1px solid #987340;
+  background: #0b1911;
+  color: var(--bright);
+}
+.muster > header {
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #735a34;
+  padding: 9px 18px;
+  background: #30291b;
+  color: var(--amber, #f0c77a);
+  text-transform: uppercase;
+}
+.muster > header h3 {
+  color: inherit;
+  margin: 0;
+  font: 23px var(--crt);
+}
+.musterGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.musterGrid section {
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+}
+.musterGrid section + section {
+  border-left: 1px solid var(--line);
+}
+.musterGrid h4 {
+  margin: 0 0 7px;
+  text-transform: uppercase;
+  color: var(--bright);
+  font: 20px var(--crt);
+}
+.musterGrid button + h4 {
+  margin-top: 18px;
+}
+.musterGrid p {
+  margin: 5px 0 12px;
+  line-height: 1.5;
+  font-size: 14px;
+  color: var(--screen);
+}
+.musterGrid .secondary {
+  margin: 2px 8px 4px 0;
+}
+.signatures {
+  margin: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.signatures button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+  text-align: left;
+  padding: 10px 6px;
+  font-size: 14px;
+  color: var(--bright);
+  border-bottom: 1px solid var(--line);
+}
+.signatures button:hover {
+  background: #193626;
+}
+.signatures b {
+  color: var(--bright);
+}
+.signatures strong,
+.roster .musterFlag,
+.shortcuts .musterFlag,
+.musterWarning {
+  color: var(--amber, #f0c77a);
+}
+.musterWarning {
+  width: 100%;
+  display: grid;
+  text-align: left;
+  padding: 10px 14px;
+  background: #2c2417;
+  border: 1px solid #987340;
+  gap: 4px;
+  line-height: 1.45;
+}
+.musterWarning:hover {
+  background: #493920;
+}
+.muster.archive button {
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.roster .musterFlag {
+  font: 18px var(--crt);
+  text-transform: uppercase;
+}

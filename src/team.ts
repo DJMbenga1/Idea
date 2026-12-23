@@ -916,6 +916,8 @@ function waitingForSupport(b: Battle, u: Unit, mate: Unit, q: TeamCall) {
 
 function refusal(b: Battle, u: Unit, mate: Unit, q: TeamCall, local?: Contact, focus?: Contact) {
   const t = u.mind.team
+  if (q.task === 'Move' && u.squad.refusal?.from === mate.s.id && u.squad.refusal.until == null)
+    return 'Rejecting his command'
   if (
     squadPlay(b, u) &&
     (b.war?.retreat?.side === u.side || (q.task === 'Move' && (u.moving || u.mag < 4)))

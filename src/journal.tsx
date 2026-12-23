@@ -30,10 +30,19 @@ export function Journal({
   const v = peers.find((v) => v.id === guest) ?? peers[0]
   const blocked = v && options(c, s, v).blocked
   const [filter, show] = useState<'All' | 'People' | 'Field' | 'Loyalties' | 'Company'>('All')
+  const protest = c.challenges?.find((a) => a.origin === s.strike)
+  const left = c.files[s.id].dissent?.departure
   const events = c.files[s.id].tours.flatMap((t) => {
     const r =
       c.reports.find((r) => r.day === t.day) ?? (c.lifeline?.day === t.day ? c.lifeline : undefined)
     return (t.reflection?.events ?? [])
+      .filter(
+        (e) =>
+          e.kind !== 'Refused order' ||
+          !t.reflection?.events.some(
+            (v) => v.time === e.time && (v.kind === 'Insubordination' || v.kind === 'Mutiny'),
+          ),
+      )
       .filter((e) =>
         [...motives, 'Personal vow', 'Preoccupation', 'Custom', 'Word of mouth'].includes(e.kind),
       )
@@ -308,6 +317,24 @@ export function Journal({
         )}
       </section>
       <section>
+        {protest && (
+          <button className="lifeSummary" onClick={() => ui.go('Personnel')}>
+            <b>{protest.members.length > 1 ? 'Mutiny' : 'Refusing duty'} · Personnel ↗</b>
+            <span>{protest.members.find((m) => m.id === s.id)?.reason}</span>
+            <span>Respond before {date(protest.due)}</span>
+          </button>
+        )}
+        {left && (
+          <div className="lifeSummary">
+            <b>Deserted · {date(left.day)}</b>
+            <span>{left.reason}</span>
+            <span>
+              {left.with.length
+                ? 'Left with ' + left.with.map((id) => who(c, id)).join(', ')
+                : 'Left alone.'}
+            </span>
+          </div>
+        )}
         {active && (
           <button className="lifeSummary" aria-label="Read loyalties" onClick={() => show('Loyalties')}>
             <b>Divided loyalties ↗</b>

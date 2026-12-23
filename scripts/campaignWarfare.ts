@@ -76,7 +76,10 @@ for (const [map, row] of totals.entries()) {
   // Hayes's grief and the talk with Cole belong to the recorded rosters.
   if (map === 3) {
     const mill = { variant: 1, trigger: 'Casualty' as const, seed: 2289, rep: 0 }
-    for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules: campaignRules })
+    for (const rules of [campaignRules, '0.25.0'] as const)
+      for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules })
+    // The original wider map left the road open and Voss alive.
+    cases.push({ ...mill, spacing: 3, rules: '0.24.0' })
     for (const rules of ['0.23.0', '0.22.0', '0.21.0', '0.20.0'] as const) {
       for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules })
       cases.push({ ...mill, spacing: 4, rules, conversation: true })
@@ -123,7 +126,10 @@ for (const [map, row] of totals.entries()) {
       )
       if (spacing && returning) {
         const setup = new Battle(plan, rules)
-        assert(m.front?.closedThrough && plan.operation)
+        if (rules === '0.24.0') {
+          assert(plan.field.expanded && m.front && !m.front.closedThrough)
+          assert(team.some((s) => s.id === 0))
+        } else assert(m.front?.closedThrough && plan.operation)
         const positions = setup.allies
           .filter((u) => !u.reserve)
           .map((_, i) => ({
@@ -153,8 +159,11 @@ for (const [map, row] of totals.entries()) {
       assert.equal(JSON.stringify(c), saved, 'settled twice for ' + seed)
       c = loadCompany(saved)
       const r = c.reports[0]
-      if (returning && spacing) {
-        if (rules === campaignRules) {
+      if (rules === '0.24.0') {
+        assert.equal(r.outcome, returning ? 'Defeated' : 'Secured')
+        assert(!r.aftermath?.closedThrough && !r.aftermath?.bonus)
+      } else if (returning && spacing) {
+        if (rules === campaignRules || rules === '0.25.0') {
           // On the expanded mill site Cole returns without either founder.
           assert(b.allies.some((u) => u.s.id === 2))
           assert(!b.allies.some((u) => u.s.id === 0 || u.s.id === 1))
@@ -181,7 +190,12 @@ for (const [map, row] of totals.entries()) {
             )
           }
         }
-        if (rules === campaignRules || spacing === 6 || (spacing === 3 && rules === '0.21.0')) {
+        if (
+          rules === campaignRules ||
+          rules === '0.25.0' ||
+          spacing === 6 ||
+          (spacing === 3 && rules === '0.21.0')
+        ) {
           assert.equal(r.outcome, 'Defeated')
           assert(!r.aftermath?.bonus)
         } else {

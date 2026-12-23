@@ -1752,7 +1752,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Under fire</option>
+                  <option value={campaignRules}>v{campaignRules} — Breaking ranks</option>
+                  <option value="0.25.0">v0.25.0 — Under fire</option>
                   <option value="0.24.0">v0.24.0 — Wider battlefields</option>
                   <option value="0.23.0">v0.23.0 — Divided loyalties</option>
                   <option value="0.22.0">v0.22.0 — Ducking back</option>

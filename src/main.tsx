@@ -1,3 +1,4 @@
+import { DeadlineNotice, MusterFlag } from './muster'
 import { CivilDesk } from './civilDesk'
 import { Alignment, Deadline, Inbox } from './telex'
 import { Headquarters } from './headquarters'
@@ -574,6 +575,7 @@ function App({
             <kbd>C</kbd>Civil defence
           </button>
           <span className="spacer" />
+          {!end && <MusterFlag ui={ui} />}
           <button className="nextDay" disabled={end} onClick={() => show('advance')}>
             <kbd>N</kbd>Advance day
           </button>
@@ -731,6 +733,7 @@ function App({
               )}
               {!c.lifeline && ' Lifeline stays available.'}
             </p>
+            <DeadlineNotice ui={ui} />
             <Deadline c={c} />
             {c.funds - projection(c).at(-1)!.balance > c.management.budget && (
               <p className="red">

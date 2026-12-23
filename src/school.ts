@@ -83,25 +83,30 @@ export function forecastLesson(c: Company, s: Soldier, course: Course, deployed:
     { drill: d, mentor, pace } = course
   const v = mentor == null ? undefined : memberById(c, mentor)
   const plan = workloads[pace]
-  const availability = !scheduled(c, s)
-    ? 'Off timetable'
-    : s.restDay
-      ? 'Student resting'
-      : v?.restDay
-        ? 'Mentor resting'
-        : s.days
-          ? 'On medical leave'
-          : deployed.includes(s.id)
-            ? 'Student deployed'
-            : v?.days
-              ? 'Mentor on medical leave'
-              : v && deployed.includes(v.id)
-                ? 'Mentor deployed'
-                : s.fitness < plan.minimum
-                  ? last(s) + ' needs ' + plan.minimum + '% fitness'
-                  : v && v.fitness < 35
-                    ? last(v) + ' needs 35% fitness'
-                    : ''
+  const availability =
+    s.strike != null || v?.strike != null
+      ? 'Refusing duty'
+      : s.stoodDown || v?.stoodDown
+        ? 'Stood down'
+        : !scheduled(c, s)
+          ? 'Off timetable'
+          : s.restDay
+            ? 'Student resting'
+            : v?.restDay
+              ? 'Mentor resting'
+              : s.days
+                ? 'On medical leave'
+                : deployed.includes(s.id)
+                  ? 'Student deployed'
+                  : v?.days
+                    ? 'Mentor on medical leave'
+                    : v && deployed.includes(v.id)
+                      ? 'Mentor deployed'
+                      : s.fitness < plan.minimum
+                        ? last(s) + ' needs ' + plan.minimum + '% fitness'
+                        : v && v.fitness < 35
+                          ? last(v) + ' needs 35% fitness'
+                          : ''
   const reason = grade(recordOf(f, d))
     ? 'Already trained'
     : teaching(c, s)
@@ -420,7 +425,11 @@ export function returnFromField(c: Company, field: Unit[], results: Result[]) {
       log(addCredit(c, s, d, earned, origin))
     }
   }
-  const permanent = new Set([...c.fallen, ...(c.retired ?? [])].map((s) => s.id))
+  endMentorships(c)
+}
+export function endMentorships(c: Company) {
+  const former = [...c.fallen, ...(c.retired ?? []), ...(c.deserted ?? [])]
+  const permanent = new Set(former.map((s) => s.id))
   for (const s of [...c.team, ...(c.captives ?? []).map((p) => p.soldier)]) {
     const id = s.course?.mentor
     if (id != null && permanent.has(id)) {
@@ -434,5 +443,5 @@ export function returnFromField(c: Company, field: Unit[], results: Result[]) {
       delete s.course
     }
   }
-  for (const s of [...c.fallen, ...(c.retired ?? [])]) delete s.course
+  for (const s of former) delete s.course
 }

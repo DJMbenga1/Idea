@@ -356,15 +356,17 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
     bg = biography(s)
   const name = escapeText(s.name)
   const peers = new Map(everyone(c).map((p) => [p.id, p.name]))
-  const status = c.fallen.includes(s)
-    ? 'Killed in action'
-    : c.retired?.includes(s)
-      ? 'Medical retirement'
-      : c.captives?.some((v) => v.soldier === s)
-        ? 'Prisoner of war'
-        : c.team.includes(s)
-          ? 'Serving'
-          : 'Applicant'
+  const status = c.deserted?.includes(s)
+    ? 'Deserted'
+    : c.fallen.includes(s)
+      ? 'Killed in action'
+      : c.retired?.includes(s)
+        ? 'Medical retirement'
+        : c.captives?.some((v) => v.soldier === s)
+          ? 'Prisoner of war'
+          : c.team.includes(s)
+            ? 'Serving'
+            : 'Applicant'
   const chaptersList = chapters(f, s, peers)
   const code = 'HQ–' + String(s.id + 1).padStart(4, '0')
   const group = new Map<number, Tour>(f.tours.map((t) => [t.day, t]))

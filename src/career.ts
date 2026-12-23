@@ -100,6 +100,7 @@ type Nature = {
   coping: number
 }
 export interface File {
+  dissent?: import('./mutiny').Dissent
   loyalties?: import('./loyalties').Loyalties
   life?: import('./lives').Life
   elite?: Specialty
@@ -138,6 +139,7 @@ export function everyone(c: Company) {
     ...(c.captives ?? []).map((v) => v.soldier),
     ...c.fallen,
     ...(c.retired ?? []),
+    ...(c.deserted ?? []),
     ...c.pool,
   ]
 }

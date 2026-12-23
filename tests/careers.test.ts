@@ -1,3 +1,4 @@
+import { resolveChallenge } from '../src/mutiny'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -116,7 +117,8 @@ test('campaign ratings influence soldiers and replay identically from a saved pl
   assert.equal(new Battle(b.plan, '0.22.0').revision, 47)
   assert.equal(new Battle(b.plan, '0.23.0').revision, 48)
   assert.equal(new Battle(b.plan, '0.24.0').revision, 49)
-  assert.equal(b.revision, 50)
+  assert.equal(new Battle(b.plan, '0.25.0').revision, 50)
+  assert.equal(b.revision, 51)
   const skills = u.s.skills!
   skills.Reflexes = skills.Courage = 4
   const slow = reaction(u),
@@ -283,6 +285,8 @@ test('the rescue, the rescuer and both citations appear in the deployment record
 test('a 50-deployment file survives the replay cap and repeated reloads, excluding unused reserves', () => {
   let c = createCompany(1988)
   for (let i = 1; i <= 50; i++) {
+    // Keep both veterans employed throughout this archive endurance run.
+    for (const p of [...(c.challenges ?? [])]) assert(resolveChallenge(c, p.origin, 'Accept'))
     const b = deploy(c, i === 1 ? 1 : 0)
     Object.assign(b.allies[0], { hits: 4, kills: 1, shots: 9 })
     win(c, b)

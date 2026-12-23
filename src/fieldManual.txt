@@ -374,10 +374,28 @@ A friend may take sides after hearing about a quarrel. Try Clear the air or give
 chance to keep faith under fire. A rescue can end a rivalry. A rival in sight can tempt a
 soldier to push ahead. A man who owes his life to a friend may risk going out without cover.
 
-Watch for Declined on the radio. A soldier can understand a move and still refuse it once
-on a deployment. Expect a hold of three to eight seconds. A nearby friend who distrusts the
-leader may follow his example under pressure. Withdrawal still works. Look in Field for the
-soldier’s reasons and use Watch to replay the moment.
+BREAKING RANKS
+
+Watch for Declined on the radio. A brief refusal lasts three to eight seconds. Insubordination
+lasts as long as that commander keeps giving orders. Switching to Hold and back cannot bring
+a dissenter round. He still defends himself and can help a casualty. Withdrawal works. An
+incoming round can bring back the moment this same officer failed to cover him. A friend
+who sees his signal may join him in a mutiny. Open Journal, then Field to watch the decision.
+
+Press 4 for Personnel. A soldier can refuse the next deployment and demand a change of
+command. A broken pay review, a string of broken promises or a friend’s desertion can
+also bring people to the gate. Check who has signed and who is ready to leave. Each night
+friends can draw in others. Grudges, trust, strain and loyalty affect who goes with them.
+
+Respond before the date on the statement. Accepting a pay demand raises the organizer’s
+daily rate permanently. Relieving a leader costs four days of duty and damages his trust.
+A group asking for rest takes two paid days. A trusted outsider can spend today speaking
+privately to the signers. Check who will come back. The original deadline still applies.
+
+Advancing the day or taking a contract moves the clock. Signers draw pay while refusing
+deployment. At the deadline the organizer and committed supporters desert. Their equipment
+returns to the armory. Read their files under Deserters in Personnel. If nobody remains, use
+Recruitment to hire a new detail while funds permit.
 
 A promise follows a particular person. Give them a chance to serve together again. Actual
 aid, evacuation, reassurance or keeping cover can settle the debt. Recovered weapons also

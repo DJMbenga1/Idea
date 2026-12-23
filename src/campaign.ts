@@ -1,3 +1,4 @@
+import { rollCall } from './mutiny'
 import { loyalties, reckon, recoverTies } from './loyalties'
 import { evenings, livedThrough, leaveBase, newLife } from './lives'
 import {
@@ -203,6 +204,8 @@ export interface Company {
   pool: Soldier[]
   fallen: Soldier[]
   retired?: Soldier[]
+  deserted?: Soldier[]
+  challenges?: import('./mutiny').Challenge[]
   next: number
   ledger: { day: number; text: string; amount: number }[]
   inbox: Mail[]
@@ -303,7 +306,13 @@ export function loadCompany(raw: string | null): Company {
 export const maxTeam = 12
 export const strength = (c: Company) => c.team.length + (c.captives?.length ?? 0)
 const attends = (c: Company, s: Soldier, deployed: number[]) =>
-  s.training && !s.restDay && !s.days && !deployed.includes(s.id) && scheduled(c, s)
+  s.training &&
+  s.strike == null &&
+  !s.stoodDown &&
+  !s.restDay &&
+  !s.days &&
+  !deployed.includes(s.id) &&
+  scheduled(c, s)
 export const wages = (c: Company, deployed: number[] = []) =>
   c.team.reduce((sum, s) => sum + s.pay + (attends(c, s, deployed) ? 40 : 0), 0) +
   timetable(c, deployed).reduce((sum, v) => sum + v.cost, 0)
@@ -498,6 +507,7 @@ export function advance(
   nights = true,
   personal = true,
   groups = true,
+  dissent: false | { field: Unit[]; results: Result[] } | undefined = undefined,
 ) {
   const resting = new Set(c.team.filter((s) => s.restDay).map((s) => s.id))
   const ward = new Set(c.team.filter((s) => s.days).map((s) => s.id))
@@ -541,7 +551,11 @@ export function advance(
     c.team.filter((s) => s.restDay).map((s) => s.id),
   )
   const offSchedule = c.team.filter((s) => s.training && !scheduledTraining.has(s.id)).map((s) => s.id)
-  const lessons = studyPairs(c, [...occupied, ...offSchedule])
+  const lessons = studyPairs(c, [
+    ...occupied,
+    ...offSchedule,
+    ...c.team.filter((s) => s.strike != null || s.stoodDown).map((s) => s.id),
+  ])
   if (social) offDuty(c, occupied, scheduledTraining)
   for (const session of classes) {
     const result = holdClass(c, session)
@@ -666,7 +680,9 @@ export function advance(
       'HQ',
     )
   }
+  for (const s of c.team) if (s.stoodDown && --s.stoodDown === 0) delete s.stoodDown
   morning(c)
+  if (groups && dissent !== false) rollCall(c, dissent)
   civilCall(c)
 }
 export const offers = contracts
@@ -680,6 +696,8 @@ export function campaignPlan(
   orders: Pick<Plan, 'reserve' | 'reserveTrigger' | 'route' | 'start' | 'deputies' | 'preparations'>,
   rules: Rules = campaignRules,
 ) {
+  if (team.some((s) => s.strike != null || s.stoodDown || c.deserted?.some((v) => v.id === s.id)))
+    throw new Error('A member of the detail is unavailable for duty.')
   const key = siteKey(mission)
   const { reserveTrigger, preparations, ...settings } = orders
   // Sign only deployed operators' choices, by service number so changing
@@ -1102,7 +1120,15 @@ export function settle(c: Company, b: Battle) {
   const decided = win && m.finale && c.battle.plan.mission.finale && previousFinalist === m.client
   if (decided) c.verdict = verdict(c, m)
   delete c.battle
-  advance(c, deployed, b.revision >= 24, b.revision >= 27, b.revision >= 46, b.revision >= 48)
+  advance(
+    c,
+    deployed,
+    b.revision >= 24,
+    b.revision >= 27,
+    b.revision >= 46,
+    b.revision >= 48,
+    b.revision >= 51 ? { field, results } : false,
+  )
   if (b.revision >= 22) {
     const caller = invite(c)
     if (caller)
