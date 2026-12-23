@@ -108,6 +108,25 @@ Existing recordings keep their original plans. New deployments record the sector
 
 Run `npm run campaign-warfare` for 13 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 26 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
 
+## Combat v0.10.3 · Six combat roles
+
+Choose **Playground → Six roles → Start battle**. Each side fields one of each role. Select **Gold 02** in **Inspector → Intent** to follow the rifleman. Look under **Last evaluation** to see how he weighed his choices. Use **Simulation → v0.10.2** to compare the same setup with the previous rifleman behavior.
+
+| Role | Assignment | What to watch for |
+| --- | --- | --- |
+| Rifleman | AKM | Watches the flank, covers advances, rejoins the formation and guards an occupied objective. |
+| Assault | CAR-15 | Leads the push and closes on contacts under covering fire. |
+| Gunner | RPK | Braces and fires sustained bursts to suppress opponents. |
+| Marksman | M14 | Hangs back and picks out exposed shooters and support weapons. |
+| Medic | Assign in Personnel | Treats known casualties with dressings. A trauma bag speeds up treatment. |
+| Demolition | Assign in Personnel | Uses breach charges to clear obstructing crates and stone barricades. |
+
+A medic or demolition assignment takes precedence over the weapon role. Squad leaders still have a combat role. **Mover** and **Guard** are preferences for how soldiers cooperate.
+
+Under **Balanced** orders, a rifleman watches a visible assault teammate advance, then follows as the gap reaches about six metres. With radio support he can move to a short stop and return covering fire. He scans outward between contacts and gives extra priority to threats he identifies on the flank. He stays inside an occupied zone while his squad secures it and can move on when the objective shifts.
+
+After seeing a casualty or receiving a report, a rifleman can take the lead for a fallen assault soldier, cover other moving teammates after a gunner or marksman falls, or go farther to give first aid after losing a medic. He keeps his own equipment and still needs a dressing to treat a casualty.
+
 ## Combat v0.10.2 · Medics and demolition
 
 In **Personnel**, open a soldier’s file and choose **Assign as medic** or **Assign demolition**. Switching duties keeps the issued gear. Buy supplies under **Stores → Dealers → Orna Supply**, then open **Stores** on the receipt and choose **Issue**. Each soldier can have one of these duties alongside squad leadership.
@@ -123,7 +142,7 @@ Open **Playground → Reset setup** and keep **Balanced** orders. Select a soldi
 - **RPK gunners** can fire seven-round bursts while stationary against moving or firing enemies, or while covering a teammate. Near misses can pin opponents. If a target disappears mid-burst, the gunner can finish up to three rounds at the last sighting within 0.55 seconds. A blocked firing lane cancels the follow-up. Sound and radio alone never start a burst.
 - **M14 marksmen** let teammates open a gap of about eight metres and favor upper windows. They prioritize visible support guns, active shooters and steady targets. They catch up when separated or when the objective needs them.
 - **CAR-15 assault troops** take the lead on a clear approach and favor closing the distance under covering fire. Close threats, injuries and incoming fire can stop a push. **Guard** removes the extra push preference.
-- **AKM riflemen** retain their general-purpose behavior. Squad orders and individual preferences still apply. A **Mover** with an M14 skips the spacing pause.
+- **AKM riflemen** used general squad behavior through v0.10.2. Squad orders and individual preferences still apply. A **Mover** with an M14 skips the spacing pause.
 
 ## Combat v0.10.0 · Emergent warfare
 
@@ -714,7 +733,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.10.2.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.10.3.
 
 ## Physical reality in 0.6.12
 
@@ -966,7 +985,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.10.1 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.10.2. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.10.2 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.10.3. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

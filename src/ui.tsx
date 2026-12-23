@@ -61,6 +61,7 @@ import {
   cash,
   date,
   role,
+  soldierRole,
   type Standing,
   armies,
   rate,
@@ -963,7 +964,7 @@ export function Planning({
                 <div className="name">
                   <b>{s.name}</b>
                   <small>
-                    {s.medic ? 'Medic · ' : s.demolition ? 'Demolition · ' : ''}
+                    {(s.medic || s.demolition || !problem) && soldierRole(s) + ' · '}
                     {problem ? (
                       <span className="red">{problem} · Armory [6]</span>
                     ) : (

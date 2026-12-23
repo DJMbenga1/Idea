@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { Avatar, type UI } from './ui'
 import { Inspection } from './inspection'
-import { cash, date, weapons, last, places } from './model'
+import { cash, date, weapons, last, places, soldierRole } from './model'
 import {
   caliber,
   calibers,
@@ -213,6 +213,11 @@ export function Armory({ ui }: { ui: UI }) {
                 {kg.toFixed(2)} / {limit} kg
               </b>
             </div>
+            {!s.medic && !s.demolition && actor?.equipment?.serial != null && (
+              <small>
+                {soldierRole(actor)} · {weapons[actor.gun].name}
+              </small>
+            )}
             {s.medic && (
               <small>
                 Medic ·{' '}

@@ -1,3 +1,4 @@
+import { roleSuffix } from './combatRoles'
 import { captureStep } from './playbackPose'
 import { stations, cable } from './liaison'
 import { objectiveLabel, timedDefense } from './operations'
@@ -1717,13 +1718,8 @@ export function Live({
                 <div>
                   <b className={focus.side ? 'red' : 'gold'}>{focus.s.name}</b>
                   <small>
-                    {weapons[focus.s.gun].name} · {focus.trait} ·{' '}
-                    {focus.medic
-                      ? 'Medic · '
-                      : focus.s.demolition && b.revision >= 32
-                        ? 'Demolition · '
-                        : ''}
-                    {focus.down ? focus.state : focus.stance}
+                    {weapons[focus.s.gun].name}
+                    {roleSuffix(b, focus)} · {focus.trait} · {focus.down ? focus.state : focus.stance}
                   </small>
                 </div>
               </div>
@@ -2140,11 +2136,7 @@ export function Live({
                       <div className="name">
                         <b>
                           {last(u.s)}
-                          {u.medic
-                            ? ' · Medic'
-                            : u.s.demolition && b.revision >= 32
-                              ? ' · Demolition'
-                              : ''}
+                          {roleSuffix(b, u)}
                         </b>
                         <small className={u.down ? 'red' : ''}>
                           {u.state}

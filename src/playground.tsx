@@ -40,6 +40,7 @@ import {
 import {
   currentRules,
   campaignRules,
+  soldierRole,
   warfareRules,
   livingRules,
   type Rules,
@@ -83,6 +84,7 @@ import {
   slot,
   defaults,
   medicDrill,
+  sixRoles,
   breachDrill,
   triageDrill,
   lifelineDrill,
@@ -352,7 +354,7 @@ function Team({
                 <b>{s.name}</b>
                 <small>
                   {i === 0 ? 'Leader · ' : squad.coordination !== 'Pairs' && p.deputy ? 'Deputy · ' : ''}
-                  {medical && p.medic ? 'Medic · ' : specialists && p.demolition ? 'Demolition · ' : ''}
+                  {specialists ? soldierRole(p) + ' · ' : medical && p.medic ? 'Medic · ' : ''}
                   {levels[p.level]}
                   {p.role && p.role !== 'Flexible' ? ' · ' + p.role : ''}
                 </small>
@@ -729,7 +731,7 @@ function Team({
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="role">Preferred role</label>
+                  <label htmlFor="role">Team preference</label>
                   <select
                     id="role"
                     value={selected.role ?? 'Flexible'}
@@ -1542,6 +1544,17 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               <button
                 className="secondary"
                 onClick={() => {
+                  const drill = sixRoles()
+                  setVersion(campaignRules)
+                  set(drill)
+                  type(String(drill.seed))
+                }}
+              >
+                Six roles
+              </button>
+              <button
+                className="secondary"
+                onClick={() => {
                   const drill = breachDrill()
                   setVersion(campaignRules)
                   set(drill)
@@ -1574,7 +1587,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Specialist kits</option>
+                  <option value={campaignRules}>v{campaignRules} — Six combat roles</option>
+                  <option value="0.10.2">v0.10.2 — Specialist kits</option>
                   <option value="0.10.1">v0.10.1 — Combat roles</option>
                   <option value="0.10.0">v0.10.0 — Emergent warfare</option>
                   <option value="0.9.9">v0.9.9 — Magazine compatibility</option>
@@ -1816,7 +1830,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   school={school}
                   relations={school || version === '0.9.3'}
                   personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
-                  specialists={version === campaignRules}
+                  specialists={version === campaignRules || version === '0.10.2'}
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

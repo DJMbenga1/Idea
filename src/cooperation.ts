@@ -105,6 +105,11 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
     const role = v.s.role === 'Guard' ? 1 : v.s.role === 'Mover' ? -1 : 0
     const specialty = nearby && !role ? combatRole(b, v) : undefined
     const preference = specialty === 'Assault' ? -4 : specialty === 'Marksman' ? 3 : 0
+    const coverPush =
+      b.revision >= 33 &&
+      (asking
+        ? specialty === 'Rifleman' && combatRole(b, u) === 'Assault'
+        : specialty === 'Assault' && combatRole(b, u) === 'Rifleman')
     const previous = familiarity(u, id)
     const link = rapport(u, id)
     const memory = coverMemory(u, id, asking)
@@ -114,6 +119,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       (v === pair ? 5 : 0) +
       role * (asking ? 5 : -5) +
       (asking ? preference : -preference) +
+      (coverPush ? 5 : 0) +
       (shared ? 7 : 0) +
       suitable +
       previous +
@@ -128,6 +134,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       owed > 0 && 'Returning a favour ' + signed(owed),
       role !== 0 && v.s.role,
       preference !== 0 && specialty,
+      coverPush && 'Rifleman covering assault',
       shared && 'Reported this area',
       nearby && (v.moving ? 'Moving' : 'Stationary'),
       nearby && v.s.gun === 3 && 'Heavy weapon',

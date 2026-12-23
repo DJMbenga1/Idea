@@ -125,6 +125,14 @@ export function triageDrill(): Plan {
   plan.mission.name = 'Triage drill'
   return plan
 }
+export function sixRoles(): Setup {
+  const setup = defaults({ light: 'Day', weather: 'Clear' })
+  setup.fieldTier = 0
+  setup.teams.forEach(({ roster }, side) => {
+    roster.push({ ...slot(4, side), medic: true }, { ...slot(5, side), demolition: true })
+  })
+  return setup
+}
 export function breachDrill(): Setup {
   const setup = defaults({ light: 'Day', weather: 'Clear' })
   setup.map = 0

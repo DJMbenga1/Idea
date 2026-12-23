@@ -1,4 +1,4 @@
-import { fieldKit } from './combatRoles'
+import { fieldKit, roleSuffix } from './combatRoles'
 import { linkLabel, linkText } from './links'
 import { habits, memories, origin } from './impressions'
 import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
@@ -608,6 +608,7 @@ export function Inspector({
                     v.side === side && (
                       <option key={i} value={i}>
                         {v.s.name}
+                        {roleSuffix(b, v)}
                         {v.evacuatedAt != null
                           ? ' · Evacuated'
                           : v.human.surrendered

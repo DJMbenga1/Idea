@@ -1,3 +1,4 @@
+import { rifleman, lostRole } from './rifleman'
 import { recordRescue } from './rescue'
 import { changingAction, changingStance } from './animation'
 import { recallDrill, applied, witnessed } from './drills'
@@ -154,7 +155,7 @@ export function assess(b: Battle, u: Unit) {
           (u.reflection?.patient === mate.s.id && u.reflection.protectUntil > now ? 3 : 0) -
           aidReach(u, mate) -
           (mate.s.id === rescue ? 5 : 0) -
-          (equipped ? 10 : u.medic ? 6 : 0) >
+          (equipped ? 10 : u.medic ? 6 : rifleman(b, u) && lostRole(b, u, 'Medic') ? 3 : 0) >
           (u.target
             ? protective
               ? 5

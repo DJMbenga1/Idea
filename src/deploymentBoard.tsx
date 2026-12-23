@@ -10,7 +10,7 @@ import {
   type Intelligence,
 } from './deployment'
 import { groundPoint } from './flareView'
-import { campaignRules, clamp, last, places, weapons, type Plan } from './model'
+import { campaignRules, clamp, last, places, soldierRole, weapons, type Plan } from './model'
 import { Battle } from './sim'
 import { sites } from './sites'
 import { playable } from './terrain'
@@ -327,14 +327,9 @@ export function DeploymentBoard({
               <span>
                 {s.name}
                 <small>
-                  {weapons[s.gun].name} · {i === 0 && (s.medic || s.demolition) ? 'Leader · ' : ''}
-                  {s.medic
-                    ? 'Medic'
-                    : s.demolition
-                      ? 'Demolition'
-                      : i === 0
-                        ? 'Leader'
-                        : (s.role ?? 'Rifleman')}
+                  {weapons[s.gun].name} · {i === 0 && 'Leader · '}
+                  {soldierRole(s)}
+                  {s.role && s.role !== 'Flexible' && ' · ' + s.role}
                 </small>
               </span>
               {placed[i] ? <Check size={18} /> : <i />}

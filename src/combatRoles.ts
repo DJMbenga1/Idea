@@ -14,10 +14,15 @@ export function combatRole(b: Battle, u: Unit) {
   return weaponRoles[u.s.gun]
 }
 
+export function roleSuffix(b: Battle, u: Unit) {
+  const role = u.medic ? 'Medic' : combatRole(b, u)
+  return role ? ' · ' + role : ''
+}
+
 export function fieldKit(b: Battle, u: Unit) {
   if (u.medic) return u.traumaBag ? 'Medic · Trauma bag' : 'Field medic'
   if (combatRole(b, u) === 'Demolition') return 'Demolition · Charges ' + u.charges
-  return 'Field kit'
+  return combatRole(b, u) ?? 'Field kit'
 }
 
 export function watchFromRear(b: Battle, u: Unit, mates: Unit[]) {
@@ -73,6 +78,12 @@ export function targetFactors(
       'Marksman · active shooter': firing ? 10 : 0,
       'Marksman · steady target': !v.moving && v.stance !== 'Prone' ? 6 : 0,
     }
+  if (
+    b.revision >= 33 &&
+    role === 'Rifleman' &&
+    Math.abs(v.y - u.y) > (v.x - u.x) * (u.side ? -1 : 1) * 0.8
+  )
+    return { 'Protect the flank': 14 }
   if (role === 'Gunner') return { 'Suppress active fire': firing ? 12 : 0 }
   if (role === 'Assault') return { 'Clear the approach': range < 14 ? 12 : 0 }
 }

@@ -234,11 +234,13 @@ export function soldier(id: number): Soldier {
   }
 }
 export const weaponRoles = ['Rifleman', 'Assault', 'Marksman', 'Gunner'] as const
+export function soldierRole(s: Pick<Soldier, 'medic' | 'demolition' | 'gun'>) {
+  return s.medic ? 'Medic' : s.demolition ? 'Demolition' : weaponRoles[s.gun]
+}
 export function role(s: Soldier, leader: number) {
   if (!s.guns.length) return 'Unarmed'
-  if (s.medic) return s.id === leader ? 'Leader · Medic' : 'Field medic'
-  if (s.demolition) return s.id === leader ? 'Leader · Demolition' : 'Demolition'
-  return s.id === leader ? 'Squad leader' : weaponRoles[s.gun]
+  if (s.id === leader) return 'Leader · ' + soldierRole(s)
+  return s.medic ? 'Field medic' : soldierRole(s)
 }
 export const ready = (s: Soldier) => !s.restDay && !s.days && s.fitness >= 35
 export const last = (s: Soldier) => s.name.split(' ').slice(1).join(' ')
@@ -367,9 +369,10 @@ export type Rules =
   | '0.10.0'
   | '0.10.1'
   | '0.10.2'
-export const campaignRules: Rules = '0.10.2'
+  | '0.10.3'
+export const campaignRules: Rules = '0.10.3'
 export const warfareRules = (rules?: Rules) =>
-  rules === '0.10.0' || rules === '0.10.1' || rules === '0.10.2'
+  rules === '0.10.0' || rules === '0.10.1' || rules === '0.10.2' || rules === '0.10.3'
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||

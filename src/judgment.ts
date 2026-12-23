@@ -1,3 +1,4 @@
+import { flankSweep, rifleDuty, rifleman } from './rifleman'
 import { combatRole, watchFromRear, suppressing } from './combatRoles'
 import { recallDrill, applied, aftereffect, witnessed } from './drills'
 import { memoryOf, strength, preference } from './impressions'
@@ -214,6 +215,52 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !duty &&
     !lowAmmo &&
     b.war?.retreat?.side !== u.side
+  const rifle =
+    rifleman(b, u) && free && mode === 'Balanced' && !u.post && !u.stair
+      ? rifleDuty(b, u, mates)
+      : undefined
+  const takeTurn = rifle && support && t.leg && u.s.role !== 'Guard'
+  const coverPush = rifle?.covering && !support
+  const fillGap =
+    rifle?.assaultLost &&
+    !coverPush &&
+    u.s.role !== 'Guard' &&
+    !rifle.guard &&
+    t.requesting == null &&
+    u.fatigue < 70 &&
+    seen < 2 &&
+    (!contact || distance(u, contact) >= 14)
+  if (
+    rifle &&
+    !support &&
+    !u.target &&
+    !fresh &&
+    !u.cover &&
+    !t.requests.length &&
+    t.requesting == null
+  ) {
+    if (rifle.guard) {
+      add('Guard objective', 'Stay inside zone ' + zone + ' and watch the flank.', {
+        'Secure the perimeter': 94,
+      })
+    } else if (
+      u.s.role !== 'Mover' &&
+      !formation &&
+      !fillGap &&
+      far &&
+      !b.plan.mission.task &&
+      !b.plan.mission.rescue &&
+      b.duration - now >= 20 &&
+      b.progress[1 - u.side] < 2
+    ) {
+      if (rifle.watch)
+        add('Cover advance', 'Watch the flank while a teammate moves ahead.', {
+          [rifle.supportLost ? 'Replace lost support' : 'Cover assault']: 88,
+        })
+      else if (rifle.regroup)
+        add('Regroup', 'Let the rest of the squad close the gap.', { 'Keep formation': 88 })
+    }
+  }
   const push =
     role === 'Assault' &&
     free &&
@@ -256,6 +303,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
                 : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
       {
         [mode + ' orders']: go,
+        ...(takeTurn ? { 'Rifleman · move under cover': 14 } : {}),
+        ...(fillGap ? { 'Replace lost assault': 24 } : {}),
+        ...(rifle && !contact && (formation || rifle.follow) ? { 'Rejoin formation': 12 } : {}),
         ...(role === 'Medic' && u.target && !advance && !committed
           ? { 'Stay available for aid': -14 }
           : {}),
@@ -314,17 +364,19 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   }
   if (u.target && contact && !lowAmmo) {
     const suppress = suppressing(b, u, u.target)
-    const reason = suppress
-      ? 'Pin the contact with a sustained burst.'
-      : marksman && distance(u, contact) >= 12
-        ? 'Stay back for a precise shot.'
-        : contact.cue === 'Firing this way'
-          ? 'Incoming fire makes this the most urgent threat.'
-          : u.s.gun === 3
-            ? 'Brace the support weapon for a steadier burst.'
-            : distance(u, contact) < 12
-              ? 'The contact is close. Stop for a clear shot.'
-              : 'Stop moving to steady the weapon.'
+    const reason = coverPush
+      ? 'Keep firing while a teammate moves.'
+      : suppress
+        ? 'Pin the contact with a sustained burst.'
+        : marksman && distance(u, contact) >= 12
+          ? 'Stay back for a precise shot.'
+          : contact.cue === 'Firing this way'
+            ? 'Incoming fire makes this the most urgent threat.'
+            : u.s.gun === 3
+              ? 'Brace the support weapon for a steadier burst.'
+              : distance(u, contact) < 12
+                ? 'The contact is close. Stop for a clear shot.'
+                : 'Stop moving to steady the weapon.'
     add(
       'Engage ' + tag(contact),
       (covering
@@ -341,6 +393,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         '.',
       {
         'Visible target': 70,
+        ...(coverPush ? { [rifle.supportLost ? 'Replace lost support' : 'Cover assault']: 16 } : {}),
+        ...(rifle && t.returnTo && !support ? { 'Return covering fire': 14 } : {}),
         ...(marksman && distance(u, contact) >= 12 ? { 'Marksman aim': 14 } : {}),
         ...(suppress ? { 'Suppress contact': 12 } : {}),
         'Covering teammate': covering ? 21 : 0,
@@ -547,7 +601,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   }
   u.advancing = choice === 'Advance'
   if (role === 'Assault') u.assaulting = u.advancing && push && mode === 'Balanced'
-  requestCover(b, u, contact)
+  if (!coverPush && !(rifle && t.returnTo)) requestCover(b, u, contact)
   if (now >= m.nextSweep) {
     m.nextSweep = now + 0.8 + b.rng() * 0.65
     m.sweep = (m.sweep <= 0 ? 1 : -1) * (0.32 + b.rng() * 0.36) * (watch ? 1.4 : bold ? 0.67 : 1)
@@ -575,6 +629,9 @@ export function lookAt(b: Battle, u: Unit) {
     const s = u.mind.recheck
     angle = Math.atan2(s.y - u.y, s.x - u.x)
     offset *= 0.24
+  } else if (!c && rifleman(b, u)) {
+    angle = u.side ? Math.PI : 0
+    offset = flankSweep(b, u)
   } else if (u.moving) offset *= 0.64
   return { x: u.x + Math.cos(angle + offset), y: u.y + Math.sin(angle + offset) }
 }

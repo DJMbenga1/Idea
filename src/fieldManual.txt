@@ -337,6 +337,21 @@ impact to follow a major injury at half speed. Press J again for the next one. T
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
 
+# Six combat roles · v0.10.3
+
+Choose Playground → Six roles → Start battle. Both squads have an AKM rifleman, a CAR-15 assault
+soldier, an RPK gunner, an M14 marksman, a medic and a demolition specialist. Medic and demolition
+duties take priority over the weapon role. A squad leader keeps his combat role.
+
+Follow Gold 02 in Inspector → Intent. Under Balanced orders, the rifleman watches the flank while
+the assault soldier moves. When the gap opens to about six metres he follows. With radio support he
+can advance under cover and then return fire for the teammate who covered him. Riflemen slow down
+for trailing teammates and guard the perimeter while their squad secures the objective.
+
+When a rifleman sees a teammate fall or receives a casualty report, he can take the lead for a
+fallen assault soldier, cover moving teammates after losing a gunner or marksman, or go farther
+to give first aid after losing a medic. He still needs a dressing and carries his own gear.
+
 # Medics and demolition · v0.10.2
 
 In Personnel, open a soldier’s file and assign one specialist duty. Changing duty leaves equipment
@@ -367,7 +382,7 @@ M14 marksmen hang back as the squad advances, watch from windows and favor visib
 gunners and active shooters. They follow when the gap opens. Mover skips this pause.
 
 CAR-15 assault troops take the lead and push under covering fire. Guard cancels that preference.
-Hold orders still apply. AKM riflemen follow the usual squad tactics.
+Hold orders still apply. AKM riflemen used general squad tactics through v0.10.2.
 
 # Emergent warfare · v0.10
 
@@ -437,7 +452,7 @@ pause half a second before it, then press 1 for quarter speed and Space to play.
 Test a matchup without risking your company. Edit cover on the map and choose each team's approach,
 training and equipment. Under Appearance, choose PMC, U.S. Army or Soviet Army. Generate gives the
 squad new faces and field gear while keeping its weapons and battle seed. Select a soldier to
-inspect him, change his temperament, assign a partner or choose a preferred role. The inspector
+inspect him, change his temperament, assign a partner or set a team preference. The inspector
 opens with the leader selected. Pick another name, click a map figure or use the arrows to switch
 soldiers. In Intent, choose a second soldier under Compare to see both at the same time. Switch to
 Roster for the field log and score.
