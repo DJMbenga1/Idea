@@ -23,6 +23,7 @@ import { record, response, surface, type Surface } from './ballistics'
 import { weaponFamily, clamp, weapons } from './model'
 import { missing, tissuePath, bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
 import { noticeCasualty, observeFall } from './perception'
+import { coverStrike } from './firePressure'
 import { react } from './tactics'
 import { cancelAid, bloodLossRate } from './care'
 import type { Battle, Unit, Round } from './sim'
@@ -744,6 +745,7 @@ function resolve(b: Battle, s: Segment) {
       type: box.kind === 'wood' || box.kind === 'tree' ? 'splinter' : bounce ? 'spark' : 'dust',
       angle: Math.atan2(dy, dx),
     })
+    if (b.revision >= 49 && !after) coverStrike(b, r, wall)
     const damage = breakCover(b, r, wall, r.energy - after)
     record(b, r, wall.kind, result, after, {
       material,

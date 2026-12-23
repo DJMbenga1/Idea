@@ -186,8 +186,10 @@ export function breachDrill(): Setup {
 }
 export function rallyDrill() {
   const setup = defaults({ light: 'Day', weather: 'Clear' })
-  setup.seed = 42848
-  setup.teams[0].roster[1].morale = 15
+  setup.seed = 42825
+  setup.teams[0].roster.length = 2
+  setup.teams[1].roster.length = 3
+  Object.assign(setup.teams[0].roster[1], { level: 0, morale: 15 })
   return setup
 }
 export function medicDrill() {

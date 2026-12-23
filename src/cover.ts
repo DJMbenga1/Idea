@@ -1,3 +1,4 @@
+import { underFire, type FirePressure } from './firePressure'
 import { stuckBarrel } from './posture'
 import { breachAvailable } from './demolition'
 import { crossingPace, observationTime } from './temperament'
@@ -178,11 +179,30 @@ function coverThreat(b: Battle, u: Unit) {
   return threat
 }
 
+// A soldier can already be behind a wall without a cover waypoint, e.g.
+// while engaging, passing a corner, or after an injury cleared the route.
+function occupied(b: Battle, u: Unit, fire: FirePressure) {
+  return b.boxes.find(
+    (box) =>
+      !!u.lift === !!box.upper &&
+      box.part !== 'deck' &&
+      box.part !== 'door' &&
+      box.part !== 'lintel' &&
+      Math.hypot(
+        Math.max(box.x - u.x, 0, u.x - box.x - box.w),
+        Math.max(box.y - u.y, 0, u.y - box.y - box.d),
+      ) <= 1.25 &&
+      protects(b, box, u, fire.bearing),
+  )
+}
+
 export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: Approach) {
   const m = u.mind,
     t = m.team,
     now = b.time
   const threat = coverThreat(b, u)
+  const fire = underFire(b, u)
+  const axis = fire?.bearing ?? threat
   const tactical = b.revision >= 34
   const mode = b.mode(u)
   const retiring = b.war?.retreat?.side === u.side
@@ -192,8 +212,24 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     if (threat && m.primary !== m.lastFocus) u.nextCover = now
     if (u.cover && m.shelter && distance(u, u.cover) < 0.2) m.lastStop = { ...u.cover, at: now }
   }
+  if (fire) {
+    const safe = occupied(b, u, fire)
+    if (safe) {
+      if (!u.cover || m.shelter !== safe || distance(u, u.cover) >= 0.2) {
+        u.cover = { x: u.x, y: u.y, lift: u.lift }
+        m.shelter = safe
+        m.coverKind = names[safe.kind]
+        m.settledAt = now
+        u.path = []
+      }
+      u.leaveAt = Math.max(u.leaveAt, fire.until)
+      m.coverGoal = u.goal
+      return { point: u.cover, candidate: undefined, exposed: 0, scout: false, threat }
+    }
+  }
   const scout =
     tactical &&
+    !fire &&
     !threat &&
     mode !== 'Hold' &&
     !retiring &&
@@ -219,12 +255,14 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     const invalid =
       m.shelter &&
       (!b.boxes.includes(m.shelter) ||
-        (threat &&
-          (tactical
-            ? !protects(b, m.shelter, u.cover, threat)
-            : clear([m.shelter], u.cover, threat, 0.59))))
+        (axis &&
+          (tactical ? !protects(b, m.shelter, u.cover, axis) : clear([m.shelter], u.cover, axis, 0.59))))
     if (
-      (!threat && (!scout || !m.shelter || checked)) ||
+      (fire &&
+        (!m.shelter ||
+          (u.pinned && distance(u, u.cover) > 2.5) ||
+          (distance(u, u.cover) > fire.exposedLimit && fire.at >= m.evaluatedAt))) ||
+      (!axis && (!scout || !m.shelter || checked)) ||
       changed ||
       invalid ||
       now >= u.leaveAt ||
@@ -234,7 +272,7 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
       m.shelter = undefined
       m.coverKind = ''
       u.path = []
-      u.nextCover = tactical ? (threat ? now : now + 0.45) : now + (danger ? 0.25 : 1.9)
+      u.nextCover = tactical ? (axis ? now : now + 0.45) : now + (danger ? 0.25 : 1.9)
     }
   }
   let candidate: Shelter | undefined
@@ -243,8 +281,11 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     !danger &&
     ((t.covering != null && b.signals[t.covering].fire) ||
       (t.support != null && b.signals[t.support].fire))
-  if (!committed && !u.aid && !u.pinned && !u.cover && now >= u.nextCover) {
-    if (threat && (!tactical || (!retiring && (threat.visible || fresh || danger)))) {
+  if (!committed && !u.aid && (!u.pinned || fire) && !u.cover && now >= u.nextCover) {
+    if (fire) {
+      u.nextCover = now + 0.45
+      candidate = shelter(b, u, true, threat, false, u.pinned ? 2.5 : 9, fire)
+    } else if (threat && (!tactical || (!retiring && (threat.visible || fresh || danger)))) {
       u.nextCover = now + (danger ? 0.52 : 1.05)
       candidate = shelter(b, u, danger, threat)
     } else if (
@@ -314,8 +355,10 @@ export function shelter(
   primary = currentContact(u),
   changeAngle = false,
   maxRoute = Infinity,
+  fire?: FirePressure,
 ) {
-  if (!primary || u.stair) return
+  const axis = fire?.bearing ?? primary
+  if (!axis || u.stair) return
   const room = u.lift ? b.paths.stairs.find((s) => inside(s.home, u))?.home : undefined
   if (u.lift && !room) return
   const field = u.s.stats.Fieldcraft,
@@ -332,13 +375,13 @@ export function shelter(
       : Math.min(16, 6 + field * 0.48 + experience(u) * 2)
   const mates = b.units.filter((v) => v !== u && v.side === u.side && !v.down && !v.reserve)
   const contacts = [
-    primary,
+    ...(primary ? [primary] : []),
     ...u.mind.contacts
       .filter((c) => c !== primary && certainty(c, b.time) > 0.36)
       .sort((a, b) => b.priority - a.priority)
       .slice(0, 3),
   ]
-  const threats = contacts.map((c) => {
+  const threats: { c: Point; weight: number; future?: Point }[] = contacts.map((c) => {
     const future = projected(c, 1.25, b)
     return {
       c,
@@ -346,12 +389,27 @@ export function shelter(
       future: distance(future, c) > 0.6 && clear(b.boxes, c, future, 1.8) ? future : undefined,
     }
   })
+  // The same shot can already have a sound report or a visual contact.
+  // Its bearing still constrains the route, but it isn't a second shooter.
+  if (
+    fire &&
+    !contacts.some((c) => {
+      const dx = c.x - u.x,
+        dy = c.y - u.y
+      return (
+        (c.visible || c.cue === 'Incoming fire') &&
+        dx * (fire.bearing.x - u.x) + dy * (fire.bearing.y - u.y) >
+          0.92 * distance(u, c) * distance(u, fire.bearing)
+      )
+    })
+  )
+    threats.push({ c: fire.bearing, weight: 1 })
   const old = u.mind.sectors.filter((s) => !contacts.some((c) => distance(c, s) < 8))
   const options: Shelter[] = []
   for (const box of b.boxes) {
     if (!!box.upper !== !!u.lift || box.part === 'deck' || box.part === 'lintel' || box.part === 'door')
       continue
-    const points = stops(u, box, primary, reach)
+    const points = stops(u, box, axis, reach)
     for (const p of points) {
       if (room) {
         if (!inside(room, p, 0.8)) continue
@@ -364,7 +422,7 @@ export function shelter(
         // A weak, repeated report must not pull a mover back to the same stop.
         if (
           !hurt &&
-          !primary.visible &&
+          !primary?.visible &&
           lastStop &&
           b.time - lastStop.at < 4 &&
           distance(lastStop, p) < 2.5
@@ -375,15 +433,15 @@ export function shelter(
       // An exposed advancing soldier can step sideways or back into safety.
       if (!hurt && mode === 'Advance' && forward > (tactical ? 3 : -0.6)) continue
       if (!hurt && !b.plan.elimination && here < radius && distance(p, b.center) > radius) continue
-      if (!protects(b, box, p, primary) || !clear(b.boxes, p, p, 0, 0.39)) continue
+      if (!protects(b, box, p, axis) || !clear(b.boxes, p, p, 0, 0.39)) continue
       if (mates.some((m) => distance(m, p) < 1.45 || (m.cover && distance(m.cover, p) < 1.85))) continue
       const path = route(b, u, p, reach)
       if (!path) continue
       const { via, length } = path
       if (length > maxRoute) continue
-      const hidden = !sight(b.boxes, b.terrain, p, primary, 1.66, 1.4)
-      const firingPosition = tactical && !hidden && sight(b.boxes, b.terrain, p, primary, 1.43, 1.05)
-      if (changeAngle && (!firingPosition || (primary.visible && length < 0.8))) continue
+      const hidden = !sight(b.boxes, b.terrain, p, axis, 1.66, 1.4)
+      const firingPosition = tactical && !hidden && sight(b.boxes, b.terrain, p, axis, 1.43, 1.05)
+      if (changeAngle && (!firingPosition || (primary?.visible && length < 0.8))) continue
       const weakness =
         (box.kind === 'wood' ? 1.4 : box.kind === 'tree' ? 1.1 : 0) +
         ((integrityAt(box, p) ?? Infinity) < 1 ? 2 : 0)
@@ -409,7 +467,7 @@ export function shelter(
           via && d > first
             ? along(via, p, (d - first) / (length - first))
             : along(u, via ?? p, d / Math.max(first, 0.001))
-        let seen = 0
+        let seen = fire && sight(b.boxes, b.terrain, q, fire.bearing, 1.35, 1.45) ? 1 : 0
         for (const t of threats) {
           if (t.weight <= seen) continue
           if (sight(b.boxes, b.terrain, q, t.c, 1.35, 1.45)) seen = t.weight
@@ -419,6 +477,9 @@ export function shelter(
         exposure += seen / samples
         for (const s of old) if (distance(q, s) < 12) warning += relevance(s, b.time) / samples
       }
+      // Count the open part of the actual path, including turns. A short
+      // scramble is worth taking. A long dash across incoming fire isn't.
+      if (fire && exposure * length > fire.exposedLimit) continue
       if (changeAngle && (protectedFrom < threats.length || exposure * length > 2.5)) continue
       const isolated =
         u.trait === 'Protective' &&
@@ -442,6 +503,7 @@ export function shelter(
             }
           : {}),
         ...(b.environment ? { Vegetation: -b.environment.density(p) * 1.8 } : {}),
+        ...(fire ? { 'Open ground under fire': exposure * length * (2.2 - experience(u)) } : {}),
         Distance: length * (hurt ? 0.86 : 0.46),
         'Fragile cover': weakness,
         'Earlier sightings': Math.min(2, warning) * 1.4,

@@ -90,6 +90,7 @@ import {
 import { arena, objective, Paths, distance, clear, altitude, sight, type Box, type Point } from './arena'
 import { advanceRounds, fly, vitals, type Impact } from './physics'
 import { checkingFlank } from './attention'
+import { underFire } from './firePressure'
 import { waitForFooting } from './fireDiscipline'
 import { createMind, maintain, note, reaction, type Message, type Source } from './perception'
 import { lookAt, recordIntent } from './judgment'
@@ -1048,10 +1049,19 @@ export class Battle {
           u.goal))
     const approach = distance(u, destination) > 0.14 || !!u.lift !== !!destination.lift
     const push = retreating || !!u.aid || u.advancing || !!u.cover || !!watch
+    // A pinned soldier can crawl the last few steps to a checked stop.
+    const crawl =
+      u.pinned &&
+      !u.mind.refuge &&
+      u.cover &&
+      u.mind.shelter &&
+      distance(u, u.cover) <= 2.5 &&
+      u.stance === 'Prone' &&
+      underFire(this, u)
     const move =
       approach &&
       (u.aid || u.cover || !hesitating(u, this.time)) &&
-      !u.pinned &&
+      (!u.pinned || !!crawl) &&
       push &&
       u.panickedUntil <= this.time
     if (move && !u.stair) {

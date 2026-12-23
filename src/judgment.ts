@@ -16,6 +16,7 @@ import { coordinated, formationPoint } from './squad'
 import { caution, familiarity } from './cooperation'
 import { considerSupport, commitSupport, requestCover } from './team'
 import { reconsider, hesitating, reaction } from './psychology'
+import { underFire } from './firePressure'
 import { planCover } from './cover'
 import { searchPoint } from './memory'
 import { clear, distance, radius, sight } from './arena'
@@ -66,7 +67,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   m.perimeter = undefined
   const contact = currentContact(u),
     seen = m.contacts.filter((c) => c.visible).length
-  const incoming = now - u.lastThreat < 2.3,
+  const fire = underFire(b, u)
+  const incoming = !!fire || now - u.lastThreat < 2.3,
     injured = now - u.woundTime < 4.8 || u.bleeding > 0.28
   const fighting = u.human.response?.kind === 'Fighting back'
   const modern = b.revision >= 38
@@ -325,7 +327,11 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       }
     }
     const sum = Object.values(factors).reduce((a, b) => a + b, 0)
-    weights.push({ title, reason, factors, score: Math.round(clamp(sum, 1, 100)) })
+    const option = { title, reason, factors, score: Math.round(clamp(sum, 1, 100)) }
+    // At the score ceiling, prefer protection to engaging in the open.
+    if (fire && (title === 'Seek cover' || title === 'Use cover' || title === 'Get low'))
+      weights.unshift(option)
+    else weights.push(option)
   }
   const hint = contact ? tag(contact) + ' to the ' + bearing(u, contact) : ''
   let scan: ReturnType<typeof recallDrill>, shelterDrill: ReturnType<typeof recallDrill>
@@ -421,7 +427,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     contact?.visible &&
     seen === 1 &&
     !contact.cue.startsWith('Firing')
-  const exposure = opening ? Math.max(0, exposed - 1) : exposed
+  const green = b.revision >= 49 && u.s.ops < 4
+  const exposure = opening && !green ? Math.max(0, exposed - 1) : exposed
   const marksman = role === 'Marksman' && u.s.role !== 'Mover' && !advance && !committed
   if (marksman && free && !support && !u.target && !fresh && !u.cover && watchFromRear(b, u, mates))
     add('Overwatch', 'Let the squad move ahead and watch the approach from here.', {
@@ -448,7 +455,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       'Trust in cover': rapport(u, partner!.s.id),
       'Route exposure': -move.risk,
     })
-  } else if (!post && mode !== 'Hold' && !arrived && !waitForAmmo && !guard) {
+  } else if (!post && !fire && mode !== 'Hold' && !arrived && !waitForAmmo && !guard) {
     const go = advance ? 83 : 61
     const advanceReason = b.plan.elimination
       ? 'Sweep the assigned lane.'
@@ -487,6 +494,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         ...(tactical
           ? {
               'Exposed advance': -exposure * (support ? 8 : urgent ? 15 : 32),
+              ...(green && !support && exposure > 0 ? { 'First deployments': -exposure * 14 } : {}),
               'Move by cover': scout && point ? -40 : 0,
               ...(guarding ? { 'Watch teammate': -23 } : {}),
               'Finish taking cover': u.cover && !behind && !shift && !support ? -30 : 0,
@@ -545,7 +553,11 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       },
     )
   }
-  if (
+  if (fire && !point && (!u.target || distance(u, u.target) > 8)) {
+    add('Get low', 'No short route to shelter. Get down and watch the direction of fire.', {
+      'Open ground under fire': 100,
+    })
+  } else if (
     tactical &&
     !point &&
     !u.target &&
@@ -675,7 +687,24 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       { 'Sheltered approach': 90, 'Position chosen': u.cover ? 10 : 0 },
     )
   }
-  if (point && contact && threat && !move && !(guard && !behind)) {
+  if (point && fire) {
+    const kind = candidate?.kind ?? m.coverKind
+    const cause =
+      fire.source === 'Cover hit'
+        ? 'A round struck nearby cover.'
+        : fire.source === 'Observed fire'
+          ? 'Someone is firing this way.'
+          : 'Incoming fire.'
+    const reason = behind
+      ? 'The ' + kind + ' blocks that direction. Wait for a lull.'
+      : 'Take the short route to the ' + kind + ' before advancing.'
+    add(behind ? 'Use cover' : 'Seek cover', cause + ' ' + reason, {
+      [fire.source]: 80,
+      [behind ? 'Already protected' : 'Short move to shelter']: 20,
+      ...(green ? { 'First deployments': 12 } : {}),
+    })
+    if (behind && u.study && contact) witnessed(u, 'Cover selection')
+  } else if (point && contact && threat && !move && !(guard && !behind)) {
     const settled = distance(u, point) < 0.2
     if (
       u.study &&
@@ -761,6 +790,19 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           'Multiple threats': seen > 1 ? 6 : 0,
           Reloading: u.reload > 0 ? 11 : 0,
           'Position chosen': u.cover ? 12 : 0,
+          ...(b.revision >= 49 &&
+          contact.visible &&
+          !shift &&
+          !support &&
+          !risk &&
+          distance(u, contact) > 10
+            ? {
+                'Enemy in view':
+                  (settled ? 12 : distance(u, point) < 6 ? 8 : 0) +
+                  (green ? 10 : 0) +
+                  (contact.cue === 'Firing this way' ? 12 : 0),
+              }
+            : {}),
           'Almost there': u.cover && !settled && distance(u, point) < 2 ? 7 : 0,
           'Checking from cover': settled && now < m.peekUntil ? 21 : 0,
           'Route and protection': -(candidate?.cost ?? 0) * 1.7,
@@ -784,6 +826,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       (!!u.target && distance(u, u.target) < 10),
   )
   const choice = weights[0].title
+  if (fire && (choice === 'Seek cover' || choice === 'Use cover' || choice === 'Get low'))
+    fire.decided ??= now
   const factors = weights[0].factors
   actingOn(b, u, choice, factors)
   if (rival && factors.Rivalry)
@@ -1006,6 +1050,15 @@ export function intention(b: Battle, u: Unit) {
         ? 'A lull gives time to replace a low magazine.'
         : 'Magazine empty. Load from reserves.',
     }
+  const fire = underFire(b, u)
+  const plan = u.mind.options[0]
+  if (
+    fire &&
+    fire.decided != null &&
+    plan &&
+    (plan.title === 'Use cover' || plan.title === 'Seek cover' || plan.title === 'Get low')
+  )
+    return { title: plan.title === 'Use cover' ? 'Wait out fire' : plan.title, reason: plan.reason }
   if (b.revision >= 38 && aggression(b, u) && u.advancing && !u.cover && !u.mind.team.leg)
     return {
       title: u.human.response?.kind === 'Reckless attack' ? 'Reckless attack' : 'Pushing too far',

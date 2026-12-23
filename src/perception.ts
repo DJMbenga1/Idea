@@ -106,6 +106,7 @@ export function createMind() {
     laneReadyAt: 0,
     lastFireFocus: 0,
     nextDuck: 0,
+    firePressure: undefined as import('./firePressure').FirePressure | undefined,
     duckBack: undefined as import('./duckBack').DuckBack | undefined,
     firePause: undefined as import('./fireDiscipline').FirePause | undefined,
     passing: undefined as { mate: number; until: number } | undefined,

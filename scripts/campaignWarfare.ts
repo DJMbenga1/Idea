@@ -71,11 +71,12 @@ for (const [map, row] of totals.entries()) {
   // Keep the squad AI mill scenario with its default deployment.
   if (map === 3)
     cases.push({ variant: 1, trigger: 'Casualty', seed: 2001, rep: 0, spacing: 0, rules: campaignRules })
-  // Compare four intervals after the loss of Voss. Keep the earlier
-  // winning formations under the rules in which they were recorded.
+  // Compare four intervals with each version's actual returning squad.
+  // Hayes's grief and the talk with Cole belong to the recorded rosters.
   if (map === 3) {
     const mill = { variant: 1, trigger: 'Casualty' as const, seed: 2289, rep: 0 }
-    for (const rules of [campaignRules, '0.22.0', '0.21.0', '0.20.0'] as const) {
+    for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules: campaignRules })
+    for (const rules of ['0.23.0', '0.22.0', '0.21.0', '0.20.0'] as const) {
       for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules })
       cases.push({ ...mill, spacing: 4, rules, conversation: true })
     }
@@ -142,7 +143,15 @@ for (const [map, row] of totals.entries()) {
       c = loadCompany(saved)
       const r = c.reports[0]
       if (returning && spacing) {
-        if (rules === campaignRules || rules === '0.22.0' || rules === '0.21.0' || rules === '0.20.0') {
+        if (rules === campaignRules) {
+          assert(
+            b.allies.some((u) => u.s.id === 0),
+            'Voss should return for this deployment',
+          )
+          if (spacing === 4 || spacing === 5)
+            assert.equal(r.aftermath?.clearedBy, spacing === 4 ? 'Marek Voss' : 'Andrej Petric')
+        }
+        if (rules === '0.23.0' || rules === '0.22.0' || rules === '0.21.0' || rules === '0.20.0') {
           const hayes = b.allies.find((u) => u.s.id === 1)!
           assert(hayes.s.outlook?.traces.some((t) => t.kind === 'Grief' && t.peer === 0))
           assert(hayes.reflection?.events.some((e) => e.kind === 'War weariness'))
@@ -160,7 +169,7 @@ for (const [map, row] of totals.entries()) {
             )
           }
         }
-        if (spacing === 6 || (spacing === 3 && rules === '0.21.0')) {
+        if (spacing === 6 || (spacing === 3 && (rules === campaignRules || rules === '0.21.0'))) {
           assert.equal(r.outcome, 'Defeated')
           assert(!r.aftermath?.bonus)
         } else {

@@ -1,6 +1,7 @@
 import { clear, distance, sight, type Point } from './arena'
 import { suppressing } from './combatRoles'
 import { impairment } from './care'
+import { underFire } from './firePressure'
 import { shelter, stops } from './cover'
 import { beginReload, fullest } from './feed'
 import { takingRefuge } from './human'
@@ -157,7 +158,7 @@ function escape(b: Battle, u: Unit, c: Contact | undefined, run: boolean) {
   return best
 }
 
-function sheltered(b: Battle, p: Point, c: Contact) {
+function sheltered(b: Battle, p: Point, c: Point) {
   return !sight(b.boxes, b.terrain, p, c, 0.73, 1.45)
 }
 
@@ -227,8 +228,10 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
   // During a lull, judge nearby shelter from the direction of approach.
   // It is a terrain check only and never creates a sighting.
   const approach = { x: u.x + (u.side ? -24 : 24), y: u.y }
-  const safe = c
-    ? sheltered(b, u, c)
+  const fire = run ? undefined : underFire(b, u)
+  const threat = fire?.bearing ?? c
+  const safe = threat
+    ? sheltered(b, u, threat)
     : (!!m.shelter && settled && b.boxes.includes(m.shelter)) ||
       !sight(b.boxes, b.terrain, u, approach, 0.73, 1.45)
   const expired = purpose === 'Reload' && now - state.since >= 3.4 && !u.reload
@@ -241,7 +244,8 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
   if (
     !reachable ||
     (expired && !settled) ||
-    (c && !run && !sheltered(b, u.cover!, c)) ||
+    (threat && !run && !sheltered(b, u.cover!, threat)) ||
+    (fire && !settled && (safe || distance(u, u.cover!) > fire.exposedLimit)) ||
     (start && (run || (!settled && (safe || distance(u, u.cover!) > 7))))
   ) {
     u.cover = undefined
@@ -250,8 +254,11 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
   }
   if (!u.cover && now >= state.check && (!safe || run) && !u.pinned) {
     state.check = now + 0.75
-    const stop = c && !run ? shelter(b, u, true, c, false, purpose === 'Reload' ? 7 : 11) : undefined
-    const point = stop?.point ?? (escaping || !c ? escape(b, u, c, run) : undefined)
+    const stop =
+      threat && !run
+        ? shelter(b, u, true, c, false, fire?.exposedLimit ?? (purpose === 'Reload' ? 7 : 11), fire)
+        : undefined
+    const point = stop?.point ?? (!fire && (escaping || !c) ? escape(b, u, c, run) : undefined)
     if (point && (b.mode(u) !== 'Hold' || distance(m.holdPoint!, point) <= 5)) {
       u.cover = point
       u.path = stop?.via ? [stop.via, point] : [point]

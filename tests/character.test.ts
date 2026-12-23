@@ -273,20 +273,20 @@ test('a trauma trigger changes short-term priorities, expires, and creates no ne
 })
 
 test('Belov Mill decisions and shot timing change in play and replay exactly', () => {
-  function run(seed: number, tick: number, kind?: Pattern) {
+  function run(seed: number, tick: number, kind?: Pattern, rules: Rules = campaignRules) {
     const setup = defaults(daylight)
     setup.seed = seed
     for (const s of setup.teams[0].roster) s.outlook = kind
-    const b = new Battle(toPlan(setup, true), campaignRules)
+    const b = new Battle(toPlan(setup, true), rules)
     while (!b.outcome && b.tick < tick) b.step()
     return b
   }
   const weary = run(42822, 356, 'War weariness')
   assert.equal(weary.allies[0].mind.options[0].title, 'Seek cover')
   assert.equal(run(42822, 356).allies[0].mind.options[0].title, 'Advance')
-  const weapon = run(42824, 444, 'Weapon doubt')
+  const weapon = run(42824, 444, 'Weapon doubt', '0.23.0')
   assert.equal(weapon.allies[0].shots, 0)
-  assert.equal(run(42824, 444).allies[0].shots, 1)
+  assert.equal(run(42824, 444, undefined, '0.23.0').allies[0].shots, 1)
   const resumed = resume(
     JSON.parse(
       JSON.stringify({ plan: weapon.plan, rules: weapon.rules, commands: [], tick: weapon.tick }),

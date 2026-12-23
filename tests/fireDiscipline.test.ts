@@ -192,11 +192,12 @@ test('a soldier can accept an adjacent protected spot without moving the occupie
 test('a held shot is reviewable from the tick before it and remains deterministic on replay', () => {
   const s = defaults(daylight)
   s.map = 0
-  // After Costa ducks back, the first open running shot falls to Nasser.
-  // Retain the earlier Hayes crossing in recordings made before that change.
+  // Keep the original crossing in each recorded ruleset. Taking shelter
+  // under fire now changes which soldier gets the first open running shot.
   for (const [rules, soldier, deadline] of [
     ['0.21.0', 'Evan Hayes', 21],
-    [campaignRules, 'Karim Nasser', 41],
+    ['0.22.0', 'Karim Nasser', 41],
+    [campaignRules, 'Rafael Costa', 29],
   ] as const) {
     const b = new Battle(toPlan(s, true), rules)
     while (b.time < deadline && !b.outcome && !heldShot(b)) b.step()

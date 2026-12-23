@@ -574,6 +574,22 @@ a visible threat or incoming fire can interrupt the action without spending a ch
 Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
 Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
 
+# Staying in cover under fire
+
+In Playground, reset the setup and choose Original layout on Karsk Valley. Start the battle
+and press Space. Choose under fire in the event menu and click Next under fire. Watch Petric
+break off his advance to reach the building. Keep stepping through these decisions to see
+Voss wait behind a crate and Traoré react to a round hitting the stone wall.
+
+The Intent panel shows the warning, deployment experience and time until the soldier can
+reconsider advancing. A fresh shot can extend the wait. Soldiers can still watch and return
+fire during a lull. A round striking cover gives a direction without identifying the shooter.
+
+Recruits stay low longer and accept shorter crossings in the open. Soldiers check the route
+to shelter, including the open ground around a corner. If no short route is safe, they can
+get down in place. A pinned soldier can crawl the last few steps to cover. A new direction
+of fire or a breach can make an occupied position unsafe.
+
 # Ducking back
 
 Reset Playground, choose Original layout on Karsk Valley and start the battle. Press Space,
@@ -656,8 +672,9 @@ where the casualty fell. Evacuation to the collection line comes after stabiliza
 # Rally and friendship
 
 Choose Playground → Rally drill → Deploy squad → Auto-fill → Start battle. Pause with Space.
-Select Voss and choose Next rally. He holds fire to steady Hayes. Select Hayes and use Next
-rally again to see how much sooner he can return to duty.
+Select Voss and choose Next rally. About 25 seconds in, he holds fire to steady Hayes, a
+recruit who broke for cover. Select Hayes and use Next rally again to see how much sooner
+he can return to duty.
 
 Leaders can reach one shaken teammate at a time. They need a clear path on the same floor,
 within nine metres by voice or fifteen with visual contact. A close threat or an urgent duty

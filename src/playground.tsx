@@ -1718,7 +1718,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Divided loyalties</option>
+                  <option value={campaignRules}>v{campaignRules} — Under fire</option>
+                  <option value="0.23.0">v0.23.0 — Divided loyalties</option>
                   <option value="0.22.0">v0.22.0 — Ducking back</option>
                   <option value="0.21.0">v0.21.0 — Inner lives</option>
                   <option value="0.20.0">v0.20.0 — Character and memory</option>

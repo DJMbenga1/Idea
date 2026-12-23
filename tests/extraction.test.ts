@@ -256,41 +256,51 @@ test('v0.14 still provides ordinary first aid to an exposed casualty', () => {
 })
 
 test('the rescue drill replays through lift, pressure, treatment and separate evacuation', () => {
-  const b = new Battle(rescueDrill(), campaignRules)
-  const [u, p, g] = b.allies
-  while (!b.outcome && !u.drag?.linked && b.time < 5) b.step()
-  assert(occurred(b, u, 'rescue'))
-  assert(!occurred(b, u, 'evacuation'))
-  const lift = b.time
-  const blood = p.blood
-  const copy = resume(
-    JSON.parse(JSON.stringify({ plan: b.plan, rules: b.rules, tick: b.tick, commands: b.orders })),
-    false,
-  )
-  assert(copy.allies[0].drag?.rescue && copy.allies[0].drag.linked)
-  while (!b.outcome && b.time < 14 && !p.evacuatedAt) {
-    b.step()
-    copy.step()
-    if (p.shelteredAt === b.time) {
-      assert(p.blood < blood && p.bleeding > 0 && !p.compression)
-      assert(!p.treatedAt && !u.evacuations)
+  for (const rules of ['0.23.0', campaignRules] as const) {
+    const b = new Battle(rescueDrill(), rules)
+    const [u, p, g] = b.allies
+    while (!b.outcome && !u.drag?.linked && b.time < 5) b.step()
+    assert(occurred(b, u, 'rescue'))
+    assert(!occurred(b, u, 'evacuation'))
+    const lift = b.time
+    const blood = p.blood
+    const copy = resume(
+      JSON.parse(JSON.stringify({ plan: b.plan, rules: b.rules, tick: b.tick, commands: b.orders })),
+      false,
+    )
+    assert(copy.allies[0].drag?.rescue && copy.allies[0].drag.linked)
+    while (!b.outcome && b.time < 14 && !p.evacuatedAt) {
+      b.step()
+      copy.step()
+      if (p.shelteredAt === b.time) {
+        assert(p.blood < blood && p.bleeding > 0 && !p.compression)
+        assert(!p.treatedAt && !u.evacuations)
+      }
     }
+    const shots = g.shotLog.filter(
+      (s) => s.coverCall != null && s.tick / hz >= lift && s.tick / hz < p.shelteredAt!,
+    )
+    if (rules === '0.23.0') assert(shots.length > 0)
+    else {
+      const call = b.signals.find((c) => c.task === 'Rescue' && c.kind === 'Cover')!
+      assert(g.shotLog.some((s) => s.coverCall === call.id && s.tick / hz < lift))
+      assert(b.events.some((e) => e.text.includes('Smoke deployed') && e.time < lift))
+      assert.equal(shots.length, 0)
+    }
+    assert(
+      p.shelteredAt! < p.pressureAt! && p.pressureAt! < p.treatedAt! && p.treatedAt! < p.evacuatedAt!,
+    )
+    assert(occurred(b, u, 'evacuation'))
+    assert.equal(u.evacuations, 1)
+    assert.match(careHistory(p, b.units)[0], /Pulled to cover by Voss/)
+    assert.deepEqual(rescueMarks(copy), rescueMarks(b))
+    assert.deepEqual(copy.signals, b.signals)
+    assert.deepEqual(copy.events, b.events)
+    assert.deepEqual(
+      copy.allies.map((v) => [v.x, v.y, v.shots, v.blood]),
+      b.allies.map((v) => [v.x, v.y, v.shots, v.blood]),
+    )
   }
-  const shots = g.shotLog.filter(
-    (s) => s.coverCall != null && s.tick / hz >= lift && s.tick / hz < p.shelteredAt!,
-  )
-  assert(shots.length > 0)
-  assert(p.shelteredAt! < p.pressureAt! && p.pressureAt! < p.treatedAt! && p.treatedAt! < p.evacuatedAt!)
-  assert(occurred(b, u, 'evacuation'))
-  assert.equal(u.evacuations, 1)
-  assert.match(careHistory(p, b.units)[0], /Pulled to cover by Voss/)
-  assert.deepEqual(rescueMarks(copy), rescueMarks(b))
-  assert.deepEqual(copy.signals, b.signals)
-  assert.deepEqual(copy.events, b.events)
-  assert.deepEqual(
-    copy.allies.map((v) => [v.x, v.y, v.shots, v.blood]),
-    b.allies.map((v) => [v.x, v.y, v.shots, v.blood]),
-  )
 })
 test('a former patient crosses without a guard for his rescuer, but a broken route still stops him', () => {
   const { b, u, p, observe, wall } = lane()

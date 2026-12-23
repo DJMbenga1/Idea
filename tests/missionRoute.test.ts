@@ -818,10 +818,23 @@ for (const [rules, cases] of [
     ],
   ],
   ['0.12.2', patrolWins],
-  [campaignRules, patrolWins],
+  ['0.23.0', patrolWins],
+  // With longer pauses under fire, the patrol can overrun B at the old
+  // starting interval. Test both that setback and a successful approach.
+  [
+    campaignRules,
+    [
+      patrolWins[0],
+      patrolWins[1],
+      [...patrolWins[2], 2, 'Defeated'],
+      [...patrolWins[2], 1, 'Secured'],
+      [...patrolWins[3], 2, 'Defeated'],
+      [...patrolWins[3], 2.5, 'Secured'],
+    ],
+  ],
 ] as const) {
-  test(`v${rules} opening squads win timed contracts and replay through the final checkpoint`, () => {
-    for (const [seed, day, task] of cases) {
+  test(`v${rules} opening squads contest timed contracts and replay through the final checkpoint`, () => {
+    for (const [seed, day, task, offset = 2, outcome = 'Secured'] of cases) {
       const c = createCompany(seed)
       while (c.day < day) advance(c)
       const m = offers(c).find((m) => m.task === task && !m.level)!
@@ -829,15 +842,15 @@ for (const [rules, cases] of [
       if (rules === '0.10.0') delete p.operation!.revision
       const a = p.operation!.stops[0]
       p.field.positions = [
-        { x: 15, y: a.y - 2 },
-        { x: 15, y: a.y + 2 },
+        { x: 15, y: a.y - offset },
+        { x: 15, y: a.y + offset },
       ]
       const b = new Battle(p, rules)
       for (const [i, point] of p.field.positions.entries()) {
         assert.equal(placementError(b, point, p.field.positions.slice(0, i)), undefined, task)
       }
       while (!b.outcome && b.time < b.duration) b.step()
-      assert.equal(b.outcome, 'Secured', task)
+      assert.equal(b.outcome, outcome, task)
       assert.ok(b.war!.phases.length >= 2)
       const replay = resume(
         JSON.parse(JSON.stringify({ plan: p, rules, commands: [], tick: b.tick })),

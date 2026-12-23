@@ -4,6 +4,7 @@ import { nearbySupport } from './social'
 import { alarm as startle, checkNerve, takingRefuge } from './human'
 import { shareMagazine } from './feed'
 import { inCommand, updateSquad } from './squad'
+import { observeFire, takeFire, underFire } from './firePressure'
 import { duckBack } from './duckBack'
 import { checkCover, shotHeight } from './posture'
 import { clear, distance, sight, type Point } from './arena'
@@ -64,6 +65,7 @@ export function think(b: Battle, u: Unit) {
     veteran = experience(u)
   u.nextThink = now + 0.102 + reaction(u) * 0.37 + b.rng() * 0.071
   perceive(b, u)
+  if (b.revision >= 49) observeFire(b, u)
   if (u.social) nearbySupport(b, u)
   const best = u.target,
     leader = b.commander(u.side)
@@ -98,11 +100,17 @@ export function think(b: Battle, u: Unit) {
   decide(b, u, supported)
   if (b.revision >= 42) considerFlank(b, u)
   const behind = !!u.cover && distance(u, u.cover) < 0.2
+  const fire = underFire(b, u)
   const breakSight =
     b.revision >= 34 &&
     behind &&
     !!u.mind.shelter &&
-    (u.jam > 0 || !u.mag || now < u.duckUntil || now - u.lastThreat < 0.72 || now - u.woundTime < 1.25)
+    (u.jam > 0 ||
+      !u.mag ||
+      now < u.duckUntil ||
+      now - u.lastThreat < 0.72 ||
+      now - u.woundTime < 1.25 ||
+      (!!fire && now < fire.lowUntil))
   const shouldDuck =
     (!!u.mind.refuge && !u.mind.refuge.moving) ||
     u.pinned ||
@@ -178,10 +186,13 @@ export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: nu
     u.nextCover = 0
     note(b, u, 'Action', 'Under fire', 'Sudden incoming fire. Reassess nearby cover.')
   }
+  if (b.revision >= 49 && from.side !== u.side)
+    takeFire(b, u, angle ?? Math.atan2(u.y - from.y, u.x - from.x), 'Incoming fire')
   incoming(b, u, from, angle)
 }
 
 export function sidestep(b: Battle, u: Unit, v: Unit) {
+  if (underFire(b, u)) return
   if ((u.cover && distance(u.cover, u) > 0.15) || u.nextShift > b.time) return
   u.nextShift = b.time + 1.1
   const left = u.slot % 2 ? -1 : 1
