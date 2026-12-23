@@ -1,3 +1,4 @@
+import { dealers, listings, supplier } from '../src/market'
 import { creditJob, factions, groups, initialInfluence, resistance } from '../src/factions'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -222,4 +223,32 @@ test('legacy work seeds the bar once and existing regular-army plans remain repr
   assert.equal(first.name, 'Rfn. Volkov')
   assert.equal(first.appearance?.force, 'USSR')
   assert.deepEqual(loadCompany(JSON.stringify(migrated)).management, migrated.management)
+})
+
+test('each client unlocks one exclusive per paid job, once, even across saves', () => {
+  for (const side of factions) {
+    let c = createCompany(754)
+    const network = dealers.findIndex((_, i) => supplier(i) === side)
+    // A rescue pays per evacuee, so use the ordinary patrols here.
+    const patrol = () => missions(c.day, c.rep, c.seed, c.standing).find((m) => m.client === side)!
+    const unlocked = () => listings(c, network).filter((o) => o.required)
+    play(c, patrol(), 'Withdrawn')
+    advance(c)
+    assert.equal(unlocked().length, 0)
+    for (let count = 1; count <= 5; count++) {
+      const b = play(c, patrol(), 'Secured')
+      settle(c, b)
+      c = loadCompany(JSON.stringify(c))
+      assert.equal(c.management.work[side], count)
+      const offersNow = unlocked()
+      assert.equal(offersNow.length, Math.min(count, 4))
+      assert.equal(
+        c.inbox.filter((m) => m.link === 'Armory' && m.title.endsWith(' unlocked')).length,
+        offersNow.length,
+      )
+      for (const i of dealers.keys()) {
+        if (i !== network) assert.equal(listings(c, i).filter((o) => o.required).length, 0)
+      }
+    }
+  }
 })

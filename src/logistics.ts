@@ -2,7 +2,7 @@ import type { Faction } from './factions'
 import { freshArmor, type Armor } from './armor'
 import type { Company } from './campaign'
 import { post } from './ledger'
-import { acceptsMagazine, magazineKg, weapons, type Soldier } from './model'
+import { weaponFamily, acceptsMagazine, magazineKg, weapons, type Soldier } from './model'
 
 export const slots = [
   'Weapon',
@@ -20,7 +20,10 @@ export const slots = [
 export type Slot = (typeof slots)[number]
 export const calibers = ['7.62×39', '5.56×45', '7.62×51'] as const
 export type Caliber = (typeof calibers)[number]
-export const caliber = (model: number) => calibers[model === 3 ? 0 : model]
+export function caliber(model: number) {
+  const family = weaponFamily(model)
+  return calibers[family === 3 ? 0 : family]
+}
 // The purchase fixes the issue grade. Changing clients cannot modify items
 // already shipped, stored, issued or recorded in a replay.
 export type Issue = { faction: Faction; grade: 1 | 2 }
@@ -58,8 +61,12 @@ export interface Stores {
 export interface Equipment {
   serial?: string
   weaponTuning?: ReturnType<typeof tuning>
+  opticFactor?: number
+  brakeFactor?: number
+  vestKg?: number
   vestGrade?: number
   helmetGrade?: number
+  helmetName?: string
   condition: number
   magazines: { id: string; rounds: number; capacity?: number }[]
   dressings: number
@@ -100,6 +107,87 @@ const gear = {
   Pack: ['Field pack', 185, 1, 'Raises carrying capacity from 12 to 22 kg.'],
   Dressing: ['Field dressing', 28, 0.3, 'One treatment. Carry up to four.'],
 } as const
+// One permanent purchase right per paid job for the named client. Model
+// numbers are local to their slot, just like standard gear (model zero).
+export const factionGear: Record<Faction, Product[]> = {
+  USA: [
+    { slot: 'Optic', model: 1 },
+    { slot: 'Weapon', model: 4 },
+    { slot: 'Helmet', model: 1 },
+    { slot: 'Weapon', model: 5 },
+  ],
+  USSR: [
+    { slot: 'Brake', model: 1 },
+    { slot: 'Weapon', model: 6 },
+    { slot: 'Vest', model: 1 },
+    { slot: 'Weapon', model: 7 },
+  ],
+  Drevnik: [
+    { slot: 'Pack', model: 1 },
+    { slot: 'Weapon', model: 8 },
+    { slot: 'Vest', model: 2 },
+    { slot: 'Weapon', model: 9 },
+  ],
+}
+type SpecialKit = {
+  name: string
+  price: number
+  kg: number
+  detail: string
+  grade?: number
+  capacity?: number
+  factor?: number
+}
+const special: Partial<Record<Slot, SpecialKit[]>> = {
+  Optic: [
+    {
+      name: 'Starfire 4×',
+      price: 510,
+      kg: 0.4,
+      factor: 0.75,
+      detail: 'Reduces spread by 25% when sighted.',
+    },
+  ],
+  Helmet: [
+    {
+      name: 'PASGT helmet',
+      price: 440,
+      kg: 1.4,
+      grade: 3,
+      detail: 'Reduces head impact energy by up to 40%.',
+    },
+  ],
+  Brake: [{ name: 'Buran brake', price: 320, kg: 0.23, factor: 0.65, detail: 'Reduces recoil by 35%.' }],
+  Vest: [
+    {
+      name: '6B3 vest',
+      price: 1340,
+      kg: 7.4,
+      grade: 3,
+      detail: 'Heavy plates with 24% more resistance.',
+    },
+    {
+      name: 'Civil Guard vest',
+      price: 1150,
+      kg: 4.2,
+      grade: 1,
+      detail: 'Light plates with 8% more resistance. Saves 1.8 kg.',
+    },
+  ],
+  Pack: [
+    {
+      name: 'Drava patrol pack',
+      price: 295,
+      kg: 0.8,
+      capacity: 26,
+      detail: 'Raises carrying capacity to 26 kg.',
+    },
+  ],
+}
+function kit(item?: Pick<Asset, 'slot' | 'model'>) {
+  return item?.model ? special[item.slot]?.[item.model - 1] : undefined
+}
+
 export function spec(product: Product) {
   const data = baseSpec(product)
   const { slot, issue } = product
@@ -117,6 +205,12 @@ export function spec(product: Product) {
   return { ...data, name: data.name + ' · ' + issueName(issue), detail }
 }
 
+const compatibleNames = weapons.map((_, model) =>
+  weapons
+    .filter((_, gun) => acceptsMagazine(gun, model))
+    .map((w) => w.name)
+    .join(' / '),
+)
 function baseSpec({ slot, model, issue }: Product) {
   const w = weapons[model]
   switch (slot) {
@@ -142,21 +236,18 @@ function baseSpec({ slot, model, issue }: Product) {
         name: w.name + ' magazine',
         price: 35,
         kg: magazineKg(w.mag),
-        detail:
-          caliber(model) +
-          ' · ' +
-          w.mag +
-          ' rounds · sold empty' +
-          (acceptsMagazine(0, model) ? ' · AKM / RPK' : ''),
+        detail: caliber(model) + ' · ' + w.mag + ' rounds · sold empty · ' + compatibleNames[model],
       }
     case 'Ammo':
       return {
         name: caliber(model) + ' × 60',
         price: 120,
         kg: 0,
-        detail: model === 0 ? 'AKM / RPK' : w.name,
+        detail: compatibleNames[model],
       }
     default: {
+      const variant = kit({ slot, model })
+      if (variant) return variant
       const [name, price, kg, detail] = gear[slot]
       return { name, price, kg, detail }
     }
@@ -193,7 +284,8 @@ export function initialIssue(c: Company, s: Soldier) {
   for (const model of new Set([...s.guns, s.gun])) {
     const holder = model === s.gun ? s.id : undefined
     addAsset(c, 'Weapon', source, model, holder)
-    for (let i = 0; i < 5; i++) addAsset(c, 'Magazine', source, model, holder, 100, weapons[model].mag)
+    for (let i = 0; i < 5; i++)
+      addAsset(c, 'Magazine', source, weaponFamily(model), holder, 100, weapons[model].mag)
   }
   if (s.plates) addAsset(c, 'Vest', source, 0, s.id)
   for (const slot of ['Radio', 'Pack', 'Dressing'] as const) addAsset(c, slot, source, 0, s.id)
@@ -228,7 +320,10 @@ export function reconcileMagazines(c: Company) {
 export const issued = (c: Company, id: number) => c.stores.items.filter((i) => i.holder === id)
 export const mass = (item: Asset) => spec(item).kg + item.rounds * weapons[item.model].roundWeight
 export const weight = (items: Asset[]) => items.reduce((n, i) => n + mass(i), 0)
-export const capacity = (items: Asset[]) => (items.some((i) => i.slot === 'Pack') ? 22 : 12)
+export function capacity(items: Asset[]) {
+  const pack = items.find((i) => i.slot === 'Pack')
+  return pack ? (kit(pack)?.capacity ?? 22) : 12
+}
 export const roundCount = (items: Asset[]) => items.reduce((n, i) => n + i.rounds, 0)
 export function kitProblem(items: Asset[]) {
   const gun = items.find((i) => i.slot === 'Weapon')
@@ -245,6 +340,11 @@ export function outfitted(c: Company, s: Soldier): Soldier {
   const vest = get('Vest')
   const helmet = get('Helmet')
   const armor = vest?.armor
+  const plates = kit(vest)
+  const optic = get('Optic')
+  const brake = get('Brake')
+  const vestGrade = plates?.grade ?? vest?.issue?.grade
+  const helmetGrade = kit(helmet)?.grade ?? helmet?.issue?.grade
   return {
     ...s,
     gun: gun?.model ?? 0,
@@ -253,8 +353,10 @@ export function outfitted(c: Company, s: Soldier): Soldier {
       serial: gun?.id,
       condition: gun?.condition ?? 0,
       ...(gun?.issue && { weaponTuning: tuning(gun.issue) }),
-      ...(vest?.issue && { vestGrade: vest.issue.grade }),
-      ...(helmet?.issue && { helmetGrade: helmet.issue.grade }),
+      ...(vestGrade && { vestGrade }),
+      ...(helmetGrade && { helmetGrade }),
+      ...(helmet?.model && { helmetName: kit(helmet)?.name }),
+      ...(plates && { vestKg: plates.kg }),
       magazines: items
         .filter((i) => i.slot === 'Magazine')
         .map(({ id, rounds, model }) => ({ id, rounds, capacity: weapons[model].mag }))
@@ -266,8 +368,10 @@ export function outfitted(c: Company, s: Soldier): Soldier {
       helmet: helmet?.condition ?? 0,
       radio: !!get('Radio'),
       pack: !!get('Pack'),
-      optic: !!get('Optic'),
-      brake: !!get('Brake'),
+      optic: !!optic,
+      brake: !!brake,
+      ...(optic?.model && { opticFactor: kit(optic)?.factor }),
+      ...(brake?.model && { brakeFactor: kit(brake)?.factor }),
       extraKg: weight(
         items.filter((i) => ['Helmet', 'Radio', 'Pack', 'Optic', 'Brake'].includes(i.slot)),
       ),

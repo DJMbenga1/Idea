@@ -175,7 +175,21 @@ rifles with less recoil and stronger helmets. When Drevnik leads, Orna Supply op
 Guard stores for immediate pickup. Its rifles reduce both spread and recoil. It also stocks
 reinforced vests and helmets. Karsk Surplus remains independent.
 
-Each recruit brings a starter kit. The pack raises the carrying limit from 12 to 22 kg. Weight slows
+Select Faction gear to see each client’s four exclusive purchases in unlock order. Complete
+paid jobs for that client to unlock one item per job. Check your Inbox after returning.
+USA      Starfire 4× optic / M16A2 / PASGT helmet / M21
+Drevnik  Drava patrol pack / Orna K-80 / Civil Guard vest / Drava M83
+USSR     Buran brake / AKMS / 6B3 vest / Sokol-82
+
+The M16A2 and Orna K-80 use CAR-15 magazines. The M21 and Drava M83 use M14 magazines.
+The AKMS and Sokol-82 take AKM or RPK magazines. Check Dealers for compatible spares.
+
+Unlocks stay with the company. As your influence shifts toward one sponsor, the other two
+raise prices by up to 90%, cut stock and sometimes withhold items for a day. Working for
+a rival closes the gap and improves its terms. Orna still restocks ammo, magazines and
+dressings daily. Exclusive items never turn up at Karsk Surplus.
+
+A field pack raises capacity from 12 to 22 kg. The Drava patrol pack allows 26 kg. Weight slows
 movement. Without a radio, the operator relies on nearby visual orders. Weapons wear with use and
 jam more often in poor condition. Service restores condition and repairs plate damage.
 

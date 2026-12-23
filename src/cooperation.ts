@@ -4,7 +4,7 @@ import { coverMemory, strength } from './impressions'
 import { favour, rememberDuring, rapport, exchange, signed } from './social'
 import { sameLevel } from './evidence'
 import { clear, distance, sight, type Point } from './arena'
-import { clamp, last } from './model'
+import { weaponFamily, clamp, last } from './model'
 import { experience, note } from './psychology'
 import type { Battle, Unit } from './sim'
 import type { Contact } from './perception'
@@ -109,8 +109,8 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
     const firing = nearby && b.time - v.lastShot < (asking ? 1.6 : 1.2)
     const suitable = nearby
       ? asking
-        ? (v.moving ? -4 : 2) + (v.s.gun === 3 ? 3 : 0) + (firing ? 4 : 0)
-        : (v.moving ? 4 : 0) - (v.s.gun === 3 ? 4 : 0) - (firing ? 4 : 0)
+        ? (v.moving ? -4 : 2) + (weaponFamily(v.s.gun) === 3 ? 3 : 0) + (firing ? 4 : 0)
+        : (v.moving ? 4 : 0) - (weaponFamily(v.s.gun) === 3 ? 4 : 0) - (firing ? 4 : 0)
       : 0
     const role = v.s.role === 'Guard' ? 1 : v.s.role === 'Mover' ? -1 : 0
     const specialty = nearby && !role ? combatRole(b, v) : undefined
@@ -150,7 +150,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       coverPush && 'Rifleman covering assault',
       shared && 'Reported this area',
       nearby && (v.moving ? 'Moving' : 'Stationary'),
-      nearby && v.s.gun === 3 && 'Heavy weapon',
+      nearby && weaponFamily(v.s.gun) === 3 && 'Heavy weapon',
       firing && 'Recently fired',
       (u.s.history?.resentment[id] ?? 0) >= 25
         ? 'Rivalry'

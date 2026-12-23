@@ -161,7 +161,8 @@
   border-color: var(--bright);
 }
 .stockTabs button {
-  flex: 1;
+  flex: 1 auto;
+  white-space: nowrap;
   text-transform: uppercase;
   font: 21px var(--crt);
 }
@@ -170,6 +171,55 @@
 .stockFilters button:hover {
   background: var(--screen);
   color: var(--bg);
+}
+.factionSuppliers {
+  display: flex;
+  background: #08160f;
+  border-bottom: 1px solid var(--line);
+}
+.factionSuppliers button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 10px;
+  font: 20px/1 var(--crt);
+  text-transform: uppercase;
+}
+.factionSuppliers button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px;
+}
+.factionSuppliers button:hover,
+.factionSuppliers button[aria-pressed='true'] {
+  background: #ffffff0c;
+}
+.factionSuppliers span {
+  color: var(--light);
+  text-transform: none;
+  font:
+    12px/1.3 Terminal,
+    monospace;
+}
+.unlocks {
+  display: flex;
+  width: 100%;
+  gap: 3px;
+  margin: 3px 0;
+}
+.unlocks i {
+  flex: 1;
+  height: 4px;
+  background: #294534;
+}
+.unlocks .earned {
+  background: currentColor;
+}
+.gearLock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--light);
+  font-size: 12px;
 }
 .stockFilters,
 .looseRounds,

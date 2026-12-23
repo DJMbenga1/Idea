@@ -385,7 +385,7 @@ function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) =>
       </div>
       <p>
         {last(s)} {t.led ? 'led the detail' : 'deployed'} with{' '}
-        {weapons[t.gun].name === 'AKM' ? 'an' : 'a'} {weapons[t.gun].name}.{' '}
+        {/^[AMO]/.test(weapons[t.gun].name) ? 'an' : 'a'} {weapons[t.gun].name}.{' '}
         {t.status === 'Unhurt' ? 'Returned without injury.' : 'Field status · ' + t.status + '.'}
       </p>
       {field && (

@@ -20,7 +20,7 @@ import { removeSection, checkSupport } from './collapse'
 import { strikePlate } from './armor'
 import { storey, altitude, distance, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
-import { clamp, weapons } from './model'
+import { weaponFamily, clamp, weapons } from './model'
 import { missing, tissuePath, bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
 import { noticeCasualty, observeFall } from './perception'
 import { react } from './tactics'
@@ -115,7 +115,9 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   if (part === 'head' && u.helmet > 0) {
     const residual = r.energy * (1 - ((helmetBlock(u.s.equipment?.helmetGrade) / 100) * u.helmet) / 100)
     u.helmet = Math.max(0, u.helmet - 35)
-    record(b, r, owner + ' · Steel helmet', 'Penetrated', residual, { remaining: u.helmet / 100 })
+    record(b, r, owner + ' · ' + (u.s.equipment?.helmetName ?? 'Steel helmet'), 'Penetrated', residual, {
+      remaining: u.helmet / 100,
+    })
     loseEnergy(r, residual)
   }
   const incident = r.energy
@@ -201,7 +203,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     !graze &&
     deposited > 0.73 &&
     ((u.injuries.includes(limb) && deposited >= 0.995) ||
-      b.rng() < (u.injuries.includes(limb) ? 0.18 : r.from.s.gun === 2 ? 0.045 : 0.016))
+      b.rng() < (u.injuries.includes(limb) ? 0.18 : weaponFamily(r.from.s.gun) === 2 ? 0.045 : 0.016))
   // Keep the random draw above in the original order for older tapes.
   const joint = hit.region === 'knee' || hit.region === 'elbow'
   const shattered =

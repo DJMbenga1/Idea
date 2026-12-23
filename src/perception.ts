@@ -37,7 +37,7 @@ import {
 export { experience, reaction, note, type Entry } from './psychology'
 import { altitude, clear, distance, sight, type Box, type Point } from './arena'
 import { eyeHeight, aimHeight, gaze } from './body'
-import { clamp, last } from './model'
+import { weaponFamily, clamp, last } from './model'
 import type { Battle, Unit } from './sim'
 
 // Tracks are local observations. Neither a sound nor a teammate's message carries
@@ -655,7 +655,7 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
       (guard?.fire?.focus ?? guard?.track) === c.number ? (guard?.fire ? 14 : 9) : 0,
     [facingMe ? 'Firing this way' : 'Firing']: firing ? (facingMe ? 24 : 13) : 0,
     'Facing me': facingMe ? 5 : 0,
-    'Support weapon': v.s.gun === 3 ? 4 : 0,
+    'Support weapon': weaponFamily(v.s.gun) === 3 ? 4 : 0,
     Proximity: Math.max(0, 55 - d) * 0.47,
     'Close contact': d < 10 ? 18 : 0,
     'Already focused': u.target === v ? (u.mind.responses[0]?.end == null ? 16 : 11) : 0,

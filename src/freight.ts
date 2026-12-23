@@ -4,7 +4,7 @@ import type { Foreign } from './factions'
 import type { Company } from './campaign'
 import { addAsset, caliber, spec, type Product } from './logistics'
 import { roadClosure } from './frontline'
-import { cash, clamp, date, places, weapons } from './model'
+import { weaponFamily, cash, clamp, date, places, weapons } from './model'
 import { post } from './ledger'
 
 export const routes = {
@@ -129,7 +129,7 @@ export function receive(c: Company, item: Cargo, source: string) {
   if (item.issue) asset.issue = { ...item.issue }
   if (slot === 'Weapon')
     for (let i = 0; i < 3; i++)
-      addAsset(c, 'Magazine', source, model, undefined, 100, weapons[model].mag)
+      addAsset(c, 'Magazine', source, weaponFamily(model), undefined, 100, weapons[model].mag)
   return asset
 }
 function unload(c: Company, f: Manifest) {

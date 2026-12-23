@@ -22,6 +22,7 @@ import { post } from './ledger'
 import { affinity } from './social'
 import { dressApplicants } from './wardrobe'
 import { freshArmor } from './armor'
+import { factionGear, spec } from './logistics'
 
 export const staff = {
   Doctor: ['Dr Pavel Ilic', 45, 'Cuts the cost of a referral and speeds rehabilitation.'],
@@ -346,7 +347,19 @@ export function afterField(
 ) {
   let extra = 0
   const h = c.management
-  if (paid) h.work[m.client]++
+  if (paid) {
+    const jobs = ++h.work[m.client]
+    const unlock = factionGear[m.client][jobs - 1]
+    if (unlock) {
+      const item = spec(unlock)
+      mail(
+        c,
+        m.client + ' · ' + item.name + ' unlocked',
+        'You can now buy the ' + item.name + ' under Armory → Faction gear. ' + item.detail,
+        'Armory',
+      )
+    }
+  }
   if (h.retainer && m.client !== h.retainer.client) {
     const side = h.retainer.client
     post(c, side + ' · retainer clawback', -1200)

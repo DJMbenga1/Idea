@@ -2,7 +2,7 @@ import { scheduled, trainingBoost } from './management'
 import type { Company, Result } from './campaign'
 import { bondChange, entry, memberById, type File } from './career'
 import { rating } from './attributes'
-import { clamp, date, last, type Soldier } from './model'
+import { weaponFamily, clamp, date, last, type Soldier } from './model'
 import { affinity, reputation } from './social'
 import { drillNames, drills, stages, type Drill, type Prepared } from './drills'
 import type { Unit } from './sim'
@@ -70,7 +70,7 @@ export function recommendDrill(s: Soldier, f: File): Drill {
       (p?.points ?? 0) +
       (s.medic && d === 'First aid' ? 40 : 0) +
       (s.focus === drills[d].skill ? 20 : 0) +
-      (s.gun === 3 && d === 'Fire discipline' ? 16 : 0) +
+      (weaponFamily(s.gun) === 3 && d === 'Fire discipline' ? 16 : 0) +
       (20 - rating(s, drills[d].skill))
     )
   }

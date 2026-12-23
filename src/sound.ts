@@ -1,3 +1,4 @@
+import { weaponFamily } from './model'
 import { warningTone } from './siren'
 import { rescueMarks } from './rescue'
 import { releases } from './trauma'
@@ -281,7 +282,7 @@ export class BattleAudio {
         this.noise(
           p,
           p.z,
-          blocked ? 750 : [3160, 4090, 2930, 2140][u.s.gun],
+          blocked ? 750 : [3160, 4090, 2930, 2140][weaponFamily(u.s.gun)],
           blocked ? 0.35 : 0.85,
           0.26,
           delay,

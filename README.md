@@ -511,7 +511,7 @@ Press **6** at base. Select Voss and issue the steel helmet from **Stores**. Rot
 
 - **Stores** opens on unassigned gear. Select a loadout slot to see the selected operator’s issue, spares and teammates’ assignments. A new recruit brings a weapon, five full magazines, a radio, a pack and a dressing. Each founding company also has a spare helmet, two dressings and 180 loose rounds.
 - **Magazines** keep their own serials and round counts. AKM and RPK magazines are interchangeable and draw from the same 7.62×39 stock. The CAR-15 uses 5.56×45 and the M14 uses 7.62×51. Fill or unload a single magazine, or use **Top up** to draw loose rounds for all issued magazines. Changing weapons returns incompatible magazines and draws up to five loaded ones that fit. A working weapon and at least one loaded magazine are required for deployment, including reserves.
-- **Carrying capacity** is 12 kg, or 22 kg with a pack. Load affects movement and fatigue. Each operator can carry up to eight magazines and four dressings. Medics still treat wounds faster. Assigning a medic consumes no supplies and creates no extra dressings.
+- **Carrying capacity** is 12 kg without a pack, 22 kg with a field pack and 26 kg with the Drava patrol pack. Load affects movement and fatigue. Each operator can carry up to eight magazines and four dressings. Medics still treat wounds faster. Assigning a medic consumes no supplies and creates no extra dressings.
 - **Protection and support.** A helmet reduces head impact energy according to its condition. Vest damage persists in individual front and back zones. The displayed vest condition is the weakest zone. A radio enables contact reports, calls for aid, cover requests and long-range formation orders. Without one, a soldier can still follow close visual signals. Optics reduce spread and brakes reduce recoil.
 
 ### Supply and recovery
@@ -525,6 +525,18 @@ Press **6** at base. Select Voss and issue the steel helmet from **Stores**. Rot
 | USSR | Volga Export | AKMs and RPKs with less recoil, plus reinforced helmets |
 
 A lead unlocks **Select** weapons and protection. A dominant lead brings **Elite** issue. Check a listing for the exact improvement. On the loadout, one star marks Select and two mark Elite. A purchase locks the grade and price, including freight still in transit. Changing clients affects future offers. Repairs keep existing upgrades.
+
+**Faction gear.** Press **6 → Faction gear** to see how many paid jobs each client still requires. Each of the first four jobs that pays you unlocks one exclusive item for purchase through that client’s dealer. Existing paid work counts. The Inbox announces each new unlock. A failed job, rest day or replay earns nothing.
+
+| Client | First paid job | Second | Third | Fourth |
+| --- | --- | --- | --- | --- |
+| USA | Starfire 4× optic | M16A2 | PASGT helmet | M21 |
+| Drevnik | Drava patrol pack | Orna K-80 | Civil Guard vest | Drava M83 |
+| USSR | Buran brake | AKMS | 6B3 vest | Sokol-82 |
+
+The M16A2 and Orna K-80 take CAR-15 magazines. The M21 and Drava M83 take M14 magazines. The AKMS and Sokol-82 accept both AKM and RPK magazines.
+
+You keep access when you switch clients. The further your leading client pulls ahead of each rival, the more that rival charges, up to 90% extra. Both rival dealers reduce daily quantities and may withhold individual items for the day, including exclusives. Check the dealer heading for the current surcharge. Orna still restocks ammunition, magazines and dressings daily. Karsk never sells exclusive models.
 
 **Dealers** refresh daily. Orna Supply stocks essentials. Atlantic Line and Volga Export offer different imports, with prices and availability affected by standing after opening day. Karsk Surplus carries single lots, including worn weapons and armor. Track scheduled imports in **Freight [L]**. A weapon purchase includes three full magazines. Separate magazines arrive empty. Loose rounds come in boxes of 60. Selling a spare magazine returns its contents to stores. Purchases, repairs and sales appear in Finances.
 

@@ -23,7 +23,7 @@ import { boltTravel, carriedMagazine, charging } from './weaponMotion'
 import { missing, limb, mix, offset, headPose, type Vec } from './body'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './camera'
-import { clamp, weapons } from './model'
+import { weaponFamily, weaponStock, clamp, weapons } from './model'
 import { fabric, panel, sculptFace } from './tailoring'
 import { wornKit, oldSkin, printed, type Kit } from './wardrobe'
 
@@ -928,9 +928,9 @@ export class Figures {
       }
     }
     if (equipment && !equipment.serial) return
-    const gun = u.s.gun
-    const stock = gun === 1 ? dim : gun === 2 ? 0x704023 : 0xa35e2c
-    const length = weapons[gun].length
+    const gun = weaponFamily(u.s.gun)
+    const stock = weaponStock(u.s.gun) ?? (gun === 1 ? dim : gun === 2 ? 0x704023 : 0xa35e2c)
+    const length = weapons[u.s.gun].length
     if (treating || u.drag?.linked || u.human.surrendered || u.human.response?.kind === 'Frozen')
       this.strap(offset(shoulders, -0.13, 0.102, 0.02), barrel(0.4), 0.016, harness)
     const axis = barrel(0),
