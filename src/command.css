@@ -393,7 +393,7 @@
   letter-spacing: 1px;
 }
 .register .columns {
-  grid-template-columns: 1.5ch 76px 21% minmax(0, 1fr) 15% 11%;
+  grid-template-columns: 1.5ch 112px 20% minmax(0, 1fr) 15% 11%;
 }
 .home .fileEnd button {
   font-size: 18px;
@@ -568,9 +568,6 @@
   }
   .systemLine .brand {
     font-size: 22px;
-  }
-  .alignment i {
-    width: 92px;
   }
   .liveHead,
   .saveControls {

@@ -2,7 +2,7 @@
 
 > **Desktop only.** Drevnik '86 is designed for a desktop or laptop computer with a keyboard and mouse. Use a browser window of 1280 × 720 or larger. Phones and tablets are unsupported.
 
-A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. On 14 March 1986, Soviet forces cross the Orna in Drevnik. Start with two founders and $8,000.
+A single-player browser game about running an independent private military company in a proxy war between the USA, the USSR and the Drevnik government. The campaign starts on 14 March 1986 with two founders and $8,000.
 
 ## Download Drevnik '86
 
@@ -56,31 +56,32 @@ The district’s needs determine the mission. Convoys favor transport routes, vi
 
 **On the morning watch**, point to a contract or use **↑ / ↓** on Overview to bring up the corresponding reconnaissance photograph. These are four archived frames from 14 March. The morning report and sector file track current conditions. Signed figures include yesterday’s deployment and the night that followed. A hollow marker on the pressure bar shows yesterday’s front.
 
-**Press R** at base to switch on the field radio. Click a preset, turn the wheel or use **← / →** to tune. **↑ / ↓** steps through the calls on that channel. **Space** plays a transmission again. **M** toggles receiver sound and remembers the setting. **Esc** closes the set. The 48 synthetic voice clips and their transcripts are included in the offline game. Listening costs no time or money.
+**Press R** at base to switch on the field radio. Click a preset, turn the wheel or use **← / →** to tune. **↑ / ↓** steps through the calls on that channel. **Space** plays a transmission again. **M** toggles receiver sound and remembers the setting. **Esc** closes the set. The synthetic voice clips and their transcripts are included in the offline game. Listening costs no time or money.
 
 | Preset | What comes over the air |
 | --- | --- |
 | 1 · Radio Drevnik | The morning news, changes of control and Parliament’s latest measures. |
 | 2 · CEDAR | American contracts and the one-time Lifeline rescue while available. |
-| 3 · VOLNA | Soviet contracts. Both liaison channels respect two-day agreements. |
+| 3 · VOLNA | Soviet contracts. |
 | 4 · District net | Local shelter and supply reports. An active source calls in rival movements for that sector. |
+| 5 · LINDEN | Drevnik government contracts. All three liaison channels respect two-day agreements. |
 
 Opening the set from a briefing tunes to its order. Opening it on the map tunes to local traffic. Use **Review contract** to inspect an offer before deployment or **Open sector map** to follow a report.
 
-**On deployment**, switch on **Sound** beside **Deploy squad** for the opening radio check. Sound starts off for each mission. The live monitor always captions squad traffic in the tactical view. Press **R** with the live roster open to read missed calls. The leader acknowledges your order after the radio delay. The first operator to spot the patrol gives range and bearing. The 35 synthetic English field calls work offline.
+**On deployment**, switch on **Sound** beside **Deploy squad** for the opening radio check. Sound starts off for each mission. The live monitor always captions squad traffic in the tactical view. Press **R** with the live roster open to read missed calls. The leader acknowledges your order after the radio delay. The first operator to spot the patrol gives range and bearing. The synthetic English field calls work offline.
 
 **After the operation**, select a call on the **Field net** strip, then use **← / →** to step through the recording. The plot shows friendly routes up to that call, sampled about once per second on the original building footprints. Click a name to highlight their track. The first contact call marks the reported sighting with a red diamond. **Play call** repeats the message. **Watch** opens the replay at half speed with up to two seconds of lead-in. **Back to results** returns to the same call. Older reports keep their original replay without the plot.
 
-Press **0** at base for the Orna district map. Click a sector or use the arrow keys, turn the wheel to zoom and click the zoom readout to reset. The **Front** sheet marks garrisons with crossed rectangles and contested ground with diamonds. Longer arrows show greater pressure from the U.S. Army in blue or the Soviet Army in red.
+Press **0** at base for the Orna district map. Click a sector or use the arrow keys, turn the wheel to zoom and click the zoom readout to reset. The **Front** sheet marks garrisons with crossed rectangles and contested ground with diamonds. Longer arrows show greater pressure from U.S.-backed forces in blue or Soviet-backed forces in red. Gold marks a Drevnik government checkpoint.
 
-Press **F** to switch to the **Contracts** sheet. The envelopes show who will pay your company to operate in each sector, even behind enemy lines. Major Harlan uses **CEDAR** for U.S. orders. Major Sokolov uses **VOLNA** for Soviet orders. Follow a telex from briefing to field monitor and debrief by its call sign, day and map grid. For example, **VOLNA 001/3473** is the first day’s Soviet order at Belov Mill.
+Press **F** to switch to the **Contracts** sheet. The envelopes show who will pay your company to operate in each sector, even behind enemy lines. Major Harlan uses **CEDAR** for U.S. orders. Major Sokolov uses **VOLNA** for Soviet orders. Captain Ilic uses **LINDEN** for the Drevnik government. Follow a telex from briefing to field monitor and debrief by its call sign, day and map grid. For example, **VOLNA 001/3473** is the first day’s Soviet order at Belov Mill.
 
 Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Check the district wire for rival activity and compare the next morning’s front, freight rate and contracts. Radio Drevnik covers Parliament and the front. After a deployment, local shelters report how many residents found beds or need help.
 
-- **The war advances one day per deployment or rest.** Northstar works for the U.S. Army and Vympel Group works for the Soviet Army. They attempt to open supply routes and move to neighbouring sectors. Taking a job where a rival is active blocks its operation. Control changes when pressure reaches a coloured end of the bar. Neighbouring garrisons reinforce each other, but a long front stretches an army’s reserves. A weakening garrison can withdraw before the other army takes over. A sector you visit gets two nights of respite.
+- **The war advances one day per deployment or rest.** Washington funds Northstar and Moscow funds Vympel Group. They attempt to open supply routes and move to neighbouring sectors. Taking a job where a rival is active blocks its operation. Control changes when pressure reaches a coloured end of the bar. Neighbouring garrisons reinforce each other, but a long front stretches a sponsor’s reserves. A weakening garrison can withdraw before a rival takes over. A sector you visit gets two nights of respite.
 - **Politics and trade affect the field.** Parliament changes policy every three days. The Home Guard backs the Americans and the Workers’ Front favours the Soviets. Control, shortages and VIP missions influence their strength. Strikes, curfews, levies and relief corridors affect supplies or civilian movements. Each sector supplies a dealer. Better stocks and trust lower freight costs after opening day.
 - **People remember.** Local trust, displaced residents and supply change after operations. Structural damage can offset a victory. The debrief records the immediate effects, then overnight trade and population movements appear on the map. Sources cost less where your company is trusted. They report rival movements and let a larger deployment bypass one hostile without reducing pay.
-- **Contracts reflect local needs.** Shortages and displacement raise larger fees. Moderate contracts cover two consecutive deployments. Winning the first reserves the second day for the same client in that sector. Refit or change personnel overnight. Winning the second earns a $1,600 premium before the standing adjustment. Resting instead forfeits that stage and costs one standing point. A field loss ends the agreement. Both liaison offices resume normal offers afterward.
+- **Contracts reflect local needs.** Shortages and displacement raise larger fees. Moderate contracts cover two consecutive deployments. Winning the first reserves the second day for the same client in that sector. Refit or change personnel overnight. Winning the second earns a $1,600 premium before the standing adjustment. Resting instead forfeits that stage and costs one standing point. A field loss ends the agreement. All three liaison offices resume normal offers afterward.
 - **Saves and recordings.** Existing companies keep their sector flags, battlefield damage, operation history and live orders. Local conditions start on the day of migration. Replays use the signed objective and leave the campaign alone. Time stops when the game is closed.
 
 ### Routes and objectives
@@ -112,9 +113,9 @@ Demolition raids and supply drops enter the contract pool on day four. Road inte
 
 ## Campaign v0.11.4 · Returning to the front
 
-After a battle, choose **Review return contract** in the after-action report when another patrol is available in that sector. Your next client may be yesterday’s opponent. The **Contracts** board and **Shortwave** company log also carry field returns.
+After a battle, choose **Review return contract** in the after-action report when another patrol is available in that sector. Your next client may have sponsored yesterday’s opponent. The **Contracts** board and **Shortwave** company log also carry field returns.
 
-- **Patrol readiness.** For three days the latest engagement in a sector influences the next patrol. An enemy in control starts aggressively and brings up reserves by eight seconds. A returning garrison covers your last approach. An army that withdrew, lost at least half its deployed patrol or still has someone in your custody from that action regroups instead. It opens on Balanced orders and calls reserves by 20 seconds. Other patrols use 14 seconds. Pressure can bring any of them forward earlier. A matching Shortwave watch confirms approach, strength and reserve timing.
+- **Patrol readiness.** For three days the latest engagement in a sector influences the next patrol. An enemy in control starts aggressively and brings up reserves by eight seconds. A returning garrison covers your last approach. A group that withdrew, lost at least half its deployed patrol or still has someone in your custody from that action regroups instead. It opens on Balanced orders and calls reserves by 20 seconds. Other patrols use 14 seconds. Pressure can bring any of them forward earlier. A matching Shortwave watch confirms approach, strength and reserve timing.
 - **Standing orders.** Hold back at least one operator in Deployment. Under **Call reserves**, choose manual control, the leader’s first sighting, a known casualty or the enemy starting a claim. The acting leader needs a working radio, command authority and a free channel. The normal command delay applies. You can still order reinforcements before the trigger, and reserves automatically take over if the field team falls. Lifeline keeps its rescue orders.
 - **Road clearance.** A timeout, an objective relocation or a structural support collapse can close the local access road for the next three days. Look for **+$300** in the register. Win a return contract with an active operator inside the final zone at ground level or a deployed Engineer still in action. The bonus appears separately in Finances and is included in the report payout. A failed attempt leaves the original repair date in place.
 - **Freight.** The Atlantic Line uses Karsk Valley. Volga Export uses Lesna Depot. Press **L** and select **Road contract** to review a blocked route. If a shipment is held solely for a closure, opening the road by the inbox deadline sends it back through customs. Political conditions still apply, including payments from the other side. You can also request an escort, reroute the cargo or return it. Check the deadline before waiting for repairs.
@@ -176,7 +177,7 @@ Playground changes stay in the battle record. Earlier recordings retain their ru
 
 ## Combat v0.12.2 · Campaign patrols
 
-U.S. and Soviet patrols now use the same six combat roles as your company. Assault troops lead the push, riflemen support the line, gunners suppress contacts and marksmen cover longer lanes. Medics carry a reusable trauma bag and three dressings. Demolition specialists carry two charges for clearing obstacles. Each army supplies its own equipment.
+Local militias and private contractors use the same six combat roles as your company. Assault troops lead the push, riflemen support the line, gunners suppress contacts and marksmen cover longer lanes. Medics carry a reusable trauma bag and three dressings. Demolition specialists carry two charges for clearing obstacles. Patrols draw weapons from their own suppliers.
 
 On Moderate and High risk contracts, count the whole patrol, including reserves.
 
@@ -343,7 +344,7 @@ Listen to any broadcast. The duty desk has time to follow up **one source per ca
 | Preset | Service | Daily watch |
 | --- | --- | --- |
 | 6005 kHz | Forces Radio Europe | Patrol strength, approach, weapons and body armour on available U.S. contracts |
-| 6115 kHz | Radio Orna | One local patrol report plus wind and approaching weather fronts across all four sectors |
+| 6115 kHz | Radio Orna | The government job (or the sole second stage) plus wind and approaching weather fronts across all four sectors |
 | 6205 kHz | Moscow Service | Patrol strength, approach, weapons and body armour on available Soviet contracts |
 
 - **At briefing**, a question mark marks an unknown approach. Press **T** to check the receiver without losing your squad or route. A confirmed report marks the patrol’s starting lane. The unit may change direction once the battle starts. Medium and high-risk patrols can have one more or one fewer man than the client budgeted for. The contracted fee stays fixed. Low-risk patrols remain two men.
@@ -379,7 +380,7 @@ The routes, schedules, rates and clearance rules are fictional assumptions for D
 
 **14 March 1986, Orna bridge.** Press **2** and open the cable from Evan Hayes. He wants a better day rate after the evacuation. Negotiate in $5 steps, promise a hearing in seven days, offer a promotion or refuse. An acting deputy gets first consideration for the second post during deployment. Formal promotion still uses the service and qualification rules. Voss is close to Hayes, so watch what happens to both men. A higher rate can bring a matching request, an appointment can cause a rivalry, and refusal can trigger a retention demand.
 
-- **USA / USSR.** The top line tallies paid field operations. The marker moves towards the client you work for more often. A partial Lifeline rescue counts once. Rest, failure without payment, Playground battles and replay do not count. After a two-job lead the liaison office can offer a four-day retainer. Taking opposing work during that period costs $1,200, including withdrawal. Click the bar to check contracts. Standing still determines offers and import prices.
+- **USA / Drevnik / USSR.** The top bar starts evenly split. Every paid job increases your client’s share. Higher risk, kills by your operators and larger fees give it more weight. A partial rescue counts at reduced weight. Rest, unpaid missions, Playground battles and replays leave influence unchanged. Rivals train stronger patrols as they fall behind and can send up to two additional fighters. Old saves estimate starting influence from paid job counts. After a two-job lead the liaison office can offer a four-day retainer. Taking opposing work during that period costs $1,200, including withdrawal. Click the bar to check contracts. Standing still determines offers and import prices.
 - **2 · Inbox.** Search cables, filter pending requests and bookmark important traffic. Only answered or informational cables can be archived. Reply before the displayed date. Advancing the day and taking an operation both move the clock. Ignoring pay disputes hurts morale across actual relationships.
 - **H · HQ.** Service contracts last 14, 28 or 56 days. Signing costs $5 per day of validity up front. Win bonuses and high-risk allowances are paid to deployed operators only. Expiry ends allowances and puts the operator on a casual rate at an extra $10 a day. Confidence below 40 costs two morale per day and loyalty below 40 costs four.
 - **Sick bay.** Standard care is included in the field bill. A surgical referral can clear someone earlier. Supervised rehabilitation improves confidence and shortens residual injury. Neither erases permanent impairments. The full medical history remains in Personnel.
@@ -672,10 +673,11 @@ The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring
 
 ## Cold War campaign
 
-- **Pick a client each morning.** Outside a second-stage commitment each army offers two contracts, including one against a two-person patrol. On day one, choose Dustfall for the U.S. Army or Sawmill for the Soviet Army. You can switch clients the next day. The four sectors rotate through the risk levels, with 12 named operations in total.
-- **Watch the front.** On capture, escort, facility, recovery and village assignments, victory puts the sector under the client's control. Defeat or withdrawal gives it to the opposing army. A timeout leaves it contested. Other tasks leave control unchanged.
-- **Manage both rates.** Winning adds two standing points with the client and subtracts one with the enemy. Losses cost one point with the client. A partial rescue preserves standing. Each point changes that army’s payout by 5% of base pay, capped at ±20%. Resting leaves both rates unchanged unless you abandon a second stage. The briefing previews a win and each report preserves its own rates.
-- **Command by radio.** American patrols favour CAR-15s and M14s. Soviet patrols favour AKMs and RPKs. Mixed patrols and your company can use weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
+- **Pick a client each morning.** Outside a second-stage commitment, all three offices offer work across the four sectors. On day one, Dustfall is a U.S. contract, Sawmill is a Soviet contract and Iron Gate comes from the Drevnik government.
+- **Identify the opposition.** Washington backs Northstar and the Home Guard. Moscow backs Vympel and the Workers’ Front. The government hires your company against these groups, Red Hand terrorists and Free Orna insurgents. A foreign client can send you against the government’s Civil Guard militia.
+- **Watch the front.** Capture, escort, facility, recovery and village victories put the sector under your client’s control. Defeat or withdrawal gives it to the patrol’s sponsor. Timeouts and defeats by independent groups leave the sector contested. Government checkpoints hold until a proxy takes over.
+- **Manage your rates.** Victory adds two standing points with the client and costs one with the opposing sponsor, if any. Failure costs one point with the client. Partial rescues preserve standing. Each point changes the client’s payout by 5% of base pay, capped at ±20%. Resting leaves rates unchanged unless you abandon a second stage.
+- **Command by radio.** U.S.-backed patrols favour CAR-15s and M14s. Soviet-backed patrols favour AKMs and RPKs. Mixed patrols and your company can use weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify your company on every contract.
 - **Save locally.** Campaigns retain the original `blackridge.company.1986.v1` storage prefix so existing saves still load. The 2005 save stays intact. The playground still uses its own settings.
 
 ## Soldier appearances
@@ -839,7 +841,7 @@ Choose **Playground → Medic drill → Start battle**. Pause, open **Inspector*
 - **Trauma and survivor’s guilt.** Injuries, breakdowns, captivity and witnessing a teammate fall and later die can affect future deployments. Losing a close friend leaves more guilt. Trauma and guilt lower the breaking point. Repeated exposure can bring on PTSD symptoms, including a startle response that interrupts aim. The percentages and thresholds are fictional game mechanics.
 - **Recovery and lasting change.** Check **Medical** for symptoms, the last loss and temperament changes. Days off ease trauma and guilt. Counselling costs **$120** once per operator per day and also reduces resentment. A change in temperament from severe trauma, guilt or repeated rescues persists after recovery.
 - **Rivalries.** A missed request for support or a friendly-fire injury can build resentment toward a specific teammate. At 25% that person is listed as a rival. Resentment weakens trust and friendship from the affected operator’s perspective. Reliable support and first aid can repair the relationship.
-- **Prisoners of war.** Isolated soldiers who see an opponent can surrender when overwhelmed. Securing the field puts surrendered enemies in your custody. Otherwise your surrendered operators become prisoners and keep their roster slots. **Personnel → Prisoners of war** offers a one-for-one exchange with the holding army, a **$600** negotiated return or a voluntary release. Captured operators return six days after capture and held enemies go home after seven days if no earlier action is taken.
+- **Prisoners of war.** Isolated soldiers who see an opponent can surrender when overwhelmed. Securing the field puts surrendered enemies in your custody. Otherwise your surrendered operators become prisoners and keep their roster slots. **Personnel → Prisoners of war** offers a one-for-one exchange with the holding group, a **$600** negotiated return or a voluntary release. Captured operators return six days after capture and held enemies go home after seven days if no earlier action is taken.
 
 The campaign records these changes in the debrief and personnel files. Existing replays use the version saved with the operation. To run the following examples, reset the Playground and select **Simulation → v0.7.0 — The human cost**.
 
@@ -1081,7 +1083,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-Your contractors wear mixed surplus fatigues, soft caps, bush hats and knit watch caps. Each portrait has a consistent outfit across contracts and replays. The squad leader carries a radio with a whip antenna. Equipping armor adds a flak vest. American patrols wear woodland camouflage and covered helmets, while Soviet patrols wear khaki and plain steel helmets. Clothing and headgear are cosmetic.
+Your contractors wear mixed surplus fatigues, soft caps, bush hats and knit watch caps. Each portrait has a consistent outfit across contracts and replays. The squad leader carries a radio with a whip antenna. Equipping armor adds a flak vest. Campaign opponents also wear mixed local gear. Playground and legacy recordings retain the American woodland and Soviet khaki uniforms. Clothing and headgear are cosmetic.
 
 Select a soldier in the playground setup to rotate the same model used in battle. Click **Inspect equipment** for a close view.
 

@@ -13,7 +13,7 @@ import { knownDown } from './cooperation'
 import { Warfare } from './warfare'
 import { fieldOutlook, observePressure, type FieldOutlook } from './outlook'
 import { sampleContacts } from './fallContacts'
-import type { Cue, FieldCall } from './fieldNet'
+import { liaisonCues, type Cue, type FieldCall } from './fieldNet'
 import { recordFix } from './experience'
 import { recordPool } from './trauma'
 import { eject } from './spent'
@@ -96,6 +96,27 @@ import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
   limit = 135,
   captureTime = 12
+const localNames = [
+  'Davor Kral',
+  'Boris Vuk',
+  'Ivo Petric',
+  'Milan Drak',
+  'Velko Bosic',
+  'Marko Jelic',
+  'Sten Kovac',
+  'Luka Baric',
+  'Filip Radan',
+  'Pavel Boro',
+  'Viktor Lukic',
+  'Dino Zoric',
+  'Branko Vidic',
+  'Lazlo Maric',
+]
+const aircrew = {
+  USA: { names: ['Aaron Mills', 'Owen Drake'], origin: 'United States' },
+  USSR: { names: ['Lev Antonov', 'Ivan Melnik'], origin: 'Soviet Union' },
+  Drevnik: { names: ['Ivan Radic', 'Tomas Brin'], origin: 'Drevnik' },
+}
 const patrolNames = {
   USA: [
     'Mills',
@@ -602,6 +623,8 @@ export class Battle {
       ),
     )
     this.leader = this.units[0]
+    const { enemy } = mission
+    const regulars = enemy === 'USA' || enemy === 'USSR'
     for (let i = 0; i < mission.count; i++) {
       if (plan.adversary) {
         const { team: other, route: r } = plan.adversary
@@ -620,11 +643,16 @@ export class Battle {
       }
       const s = soldier(100 + i)
       if (this.revision >= 21 && team.some((v) => v.id === s.id)) s.id = -1 - i
-      const american = mission.enemy === 'USA'
-      s.origin = american ? 'United States' : 'Soviet Union'
-      s.name = (american ? 'Pvt. ' : 'Rfn. ') + patrolNames[mission.enemy][i]
+      if (regulars) {
+        // Preserve the original identities in old tapes.
+        s.origin = enemy === 'USA' ? 'United States' : 'Soviet Union'
+        s.name = (enemy === 'USA' ? 'Pvt. ' : 'Rfn. ') + patrolNames[enemy][i]
+      } else {
+        s.origin = 'Drevnik'
+        s.name = localNames[(mission.seed + i) % localNames.length]
+      }
       for (const k of Object.keys(s.stats) as (keyof Soldier['stats'])[])
-        s.stats[k] = Math.round(7 + mission.level * 1.6 + this.rng() * 4)
+        s.stats[k] = Math.round(7 + mission.level * 1.6 + this.rng() * 4 + (mission.resistance ?? 0) * 3)
       Object.assign(s, patrolKit(mission, i, this.rules))
       s.guns = [s.gun]
       const lane = mission.patrol === 'North' ? -11 : mission.patrol === 'South' ? 11 : 0
@@ -633,7 +661,7 @@ export class Battle {
     if (!plan.adversary)
       generateLooks(
         this.units.slice(team.length).map((u) => u.s),
-        mission.enemy,
+        regulars ? enemy : 'PMC',
         mission.seed,
         team,
       )
@@ -646,10 +674,9 @@ export class Battle {
           this.units.map((v) => v.s.face),
         )
         if (mission.task) {
-          s.name = (
-            mission.client === 'USA' ? ['Aaron Mills', 'Owen Drake'] : ['Lev Antonov', 'Ivan Melnik']
-          )[i]
-          s.origin = mission.client === 'USA' ? 'United States' : 'Soviet Union'
+          const crew = aircrew[mission.client]
+          s.name = crew.names[i]
+          s.origin = crew.origin
         }
         const p = makeUnit(
           s,
@@ -667,7 +694,7 @@ export class Battle {
       }
       generateLooks(
         this.crew.map((p) => p.s),
-        mission.client,
+        mission.client === 'Drevnik' ? 'PMC' : mission.client,
         mission.seed,
         this.units.filter((u) => u.convoyIndex == null).map((u) => u.s),
       )
@@ -728,7 +755,7 @@ export class Battle {
       overwatch(this, 0)
       overwatch(this, 1)
     }
-    this.net(mission.client === 'USA' ? 'Cedar' : 'Volna', this.leader, mission.location)
+    this.net(liaisonCues[mission.client].opening, this.leader, mission.location)
     this.cut = direct(this)
     this.log(this.name(this.leader) + ' in command', 'neutral', this.leader)
     if (this.revision >= 14 && plan.triageDrill) beginDrill(this)
@@ -902,9 +929,7 @@ export class Battle {
     this.outcome = o
     this.net(
       o === 'Secured'
-        ? this.plan.mission.client === 'USA'
-          ? 'SuccessUS'
-          : 'SuccessSU'
+        ? liaisonCues[this.plan.mission.client].success
         : o === 'Partial rescue'
           ? 'Partial'
           : o === 'Timed out'

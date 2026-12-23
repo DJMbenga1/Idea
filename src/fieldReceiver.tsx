@@ -159,7 +159,7 @@ export function Receiver({
         else if (key === 'r') close()
         else if (key === 'm') toggle()
         else if (key === ' ') play()
-        else if (/^[1-4]$/.test(key)) tune((Number(key) - 1) as Preset)
+        else if (/^[1-5]$/.test(key)) tune((Number(key) - 1) as Preset)
         else return
         e.preventDefault()
         e.stopPropagation()
@@ -210,7 +210,7 @@ export function Receiver({
             aria-label="Next station"
             onClick={() => step(1)}
           >
-            <span style={{ transform: 'rotate(' + (-115 + preset * 76) + 'deg)' }} />
+            <span style={{ transform: 'rotate(' + (-115 + (channel.dial - 39) * 5) + 'deg)' }} />
           </button>
         </div>
         <div className="fieldPresets">
@@ -262,7 +262,7 @@ export function Receiver({
         </div>
         <footer>
           ← → &nbsp; Tune / Wheel &nbsp; &nbsp; ↑ ↓ &nbsp; Traffic{' '}
-          <span>HF–86 &nbsp; · &nbsp; SET 04</span>
+          <span>HF–86 &nbsp; · &nbsp; SET 05</span>
         </footer>
       </div>
     </dialog>

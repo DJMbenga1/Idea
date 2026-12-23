@@ -11,26 +11,28 @@ export const channels = [
   { name: 'Radio Drevnik', dial: 39 },
   { name: stations.USA.call, dial: 52 },
   { name: stations.USSR.call, dial: 69 },
-  { name: 'District net', dial: 84 },
+  { name: 'District net', dial: 77 },
+  { name: stations.Drevnik.call, dial: 86 },
 ] as const
-export type Preset = 0 | 1 | 2 | 3
-export const liaisonPreset = (side: Faction) => (side === 'USA' ? 1 : 2)
+export type Preset = 0 | 1 | 2 | 3 | 4
+export const liaisonPreset = (side: Faction) => (side === 'USA' ? 1 : side === 'USSR' ? 2 : 4)
 
 // Each numbered recording has a matching printed transcript. See scripts/receiver.ts.
 export const news = {
   invasion:
-    'This is Radio Drevnik. Soviet armour crossed the Orna last night. American forces report contact east of Karsk.',
-  'Open roads':
-    'Drivers, keep your papers ready. Both armies are letting civilian freight through the checkpoints.',
+    'This is Radio Drevnik. Foreign backed militias are fighting along the Orna. The government is calling for help.',
+  'Open roads': 'Drivers, keep your papers ready. Militia checkpoints are open to civilian freight.',
   'Rail strike':
     'The rail unions have stopped the fuel trains. Petrol stations are closing across the district.',
   Curfew: 'The Home Guard has announced a curfew. Market stalls must close before dark.',
   'Relief corridors': 'The first relief trucks have arrived. Families are returning to the valley.',
   'General levy':
     'Parliament has called up the reserves. Mills are cutting shifts to keep the farms running.',
-  USA: 'The morning bulletin. American troops have taken the checkpoint. Keep your papers ready.',
-  USSR: 'The morning bulletin. Soviet troops hold the checkpoint. Motor rifle patrols are on the road.',
-  contested: 'The garrison has pulled out. Neither army controls the road. Drivers should turn back.',
+  USA: 'The morning bulletin. American backed fighters have taken the checkpoint. Keep your papers ready.',
+  USSR: 'The morning bulletin. A Soviet backed militia holds the checkpoint. Patrols are on the road.',
+  Drevnik:
+    'The morning bulletin. District police have taken charge of the checkpoint. Keep your papers ready.',
+  contested: 'The garrison has pulled out. No patrol controls the road. Drivers should turn back.',
 }
 type Request = Task | 'Capture' | 'Waiting'
 export const requests = {
@@ -44,7 +46,7 @@ export const requests = {
     'Village defense':
       'Kestrel, the families are still in the school cellar. Hold that road until they get clear.',
     Recovery:
-      'Cedar calling. One of our Mohawks went down. Bring the radar film back before the Soviets get to it.',
+      'Cedar calling. One of our Mohawks went down. Bring the radar film back before the raiders get to it.',
     'VIP protection': 'Cedar here. The deputy has to make that vote. Keep your team leader with her.',
     Reconnaissance: 'Cedar to Kestrel. We picked up a new call sign. Get us a clean recording.',
     Evacuation: 'Kestrel, three buses are waiting. Cover each stop until the last one pulls out.',
@@ -60,28 +62,44 @@ export const requests = {
   },
   USSR: {
     Capture:
-      'Kestrel, this is Volna. American scouts are watching the bridge. Take the mill before the crossing.',
-    'Convoy escort':
-      'Volna calling. The regiment needs fuel. Escort the trucks east from the checkpoint.',
+      'Kestrel, this is Volna. Armed scouts are watching the bridge. Take the mill before the crossing.',
+    'Convoy escort': 'Volna calling. The mill needs fuel. Escort the trucks east from the checkpoint.',
     'Facility protection':
       'This is Volna. The trunk line is down. Guard the exchange until our operators restore contact.',
     'Village defense':
-      'Volna to Kestrel. The school is a shelter now. Keep the American patrol outside the village.',
+      'Volna to Kestrel. The school is a shelter now. Keep the raiders outside the village.',
     Recovery:
       'This is Volna. A reconnaissance aircraft is missing. Recover the film and deliver it to our officer.',
     'VIP protection':
       'Volna calling. The delegate has the rail agreement. Your leader will escort him to the meeting.',
-    Reconnaissance: 'Volna to Kestrel. The Americans are transmitting again. Record their command net.',
+    Reconnaissance: 'Volna to Kestrel. The raiders are transmitting again. Record their command net.',
     Evacuation:
       'This is Volna. Three buses are ready. Keep the boarding points clear until all three have left.',
     'Supply drop':
       'Volna here. Our transport is on the way. Signal the pilot and bring those crates in.',
     'Demolition raid': 'Kestrel, Volna calling. Destroy the dispatch post and get your squad out.',
     'Road interception': 'This is Volna. Find our observer and catch the dispatch car on the west road.',
-    'Signal hunt': 'Volna calling. Locate the American transmitter. Listen for short bursts.',
+    'Signal hunt': 'Volna calling. Locate the hidden transmitter. Listen for short bursts.',
     'Search and rescue':
-      'Volna calling. Two airmen are down behind American lines. Get them to the ambulance.',
+      'Volna calling. Two airmen are down beyond the roadblocks. Get them to the ambulance.',
     Waiting: 'This is Volna. Your company is committed elsewhere. Call us when the assignment is over.',
+  },
+  Drevnik: {
+    Capture: 'Linden to Kestrel. Clear the checkpoint for our district patrol.',
+    'Convoy escort': 'Linden here. Our kitchens need that flour. See the trucks across the river.',
+    'Facility protection': 'This is Linden. The shelters need their emergency line. Guard the exchange.',
+    'Village defense': 'Linden calling. Families are sheltering at the school. Keep the raiders away.',
+    Recovery: 'Linden here. Recover the film from the survey plane and bring it to the magistrate.',
+    'VIP protection': 'Linden to Kestrel. Your leader must get the minister to the meeting.',
+    Reconnaissance: 'Linden here. We have a leak. Record the next transmission.',
+    Evacuation: 'This is Linden. We need a clear road for three buses. Hold the boarding points.',
+    'Supply drop':
+      'Linden calling. Medicine is coming by air. Mark the drop zone and secure the crates.',
+    'Demolition raid': 'Linden to Kestrel. Destroy the stolen relay and withdraw west.',
+    'Road interception': 'Linden here. Meet our lookout and stop the courier before the border.',
+    'Signal hunt': 'Linden calling. Find the mobile transmitter. Record those short bursts.',
+    'Search and rescue': 'Linden to Kestrel. A police helicopter is down. Get the crew out.',
+    Waiting: 'This is Linden. Call the district office when your current contract ends.',
   },
 } satisfies Record<Faction, Record<Request, string> & { Lifeline?: string }>
 export const districtNet = {
@@ -97,7 +115,7 @@ export const districtNet = {
   shelter: 'We need more beds here. Families are sleeping on the floor. Can anybody help?',
   clear: 'District service calling. We have room at the shelter. Send families here if they need a bed.',
 }
-export const transcripts = [news, requests.USA, requests.USSR, districtNet] as const
+export const transcripts = [news, requests.USA, requests.USSR, districtNet, requests.Drevnik] as const
 
 export type Transmission = {
   map: number
@@ -137,14 +155,16 @@ export function morning(c: Company) {
       ' is due today. Resting breaks the agreement.'
     )
   }
-  if (c.day === 1)
-    return 'Soviet armour crossed the Orna overnight. U.S. troops report contact east of Karsk.'
+  if (c.day === 1) return 'Foreign-backed militias clash along the Orna. Drevnik wants its roads back.'
   const changes = changed(c)
   if (changes.length) {
     const map = changes[0]
     const side = c.control[map]
     const headline = side
-      ? (side === 'USA' ? 'American' : 'Soviet') + ' troops now hold ' + places[map] + '.'
+      ? (side === 'Drevnik' ? 'District police' : side + '-backed fighters') +
+        ' now hold ' +
+        places[map] +
+        '.'
       : 'The garrison has withdrawn from ' + places[map] + '.'
     return (
       headline +
@@ -224,7 +244,7 @@ export function transmissions(c: Company, preset: Preset): Transmission[] {
       }
     })
   }
-  const client = preset === 1 ? 'USA' : 'USSR'
+  const client = preset === 1 ? 'USA' : preset === 2 ? 'USSR' : 'Drevnik'
   const offers = contracts(c).filter((m) => m.client === client)
   if (!offers.length)
     return [
@@ -243,12 +263,13 @@ export function transmissions(c: Company, preset: Preset): Transmission[] {
       (order.task ?? 'Capture') +
       ' · ' +
       strengthLabel(order, sourceFor(c, order)) +
-      ' hostiles' +
+      ' hostiles · ' +
+      order.enemy +
       (order.stage ? ' · Day ' + order.stage + '/2' : ''),
     ...recording(preset, order.task ?? 'Capture'),
   }))
   if (client === 'USA' && !c.lifeline && !w.commitment) {
-    const order = lifeline(c.day, c.seed, c.standing.USA)
+    const order = lifeline(c.day, c.seed, c.standing.USA, c.management.influence)
     calls.push({
       order,
       map: order.map,

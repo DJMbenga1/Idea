@@ -156,3 +156,27 @@ test('a pre-naming company resumes without rewriting the original file', (t) => 
   assert.equal(device.getItem(regular.previous), raw)
   assert.equal(device.getItem(regular.auto), null)
 })
+
+test('Vardania preview saves retain government influence, contracts and player-entered names', (t) => {
+  const device = storage(t)
+  const c = createCompany(42, 'Vardania Security')
+  c.standing.Drevnik = 3
+  c.management.work.Drevnik = 6
+  c.management.influence = { USA: 0.12, USSR: 0.18, Drevnik: 0.7 }
+  c.control[0] = 'Drevnik'
+  const mission = offers(c).find((m) => m.client === 'Drevnik')!
+  c.battle = {
+    plan: { mission, team: c.team, start: 'Advance', reserve: 0, route: 'Center' },
+    tick: 0,
+    rules: campaignRules,
+    commands: [],
+  }
+  device.setItem(regular.auto, JSON.stringify(c).replaceAll('Drevnik', 'Vardania'))
+  const d = readSlot(regular.auto).company!
+  assert.deepEqual(d.management.influence, c.management.influence)
+  assert.deepEqual(d.management.work, c.management.work)
+  assert.deepEqual(d.standing, c.standing)
+  assert.equal(d.companyName, c.companyName)
+  assert.equal(d.control[0], 'Drevnik')
+  assert.equal(d.battle!.plan.mission.client, 'Drevnik')
+})

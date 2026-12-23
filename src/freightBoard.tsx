@@ -1,3 +1,4 @@
+import type { Foreign } from './factions'
 import { ArrowUpRight, Inbox, PackageOpen } from 'lucide-react'
 import {
   arrival,
@@ -10,7 +11,7 @@ import {
   sponsors,
 } from './freight'
 import { active, storage, stored } from './management'
-import { cash, date, places, type Faction } from './model'
+import { cash, date, places } from './model'
 import { dealers } from './market'
 import { offers } from './campaign'
 import { roadClosure } from './frontline'
@@ -60,7 +61,7 @@ function Transport({ air }: { air: boolean }) {
   )
 }
 const weekdays = ['Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu']
-function Service({ ui, client }: { ui: UI; client: Faction }) {
+function Service({ ui, client }: { ui: UI; client: Foreign }) {
   const { c } = ui
   const route = routes[client],
     eta = arrival(c.day, client)

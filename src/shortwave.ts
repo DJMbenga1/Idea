@@ -1,3 +1,4 @@
+import { groups } from './factions'
 import { reliefSize } from './warfare'
 import { roadReport } from './frontline'
 import { warning, requisition } from './civilDefence'
@@ -68,7 +69,7 @@ export function headline(c: Company): Exclude<keyof typeof scripts.USA, 'id'> {
   if (r.outcome === 'Timed out') return 'disputed'
   if (c.captives?.some((p) => p.since === r.day)) return 'detainees'
   if (c.prisoners?.some((p) => p.since === r.day)) return 'prisoners'
-  const victor = r.outcome === 'Secured' ? m.client : m.enemy
+  const victor = r.outcome === 'Secured' ? m.client : groups[m.enemy].backer
   const prior = c.reports[1]
   const last = prior?.record.plan.mission
   const repeated =
@@ -77,15 +78,18 @@ export function headline(c: Company): Exclude<keyof typeof scripts.USA, 'id'> {
     !last.rescue &&
     (!last.task || orders[last.task].territorial) &&
     prior.outcome !== 'Timed out' &&
-    victor === (prior.outcome === 'Secured' ? last.client : last.enemy)
+    victor === (prior.outcome === 'Secured' ? last.client : groups[last.enemy].backer)
   // A second success can make the district news even if this particular
   // assignment took no territory. Otherwise report the local garrison.
-  if (repeated && !m.rescue) return victor === 'USA' ? 'westAgain' : 'eastAgain'
+  if (repeated && !m.rescue && victor && victor !== 'Drevnik')
+    return victor === 'USA' ? 'westAgain' : 'eastAgain'
   if (m.task && !orders[m.task].territorial) {
     const held = c.control[m.map]
+    if (held === 'Drevnik') return 'government'
     return held === 'USA' ? 'west' : held === 'USSR' ? 'east' : 'disputed'
   }
-  return victor === 'USA' ? 'west' : 'east'
+  if (victor === 'Drevnik') return 'government'
+  return victor === 'USA' ? 'west' : victor === 'USSR' ? 'east' : 'disputed'
 }
 
 function localNotice(c: Company) {
@@ -121,9 +125,10 @@ export function patrol(m: Mission, intel = false): Mission {
 }
 
 export const localSpot = (c: Company, list: Mission[]) => {
-  const routine = list.filter((m) => !m.rescue && m.level === 0)
-  // A two-day assignment can leave just one non-routine file on the desk.
-  return routine.length ? routine[(c.day - 1) % routine.length] : list[0]
+  // Honour a watch already logged before the government desk opened.
+  if (onAir(c) === 'Orna') return list.find((m) => m.map === c.management.watch?.sector) ?? list[0]
+  // District crews cover the government order, or the sole follow-up.
+  return list.find((m) => m.client === 'Drevnik') ?? list[0]
 }
 
 export function listen(c: Company, khz: number, list: Mission[]) {

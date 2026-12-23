@@ -36,7 +36,7 @@ function record(id: string, voice: string, caption: string) {
 }
 if (!process.argv.includes('--field')) {
   for (const [preset, station] of transcripts.entries()) {
-    const voice = ['slt', 'rms', 'awb', 'kal16'][preset]
+    const voice = ['slt', 'rms', 'awb', 'kal16', 'slt'][preset]
     for (const [key, caption] of Object.entries(station)) record(clipId(preset, key), voice, caption)
   }
 }
@@ -46,7 +46,16 @@ for (const key of Object.keys(fieldLines) as Cue[]) {
       ? 'rms'
       : key === 'Volna' || key === 'SuccessSU'
         ? 'awb'
-        : ['Defeated', 'Withdrawn', 'Expired', 'Partial', 'Breach', 'Evacuated'].includes(key)
+        : [
+              'Linden',
+              'SuccessVA',
+              'Defeated',
+              'Withdrawn',
+              'Expired',
+              'Partial',
+              'Breach',
+              'Evacuated',
+            ].includes(key)
           ? 'slt'
           : 'kal16'
   record(fieldClip(key), voice, fieldLines[key][1])

@@ -1,3 +1,4 @@
+import { groups, opposition, resistance } from './factions'
 import { missionSite, type Site } from './sites'
 import { nightOrder } from './civilDefence'
 import { briefFront } from './frontline'
@@ -44,9 +45,9 @@ export const districts = [
   },
 ]
 const policies = {
-  'Open roads': 'Parliament lets civilian lorries cross both armies’ checkpoints.',
-  'Rail strike': 'Workers’ Front halts fuel trains. Soviet scouts take the yard.',
-  Curfew: 'The Home Guard closes night markets and guides U.S. patrols.',
+  'Open roads': 'Parliament lets civilian lorries cross militia checkpoints.',
+  'Rail strike': 'Workers’ Front halts fuel trains. Vympel scouts take the yard.',
+  Curfew: 'The Home Guard closes night markets and guides Northstar patrols.',
   'Relief corridors': 'Aid trucks restock shops. Families come home.',
   'General levy': 'Reservists report for duty. Mills and farms lose workers.',
 }
@@ -96,10 +97,14 @@ export function startWorld(control: Company['control'], day: number): World {
         from: 'Radio Drevnik',
         text:
           day === 1
-            ? 'Soviet armour across the Orna. U.S. troops report contact east of Karsk.'
+            ? 'Foreign-backed militias clash on the Orna. The government calls for help.'
             : 'Orna district service resumes. Check local control before travel.',
       },
-      { day, from: 'HQ', text: 'Liaison net open. U.S. Army on CEDAR. Soviet Army on VOLNA.' },
+      {
+        day,
+        from: 'HQ',
+        text: 'Liaison net open. USA on CEDAR. USSR on VOLNA. Drevnik on LINDEN.',
+      },
     ],
   }
 }
@@ -131,7 +136,7 @@ function assignment(c: Company, m: Mission, assigned: Set<Task>): Task | undefin
   // Keep both opening patrols as simple capture jobs.
   if (c.day === 1 && !m.level) return
   const rng = random(m.seed ^ 0x713ca5)
-  const attacked = c.control[map] === m.enemy
+  const attacked = !!c.control[map] && c.control[map] === groups[m.enemy].backer
   if (attacked && r.lastAction === c.day - 1 && !assigned.has('Recovery')) return 'Recovery'
   const needs: [Task, number][] = [
     ['Convoy escort', (68 - r.supply) * 1.3],
@@ -184,19 +189,26 @@ export function assignments(c: Company) {
     const m = list.find((m) => m.map === chain.map)!
     Object.assign(m, {
       client: chain.client,
-      enemy: chain.client === 'USA' ? 'USSR' : 'USA',
+      enemy: opposition(chain.client, c.day, 1),
       level: 1,
       count: list.find((j) => j.level === 1)!.count,
       name: chain.name,
     })
     list.splice(0, list.length, m)
   }
+  // When a rival proxy holds the checkpoint, its network is the first target.
+  for (const m of list) {
+    const held = c.control[m.map]
+    if (held && held !== 'Drevnik' && held !== m.client && groups[m.enemy].backer !== held)
+      m.enemy = held === 'USA' ? 'Northstar' : 'Vympel'
+  }
   // The most depleted region gets first call on a convoy. Each office
   // covers a different need instead of posting four identical contracts.
   const assigned = new Set<Task>()
   const priority = (m: Mission) => {
     const r = c.world.regions[m.map]
-    if (r.lastAction === c.day - 1 && c.control[m.map] === m.enemy) return -1
+    if (r.lastAction === c.day - 1 && c.control[m.map] && c.control[m.map] === groups[m.enemy].backer)
+      return -1
     return r.supply
   }
   for (const m of [...list].sort((a, b) => priority(a) - priority(b))) {
@@ -204,8 +216,8 @@ export function assignments(c: Company) {
     if (!task) {
       m.story =
         m.client === 'USA'
-          ? 'A second Soviet column has reached the Orna bridge. Secure the Karsk crossroads before those T-72s reach the valley.'
-          : 'American scouts are watching our pontoon bridge from the mill. Secure the main hall before the next motor rifle company crosses.'
+          ? 'Militia scouts are marking targets at the Orna bridge. Secure the Karsk crossroads before their reinforcements arrive.'
+          : 'A rival patrol is watching the river from Belov Mill. Clear the main hall so our trucks can cross.'
       continue
     }
     const r = c.world.regions[m.map]
@@ -235,7 +247,10 @@ export function assignments(c: Company) {
   // Quotes use budgeted manpower. Resolve the lane and sentry count once
   // for both receivers, the signed plan and the deployment preview.
   return list.map((m) => {
-    const order = briefFront(c, patrol(m, c.world.regions[m.map].intel > 0))
+    const order = briefFront(
+      c,
+      patrol(resistance(m, c.management.influence), c.world.regions[m.map].intel > 0),
+    )
     return { ...order, site: missionSite(c, order) }
   })
 }
@@ -264,8 +279,9 @@ export function fieldImpact(c: Company, m: Mission, outcome: Outcome, destructio
   const partial = outcome === 'Partial rescue'
   const aid = m.rescue || m.task === 'Evacuation' || m.task === 'Village defense'
   if (!m.rescue && (!m.task || orders[m.task].territorial)) {
-    if (outcome === 'Timed out') delete c.control[m.map]
-    else c.control[m.map] = win ? m.client : m.enemy
+    const holder = win ? m.client : groups[m.enemy].backer
+    if (!holder || outcome === 'Timed out') delete c.control[m.map]
+    else c.control[m.map] = holder
     r.pressure = direction(c.control[m.map]) * garrisonPressure
   }
   r.lastAction = c.day
@@ -297,9 +313,14 @@ export function fieldImpact(c: Company, m: Mission, outcome: Outcome, destructio
               ? 4
               : 2
     r.intel = Math.max(r.intel, reports)
-    if (m.task === 'Demolition raid')
-      r.pressure = clamp(r.pressure + direction(m.client) * 14, -100, 100)
-    if (m.task === 'VIP protection') w.guard = clamp(w.guard + 12 * direction(m.client))
+    if (m.task === 'Demolition raid') {
+      const shift = m.client === 'Drevnik' ? -clamp(r.pressure, -14, 14) : direction(m.client) * 14
+      r.pressure = clamp(r.pressure + shift, -100, 100)
+    }
+    if (m.task === 'VIP protection') {
+      const shift = m.client === 'Drevnik' ? clamp(50 - w.guard, -12, 12) : direction(m.client) * 12
+      w.guard = clamp(w.guard + shift)
+    }
   }
   let note =
     'Trust ' +
@@ -313,7 +334,9 @@ export function fieldImpact(c: Company, m: Mission, outcome: Outcome, destructio
   if (win && m.task === 'Demolition raid') note += ' · Enemy supply line cut'
   if (win && m.task === 'VIP protection')
     note +=
-      ' · Parliament shifts toward ' + (m.client === 'USA' ? 'the Home Guard' : 'the Workers’ Front')
+      m.client === 'Drevnik'
+        ? ' · Council mediates between the parties'
+        : ' · Parliament shifts toward ' + (m.client === 'USA' ? 'the Home Guard' : 'the Workers’ Front')
   if (r.intel > before.intel) note += ' · Sources active for ' + (r.intel - 1) + 'd after return'
   if (win && m.stage === 1) {
     const task = m.task === 'Convoy escort' ? 'Facility protection' : 'Convoy escort'
@@ -407,7 +430,8 @@ export function nextMorning(c: Company) {
     if (r.lastAction < c.day - 2) {
       r.pressure = clamp(r.pressure + shift - Math.round(r.pressure / 9), -100, 100)
       if (Math.abs(r.pressure) >= 55) c.control[map] = r.pressure > 0 ? 'USA' : 'USSR'
-      else if (r.pressure * side < withdrawalPressure) delete c.control[map]
+      // A government checkpoint sits between the two proxy networks.
+      else if (side && r.pressure * side < withdrawalPressure) delete c.control[map]
     }
     const held = c.control[map]
     const change = front[map] !== held
@@ -415,9 +439,9 @@ export function nextMorning(c: Company) {
       dispatch(
         c,
         held === 'USA'
-          ? 'U.S. troops took the checkpoint.'
+          ? 'US-backed militia took the checkpoint.'
           : held === 'USSR'
-            ? 'Soviet motor rifles took the checkpoint.'
+            ? 'Soviet-backed militia took the checkpoint.'
             : 'Garrison withdrew. Sector contested.',
         map,
         'Radio Drevnik',

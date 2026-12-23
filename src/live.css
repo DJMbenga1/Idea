@@ -108,7 +108,7 @@
   background: currentColor;
 }
 .capture div > span:first-child {
-  width: 44px;
+  width: 14ch;
 }
 .events {
   overflow: auto;

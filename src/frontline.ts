@@ -1,3 +1,4 @@
+import { groups } from './factions'
 import { inObjective } from './routeBattle'
 import type { Company } from './campaign'
 import { cash, date, type Mission } from './model'
@@ -40,7 +41,7 @@ export function briefFront(c: Company, m: Mission): Mission {
   const losses = same && patrol.deployed > 0 && patrol.down * 2 >= patrol.deployed
   const withdrew = same && r.field.retreat?.side === 1
   const regroup = held || losses || withdrew
-  const entrenched = c.control[m.map] === m.enemy
+  const entrenched = !!c.control[m.map] && c.control[m.map] === groups[m.enemy].backer
   const front: Front = {
     day: r.day,
     posture: regroup ? 'Regrouping' : entrenched ? 'Entrenched' : 'Patrolling',

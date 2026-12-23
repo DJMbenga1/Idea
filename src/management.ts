@@ -1,3 +1,4 @@
+import { factions, initialInfluence, type Balance } from './factions'
 import { generatorOptions, notice, requisition, warning } from './civilDefence'
 import type { Station } from './shortwave'
 import {
@@ -65,6 +66,7 @@ export type Management = {
   wireOffered?: number
   wireUntil?: number
   work: Standing
+  influence: Balance
   terms: Record<number, Terms>
   staff: Job[]
   levels: Record<Room, number>
@@ -111,7 +113,8 @@ export type Dispatch = {
 }
 export function office(): Management {
   return {
-    work: { USA: 0, USSR: 0 },
+    work: { USA: 0, USSR: 0, Drevnik: 0 },
+    influence: initialInfluence(),
     terms: {},
     staff: [],
     levels: { Quarters: 0, Depot: 0, Infirmary: 0, Range: 0 },
@@ -133,7 +136,11 @@ export function signArticles(c: Company, s: Soldier) {
   })
 }
 export function restoreManagement(c: Company) {
-  if (c.management) return
+  if (c.management) {
+    c.management.work.Drevnik ??= 0
+    c.management.influence ??= initialInfluence(c.management.work)
+    return
+  }
   const h = (c.management = office())
   // One operation per calendar day. Personal files outlive the 30-report roll.
   const archive = new Map<number, keyof Standing>()
@@ -143,6 +150,7 @@ export function restoreManagement(c: Company) {
   for (const r of c.reports) if (r.income > 0) archive.set(r.day, r.record.plan.mission.client)
   if (c.lifeline?.income) archive.set(c.lifeline.day, c.lifeline.record.plan.mission.client)
   for (const client of archive.values()) h.work[client]++
+  h.influence = initialInfluence(h.work)
   h.levels.Quarters = Math.min(
     2,
     Math.max(0, Math.ceil((c.team.length + (c.captives?.length ?? 0) - 6) / 4)),
@@ -192,7 +200,7 @@ export function grievance(c: Company, s: Soldier, founding = false) {
   const t = signArticles(c, s)
   if (t.review || openCase(c, 'review', s.id) || openCase(c, 'pay', s.id)) return
   const intro = founding
-    ? 'Hayes led the last civilian convoy across the Orna before Soviet armour closed the road. He says his day rate no longer reflects the work.'
+    ? 'Hayes led the last civilian convoy across the Orna before militias closed the road. He says his day rate no longer reflects the work.'
     : s.name +
       ' has completed ' +
       s.ops +
@@ -344,7 +352,7 @@ export function afterField(
     mail(
       c,
       'Exclusivity broken — ' + side,
-      'Your patrol for the other side was reported to the liaison office. The bank returned $1,200 from our account.',
+      'Your patrol for another client was reported to the liaison office. The bank returned $1,200 from our account.',
       'Finances',
     )
     delete h.retainer
@@ -459,7 +467,7 @@ export function options(c: Company, m: Mail) {
         'Take the retainer',
         '+$800 now. Accepting opposing work within four days costs $1,200, even if you withdraw.',
       )
-      add('pass', 'Remain independent', 'Keep both channels open without penalty.')
+      add('pass', 'Remain independent', 'Keep all channels open without penalty.')
       break
     case 'pay':
     case 'review': {
@@ -905,7 +913,7 @@ export function morning(c: Company) {
     mail(
       c,
       'Retainer fulfilled — ' + h.retainer.client,
-      'The four-day exclusivity period has ended. You can work for either client without penalty.',
+      'The four-day exclusivity period has ended. You can work for any client without penalty.',
       'Contracts',
     )
     delete h.retainer
@@ -1085,15 +1093,22 @@ export function morning(c: Company) {
       1,
     )
   wire(c)
-  const lead = h.work.USA - h.work.USSR
-  if (Math.abs(lead) >= 2 && !h.retainer && (!h.lastOffer || h.lastOffer + 14 <= c.day)) {
-    const client = lead > 0 ? 'USA' : 'USSR'
+  const [client, runnerUp] = [...factions].sort((a, b) => h.work[b] - h.work[a])
+  if (
+    h.work[client] - h.work[runnerUp] >= 2 &&
+    !h.retainer &&
+    (!h.lastOffer || h.lastOffer + 14 <= c.day)
+  ) {
     dispatch(
       c,
       'exclusive',
       'Eyes only — ' + client + ' retainer',
-      (lead > 0 ? 'The U.S. defence attaché' : 'The Soviet military mission') +
-        ' has counted our paid patrols. They offer $800 in hard currency to stay off the other payroll for four days. The Orna bank will enforce the bond.',
+      {
+        USA: 'The U.S. defence attaché',
+        USSR: 'The Soviet military mission',
+        Drevnik: 'The Interior Ministry',
+      }[client] +
+        ' has counted our paid patrols. They offer $800 in hard currency to stay off other payrolls for four days. The Orna bank will enforce the bond.',
       'Contracts',
       2,
     )

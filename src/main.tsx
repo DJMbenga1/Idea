@@ -126,6 +126,13 @@ function App({
   profile: boolean
 }) {
   const [resuming] = useState(c.battle)
+  // The header unmounts in combat. Show its previous position briefly when
+  // the field return opens so the player sees the effect of the job.
+  const [influence, setInfluence] = useState(c.management.influence)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setInfluence(c.management.influence), 180)
+    return () => window.clearTimeout(timer)
+  }, [c.management.influence])
   const [sector, selectSector] = useState(c.world.commitment?.map ?? 0),
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog | undefined>(profile ? 'profile' : undefined),
@@ -387,12 +394,8 @@ function App({
             {example && <span> / Veteran</span>}
           </button>
           <span className="spacer" />
-          {(c.management.work.USA > 0 || c.management.work.USSR > 0) && (
-            <>
-              <Alignment work={c.management.work} open={() => go('Contracts')} />
-              <span className="spacer" />
-            </>
-          )}
+          <Alignment influence={influence} open={() => go('Contracts')} />
+          <span className="spacer" />
           {!end && (
             <button
               className="tuneIn"
@@ -580,7 +583,7 @@ function App({
         dialog(
           'Shortwave · Operation ' + job.name,
           <Shortwave
-            initial={job.client}
+            initial={job.client === 'Drevnik' ? 'Orna' : job.client}
             ui={{
               ...ui,
               brief: (m) => {
