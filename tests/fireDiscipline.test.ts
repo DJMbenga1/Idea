@@ -105,6 +105,15 @@ test('range, temperament, a guard assignment and incoming fire change moving sho
   }
 })
 
+test('faction marksman and support weapons use the same footing rules as their base models', () => {
+  for (const model of [4, 5, 6, 7, 8, 9]) {
+    const { u, v, b } = approach()
+    u.s.gun = model
+    v.x = u.x + 10
+    assert.equal(waitForFooting(b, u, v), [5, 7, 9].includes(model))
+  }
+})
+
 test('a visible shot at a close friend can interrupt a careful crossing on either team', () => {
   for (const side of [0, 1]) {
     const { b, u, v, mate, step } = approach(side)

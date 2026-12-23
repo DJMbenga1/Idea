@@ -111,7 +111,7 @@ test('actual rival payment in transit triggers a hold once, unpaid withdrawal le
     assert.equal(JSON.stringify(c), snapshot)
   }
 })
-test('clearance considers gate ownership, retainer expiry, paid lead and liaison standing', () => {
+test('clearance considers gate ownership, retainer expiry, influence and liaison standing', () => {
   const c = fresh()
   c.control[1] = 'USA'
   assert.match(clearance(c, 'USSR'), /Lesna Depot/)
@@ -123,8 +123,10 @@ test('clearance considers gate ownership, retainer expiry, paid lead and liaison
   c.standing.USSR = -2
   assert.match(clearance(c, 'USSR'), /standing/)
   c.standing.USSR = 0
-  c.management.work.USA = 2
-  assert.match(clearance(c, 'USSR'), /leads/)
+  c.management.work.USA = 4
+  assert.equal(clearance(c, 'USSR'), '')
+  c.management.influence = { USA: 0.57, Drevnik: 0.18, USSR: 0.25 }
+  assert.match(clearance(c, 'USSR'), /influence/)
 })
 test('two independent holds, escort and neutral forwarding change standing and charge exactly once', () => {
   const c = fresh()

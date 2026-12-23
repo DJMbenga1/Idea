@@ -15,7 +15,7 @@ export function loadKg(u: Unit) {
   return (
     gun.weight +
     (u.s.equipment?.extraKg ?? 0) +
-    (u.s.plates ? 6 : 0) +
+    (u.s.plates ? (u.s.equipment?.vestKg ?? 6) : 0) +
     (u.kit ? 0.3 : 0) +
     u.sparesMedical * 0.3 +
     u.charges * chargeKg +
@@ -40,7 +40,7 @@ export function kick(u: Unit) {
   const impulse =
     weapons[u.s.gun].kick *
     (1 - (u.s.equipment?.weaponTuning?.recoil ?? 0) / 100) *
-    (u.s.equipment?.brake ? 0.8 : 1) *
+    (u.s.equipment?.brake ? (u.s.equipment.brakeFactor ?? 0.8) : 1) *
     (u.stance === 'Prone' ? 0.46 : u.stance === 'Crouching' ? 0.74 : 1) *
     (1.8 - u.balance * 0.8 + impairment(u, 'arm') * 0.55 + u.fatigue * 0.004)
   u.rise += impulse

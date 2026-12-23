@@ -1,3 +1,4 @@
+import { spec } from './logistics'
 import { ArrowRight, Timer } from 'lucide-react'
 import { timecode } from './analysis'
 import type { Cartridge, WeaponEvent } from './feed'
@@ -161,8 +162,10 @@ export function WeaponReview({
         {u.s.equipment && (
           <small>
             {u.s.equipment.serial} · {u.s.equipment.condition}% at issue
-            {u.s.equipment.optic ? ' · 4× optic' : ''}
-            {u.s.equipment.brake ? ' · Brake' : ''}
+            {u.s.equipment.optic &&
+              ' · ' + spec({ slot: 'Optic', model: u.s.equipment.variants?.Optic ?? 0 }).name}
+            {u.s.equipment.brake &&
+              ' · ' + spec({ slot: 'Brake', model: u.s.equipment.variants?.Brake ?? 0 }).name}
           </small>
         )}
         <select

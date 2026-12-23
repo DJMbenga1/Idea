@@ -6,7 +6,7 @@ import { shareMagazine } from './feed'
 import { inCommand, updateSquad } from './squad'
 import { checkCover, shotHeight } from './posture'
 import { clear, distance, sight, type Point } from './arena'
-import { clamp, last } from './model'
+import { weaponFamily, clamp, last } from './model'
 import { eyeHeight } from './body'
 import { changeStance } from './care'
 import { blocked, experience, perceive, incoming, reaction, note } from './perception'
@@ -113,7 +113,11 @@ export function think(b: Battle, u: Unit) {
   const brace = (!u.advancing && !!best && !u.cover) || behind
   const treating = u.aid?.started
   let next: Unit['stance'] =
-    shouldDuck || (brace && u.s.gun === 3) ? 'Prone' : brace || u.stress > 30 ? 'Crouching' : 'Standing'
+    shouldDuck || (brace && weaponFamily(u.s.gun) === 3)
+      ? 'Prone'
+      : brace || u.stress > 30
+        ? 'Crouching'
+        : 'Standing'
   // A calm gunner stays high enough to see over the obstacle while bracing.
   if (!shouldDuck && !takingRefuge(u) && best && next !== 'Standing') {
     const height = eyeHeight(best, now)

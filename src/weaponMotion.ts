@@ -1,5 +1,5 @@
 import { mix, offset, swapProgress, type Vec } from './body'
-import { clamp } from './model'
+import { weaponFamily, clamp } from './model'
 import type { Unit } from './sim'
 
 function ease(t: number, from: number, to: number) {
@@ -57,7 +57,7 @@ export function workingHand(u: Unit, barrel: (x: number, z?: number) => Vec, hip
   }
   const { reach, pull } = charging(u)
   if (!reach) return hand
-  const rear = u.s.gun === 1
+  const rear = weaponFamily(u.s.gun) === 1
   const handle = offset(
     barrel((rear ? 0.21 : 0.4) - 0.079 * pull, rear ? 0.045 : 0.018),
     0,

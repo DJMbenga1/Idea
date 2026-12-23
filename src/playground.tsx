@@ -53,6 +53,7 @@ import {
   last,
   clock,
   soldier,
+  standardWeapons,
   weapons,
   type Plan,
   type Route,
@@ -384,7 +385,7 @@ function Team({
               value={p.gun}
               onChange={(e) => update(i, { gun: +e.target.value })}
             >
-              {weapons.map((w, id) => (
+              {standardWeapons.map((w, id) => (
                 <option key={w.name} value={id}>
                   {w.name}
                 </option>
@@ -486,7 +487,7 @@ function Team({
                     value={selected.gun}
                     onChange={(e) => update(editing, { gun: +e.target.value })}
                   >
-                    {weapons.map((w, i) => (
+                    {standardWeapons.map((w, i) => (
                       <option key={w.name} value={i}>
                         {w.name}
                       </option>

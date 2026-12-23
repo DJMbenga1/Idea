@@ -1,4 +1,5 @@
 import { stations } from './liaison'
+import { arsenalThresholds, arsenalTier, factions, influenceLead } from './factions'
 import { fits } from './management'
 import { freight, supplyRoute } from './world'
 import { useState } from 'react'
@@ -11,6 +12,7 @@ import {
   Crosshair,
   HardHat,
   Layers,
+  LockKeyhole,
   Radio,
   Shield,
   ScanLine,
@@ -44,7 +46,17 @@ import {
   type Asset,
 } from './logistics'
 import { clearance } from './freight'
-import { dealers, listings, purchase, quotes, resale, sell, supplyTerms } from './market'
+import {
+  dealers,
+  listings,
+  purchase,
+  quotes,
+  resale,
+  rivalTerms,
+  sell,
+  supplier,
+  supplyTerms,
+} from './market'
 import './armory.css'
 
 const icons = {
@@ -60,7 +72,9 @@ const icons = {
   'Trauma bag': BriefcaseMedical,
   Charge: Bomb,
 }
-type View = 'Stores' | 'Dealers' | 'Service'
+const views = ['Stores', 'Dealers', 'Faction gear', 'Service'] as const
+type View = (typeof views)[number]
+const networks = factions.map((side) => ({ side, n: dealers.findIndex((_, i) => supplier(i) === side) }))
 type Filter = Slot | 'All' | 'Ammo'
 function condition(i: Asset) {
   return ['Weapon', 'Helmet', 'Vest'].includes(i.slot) ? i.condition + '%' : ''
@@ -190,36 +204,42 @@ export function Armory({ ui }: { ui: UI }) {
   const mags = items.filter((i) => i.slot === 'Magazine')
   const damaged = c.stores.items.filter((i) => i.condition < 100)
   const position = (i: Asset) => (i.holder === s?.id ? 0 : i.holder == null ? 1 : 2)
-  const visible =
-    view === 'Dealers'
-      ? []
-      : (view === 'Service'
-          ? damaged
-          : c.stores.items.filter((i) => i.holder == null || filter !== 'All')
+  const exclusive = view === 'Faction gear'
+  const side = supplier(network)
+  const nextTier = side ? arsenalTier(c.management.arsenal[side]) + 1 : 0
+  const buying = view === 'Dealers' || exclusive
+  const visible = buying
+    ? []
+    : (view === 'Service' ? damaged : c.stores.items.filter((i) => i.holder == null || filter !== 'All'))
+        .filter((i) => filter === 'All' || filter === i.slot)
+        .sort((a, b) =>
+          view === 'Service'
+            ? a.condition - b.condition
+            : position(a) - position(b) || b.id.localeCompare(a.id),
         )
-          .filter((i) => filter === 'All' || filter === i.slot)
-          .sort((a, b) =>
-            view === 'Service'
-              ? a.condition - b.condition
-              : position(a) - position(b) || b.id.localeCompare(a.id),
-          )
-  const offers =
-    view !== 'Dealers'
-      ? []
-      : dealers
-          .map((dealer, n) => ({ dealer, n, terms: supplyTerms(c, n) }))
-          .filter(({ n }) => network === -1 || network === n)
-          .sort((a, b) => Number(!!b.terms) - Number(!!a.terms))
-          .flatMap(({ dealer, n, terms }) =>
-            listings(c, n)
-              .filter((o) => filter === 'All' || filter === o.slot)
-              .sort((a, b) => Number(!!b.issue) - Number(!!a.issue))
-              .map((o) => ({ dealer, n, terms, o })),
-          )
+  const offers = !buying
+    ? []
+    : dealers
+        .map((dealer, n) => ({ dealer, n, terms: supplyTerms(c, n), rival: rivalTerms(c, n) }))
+        .filter(({ n }) => network === -1 || network === n)
+        .sort((a, b) => Number(!!b.terms) - Number(!!a.terms))
+        .flatMap(({ dealer, n, terms, rival }) =>
+          listings(c, n, exclusive ? 'faction' : 'shop')
+            .filter((o) => filter === 'All' || filter === o.slot)
+            .sort((a, b) =>
+              exclusive ? a.required - b.required : Number(!!b.issue) - Number(!!a.issue),
+            )
+            .map((o) => ({ dealer, n, terms, rival, o })),
+        )
   function show(v: View, f: Filter) {
     open(v)
     focus(f)
-    choose(-1)
+    const lead = influenceLead(c.management.influence)
+    choose(
+      v === 'Faction gear'
+        ? dealers.findIndex((_, i) => supplier(i) === (lead?.leader ?? 'Drevnik'))
+        : -1,
+    )
     notify(undefined)
   }
   return (
@@ -370,56 +390,93 @@ export function Armory({ ui }: { ui: UI }) {
       </section>
       <section className="panel kitStock">
         <div className="stockTabs">
-          {(['Stores', 'Dealers', 'Service'] as const).map((v) => (
+          {views.map((v) => (
             <button key={v} aria-pressed={view === v} onClick={() => show(v, 'All')}>
               {v}
               {v === 'Service' && damaged.length > 0 && ' · ' + damaged.length}
             </button>
           ))}
         </div>
-        <div className="stockFilters">
-          <select
-            aria-label="Item type"
-            value={filter}
-            onChange={(e) => {
-              focus(e.target.value as Filter)
-              notify(undefined)
-            }}
-          >
-            <option value="All">All items</option>
-            {[...slots, 'Ammo'].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-          {view === 'Dealers' ? (
-            <select
-              aria-label="Supply network"
-              value={network}
-              onChange={(e) => {
-                choose(+e.target.value)
-                notify(undefined)
-              }}
-            >
-              <option value={-1}>All networks</option>
-              {dealers.map((d, n) => (
-                <option value={n} key={n}>
-                  {d.name}
-                </option>
+        {exclusive ? (
+          <div className="factionSuppliers" role="group" aria-label="Faction gear">
+            {networks.map(({ side, n }) => {
+              const score = c.management.arsenal[side]
+              return (
+                <button
+                  key={side}
+                  aria-pressed={network === n}
+                  style={{ color: stations[side].color }}
+                  onClick={() => {
+                    choose(n)
+                    notify(undefined)
+                  }}
+                >
+                  {side}
+                  <span>
+                    {['New contact', 'Known', 'Trusted', 'Preferred', 'Full access'][arsenalTier(score)]}
+                  </span>
+                  <div className="unlocks" aria-hidden="true">
+                    {arsenalThresholds.map((target, i) => {
+                      const start = arsenalThresholds[i - 1] ?? 0
+                      const fill = Math.max(0, Math.min(1, (score - start) / (target - start)))
+                      return (
+                        <i key={i}>
+                          <b style={{ width: fill * 100 + '%' }} />
+                        </i>
+                      )
+                    })}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          <>
+            <div className="stockFilters">
+              <select
+                aria-label="Item type"
+                value={filter}
+                onChange={(e) => {
+                  focus(e.target.value as Filter)
+                  notify(undefined)
+                }}
+              >
+                <option value="All">All items</option>
+                {[...slots, 'Ammo'].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+              {view === 'Dealers' ? (
+                <select
+                  aria-label="Supply network"
+                  value={network}
+                  onChange={(e) => {
+                    choose(+e.target.value)
+                    notify(undefined)
+                  }}
+                >
+                  <option value={-1}>All networks</option>
+                  {dealers.map((d, n) => (
+                    <option value={n} key={n}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <button onClick={() => show('Dealers', filter)}>
+                  Buy {filter === 'All' ? 'supplies' : filter.toLowerCase()} ↗
+                </button>
+              )}
+            </div>
+            <div className="looseRounds">
+              {calibers.map((a) => (
+                <span key={a}>
+                  {a} <b>{c.stores.loose[a]}</b>
+                </span>
               ))}
-            </select>
-          ) : (
-            <button onClick={() => show('Dealers', filter)}>
-              Buy {filter === 'All' ? 'supplies' : filter.toLowerCase()} ↗
-            </button>
-          )}
-        </div>
-        <div className="looseRounds">
-          {calibers.map((a) => (
-            <span key={a}>
-              {a} <b>{c.stores.loose[a]}</b>
-            </span>
-          ))}
-        </div>
+            </div>
+          </>
+        )}
         {receipt && (
           <div className="receipt" role="status">
             {receipt.name} · {receipt.arrival ? 'Due ' + date(receipt.arrival) : 'added to stores'}
@@ -435,11 +492,12 @@ export function Armory({ ui }: { ui: UI }) {
           </div>
         )}
         <div className="stockScroll" key={[view, filter, network, s?.id].join('/')}>
-          {view === 'Dealers' ? (
+          {buying ? (
             <>
               {!offers.length && <p>No matching offers. Try another network.</p>}
-              {offers.map(({ dealer, n, terms, o }, index) => {
+              {offers.map(({ dealer, n, terms, rival, o }, index) => {
                 const product = spec(o)
+                const hold = 'faction' in dealer && clearance(c, dealer.faction)
                 return (
                   <div key={o.key}>
                     {offers[index - 1]?.n !== n && (
@@ -460,16 +518,30 @@ export function Armory({ ui }: { ui: UI }) {
                               : 'Priority allocation'}
                           </div>
                         )}
-                        <small>
-                          {dealer.note} · {places[supplyRoute[n]]} freight {freight(c, n)}%
-                        </small>
-                        {'faction' in dealer && (
+                        {rival && (
+                          <div className="supplyBenefit red">
+                            Rival supplier · +{rival.markup}% · Limited stock
+                          </div>
+                        )}
+                        {exclusive && nextTier <= arsenalThresholds.length && (
+                          <small>
+                            Paid work builds access. Bigger fights, higher risk, more kills and larger
+                            fees fill the bar faster.
+                          </small>
+                        )}
+                        {!exclusive && (
+                          <small>
+                            {dealer.note} · {places[supplyRoute[n]]} freight {freight(c, n)}%
+                          </small>
+                        )}
+                        {'faction' in dealer && (!exclusive || hold) && (
                           <div className="importNote">
-                            {c.day === 1
-                              ? 'Buy local stock now or order at 20% off. '
-                              : 'Prepaid imports. '}
-                            {clearance(c, dealer.faction) ? (
-                              <span className="red">Hold likely · {clearance(c, dealer.faction)}</span>
+                            {!exclusive &&
+                              (c.day === 1
+                                ? 'Buy local stock now or order at 20% off. '
+                                : 'Prepaid imports. ')}
+                            {hold ? (
+                              <span className="red">Hold likely · {hold}</span>
                             ) : (
                               'Opposing paid work will delay orders.'
                             )}
@@ -481,44 +553,59 @@ export function Armory({ ui }: { ui: UI }) {
                       <div className="stockName">
                         <b>{product.name}</b>
                         <span>{o.condition < 100 ? o.condition + '%' : ''}</span>
-                        <span>{o.left} left</span>
+                        {o.locked ? (
+                          <span className="gearLock">
+                            <LockKeyhole size={13} />
+                            {o.required === nextTier ? 'Next unlock' : 'Locked'}
+                          </span>
+                        ) : o.withheld ? (
+                          <span className="red">Withheld today</span>
+                        ) : (
+                          <span>{o.left} left</span>
+                        )}
                       </div>
                       <small>
                         {product.detail}
                         {o.slot === 'Weapon' ? ' · includes 3 full mags' : ''}
+                        {o.locked && ' · ' + product.kg + ' kg'}
                       </small>
-                      <div className="stockActions">
-                        {quotes(c, n, o.price).map(({ price, delivery }) => {
-                          const scheduled = delivery > c.day
-                          return (
-                            <button
-                              key={delivery}
-                              disabled={!fits(c, o.slot) || !o.left || price > c.funds}
-                              onClick={() => {
-                                change((d) => {
-                                  purchase(d, n, o.key, scheduled)
-                                })
-                                notify({
-                                  name: product.name,
-                                  slot: o.slot,
-                                  arrival: scheduled ? delivery : undefined,
-                                })
-                              }}
-                            >
-                              {!fits(c, o.slot)
-                                ? 'Depot full'
-                                : !o.left
-                                  ? 'Sold out'
-                                  : scheduled
-                                    ? 'Order'
-                                    : 'Buy now'}{' '}
-                              {cash(price)}
-                              {scheduled ? ' · ' + date(delivery).slice(0, 6) : ''}
-                            </button>
-                          )
-                        })}
-                        {o.slot !== 'Ammo' && <span>{product.kg} kg</span>}
-                      </div>
+                      {!o.locked && (
+                        <div className="stockActions">
+                          {quotes(c, n, o.price).map(({ price, delivery }) => {
+                            const scheduled = delivery > c.day
+                            return (
+                              <button
+                                key={delivery}
+                                disabled={!fits(c, o.slot) || !o.left || price > c.funds}
+                                onClick={() => {
+                                  change((d) => {
+                                    purchase(d, n, o.key, scheduled)
+                                  })
+                                  notify({
+                                    name: product.name,
+                                    slot: o.slot,
+                                    arrival: scheduled ? delivery : undefined,
+                                  })
+                                }}
+                              >
+                                {o.withheld
+                                  ? 'Restricted'
+                                  : !fits(c, o.slot)
+                                    ? 'Depot full'
+                                    : !o.left
+                                      ? 'Sold out'
+                                      : scheduled
+                                        ? 'Order'
+                                        : 'Buy now'}{' '}
+                                {cash(price)}
+                                {scheduled ? ' · ' + date(delivery).slice(0, 6) : ''}
+                              </button>
+                            )
+                          })}
+                          {!!o.required && !exclusive && <span>Faction gear</span>}
+                          {o.slot !== 'Ammo' && <span>{product.kg} kg</span>}
+                        </div>
+                      )}
                     </article>
                   </div>
                 )
@@ -541,7 +628,7 @@ export function Armory({ ui }: { ui: UI }) {
             </>
           )}
         </div>
-        {view === 'Dealers' && (
+        {buying && (
           <div className="stockHint">
             <button onClick={() => ui.go('Freight')}>[L] Freight ↗</button>
           </div>

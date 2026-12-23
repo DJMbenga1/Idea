@@ -1,3 +1,4 @@
+import { weaponFamily } from './model'
 import { altitude, distance, sight, type Point } from './arena'
 import { knownDown } from './cooperation'
 import { launchPoint } from './posture'
@@ -48,7 +49,7 @@ export function followUp(b: Battle, u: Unit) {
   // Space short bursts out over the crossing. The normal weapon cooldown
   // still applies outside the call, and each shot checks aim and safety.
   const pause =
-    (u.s.gun === 2 ? 1.4 : u.s.gun === 3 ? 0.8 : 0.96) +
+    (weaponFamily(u.s.gun) === 2 ? 1.4 : weaponFamily(u.s.gun) === 3 ? 0.8 : 0.96) +
     (u.trait === 'Methodical' || u.trait === 'Cautious' ? 0.18 : 0) +
     u.heat * 0.26
   return b.time - u.lastShot >= pause
@@ -79,7 +80,7 @@ export function lastSighting(b: Battle, u: Unit): Point | undefined {
   if (
     u.target ||
     u.trait === 'Cautious' ||
-    u.s.gun === 2 ||
+    weaponFamily(u.s.gun) === 2 ||
     b.time - u.lastThreat < 0.7 ||
     u.stress > 32
   )

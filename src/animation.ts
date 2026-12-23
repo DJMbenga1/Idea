@@ -8,7 +8,7 @@ import { loadKg } from './handling'
 import { startlePose } from './experience'
 import { altitude, elevation, type Terrain } from './arena'
 import { blendPose, joint, mix, offset, pose, stanceProgress, type Vec } from './body'
-import { clamp, weapons } from './model'
+import { weaponFamily, clamp, weapons } from './model'
 import { collapse } from './ragdoll'
 import { trackContacts } from './fallContacts'
 import type { Battle, Unit } from './sim'
@@ -215,7 +215,7 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   if (free && u.target && !u.reload && !u.jam && u.aimed > 0 && time >= u.stunnedUntil) {
     const t = clamp(u.aimed / 0.26, 0, 1)
     const aim = t * t * (3 - 2 * t) * (1 - 0.68 * duck)
-    const sight = [0.081, 0.123, 0.112, 0.081][u.s.gun]
+    const sight = [0.081, 0.123, 0.112, 0.081][weaponFamily(u.s.gun)]
     const raw = p.barrel
     const tip = raw(weapons[u.s.gun].length)
     const pitch = aim * (upright + crouched) * (sight > 0.1 ? 0.028 : 0.055)

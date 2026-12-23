@@ -43,7 +43,12 @@ test('paid jobs direct extra stock, upgrades and discounts to the leading suppli
     assert.ok(strong[0].price < first[0].price)
     assert.ok(strong[0].left > first[0].left)
     assert.ok(strong.some((o) => o.issue?.grade === 2 && o.slot === 'Weapon'))
-    for (const k of [0, 1, 2, 3]) if (k !== n) assert.deepEqual(listings(c, k), old[k])
+    for (const k of [0, 1, 2]) {
+      if (k === n) continue
+      const rival = listings(c, k)
+      assert.ok(rival.every((o, i) => o.price > old[k][i].price && o.left < old[k][i].left))
+    }
+    assert.deepEqual(listings(c, 3), old[3])
     for (let day = 2; day <= 21; day++) {
       c.day = day
       assert.ok(listings(c, n).every((o) => o.left > 0))

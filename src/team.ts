@@ -31,7 +31,7 @@ import {
 import { fix, sameLevel } from './evidence'
 import { inCommand } from './squad'
 import { distance, sight, type Point } from './arena'
-import { last } from './model'
+import { weaponFamily, last } from './model'
 import { experience, note, reaction } from './psychology'
 import type { Contact, Message } from './perception'
 import { hz, type Battle, type Unit } from './sim'
@@ -174,7 +174,7 @@ export function transmit(
       area: 0,
       last: -1,
       focus: c.number,
-      budget: u.s.gun === 3 ? 12 : u.trait === 'Cautious' ? 5 : 8,
+      budget: weaponFamily(u.s.gun) === 3 ? 12 : u.trait === 'Cautious' ? 5 : 8,
     }
   }
   b.signals.push(call)
@@ -870,7 +870,7 @@ export function requestCover(b: Battle, u: Unit, contact?: Contact, rescue?: 'Re
       now - contact.at > 1.5 ||
       now - u.lastThreat < 1.2 ||
       now - u.mind.chosenAt < (u.s.role === 'Mover' ? 0.4 : 0.75) ||
-      (u.s.gun === 3 && u.s.role !== 'Mover') ||
+      (weaponFamily(u.s.gun) === 3 && u.s.role !== 'Mover') ||
       distance(u, contact) < 13
     )
       return

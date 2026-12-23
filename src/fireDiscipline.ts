@@ -1,4 +1,5 @@
 import { distance } from './arena'
+import { weaponFamily } from './model'
 import { currentContact, experience } from './perception'
 import { aggression } from './readiness'
 import type { Battle, Unit } from './sim'
@@ -18,7 +19,8 @@ export function waitForFooting(b: Battle, u: Unit, v: Unit) {
   const range = distance(u, v)
   const bold = u.trait === 'Assertive'
   const deliberate = u.trait === 'Methodical' || u.trait === 'Cautious'
-  const heavy = u.s.gun === 2 || u.s.gun === 3
+  const family = weaponFamily(u.s.gun)
+  const heavy = family === 2 || family === 3
   const close = (bold ? 18 : deliberate ? 11 : 14) - (heavy ? 2 : 0)
   // Only react to this observer's own confirmed sighting or a received task.
   // A guard should not leave a teammate uncovered waiting for a perfect shot.

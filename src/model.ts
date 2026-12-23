@@ -10,7 +10,7 @@ export const attributes = [
   'Fieldcraft',
 ] as const
 export type Skill = (typeof attributes)[number]
-export const weapons = [
+export const standardWeapons = [
   {
     name: 'AKM',
     length: 0.98,
@@ -72,10 +72,96 @@ export const weapons = [
     weight: 5.1,
   },
 ]
+// Weapon IDs are stored in saves and recordings. Each new model shares a
+// platform with a standard weapon for magazines, role, sound and animation.
+const variants = [
+  {
+    family: 1,
+    name: 'M16A2',
+    type: 'Assault rifle',
+    stock: 0x29372d,
+    price: 1390,
+    length: 1.0,
+    weight: 3.5,
+    speed: 925,
+    spread: 0.74,
+    kick: 0.014,
+    penetration: 0.96,
+  },
+  {
+    family: 2,
+    name: 'M21',
+    stock: 0x4f3525,
+    price: 2010,
+    length: 1.12,
+    weight: 5.15,
+    speed: 865,
+    spread: 0.39,
+    kick: 0.028,
+    interval: 1.8,
+  },
+  {
+    family: 0,
+    name: 'AKMS',
+    stock: 0x493633,
+    price: 1120,
+    length: 0.88,
+    weight: 3.3,
+    spread: 0.92,
+    kick: 0.019,
+    interval: 1.48,
+  },
+  {
+    family: 3,
+    name: 'Sokol-82',
+    stock: 0x7d3921,
+    price: 2080,
+    weight: 5.5,
+    speed: 775,
+    spread: 1.06,
+    kick: 0.016,
+    burst: 6,
+    interval: 1.86,
+    penetration: 1.12,
+  },
+  {
+    family: 1,
+    name: 'Orna K-80',
+    stock: 0x666338,
+    price: 1270,
+    length: 0.79,
+    weight: 2.65,
+    speed: 805,
+    spread: 0.88,
+    kick: 0.013,
+    interval: 1.36,
+  },
+  {
+    family: 2,
+    name: 'Drava M83',
+    stock: 0x656446,
+    price: 1800,
+    length: 1.04,
+    weight: 3.95,
+    speed: 835,
+    spread: 0.51,
+    kick: 0.029,
+    interval: 1.6,
+  },
+]
+export const weapons = [
+  ...standardWeapons,
+  ...variants.map((v) => ({ ...standardWeapons[v.family], ...v })),
+]
+export const weaponFamily = (model: number) => variants[model - standardWeapons.length]?.family ?? model
+export const weaponStock = (model: number) => variants[model - standardWeapons.length]?.stock
 // The 7.62×39 AKM and RPK accept each other's box magazines. A shared
 // cartridge alone is not sufficient to establish magazine compatibility.
-export const acceptsMagazine = (gun: number, model: number) =>
-  gun === model || (gun === 0 && model === 3) || (gun === 3 && model === 0)
+export function acceptsMagazine(gun: number, model: number) {
+  const a = weaponFamily(gun)
+  const b = weaponFamily(model)
+  return a === b || (a === 0 && b === 3) || (a === 3 && b === 0)
+}
 // Nominal empty box mass in kilograms. The longer 40-round box has a
 // heavier body. The old 45-round simulation retains its original mass.
 export const magazineKg = (capacity?: number) => (capacity === 40 ? 0.26 : 0.18)
@@ -237,7 +323,7 @@ export function soldier(id: number): Soldier {
 }
 export const weaponRoles = ['Rifleman', 'Assault', 'Marksman', 'Gunner'] as const
 export function soldierRole(s: Pick<Soldier, 'medic' | 'demolition' | 'gun'>) {
-  return s.medic ? 'Medic' : s.demolition ? 'Demolition' : weaponRoles[s.gun]
+  return s.medic ? 'Medic' : s.demolition ? 'Demolition' : weaponRoles[weaponFamily(s.gun)]
 }
 export function role(s: Soldier, leader: number) {
   if (!s.guns.length) return 'Unarmed'

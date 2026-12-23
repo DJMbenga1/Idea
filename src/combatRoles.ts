@@ -1,4 +1,4 @@
-import { weaponRoles } from './model'
+import { weaponFamily, weaponRoles } from './model'
 import { distance, sight, type Point } from './arena'
 import { eyeHeight } from './body'
 import type { Battle, Unit } from './sim'
@@ -11,7 +11,7 @@ export function combatRole(b: Battle, u: Unit) {
     if (u.medic) return 'Medic'
     if (u.s.demolition) return 'Demolition'
   }
-  return weaponRoles[u.s.gun]
+  return weaponRoles[weaponFamily(u.s.gun)]
 }
 
 export function roleSuffix(b: Battle, u: Unit) {
@@ -74,7 +74,7 @@ export function targetFactors(
   const role = combatRole(b, u)
   if (role === 'Marksman' && range >= 12)
     return {
-      'Marksman · support weapon': v.s.gun === 3 ? 18 : 0,
+      'Marksman · support weapon': weaponFamily(v.s.gun) === 3 ? 18 : 0,
       'Marksman · active shooter': firing ? 10 : 0,
       'Marksman · steady target': !v.moving && v.stance !== 'Prone' ? 6 : 0,
     }

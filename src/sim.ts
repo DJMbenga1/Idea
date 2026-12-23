@@ -84,6 +84,7 @@ import {
   type Soldier,
   type Temperament,
   temperaments,
+  weaponFamily,
 } from './model'
 import { arena, objective, Paths, distance, clear, altitude, sight, type Box, type Point } from './arena'
 import { advanceRounds, fly, vitals, type Impact } from './physics'
@@ -1284,8 +1285,10 @@ export class Battle {
       (0.04 - u.s.stats.Marksmanship * 0.00145) *
       gun.spread *
       (1 - (u.s.equipment?.weaponTuning?.spread ?? 0) / 100) *
-      ((this.revision >= 38 ? u.mind.weapon?.optic : u.s.equipment?.optic) ? 0.86 : 1) *
-      (1 - edge(u.s, u.s.gun === 3 ? 'Machine guns' : 'Rifle proficiency') * 0.022) *
+      ((this.revision >= 38 ? u.mind.weapon?.optic : u.s.equipment?.optic)
+        ? (u.s.equipment?.opticFactor ?? 0.86)
+        : 1) *
+      (1 - edge(u.s, weaponFamily(u.s.gun) === 3 ? 'Machine guns' : 'Rifle proficiency') * 0.022) *
       (u.stance === 'Prone' ? 0.69 : u.stance === 'Crouching' ? 0.83 : 1) *
       (1 - Math.min(u.s.ops, 20) * 0.005) *
       (1 +
@@ -1302,7 +1305,7 @@ export class Battle {
     const vertical = jitter() * error * 0.73 + u.rise
     const dir = Math.atan2(point.y - muzzle.y, point.x - muzzle.x) + lateral
     const aim = v ? (shotHeight(this, u, v) ?? aimHeight(v, this.time)) : (height ?? 1.2)
-    if (this.roleRevision >= 1 && u.s.gun === 3) u.burstHeight = aim
+    if (this.roleRevision >= 1 && weaponFamily(u.s.gun) === 3) u.burstHeight = aim
     const dz = altitude(this.terrain, point) + aim - muzzle.z
     const pitch =
       Math.atan2(dz, Math.max(range, 0.01)) + (4.905 * range) / (gun.speed * gun.speed) + vertical

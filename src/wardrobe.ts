@@ -182,7 +182,16 @@ export type Kit = ReturnType<typeof fieldKit>
 
 export function wornKit(s: Soldier, side: 0 | 1): Kit {
   const kit = fieldKit(s, side)
-  return s.equipment?.helmet ? { ...kit, cover: 'steel', hat: 0x80805a, helmetTrim: 'plain' } : kit
+  const variants = s.equipment?.variants
+  if (variants?.Vest) kit.vest = variants.Vest === 1 ? 0x876743 : 0x3e5949
+  if (variants?.Pack) {
+    kit.canvas = 0x899452
+    kit.pack = 'side'
+  }
+  if (!s.equipment?.helmet) return kit
+  return variants?.Helmet
+    ? { ...kit, cover: 'covered', hat: woodland, helmetTrim: 'scrim' }
+    : { ...kit, cover: 'steel', hat: 0x80805a, helmetTrim: 'plain' }
 }
 
 // Older sector records only stored the portrait index.

@@ -388,7 +388,7 @@ Existing saves can continue. New contracts record the patrol’s approach and th
 
 Each departure reaches Orna the next morning. Orders from one supplier on the same day share a manifest. Weapons reserve four depot slots including the three loaded magazines. Until the quartermaster signs for a shipment, you cannot issue or resell it. **L** still selects the flare in battle.
 
-**The choice at the checkpoint.** Try ordering a CAR-15 on Atlantic Line, then completing a paid Soviet patrol before it arrives. The briefing warns you that the U.S. liaison will hold the order. Rival control of the transit point, an opposing retainer, a lead of two paid jobs for the other side or supplier standing of −2 or worse can also block clearance on arrival.
+**The choice at the checkpoint.** Try ordering a CAR-15 on Atlantic Line, then completing a paid Soviet patrol before it arrives. The briefing warns you that the U.S. liaison will hold the order. Rival control of the transit point, an opposing retainer, a strong influence lead for the rival foreign office or supplier standing of −2 or worse can also block clearance on arrival.
 
 - Request a military escort for delivery the next day. Filing the certificate costs one point of standing with the opposing side.
 - Pay a neutral carrier 10% of the invoice, rounded up with a $40 minimum. Delivery takes two more days.
@@ -402,7 +402,7 @@ The routes, schedules, rates and clearance rules are fictional assumptions for D
 
 **14 March 1986, Orna bridge.** Press **2** and open the cable from Evan Hayes. He wants a better day rate after the evacuation. Negotiate in $5 steps, promise a hearing in seven days, offer a promotion or refuse. An acting deputy gets first consideration for the second post during deployment. Formal promotion still uses the service and qualification rules. Voss is close to Hayes, so watch what happens to both men. A higher rate can bring a matching request, an appointment can cause a rivalry, and refusal can trigger a retention demand.
 
-- **USA / Drevnik / USSR.** The top bar starts evenly split. Every paid job increases your client’s share. Higher risk, kills by your operators and larger fees give it more weight. A partial rescue counts at reduced weight. Rest, unpaid missions, Playground battles and replays leave influence unchanged. Rivals train stronger patrols as they fall behind and can send up to two additional fighters. Old saves estimate starting influence from paid job counts. After a two-job lead the liaison office can offer a four-day retainer. Taking opposing work during that period costs $1,200, including withdrawal. Click the bar to check contracts. Standing still determines offers and import prices.
+- **USA / Drevnik / USSR.** The top bar starts evenly split. Every paid job increases your client’s share. Higher risk, larger opposing forces, kills by your operators and larger fees give it more weight. A partial rescue counts at reduced weight. Rest, unpaid missions, Playground battles and replays leave influence unchanged. Rivals train stronger patrols as they fall behind and can send up to two additional fighters. Old saves estimate starting influence from paid job counts. After a two-job lead the liaison office can offer a four-day retainer. Taking opposing work during that period costs $1,200, including withdrawal. Click the bar to check contracts. Standing still determines offers and import prices.
 - **2 · Inbox.** Search cables, filter pending requests and bookmark important traffic. Only answered or informational cables can be archived. Reply before the displayed date. Advancing the day and taking an operation both move the clock. Ignoring pay disputes hurts morale across actual relationships.
 - **H · HQ.** Service contracts last 14, 28 or 56 days. Signing costs $5 per day of validity up front. Win bonuses and high-risk allowances are paid to deployed operators only. Expiry ends allowances and puts the operator on a casual rate at an extra $10 a day. Confidence below 40 costs two morale per day and loyalty below 40 costs four.
 - **Sick bay.** Standard care is included in the field bill. A surgical referral can clear someone earlier. Supervised rehabilitation improves confidence and shortens residual injury. Neither erases permanent impairments. The full medical history remains in Personnel.
@@ -521,7 +521,7 @@ Press **6** at base. Select Voss and issue the steel helmet from **Stores**. Rot
 
 - **Stores** opens on unassigned gear. Select a loadout slot to see the selected operator’s issue, spares and teammates’ assignments. A new recruit brings a weapon, five full magazines, a radio, a pack and a dressing. Each founding company also has a spare helmet, two dressings and 180 loose rounds.
 - **Magazines** keep their own serials and round counts. AKM and RPK magazines are interchangeable and draw from the same 7.62×39 stock. The CAR-15 uses 5.56×45 and the M14 uses 7.62×51. Fill or unload a single magazine, or use **Top up** to draw loose rounds for all issued magazines. Changing weapons returns incompatible magazines and draws up to five loaded ones that fit. A working weapon and at least one loaded magazine are required for deployment, including reserves.
-- **Carrying capacity** is 12 kg, or 22 kg with a pack. Load affects movement and fatigue. Each operator can carry up to eight magazines and four dressings. Medics still treat wounds faster. Assigning a medic consumes no supplies and creates no extra dressings.
+- **Carrying capacity** is 12 kg without a pack, 22 kg with a field pack and 26 kg with the Drava patrol pack. Load affects movement and fatigue. Each operator can carry up to eight magazines and four dressings. Medics still treat wounds faster. Assigning a medic consumes no supplies and creates no extra dressings.
 - **Protection and support.** A helmet reduces head impact energy according to its condition. Vest damage persists in individual front and back zones. The displayed vest condition is the weakest zone. A radio enables contact reports, calls for aid, cover requests and long-range formation orders. Without one, a soldier can still follow close visual signals. Optics reduce spread and brakes reduce recoil.
 
 ### Supply and recovery
@@ -535,6 +535,20 @@ Press **6** at base. Select Voss and issue the steel helmet from **Stores**. Rot
 | USSR | Volga Export | AKMs and RPKs with less recoil, plus reinforced helmets |
 
 A lead unlocks **Select** weapons and protection. A dominant lead brings **Elite** issue. Check a listing for the exact improvement. On the loadout, one star marks Select and two mark Elite. A purchase locks the grade and price, including freight still in transit. Changing clients affects future offers. Repairs keep existing upgrades.
+
+**Faction gear.** Press **6 → Faction gear** to see how close you are to each client’s next unlock. Every paid contract adds permanent progress with that client. Higher risk, larger opposing forces, more kills and larger fees give you more progress, using the same weight as the influence bar. Partial rescues earn a share. A small patrol may fill part of a segment. A major operation can unlock several items at once. The Inbox announces each unlock.
+
+Older saves use the signed contracts and kills in your debriefs. Paid work that has already dropped out of the archive earns the weight of a routine patrol.
+
+| Client | Known | Trusted | Preferred | Full access |
+| --- | --- | --- | --- | --- |
+| USA | Starfire 4× optic | M16A2 | PASGT helmet | M21 |
+| Drevnik | Drava patrol pack | Orna K-80 | Civil Guard vest | Drava M83 |
+| USSR | Buran brake | AKMS | 6B3 vest | Sokol-82 |
+
+The M16A2 and Orna K-80 take CAR-15 magazines. The M21 and Drava M83 take M14 magazines. The AKMS and Sokol-82 accept both AKM and RPK magazines.
+
+You keep access when you switch clients. The further your leading client pulls ahead of each rival, the more that rival charges, up to 90% extra. Both rival dealers reduce daily quantities and may withhold individual items for the day, including exclusives. Check the dealer heading for the current surcharge. Orna still restocks ammunition, magazines and dressings daily. Karsk never sells exclusive models.
 
 **Dealers** refresh daily. Orna Supply stocks essentials. Atlantic Line and Volga Export offer different imports, with prices and availability affected by standing after opening day. Karsk Surplus carries single lots, including worn weapons and armor. Track scheduled imports in **Freight [L]**. A weapon purchase includes three full magazines. Separate magazines arrive empty. Loose rounds come in boxes of 60. Selling a spare magazine returns its contents to stores. Purchases, repairs and sales appear in Finances.
 

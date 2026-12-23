@@ -4,7 +4,7 @@ import type { Foreign } from './factions'
 import type { Company } from './campaign'
 import { addAsset, caliber, spec, type Product } from './logistics'
 import { roadClosure } from './frontline'
-import { cash, clamp, date, places, weapons } from './model'
+import { weaponFamily, cash, clamp, date, places, weapons } from './model'
 import { post } from './ledger'
 
 export const routes = {
@@ -65,13 +65,13 @@ export function arrival(day: number, client: Foreign) {
 
 function customs(c: Company, client: Foreign, foreignJobs?: number) {
   const { gate, opposite } = routes[client]
-  const { retainer, work } = c.management
+  const { retainer, work, influence } = c.management
   if (c.control[gate] === opposite) return places[gate] + ' is under ' + opposite + ' control.'
   if (retainer?.client === opposite && retainer.until > c.day)
     return 'An exclusive ' + opposite + ' undertaking is in force.'
   if (c.standing[client] <= -2) return client + ' liaison standing is −2 or lower.'
-  if (work[opposite] - work[client] >= 2)
-    return 'The ' + opposite + ' desk leads by at least two paid operations.'
+  if (influence[opposite] - influence[client] >= 0.2)
+    return 'The ' + opposite + ' desk has a clear influence lead.'
   if (foreignJobs != null && work[opposite] > foreignJobs)
     return 'Your company accepted payment from ' + opposite + ' while the goods were in transit.'
   return ''
@@ -129,7 +129,7 @@ export function receive(c: Company, item: Cargo, source: string) {
   if (item.issue) asset.issue = { ...item.issue }
   if (slot === 'Weapon')
     for (let i = 0; i < 3; i++)
-      addAsset(c, 'Magazine', source, model, undefined, 100, weapons[model].mag)
+      addAsset(c, 'Magazine', source, weaponFamily(model), undefined, 100, weapons[model].mag)
   return asset
 }
 function unload(c: Company, f: Manifest) {

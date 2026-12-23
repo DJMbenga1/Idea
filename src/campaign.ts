@@ -79,6 +79,7 @@ import {
   type Soldier,
   type RecordBattle,
   type Ruin,
+  weaponFamily,
 } from './model'
 import { saveSector, type Sector } from './sector'
 import { rescueReport, rescued } from './lifeline'
@@ -388,7 +389,7 @@ export function equip(c: Company, id: number, item: number) {
   let asset = c.stores.items.find((i) => i.holder == null && i.slot === slot && i.model === model)
   if (!asset) {
     if (openFreight(c).some((f) => f.items.some((i) => i.slot === slot && i.model === model))) return
-    const importer = slot === 'Weapon' && (model === 0 || model === 3) ? 2 : 1
+    const importer = slot === 'Weapon' && [0, 3].includes(weaponFamily(model)) ? 2 : 1
     for (const network of [0, importer]) {
       const offer = listings(c, network).find((o) => o.slot === slot && o.model === model && o.left)
       if (!offer) continue
@@ -987,7 +988,7 @@ export function settle(c: Company, b: Battle) {
   if (income) post(c, m.name + ' · ' + m.client, income)
   cost += medical
   if (cost) post(c, m.name + (supplies ? ' · treatment' : ' · medical & ammunition'), -cost)
-  creditJob(
+  const weight = creditJob(
     c.management.influence,
     m,
     income,
@@ -998,7 +999,7 @@ export function settle(c: Company, b: Battle) {
     field.map((u) => participants.get(u.s.id)!),
     m,
     win,
-    income > 0,
+    weight,
     medical,
   )
   c.reports.unshift({

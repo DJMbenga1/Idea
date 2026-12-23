@@ -1,3 +1,4 @@
+import { weaponFamily } from './model'
 import type { combatRole } from './combatRoles'
 import { clear, distance, radius, sight, type Point } from './arena'
 import { stops } from './cover'
@@ -33,7 +34,7 @@ export type Announcement = {
 export function roleFit(u: Unit, specialty?: ReturnType<typeof combatRole>) {
   if (u.s.role === 'Mover') return 8
   if (u.s.role === 'Guard') return -8
-  if (u.s.gun === 3) return -6
+  if (weaponFamily(u.s.gun) === 3) return -6
   const role = specialty === 'Assault' ? 4 : specialty === 'Marksman' ? -3 : 0
   const trait =
     u.trait === 'Assertive'

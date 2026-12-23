@@ -15,7 +15,7 @@ import { reconsider, hesitating, reaction } from './psychology'
 import { planCover } from './cover'
 import { searchPoint } from './memory'
 import { clear, distance, radius, sight } from './arena'
-import { clamp, last, weapons, type Temperament } from './model'
+import { weaponFamily, clamp, last, weapons, type Temperament } from './model'
 import { condition } from './care'
 import { rememberDuring, applyHabit, signed, rapport } from './social'
 import { bearing, certainty, currentContact, experience, note, tag, type Option } from './perception'
@@ -509,7 +509,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           (previous?.startsWith('Engage') || previous === 'Check contact')
             ? -14
             : 0,
-        'Moving shot': u.target ? (u.s.gun === 3 ? -21 : -7) : 0,
+        'Moving shot': u.target ? (weaponFamily(u.s.gun) === 3 ? -21 : -7) : 0,
         Fatigue: -u.fatigue * 0.18,
       },
     )
@@ -536,7 +536,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           ? 'Stay back for a precise shot.'
           : contact.cue === 'Firing this way'
             ? 'Incoming fire makes this the most urgent threat.'
-            : u.s.gun === 3
+            : weaponFamily(u.s.gun) === 3
               ? 'Brace the support weapon for a steadier burst.'
               : distance(u, contact) < 12
                 ? 'The contact is close. Stop for a clear shot.'
@@ -566,7 +566,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         'Covering teammate': covering ? 21 : 0,
         'Close range': distance(u, contact) < 12 ? 17 : 0,
         'Firing this way': contact.cue === 'Firing this way' ? 11 : 0,
-        'Brace weapon': u.s.gun === 3 ? 8 : 0,
+        'Brace weapon': weaponFamily(u.s.gun) === 3 ? 8 : 0,
         Methodical: u.trait === 'Methodical' ? 5 : 0,
         Reloading: u.reload > 0 ? -34 : 0,
       },
