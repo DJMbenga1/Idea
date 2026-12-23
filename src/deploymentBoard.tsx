@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, Check, Crosshair, Radio, Users, ZoomIn, ZoomOut } from 'lucide-react'
 import { distance, type Point } from './arena'
@@ -9,7 +9,7 @@ import {
   placementError,
   type Intelligence,
 } from './deployment'
-import { groundPoint } from './flareView'
+import { groundPoint, projectedRow } from './groundProjection'
 import { conditionalStop, letters, type Operation } from './missionRoute'
 import {
   campaignRules,
@@ -25,7 +25,7 @@ import {
 import { Battle } from './sim'
 import { sites } from './sites'
 import { playable } from './terrain'
-import { Preview, screenY } from './view'
+import { Preview } from './view'
 import './deploymentBoard.css'
 
 export function RouteBrief({ operation }: { operation: Operation }) {
@@ -84,6 +84,35 @@ export function FieldBrief({ plan }: { plan: Plan }) {
   )
 }
 
+// Sample horizontal edges on the same slopes as the soldiers. Report outlines
+// depend only on the disclosed 20 m cells, never a hidden soldier's exact fix.
+function surveyPaths(b: Battle, intel: Intelligence) {
+  const { bounds, terrain } = b
+  const reports = patrolSurvey(b, intel)
+  function edge(from: number, to: number, y: number) {
+    const points = []
+    const steps = Math.ceil(Math.abs(to - from))
+    for (let i = 0; i <= steps; i++) {
+      const x = from + ((to - from) * i) / steps
+      points.push(x.toFixed(2) + ',' + projectedRow(terrain, { x, y }).toFixed(2))
+    }
+    return points.join(' ')
+  }
+  function outline({ left, right, top, bottom }: ReturnType<typeof deploymentStrip>) {
+    return 'M' + edge(left, right, top) + ' ' + edge(right, left, bottom) + 'Z'
+  }
+  let grid = ''
+  for (let x = bounds.left + 10; x < bounds.right; x += 10)
+    grid += 'M' + x + ' ' + bounds.top + 'V' + bounds.bottom
+  for (let y = bounds.top + 10; y < bounds.bottom; y += 10)
+    grid += 'M' + edge(bounds.left, bounds.right, y)
+  const areas =
+    intel === 1
+      ? reports.map(({ x, y }) => outline({ left: x - 10, right: x + 10, top: y - 10, bottom: y + 10 }))
+      : []
+  return { grid, strip: outline(deploymentStrip(b)), reports, areas }
+}
+
 export function DeploymentBoard({
   plan,
   rules = campaignRules,
@@ -119,10 +148,10 @@ export function DeploymentBoard({
   const count = placed.filter(Boolean).length
   const ready = count === squad.length
   const intel: Intelligence = plan.adversary ? 2 : watch && local ? 2 : watch || local ? 1 : 0
-  const reports = patrolSurvey(b, intel)
+  const { grid, strip, reports, areas } = useMemo(() => surveyPaths(b, intel), [b, intel])
   const mapFraction = (p: Point) => ({
     x: (p.x - bounds.left) / bounds.width,
-    y: (screenY(b, p) * 1.4 - bounds.top) / bounds.height,
+    y: (projectedRow(terrain, p) - bounds.top) / bounds.height,
   })
   function project(p: Point) {
     const { x, y } = mapFraction(p)
@@ -133,9 +162,7 @@ export function DeploymentBoard({
   function labelSide(p: Point) {
     if (intel !== 2 || !mapSize.width) return ''
     const nearby = reports
-      .filter(
-        (q) => (Math.abs(screenY(b, q) - screenY(b, p)) * 1.4 * mapSize.height) / bounds.height < 24,
-      )
+      .filter((q) => Math.abs(mapFraction(q).y - mapFraction(p).y) * mapSize.height < 24)
       .map((q) => ((q.x - p.x) * mapSize.width) / bounds.width)
     if (!nearby.some((x) => Math.abs(x) < 24)) return ''
     const gap = (offset: number) => Math.min(...nearby.map((x) => Math.abs(x - offset)))
@@ -197,10 +224,10 @@ export function DeploymentBoard({
   }
   function position(e: MouseEvent) {
     const rect = map.current!.getBoundingClientRect()
-    const x = bounds.left + ((e.clientX - rect.left) * bounds.width) / rect.width
+    const x = Math.round((bounds.left + ((e.clientX - rect.left) * bounds.width) / rect.width) * 2) / 2
     const y = bounds.top + ((e.clientY - rect.top) * bounds.height) / rect.height
-    const p = groundPoint(terrain, x, y)
-    return { x: Math.round(x * 2) / 2, y: Math.round(p.y * 2) / 2 }
+    const p = groundPoint(terrain, x, y, bounds)
+    return { x, y: Math.round(p.y * 2) / 2 }
   }
   function assign(p: Point) {
     const problem = placementError(b, p, others)
@@ -326,57 +353,34 @@ export function DeploymentBoard({
                 aria-hidden
               >
                 <defs>
-                  <pattern
-                    id="surveyLines"
-                    patternUnits="userSpaceOnUse"
-                    width="10"
-                    height="10"
-                    x={bounds.left}
-                    y={bounds.top}
-                  >
-                    <path d="M10 0H0V10" fill="none" stroke="#eaecd4" opacity=".32" strokeWidth=".13" />
-                  </pattern>
                   <pattern id="surveyHatch" patternUnits="userSpaceOnUse" width="2" height="2">
                     <path d="M0 2L2 0" stroke="#ffd267" strokeWidth=".24" opacity=".35" />
                   </pattern>
                 </defs>
-                <rect
-                  x={bounds.left}
-                  y={bounds.top}
-                  width={bounds.width}
-                  height={bounds.height}
-                  fill="url(#surveyLines)"
-                />
+                <path d={grid} fill="none" stroke="#eaecd4" opacity=".32" strokeWidth=".13" />
                 <path
-                  d={`M${bounds.left} ${bounds.top}h${bounds.width}v${bounds.height}h${-bounds.width}Z M${zone.left} ${zone.top}H${zone.right}V${zone.bottom}H${zone.left}Z`}
+                  d={`M${bounds.left} ${bounds.top}h${bounds.width}v${bounds.height}h${-bounds.width}Z ${strip}`}
                   fillRule="evenodd"
                   fill="#001c19"
                   opacity=".22"
                 />
-                <rect
-                  x={zone.left}
-                  y={zone.top}
-                  width={zone.right - zone.left}
-                  height={zone.bottom - zone.top}
+                <path
+                  d={strip}
                   fill="url(#surveyHatch)"
                   stroke="#ffdc81"
                   strokeWidth=".32"
                   strokeDasharray="1.5 .6"
                 />
-                {intel === 1 &&
-                  reports.map((p, i) => (
-                    <rect
-                      key={i}
-                      x={p.x - 10}
-                      y={p.y - 10}
-                      width={20}
-                      height={20}
-                      fill="#ff513c42"
-                      stroke="#ff9982"
-                      strokeWidth=".3"
-                      strokeDasharray="1 1"
-                    />
-                  ))}
+                {areas.map((area, i) => (
+                  <path
+                    key={i}
+                    d={area}
+                    fill="#ff513c42"
+                    stroke="#ff9982"
+                    strokeWidth=".3"
+                    strokeDasharray="1 1"
+                  />
+                ))}
               </svg>
               {intel === 2 &&
                 reports.map((p, i) => (

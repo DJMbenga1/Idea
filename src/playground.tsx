@@ -62,7 +62,8 @@ import { Avatar, Modal, modes } from './ui'
 import { Live } from './live'
 import { Inspection } from './inspection'
 import { Preview } from './view'
-import { elevation, fits, piece, type Placement } from './arena'
+import { fits, piece, type Placement } from './arena'
+import { groundPoint, projectedRow } from './groundProjection'
 import { rescueTitle } from './lifeline'
 import { drillResult, careHistory } from './triage'
 import { condition, injuryName } from './care'
@@ -839,15 +840,14 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
     const rect = e.currentTarget.getBoundingClientRect()
     const x = Math.round(bounds.left + ((e.clientX - rect.left) / rect.width) * bounds.width)
     const raw = bounds.top + ((e.clientY - rect.top) / rect.height) * bounds.height
-    let y = raw
-    for (let i = 0; i < 9; i++) y = raw + elevation(terrain, x, y)
+    const { y } = groundPoint(terrain, x, raw, bounds)
     return { x, y: Math.round(y), shape: tool! }
   }
   function marker(p: Placement): CSSProperties {
     const box = piece(p)
     return {
       left: ((p.x - bounds.left) * 100) / bounds.width + '%',
-      top: ((p.y - bounds.top - elevation(terrain, p.x, p.y)) * 100) / bounds.height + '%',
+      top: ((projectedRow(terrain, p) - bounds.top) * 100) / bounds.height + '%',
       width: (box.w * 100) / bounds.width + '%',
       height: (box.d * 100) / bounds.height + '%',
     }

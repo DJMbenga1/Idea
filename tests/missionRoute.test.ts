@@ -15,6 +15,7 @@ import {
   inObjective,
   routeHint,
   routeProgress,
+  shortcutAvailable,
 } from '../src/routeBattle'
 import { defaults, fieldExercise, toPlan } from '../src/scenario'
 import { saveSector } from '../src/sector'
@@ -118,12 +119,15 @@ test('an early checkpoint opens the shortcut, a late one forces the diversion an
     const snapshot = structuredClone(b.plan.operation)
     const end = bypassBy! + (late ? 1 / hz : 0)
     b.tick = Math.round((end - stops[0].seconds) * hz)
+    assert.equal(shortcutAvailable(b), !late)
     assert.match(routeHint(b), late ? /Next B/ : /Skip B/)
     b.war!.command(b, 1 / hz)
     assert.ok(b.units.at(-1)!.reserve)
     occupy(b, stops[0].seconds - 1 / hz, b.units[0])
+    assert.equal(shortcutAvailable(b), !late)
     assert.match(routeHint(b), late ? /Next B/ : /Finish A in 1s/)
     occupy(b, 1 / hz, b.units[0])
+    assert.equal(shortcutAvailable(b), false)
     assert.equal(b.leg, late ? 1 : 2)
     assert.deepEqual(b.center, xy(stops[b.leg]))
     assert.ok(b.units.every((u) => !u.reserve && distance(u.goal, b.center) < radius))

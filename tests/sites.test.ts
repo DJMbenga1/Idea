@@ -3,7 +3,9 @@ import test from 'node:test'
 import { clear, objective, elevation, type Box } from '../src/arena'
 import { campaignPlan, createCompany, loadCompany, offers, settle, type Company } from '../src/campaign'
 import { campaignRules, type Mission, type Plan } from '../src/model'
-import { groundPoint } from '../src/flareView'
+import { groundPoint, projectedRow } from '../src/groundProjection'
+import { deploymentStrip, placementError } from '../src/deployment'
+import { defaults, fieldExercise, toPlan } from '../src/scenario'
 import { Battle, resume } from '../src/sim'
 import { missionSite, siteKey, sites, type Site } from '../src/sites'
 import { onRoute } from '../src/siteTerrain'
@@ -78,6 +80,26 @@ test('regional layouts change with site and company but remain stable through gr
       forms.add(JSON.stringify(structures(small.boxes)))
     }
     assert.equal(forms.size, 3)
+  }
+})
+
+test('Drava placement and flare clicks find the visible ground when ridges overlap', () => {
+  for (const [seed, x, y] of [
+    [2, -1, -10], // Alternating height estimates previously left the cursor five metres away.
+    [16, 0, 83], // A second point behind this crest projects to the very same row.
+    [15, -13, 96], // The southern deployment boundary slopes upwards.
+    [5, 113, 82], // The east ridge is outside deployment but inside the flare map.
+  ]) {
+    const setup = { ...defaults(), map: 2, seed }
+    const b = new Battle(fieldExercise(toPlan(setup, true), 6))
+    const row = projectedRow(b.terrain, { x, y })
+    const point = groundPoint(b.terrain, x, row, b.bounds)
+    assert.ok(Math.abs(point.y - y) < 0.01)
+    if (x <= deploymentStrip(b).right) assert.equal(placementError(b, point, []), undefined)
+    for (const offset of [-0.1, 0.1]) {
+      const nearby = groundPoint(b.terrain, x, row + offset, b.bounds)
+      assert.ok(Math.abs(projectedRow(b.terrain, nearby) - row - offset) < 0.002)
+    }
   }
 })
 

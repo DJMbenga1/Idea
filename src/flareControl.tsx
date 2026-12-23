@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Sun } from 'lucide-react'
 import { burn, burnout, drift, flareAge, ignition, radius } from './flare'
-import { groundPoint, projectedRow } from './flareView'
+import { groundPoint, projectedRow } from './groundProjection'
 import { clamp } from './model'
 import type { Point } from './arena'
 import type { Battle } from './sim'
@@ -85,7 +85,7 @@ export function FlareAim({
     if (!ctm) return
     const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
     if (!bounds.contains({ x, y: (y * 7) / 5 }, 0)) return
-    return move(x, groundPoint(env, x, (y * 7) / 5).y)
+    return move(x, groundPoint(env, Math.round(x), (y * 7) / 5, bounds).y)
   }
   const end = drift(point, env.wind, burn)
   const y = projectedRow(env, point),

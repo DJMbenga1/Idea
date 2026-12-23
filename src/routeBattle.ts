@@ -59,6 +59,18 @@ export function routeProgress(b: Battle, side: number) {
   return (Math.floor(worked(b, side) * 10 + 1e-7) / 10).toFixed(1)
 }
 
+// The map and the instructions should both withdraw the shortcut as soon
+// as the remaining work can no longer fit before the deadline.
+export function shortcutAvailable(b: Battle) {
+  const deadline = b.plan.operation?.bypassBy
+  return (
+    !!deadline &&
+    !b.leg &&
+    !b.outcome &&
+    b.time + currentStop(b).seconds - worked(b, 0) <= deadline + 1e-8
+  )
+}
+
 function burstStart(signal: NonNullable<Operation['signal']>, index: number) {
   return signal.delay + index * (signal.gap + signal.length)
 }
@@ -164,8 +176,7 @@ export function routeHint(b: Battle) {
     if (close.length && !close.some((u) => canReachCase(b, u))) return 'Case blocked · Move around cover'
     return 'Get within 3 m of the case'
   }
-  if (!b.leg && bypassBy && b.time + stops[0].seconds - worked(b, 0) <= bypassBy + 1e-8)
-    return 'Skip B · Finish A in ' + countdown(bypassBy - b.time)
+  if (bypassBy && shortcutAvailable(b)) return 'Skip B · Finish A in ' + countdown(bypassBy - b.time)
   if (b.carrier) return 'Film · ' + last(b.carrier.s)
   if (currentStop(b).work === 'escort') return 'Leader · ' + last(b.units[0].s)
   const next = stops[b.leg + 1]
