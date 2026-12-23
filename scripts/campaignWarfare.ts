@@ -12,7 +12,7 @@ import {
 } from '../src/campaign'
 import { issued, kitProblem } from '../src/logistics'
 import { campaignRules, places, ready, type ReserveTrigger, type Route } from '../src/model'
-import { fillPositions } from '../src/deployment'
+import { fillPositions, placementError } from '../src/deployment'
 import { Battle, hz, resume } from '../src/sim'
 import { fieldReport } from '../src/warfare'
 
@@ -29,14 +29,14 @@ const totals = places.map((map) => ({
   closed: 0,
   cleared: 0,
 }))
-function squad(c: Company) {
+function squad(c: Company, size: number) {
   const team = c.team.filter((s) => ready(s) && !kitProblem(issued(c, s.id)))
   for (const s of available(c)) {
-    if (team.length >= 3) break
+    if (team.length >= size) break
     hire(c, s.id)
     if (c.team.includes(s)) team.push(s)
   }
-  return team.slice(0, 3)
+  return team.slice(0, size)
 }
 for (const [map, row] of totals.entries()) {
   const cases = triggers.map((trigger, variant) => ({
@@ -44,18 +44,22 @@ for (const [map, row] of totals.entries()) {
     trigger,
     seed: 1986 + 101 * map + 37 * (variant - 1),
     rep: 0,
+    approach: false,
   }))
   // Include a rank-five deployment across the pass, with a manual starting
   // position outside the old map. Retain the original twelve campaigns.
-  if (map === 2) cases.push({ variant: 1, trigger: 'Casualty', seed: 2002, rep: 120 })
-  // At the mill, a zone shift closes the road. The returning squad must clear it.
-  if (map === 3) cases.push({ variant: 1, trigger: 'Casualty', seed: 2001, rep: 0 })
-  for (const { variant, trigger, seed, rep } of cases) {
+  if (map === 2) cases.push({ variant: 1, trigger: 'Casualty', seed: 2002, rep: 120, approach: false })
+  // Keep the squad AI mill scenario with its default deployment.
+  if (map === 3) cases.push({ variant: 1, trigger: 'Casualty', seed: 2001, rep: 0, approach: false })
+  // Reinforce the returning squad to cover all three evacuation stops.
+  // Keep the original three-person centre deployment as a comparison.
+  if (map === 3) cases.push({ variant: 1, trigger: 'Casualty', seed: 2289, rep: 0, approach: true })
+  for (const { variant, trigger, seed, rep, approach } of cases) {
     let c = createCompany(seed)
     c.rep = rep
     if (variant === 0) advance(c)
     for (const returning of [false, true]) {
-      const team = squad(c)
+      const team = squad(c, approach && returning ? 4 : 3)
       assert(team.length, 'no deployable operator for ' + seed)
       const m = offers(c).find((v) => v.map === map)!
       assert.equal(!!m.front, returning && !m.rescue && !!c.reports[0]?.field)
@@ -68,6 +72,18 @@ for (const [map, row] of totals.entries()) {
           deputies: [null, null],
         }),
       )
+      if (approach && returning) {
+        const setup = new Battle(plan, campaignRules)
+        assert(m.front?.closedThrough && plan.operation)
+        const positions = setup.allies
+          .filter((u) => !u.reserve)
+          .map((_, i) => ({
+            x: 14 - i,
+            y: setup.center.y + (i - 1) * 4,
+          }))
+        assert(positions.every((p, i) => !placementError(setup, p, positions.slice(0, i))))
+        plan.field.positions = positions
+      }
       if (rep && !returning) {
         const setup = new Battle(plan, campaignRules)
         assert.equal(plan.field.tier, 6)
@@ -88,6 +104,10 @@ for (const [map, row] of totals.entries()) {
       assert.equal(JSON.stringify(c), saved, 'settled twice for ' + seed)
       c = loadCompany(saved)
       const r = c.reports[0]
+      if (approach && returning) {
+        assert.equal(r.outcome, 'Secured')
+        assert.ok(r.aftermath?.bonus && r.aftermath.clearedBy)
+      }
       const replay = resume(r.record, false)
       assert.equal(replay.outcome, r.outcome)
       assert.equal(replay.tick, b.tick)

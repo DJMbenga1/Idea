@@ -90,6 +90,15 @@ function approachCover(b: Battle, u: Unit, lane: Point) {
         mates.some((v) => distance(v, p) < 1.65 || (v.cover && distance(v.cover, p) < 2))
       )
         continue
+      // Rounding a wall can increase straight-line distance to the checkpoint.
+      // Don't scout the same stop again on the way out of that dead end.
+      if (
+        b.plan.operation?.revision &&
+        u.mind.coverGoal === u.goal &&
+        u.mind.lastStop &&
+        distance(p, u.mind.lastStop) < 2.5
+      )
+        continue
       const weak = box.kind === 'wood' || box.kind === 'tree' || (integrityAt(box, p) ?? Infinity) < 1
       const view = sight(b.boxes, b.terrain, p, axis, 1.64, 1.3)
       const factors = {

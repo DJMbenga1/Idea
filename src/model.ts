@@ -341,6 +341,7 @@ export type Conditions = {
   front?: { weather: Weather; start: number }
 }
 export interface Plan {
+  operation?: import('./missionRoute').Operation
   // Missing on archived contracts and scripted drills.
   field?: { seed: number; tier: number; inherited: boolean; positions?: import('./arena').Point[] }
   engineers?: number[]

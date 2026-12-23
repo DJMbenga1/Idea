@@ -1,0 +1,281 @@
+import { clear, distance, type Point } from './arena'
+import { letters, type Stop } from './missionRoute'
+import { last } from './model'
+import type { Battle, Unit } from './sim'
+
+export function currentStop(b: Battle): Stop {
+  const stops = b.plan.operation!.stops
+  return b.droppedFilm ?? stops[Math.min(b.leg, stops.length - 1)]
+}
+
+// Use the phase's simulation clock for both the HUD and adjudication. Sampling
+// at the start of a step means an eight-second transmission yields exactly 8s.
+export function missionWindow(b: Battle, at = b.time) {
+  const { traffic, signal } = b.plan.operation!
+  const elapsed = at - (b.war?.current.start ?? 0)
+  const work = currentStop(b).work
+  if (traffic && work === 'intercept') {
+    const left = traffic.travel[b.leg - 1] - elapsed
+    return {
+      kind: 'car' as const,
+      left,
+      label: 'Car arrives in ' + Math.max(0, Math.ceil(left - 1e-8)) + 's',
+    }
+  }
+  if (signal && work === 'record') {
+    const { delay, count, gap, length } = signal
+    for (let i = 0; i < count; i++) {
+      const start = delay + i * (gap + length)
+      const prefix = 'Burst ' + (i + 1) + '/' + count
+      if (elapsed < start - 1e-8)
+        return {
+          kind: 'quiet' as const,
+          left: start - elapsed,
+          label: prefix + ' in ' + Math.ceil(start - elapsed - 1e-8) + 's',
+        }
+      if (elapsed < start + length - 1e-8)
+        return {
+          kind: 'live' as const,
+          left: start + length - elapsed,
+          label: prefix + ' · On air ' + Math.ceil(start + length - elapsed - 1e-8) + 's',
+        }
+    }
+    return { kind: 'ended' as const, left: 0, label: 'Station silent' }
+  }
+}
+
+export function routeHint(b: Battle) {
+  const { bypassBy, stops } = b.plan.operation!
+  if (b.outcome) return b.outcome === 'Secured' ? 'Route complete' : b.outcome
+  const window = missionWindow(b)
+  if (window) return window.label
+  if (b.extractBy) {
+    const survivors = b.raiders?.filter((u) => !u.down)
+    const rider = survivors?.length === 1 ? last(survivors[0].s) + ' · ' : ''
+    return rider + 'Transport leaves in ' + Math.max(0, Math.ceil(b.extractBy - b.time)) + 's'
+  }
+  if (b.dropAt && b.time < b.dropAt) return 'Cargo lands in ' + Math.ceil(b.dropAt - b.time) + 's'
+  if (b.droppedFilm) {
+    const close = b.allies.filter((u) => !u.down && !u.reserve && !u.lift && distance(u, b.center) <= 3)
+    if (close.length && !close.some((u) => canReachCase(b, u))) return 'Case blocked · Move around cover'
+    return 'Get within 3 m of the case'
+  }
+  if (!b.leg && bypassBy && b.time <= bypassBy)
+    return 'Skip B · Finish A in ' + Math.ceil(bypassBy - b.time) + 's'
+  if (b.carrier) return 'Film · ' + last(b.carrier.s)
+  if (currentStop(b).work === 'escort') return 'Leader · ' + last(b.units[0].s)
+  const next = stops[b.leg + 1]
+  if (next) return 'Next ' + letters[b.leg + 1] + ' · ' + next.name
+  return {
+    intercept: 'Hold through arrival',
+    record: 'Record the signal',
+    extract: 'Get to the transport',
+    cargo: 'Cargo down · Hold the zone',
+    listen: 'Contested time counts',
+    repair: 'Repairs decay if interrupted',
+    secure: 'Secure the zone',
+    guard: 'Hold without interruption',
+    board: 'Hold without interruption',
+    escort: 'Protect the leader',
+    collect: 'Retrieve the film',
+    deliver: 'Bring the carrier inside',
+  }[currentStop(b).work]
+}
+
+function redirect(b: Battle, message: string) {
+  const stop = currentStop(b)
+  const zone = b.droppedFilm ? 'F' : letters[b.leg]
+  b.center = { x: stop.x, y: stop.y }
+  b.progress[0] = 0
+  if (b.plan.operation!.task !== 'Village defense') b.progress[1] = 0
+  b.war?.nextStop(b, zone, message + ' · ' + zone + ' / ' + stop.name)
+  for (const u of b.units) {
+    const p = { x: stop.x + (u.side ? 3 : -3), y: stop.y + ((u.slot % 5) - 2) * 2 }
+    // A reachable slot behind a wall can leave both squads standing still
+    // on opposite sides of a contested checkpoint.
+    const open = clear(b.boxes, p, b.plan.operation!.revision ? b.center : p, 0, 0.45)
+    u.goal = !b.droppedFilm && open && b.paths.find(u, p).length ? p : { ...b.center }
+    u.path = []
+    u.post = u.cover = u.mind.team.leg = undefined
+    u.squad.pending = u.squad.order = u.squad.repeat = undefined
+    u.squad.nextCall = u.nextThink = 0
+  }
+}
+
+function dropPoint(b: Battle, u: Unit): Point {
+  // A fallen carrier can be on a staircase or against a fresh collapse.
+  // Leave the case at the closest accessible ground-floor approach.
+  const p = { x: u.x, y: u.y }
+  if (clear(b.boxes, p, p, 0, 0.4) && b.paths.find(b.center, p).length) return p
+  return (
+    b.paths.nodes
+      .slice()
+      .sort((a, c) => distance(a, p) - distance(c, p))
+      .find((q) => b.paths.find(b.center, q).length) ?? b.center
+  )
+}
+
+function canReachCase(b: Battle, u: Unit) {
+  // A route around a wall is enough to approach the case, but the actual
+  // pickup needs an unobstructed reach, including through a doorway.
+  return !b.plan.operation?.revision || clear(b.boxes, u, b.center, 0.1)
+}
+
+function ready(b: Battle, u: Unit) {
+  return (
+    !u.pinned &&
+    !u.aid &&
+    !u.drag &&
+    u.stunnedUntil <= b.time &&
+    u.panickedUntil <= b.time &&
+    u.human.response?.kind !== 'Frozen'
+  )
+}
+
+function complete(b: Battle, worker: Unit, allies: Unit[]) {
+  const { task, stops, bypassBy, flightSeconds, extractionSeconds } = b.plan.operation!
+  const stop = currentStop(b)
+  if (stop.work === 'collect') {
+    b.carrier = worker
+    b.net('Film', worker)
+    if (b.droppedFilm) {
+      b.droppedFilm = undefined
+      redirect(b, last(worker.s) + ' recovered the film')
+      return
+    }
+  }
+  if (stop.work === 'board') {
+    if (b.leg < 2) b.net(b.leg ? 'BusTwo' : 'BusOne', worker)
+    b.log('Bus ' + (b.leg + 1) + ' clear', 'good')
+  }
+  if (stop.work === 'intercept' && !b.plan.operation!.traffic!.twoCars) {
+    b.finish('Secured')
+    return
+  }
+  if (b.leg === stops.length - 1) {
+    // The relief ledger counts completed buses even on a later withdrawal.
+    if (task === 'Evacuation') b.leg++
+    b.finish('Secured')
+    return
+  }
+  if (task === 'Convoy escort' && !b.leg) b.net('Column', worker)
+  if (task === 'Village defense' && !b.leg) b.net('School', worker)
+  const bypass = !b.leg && bypassBy != null && b.time <= bypassBy
+  b.leg += bypass ? 2 : 1
+  redirect(b, bypass ? 'Shortcut open · B bypassed' : stop.name + ' complete')
+  if (currentStop(b).work === 'intercept') b.net(b.leg === 1 ? 'Courier' : 'NextCar', worker)
+  if (currentStop(b).work === 'record') b.net('Bearing', worker)
+  if (currentStop(b).work === 'cargo' && flightSeconds) {
+    b.dropAt = b.time + flightSeconds
+    b.net('Inbound', worker)
+    b.log('Drop inbound · ' + flightSeconds + 's')
+  }
+  if (currentStop(b).work === 'extract' && extractionSeconds) {
+    if (b.plan.operation!.requireRaider) b.raiders = allies
+    b.extractBy = Math.min(b.duration, b.time + extractionSeconds)
+    b.net('Extract', worker)
+    b.log('Transport leaving in ' + Math.ceil(b.extractBy - b.time) + 's', 'bad')
+  }
+  b.war?.deploy(b, 1, 'Counterattack at ' + letters[b.leg])
+}
+
+export function updateRoute(b: Battle, present: Unit[], dt: number) {
+  const { task, bypassBy } = b.plan.operation!
+  if (b.raiders?.every((u) => u.down)) {
+    b.log('No one from the raiding party can reach transport', 'bad')
+    b.finish('Defeated')
+    return
+  }
+  if (task === 'VIP protection' && b.units[0].down) {
+    b.log('Protective detail lost its leader', 'bad')
+    b.finish('Defeated')
+    return
+  }
+  if (b.carrier?.down) {
+    b.droppedFilm = {
+      ...dropPoint(b, b.carrier),
+      name: 'Recover case',
+      work: 'collect',
+      seconds: 3,
+      landmark: 'Dropped film',
+    }
+    b.carrier = undefined
+    redirect(b, 'Film dropped')
+    b.net('Dropped')
+    present = []
+  }
+  if (!b.leg && bypassBy && b.time > bypassBy && b.time - dt <= bypassBy + 1e-8)
+    b.log('Shortcut closed · ' + b.plan.operation!.stops[1].name + ' at B required', 'bad')
+  const stop = currentStop(b)
+  const allies = present.filter((u) => !u.side)
+  const enemy = present.some((u) => u.side)
+  if (enemy && !allies.length) {
+    b.progress[1] += dt
+    if (b.progress[1] >= 6 && b.progress[1] - dt < 6) b.net('Breach')
+    if (b.progress[1] >= 12 - 1e-8) {
+      b.log('Patrol overran ' + b.war?.current.zone, 'bad')
+      b.finish('Defeated')
+      return
+    }
+  } else if (task !== 'Village defense') b.progress[1] = 0
+
+  const worker = allies.find(
+    (u) =>
+      ready(b, u) &&
+      (stop.work !== 'escort' || u === b.units[0]) &&
+      (stop.work !== 'deliver' || u === b.carrier) &&
+      (!b.raiders || b.raiders.includes(u)) &&
+      (!b.droppedFilm || (distance(u, b.center) <= 3 && canReachCase(b, u))),
+  )
+  const rate = 12 / stop.seconds
+  if (b.dropAt && Math.abs(b.time - b.dropAt) < 1e-8) {
+    b.net('Landed')
+    b.log('Cargo down · Secure the crates')
+  }
+  const window = missionWindow(b, b.time - dt)
+  const listening = stop.work === 'listen' || stop.work === 'record'
+  const active = window?.kind !== 'quiet' && window?.kind !== 'ended'
+  if (worker && active && (!b.dropAt || b.time > b.dropAt + 1e-8) && (!enemy || listening)) {
+    if (!b.progress[0])
+      b.net(
+        listening
+          ? 'Recording'
+          : stop.work === 'escort' && b.leg === b.plan.operation!.stops.length - 1
+            ? 'Envoy'
+            : 'Securing',
+        worker,
+        stop.name,
+      )
+    for (const u of allies) if (ready(b, u)) u.hold += dt
+    b.progress[0] = Math.min(12, b.progress[0] + dt * rate)
+    if (b.progress[0] >= 12 - 1e-8 && (!window || window.kind !== 'car' || window.left <= dt + 1e-8))
+      complete(b, worker, allies)
+  } else if (stop.work === 'repair') b.progress[0] = Math.max(0, b.progress[0] - (dt * rate) / 2)
+  else if (!listening && stop.work !== 'secure') b.progress[0] = 0
+  if (b.outcome) return
+  if (window?.kind === 'car' && window.left <= dt + 1e-8 && currentStop(b) === stop) {
+    if (b.leg === 1 && !b.plan.operation!.traffic!.twoCars) {
+      b.leg++
+      redirect(b, 'Car got through · Last chance')
+      b.net('Missed')
+    } else {
+      b.log('Courier escaped the roadblock', 'bad')
+      b.finish('Timed out')
+      return
+    }
+  }
+  if (window?.kind === 'quiet' && window.left <= dt + 1e-8) {
+    b.net('Burst')
+    b.log('Transmitter on air')
+  }
+  if (window?.kind === 'live' && window.left <= dt + 1e-8 && missionWindow(b)?.kind === 'ended') {
+    b.log('Station went silent', 'bad')
+    b.finish('Timed out')
+    return
+  }
+  if (!b.outcome && b.extractBy && b.time >= b.extractBy - 1e-8) {
+    b.log('Transport departed', 'bad')
+    b.finish('Timed out')
+  }
+  if (!b.outcome && b.time >= b.duration) b.finish('Timed out')
+}

@@ -123,6 +123,51 @@ squad must spot the patrol. Drag to pan and press 0 to see the whole field.
 In Playground, choose Major operation to try a larger battle. Original layout restores the fixed
 terrain and starting positions used by the earlier exercises.
 
+# Checkpoint missions
+
+The two opening patrols teach capture. On aircrew jobs, follow the beacons. For other contracts,
+read the checkpoint list at deployment. The clock beside a stop is the work time inside its circle.
+Green dashes show the sequence. A gold line from A to C marks a shortcut. Finish A before the
+listed deadline to skip B. Higher-risk jobs and second days require all three stops.
+
+Send an unpinned operator who is free to work. Use Advance to move on if you ordered Hold.
+On a quiet approach, Advance lets operators continue even after their last round.
+Keep enemies outside the circle. The patrol wins after 12 seconds alone. Clearing the patrol
+still leaves the work to do. On fresh ground, expect patrol reserves to respond after A.
+
+Convoy escort moves east. Keep the crossing clear without interruption. Village defense starts at
+the school and ends on the escape road. Enemy incursions add up across the entire route.
+For facility protection, guard the linemen. They lose half a second of repairs for each second
+of interruption.
+
+On reconnaissance, record from separate bearings. Contested time counts. For VIP protection,
+the original leader must survive and stay at each stop. On evacuation, each of three pickups
+needs seven uninterrupted seconds. Each bus that leaves shelters families, even if you withdraw.
+
+Recovery names a film carrier. Only the carrier can deliver the case. If they fall, the marker
+moves to F. Get a teammate within three metres for three seconds to pick up the film.
+If a wall or closed door blocks the case, move around the obstacle or through the doorway.
+
+Two more jobs appear from day four. On a demolition raid, arming the charges starts a second
+clock. At least one operator present when the charges are armed must reach the western
+transport and hold for four seconds. For a supply drop, signal the aircraft, cover the landing
+zone and hold it for seven uninterrupted seconds after the cargo lands.
+
+Two more contracts enter the pool on day eight. In Road interception, take the lookout to
+start the clock. Hold the road for the last five seconds before the car arrives. Keep holding
+even if the bar fills early. If the car slips through B, fall back to C. On high-risk jobs
+there are two cars. Stop one at B and the other at C. Earn four days of local intelligence.
+
+In Signal hunt, clear the first stop to tune the receiver. Follow the bearings and record
+12 seconds at the final stop. The station transmits three times for eight seconds with six
+seconds of silence between calls. Your recording survives gaps and interruptions. Contested
+time counts if the operator can still work. Success grants six days of local intelligence.
+
+To practice, open Playground and choose a Mission. Local patrol gives shorter routes.
+Major operation requires all three stops. Set orders for both squads before deploying Gold.
+Red wins if Gold misses the deadline. Rematch keeps your deployment. New seed changes the
+terrain and route. To return to Capture, Defense or Elimination, choose Standard objectives.
+
 # Regional battlefields
 
 Each district has four sites. Point to a contract on Overview to see its site under the air photo.
@@ -323,8 +368,9 @@ needs to see a target before firing.
 # Command by radio
 
 Gold markers are yours. Red markers are hostiles. The observer sees both sides, but soldiers need
-line of sight to start firing. On a junction contract, hold the zone alone for 12 seconds or neutralize the
-enemy. During depot defense, deny the enemy a capture for one minute.
+line of sight to start firing. On a junction contract, hold the zone alone for 12 seconds or
+neutralize the enemy. During depot defense, deny the enemy a capture for one minute. On a
+checkpoint contract, follow the active letter and complete every required stop.
 
 Issue squad orders from the radio bar. Stress and low leadership delay responses. A withdrawal gives
 survivors up to eight seconds to break contact without payment. Lifeline ends on acknowledgment.
@@ -449,9 +495,9 @@ Hold orders still apply. AKM riflemen used general squad tactics through v0.10.2
 # Emergent warfare · v0.10
 
 Four seconds of contested control, or an empty capture zone after 45 seconds, can shift the
-objective once. Capture and reconnaissance can reuse that ground. Fixed sites and convoy stops keep
-their assigned positions. Patrols keep one man in four back until pressure, losses or a capture
-attempt brings them in. Relief is due at 14 seconds on fresh ground, 8 for an entrenched force and
+objective once. Capture can reuse that ground. Checkpoint routes keep their assigned positions.
+Patrols reserve one soldier in four. On single-zone jobs, pressure or losses can bring relief
+early. Relief is due at 14 seconds on fresh ground, 8 for an entrenched force and
 20 for one regrouping. Shortwave can confirm timing and the approach lane.
 
 With reserves selected you can set a standing order. The acting leader needs a radio and must see an

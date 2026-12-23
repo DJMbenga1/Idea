@@ -1,5 +1,6 @@
 import { sites } from './sites'
-import { DeploymentBoard, FieldBrief } from './deploymentBoard'
+import { routeRisk } from './missionRoute'
+import { DeploymentBoard, FieldBrief, RouteBrief } from './deploymentBoard'
 import { clearancePay, roadReport } from './frontline'
 import { FieldReview } from './fieldReview'
 import { openingZone, reliefSize } from './warfare'
@@ -759,6 +760,19 @@ export function Planning({
                   handoff earns {cash(m.pay / 2)}. One rescue keeps standing and reputation unchanged.
                   Sector control is unaffected.
                 </>
+              ) : plan.operation ? (
+                <>
+                  <b>{routeRisk(plan.operation)}</b> Work requires an unpinned operator free to act
+                  {plan.operation.task === 'Reconnaissance'
+                    ? '.'
+                    : plan.operation.signal
+                      ? '. Clear the first stop.'
+                      : ' and a clear zone.'}{' '}
+                  The patrol wins after 12s alone.{' '}
+                  {orders[plan.operation.task].territorial
+                    ? 'Sector control at stake.'
+                    : 'Sector control unchanged.'}
+                </>
               ) : m.task ? (
                 <>
                   <b>{orders[m.task].goal}</b>{' '}
@@ -838,14 +852,21 @@ export function Planning({
                 {openingZone(plan) && (
                   <b className="gold">Previous fighting moved the objective to B. </b>
                 )}
-                {m.task === 'Reconnaissance' && 'An unused listening post can move after 45s. '}
+                {!plan.operation &&
+                  m.task === 'Reconnaissance' &&
+                  'An unused listening post can move after 45s. '}
                 {!m.task && !m.defend && 'A stalemate can shift the objective once. '}
                 {sourceFor(c, m)
                   ? reliefSize(m.count) + ' patrol reserves.'
                   : 'Larger patrols can call reserves.'}
+                {plan.operation &&
+                  reliefSize(m.count) > 0 &&
+                  !m.front &&
+                  ' Expect a counterattack after A.'}
               </small>
             )}
             <FieldBrief plan={plan} />
+            {plan.operation && <RouteBrief operation={plan.operation} />}
             <div className="mapPreview">
               <Preview plan={plan} identified={!!sourceFor(c, m)} />
             </div>

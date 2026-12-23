@@ -54,7 +54,7 @@ The district’s needs determine the mission. Convoys favor transport routes, vi
 
 **On the morning watch**, point to a contract or use **↑ / ↓** on Overview to bring up the corresponding reconnaissance photograph. These are four archived frames from 14 March. The morning report and sector file track current conditions. Signed figures include yesterday’s deployment and the night that followed. A hollow marker on the pressure bar shows yesterday’s front.
 
-**Press R** at base to switch on the field radio. Click a preset, turn the wheel or use **← / →** to tune. **↑ / ↓** steps through the calls on that channel. **Space** plays a transmission again. **M** toggles receiver sound and remembers the setting. **Esc** closes the set. The 40 synthetic voice clips and their transcripts are included in the offline game. Listening costs no time or money.
+**Press R** at base to switch on the field radio. Click a preset, turn the wheel or use **← / →** to tune. **↑ / ↓** steps through the calls on that channel. **Space** plays a transmission again. **M** toggles receiver sound and remembers the setting. **Esc** closes the set. The 48 synthetic voice clips and their transcripts are included in the offline game. Listening costs no time or money.
 
 | Preset | What comes over the air |
 | --- | --- |
@@ -65,7 +65,7 @@ The district’s needs determine the mission. Convoys favor transport routes, vi
 
 Opening the set from a briefing tunes to its order. Opening it on the map tunes to local traffic. Use **Review contract** to inspect an offer before deployment or **Open sector map** to follow a report.
 
-**On deployment**, switch on **Sound** beside **Deploy squad** for the opening radio check. Sound starts off for each mission. The live monitor always captions squad traffic in the tactical view. Press **R** with the live roster open to read missed calls. The leader acknowledges your order after the radio delay. The first operator to spot the patrol gives range and bearing. The 26 synthetic English field calls work offline.
+**On deployment**, switch on **Sound** beside **Deploy squad** for the opening radio check. Sound starts off for each mission. The live monitor always captions squad traffic in the tactical view. Press **R** with the live roster open to read missed calls. The leader acknowledges your order after the radio delay. The first operator to spot the patrol gives range and bearing. The 35 synthetic English field calls work offline.
 
 **After the operation**, select a call on the **Field net** strip, then use **← / →** to step through the recording. The plot shows friendly routes up to that call, sampled about once per second on the original building footprints. Click a name to highlight their track. The first contact call marks the reported sighting with a red diamond. **Play call** repeats the message. **Watch** opens the replay at half speed with up to two seconds of lead-in. **Back to results** returns to the same call. Older reports keep their original replay without the plot.
 
@@ -81,18 +81,32 @@ Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Ch
 - **Contracts reflect local needs.** Shortages and displacement raise larger fees. Moderate contracts cover two consecutive deployments. Winning the first reserves the second day for the same client in that sector. Refit or change personnel overnight. Winning the second earns a $1,600 premium before the standing adjustment. Resting instead forfeits that stage and costs one standing point. A field loss ends the agreement. Both liaison offices resume normal offers afterward.
 - **Saves and recordings.** Existing companies keep their sector flags, battlefield damage, operation history and live orders. Local conditions start on the day of migration. Replays use the signed objective and leave the campaign alone. Time stops when the game is closed.
 
+### Routes and objectives
+
+The two opening patrols teach capture. Aircrew jobs use beacons and the ambulance. Other campaign contracts now use two or three checkpoints. Review the ground and the work time at each stop before deployment. The first zone starts at least 20 metres beyond the gold strip. The generator keeps checkpoint centres at least 28 metres apart and checks for connected ground around the site's roads, tracks, buildings, cover and slopes.
+
+**Read the survey.** Green dashes give the order of work. A gold line from A to C means a shortcut is available. Finish A by the listed time to bypass B. Miss the window and the squad has to complete B as well. High-risk routes and second-day deployments require all three stops. The overall deadline allows for distance and work time.
+
+**Protect the operator.** At least one operator must be in the circle, unpinned and free to work. Clear the patrol from the circle except when recording a signal. The enemy wins after 12 seconds alone. Only village incursions carry across stops. On fresh ground a patrol with reserves can counterattack as you finish A. A returning patrol retains its own relief schedule. Check the roster for the active task and the clock. Hold remains in effect until you change orders. Clearing the patrol still leaves the work to do.
+
 | Assignment | Field objective |
 | --- | --- |
-| Convoy escort | Cover the western checkpoint for six seconds, then follow the column east for six more. |
-| Facility protection | Prevent a continuous 12-second enemy occupation for one minute or clear the patrol. |
-| Search and rescue | Recover two wounded aircrew at their beacon positions in 75 seconds. Each handoff pays half. Operation Lifeline remains a separate one-time rescue. |
-| Reconnaissance | Accumulate 12 seconds with an unpinned scout in the listening zone, even under contest. Success gives seven days of local intelligence. |
-| Evacuation | Cover three bus departures within 90 seconds. Each takes eight uninterrupted seconds and shelters up to 80 residents, even if the contract fails. |
-| Recovery | Hold the crash site for six seconds, then return the reconnaissance film to the western handoff for six seconds. |
-| Village defense | Protect the shelter for 75 seconds or clear the patrol. Enemy incursions add up to a 12-second limit. |
-| VIP protection | Keep the original leader on their feet and secure the meeting site with that leader for 12 consecutive seconds. |
+| Convoy escort | Form the column and clear the eastern crossing. Interrupted clearance starts over. |
+| Facility protection | Start the generator and restore the exchange. Interrupted repairs decay at half speed. |
+| Search and rescue | Recover two wounded aircrew at their beacons in 75 seconds. Each handoff pays half. Operation Lifeline remains a separate one-time rescue. |
+| Reconnaissance | Record from different bearings. Contested time counts. Success gives seven days of local intelligence. |
+| Evacuation | Hold three separate boarding points for seven uninterrupted seconds each. Every departed bus shelters up to 80 residents, even if the contract fails. |
+| Recovery | Bring the film carrier to the western handoff. If they fall, keep a teammate within three metres of F for three seconds with a clear path to the case. |
+| Village defense | Secure the school and hold the escape road. The patrol's time alone adds up across the route. |
+| VIP protection | Keep the original leader on their feet. They must personally escort the envoy at each stop without interruption. |
+| Demolition raid | At least one operator present when the charges are armed must reach the western transport before it leaves. A successful raid shifts pressure toward the client. |
+| Supply drop | Signal the aircraft and cover the landing zone. Once the cargo lands, control the zone for seven uninterrupted seconds to resupply the district. |
+| Road interception | Take the lookout. Hold the road for the last five seconds before the car arrives. Miss it at B and try again at C. On major operations, stop a different car at each roadblock. Success grants four days of intelligence. |
+| Signal hunt | Tune the receiver and follow the bearings. Record 12 seconds across three eight-second broadcasts separated by six seconds of silence. Contested time counts while recording. Success grants six days of intelligence. |
 
-The field monitor models trucks, buses, the film and the envoy through zone objectives, checkpoint changes and the protective detail. The two wounded aircrew are individual casualties. Use **Advance** to push on to a second checkpoint.
+Demolition raids and supply drops enter the contract pool on day four. Road interception and Signal hunt join on day eight. Vehicles, cargo and charges are represented by map objectives, radio calls and timers. The carrier, protective detail and wounded aircrew are individual soldiers. Past recordings and battles already in progress keep their original orders.
+
+**Practice a route.** In **Playground**, choose a district, site and battlefield size, then select one of 11 assignments under **Mission**. Local patrol gives you the shorter variants. Major operation requires every checkpoint. Both squads follow the orders you set. Gold must finish before the deadline. Red wins by stopping Gold or overrunning a checkpoint. Use **Rematch** to keep the map, stops and deployment or **New seed** to generate a new exercise. Choose **Standard objectives** to return to Capture, Defense and Elimination.
 
 ## Campaign v0.11.4 · Returning to the front
 
@@ -106,7 +120,7 @@ After a battle, choose **Review return contract** in the after-action report whe
 
 Existing recordings keep their original plans. New deployments record the sector briefing, standing order and any Engineers eligible for clearance. Replaying a fight never pays the company again.
 
-Run `npm run campaign-warfare` for 14 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 28 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
+Run `npm run campaign-warfare` for 15 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 30 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
 
 ## Combat v0.12.2 · Campaign patrols
 
@@ -210,9 +224,9 @@ Open **Playground → Reset setup** and keep **Balanced** orders. Select a soldi
 Press **P → Reset setup**, select **Simulation → v0.10.0** and **Original layout**, leave Belov Mill on **Capture** with seed **42822**, and check **Stage reserves**. Start the battle and choose **Director**. Watch Gold call up its last man under pressure, then watch Red deploy its reserve. Select **Resolve → Battle summary** to see where the fight moved. Pick a time in **Field analysis** to replay it at half speed.
 
 - **Control.** Hold the marked ground alone for 12 seconds. After four continuous seconds of both sides contesting it, or if it stands empty from 00:45 onwards, command can switch the objective once. The new point must have an open approach from each deployment strip. A running claim stays intact. There is no switch in the last 12 seconds. Defense, elimination, triage and Operation Lifeline keep their own objectives.
-- **Return to the sector.** If the battle ends at B, the next capture or reconnaissance contract on that map opens there. A listening post can move after 45 seconds if it is empty and recording has yet to begin. Convoy stops, handoffs and protected sites stay fixed. Look for the north or south marker in the briefing. A later stalemate can send the fight back to A. The game keeps the last objective alongside existing structural damage. Each recording starts with its own copy of the earlier sector.
+- **Return to the sector.** Capture orders remember the last alternate objective at each site. Contracts with a checkpoint route retain the site's damage and generate their own stops. Completing a scheduled checkpoint does not trigger a road closure.
 - **Squad decisions.** A two-second enemy claim raises the priority of getting inside the circle. A changed objective or a closing deadline also encourages movement. Soldiers still obey Hold and consider suppression, danger, support and medical work. The public clock conveys no enemy coordinates.
-- **Reinforcements.** Patrols keep one soldier in four back, drawn from their listed strength. A casualty, pressure or a threatened objective can bring the reserves in before the usual 00:14 deadline. Recent campaign fighting can move the deadline to 00:08 or 00:20. In Playground the checkbox stages reserves for both sides. In a campaign you still choose your reserves and use **Reinforce**. If the deployed group falls, available reserves take over.
+- **Reinforcements.** Patrols keep one soldier in four back, drawn from their listed strength. On single-zone jobs, a casualty, pressure or a threatened objective can bring the reserves in before the usual 00:14 deadline. Recent campaign fighting can move the deadline to 00:08 or 00:20. In Playground the checkbox stages reserves for both sides. In a campaign you still choose your reserves and use **Reinforce**. If the deployed group falls, available reserves take over.
 - **Withdrawal.** A computer-led force can break after three seconds without ammunition or after losing two thirds of its strength while every survivor is under strain. An active claim delays that decision. The company's **Withdraw** order still travels by radio. Once acknowledged, the squad gives up the objective and falls back for up to eight seconds. Fire, injury and first aid continue. Survivors can leave sooner if everyone reaches the deployment strip.
 - **Surrender and custody.** An isolated soldier who can see two opponents within 12 metres can surrender when out of ammunition or close to breaking with high fear or blood loss. Surrender ends combat for that soldier. A guard needs two uninterrupted seconds within five metres, on the same floor with clear sight and no active ally of the prisoner nearby. Losing contact breaks custody. At the end, guards take their prisoners even on withdrawal. The winner takes the remaining surrendered opponents. On a timeout only guarded prisoners change hands. Use **Personnel** for exchanges and releases.
 - **Director and review.** The Director frames both sides of a contact, follows care and command changes, and cuts to shifts in control. It selects shots on the simulation clock. **Field analysis** compares deployments, fire, casualties, surrenders and prisoners. Each zone lists uncontested time, the longest continuous claim and interrupted attempts. A defender can occupy a zone without claiming it. The turning points also appear in archived campaign reports.

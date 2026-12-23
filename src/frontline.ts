@@ -84,7 +84,7 @@ export function aftermath(b: Battle): Aftermath | undefined {
   const cause =
     b.outcome === 'Timed out'
       ? 'Unresolved fighting'
-      : b.war.phases.length > 1
+      : !b.plan.operation && b.war.phases.length > 1
         ? 'Objective shifted'
         : b.collapses.some((e) => e.cause === 'Support')
           ? 'Structural collapse'

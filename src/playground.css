@@ -2,7 +2,7 @@
   background: radial-gradient(ellipse at top, #202528, #0c110f 72%);
   min-height: 100vh;
 }
-.playground header {
+.playground > header {
   position: sticky;
   top: 0;
   z-index: 3;

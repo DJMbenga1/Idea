@@ -4,6 +4,7 @@ import { followUp, lastSighting, recordFire } from './suppression'
 import { deployField } from './deployment'
 import { original } from './bounds'
 import { recordStride } from './locomotion'
+import type { Stop } from './missionRoute'
 import { duration, updateObjective } from './operations'
 import { direct, type Cut } from './director'
 import { knownDown } from './cooperation'
@@ -411,6 +412,9 @@ export class Battle {
   get time() {
     return this.tick / hz
   }
+  get remainingTicks() {
+    return Math.max(0, Math.ceil(this.duration * hz) - this.tick)
+  }
   cut?: Cut
   war?: Warfare
   environment?: Environment
@@ -428,15 +432,25 @@ export class Battle {
     if (this.plan.adversary || this.plan.triageDrill || u?.side) return
     if (
       ['Breach', 'Securing', 'Recording', 'Envoy'].includes(cue) &&
-      this.fieldCalls.some((c) => c.cue === cue)
+      this.fieldCalls.some((c) => {
+        if (c.cue !== cue) return false
+        if (!this.plan.operation) return true
+        // Recovering a dropped case can send the squad back to the same
+        // letter more than once. Suppress repeats only within one visit.
+        if (this.plan.operation.revision && this.war)
+          return c.tick >= Math.round(this.war.current.start * hz)
+        return c.zone === this.war?.current.zone
+      })
     )
       return
     this.fieldCalls.push({
       tick: this.tick,
       cue,
-      ...(this.war?.current.zone === 'B'
-        ? { flank: [this.center.x, this.center.y] as [number, number] }
-        : {}),
+      ...(this.plan.operation
+        ? { zone: this.war?.current.zone, target: [this.center.x, this.center.y] as [number, number] }
+        : this.war?.current.zone === 'B'
+          ? { flank: [this.center.x, this.center.y] as [number, number] }
+          : {}),
       ...(u ? { subject: u.s.id } : {}),
       ...(detail ? { detail } : {}),
       ...(sighting
@@ -490,6 +504,11 @@ export class Battle {
   order: Order
   pending?: { order: Order; due: number; trigger?: ReserveTrigger }
   outcome?: Outcome
+  raiders?: Unit[]
+  carrier?: Unit
+  droppedFilm?: Stop
+  dropAt?: number
+  extractBy?: number
   leg = 0
   progress = [0, 0]
   leader?: Unit
@@ -523,6 +542,10 @@ export class Battle {
     // New deployments always include conditions or an explicit rules version.
     public rules: Rules = plan.field ? campaignRules : plan.conditions ? currentRules : '0.7.3',
   ) {
+    // A scripted order can replace the assignment in a campaign draft.
+    // Never run a route belonging to the previous task.
+    if (plan.operation && (plan.operation.task !== plan.mission.task || plan.mission.rescue))
+      this.plan = plan = { ...plan, operation: undefined }
     // v0.6.12 and the Human Cost series branched from v0.6.11 independently.
     // The two sets of rules first run together in v0.7.3.
     const patch = Number(rules.split('.')[2])
@@ -556,8 +579,10 @@ export class Battle {
     this.physicsRevision = livingRules(rules) ? 12 : humanCost ? (patch >= 3 ? 12 : 11) : patch
     const { team, mission, reserve, start, route } = plan
     this.pickup = route
-    this.center = objective(mission.defend)
-    this.duration = mission.task ? duration(mission.task) : mission.defend ? 60 : limit
+    const first = plan.operation?.stops[0]
+    this.center = first ? { x: first.x, y: first.y } : objective(mission.defend)
+    this.duration =
+      plan.operation?.limit ?? (mission.task ? duration(mission.task) : mission.defend ? 60 : limit)
     if (livingRules(rules))
       this.environment = new Environment(
         plan,
@@ -699,7 +724,8 @@ export class Battle {
       u.goal.x += this.center.x - 50
       u.goal.y += this.center.y - 35
       if (!clear(this.boxes, u, u, 0, 0.42)) u.x = u.side ? 97 : 3
-      if (!clear(this.boxes, u.goal, u.goal, 0, 0.42)) u.goal = { ...this.center }
+      const stop = plan.operation?.revision ? this.center : u.goal
+      if (!clear(this.boxes, u.goal, stop, 0, 0.42)) u.goal = { ...this.center }
       u.advancing = this.mode(u) === 'Advance'
       u.cool = this.rng() * 0.2
     }
@@ -869,6 +895,11 @@ export class Battle {
       u.nextThink = 0
     }
   }
+  get playgroundResult() {
+    if (this.outcome === 'Secured') return 'Gold wins'
+    if (this.outcome === 'Defeated' || this.plan.operation) return 'Red wins'
+    return 'Draw'
+  }
   finish(o: Outcome) {
     if (this.crew.length && rescued(this) === 1) o = 'Partial rescue'
     this.outcome = o
@@ -893,11 +924,7 @@ export class Battle {
         : this.plan.triageDrill
           ? drillResult(this)
           : this.plan.adversary
-            ? o === 'Secured'
-              ? 'Gold wins'
-              : o === 'Defeated'
-                ? 'Red wins'
-                : 'Draw'
+            ? this.playgroundResult
             : 'Operation ended · ' + o,
       o === 'Secured' ? 'good' : 'bad',
     )
@@ -1310,7 +1337,7 @@ export class Battle {
     if (this.plan.reserveTrigger) this.callReserves()
     const alive = this.units.filter(active)
     const present = alive.filter((u) => !u.lift && distance(u, this.center) <= radius)
-    if (this.war && alive.some((u) => u.side) && alive.some((u) => !u.side)) {
+    if (this.war && (this.plan.operation || alive.some((u) => u.side)) && alive.some((u) => !u.side)) {
       const before = this.center
       this.war.control(this, present, 1 / hz)
       if (before !== this.center) present.length = 0

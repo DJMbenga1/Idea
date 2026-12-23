@@ -4,6 +4,8 @@ import { verge } from './wallDetail'
 import { openingZone } from './warfare'
 import { loadingBays } from './millYard'
 import { paintFace, paintCoping } from './coverFaces'
+import { conditionalStop, letters, type Operation } from './missionRoute'
+import { missionWindow } from './routeBattle'
 import { objectiveLabel } from './operations'
 import { wetness } from './precipitation'
 import { treeShadows } from './canopy'
@@ -510,6 +512,49 @@ function ground(
   g.restore()
   g.restore()
 }
+// Dashed lines show the order of work, independent of a squad's chosen path.
+function routeOverlay(
+  g: Ctx,
+  op: Operation,
+  center: Point,
+  next: number,
+  project: (p: Point) => number,
+  size: number,
+  markers: boolean,
+  shortcut: boolean,
+) {
+  g.save()
+  const segment = (p: Point, q: Point, color: string) => {
+    g.setLineDash([size * 0.48, size * 0.4])
+    line(g, '#08180ad9', size * 0.29, p.x, project(p), q.x, project(q))
+    line(g, color, size * 0.14, p.x, project(p), q.x, project(q))
+  }
+  if (shortcut) segment(center, op.stops[2], '#ffda83')
+  let from = center
+  for (let i = next; i < op.stops.length; i++) {
+    const p = op.stops[i]
+    segment(from, p, '#b3eed4bf')
+    from = p
+  }
+  g.setLineDash([])
+  if (markers)
+    for (let i = next; i < op.stops.length; i++) {
+      const p = op.stops[i],
+        y = project(p)
+      const color = conditionalStop(op, i) && (shortcut || i === 2) ? '#ffda83' : '#b3eed4'
+      g.fillStyle = '#0b2019f0'
+      g.strokeStyle = color
+      g.lineWidth = size * 0.1
+      g.fillRect(p.x - size, y - size, 2 * size, 2 * size)
+      g.strokeRect(p.x - size, y - size, 2 * size, 2 * size)
+      g.fillStyle = color
+      g.font = 'bold ' + size * 1.45 + 'px monospace'
+      g.textAlign = 'center'
+      g.fillText(letters[i], p.x, y + size * 0.5)
+    }
+  g.restore()
+}
+
 export function Preview({
   plan,
   time = 0,
@@ -532,7 +577,7 @@ export function Preview({
       g.setTransform(g.canvas.width / grid.width, 0, 0, g.canvas.height / (grid.height * scaleY), 0, 0)
       g.translate(-grid.left, -grid.top * scaleY)
       const flank = openingZone(plan)
-      const center = flank ?? objective(plan.mission.defend)
+      const center = plan.operation?.stops[0] ?? flank ?? objective(plan.mission.defend)
       ground(
         g,
         plan.mission.map,
@@ -550,6 +595,7 @@ export function Preview({
         weather(g, env, time)
         frontLine(g, env, time, 9)
       }
+      const project = (p: Point) => (p.y - elevation(env ?? plan.mission.map, p.x, p.y)) * scaleY
       const offset = plan.field ? grid.height * 0.2 * scaleY : 8
       const west = grid.left + 7,
         east = grid.right - 7
@@ -570,7 +616,18 @@ export function Preview({
         g.fillRect(q.x - 1.65, q.y * scaleY - 0.48, 3.3, 0.96)
         g.fillRect(q.x - 0.48, q.y * scaleY - 1.65, 0.96, 3.3)
       } else {
-        if (plan.mission.task === 'Convoy escort' || plan.mission.task === 'Recovery') {
+        if (plan.operation) {
+          routeOverlay(
+            g,
+            plan.operation,
+            center,
+            1,
+            project,
+            survey ? 1.35 : 2.45,
+            !survey,
+            !!plan.operation.bypassBy,
+          )
+        } else if (plan.mission.task === 'Convoy escort' || plan.mission.task === 'Recovery') {
           const second = objective(!plan.mission.defend)
           line(g, '#88efbf', 0.35, 27, 25, 50, 25)
           oval(g, '#0b2b1c', second.x, 25, 1.9, 1.9)
@@ -583,8 +640,19 @@ export function Preview({
           g.setLineDash([])
           return
         }
-        if (other) line(g, colors[1], 0.42, east, enemyY, center.x + 2, center.y * scaleY)
-        line(g, colors[0], 0.42, west, y, center.x - 2, center.y * scaleY)
+        if (other) line(g, colors[1], 0.42, east, enemyY, center.x + 2, project(center))
+        line(g, colors[0], 0.42, west, y, center.x - 2, project(center))
+        if (plan.operation) {
+          g.setLineDash([])
+          oval(g, '#29210f', center.x, project(center), 2.8, 2.8)
+          g.strokeStyle = '#ffda83'
+          g.lineWidth = 0.28
+          g.stroke()
+          g.fillStyle = '#ffda83'
+          g.font = 'bold 3.6px monospace'
+          g.textAlign = 'center'
+          g.fillText('A', center.x, project(center) + 1.15)
+        }
       }
       g.setLineDash([])
       if (survey) return
@@ -1261,23 +1329,56 @@ export function draw(
   if (!cinema && !observer && b.plan.mission.task && !b.crew.length) {
     const task = b.plan.mission.task
     overlay.save()
-    if (task === 'Convoy escort' || task === 'Recovery') {
+    if (b.plan.operation) {
+      const shortcut = !b.leg && b.time <= (b.plan.operation.bypassBy ?? -1)
+      routeOverlay(
+        overlay,
+        b.plan.operation,
+        b.center,
+        b.droppedFilm ? b.leg : b.leg + 1,
+        (p) => screenY(b, p),
+        10 / scale,
+        true,
+        shortcut,
+      )
+      if (b.droppedFilm) {
+        overlay.strokeStyle = '#ffda83'
+        overlay.lineWidth = 1.5 / scale
+        oval(overlay, '#ffcf522e', b.center.x, screenY(b, b.center), 3, 3 * scaleY)
+        overlay.stroke()
+      }
+    } else if (task === 'Convoy escort' || task === 'Recovery') {
       const other = objective(b.center.x === 50)
       overlay.setLineDash([5 / scale, 5 / scale])
       line(overlay, '#91f5d2', 1.5 / scale, other.x, screenY(b, other), b.center.x, screenY(b, b.center))
       overlay.setLineDash([])
       oval(overlay, '#91f5d2', other.x, screenY(b, other), 4 / scale, 4 / scale)
     }
-    overlay.translate(b.center.x, screenY(b, b.center) - radius * scaleY)
+    const window = b.plan.operation && !b.outcome ? missionWindow(b) : undefined
+    const centerY = screenY(b, b.center)
+    const edge = radius * scaleY
+    // Soldier names occupy the space above the ring. Keep the two-line
+    // countdown below it unless it would run into the camera controls.
+    const below = window && height / 2 + (centerY + edge - cam.y) * scale + 100 <= height
+    overlay.translate(b.center.x, centerY + (below ? edge : -edge))
     overlay.scale(1 / scale, 1 / scale)
+    if (window) overlay.translate(0, below ? 24 : -56)
     const caption = objectiveLabel(b).toUpperCase()
     overlay.font = '600 12px Terminal, monospace'
     overlay.textAlign = 'center'
-    const w = overlay.measureText(caption).width + 16
+    const clock = window?.label.toUpperCase() ?? ''
+    const w = Math.max(overlay.measureText(caption).width, overlay.measureText(clock).width) + 16
     overlay.fillStyle = '#0b1d17ee'
     overlay.fillRect(-w / 2, -19, w, 20)
     overlay.fillStyle = '#ffe29b'
     overlay.fillText(caption, 0, -5)
+    if (window) {
+      const urgent = window.kind === 'car' && window.left <= 5
+      overlay.fillStyle = urgent ? '#ffb18c' : window.kind === 'live' ? '#9bf5c8' : '#c6dfd6'
+      overlay.fillRect(-w / 2, 1, w, 17)
+      overlay.fillStyle = '#0b1d17'
+      overlay.fillText(clock, 0, 14)
+    }
     overlay.restore()
   }
   if (!cinema && b.crew.length && !observer) {

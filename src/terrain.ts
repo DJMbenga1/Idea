@@ -18,7 +18,13 @@ import { generateSite, type Landscape } from './siteTerrain'
 // company has experience. Routine patrols grow only slightly, even at rank 5.
 export function missionTier(m: Mission, rep: number) {
   const experience = rank(rep) - 1
-  const multi = m.stage === 2 || m.task === 'Convoy escort' || m.task === 'Recovery' || m.rescue
+  const multi =
+    m.stage === 2 ||
+    m.task === 'Convoy escort' ||
+    m.task === 'Recovery' ||
+    m.task === 'Demolition raid' ||
+    m.task === 'Road interception' ||
+    m.rescue
   return Math.min(
     6,
     1 + m.level + Math.floor((experience * (m.level + 1)) / 4) + Number(!!multi && experience > 0),

@@ -1,3 +1,4 @@
+import { currentStop, updateRoute } from './routeBattle'
 import { objective } from './arena'
 import type { Battle, Unit } from './sim'
 
@@ -61,10 +62,46 @@ export const orders = {
     defend: true,
     territorial: false,
     story: {
-      USA: 'The district hospital has three buses but no drivers willing to cross the Soviet line alone. Cover the boarding point until the last bus leaves.',
-      USSR: 'The district motor pool has released three buses for the shelters. Keep the boarding point clear of American patrols until all three depart.',
+      USA: 'The district hospital has three buses but no drivers willing to cross the Soviet line alone. Cover all three boarding points until the last bus leaves.',
+      USSR: 'The district motor pool has released three buses for the shelters. Keep the boarding points clear of American patrols until all three depart.',
     },
     goal: 'Hold A alone for 8s per bus. Interruptions reset the current bus. Each bus shelters families. All three must leave for payment.',
+  },
+  'Supply drop': {
+    defend: true,
+    territorial: false,
+    story: {
+      USA: 'Our trucks cannot reach the garrison. Signal the C-130 from the ground, then keep the drop zone clear until the crew can unload the pallets.',
+      USSR: 'The motor rifle battalion has run short of medical stores. Guide the Antonov in and recover the crates before the American patrol arrives.',
+    },
+    goal: 'Mark the approach, cover the drop zone and secure the cargo.',
+  },
+  'Demolition raid': {
+    defend: false,
+    territorial: false,
+    story: {
+      USA: 'Soviet engineers are using the district relay to coordinate fuel deliveries. Disable the relay and get your people out to the west.',
+      USSR: 'American supply columns depend on a forward dispatch post. Destroy the post and reach the western rendezvous before our transport leaves.',
+    },
+    goal: 'Arm the charges and reach the western rendezvous before transport leaves.',
+  },
+  'Road interception': {
+    defend: false,
+    territorial: false,
+    story: {
+      USA: 'A Soviet courier is carrying the new recognition codes west. Find the lookout and block the road as the dispatch car passes.',
+      USSR: 'An American dispatch car is headed west with the latest flight schedules. Get its route from our observer and intercept it.',
+    },
+    goal: 'Find the lookout and control the road when the courier arrives.',
+  },
+  'Signal hunt': {
+    defend: false,
+    territorial: false,
+    story: {
+      USA: 'The Soviet radio van is moving between farms. Calibrate the receiver, then record the short calls it makes before it goes silent.',
+      USSR: 'An American forward observer transmits in brief bursts. Get a bearing and copy the signal before the station shuts down.',
+    },
+    goal: 'Record twelve seconds across three short transmissions.',
   },
   'Search and rescue': {
     defend: false,
@@ -113,6 +150,20 @@ export function operationReturn(task: Task, win: boolean, leg: number) {
         'Two buses reached the shelters.',
         'All three buses reached the shelters.',
       ][leg]
+    case 'Supply drop':
+      return win ? 'The garrison received the supplies.' : 'The delivery failed to reach the garrison.'
+    case 'Demolition raid':
+      return win
+        ? 'The raid cut enemy supply traffic.'
+        : 'The raiding party missed its objective or extraction.'
+    case 'Road interception':
+      return win
+        ? 'The dispatch papers reached our intelligence desk.'
+        : 'The courier slipped through the cordon.'
+    case 'Signal hunt':
+      return win
+        ? 'Signals identified the mobile station.'
+        : 'The recording was too short to locate the station.'
     case 'Search and rescue':
       return 'Aircrew recovery detail.'
   }
@@ -133,6 +184,10 @@ export const duration = (task: Task) => {
   }
 }
 export function objectiveLabel(b: Battle) {
+  if (b.plan.operation) {
+    const stop = currentStop(b)
+    return (b.war?.current.zone ?? 'A') + ' · ' + stop.name + ' · ' + stop.seconds + 's'
+  }
   const task = b.plan.mission.task
   switch (task) {
     case 'Recovery':
@@ -155,6 +210,7 @@ export function timedDefense(task: Task) {
   return task === 'Facility protection' || task === 'Village defense'
 }
 export function updateObjective(b: Battle, present: Unit[], dt: number) {
+  if (b.plan.operation) return updateRoute(b, present, dt)
   const task = b.plan.mission.task!
   const allies = present.filter((u) => !u.side)
   const enemy = present.some((u) => u.side)

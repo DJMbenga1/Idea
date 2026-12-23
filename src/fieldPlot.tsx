@@ -21,7 +21,7 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
     () => terrainFor(plan, livingRules(rules ?? '0.6.5')),
     [plan, m.map, rules],
   )
-  const { tick, subject, sighting, flank } = tape.calls[index]
+  const { tick, subject, sighting, flank, target, zone: label } = tape.calls[index]
   const [highlight, mark] = useState<number>()
   const selected = highlight ?? subject
   const tracks = tape.tracks
@@ -35,7 +35,11 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
     .filter((t) => t.points.length)
   const observer = tracks.find((t) => t.id === subject)?.points.at(-1)
   const moved = tape.calls.slice(0, index + 1).some((c) => c.cue === 'Column' || c.cue === 'Film')
-  const zone = flank ? { x: flank[0], y: flank[1] } : objective(moved ? !m.defend : m.defend)
+  const zone = target
+    ? { x: target[0], y: target[1] }
+    : flank
+      ? { x: flank[0], y: flank[1] }
+      : objective(moved ? !m.defend : m.defend)
   const pickup = commands.findLast((c) => c.tick <= tick && c.order === 'Pickup')
   const exit = pickupPoint(pickup?.order === 'Pickup' ? pickup.route : plan.route)
   return (
@@ -194,7 +198,7 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
                 strokeWidth=".44"
               />
               <text textAnchor="middle" y={-radius - 1} fill="#ffd48b" fontFamily="Display" fontSize="5">
-                {flank ? 'B' : 'A'}
+                {label ?? (flank ? 'B' : 'A')}
               </text>
               <path d="M-2 0H2M0 -2V2" stroke="#f9c878" strokeWidth=".45" />
             </g>
@@ -266,7 +270,15 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
               {name}
             </button>
           ))}
-          <small>{m.rescue ? '✚ Beacons' : flank ? 'Ⓑ Objective' : 'Ⓐ Objective'}</small>
+          <small>
+            {m.rescue
+              ? '✚ Beacons'
+              : label
+                ? label + ' · Objective'
+                : flank
+                  ? 'Ⓑ Objective'
+                  : 'Ⓐ Objective'}
+          </small>
           {sighting && <small style={{ color: '#ff9975' }}>◇ Sighted</small>}
         </div>
       </div>

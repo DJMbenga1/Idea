@@ -47,7 +47,11 @@ export const requests = {
       'Cedar calling. One of our Mohawks went down. Bring the radar film back before the Soviets get to it.',
     'VIP protection': 'Cedar here. The deputy has to make that vote. Keep your team leader with her.',
     Reconnaissance: 'Cedar to Blackridge. We picked up a new call sign. Get us a clean recording.',
-    Evacuation: 'Blackridge, three buses at the hospital. Cover them until the last one pulls out.',
+    Evacuation: 'Blackridge, three buses are waiting. Cover each stop until the last one pulls out.',
+    'Supply drop': 'Cedar calling. Mark the approach and hold the drop zone until the cargo is secure.',
+    'Demolition raid': 'Blackridge, this is Cedar. Take out the relay and get back to the trucks.',
+    'Road interception': 'Cedar to Blackridge. Get the route from our lookout and stop the courier.',
+    'Signal hunt': 'Cedar here. We have a radio van in the district. Get those short calls on tape.',
     'Search and rescue':
       'Cedar calling. Our helicopter is down. We still have two beacons. Bring those boys home.',
     Waiting:
@@ -71,7 +75,12 @@ export const requests = {
     Reconnaissance:
       'Volna to Blackridge. The Americans are transmitting again. Record their command net.',
     Evacuation:
-      'This is Volna. Three buses are ready. Hold the boarding point until all three have left.',
+      'This is Volna. Three buses are ready. Keep the boarding points clear until all three have left.',
+    'Supply drop':
+      'Volna here. Our transport is on the way. Signal the pilot and bring those crates in.',
+    'Demolition raid': 'Blackridge, Volna calling. Destroy the dispatch post and get your squad out.',
+    'Road interception': 'This is Volna. Find our observer and catch the dispatch car on the west road.',
+    'Signal hunt': 'Volna calling. Locate the American transmitter. Listen for short bursts.',
     'Search and rescue':
       'Volna calling. Two airmen are down behind American lines. Get them to the ambulance.',
     Waiting: 'This is Volna. Your company is committed elsewhere. Call us when the assignment is over.',

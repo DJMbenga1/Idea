@@ -10,12 +10,64 @@ import {
   type Intelligence,
 } from './deployment'
 import { groundPoint } from './flareView'
-import { campaignRules, clamp, last, places, soldierRole, weapons, type Plan } from './model'
+import { conditionalStop, letters, type Operation } from './missionRoute'
+import {
+  campaignRules,
+  clock,
+  clamp,
+  last,
+  places,
+  soldierRole,
+  weapons,
+  type Plan,
+  type Rules,
+} from './model'
 import { Battle } from './sim'
 import { sites } from './sites'
 import { playable } from './terrain'
 import { Preview, screenY } from './view'
 import './deploymentBoard.css'
+
+export function RouteBrief({ operation }: { operation: Operation }) {
+  return (
+    <div className="routeBrief" aria-label="Mission route">
+      <header>
+        Checkpoints <time>{clock(operation.limit)}</time>
+      </header>
+      {operation.stops.map((p, i) => (
+        <div key={i} className={conditionalStop(operation, i) ? 'conditional' : ''}>
+          <strong>{letters[i]}</strong>
+          <span>{p.name}</span>
+          <small>{p.landmark}</small>
+          <time>{p.seconds}s</time>
+        </div>
+      ))}
+      {operation.traffic && (
+        <footer>
+          {operation.traffic.twoCars ? 'Two cars · Stop both' : 'One car · C if B fails'}
+          <br />B in {operation.traffic.travel[0]}s from A · C {operation.traffic.travel[1]}s later
+        </footer>
+      )}
+      {operation.signal && (
+        <footer>
+          Final stop · {operation.signal.count} × {operation.signal.length}s on air
+          <br />
+          First burst after {operation.signal.delay}s · {operation.signal.gap}s gaps
+        </footer>
+      )}
+      {operation.extractionSeconds && (
+        <footer>
+          {operation.extractionSeconds}s to extract after arming
+          {operation.requireRaider && ' · Raiders only'}
+        </footer>
+      )}
+      {operation.flightSeconds && (
+        <footer>Aircraft arrives {operation.flightSeconds}s into final leg</footer>
+      )}
+      {operation.bypassBy && <footer>Finish A by {clock(operation.bypassBy)} to skip B</footer>}
+    </div>
+  )
+}
 
 export function FieldBrief({ plan }: { plan: Plan }) {
   const { width, height } = playable(plan)
@@ -34,12 +86,14 @@ export function FieldBrief({ plan }: { plan: Plan }) {
 
 export function DeploymentBoard({
   plan,
+  rules = campaignRules,
   local,
   watch,
   close,
   start,
 }: {
   plan: Plan
+  rules?: Rules
   local?: boolean
   watch?: boolean
   close: () => void
@@ -47,7 +101,7 @@ export function DeploymentBoard({
 }) {
   // Build the same signed operation the simulation will use, without
   // advancing its clock, consuming stores or recording a deployment.
-  const [b] = useState(() => new Battle(plan, campaignRules))
+  const [b] = useState(() => new Battle(plan, rules))
   const dialog = useRef<HTMLDialogElement>(null)
   const map = useRef<HTMLDivElement>(null)
   const { bounds, terrain } = b
@@ -60,6 +114,7 @@ export function DeploymentBoard({
   )
   const [error, report] = useState('')
   const [cursor, point] = useState<Point>()
+  const [mapSize, measure] = useState({ width: 0, height: 0 })
   const [lens, zoom] = useState({ factor: 1, left: 0, top: 0 })
   const count = placed.filter(Boolean).length
   const ready = count === squad.length
@@ -69,6 +124,19 @@ export function DeploymentBoard({
     left: ((p.x - bounds.left) / bounds.width) * 100 + '%',
     top: ((screenY(b, p) * 1.4 - bounds.top) / bounds.height) * 100 + '%',
   })
+  // Leave the diamond at the actual spawn. Only confirmed reports may
+  // displace a label, or a shifted checkpoint could reveal a hidden patrol.
+  function labelSide(p: Point) {
+    if (intel !== 2 || !mapSize.width) return ''
+    const nearby = reports
+      .filter(
+        (q) => (Math.abs(screenY(b, q) - screenY(b, p)) * 1.4 * mapSize.height) / bounds.height < 24,
+      )
+      .map((q) => ((q.x - p.x) * mapSize.width) / bounds.width)
+    if (!nearby.some((x) => Math.abs(x) < 24)) return ''
+    const gap = (offset: number) => Math.min(...nearby.map((x) => Math.abs(x - offset)))
+    return gap(-36) > gap(36) ? ' westLabel' : ' eastLabel'
+  }
   const others = placed.filter((p, i): p is Point => !!p && i !== selected)
   const issue = cursor && placementError(b, cursor, others)
   const current = squad[selected]
@@ -78,8 +146,21 @@ export function DeploymentBoard({
   useEffect(() => {
     const el = dialog.current!
     el.showModal()
-    return () => el.close()
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      measure({ width, height })
+    })
+    observer.observe(map.current!)
+    return () => {
+      observer.disconnect()
+      el.close()
+    }
   }, [])
+  useEffect(() => {
+    dialog.current
+      ?.querySelector('.deploymentRoster [aria-pressed="true"]')
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
   function magnify(multiplier: number, x = 0.15, y = 0.5) {
     zoom((old) => {
       const factor = clamp(old.factor * multiplier, 1, 4)
@@ -158,9 +239,8 @@ export function DeploymentBoard({
         </button>
         <h2>
           {places[b.map]} <span>/</span>{' '}
-          {plan.adversary
-            ? 'Playground'
-            : (plan.mission.task ?? (plan.mission.defend ? 'Defense' : 'Capture'))}
+          {plan.mission.task ??
+            (plan.adversary ? 'Playground' : plan.mission.defend ? 'Defense' : 'Capture')}
         </h2>
         <FieldBrief plan={plan} />
       </div>
@@ -281,9 +361,29 @@ export function DeploymentBoard({
                   <i key={i} className="patrolFix" style={project(p)} aria-label="Patrol position" />
                 ))}
               {!b.crew.length && !plan.elimination && (
-                <span className="surveyGoal" style={project(b.center)}>
+                <span
+                  className={'surveyGoal' + (plan.operation ? ' active' : '') + labelSide(b.center)}
+                  style={project(b.center)}
+                >
                   {b.war?.current.zone ?? 'A'}
                 </span>
+              )}
+              {plan.operation?.stops.map(
+                (p, i) =>
+                  i > 0 && (
+                    <span
+                      key={i}
+                      className={
+                        'surveyGoal future' +
+                        labelSide(p) +
+                        (conditionalStop(plan.operation!, i) ? ' conditional' : '')
+                      }
+                      style={project(p)}
+                      title={p.name}
+                    >
+                      {letters[i]}
+                    </span>
+                  ),
               )}
               {placed.map(
                 (p, i) =>
@@ -337,11 +437,13 @@ export function DeploymentBoard({
           ))}
           {waiting > 0 && <small>{waiting} held in reserve</small>}
         </div>
+        {plan.operation && <RouteBrief operation={plan.operation} />}
         <div className="deployActions">
           <button
             onClick={() => {
               place(fillPositions(b, placed))
               choose(selected)
+              map.current?.focus({ preventScroll: true })
             }}
             disabled={ready}
           >
@@ -351,6 +453,7 @@ export function DeploymentBoard({
             onClick={() => {
               place(squad.map(() => undefined))
               choose(0)
+              map.current?.focus({ preventScroll: true })
             }}
             disabled={!count}
           >
