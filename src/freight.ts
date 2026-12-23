@@ -126,6 +126,7 @@ export function receive(c: Company, item: Cargo, source: string) {
     return
   }
   const asset = addAsset(c, slot, source, model, undefined, condition)
+  if (item.issue) asset.issue = { ...item.issue }
   if (slot === 'Weapon')
     for (let i = 0; i < 3; i++)
       addAsset(c, 'Magazine', source, model, undefined, 100, weapons[model].mag)

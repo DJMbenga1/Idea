@@ -38,6 +38,14 @@ export function initialInfluence(work?: Balance): Balance {
   return { USA: (3 + USA) / total, USSR: (3 + USSR) / total, Drevnik: (3 + Drevnik) / total }
 }
 
+// Use the same lead for the header and the quartermaster. A close race
+// keeps all three supply networks on ordinary terms.
+export function influenceLead(balance: Balance) {
+  const [leader, next] = [...factions].sort((a, b) => balance[b] - balance[a])
+  const gap = balance[leader] - balance[next]
+  return gap < 0.025 ? undefined : { leader, gap }
+}
+
 export function creditJob(balance: Balance, m: Mission, income: number, kills: number) {
   if (income <= 0) return
   // Move a fraction of the remaining distance on each paid return. Repeated

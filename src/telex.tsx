@@ -1,4 +1,4 @@
-import { factions, type Balance } from './factions'
+import { factions, influenceLead, type Balance } from './factions'
 import { stations } from './liaison'
 import { useState, useEffect } from 'react'
 import {
@@ -18,13 +18,12 @@ import { active, options, peers, reply } from './management'
 import { Avatar, type UI } from './ui'
 
 export function Alignment({ influence, open }: { influence: Balance; open: () => void }) {
-  const [first, next] = [...factions].sort((a, b) => influence[b] - influence[a])
-  const gap = influence[first] - influence[next]
-  const state = gap < 0.025 ? 'Contested' : first + (gap > 0.45 ? ' dominates' : ' leads')
+  const lead = influenceLead(influence)
+  const state = lead ? lead.leader + (lead.gap > 0.45 ? ' dominates' : ' leads') : 'Contested'
   const title =
     'Influence · USA, Drevnik, USSR · ' +
     state +
-    ' · Paid jobs, risk, kills and fees shift the balance. Rival sponsors reinforce their patrols. Open contracts.'
+    ' · Paid jobs, risk, kills and fees shift the balance. Your leading sponsor supplies better gear. Rivals reinforce patrols. Open contracts.'
   return (
     <button className="alignment" title={title} aria-label={title} onClick={open}>
       <span className="influenceLabels">

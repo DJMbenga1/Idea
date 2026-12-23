@@ -1,3 +1,4 @@
+import { stations } from './liaison'
 import { fits } from './management'
 import { freight, supplyRoute } from './world'
 import { useState } from 'react'
@@ -25,6 +26,7 @@ import {
   capacity,
   exchange,
   issued,
+  issueName,
   kitProblem,
   loadable,
   loadRounds,
@@ -42,7 +44,7 @@ import {
   type Asset,
 } from './logistics'
 import { clearance } from './freight'
-import { dealers, listings, purchase, quotes, resale, sell } from './market'
+import { dealers, listings, purchase, quotes, resale, sell, supplyTerms } from './market'
 import './armory.css'
 
 const icons = {
@@ -70,7 +72,7 @@ function stockGroups(items: Asset[]) {
   for (const item of items) {
     const key =
       item.holder == null && item.condition === 100 && !item.armor
-        ? JSON.stringify([item.slot, item.model, item.rounds, item.source])
+        ? JSON.stringify([item.slot, item.model, item.rounds, item.source, item.issue])
         : item.id
     const group = groups.get(key)
     if (group) group.push(item)
@@ -204,13 +206,16 @@ export function Armory({ ui }: { ui: UI }) {
   const offers =
     view !== 'Dealers'
       ? []
-      : dealers.flatMap((dealer, n) =>
-          network !== -1 && network !== n
-            ? []
-            : listings(c, n)
-                .filter((o) => filter === 'All' || filter === o.slot)
-                .map((o) => ({ dealer, n, o })),
-        )
+      : dealers
+          .map((dealer, n) => ({ dealer, n, terms: supplyTerms(c, n) }))
+          .filter(({ n }) => network === -1 || network === n)
+          .sort((a, b) => Number(!!b.terms) - Number(!!a.terms))
+          .flatMap(({ dealer, n, terms }) =>
+            listings(c, n)
+              .filter((o) => filter === 'All' || filter === o.slot)
+              .sort((a, b) => Number(!!b.issue) - Number(!!a.issue))
+              .map((o) => ({ dealer, n, terms, o })),
+          )
   function show(v: View, f: Filter) {
     open(v)
     focus(f)
@@ -297,7 +302,7 @@ export function Armory({ ui }: { ui: UI }) {
                 ? group.length + ' × dressing'
                 : slot === 'Charge'
                   ? group.length + ' × charge'
-                  : spec(i).name
+                  : spec({ slot: i.slot, model: i.model }).name
           return (
             <button
               key={slot}
@@ -309,7 +314,13 @@ export function Armory({ ui }: { ui: UI }) {
               <Icon size={17} />
               <span>{slot}</span>
               <b className={!i ? 'vacant' : i.condition < 60 ? 'red' : ''}>
-                {detail} {i && condition(i)}
+                {detail}{' '}
+                {i?.issue && (
+                  <span style={{ color: stations[i.issue.faction].color }} title={spec(i).detail}>
+                    {i.issue.grade === 2 ? '★★' : '★'}{' '}
+                  </span>
+                )}
+                {i && condition(i)}
                 {slot === 'Weapon' && i && (
                   <small>
                     {i.id} · {caliber(i.model)}
@@ -427,13 +438,28 @@ export function Armory({ ui }: { ui: UI }) {
           {view === 'Dealers' ? (
             <>
               {!offers.length && <p>No matching offers. Try another network.</p>}
-              {offers.map(({ dealer, n, o }, index) => {
+              {offers.map(({ dealer, n, terms, o }, index) => {
                 const product = spec(o)
                 return (
                   <div key={o.key}>
                     {offers[index - 1]?.n !== n && (
                       <div className="network">
-                        <b>{dealer.name}</b>
+                        <div className="stockName">
+                          <b>{dealer.name}</b>
+                          {terms && (
+                            <strong style={{ color: stations[terms.issue.faction].color }}>
+                              {issueName(terms.issue)}
+                            </strong>
+                          )}
+                        </div>
+                        {terms && (
+                          <div className="supplyBenefit">
+                            {terms.discount}% off · Extra stock ·{' '}
+                            {terms.issue.faction === 'Drevnik'
+                              ? 'Civil Guard issue'
+                              : 'Priority allocation'}
+                          </div>
+                        )}
                         <small>
                           {dealer.note} · {places[supplyRoute[n]]} freight {freight(c, n)}%
                         </small>

@@ -1,3 +1,4 @@
+import type { Faction } from './factions'
 import { freshArmor, type Armor } from './armor'
 import type { Company } from './campaign'
 import { post } from './ledger'
@@ -20,7 +21,20 @@ export type Slot = (typeof slots)[number]
 export const calibers = ['7.62×39', '5.56×45', '7.62×51'] as const
 export type Caliber = (typeof calibers)[number]
 export const caliber = (model: number) => calibers[model === 3 ? 0 : model]
-export type Product = { slot: Slot | 'Ammo'; model: number }
+// The purchase fixes the issue grade. Changing clients cannot modify items
+// already shipped, stored, issued or recorded in a replay.
+export type Issue = { faction: Faction; grade: 1 | 2 }
+export type Product = { slot: Slot | 'Ammo'; model: number; issue?: Issue }
+export function tuning({ faction, grade }: Issue) {
+  return {
+    spread: (faction === 'USA' ? 8 : faction === 'Drevnik' ? 5 : 0) * grade,
+    recoil: (faction === 'USSR' ? 10 : faction === 'Drevnik' ? 5 : 0) * grade,
+  }
+}
+export const issueName = (issue: Issue) => issue.faction + (issue.grade === 2 ? ' · Elite' : ' · Select')
+export const plateBonus = (grade = 0) => grade * 8
+export const helmetBlock = (grade = 0) => 28 + grade * 4
+
 export type Asset = {
   id: string
   slot: Slot
@@ -30,6 +44,7 @@ export type Asset = {
   rounds: number
   armor?: Armor
   source: string
+  issue?: Issue
 }
 export interface Stores {
   next: number
@@ -42,6 +57,9 @@ export interface Stores {
 // store references travel into a saved match or its replay.
 export interface Equipment {
   serial?: string
+  weaponTuning?: ReturnType<typeof tuning>
+  vestGrade?: number
+  helmetGrade?: number
   condition: number
   magazines: { id: string; rounds: number; capacity?: number }[]
   dressings: number
@@ -82,7 +100,24 @@ const gear = {
   Pack: ['Field pack', 185, 1, 'Raises carrying capacity from 12 to 22 kg.'],
   Dressing: ['Field dressing', 28, 0.3, 'One treatment. Carry up to four.'],
 } as const
-export function spec({ slot, model }: Product) {
+export function spec(product: Product) {
+  const data = baseSpec(product)
+  const { slot, issue } = product
+  if (!issue) return data
+  const { spread, recoil } = tuning(issue)
+  const benefit =
+    slot === 'Weapon'
+      ? [spread && '−' + spread + '% spread', recoil && '−' + recoil + '% recoil']
+          .filter(Boolean)
+          .join(' · ')
+      : slot === 'Vest'
+        ? '+' + plateBonus(issue.grade) + '% plate resistance'
+        : 'Up to ' + helmetBlock(issue.grade) + '% head impact protection'
+  const detail = slot === 'Helmet' ? benefit : data.detail + ' · ' + benefit
+  return { ...data, name: data.name + ' · ' + issueName(issue), detail }
+}
+
+function baseSpec({ slot, model, issue }: Product) {
   const w = weapons[model]
   switch (slot) {
     case 'Weapon':
@@ -99,8 +134,7 @@ export function spec({ slot, model }: Product) {
           ' rd · ' +
           w.speed +
           ' m/s · ' +
-          Math.round(w.spread * 100) +
-          '% spread · ' +
+          (issue && tuning(issue).spread ? '' : Math.round(w.spread * 100) + '% spread · ') +
           (w.burst === 1 ? 'Single shot' : w.burst + '-shot burst'),
       }
     case 'Magazine':
@@ -208,7 +242,9 @@ export function outfitted(c: Company, s: Soldier): Soldier {
   const items = issued(c, s.id)
   const get = (slot: Slot) => items.find((i) => i.slot === slot)
   const gun = get('Weapon')
-  const armor = get('Vest')?.armor
+  const vest = get('Vest')
+  const helmet = get('Helmet')
+  const armor = vest?.armor
   return {
     ...s,
     gun: gun?.model ?? 0,
@@ -216,6 +252,9 @@ export function outfitted(c: Company, s: Soldier): Soldier {
     equipment: {
       serial: gun?.id,
       condition: gun?.condition ?? 0,
+      ...(gun?.issue && { weaponTuning: tuning(gun.issue) }),
+      ...(vest?.issue && { vestGrade: vest.issue.grade }),
+      ...(helmet?.issue && { helmetGrade: helmet.issue.grade }),
       magazines: items
         .filter((i) => i.slot === 'Magazine')
         .map(({ id, rounds, model }) => ({ id, rounds, capacity: weapons[model].mag }))
@@ -224,7 +263,7 @@ export function outfitted(c: Company, s: Soldier): Soldier {
       charges: items.filter((i) => i.slot === 'Charge').length,
       dressings: items.filter((i) => i.slot === 'Dressing').length,
       ...(armor ? { armor: structuredClone(armor) } : {}),
-      helmet: get('Helmet')?.condition ?? 0,
+      helmet: helmet?.condition ?? 0,
       radio: !!get('Radio'),
       pack: !!get('Pack'),
       optic: !!get('Optic'),

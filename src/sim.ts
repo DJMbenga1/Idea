@@ -1257,6 +1257,7 @@ export class Battle {
       discipline *
       (0.04 - u.s.stats.Marksmanship * 0.00145) *
       gun.spread *
+      (1 - (u.s.equipment?.weaponTuning?.spread ?? 0) / 100) *
       ((this.revision >= 38 ? u.mind.weapon?.optic : u.s.equipment?.optic) ? 0.86 : 1) *
       (1 - edge(u.s, u.s.gun === 3 ? 'Machine guns' : 'Rifle proficiency') * 0.022) *
       (u.stance === 'Prone' ? 0.69 : u.stance === 'Crouching' ? 0.83 : 1) *

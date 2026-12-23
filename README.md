@@ -504,6 +504,16 @@ Press **6** at base. Select Voss and issue the steel helmet from **Stores**. Rot
 
 ### Supply and recovery
 
+**Faction supply.** Press **6 → Dealers** to see your leading sponsor’s network first. New goods start 12% below list price. As your sponsor pulls ahead, its dealer offers up to another 30% off and guarantees extra stock at each daily restock. A close race restores ordinary terms. Standing and local conditions still affect quotes. Karsk Surplus stays independent.
+
+| Sponsor | Network | Equipment |
+| --- | --- | --- |
+| USA | Atlantic Line | CAR-15 and M14 rifles with tighter shot groups, plus reinforced vests |
+| Drevnik | Orna Supply | Civil Guard AKMs and CAR-15s with less spread and recoil, plus vests and helmets for immediate pickup |
+| USSR | Volga Export | AKMs and RPKs with less recoil, plus reinforced helmets |
+
+A lead unlocks **Select** weapons and protection. A dominant lead brings **Elite** issue. Check a listing for the exact improvement. On the loadout, one star marks Select and two mark Elite. A purchase locks the grade and price, including freight still in transit. Changing clients affects future offers. Repairs keep existing upgrades.
+
 **Dealers** refresh daily. Orna Supply stocks essentials. Atlantic Line and Volga Export offer different imports, with prices and availability affected by standing after opening day. Karsk Surplus carries single lots, including worn weapons and armor. Track scheduled imports in **Freight [L]**. A weapon purchase includes three full magazines. Separate magazines arrive empty. Loose rounds come in boxes of 60. Selling a spare magazine returns its contents to stores. Purchases, repairs and sales appear in Finances.
 
 The **Quartermaster return** lists spent ammunition, used dressings, recovered and lost items, and gear below 60% condition. The company pays for ammunition at purchase. A live chambered or jammed round comes back with its weapon. Passed magazines follow their final carrier. Securing a regular sector recovers dropped magazines and can yield one enemy weapon and magazine. A rescue mission has no battlefield sweep. Unrecovered gear carried by a dead, retired or captured operator is lost. Uncalled reserves keep their issue unchanged.

@@ -1,3 +1,4 @@
+import { helmetBlock, plateBonus } from './logistics'
 import { recordInjury, injuryEffect } from './trauma'
 import { recordFlyby } from './experience'
 import { changingAction, beginFall } from './animation'
@@ -104,12 +105,15 @@ function loseEnergy(r: Round, after: number) {
   r.vy *= scale
   r.vz *= scale
 }
+function platePower(r: Round, wearer: Unit) {
+  return weapons[r.from.s.gun].penetration / (1 + plateBonus(wearer.s.equipment?.vestGrade) / 100)
+}
 export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const { part, limb } = hit
   const plate = u.s.plates && part === 'torso' ? hit.plate : undefined
   const owner = b.name(u)
   if (part === 'head' && u.helmet > 0) {
-    const residual = r.energy * (1 - (0.28 * u.helmet) / 100)
+    const residual = r.energy * (1 - ((helmetBlock(u.s.equipment?.helmetGrade) / 100) * u.helmet) / 100)
     u.helmet = Math.max(0, u.helmet - 35)
     record(b, r, owner + ' · Steel helmet', 'Penetrated', residual, { remaining: u.helmet / 100 })
     loseEnergy(r, residual)
@@ -120,7 +124,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     const contact = hit.contact ?? { face: plate, zone: 4, x: 0.5, y: 0.5, incidence: 1 }
     const zones = u.armor[plate]
     if (zones[contact.zone] > 0) {
-      const residual = strikePlate(zones, contact, incident, weapons[r.from.s.gun].penetration)
+      const residual = strikePlate(zones, contact, incident, platePower(r, u))
       armor = residual === 0
       record(b, r, owner + ' · ' + plate + ' plate', armor ? 'Stopped' : 'Penetrated', residual, {
         remaining: zones[contact.zone],
@@ -564,7 +568,7 @@ function resolve(b: Battle, s: Segment) {
     if (exit) {
       const zones = target.armor[exit.face]
       if (zones[exit.zone] === 0) return true
-      const after = strikePlate(zones, exit, r.energy, weapons[r.from.s.gun].penetration)
+      const after = strikePlate(zones, exit, r.energy, platePower(r, target))
       record(
         b,
         r,

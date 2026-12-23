@@ -1,13 +1,14 @@
+import { influenceLead } from './factions'
 import { fits } from './management'
 import { freight } from './world'
 import type { Company } from './campaign'
 import { post } from './ledger'
 import { arrival, book, receive, routes } from './freight'
-import { slots, spec, type Product, type Asset, loadRounds } from './logistics'
+import { slots, spec, type Product, type Asset, type Issue, loadRounds } from './logistics'
 import { random } from './model'
 
 export const dealers = [
-  { name: 'Orna Supply', note: 'Local essentials · fresh stock daily' },
+  { name: 'Orna Supply', note: 'Drevnik · immediate pickup' },
   { name: routes.USA.name, note: 'U.S. imports · rates follow U.S. standing', faction: 'USA' },
   { name: routes.USSR.name, note: 'Eastern imports · rates follow Soviet standing', faction: 'USSR' },
   { name: 'Karsk Surplus', note: 'Used equipment · limited lots, variable condition' },
@@ -43,12 +44,26 @@ const catalogs: Product[][] = [
     ...slots.filter((s) => s !== 'Weapon' && s !== 'Magazine').map((slot) => ({ slot, model: 0 })),
   ],
 ]
+const civilGuard = [...line('Weapon', 0, 1), ...line('Vest', 0), ...line('Helmet', 0)]
+
+export function supplyTerms(c: Company, network: number) {
+  const dealer = dealers[network]
+  const faction = network === 0 ? 'Drevnik' : 'faction' in dealer ? dealer.faction : undefined
+  const lead = influenceLead(c.management.influence)
+  if (!lead || !faction || lead.leader !== faction) return
+  const issue: Issue = { faction, grade: lead.gap > 0.45 ? 2 : 1 }
+  return { issue, discount: 5 + Math.round(25 * lead.gap), extra: 1 + Math.floor(4 * lead.gap) }
+}
+
 export function listings(c: Company, network: number) {
   const dealer = dealers[network]
   if (!dealer) return []
   const rng = random(c.seed ^ Math.imul(c.day, 0x9e3779b1) ^ Math.imul(network, 0x85ebca6b))
   const standing = 'faction' in dealer ? c.standing[dealer.faction] : 0
-  return catalogs[network].map(({ slot, model }, index) => {
+  const terms = supplyTerms(c, network)
+  // Append government stores so old sale keys keep their original meaning.
+  const catalog = network === 0 && terms ? [...catalogs[0], ...civilGuard] : catalogs[network]
+  return catalog.map(({ slot, model }, index) => {
     const key = [c.day, network, index].join('-')
     const surplus = network === 3
     const condition =
@@ -56,17 +71,26 @@ export function listings(c: Company, network: number) {
     const factor = surplus ? 0.44 + 0.17 * rng() : 1 + (rng() - 0.5) * 0.24 - standing * 0.04
     const base = spec({ slot, model }).price
     const opening = c.day === 1 && !surplus
-    const price = opening
-      ? base
-      : Math.max(1, Math.round(base * factor * (1 + freight(c, network) / 100)))
+    const rate = opening ? 1 : factor * (1 + freight(c, network) / 100)
+    const price = Math.round(
+      base * (surplus ? rate : Math.max(0.55, rate * 0.88) * (1 - (terms?.discount ?? 0) / 100)),
+    )
     const common = ['Ammo', 'Magazine', 'Dressing', 'Charge'].includes(slot)
-    const unavailable = !opening && network !== 0 && rng() < (surplus ? 0.48 : 0.23 - standing * 0.04)
-    const quantity = unavailable
-      ? 0
-      : surplus
-        ? 1
-        : (common ? 6 : 1) + Math.floor(rng() * (common ? 9 : 3))
-    return { key, slot, model, price, condition, left: quantity - (c.stores.sold[key] ?? 0) }
+    // Roll both values independently of sponsorship. Comparing two offers
+    // must not reroll other goods when a sponsor guarantees this shipment.
+    const unavailable = !opening && network !== 0 && rng() < (surplus ? 0.48 : 0.16 - standing * 0.03)
+    const stock = surplus ? 1 : (common ? 9 : 2) + Math.floor(rng() * (common ? 9 : 3))
+    const quantity = unavailable && !terms ? 0 : stock + (terms?.extra ?? 0) * (common ? 3 : 1)
+    const issue = terms && ['Weapon', 'Vest', 'Helmet'].includes(slot) ? terms.issue : undefined
+    return {
+      key,
+      slot,
+      model,
+      price,
+      condition,
+      issue,
+      left: Math.max(0, quantity - (c.stores.sold[key] ?? 0)),
+    }
   })
 }
 // Immediate release of pre-positioned imports is available on mobilisation day.
@@ -89,7 +113,7 @@ export function purchase(c: Company, network: number, key: string, scheduled = f
   if (!quote || c.funds < quote.price) return
   const { slot, model, condition } = offer
   const dealer = dealers[network]
-  const item = { slot, model, condition, price: quote.price }
+  const item = { slot, model, condition, price: quote.price, ...(offer.issue && { issue: offer.issue }) }
   c.stores.sold[key] = (c.stores.sold[key] ?? 0) + 1
   if ('faction' in dealer && quote.delivery > c.day) {
     const manifest = book(c, dealer.faction, item)

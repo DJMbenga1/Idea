@@ -218,6 +218,14 @@
   padding: 0 4px;
   color: var(--light);
 }
+.supplyBenefit {
+  color: var(--screen);
+  font-size: 12px;
+  margin: 4px 0;
+}
+.stockName > span {
+  white-space: nowrap;
+}
 .stockName {
   margin-bottom: 3px;
 }

@@ -248,6 +248,11 @@
   background: none;
   padding: 0;
 }
+.systemLine .tuneIn,
+.systemLine .today {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .systemLine .tuneIn {
   border: none;
   color: var(--screen);
@@ -559,12 +564,14 @@
     padding-top: 4px;
   }
 }
+@media (max-width: 1360px) {
+  .systemLine {
+    gap: 12px;
+  }
+}
 @media (max-width: 1240px) {
   .programs {
     gap: 10px;
-  }
-  .systemLine {
-    gap: 12px;
   }
   .systemLine .brand {
     font-size: 22px;

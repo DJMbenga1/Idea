@@ -39,6 +39,7 @@ export function settleWeapon(u: Unit, dt: number) {
 export function kick(u: Unit) {
   const impulse =
     weapons[u.s.gun].kick *
+    (1 - (u.s.equipment?.weaponTuning?.recoil ?? 0) / 100) *
     (u.s.equipment?.brake ? 0.8 : 1) *
     (u.stance === 'Prone' ? 0.46 : u.stance === 'Crouching' ? 0.74 : 1) *
     (1.8 - u.balance * 0.8 + impairment(u, 'arm') * 0.55 + u.fatigue * 0.004)
