@@ -2,6 +2,7 @@ import { distance, durability, foundation, intersect, type Box, type Point } fro
 import { removeSection } from './collapse'
 import { damageCover } from './destruction'
 import { note } from './psychology'
+import { detonate } from './ordnance'
 import type { Battle, Unit } from './sim'
 
 export type Breach = { box: Box; point: Point; ready: number }
@@ -108,6 +109,7 @@ export function breach(b: Battle, u: Unit, scanning: boolean) {
   removeSection(b, box, result.survivors)
   b.rubble.push({ ...result.fallen, tick: b.tick, shooter: u.s.id, charge: true })
   b.environment?.emit(point, 18)
+  if (b.revision >= 56) detonate(b, point, u, 4.5, 0.7)
   u.path = []
   u.nextThink = b.time
   b.log(

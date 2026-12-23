@@ -7,6 +7,8 @@ import {
   Backpack,
   BriefcaseMedical,
   Bomb,
+  CircleDot,
+  Flame,
   ChevronRight,
   Cross,
   Crosshair,
@@ -71,13 +73,16 @@ const icons = {
   Dressing: Cross,
   'Trauma bag': BriefcaseMedical,
   Charge: Bomb,
+  Sidearm: CircleDot,
+  'Sidearm magazine': Layers,
+  Grenade: Flame,
 }
 const views = ['Stores', 'Dealers', 'Faction gear', 'Service'] as const
 type View = (typeof views)[number]
 const networks = factions.map((side) => ({ side, n: dealers.findIndex((_, i) => supplier(i) === side) }))
 type Filter = Slot | 'All' | 'Ammo'
 function condition(i: Asset) {
-  return ['Weapon', 'Helmet', 'Vest'].includes(i.slot) ? i.condition + '%' : ''
+  return ['Weapon', 'Helmet', 'Vest', 'Sidearm'].includes(i.slot) ? i.condition + '%' : ''
 }
 // Only combine interchangeable stock. Issued gear, damaged items and plates
 // keep their own rows so the holder and repair condition stay in view.
@@ -337,7 +342,11 @@ export function Armory({ ui }: { ui: UI }) {
                 ? group.length + ' × dressing'
                 : slot === 'Charge'
                   ? group.length + ' × charge'
-                  : spec({ slot: i.slot, model: i.model }).name
+                  : slot === 'Sidearm magazine'
+                    ? group.length + ' mags · ' + group.reduce((n, m) => n + m.rounds, 0) + ' rd'
+                    : slot === 'Grenade'
+                      ? group.length + ' × grenade'
+                      : spec({ slot: i.slot, model: i.model }).name
           return (
             <button
               key={slot}

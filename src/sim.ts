@@ -4,6 +4,16 @@ import { aimedAtAlly, feudTarget, standDown, turnedOn } from './feud'
 import { chooseWeapon } from './readiness'
 import { followUp, lastSighting, recordFire, spaceBurst } from './suppression'
 import { breach, type Breach } from './demolition'
+import {
+  advanceOrdnance,
+  considerKit,
+  emptyOrdnance,
+  holsterSidearm,
+  issueCarriedKit,
+  issuePatrolKit,
+  reloadSidearm,
+  sidearmOf,
+} from './ordnance'
 import { combatRole, suppressing, type Suppression } from './combatRoles'
 import { deployField } from './deployment'
 import { original } from './bounds'
@@ -258,6 +268,16 @@ export interface Unit extends Point, Feed {
   sparesMedical: number
   traumaBag: boolean
   charges: number
+  sidearm?: import('./ordnance').SidearmCarry
+  sideMag: number
+  sideSpare: number[]
+  drawn: 'rifle' | 'sidearm'
+  frags: number
+  smokes: number
+  nextThrow: number
+  lastThrow: number
+  blasted?: number
+  burned?: number
   breach?: Breach
   drag?: Drag
   draggedBy?: Unit
@@ -309,6 +329,7 @@ export interface Round extends Point {
   energy: number
   near: Set<Unit>
   pierced: Set<Box>
+  sidearm?: boolean
   credited?: boolean
   fragmentPass?: Set<import('./collapse').Fragment>
   roofPass?: Map<NonNullable<import('./arena').Box['roof']>, Set<number>>
@@ -325,6 +346,7 @@ export type Streak = {
 }
 export type Outcome = 'Partial rescue' | 'Secured' | 'Defeated' | 'Withdrawn' | 'Timed out'
 const active = (u: Unit) => !u.down && !u.reserve
+const rifleStillUsable = (u: Unit) => !!(u.mag || u.ammo) && u.jam <= 2.4
 export function makeUnit(
   s: Soldier,
   side: Side,
@@ -407,6 +429,13 @@ export function makeUnit(
     medic: false,
     traumaBag: false,
     charges: 0,
+    sideMag: 0,
+    sideSpare: [],
+    drawn: 'rifle',
+    frags: 0,
+    smokes: 0,
+    nextThrow: 0,
+    lastThrow: -20,
     sparesMedical: Math.max(0, (s.equipment?.dressings ?? 0) - 1),
     evacuations: 0,
     spokeAt: -10,
@@ -458,6 +487,7 @@ export class Battle {
   handovers: Handover[] = []
   signals: TeamCall[] = []
   rounds: Round[] = []
+  ordnance = emptyOrdnance()
   traces: Streak[] = []
   events: Event[] = []
   fieldCalls: FieldCall[] = []
@@ -767,6 +797,19 @@ export class Battle {
           u.charges = kit ? (kit.charges ?? 0) : supplied && u.s.demolition ? 2 : 0
         }
         if (!u.s.equipment) u.sparesMedical = u.medic ? 2 : 0
+        if (this.revision >= 56 && u.convoyIndex == null) {
+          if (u.s.equipment) issueCarriedKit(u)
+          else if (u.side === 1 || plan.adversary)
+            issuePatrolKit(
+              u,
+              u.slot,
+              u.s.origin === 'United States' || [1, 2, 4, 5].includes(u.s.gun),
+            )
+          if (plan.rescueDrill || plan.triageDrill) {
+            u.frags = 0
+            u.smokes = 0
+          }
+        }
         const history = u.s.history
         if (history) {
           u.human.fear = history.trauma * 0.2 + history.guilt * 0.12
@@ -988,6 +1031,16 @@ export class Battle {
     )
   }
   update(u: Unit) {
+    if (this.revision >= 56) {
+      const fire = this.ordnance.fires.find((f) => f.until > this.time && distance(u, f) < f.radius)
+      if (fire) {
+        const away = Math.atan2(u.y - fire.y, u.x - fire.x) || 0.2
+        u.goal = { x: u.x + Math.cos(away) * 7, y: u.y + Math.sin(away) * 7 }
+        u.cover = undefined
+        u.path = []
+        u.state = 'Leaving fire'
+      }
+    }
     const dt = 1 / hz,
       { Composure, Fitness } = u.s.stats,
       gun = weapons[u.s.gun]
@@ -1175,6 +1228,24 @@ export class Battle {
     if (u.human.rally) {
       u.state = 'Rallying ' + u.human.rally.name
       return
+    }
+    if (this.revision >= 56 && considerKit(this, u)) return
+    if (this.revision >= 56 && u.drawn === 'sidearm' && u.sidearm) {
+      if (u.sideMag <= 0) reloadSidearm(u)
+      if (u.sideMag <= 0 && !rifleStillUsable(u)) {
+        u.state = 'Out of ammo'
+        return
+      }
+      if (u.sideMag <= 0) holsterSidearm(u)
+      else {
+        u.cool -= dt
+        const foe = against ?? v
+        if (foe && aligned && u.cool <= 0 && !u.pinned && !takingRefuge(u)) {
+          this.launch(u, foe, 1, foe)
+          u.cool = sidearmOf(u.sidearm.model).interval
+        } else if (!foe) u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : 'Sidearm ready'
+        return
+      }
     }
     if (u.jam > 0) {
       advanceClearance(this, u, dt)
@@ -1388,11 +1459,15 @@ export class Battle {
     height?: number,
     deliberate = false,
   ) {
-    if (!u.chamber || !u.inserted || u.jam || u.reload || u.down || u.reserve) return
-    const gun = weapons[u.s.gun]
+    const pistol = this.revision >= 56 && u.drawn === 'sidearm' && !!u.sidearm && u.sideMag > 0
+    if (u.down || u.reserve || u.reload) return
+    if (pistol) {
+      if (u.jam && u.drawn !== 'sidearm') return
+    } else if (!u.chamber || !u.inserted || u.jam) return
+    const gun = pistol ? sidearmOf(u.sidearm!.model) : weapons[u.s.gun]
     const muzzle = launchPoint(this, u, point)
     const range = distance(muzzle, point)
-    if (gun.burst === 1 && range >= 18) witnessed(u, 'Fire discipline')
+    if (!pistol && weapons[u.s.gun].burst === 1 && range >= 18) witnessed(u, 'Fire discipline')
     const error =
       discipline *
       (0.04 - u.s.stats.Marksmanship * 0.00145) *
@@ -1425,13 +1500,21 @@ export class Battle {
     const speed = gun.speed * Math.cos(pitch)
     const shot: Shot = {
       ...(deliberate && v ? { deliberate: v.s.id } : {}),
-      feed: {
-        round: u.chamber,
-        inserted: u.inserted.id,
-        rounds: u.inserted.rounds,
-        heat: u.heat,
-        load: loadKg(u),
-      },
+      feed: pistol
+        ? {
+            round: { source: sidearmOf(u.sidearm!.model).name, number: u.shots + 1 },
+            inserted: 'sidearm',
+            rounds: u.sideMag - 1,
+            heat: u.heat,
+            load: loadKg(u),
+          }
+        : {
+            round: u.chamber!,
+            inserted: u.inserted!.id,
+            rounds: u.inserted!.rounds,
+            heat: u.heat,
+            load: loadKg(u),
+          },
       tick: this.tick,
       target: v
         ? (deliberate ? 'Deliberate fire · ' : '') + this.name(v)
@@ -1456,7 +1539,7 @@ export class Battle {
       contacts: [],
     }
     u.shotLog.push(shot)
-    eject(this, u, muzzle)
+    if (!pistol) eject(this, u, muzzle)
     this.rounds.push({
       ...muzzle,
       intended: v,
@@ -1468,11 +1551,18 @@ export class Battle {
       energy: 1,
       near: new Set(),
       pierced: new Set(),
+      ...(pistol ? { sidearm: true } : {}),
     })
     finishResponse(this, u, 'Fired')
     u.shots++
-    cycle(u)
-    kick(u)
+    if (pistol) {
+      u.sideMag--
+      u.rise += gun.kick
+      u.heat = Math.min(1, u.heat + 0.04)
+    } else {
+      cycle(u)
+      kick(u)
+    }
     u.lastShot = this.time
     if (this.revision >= 47) u.mind.lastFireFocus = v ? u.mind.primary : 0
     hear(this, u)
@@ -1519,6 +1609,7 @@ export class Battle {
     }
     this.traces = this.traces.filter((t) => this.time - t.when < 0.52)
     if (this.rounds.length) this.rounds = advanceRounds(this, this.rounds, 1 / hz)
+    advanceOrdnance(this, 1 / hz)
     if (this.unstable.length || this.collapses.length || this.piles.length)
       settleStructures(this, 1 / hz)
     if (this.dirty) {

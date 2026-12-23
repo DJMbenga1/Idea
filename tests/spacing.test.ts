@@ -193,7 +193,7 @@ test('backing into someone triggers a turn on both sides without identifying the
 test('the field-wide replay stop finds sustained pacing and reconstructs the crossing from a save', () => {
   const s = defaults(daylight)
   s.map = 0
-  const b = new Battle(toPlan(s, true), campaignRules)
+  const b = new Battle(toPlan(s, true), '0.30.0')
   assert(fieldEvent('pace change'))
   while (b.time < 15 && !paceChange(b)) b.step()
   const mover = paceChange(b)

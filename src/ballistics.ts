@@ -4,7 +4,7 @@ import type { CoverDamage } from './destruction'
 import { foundation, type Box, type Point } from './arena'
 import type { BodyStrike, Stance, Vec } from './body'
 import type { Armor } from './armor'
-import { weapons } from './model'
+import { shotPenetration } from './ordnance'
 import type { Battle, Round } from './sim'
 
 export type Position = Point & { z: number }
@@ -162,7 +162,7 @@ export function surface(map: number, r: Round, delta: Vec, box: Box, maxT: numbe
 
 export function response(r: Round, hit: Surface, scars = true) {
   // Read damage now, after all earlier strikes in this step have landed.
-  return resist(hit.box, r, r.energy, weapons[r.from.s.gun].penetration, hit.incidence, hit.path, scars)
+  return resist(hit.box, r, r.energy, shotPenetration(r), hit.incidence, hit.path, scars)
 }
 
 // Replay interpolates only the already integrated path. Energy changes at the

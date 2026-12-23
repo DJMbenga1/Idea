@@ -73,6 +73,8 @@ export function recordService(s: Soldier, u: Unit, team: Unit[], day: number, ca
       Math.min(36, witnessed * 18) +
       (captured ? 24 : 0) +
       (u.down ? 10 : 0) +
+      Math.min(16, (u.blasted ?? 0) * 5) +
+      Math.min(12, (u.burned ?? 0) * 2) +
       u.human.exhaustion * 0.08,
   )
   h.trauma = clamp(before + burden)

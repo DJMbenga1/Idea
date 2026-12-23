@@ -50,7 +50,7 @@ test('breach charges clear a physical route and replay without generating gunsho
     assert.deepEqual(b.rubble, copy.rubble)
     assert.deepEqual(b.boxes, copy.boxes)
     assert.equal(b.rng(), copy.rng())
-    play(b, 5 * hz)
+    play(b, 12 * hz)
     assert.ok(u.x > 14)
   }
 })

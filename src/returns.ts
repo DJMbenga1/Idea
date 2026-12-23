@@ -48,6 +48,12 @@ export function checkIn(c: Company, b: Battle, field: Unit[]): ReturnSheet | und
     sheet.spent += fired
     let charges = u.charges
     let remaining = Number(u.kit) + u.sparesMedical
+    let frags = u.frags
+    let smokes = u.smokes
+    const pistolRounds = [u.sideMag, ...u.sideSpare]
+    const pistolMags = items
+      .filter((i) => i.slot === 'Sidearm magazine')
+      .sort((a, b) => b.rounds - a.rounds)
     for (const i of items) {
       if (i.slot === 'Charge' && charges-- <= 0) {
         missing.add(i)
@@ -58,6 +64,17 @@ export function checkIn(c: Company, b: Battle, field: Unit[]): ReturnSheet | und
         missing.add(i)
         sheet.used++
         continue
+      }
+      if (i.slot === 'Grenade') {
+        const left = i.model === 1 ? smokes-- : frags--
+        if (left <= 0) {
+          missing.add(i)
+          continue
+        }
+      }
+      if (i.slot === 'Sidearm magazine') {
+        const index = pistolMags.indexOf(i)
+        i.rounds = index >= 0 ? (pistolRounds[index] ?? 0) : 0
       }
       if (i.slot === 'Magazine') {
         const end = mags.get(i.id)

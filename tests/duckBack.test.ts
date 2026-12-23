@@ -210,7 +210,7 @@ test('a crossing teammate can interrupt the recheck and the old rules keep the o
 test('the Karsk Valley obstruction is reviewable, interrupted by a second contact and reproducible', () => {
   const setup = defaults(daylight)
   setup.map = 0
-  const b = new Battle(toPlan(setup, true), campaignRules)
+  const b = new Battle(toPlan(setup, true), '0.30.0')
   while (b.time < 17 && !duckBackEvent(b)) b.step()
   const actor = duckBackEvent(b)
   assert(actor)

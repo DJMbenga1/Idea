@@ -1,4 +1,5 @@
 import { chargeKg, bagKg } from './logistics'
+import { grenadeKinds, sidearmOf } from './ordnance'
 import { reactToFault } from './outlook'
 import { edge } from './attributes'
 import { impairment } from './care'
@@ -22,7 +23,14 @@ export function loadKg(u: Unit) {
     u.charges * chargeKg +
     (u.traumaBag ? bagKg : 0) +
     boxes +
-    (u.mag + u.ammo) * gun.roundWeight
+    (u.mag + u.ammo) * gun.roundWeight +
+    (u.sidearm
+      ? sidearmOf(u.sidearm.model).weight +
+        sidearmOf(u.sidearm.model).magKg * (Number(u.sideMag > 0) + u.sideSpare.length) +
+        (u.sideMag + u.sideSpare.reduce((n, rounds) => n + rounds, 0)) * sidearmOf(u.sidearm.model).roundWeight
+      : 0) +
+    u.frags * grenadeKinds[0].kg +
+    u.smokes * grenadeKinds[1].kg
   )
 }
 

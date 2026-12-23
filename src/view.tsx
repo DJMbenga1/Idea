@@ -839,7 +839,11 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
   stroke(offset(p.head, 0, 0, 0.09), offset(p.head, 0.13, 0, 0.08), 0.084)
   stroke(p.barrel(0.025), p.barrel(0.67), 0.042)
   stroke(p.barrel(0.4), p.barrel(0.43, -0.17), 0.032)
-  stroke(p.barrel(0.65), p.barrel(weapons[u.s.gun].length), 0.018)
+  stroke(
+    p.barrel(0.65),
+    p.barrel(u.drawn === 'sidearm' && u.sidearm ? 0.22 : weapons[u.s.gun].length),
+    0.018,
+  )
   if (!u.down && (u.s.equipment?.radio ?? b.commander(u.side) === u))
     stroke(offset(p.shoulders, -0.19, 0.14, -0.17), offset(p.shoulders, -0.25, 0.14, 0.34), 0.008)
   for (const l of p.limbs) {
@@ -1129,6 +1133,55 @@ function effects(g: Ctx, b: Battle, time: number, floors: FloorView, view?: Orbi
     }
   }
   g.globalAlpha = 1
+  if (b.revision >= 56) {
+    for (const cloud of b.ordnance.smoke) {
+      if (cloud.until <= time) continue
+      const p = project(cloud.x, cloud.y, 1.1)
+      g.globalAlpha = 0.34
+      g.fillStyle = '#c8c4b8'
+      g.beginPath()
+      g.ellipse(p.x, p.y, cloud.radius, cloud.radius * scaleY, 0, 0, Math.PI * 2)
+      g.fill()
+    }
+    for (const fire of b.ordnance.fires) {
+      if (fire.until <= time) continue
+      const p = project(fire.x, fire.y, 0.4)
+      g.globalAlpha = 0.72
+      g.fillStyle = '#e06a28'
+      g.beginPath()
+      g.ellipse(p.x, p.y, fire.radius * 0.7, fire.radius * 0.45 * scaleY, 0, 0, Math.PI * 2)
+      g.fill()
+      g.fillStyle = '#f2c15a'
+      g.beginPath()
+      g.ellipse(p.x, p.y - 0.15, fire.radius * 0.28, fire.radius * 0.22 * scaleY, 0, 0, Math.PI * 2)
+      g.fill()
+    }
+    for (const blast of b.ordnance.blasts) {
+      const age = time - blast.time
+      if (age < 0 || age > 0.7) continue
+      const p = project(blast.x, blast.y, 0.8)
+      g.globalAlpha = (1 - age / 0.7) * 0.85
+      g.strokeStyle = '#f0d7a2'
+      g.lineWidth = 0.08
+      g.beginPath()
+      g.ellipse(p.x, p.y, blast.radius * (0.25 + age), blast.radius * (0.25 + age) * scaleY, 0, 0, Math.PI * 2)
+      g.stroke()
+    }
+    for (const shot of b.ordnance.flying) {
+      const span = Math.max(0.01, shot.due - time)
+      if (span > 3) continue
+      const t = clamp(1 - span / 1.6, 0, 1)
+      const x = shot.x + (shot.tx - shot.x) * t
+      const y = shot.y + (shot.ty - shot.y) * t
+      const p = project(x, y, 1.4)
+      g.globalAlpha = 0.9
+      g.fillStyle = shot.kind === 'smoke' ? '#d9d3c4' : '#3d3428'
+      g.beginPath()
+      g.arc(p.x, p.y, 0.09, 0, Math.PI * 2)
+      g.fill()
+    }
+    g.globalAlpha = 1
+  }
 }
 // Share the same raster between terrain, figures and effects. Keep the separate
 // annotation layer at screen resolution so names and orders remain legible.

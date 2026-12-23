@@ -1,4 +1,5 @@
 import { helmetBlock, plateBonus, spec } from './logistics'
+import { shotPenetration } from './ordnance'
 import { recordInjury, injuryEffect } from './trauma'
 import { recordFlyby } from './experience'
 import { changingAction, beginFall } from './animation'
@@ -20,7 +21,7 @@ import { removeSection, checkSupport } from './collapse'
 import { strikePlate } from './armor'
 import { storey, altitude, distance, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
-import { weaponFamily, clamp, weapons } from './model'
+import { weaponFamily, clamp } from './model'
 import { missing, tissuePath, bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
 import { noticeCasualty, observeFall } from './perception'
 import { coverStrike } from './firePressure'
@@ -107,7 +108,7 @@ function loseEnergy(r: Round, after: number) {
   r.vz *= scale
 }
 function platePower(r: Round, wearer: Unit) {
-  return weapons[r.from.s.gun].penetration / (1 + plateBonus(wearer.s.equipment?.vestGrade) / 100)
+  return shotPenetration(r) / (1 + plateBonus(wearer.s.equipment?.vestGrade) / 100)
 }
 function friendlyLabel(u: Unit, r: Round) {
   if (u.side !== r.from.side) return ''
@@ -643,7 +644,7 @@ function resolve(b: Battle, s: Segment) {
     const { name, after, result, fragment, material } = strikeFragment(
       r,
       s.fragment,
-      weapons[r.from.s.gun].penetration,
+      shotPenetration(r),
       b.physicsRevision >= 12 ? 'geometry' : b.revision >= 11,
     )
     record(b, incident, name + ' debris · piece ' + (piece + 1), result, after, {
@@ -674,7 +675,7 @@ function resolve(b: Battle, s: Segment) {
     } = s.roof
     const { after, result, material } = resolveLayers(
       r.energy,
-      weapons[r.from.s.gun].penetration,
+      shotPenetration(r),
       incidence,
       path,
       tile,

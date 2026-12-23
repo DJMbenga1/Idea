@@ -61,6 +61,7 @@ import {
   type Route,
   type Temperament,
 } from './model'
+import { sidearmOf } from './ordnance'
 import { Avatar, Modal, modes } from './ui'
 import { Live } from './live'
 import { SoldierName } from './soldierName'
@@ -1127,7 +1128,8 @@ function SoldierReport({
         <div>
           <h3>{u.s.name}</h3>
           <p>
-            {teamName[u.side]} · {u.trait} · {weapons[u.s.gun].name}
+            {teamName[u.side]} · {u.trait} ·{' '}
+            {u.drawn === 'sidearm' && u.sidearm ? sidearmOf(u.sidearm.model).name : weapons[u.s.gun].name}
           </p>
         </div>
       </div>
@@ -1752,7 +1754,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Speaking up</option>
+                  <option value={campaignRules}>v{campaignRules} — Sidearms and grenades</option>
+                  <option value="0.30.0">v0.30.0 — Speaking up</option>
                   <option value="0.29.0">v0.29.0 — Wait for fire</option>
                   <option value="0.28.0">v0.28.0 — Friendly fire</option>
                   <option value="0.27.0">v0.27.0 — Fire from cover</option>

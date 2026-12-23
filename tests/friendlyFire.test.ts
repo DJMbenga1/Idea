@@ -172,16 +172,28 @@ test('Iron Gate · Cole stops when Hayes falls silent and the same feud stays qu
   const original = deploy(c, 'Advance')
   const plan = c.battle!.plan
   plan.field!.positions = original.allies.map((u) => ({ x: u.x, y: u.y - (u.s.id === 2 ? 1 : 0) }))
-  const b = new Battle(plan, campaignRules)
+  const b = new Battle(plan, '0.30.0')
   assert(b.allies[1].reflection?.ties?.peers[2]?.feud)
   while (!b.outcome && b.time < 34.75) b.step()
   const move = b.signals.find((c) => c.kind === 'Cover' && c.from === 1 && c.recipients[0].to === 2)!
   assert.equal(move.recipients[0].stopReason, 'Covering fire stopped')
   assert(!move.recipients[0].completedAt)
   assert(!b.allies.some((u) => u.feud?.outcome === 'Fired'))
-  const copy = resume(JSON.parse(JSON.stringify({ ...c.battle, tick: b.tick })), false)
+  const copy = resume(JSON.parse(JSON.stringify({ ...c.battle, rules: '0.30.0', tick: b.tick })), false)
   assert.deepEqual(copy.events, b.events)
   assert.deepEqual(copy.signals, b.signals)
+})
+
+test('v0.31.0 Iron Gate · Voss talks Hayes down on the south route', () => {
+  const c = dispute()
+  const plan = structuredClone(
+    campaignPlan(c, offers(c)[0], c.team, { route: 'South', start: 'Advance', reserve: 0 }),
+  )
+  const b = new Battle(plan, campaignRules)
+  while (!b.outcome && b.time < 100) b.step()
+  assert.equal(b.outcome, 'Secured')
+  assert.equal(b.allies[1].feud?.outcome, 'Stopped')
+  assert.equal(b.allies[2].dead, false)
 })
 
 test('Iron Gate · taking the south route brings Hayes and Cole together with fatal consequences', () => {
@@ -189,8 +201,8 @@ test('Iron Gate · taking the south route brings Hayes and Cole together with fa
   const plan = structuredClone(
     campaignPlan(c, offers(c)[0], c.team, { route: 'South', start: 'Advance', reserve: 0 }),
   )
-  c.battle = { plan, rules: campaignRules, commands: [], tick: 0 }
-  const b = new Battle(plan, campaignRules)
+  c.battle = { plan, rules: '0.30.0', commands: [], tick: 0 }
+  const b = new Battle(plan, '0.30.0')
   while (!b.outcome && b.time < 100) b.step()
   const [, u, v] = b.allies
   assert.equal(b.outcome, 'Secured')
@@ -209,8 +221,8 @@ test('Iron Gate · Cole can object to reinstatement when he leaves the infirmary
   )
   const deployment = new Battle(plan, campaignRules)
   plan.field!.positions = deployment.allies.map((u) => ({ x: u.x, y: u.y - (u.s.id === 2 ? 1 : 0) }))
-  c.battle = { plan, rules: campaignRules, commands: [], tick: 0 }
-  const b = new Battle(plan, campaignRules)
+  c.battle = { plan, rules: '0.30.0', commands: [], tick: 0 }
+  const b = new Battle(plan, '0.30.0')
   while (!b.outcome && b.time < 160) b.step()
   assert(b.outcome)
   assert.equal(b.allies[1].feud?.hit, true)

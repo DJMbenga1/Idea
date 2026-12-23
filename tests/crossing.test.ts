@@ -17,7 +17,7 @@ test('Lesna Depot waits for a new burst and crosses under the second shot', () =
   const setup = defaults(daylight)
   setup.map = 1
   setup.seed = 42979
-  const b = new Battle(toPlan(setup, true), campaignRules)
+  const b = new Battle(toPlan(setup, true), '0.30.0')
   while (!b.outcome && b.time < 20) b.step()
   const call = b.signals.find((c) => c.kind === 'Cover' && c.recipients[0].readyAt != null)!
   const r = call.recipients[0]

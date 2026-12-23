@@ -5,6 +5,7 @@ import { confirmReport } from './social'
 import { edge } from './attributes'
 import { soundPath, stepRange, type Heard } from './acoustics'
 import { visibleFraction } from './environment'
+import { smokeBetween } from './ordnance'
 import { tunnelVision, witness, recognizeLoss, confirmKill } from './human'
 import { callForAid } from './squad'
 import { station, contactCall, receive, type ReportResult } from './team'
@@ -503,7 +504,8 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
     u.mind.team.requests.some((id) => distance(b.signals[id].point, v) < 5) ||
     u.mind.contacts.some((c) => distance(c, v) < Math.max(4, c.precision))
   const checking = u.mind.recheck && distance(u.mind.recheck, v) < 8
-  const visibility = visibleFraction(b, u, v, eyeHeight(u, now), eyeHeight(v, now))
+  const visibility =
+    visibleFraction(b, u, v, eyeHeight(u, now), eyeHeight(v, now)) * smokeBetween(b, u, v)
   const reach =
     (range +
       (firing ? 19 : 0) +

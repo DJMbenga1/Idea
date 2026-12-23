@@ -24,6 +24,9 @@ const catalogs: Product[][] = [
     ...line('Radio', 0),
     ...line('Trauma bag', 0),
     ...line('Charge', 0),
+    ...line('Sidearm', 0, 1),
+    ...line('Sidearm magazine', 0, 1),
+    ...line('Grenade', 0, 1),
   ],
   [
     ...line('Weapon', 1, 2),
@@ -31,6 +34,9 @@ const catalogs: Product[][] = [
     ...line('Optic', 0),
     ...line('Ammo', 1, 2),
     ...line('Dressing', 0),
+    ...line('Sidearm', 1),
+    ...line('Sidearm magazine', 1),
+    ...line('Grenade', 0, 1),
   ],
   [
     ...line('Weapon', 0, 3),
@@ -38,10 +44,16 @@ const catalogs: Product[][] = [
     ...line('Brake', 0),
     ...line('Ammo', 0),
     ...line('Pack', 0),
+    ...line('Sidearm', 0),
+    ...line('Sidearm magazine', 0),
+    ...line('Grenade', 0, 1),
   ],
   [
     ...line('Weapon', 0, 1, 2, 3),
     ...slots.filter((s) => s !== 'Weapon' && s !== 'Magazine').map((slot) => ({ slot, model: 0 })),
+    ...line('Sidearm', 1),
+    ...line('Sidearm magazine', 1),
+    ...line('Grenade', 1),
   ],
 ]
 const civilGuard = [...line('Weapon', 0, 1), ...line('Vest', 0), ...line('Helmet', 0)]
@@ -90,7 +102,7 @@ export function listings(c: Company, network: number, view: 'shop' | 'faction' =
     const locked = required > tier
     const surplus = network === 3
     const condition =
-      surplus && ['Weapon', 'Vest', 'Helmet'].includes(slot) ? 45 + Math.floor(rng() * 41) : 100
+      surplus && ['Weapon', 'Vest', 'Helmet', 'Sidearm'].includes(slot) ? 45 + Math.floor(rng() * 41) : 100
     const factor = surplus ? 0.44 + 0.17 * rng() : 1 + (rng() - 0.5) * 0.24 - standing * 0.04
     const base = spec({ slot, model }).price
     const opening = c.day === 1 && !surplus

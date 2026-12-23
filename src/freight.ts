@@ -130,6 +130,8 @@ export function receive(c: Company, item: Cargo, source: string) {
   if (slot === 'Weapon')
     for (let i = 0; i < 3; i++)
       addAsset(c, 'Magazine', source, weaponFamily(model), undefined, 100, weapons[model].mag)
+  if (slot === 'Sidearm')
+    for (let i = 0; i < 2; i++) addAsset(c, 'Sidearm magazine', source, model)
   return asset
 }
 function unload(c: Company, f: Manifest) {

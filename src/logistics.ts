@@ -3,6 +3,7 @@ import { freshArmor, type Armor } from './armor'
 import type { Company } from './campaign'
 import { post } from './ledger'
 import { weaponFamily, acceptsMagazine, magazineKg, weapons, type Soldier } from './model'
+import { grenadeKinds, sidearms } from './ordnance'
 
 export const slots = [
   'Weapon',
@@ -16,6 +17,9 @@ export const slots = [
   'Dressing',
   'Trauma bag',
   'Charge',
+  'Sidearm',
+  'Sidearm magazine',
+  'Grenade',
 ] as const
 export type Slot = (typeof slots)[number]
 export const calibers = ['7.62×39', '5.56×45', '7.62×51'] as const
@@ -73,6 +77,9 @@ export interface Equipment {
   dressings: number
   traumaBag?: boolean
   charges?: number
+  sidearm?: { model: number; condition: number; magazines: number[] }
+  frags?: number
+  smokes?: number
   armor?: Armor
   helmet: number
   radio: boolean
@@ -107,6 +114,9 @@ const gear = {
   Radio: ['Field radio', 310, 0.9, 'Enables squad calls and long-range orders.'],
   Pack: ['Field pack', 185, 1, 'Raises carrying capacity from 12 to 22 kg.'],
   Dressing: ['Field dressing', 28, 0.3, 'One treatment. Carry up to four.'],
+  Sidearm: ['PM', 260, 0.73, 'Service pistol. Drawn when the rifle is empty, jammed, or the fight is inside 7 m.'],
+  'Sidearm magazine': ['PM magazine', 18, 0.08, '9×18 · 8 rounds · sold loaded'],
+  Grenade: ['Fragmentation grenade', 48, 0.6, 'Thrown 12–28 m. Blast and fragments. Can start a fire.'],
 } as const
 // Permanent unlocks in order of increasing sponsor trust. Model
 // numbers are local to their slot, just like standard gear (model zero).
@@ -246,10 +256,32 @@ function baseSpec({ slot, model, issue }: Product) {
         kg: 0,
         detail: compatibleNames[model],
       }
+    case 'Sidearm': {
+      const gun = sidearms[model] ?? sidearms[0]
+      return {
+        name: gun.name,
+        price: gun.price,
+        kg: gun.weight,
+        detail: gun.type + ' · ' + gun.caliber + ' · ' + gun.mag + ' rd · drawn at close range or when the rifle cannot fire',
+      }
+    }
+    case 'Sidearm magazine': {
+      const gun = sidearms[model] ?? sidearms[0]
+      return {
+        name: gun.name + ' magazine',
+        price: 18,
+        kg: gun.magKg,
+        detail: gun.caliber + ' · ' + gun.mag + ' rounds · sold loaded',
+      }
+    }
+    case 'Grenade': {
+      const grenade = grenadeKinds[model] ?? grenadeKinds[0]
+      return { name: grenade.name, price: grenade.price, kg: grenade.kg, detail: grenade.detail }
+    }
     default: {
       const variant = kit({ slot, model })
       if (variant) return variant
-      const [name, price, kg, detail] = gear[slot]
+      const [name, price, kg, detail] = gear[slot as keyof typeof gear]
       return { name, price, kg, detail }
     }
   }
@@ -271,7 +303,7 @@ export function addAsset(
     model,
     ...(holder == null ? {} : { holder }),
     condition,
-    rounds,
+    rounds: slot === 'Sidearm magazine' && !rounds ? (sidearms[model] ?? sidearms[0]).mag : rounds,
   }
   if (slot === 'Vest') {
     item.armor = freshArmor()
@@ -290,6 +322,12 @@ export function initialIssue(c: Company, s: Soldier) {
   }
   if (s.plates) addAsset(c, 'Vest', source, 0, s.id)
   for (const slot of ['Radio', 'Pack', 'Dressing'] as const) addAsset(c, slot, source, 0, s.id)
+  const pistol = s.origin === 'United States' ? 1 : 0
+  addAsset(c, 'Sidearm', source, pistol, s.id)
+  addAsset(c, 'Sidearm magazine', source, pistol, s.id)
+  addAsset(c, 'Sidearm magazine', source, pistol, s.id)
+  addAsset(c, 'Grenade', source, 0, s.id)
+  addAsset(c, 'Grenade', source, 1, s.id)
   if (s.medic) for (let i = 0; i < 2; i++) addAsset(c, 'Dressing', source, 0, s.id)
   s.guns = [s.gun]
 }
@@ -319,13 +357,17 @@ export function reconcileMagazines(c: Company) {
   }
 }
 export const issued = (c: Company, id: number) => c.stores.items.filter((i) => i.holder === id)
-export const mass = (item: Asset) => spec(item).kg + item.rounds * weapons[item.model].roundWeight
+export const mass = (item: Asset) =>
+  spec(item).kg +
+  item.rounds *
+    (item.slot === 'Sidearm magazine' ? sidearms[item.model]?.roundWeight ?? 0.01 : weapons[item.model].roundWeight)
 export const weight = (items: Asset[]) => items.reduce((n, i) => n + mass(i), 0)
 export function capacity(items: Asset[]) {
   const pack = items.find((i) => i.slot === 'Pack')
   return pack ? (kit(pack)?.capacity ?? 22) : 12
 }
-export const roundCount = (items: Asset[]) => items.reduce((n, i) => n + i.rounds, 0)
+export const roundCount = (items: Asset[]) =>
+  items.reduce((n, i) => n + (i.slot === 'Magazine' ? i.rounds : 0), 0)
 export function kitProblem(items: Asset[]) {
   const gun = items.find((i) => i.slot === 'Weapon')
   if (!gun) return 'No weapon'
@@ -365,6 +407,18 @@ export function outfitted(c: Company, s: Soldier): Soldier {
         .sort((a, b) => b.rounds - a.rounds),
       traumaBag: !!get('Trauma bag'),
       charges: items.filter((i) => i.slot === 'Charge').length,
+      ...(get('Sidearm') && {
+        sidearm: {
+          model: get('Sidearm')!.model,
+          condition: get('Sidearm')!.condition,
+          magazines: items
+            .filter((i) => i.slot === 'Sidearm magazine' && i.model === get('Sidearm')!.model)
+            .map((i) => i.rounds)
+            .sort((a, b) => b - a),
+        },
+      }),
+      frags: items.filter((i) => i.slot === 'Grenade' && i.model === 0).length,
+      smokes: items.filter((i) => i.slot === 'Grenade' && i.model === 1).length,
       dressings: items.filter((i) => i.slot === 'Dressing').length,
       ...(armor ? { armor: structuredClone(armor) } : {}),
       helmet: helmet?.condition ?? 0,
@@ -404,7 +458,20 @@ export function exchange(c: Company, id: number, item: Asset) {
     if (slot === 'Magazine' && group.length >= 8) return 'Eight magazines maximum'
     if (slot === 'Dressing' && group.length >= 4) return 'Four dressings maximum'
     if (slot === 'Charge' && group.length >= 2) return 'Two charges maximum'
-    if (slot !== 'Magazine' && slot !== 'Dressing' && slot !== 'Charge')
+    if (slot === 'Sidearm magazine') {
+      const side = items.find((i) => i.slot === 'Sidearm')
+      if (!side || side.model !== item.model) return 'Sidearm mismatch'
+      if (group.length >= 3) return 'Three sidearm magazines maximum'
+    }
+    if (slot === 'Grenade' && group.filter((i) => i.model === item.model).length >= 2)
+      return 'Two grenades of each kind maximum'
+    if (
+      slot !== 'Magazine' &&
+      slot !== 'Dressing' &&
+      slot !== 'Charge' &&
+      slot !== 'Sidearm magazine' &&
+      slot !== 'Grenade'
+    )
       next = next.filter((i) => i.slot !== slot)
     next.push(item)
   } else if (item.holder !== id) return 'Already assigned'
@@ -414,7 +481,25 @@ export function exchange(c: Company, id: number, item: Asset) {
       if (i.slot === 'Optic' || i.slot === 'Brake') return taking
       return true
     })
+  }
+  if (slot === 'Sidearm') {
+    next = next.filter((i) => i.slot !== 'Sidearm magazine' || (taking && i.model === item.model))
     if (taking) {
+      let count = next.filter((i) => i.slot === 'Sidearm magazine').length
+      const mags = c.stores.items
+        .filter((i) => i.slot === 'Sidearm magazine' && i.holder == null && i.model === item.model && i.rounds)
+        .sort((a, b) => b.rounds - a.rounds)
+      for (const m of mags) {
+        if (count >= 2) break
+        if (weight(next) + mass(m) <= capacity(next)) {
+          next.push(m)
+          count++
+        }
+      }
+    }
+  }
+  if (slot === 'Weapon' && taking) {
+    {
       let count = next.filter((i) => i.slot === 'Magazine').length
       const mags = c.stores.items
         .filter(
