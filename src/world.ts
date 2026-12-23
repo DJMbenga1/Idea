@@ -155,6 +155,12 @@ function assignment(c: Company, m: Mission, assigned: Set<Task>): Task | undefin
       ['Supply drop', 12 + Math.max(0, 55 - r.supply) * 0.55 + (policy === 'Rail strike' ? 9 : 0)],
       ['Demolition raid', attacked ? 24 : map === 3 || map === 1 ? 13 : 6],
     )
+  // In the second week the rival offices begin hunting each other's dispatches.
+  if (c.day >= 8)
+    needs.push(
+      ['Road interception', (map === 1 || map === 3 ? 14 : 8) + (attacked ? 8 : 0)],
+      ['Signal hunt', (map === 0 || map === 2 ? 14 : 8) + (r.intel ? 0 : 7)],
+    )
   return needs
     .filter(([task]) => !assigned.has(task))
     .map(([task, weight]) => ({ task, score: weight + rng() * 48 }))
@@ -280,7 +286,17 @@ export function fieldImpact(c: Company, m: Mission, outcome: Outcome, destructio
   const displaced = buses ? -80 * buses : win ? (aid ? -240 : -45) : partial ? -65 : 160
   moveFamilies(r, m.map, displaced + damage * 10)
   if (win) {
-    r.intel = Math.max(r.intel, m.task === 'Reconnaissance' ? 8 : aid ? 4 : 2)
+    const reports =
+      m.task === 'Reconnaissance'
+        ? 8
+        : m.task === 'Signal hunt'
+          ? 7
+          : m.task === 'Road interception'
+            ? 5
+            : aid
+              ? 4
+              : 2
+    r.intel = Math.max(r.intel, reports)
     if (m.task === 'Demolition raid')
       r.pressure = clamp(r.pressure + direction(m.client) * 14, -100, 100)
     if (m.task === 'VIP protection') w.guard = clamp(w.guard + 12 * direction(m.client))

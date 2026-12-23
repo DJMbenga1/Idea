@@ -221,7 +221,9 @@ export function Live({
   const lab = !!b.plan.adversary
   const reviewable = lab || replay
   const squadView = !reviewable && !!b.plan.field
-  const [inspecting, openInspector] = useState(!moment?.field && reviewable && (!exercise || replay))
+  const [inspecting, openInspector] = useState(
+    !moment?.field && reviewable && (replay || (!exercise && !b.plan.operation)),
+  )
   const paired =
     cinema && focus && reviewable && companion != null
       ? teammates(b, focus).find((v) => v.s.id === companion)
@@ -1936,17 +1938,7 @@ export function Live({
           {done && !flight && (
             <div className="outcome">
               <h2>
-                {rescue
-                  ? rescueTitle(b)
-                  : drill
-                    ? drillResult(b)
-                    : lab
-                      ? done === 'Secured'
-                        ? 'Gold wins'
-                        : done === 'Defeated'
-                          ? 'Red wins'
-                          : 'Draw'
-                      : done}
+                {rescue ? rescueTitle(b) : drill ? drillResult(b) : lab ? b.playgroundResult : done}
               </h2>
               {reviewable && !cinema && <ReplaySoldier start={replaySoldier} />}
               <button className="primary" onClick={() => finish(b)}>

@@ -762,8 +762,12 @@ export function Planning({
               ) : plan.operation ? (
                 <>
                   <b>{routeRisk(plan.operation)}</b> Work requires an unpinned operator free to act
-                  {plan.operation.task === 'Reconnaissance' ? '.' : ' and a clear zone.'} The patrol wins
-                  after 12s alone.{' '}
+                  {plan.operation.task === 'Reconnaissance'
+                    ? '.'
+                    : plan.operation.signal
+                      ? '. Clear the first stop.'
+                      : ' and a clear zone.'}{' '}
+                  The patrol wins after 12s alone.{' '}
                   {orders[plan.operation.task].territorial
                     ? 'Sector control at stake.'
                     : 'Sector control unchanged.'}

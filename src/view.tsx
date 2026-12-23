@@ -4,7 +4,8 @@ import { verge } from './wallDetail'
 import { openingZone } from './warfare'
 import { loadingBays } from './millYard'
 import { paintFace, paintCoping } from './coverFaces'
-import { letters, type Operation } from './missionRoute'
+import { conditionalStop, letters, type Operation } from './missionRoute'
+import { missionWindow } from './routeBattle'
 import { objectiveLabel } from './operations'
 import { wetness } from './precipitation'
 import { treeShadows } from './canopy'
@@ -540,7 +541,7 @@ function routeOverlay(
     for (let i = next; i < op.stops.length; i++) {
       const p = op.stops[i],
         y = project(p)
-      const color = shortcut && i === 1 ? '#ffda83' : '#b3eed4'
+      const color = conditionalStop(op, i) && (shortcut || i === 2) ? '#ffda83' : '#b3eed4'
       g.fillStyle = '#0b2019f0'
       g.strokeStyle = color
       g.lineWidth = size * 0.1
@@ -1349,16 +1350,31 @@ export function draw(
       overlay.setLineDash([])
       oval(overlay, '#91f5d2', other.x, screenY(b, other), 4 / scale, 4 / scale)
     }
-    overlay.translate(b.center.x, screenY(b, b.center) - radius * scaleY)
+    const window = b.plan.operation && !b.outcome ? missionWindow(b) : undefined
+    const centerY = screenY(b, b.center)
+    const edge = radius * scaleY
+    // Soldier names occupy the space above the ring. Keep the two-line
+    // countdown below it unless it would run into the camera controls.
+    const below = window && height / 2 + (centerY + edge - cam.y) * scale + 100 <= height
+    overlay.translate(b.center.x, centerY + (below ? edge : -edge))
     overlay.scale(1 / scale, 1 / scale)
+    if (window) overlay.translate(0, below ? 24 : -56)
     const caption = objectiveLabel(b).toUpperCase()
     overlay.font = '600 12px Terminal, monospace'
     overlay.textAlign = 'center'
-    const w = overlay.measureText(caption).width + 16
+    const clock = window?.label.toUpperCase() ?? ''
+    const w = Math.max(overlay.measureText(caption).width, overlay.measureText(clock).width) + 16
     overlay.fillStyle = '#0b1d17ee'
     overlay.fillRect(-w / 2, -19, w, 20)
     overlay.fillStyle = '#ffe29b'
     overlay.fillText(caption, 0, -5)
+    if (window) {
+      const urgent = window.kind === 'car' && window.left <= 5
+      overlay.fillStyle = urgent ? '#ffb18c' : window.kind === 'live' ? '#9bf5c8' : '#c6dfd6'
+      overlay.fillRect(-w / 2, 1, w, 17)
+      overlay.fillStyle = '#0b1d17'
+      overlay.fillText(clock, 0, 14)
+    }
     overlay.restore()
   }
   if (!cinema && b.crew.length && !observer) {

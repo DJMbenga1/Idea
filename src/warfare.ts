@@ -146,7 +146,7 @@ export class Warfare {
       if (waiting) {
         // Fresh patrols hold their relief force for the first checkpoint.
         // A returning garrison still follows its known reinforcement schedule.
-        if (b.plan.operation && !b.plan.mission.front && !b.leg) continue
+        if (side && b.plan.operation && !b.plan.mission.front && !b.leg) continue
         const reason = losses
           ? 'Casualty'
           : pressed

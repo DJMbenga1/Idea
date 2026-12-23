@@ -10,7 +10,7 @@ import {
   type Intelligence,
 } from './deployment'
 import { groundPoint } from './flareView'
-import { letters, type Operation } from './missionRoute'
+import { conditionalStop, letters, type Operation } from './missionRoute'
 import { campaignRules, clock, clamp, last, places, weapons, type Plan } from './model'
 import { Battle } from './sim'
 import { sites } from './sites'
@@ -25,15 +25,31 @@ export function RouteBrief({ operation }: { operation: Operation }) {
         Checkpoints <time>{clock(operation.limit)}</time>
       </header>
       {operation.stops.map((p, i) => (
-        <div key={i} className={i === 1 && operation.bypassBy ? 'conditional' : ''}>
+        <div key={i} className={conditionalStop(operation, i) ? 'conditional' : ''}>
           <strong>{letters[i]}</strong>
           <span>{p.name}</span>
           <small>{p.landmark}</small>
           <time>{p.seconds}s</time>
         </div>
       ))}
+      {operation.traffic && (
+        <footer>
+          {operation.traffic.twoCars ? 'Two cars · Stop both' : 'One car · C if B fails'}
+          <br />B in {operation.traffic.travel[0]}s from A · C {operation.traffic.travel[1]}s later
+        </footer>
+      )}
+      {operation.signal && (
+        <footer>
+          Final stop · {operation.signal.count} × {operation.signal.length}s on air
+          <br />
+          First burst after {operation.signal.delay}s · {operation.signal.gap}s gaps
+        </footer>
+      )}
       {operation.extractionSeconds && (
-        <footer>{operation.extractionSeconds}s to extract after arming</footer>
+        <footer>
+          {operation.extractionSeconds}s to extract after arming
+          {operation.requireRaider && ' · Raiders only'}
+        </footer>
       )}
       {operation.flightSeconds && (
         <footer>Aircraft arrives {operation.flightSeconds}s into final leg</footer>
@@ -184,9 +200,8 @@ export function DeploymentBoard({
         </button>
         <h2>
           {places[b.map]} <span>/</span>{' '}
-          {plan.adversary
-            ? 'Playground'
-            : (plan.mission.task ?? (plan.mission.defend ? 'Defense' : 'Capture'))}
+          {plan.mission.task ??
+            (plan.adversary ? 'Playground' : plan.mission.defend ? 'Defense' : 'Capture')}
         </h2>
         <FieldBrief plan={plan} />
       </div>
@@ -320,7 +335,7 @@ export function DeploymentBoard({
                     <span
                       key={i}
                       className={
-                        'surveyGoal future' + (i === 1 && plan.operation?.bypassBy ? ' conditional' : '')
+                        'surveyGoal future' + (conditionalStop(plan.operation!, i) ? ' conditional' : '')
                       }
                       style={project(p)}
                       title={p.name}

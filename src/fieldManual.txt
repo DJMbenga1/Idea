@@ -147,8 +147,24 @@ Recovery names a film carrier. Only the carrier can deliver the case. If they fa
 moves to F. Get a teammate within three metres for three seconds to pick up the film.
 
 Two more jobs appear from day four. On a demolition raid, arming the charges starts a second
-clock. Secure the western exit before transport leaves. For a supply drop, signal the aircraft,
-cover the landing zone and hold it for seven uninterrupted seconds after the cargo lands.
+clock. At least one operator present when the charges are armed must reach the western
+transport and hold for four seconds. For a supply drop, signal the aircraft, cover the landing
+zone and hold it for seven uninterrupted seconds after the cargo lands.
+
+Two more contracts enter the pool on day eight. In Road interception, take the lookout to
+start the clock. Hold the road for the last five seconds before the car arrives. Keep holding
+even if the bar fills early. If the car slips through B, fall back to C. On high-risk jobs
+there are two cars. Stop one at B and the other at C. Earn four days of local intelligence.
+
+In Signal hunt, clear the first stop to tune the receiver. Follow the bearings and record
+12 seconds at the final stop. The station transmits three times for eight seconds with six
+seconds of silence between calls. Your recording survives gaps and interruptions. Contested
+time counts if the operator can still work. Success grants six days of local intelligence.
+
+To practice, open Playground and choose a Mission. Local patrol gives shorter routes.
+Major operation requires all three stops. Set orders for both squads before deploying Gold.
+Red wins if Gold misses the deadline. Rematch keeps your deployment. New seed changes the
+terrain and route. To return to Capture, Defense or Elimination, choose Standard objectives.
 
 # Regional battlefields
 

@@ -4,12 +4,15 @@ import { clear, distance, radius, type Point } from '../src/arena'
 import { advance, campaignPlan, createCompany, offers } from '../src/campaign'
 import { deploymentStrip, patrolSurvey } from '../src/deployment'
 import { aftermath } from '../src/frontline'
-import { planOperation, type Operation } from '../src/missionRoute'
+import { planOperation, routeAssignments, type Operation } from '../src/missionRoute'
 import { campaignRules, type Mission } from '../src/model'
 import { orders, updateObjective } from '../src/operations'
 import { currentStop, routeHint } from '../src/routeBattle'
+import { defaults, fieldExercise, toPlan } from '../src/scenario'
 import { saveSector } from '../src/sector'
 import { Battle, hz, resume, type Unit } from '../src/sim'
+import { onRoute } from '../src/siteTerrain'
+import { terrainFor } from '../src/terrain'
 import { fieldImpact } from '../src/world'
 
 const standing = { start: 'Advance', route: 'Center', reserve: 0 } as const
@@ -220,10 +223,173 @@ test('the aircraft gates cargo pickup and missing transport ends a raid early', 
   assert.ok(d.time < d.duration)
 })
 
-test('both new contracts can be won with the opening squad and replay through the final checkpoint', () => {
+test('extraction requires a surviving member of the raiding party, even with someone waiting at transport', () => {
+  for (const down of [false, true]) {
+    const b = routed('Demolition raid', 0)
+    const [raider, guard] = b.allies
+    occupy(b, 8, raider)
+    assert.ok(b.center.x - radius > deploymentStrip(b).right)
+    raider.down = down
+    occupy(b, 4, guard)
+    assert.equal(b.progress[0], 0)
+    assert.equal(b.outcome, down ? 'Defeated' : undefined)
+    if (!down) {
+      occupy(b, 4, guard, raider)
+      assert.equal(b.outcome, 'Secured')
+    }
+  }
+  const signed = draft('Demolition raid', { level: 0 })
+  delete signed.operation!.requireRaider
+  const old = new Battle(signed)
+  occupy(old, 8, old.allies[0])
+  occupy(old, 4, old.allies[1])
+  assert.equal(old.outcome, 'Secured')
+})
+
+test('roadblocks follow the main road in all districts, including a blocked western approach', () => {
+  for (let map = 0; map < 4; map++) {
+    for (const site of [0, 1, 2, 3] as const) {
+      const plan = draft('Road interception', { map, site, seed: 8740, level: 0 }, 20)
+      const { land } = terrainFor(plan)
+      const [lookout, east, west] = plan.operation!.stops
+      assert.ok(east.x - west.x >= 28)
+      for (const stop of [east, west]) {
+        assert.ok(distance(lookout, stop) >= 28)
+        if (land)
+          assert.ok(
+            onRoute(
+              { roads: land.roads.slice(0, 1), rails: [], plots: [] },
+              { ...stop, w: 0, d: 0 },
+              0.75,
+            ),
+          )
+        else assert.equal(stop.y, 35)
+      }
+    }
+  }
+})
+
+test('dispatch and signal contracts start in week two and earn local intelligence only on success', () => {
+  const c = createCompany(1)
+  while (c.day < 8) {
+    assert.ok(offers(c).every((m) => m.task !== 'Road interception' && m.task !== 'Signal hunt'))
+    advance(c)
+  }
+  for (const [task, days] of [
+    ['Road interception', 4],
+    ['Signal hunt', 6],
+  ] as const) {
+    const company = createCompany(42)
+    const m = { ...offers(company)[0], task }
+    const district = company.world.regions[m.map]
+    district.intel = 0
+    fieldImpact(company, m, 'Timed out', 0, 0)
+    assert.equal(district.intel, 0)
+    fieldImpact(company, m, 'Secured', 0, 1)
+    advance(company)
+    assert.equal(district.intel, days)
+  }
+})
+
+test('the car must be stopped at arrival, with a second chance after a contested roadblock', () => {
+  const b = routed('Road interception', 0)
+  const [u, , enemy] = b.units
+  const [east, west] = b.plan.operation!.traffic!.travel
+  occupy(b, 5, u)
+  assert.match(routeHint(b), /Car arrives/)
+  occupy(b, east - 1 / hz, u)
+  assert.equal(b.progress[0], 12)
+  assert.equal(b.outcome, undefined)
+  occupy(b, 1 / hz, u, enemy)
+  assert.equal(b.leg, 2)
+  assert.equal(b.fieldCalls.at(-1)?.cue, 'Missed')
+  assert.equal(b.progress[0], 0)
+  occupy(b, west - 5)
+  occupy(b, 5, u)
+  assert.equal(b.outcome, 'Secured')
+})
+
+test('major interceptions require both roadblocks and end on the first escape', () => {
+  for (const miss of [1, 2, 0]) {
+    const b = routed('Road interception')
+    const u = b.allies[0]
+    const [east, west] = b.plan.operation!.traffic!.travel
+    occupy(b, 5, u)
+    occupy(b, east, ...(miss === 1 ? [] : [u]))
+    if (miss !== 1) {
+      assert.equal(b.outcome, undefined)
+      assert.equal(b.fieldCalls.at(-1)?.cue, 'NextCar')
+      occupy(b, west - 5)
+      occupy(b, 5 - (miss ? 1 / hz : 0), u)
+      occupy(b, 1 / hz)
+    }
+    assert.equal(b.outcome, miss ? 'Timed out' : 'Secured')
+    assert.equal(b.leg, miss || 2)
+  }
+})
+
+test('a contested signal can be recorded only on air, and the last burst is a hard deadline', () => {
+  for (const late of [false, true]) {
+    const b = routed('Signal hunt', 0)
+    const [u, , enemy] = b.units
+    const { delay, gap, length } = b.plan.operation!.signal!
+    occupy(b, 5, u)
+    occupy(b, delay, u)
+    assert.equal(b.progress[0], 0)
+    assert.match(routeHint(b), /On air/)
+    occupy(b, length, u, enemy)
+    assert.ok(Math.abs(b.progress[0] - 8) < 1e-7)
+    assert.match(routeHint(b), /Burst 2\/3 in/)
+    occupy(b, gap, u)
+    u.pinned = true
+    occupy(b, length, u)
+    u.pinned = false
+    occupy(b, gap, u)
+    assert.ok(Math.abs(b.progress[0] - 8) < 1e-7)
+    assert.equal(b.fieldCalls.filter((c) => c.cue === 'Burst').length, 3)
+    occupy(b, length - 4 + (late ? 1 / hz : 0))
+    occupy(b, 4, u)
+    assert.equal(b.outcome, late ? 'Timed out' : 'Secured')
+  }
+})
+
+test('Playground exercises use campaign routes and win conditions without altering classic scenarios', () => {
+  const setup = defaults()
+  setup.objective = 2
+  const base = toPlan(setup)
+  const standard = fieldExercise(base, 4, 1)
+  assert.equal(standard.operation, undefined)
+  assert.equal(standard.elimination, true)
+  for (const task of routeAssignments) {
+    const p = fieldExercise(base, 6, 1, task)
+    assert.equal(p.elimination, false)
+    assert.equal(p.mission.task, task)
+    assert.equal(p.operation!.stops.length, 3)
+    assert.deepEqual(p.operation, planOperation(p))
+    const b = new Battle(p)
+    assert.deepEqual(b.center, xy(p.operation!.stops[0]))
+    assert.equal(b.duration, p.operation!.limit)
+    assert.ok(b.units.every((u) => !u.reserve))
+    b.finish('Timed out')
+    assert.equal(b.playgroundResult, 'Red wins')
+  }
+  assert.equal(base.field, undefined)
+  assert.equal(base.mission.task, undefined)
+  const local = fieldExercise(base, 1, 2, 'Road interception')
+  assert.equal(local.operation!.traffic!.twoCars, false)
+  const fresh = fieldExercise(toPlan({ ...setup, seed: 3333 }), 1, 2, 'Road interception')
+  assert.notDeepEqual(local.operation!.stops, fresh.operation!.stops)
+  const classic = new Battle(standard)
+  classic.finish('Timed out')
+  assert.equal(classic.playgroundResult, 'Draw')
+})
+
+test('timed contracts can be won with the opening squad and replay through the final checkpoint', () => {
   for (const [seed, day, task] of [
     [1, 4, 'Demolition raid'],
     [2, 7, 'Supply drop'],
+    [1, 11, 'Signal hunt'],
+    [1, 13, 'Road interception'],
   ] as const) {
     const c = createCompany(seed)
     while (c.day < day) advance(c)

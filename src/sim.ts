@@ -478,6 +478,7 @@ export class Battle {
   order: Order
   pending?: { order: Order; due: number; trigger?: ReserveTrigger }
   outcome?: Outcome
+  raiders?: Unit[]
   carrier?: Unit
   droppedFilm?: Stop
   dropAt?: number
@@ -851,6 +852,11 @@ export class Battle {
       u.nextThink = 0
     }
   }
+  get playgroundResult() {
+    if (this.outcome === 'Secured') return 'Gold wins'
+    if (this.outcome === 'Defeated' || this.plan.operation) return 'Red wins'
+    return 'Draw'
+  }
   finish(o: Outcome) {
     if (this.crew.length && rescued(this) === 1) o = 'Partial rescue'
     this.outcome = o
@@ -875,11 +881,7 @@ export class Battle {
         : this.plan.triageDrill
           ? drillResult(this)
           : this.plan.adversary
-            ? o === 'Secured'
-              ? 'Gold wins'
-              : o === 'Defeated'
-                ? 'Red wins'
-                : 'Draw'
+            ? this.playgroundResult
             : 'Operation ended · ' + o,
       o === 'Secured' ? 'good' : 'bad',
     )

@@ -85,6 +85,24 @@ export const orders = {
     },
     goal: 'Arm the charges and reach the western rendezvous before transport leaves.',
   },
+  'Road interception': {
+    defend: false,
+    territorial: false,
+    story: {
+      USA: 'A Soviet courier is carrying the new recognition codes west. Find the lookout and block the road as the dispatch car passes.',
+      USSR: 'An American dispatch car is headed west with the latest flight schedules. Get its route from our observer and intercept it.',
+    },
+    goal: 'Find the lookout and control the road when the courier arrives.',
+  },
+  'Signal hunt': {
+    defend: false,
+    territorial: false,
+    story: {
+      USA: 'The Soviet radio van is moving between farms. Calibrate the receiver, then record the short calls it makes before it goes silent.',
+      USSR: 'An American forward observer transmits in brief bursts. Get a bearing and copy the signal before the station shuts down.',
+    },
+    goal: 'Record twelve seconds across three short transmissions.',
+  },
   'Search and rescue': {
     defend: false,
     territorial: false,
@@ -138,6 +156,14 @@ export function operationReturn(task: Task, win: boolean, leg: number) {
       return win
         ? 'The raid cut enemy supply traffic.'
         : 'The raiding party missed its objective or extraction.'
+    case 'Road interception':
+      return win
+        ? 'The dispatch papers reached our intelligence desk.'
+        : 'The courier slipped through the cordon.'
+    case 'Signal hunt':
+      return win
+        ? 'Signals identified the mobile station.'
+        : 'The recording was too short to locate the station.'
     case 'Search and rescue':
       return 'Aircrew recovery detail.'
   }

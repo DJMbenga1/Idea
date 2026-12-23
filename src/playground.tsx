@@ -1,6 +1,8 @@
-import { DeploymentBoard, FieldBrief } from './deploymentBoard'
+import { routeAssignments, routeRisk, type Assignment } from './missionRoute'
+import { operationReturn } from './operations'
+import { DeploymentBoard, FieldBrief, RouteBrief } from './deploymentBoard'
 import { sites, type Site } from './sites'
-import { canBuild, fieldSpec, playable, terrainFor } from './terrain'
+import { canBuild, playable, terrainFor } from './terrain'
 import { FieldReview } from './fieldReview'
 import { fieldReport } from './warfare'
 import { patterns, responses } from './outlook'
@@ -84,6 +86,7 @@ import {
   triageDrill,
   lifelineDrill,
   member,
+  fieldExercise,
   toPlan,
   changeSquad,
 } from './scenario'
@@ -923,6 +926,7 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
           {placed.length}/16 · {notice || 'Click to place. Select a marked object to remove it.'}
         </div>
       )}
+      {plan.operation && <RouteBrief operation={plan.operation} />}
     </div>
   )
 }
@@ -1192,11 +1196,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
     ? rescueTitle(b)
     : b.plan.triageDrill
       ? drillResult(b)
-      : b.outcome === 'Secured'
-        ? 'Gold wins'
-        : b.outcome === 'Defeated'
-          ? 'Red wins'
-          : 'Draw'
+      : b.playgroundResult
   return (
     <div className="flow">
       <div className="labTitle">
@@ -1209,13 +1209,17 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
             ? 'Operation Lifeline · ' + b.pickup + ' pickup'
             : b.plan.triageDrill
               ? 'Triage drill · 60 second limit'
-              : b.war?.retreat
-                ? (b.war.retreat.side ? 'Red' : 'Gold') + ' withdrew'
-                : b.progress.some((p) => p >= 11.999)
-                  ? 'Zone captured'
-                  : b.time >= b.duration
-                    ? 'Time expired'
-                    : 'Opposing force incapacitated'}
+              : b.plan.operation
+                ? b.plan.operation.task +
+                  ' · ' +
+                  operationReturn(b.plan.operation.task, b.outcome === 'Secured', b.leg)
+                : b.war?.retreat
+                  ? (b.war.retreat.side ? 'Red' : 'Gold') + ' withdrew'
+                  : b.progress.some((p) => p >= 11.999)
+                    ? 'Zone captured'
+                    : b.time >= b.duration
+                      ? 'Time expired'
+                      : 'Opposing force incapacitated'}
         </p>
       </div>
       <FieldReview report={fieldReport(b)} review={review} />
@@ -1356,32 +1360,32 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
     version === '0.9.6'
   const outlook = nights || version === '0.9.5'
   const school = outlook || version === '0.9.4' || version === '0.9.6-visual'
-  const plan = toPlan(
-    {
-      ...setup,
-      conditions: livingRules(version)
-        ? fieldConditions(setup.conditions ?? daylight, version)
-        : undefined,
-    },
-    version === '0.9.5-visual'
-      ? '0.9.1'
-      : version === '0.9.6-visual'
-        ? '0.9.4'
-        : version === '0.9.1' ||
-            version === '0.9.2' ||
-            version === '0.9.3' ||
-            version === '0.9.4' ||
-            version === '0.9.5'
-          ? version
-          : nights,
-  )
   const tier = setup.fieldTier ?? 4
-  if (version === campaignRules && tier) {
-    plan.mission.site = setup.site ?? 0
-    plan.mission.location = maps[setup.map][0]
-    plan.mission.name = sites[setup.map][plan.mission.site][0]
-    plan.field = fieldSpec(plan.mission.seed, setup.map, tier, false, setup.site)
+  function setupPlan(settings: Setup) {
+    const base = toPlan(
+      {
+        ...settings,
+        conditions: livingRules(version)
+          ? fieldConditions(settings.conditions ?? daylight, version)
+          : undefined,
+      },
+      version === '0.9.5-visual'
+        ? '0.9.1'
+        : version === '0.9.6-visual'
+          ? '0.9.4'
+          : version === '0.9.1' ||
+              version === '0.9.2' ||
+              version === '0.9.3' ||
+              version === '0.9.4' ||
+              version === '0.9.5'
+            ? version
+            : nights,
+    )
+    return version === campaignRules && tier
+      ? fieldExercise(base, tier, settings.site, settings.assignment)
+      : base
   }
+  const plan = setupPlan(setup)
   function prepare(order: Plan) {
     if (order.field) deploy(order)
     else run(order)
@@ -1402,6 +1406,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           plan={draftPlan}
           close={() => deploy(undefined)}
           start={(p) => {
+            if (setup.seed !== p.mission.seed) seed(p.mission.seed)
             deploy(undefined)
             run(p)
           }}
@@ -1451,13 +1456,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
             className="secondary"
             onClick={() => {
               const n = randomSeed()
-              seed(n)
-              prepare({
-                ...plan,
-                placements: plan.field ? [] : plan.placements,
-                field: plan.field && fieldSpec(n, setup.map, tier, false, setup.site),
-                mission: { ...plan.mission, seed: n },
-              })
+              if (!plan.field) seed(n)
+              prepare(setupPlan({ ...setup, seed: n, placements: plan.field ? [] : setup.placements }))
             }}
           >
             <Shuffle />
@@ -1581,6 +1581,66 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                         </option>
                       ))}
                     </select>
+                  </>
+                )}
+                {version === campaignRules && (
+                  <>
+                    <label htmlFor="fieldSize">Battlefield</label>
+                    <select
+                      id="fieldSize"
+                      value={tier}
+                      onChange={(e) => update({ fieldTier: +e.target.value, placements: [] })}
+                    >
+                      <option value={1}>Local patrol</option>
+                      <option value={4}>District operation</option>
+                      <option value={6}>Major operation</option>
+                      <option value={0}>Original layout</option>
+                    </select>
+                    {plan.field && <FieldBrief plan={plan} />}
+                  </>
+                )}
+                {plan.field && (
+                  <>
+                    <label htmlFor="mission">Mission</label>
+                    <select
+                      id="mission"
+                      value={plan.operation?.task ?? ''}
+                      onChange={(e) =>
+                        update({ assignment: (e.target.value || undefined) as Assignment | undefined })
+                      }
+                    >
+                      <option value="">Standard objectives</option>
+                      {routeAssignments.map((task) => (
+                        <option key={task}>{task}</option>
+                      ))}
+                    </select>
+                  </>
+                )}
+                {plan.operation ? (
+                  <p>
+                    Gold must complete the route before time runs out. {routeRisk(plan.operation)} Red
+                    can take a checkpoint in 12s.
+                  </p>
+                ) : (
+                  <>
+                    <label>Objective</label>
+                    <div className="segments">
+                      {objectives.map((o, i) => (
+                        <button
+                          className={setup.objective === i ? 'on' : ''}
+                          key={o}
+                          onClick={() => update({ objective: i })}
+                        >
+                          {o}
+                        </button>
+                      ))}
+                    </div>
+                    <p>
+                      {rules[setup.objective]}{' '}
+                      {version === campaignRules &&
+                        !setup.objective &&
+                        'A stalemate moves the fight to B.'}
+                    </p>
                   </>
                 )}
                 {plan.conditions && (
@@ -1712,38 +1772,6 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                       </label>
                     </div>
                   )}
-                {version === campaignRules && (
-                  <>
-                    <label htmlFor="fieldSize">Battlefield</label>
-                    <select
-                      id="fieldSize"
-                      value={tier}
-                      onChange={(e) => update({ fieldTier: +e.target.value, placements: [] })}
-                    >
-                      <option value={1}>Local patrol</option>
-                      <option value={4}>District operation</option>
-                      <option value={6}>Major operation</option>
-                      <option value={0}>Original layout</option>
-                    </select>
-                    {plan.field && <FieldBrief plan={plan} />}
-                  </>
-                )}
-                <label>Objective</label>
-                <div className="segments">
-                  {objectives.map((o, i) => (
-                    <button
-                      className={setup.objective === i ? 'on' : ''}
-                      key={o}
-                      onClick={() => update({ objective: i })}
-                    >
-                      {o}
-                    </button>
-                  ))}
-                </div>
-                <p>
-                  {rules[setup.objective]}{' '}
-                  {version === campaignRules && !setup.objective && 'A stalemate moves the fight to B.'}
-                </p>
                 {version === campaignRules && (
                   <label>
                     <input

@@ -23,6 +23,7 @@ export function missionTier(m: Mission, rep: number) {
     m.task === 'Convoy escort' ||
     m.task === 'Recovery' ||
     m.task === 'Demolition raid' ||
+    m.task === 'Road interception' ||
     m.rescue
   return Math.min(
     6,

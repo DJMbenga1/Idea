@@ -48,6 +48,8 @@ const weights: Record<Task, [number, number, number, number]> = {
   Reconnaissance: [3, 2, 1, 6],
   'Supply drop': [2, 4, 1, 6],
   'Demolition raid': [4, 5, 2, 3],
+  'Signal hunt': [1, 2, 3, 8],
+  'Road interception': [1, 9, 3, 2],
   'Search and rescue': [1, 4, 1, 6],
 }
 

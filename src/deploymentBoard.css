@@ -383,3 +383,28 @@
 .deploymentPanel .routeBrief small {
   font-size: 11px;
 }
+@media (max-height: 810px) {
+  .deploymentPanel .routeBrief {
+    padding-block: 6px;
+  }
+  .deploymentPanel .routeBrief div {
+    margin-top: 4px;
+  }
+  .deploymentRoster {
+    padding: 6px 10px;
+  }
+  .deploymentRoster button {
+    padding-block: 5px;
+  }
+  .deployActions {
+    padding-block: 8px;
+  }
+  .surveyIntel {
+    min-height: auto;
+    padding-block: 9px 0;
+  }
+  .surveyIntel p,
+  .surveyIntel small {
+    margin-block: 4px;
+  }
+}

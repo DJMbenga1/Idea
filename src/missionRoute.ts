@@ -4,8 +4,8 @@ import type { Task } from './operations'
 import { onRoute } from './siteTerrain'
 import { playable, terrainFor } from './terrain'
 
-type Assignment = Exclude<Task, 'Search and rescue'>
-type Ground = 'road' | 'shelter' | 'ridge' | 'cover' | 'clearing'
+export type Assignment = Exclude<Task, 'Search and rescue'>
+type Ground = 'road' | 'shelter' | 'ridge' | 'cover' | 'clearing' | 'highway'
 type Work =
   | 'secure'
   | 'repair'
@@ -15,6 +15,8 @@ type Work =
   | 'collect'
   | 'deliver'
   | 'guard'
+  | 'intercept'
+  | 'record'
   | 'cargo'
   | 'extract'
 type Order = [name: string, ground: Ground, work: Work, seconds: number]
@@ -25,6 +27,18 @@ type RouteOrders = {
   risk: string
 }
 const routes: Record<Assignment, RouteOrders> = {
+  'Road interception': {
+    first: ['Find lookout', 'ridge', 'secure', 5],
+    diversion: ['East roadblock', 'highway', 'intercept', 5],
+    last: ['West roadblock', 'highway', 'intercept', 5],
+    risk: 'Hold the road without interruption for the last 5 seconds before the car arrives.',
+  },
+  'Signal hunt': {
+    first: ['Tune receiver', 'cover', 'secure', 5],
+    diversion: ['Fix bearing', 'ridge', 'listen', 6],
+    last: ['Record bursts', 'ridge', 'record', 12],
+    risk: 'Collect 12 seconds across three 8-second broadcasts. You can record under contest. Silence pauses the tape.',
+  },
   'Supply drop': {
     first: ['Mark approach', 'ridge', 'secure', 5],
     diversion: ['Light beacon', 'cover', 'guard', 5],
@@ -35,7 +49,7 @@ const routes: Record<Assignment, RouteOrders> = {
     first: ['Breach perimeter', 'cover', 'guard', 5],
     diversion: ['Arm charges', 'shelter', 'guard', 8],
     last: ['Reach transport', 'road', 'extract', 4],
-    risk: 'Arming the charges starts a second clock. Reach the western transport and secure the exit before it leaves.',
+    risk: 'At least one operator present when the charges are armed must reach the western transport before it leaves.',
   },
   'Convoy escort': {
     first: ['Form column', 'road', 'secure', 5],
@@ -89,9 +103,16 @@ export type Operation = {
   bypassBy?: number
   extractionSeconds?: number
   flightSeconds?: number
+  // Absent on the original signed routes, including their recordings.
+  requireRaider?: boolean
+  traffic?: { travel: [number, number]; twoCars: boolean }
+  signal?: { delay: number; length: number; gap: number; count: number }
 }
 
 export const letters = ['A', 'B', 'C'] as const
+export const routeAssignments = Object.keys(routes) as Assignment[]
+export const conditionalStop = (op: Operation, index: number) =>
+  (index === 1 && !!op.bypassBy) || (index === 2 && op.traffic?.twoCars === false)
 export const routeRisk = (op: Operation) => routes[op.task].risk
 
 // Flood the survey with short walking segments, treating entire building
@@ -101,8 +122,14 @@ function survey(plan: Plan) {
   const bounds = playable(plan)
   const { map, site } = plan.mission
   const { boxes, banks, land } = terrainFor(plan)
+  // Roadblocks belong to the main through road, never to a parallel railway.
+  const main = land && { roads: land.roads.slice(0, 1), rails: [], plots: [] }
   const homes = boxes.filter((o) => o.shell)
-  const pending = [objective(false)]
+  // Edited cover can surround the crossing. Survey Playground missions
+  // from the open western strip so every stop shares the squad’s approach.
+  const origin = objective(false)
+  if (plan.adversary) origin.x -= 3 * Math.floor((origin.x - bounds.left - 3) / 3)
+  const pending = [origin]
   const cell = (p: Point) => p.y * bounds.width + p.x
   const visited = new Set([cell(pending[0])])
   const points = []
@@ -142,6 +169,7 @@ function survey(plan: Plan) {
       y,
       landmark,
       value: {
+        highway: (main ? onRoute(main, { x, y, w: 0, d: 0 }, 0.75) : road) ? 80 : 0,
         clearing: clear(boxes, p, p, 0, 7) ? 24 : cover ? 0 : 10,
         road: road ? 21 : 0,
         shelter: home ? 19 : cover ? 6 : 0,
@@ -159,12 +187,18 @@ export function planOperation(plan: Plan): Operation | undefined {
   const { mission: m, field } = plan
   const task = m.task
   if (!field || !task || m.rescue || task === 'Search and rescue') return
-  const rng = random(m.seed ^ field.seed ^ 0x647b67dc)
+  // In the Playground the same input seeds terrain and orders. Mix the
+  // order seed first so the two copies do not cancel in the XOR.
+  const orderSeed = plan.adversary ? Math.imul(m.seed, 0x9e3779b1) : m.seed
+  const rng = random(orderSeed ^ field.seed ^ 0x647b67dc)
   const { first, diversion, last } = routes[task]
   const { height } = playable(plan)
   const raid = task === 'Demolition raid'
-  const extended = task === 'Evacuation' || m.level === 2 || m.stage === 2 || (raid && m.level === 1)
-  const optional = !raid && !extended && (m.level === 1 || rng() < 0.45)
+  const roadblock = task === 'Road interception'
+  const hunt = task === 'Signal hunt'
+  const major = m.level === 2 || m.stage === 2
+  const extended = task === 'Evacuation' || major || ((raid || hunt) && m.level === 1)
+  const optional = !roadblock && !hunt && !raid && !extended && (m.level === 1 || rng() < 0.45)
   const side = rng() < 0.5 ? -1 : 1
   const spread = height * (0.16 + rng() * 0.09)
   const tier = field.tier
@@ -172,7 +206,8 @@ export function planOperation(plan: Plan): Operation | undefined {
   const convoy = task === 'Convoy escort'
   const points = survey(plan)
   const stops: Stop[] = []
-  function add([name, ground, work, seconds]: Order, target: Point, lo: number, hi: number) {
+  function add(order: Order, target: Point, lo: number, hi: number) {
+    const [name, ground, work, seconds] = order
     const previous = stops.at(-1)
     let best = -Infinity,
       pick
@@ -188,34 +223,44 @@ export function planOperation(plan: Plan): Operation | undefined {
     }
     // A narrow lane can be fully occupied by a settlement. Widen the search
     // while keeping the starting distance and the gap between stops intact.
+    const minX = !previous || order === first ? 45 : work === 'extract' ? 29 : 20
     pick ??= points
-      .filter((p) => p.x >= (previous ? 20 : 45) && stops.every((s) => distance(s, p) >= 28))
+      .filter((p) => p.x >= minX && stops.every((s) => distance(s, p) >= 28))
       .sort((a, b) => distance(a, target) - distance(b, target))[0]
     if (!pick) throw new Error('No reachable ground for ' + name)
-    const { x, y, landmark } = pick
+    const { x, y } = pick
+    const landmark = ground === 'highway' && pick.value.highway ? 'Road' : pick.landmark
     stops.push({ x, y, landmark, name, work, seconds })
   }
-  add(
-    raid && !extended ? diversion : first,
-    { x: west ? 54 : 47, y: 35 + side * spread },
-    45 + Math.floor(tier / 2),
-    west ? 59 : 53,
-  )
-  if (extended || optional) {
+  if (roadblock) {
+    // Choose both roadblocks first so the observation post must be off the road.
+    add(diversion, { x: 81 + tier, y: 35 }, 80, 95 + tier)
+    add(last, { x: 34, y: 35 }, 29, 50)
+    add(first, { x: 50, y: 35 + side * height * 0.36 }, 45, 59)
+    stops.unshift(stops.pop()!)
+  } else {
     add(
-      diversion,
-      { x: west && !raid ? 44 : 65, y: 35 - side * spread },
-      west && !raid ? 35 : 53,
-      west && !raid ? 59 : 74,
+      raid && !extended ? diversion : first,
+      { x: west ? 54 : 47, y: 35 + side * spread },
+      45 + Math.floor(tier / 2),
+      west ? 59 : 53,
+    )
+    if (extended || optional) {
+      add(
+        diversion,
+        { x: west && !raid ? 44 : 65, y: 35 - side * spread },
+        west && !raid ? 35 : 53,
+        west && !raid ? 59 : 74,
+      )
+    }
+    const finalY = stops.length > 1 ? 35 + side * spread * 0.5 : 35 - side * spread
+    add(
+      last,
+      { x: west ? 26 : convoy ? 82 + tier * 2 : 70 + tier * 2, y: finalY },
+      raid ? 29 : west ? 20 : convoy ? 80 : 44,
+      raid ? 38 : west ? 32 : 92 + tier * 3,
     )
   }
-  const finalY = stops.length > 1 ? 35 + side * spread * 0.5 : 35 - side * spread
-  add(
-    last,
-    { x: west ? 26 : convoy ? 82 + tier * 2 : 70 + tier * 2, y: finalY },
-    west ? 20 : convoy ? 80 : 44,
-    west ? 32 : 92 + tier * 3,
-  )
   // Allow time for travel and treatment, including the longer contingency.
   const length = stops.reduce((n, p, i) => n + distance(p, stops[i - 1] ?? { x: 12, y: 35 }), 0)
   const work = stops.reduce((n, p) => n + p.seconds, 0)
@@ -226,7 +271,19 @@ export function planOperation(plan: Plan): Operation | undefined {
     stops,
     limit,
     ...(optional ? { bypassBy: 31 + tier * 2 } : {}),
-    ...(raid ? { extractionSeconds: 20 + Math.ceil(finalDistance / 2) } : {}),
+    ...(raid ? { requireRaider: true, extractionSeconds: 20 + Math.ceil(finalDistance / 2) } : {}),
+    ...(roadblock
+      ? {
+          traffic: {
+            twoCars: major,
+            travel: [
+              14 + Math.ceil(distance(stops[0], stops[1]) / 2),
+              12 + Math.ceil(finalDistance / 2),
+            ] as [number, number],
+          },
+        }
+      : {}),
+    ...(hunt ? { signal: { delay: Math.ceil(finalDistance / 3), length: 8, gap: 6, count: 3 } } : {}),
     ...(task === 'Supply drop' ? { flightSeconds: 21 + tier } : {}),
   }
 }

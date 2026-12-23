@@ -54,7 +54,7 @@ The district’s needs determine the mission. Convoys favor transport routes, vi
 
 **On the morning watch**, point to a contract or use **↑ / ↓** on Overview to bring up the corresponding reconnaissance photograph. These are four archived frames from 14 March. The morning report and sector file track current conditions. Signed figures include yesterday’s deployment and the night that followed. A hollow marker on the pressure bar shows yesterday’s front.
 
-**Press R** at base to switch on the field radio. Click a preset, turn the wheel or use **← / →** to tune. **↑ / ↓** steps through the calls on that channel. **Space** plays a transmission again. **M** toggles receiver sound and remembers the setting. **Esc** closes the set. The 44 synthetic voice clips and their transcripts are included in the offline game. Listening costs no time or money.
+**Press R** at base to switch on the field radio. Click a preset, turn the wheel or use **← / →** to tune. **↑ / ↓** steps through the calls on that channel. **Space** plays a transmission again. **M** toggles receiver sound and remembers the setting. **Esc** closes the set. The 48 synthetic voice clips and their transcripts are included in the offline game. Listening costs no time or money.
 
 | Preset | What comes over the air |
 | --- | --- |
@@ -65,7 +65,7 @@ The district’s needs determine the mission. Convoys favor transport routes, vi
 
 Opening the set from a briefing tunes to its order. Opening it on the map tunes to local traffic. Use **Review contract** to inspect an offer before deployment or **Open sector map** to follow a report.
 
-**On deployment**, switch on **Sound** beside **Deploy squad** for the opening radio check. Sound starts off for each mission. The live monitor always captions squad traffic in the tactical view. Press **R** with the live roster open to read missed calls. The leader acknowledges your order after the radio delay. The first operator to spot the patrol gives range and bearing. The 30 synthetic English field calls work offline.
+**On deployment**, switch on **Sound** beside **Deploy squad** for the opening radio check. Sound starts off for each mission. The live monitor always captions squad traffic in the tactical view. Press **R** with the live roster open to read missed calls. The leader acknowledges your order after the radio delay. The first operator to spot the patrol gives range and bearing. The 35 synthetic English field calls work offline.
 
 **After the operation**, select a call on the **Field net** strip, then use **← / →** to step through the recording. The plot shows friendly routes up to that call, sampled about once per second on the original building footprints. Click a name to highlight their track. The first contact call marks the reported sighting with a red diamond. **Play call** repeats the message. **Watch** opens the replay at half speed with up to two seconds of lead-in. **Back to results** returns to the same call. Older reports keep their original replay without the plot.
 
@@ -99,10 +99,14 @@ The two opening patrols teach capture. Aircrew jobs use beacons and the ambulanc
 | Recovery | Bring the film carrier to the western handoff. If they fall, get within three metres of F and recover the case before continuing. |
 | Village defense | Secure the school and hold the escape road. The patrol's time alone adds up across the route. |
 | VIP protection | Keep the original leader on their feet. They must personally escort the envoy at each stop without interruption. |
-| Demolition raid | Arm the charges and reach the western transport before it leaves. A successful raid shifts pressure toward the client. |
+| Demolition raid | At least one operator present when the charges are armed must reach the western transport before it leaves. A successful raid shifts pressure toward the client. |
 | Supply drop | Signal the aircraft and cover the landing zone. Once the cargo lands, control the zone for seven uninterrupted seconds to resupply the district. |
+| Road interception | Take the lookout. Hold the road for the last five seconds before the car arrives. Miss it at B and try again at C. On major operations, stop a different car at each roadblock. Success grants four days of intelligence. |
+| Signal hunt | Tune the receiver and follow the bearings. Record 12 seconds across three eight-second broadcasts separated by six seconds of silence. Contested time counts while recording. Success grants six days of intelligence. |
 
-Demolition raids and supply drops enter the contract pool on day four. Vehicles, cargo and charges are represented by map objectives, radio calls and timers. The carrier, protective detail and wounded aircrew are individual soldiers. Past recordings and battles already in progress keep their original orders.
+Demolition raids and supply drops enter the contract pool on day four. Road interception and Signal hunt join on day eight. Vehicles, cargo and charges are represented by map objectives, radio calls and timers. The carrier, protective detail and wounded aircrew are individual soldiers. Past recordings and battles already in progress keep their original orders.
+
+**Practice a route.** In **Playground**, choose a district, site and battlefield size, then select one of 11 assignments under **Mission**. Local patrol gives you the shorter variants. Major operation requires every checkpoint. Both squads follow the orders you set. Gold must finish before the deadline. Red wins by stopping Gold or overrunning a checkpoint. Use **Rematch** to keep the map, stops and deployment or **New seed** to generate a new exercise. Choose **Standard objectives** to return to Capture, Defense and Elimination.
 
 ## Campaign v0.11.4 · Returning to the front
 

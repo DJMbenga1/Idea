@@ -1,3 +1,7 @@
+import { routeAssignments, planOperation, type Assignment } from './missionRoute'
+import { orders } from './operations'
+import { sites, type Site } from './sites'
+import { fieldSpec } from './terrain'
 import { responses, type Pattern } from './outlook'
 import type { Drill } from './drills'
 import { routine, type Routine } from './links'
@@ -75,7 +79,8 @@ export type Squad = {
   order: (typeof modes)[number]
 }
 export interface Setup {
-  site?: import('./sites').Site
+  assignment?: Assignment
+  site?: Site
   fieldTier?: number
   relief?: boolean
   conditions?: Conditions
@@ -276,6 +281,25 @@ export function toPlan(
     adversary: { team: red, route: b.route, start: b.order },
     elimination: objective === 2,
   }
+}
+
+// Survey the final terrain, including custom cover, with the campaign planner.
+// Keep classic scenarios and archived presets independent of these rules.
+export function fieldExercise(base: Plan, tier: number, site: Site = 0, assignment?: Assignment): Plan {
+  const { map, seed } = base.mission
+  const plan: Plan = {
+    ...base,
+    mission: { ...base.mission, site, location: maps[map][0], name: sites[map][site][0] },
+    field: fieldSpec(seed, map, tier, false, site),
+  }
+  if (assignment && routeAssignments.includes(assignment)) {
+    plan.elimination = false
+    plan.mission.task = assignment
+    plan.mission.defend = orders[assignment].defend
+    plan.mission.level = tier >= 5 ? 2 : tier >= 3 ? 1 : 0
+    plan.operation = planOperation(plan)
+  }
+  return plan
 }
 
 // Save the unchanged men by permanent ID, including the other team.
