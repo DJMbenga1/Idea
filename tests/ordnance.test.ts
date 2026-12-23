@@ -46,6 +46,28 @@ test('smoke between two points reduces sight under v0.31.0 only', () => {
   assert.equal(smokeBetween(old, { x: 10, y: 20 }, { x: 30, y: 20 }), 1)
 })
 
+test('a soldier draws the sidearm when a contact closes inside 8 m', () => {
+  const b = new Battle(plan(), '0.31.0')
+  const shooter = b.units.find((u) => u.side === 0 && !u.reserve)!
+  const foe = b.units.find((u) => u.side === 1 && !u.reserve)!
+  shooter.x = 30
+  shooter.y = 30
+  foe.x = 35
+  foe.y = 30
+  shooter.target = foe
+  shooter.lastThreat = b.time
+  let drawn = false
+  for (let i = 0; i < 40 && !drawn; i++) {
+    b.step()
+    drawn = shooter.drawn === 'sidearm'
+    shooter.target = foe
+    foe.x = shooter.x + 4
+    foe.y = shooter.y
+  }
+  assert.equal(shooter.drawn, 'sidearm')
+  assert.ok(shooter.sidearm)
+})
+
 test('sidearm magazines must match the issued pistol and grenades stay limited', () => {
   const c = createCompany(19)
   const worn = issued(c, 0).find((i) => i.slot === 'Sidearm')!

@@ -47,7 +47,7 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 **In the field.** New battles use v0.31.0. Soldiers can carry a service pistol, loaded pistol magazines, fragmentation grenades and smoke. Playground squads and opposing patrols are issued this kit. Company operators carry only what Stores issued. Buy pistols, magazines and grenades from the dealers, then issue them in the Armory. A pistol purchase also brings two loaded magazines.
 
-A soldier draws the pistol when the rifle is empty or jammed, or when a close fight starts while the rifle is reloading. He holsters it once the rifle is ready and the contact is farther than 14 m. Smoke goes out when a soldier is pinned, withdrawing or advancing across open ground. A fragmentation grenade is thrown at a grouped or covered contact between 11 and 28 m, and only when teammates are clear of the burst.
+A soldier draws the pistol when the rifle is empty, jammed, or reloading, and when a contact closes inside 8 m. He keeps changing the rifle magazine while the pistol is out, and he holsters the pistol once the rifle is ready and the contact is farther than 14 m. Smoke goes out when a soldier is pinned, withdrawing or advancing across open ground. A fragmentation grenade is thrown at a grouped or covered contact between 11 and 28 m, and only when teammates are clear of the burst.
 
 **Explosions.** A grenade or a breach charge wounds and can kill anyone inside the blast. Cover and a prone stance reduce the injury. Wood and crates can catch fire. Rain shortens a fire. Standing in flame burns, and soldiers try to leave it. The blast raises stress and fear in men nearby. Later trauma, and the chance of PTSD after repeated exposure, includes blast and burn injuries. Smoke cuts how far a soldier can see through the cloud. Saved battles and replays keep the rules they were recorded with.
 
@@ -63,7 +63,7 @@ A soldier draws the pistol when the rifle is empty or jammed, or when a close fi
 
 The men may lodge a joint refusal against the shooter. A casualty can raise his objection when he gets out of the infirmary. Check **4 → Personnel** before the protest deadline. The company can still lose people to desertion. A ruling changes how soldiers feel about command. It does not make them forgive the shot.
 
-**Iron Gate.** With the two prior accidents in the seed 2006 test, v0.30.0 still has the earlier recording: South and Advance, Hayes shoots Cole at 31.6 seconds, and the squad wins a man short. Under v0.31.0 the same South and Advance deployment ends with Voss talking Hayes down, and Cole lives. The v0.30.0 center route with Cole one metre closer ends the crossing when covering fire stops. The v0.30.0 north route with Balanced and the same adjustment leaves Cole wounded in the abdomen. Run `node --import tsx --test tests/friendlyFire.test.ts` to compare the deployments.
+**Iron Gate.** With the two prior accidents in the seed 2006 test, v0.30.0 still has the earlier recording: South and Advance, Hayes shoots Cole at 31.6 seconds, and the squad wins a man short. Under v0.31.0 the same South and Advance deployment is secured, Hayes uses a grenade on the patrol, and Cole lives without the feud coming to a shot. The v0.30.0 center route with Cole one metre closer ends the crossing when covering fire stops. The v0.30.0 north route with Balanced and the same adjustment leaves Cole wounded in the abdomen. Run `node --import tsx --test tests/friendlyFire.test.ts` to compare the deployments.
 
 ## Combat v0.29.0 · Wait for fire
 

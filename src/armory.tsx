@@ -345,7 +345,14 @@ export function Armory({ ui }: { ui: UI }) {
                   : slot === 'Sidearm magazine'
                     ? group.length + ' mags · ' + group.reduce((n, m) => n + m.rounds, 0) + ' rd'
                     : slot === 'Grenade'
-                      ? group.length + ' × grenade'
+                      ? [
+                          group.filter((g) => g.model !== 1).length &&
+                            group.filter((g) => g.model !== 1).length + ' frag',
+                          group.filter((g) => g.model === 1).length &&
+                            group.filter((g) => g.model === 1).length + ' smoke',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
                       : spec({ slot: i.slot, model: i.model }).name
           return (
             <button

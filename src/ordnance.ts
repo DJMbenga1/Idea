@@ -100,7 +100,12 @@ export function sidearmReady(u: Unit) {
 }
 
 export function rifleDry(u: Unit) {
-  return (!u.mag && !u.ammo) || u.jam > 2.4 || (!!u.fault && u.fault !== 'Misfire' && !u.chamber)
+  return (
+    !u.mag ||
+    u.reload > 0 ||
+    u.jam > 0 ||
+    (!!u.fault && u.fault !== 'Misfire' && !u.chamber)
+  )
 }
 
 export function drawSidearm(b: Battle, u: Unit) {
@@ -110,6 +115,7 @@ export function drawSidearm(b: Battle, u: Unit) {
   u.burst = 0
   if (u.sideMag <= 0) reloadSidearm(u)
   note(b, u, 'Action', 'Sidearm drawn', sidearmOf(u.sidearm!.model).name + ' · ' + u.sideMag + ' rounds.')
+  b.log(b.name(u) + ' · Sidearm drawn · ' + sidearmOf(u.sidearm!.model).name, 'neutral', u)
   u.state = 'Drawing sidearm'
   return true
 }
@@ -189,12 +195,11 @@ export function considerKit(b: Battle, u: Unit) {
   const range = target ? distance(u, target) : Infinity
 
   if (rifleDry(u) && sidearmReady(u) && (target || b.time - u.lastThreat < 3)) drawSidearm(b, u)
+  else if (target && range < 8 && sidearmReady(u)) drawSidearm(b, u)
   else if (u.drawn === 'sidearm' && !rifleDry(u) && range > 14) holsterSidearm(u)
-  else if (target && range < 7 && sidearmReady(u) && (u.reload > 0 || rifleDry(u))) drawSidearm(b, u)
 
-  if (b.time < u.nextThrow || u.stress > 62) return u.drawn === 'sidearm' && u.state === 'Drawing sidearm'
-  if (b.units.some((v) => v.side === u.side && v !== u && b.time - v.lastThrow < 8))
-    return u.drawn === 'sidearm' && u.state === 'Drawing sidearm'
+  if (b.time < u.nextThrow || u.stress > 62) return false
+  if (b.units.some((v) => v.side === u.side && v !== u && b.time - v.lastThrow < 8)) return false
 
   if (
     u.smokes > 0 &&
@@ -224,7 +229,7 @@ export function considerKit(b: Battle, u: Unit) {
       (v) => v.side !== u.side && !v.down && !v.reserve && distance(v, target) < 5,
     ).length
     const covered = !!target.cover
-    if (grouped >= 2 || (covered && u.pinned)) {
+    if (grouped >= 2 || covered) {
       if (!friendsClear(b, u, target, 12)) return false
       u.frags--
       throwAt(b, u, target, 'frag')

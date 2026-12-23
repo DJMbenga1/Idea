@@ -74,7 +74,10 @@ test('both sides move to shelter before a tactical or empty reload, stay low and
       assert.ok(distance(u, stop) < 0.2)
       assert.equal(u.stance, 'Prone')
       assert.equal(intention(b, u).title, 'Reload in cover')
-      assert.equal(u.shots, 0)
+      assert.equal(
+        u.shotLog.filter((shot) => shot.feed?.inserted !== 'sidearm').length,
+        0,
+      )
       assert.ok(b.signals.some((c) => c.kind === 'Request' && c.task === 'Reload'))
       while (u.reload && b.time < 13) run(1 / hz)
       assert.equal(u.reload, 0)

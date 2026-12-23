@@ -1146,14 +1146,14 @@ function effects(g: Ctx, b: Battle, time: number, floors: FloorView, view?: Orbi
     for (const fire of b.ordnance.fires) {
       if (fire.until <= time) continue
       const p = project(fire.x, fire.y, 0.4)
-      g.globalAlpha = 0.72
+      g.globalAlpha = 0.88
       g.fillStyle = '#e06a28'
       g.beginPath()
-      g.ellipse(p.x, p.y, fire.radius * 0.7, fire.radius * 0.45 * scaleY, 0, 0, Math.PI * 2)
+      g.ellipse(p.x, p.y, fire.radius * 1.15, fire.radius * 0.78 * scaleY, 0, 0, Math.PI * 2)
       g.fill()
       g.fillStyle = '#f2c15a'
       g.beginPath()
-      g.ellipse(p.x, p.y - 0.15, fire.radius * 0.28, fire.radius * 0.22 * scaleY, 0, 0, Math.PI * 2)
+      g.ellipse(p.x, p.y - 0.2, fire.radius * 0.48, fire.radius * 0.38 * scaleY, 0, 0, Math.PI * 2)
       g.fill()
     }
     for (const blast of b.ordnance.blasts) {

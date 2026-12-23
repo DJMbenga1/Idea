@@ -44,6 +44,7 @@ import { Avatar } from './ui'
 import { type Battle, type Unit, hz } from './sim'
 import { Analysis, timecode } from './analysis'
 import { last, weapons } from './model'
+import { sidearmOf } from './ordnance'
 import { condition, injuryName, bloodLossRate } from './care'
 import { gaze } from './body'
 import { bearing, compass, senses, tag, currentContact, reaction } from './perception'
@@ -341,9 +342,9 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         {Math.round(u.fatigue) > 0 && <Meter name="Fatigue" value={u.fatigue} color="var(--gold)" />}
         <div className="vitals">
           <span>
-            {weapons[u.s.gun].name}{' '}
+            {u.drawn === 'sidearm' && u.sidearm ? sidearmOf(u.sidearm.model).name + ' drawn' : weapons[u.s.gun].name}{' '}
             <b>
-              {u.mag} / {u.ammo}
+              {u.drawn === 'sidearm' && u.sidearm ? u.sideMag : u.mag} / {u.drawn === 'sidearm' && u.sidearm ? u.sideSpare.reduce((n, rounds) => n + rounds, 0) : u.ammo}
             </b>
           </span>
           <span>

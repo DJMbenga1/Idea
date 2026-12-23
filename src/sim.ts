@@ -12,6 +12,7 @@ import {
   issueCarriedKit,
   issuePatrolKit,
   reloadSidearm,
+  rifleDry,
   sidearmOf,
 } from './ordnance'
 import { combatRole, suppressing, type Suppression } from './combatRoles'
@@ -1243,8 +1244,11 @@ export class Battle {
         if (foe && aligned && u.cool <= 0 && !u.pinned && !takingRefuge(u)) {
           this.launch(u, foe, 1, foe)
           u.cool = sidearmOf(u.sidearm.model).interval
-        } else if (!foe) u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : 'Sidearm ready'
-        return
+          u.state = 'Firing sidearm'
+        } else if (foe && !aligned) u.state = 'Orienting'
+        else if (!foe) u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : 'Sidearm ready'
+        else if (u.pinned) u.state = 'Pinned'
+        if (!rifleDry(u)) return
       }
     }
     if (u.jam > 0) {

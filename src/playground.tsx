@@ -1442,7 +1442,9 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                           ? u.wounds.length + ' impacts'
                           : u.wounds[0]
                             ? injuryName(u.wounds[0])
-                            : weapons[u.s.gun].name}
+                            : u.drawn === 'sidearm' && u.sidearm
+                              ? sidearmOf(u.sidearm.model).name
+                              : weapons[u.s.gun].name}
                     </small>
                   </div>
                   <ChevronDown size={13} />{' '}
