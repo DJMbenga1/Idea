@@ -102,13 +102,23 @@ for (const [map, row] of totals.entries()) {
       const m = offers(c).find((v) => v.map === map)!
       assert.equal(!!m.front, returning && !m.rescue && !!c.reports[0]?.field)
       const plan = structuredClone(
-        campaignPlan(c, m, team, {
-          reserve: team.length > 1 ? 1 : 0,
-          reserveTrigger: m.front?.closedThrough ? 'Contact' : trigger,
-          route: lanes[variant],
-          start: m.front?.closedThrough ? 'Advance' : variant === 2 && !returning ? 'Hold' : 'Balanced',
-          deputies: [null, null],
-        }),
+        campaignPlan(
+          c,
+          m,
+          team,
+          {
+            reserve: team.length > 1 ? 1 : 0,
+            reserveTrigger: m.front?.closedThrough ? 'Contact' : trigger,
+            route: lanes[variant],
+            start: m.front?.closedThrough
+              ? 'Advance'
+              : variant === 2 && !returning
+                ? 'Hold'
+                : 'Balanced',
+            deputies: [null, null],
+          },
+          rules,
+        ),
       )
       if (spacing && returning) {
         const setup = new Battle(plan, rules)

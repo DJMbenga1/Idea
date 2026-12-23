@@ -492,6 +492,10 @@ rescue and reconnaissance favor outlying sites. A fresh posting usually moves yo
 Two-day contracts, road clearance and immediate recovery work return to the previous site.
 Control and sources cover the district. Damage and open doors stay at the site where you fought.
 
+The tracks north and south of the settlement connect both approaches. Use the deployment
+map to scout the outbuildings, walls and stacks along the way. Convoy escort and reconnaissance
+finish in the eastern outskirts. Roll the wheel to inspect the route and press 0 to fit the field.
+
 Choose Terrain, Site and Battlefield in Playground to compare the maps. Change the seed for a
 different layout. Changing the seed, site, district or field size clears cover you added.
 

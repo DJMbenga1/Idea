@@ -1570,7 +1570,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
         for (const s of team) if (s.outlook?.traces.some((t) => recentPattern(t.kind))) delete s.outlook
     if (readiness) applyReadiness(settings, base)
     return warfareRules(version) && tier
-      ? fieldExercise(base, tier, settings.site, settings.assignment)
+      ? fieldExercise(base, tier, settings.site, settings.assignment, version)
       : base
   }
   const plan = setupPlan(setup)
@@ -1752,7 +1752,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Open battles</option>
+                  <option value={campaignRules}>v{campaignRules} — Wider battlefields</option>
+                  <option value="0.22.0">v0.22.0 — Open battles</option>
                   <option value="0.21.0">v0.21.0 — Inner lives</option>
                   <option value="0.20.0">v0.20.0 — Character and memory</option>
                   <option value="0.19.0">v0.19.0 — Moving together</option>

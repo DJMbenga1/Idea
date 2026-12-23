@@ -435,7 +435,7 @@ test('boarding resets under attack and only completed pickups count for relief',
 })
 
 test('checkpoint defenders avoid positions isolated from the bus by a wall', () => {
-  const b = routed('Evacuation')
+  const b = new Battle(draft('Evacuation', {}, 1339))
   const stop = b.plan.operation!.stops[1]
   const guard = b.units.find((u) => u.side)!
   const slot = { x: stop.x + 3, y: stop.y - 4 }
@@ -748,7 +748,7 @@ test('Playground surveys still reach every stop when a tree covers the first gri
 test('the Playground finds gaps between custom barricades that fall between survey rows', () => {
   const setup = defaults()
   setup.map = 3
-  setup.seed = 7
+  setup.seed = 22
   setup.placements = [2, 11, 20, 29, 38, 47, 56, 65].map((y) => ({ x: 5, y, shape: 'vertical' }))
   setup.placements.push({ x: 8, y: 68, shape: 'vertical' })
   const base = toPlan(setup)
@@ -843,7 +843,7 @@ for (const [rules, cases] of [
       const c = createCompany(seed)
       while (c.day < day) advance(c)
       const m = offers(c).find((m) => m.task === task && !m.level)!
-      const p = campaignPlan(c, m, c.team, standing)
+      const p = campaignPlan(c, m, c.team, standing, rules)
       if (rules === '0.10.0') delete p.operation!.revision
       const a = p.operation!.stops[0]
       p.field.positions = [

@@ -10,6 +10,7 @@ import {
   last,
   normalizeSoldierName,
   currentRules,
+  campaignRules,
   weapons,
   type Rules,
   temperaments,
@@ -190,7 +191,8 @@ export function rallyDrill() {
   const setup = defaults({ light: 'Day', weather: 'Clear' })
   setup.seed = 42848
   setup.teams[0].roster[1].morale = 15
-  return setup
+  // This demonstration relies on a particular opening exchange of fire.
+  return { ...setup, simulation: '0.22.0' as const }
 }
 export function medicDrill() {
   const setup = defaults()
@@ -389,12 +391,18 @@ export function toPlan(
 
 // Survey the final terrain, including custom cover, with the campaign planner.
 // Keep classic scenarios and archived presets independent of these rules.
-export function fieldExercise(base: Plan, tier: number, site: Site = 0, assignment?: Assignment): Plan {
+export function fieldExercise(
+  base: Plan,
+  tier: number,
+  site: Site = 0,
+  assignment?: Assignment,
+  rules: Rules = campaignRules,
+): Plan {
   const { map, seed } = base.mission
   const plan: Plan = {
     ...base,
     mission: { ...base.mission, site, location: maps[map][0], name: sites[map][site][0] },
-    field: fieldSpec(seed, map, tier, false, site),
+    field: fieldSpec(seed, map, tier, false, site, rules),
   }
   if (assignment && routeAssignments.includes(assignment)) {
     plan.elimination = false

@@ -31,9 +31,12 @@ export function patrolSurvey(b: Battle, intel: Intelligence) {
 
 export function deploymentStrip(b: Battle) {
   const { left, top, bottom } = b.bounds
+  // Let the squad deploy in the new western approaches without moving
+  // the forward line back from the ambulance or the first checkpoint.
+  const front = b.plan.mission.rescue ? 10 : 16
   return {
     left: left + 5,
-    right: Math.min(b.plan.mission.rescue ? 10 : 16, left + 0.26 * b.bounds.width),
+    right: b.plan.field?.expanded ? front : Math.min(front, left + 0.26 * b.bounds.width),
     top: top + 3,
     bottom: bottom - 3,
   }

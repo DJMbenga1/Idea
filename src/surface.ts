@@ -122,7 +122,7 @@ export function surfaceDetail(g: Context, map: number, env?: Environment) {
     g.rect(x, (y * 5) / 7, w, (d * 5) / 7)
     g.clip('evenodd')
   }
-  if (map === 3 && !env?.land) {
+  if (map === 3 && !env?.site) {
     if (env) {
       wornYard(g)
       exclude(20, 25, 60, 20)

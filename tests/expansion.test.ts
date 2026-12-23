@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import { clear, distance, objective, type Point } from '../src/arena'
 import { campaignPlan, createCompany, offers } from '../src/campaign'
 import { deploymentStrip, fillPositions, patrolSurvey, placementError } from '../src/deployment'
-import { smokePosition } from '../src/environment'
+import { daylight, Environment, smokePosition } from '../src/environment'
 import { floorView } from '../src/floors'
 import { campaignRules, type Plan } from '../src/model'
+import { defaults, fieldExercise, toPlan } from '../src/scenario'
+import { onRoute } from '../src/siteTerrain'
 import { saveSector } from '../src/sector'
 import { Battle, resume } from '../src/sim'
 import { fieldSpec, missionTier, playable, terrainFor } from '../src/terrain'
@@ -151,4 +153,81 @@ test('the extended margins accept flare orders, smoke and moving soldiers', () =
   assert.ok(b.launchFlare(p.x, p.y))
   for (let i = 0; i < 90; i++) b.step()
   assert.ok(distance(b.leader!, p) > 0.1)
+})
+
+test('all sixteen expanded sites add traversable flanks and cover around the signed structures', () => {
+  const base = contract()
+  for (let map = 0; map < 4; map++) {
+    for (const site of [0, 1, 2, 3] as const) {
+      const mission = { ...base.mission, map, site }
+      const old = { ...base, mission, field: fieldSpec(1986, map, 1, false, site, '0.22.0') }
+      const local = { ...base, mission, field: fieldSpec(1986, map, 1, false, site) }
+      const major = { ...local, field: { ...local.field, tier: 6 } }
+      assert.equal(old.field.expanded, undefined)
+      assert.ok(playable(local).area > playable(old).area * 1.7)
+      assert.ok(playable(major).area > playable(local).area * 2)
+      // An edge crate can sit outside the old patrol but inside the
+      // full district. Compare against every previously visible structure.
+      const original = terrainFor({ ...old, field: { ...old.field, tier: 6 } })
+      const current = terrainFor(local)
+      const far = terrainFor(major)
+      const fixed = (s: typeof original) => s.boxes.filter((o) => o.kind !== 'tree')
+      const retained = fixed(original)
+      assert.deepEqual(fixed(current).slice(0, retained.length), retained)
+      assert.deepEqual(fixed(current), fixed(far))
+      assert.deepEqual(current.land, far.land)
+      assert.deepEqual(current.banks, far.banks)
+      assert.ok(far.boxes.length > current.boxes.length)
+      const additions = fixed(current).slice(retained.length)
+      assert.ok(additions.length >= 10)
+      assert.ok(additions.every((o) => !onRoute(current.land!, o)))
+      assert.ok(
+        current.boxes.every(
+          (o) =>
+            playable(local).contains(o, 2) &&
+            playable(local).contains({ x: o.x + o.w, y: o.y + o.d }, 2),
+        ),
+      )
+      for (const road of current.land!.roads.slice(-2)) {
+        assert.ok(road.path[0].x < 0 && road.path.at(-1)!.x > 100)
+        for (let i = 1; i < road.path.length; i++) {
+          assert.ok(clear(current.boxes, road.path[i - 1], road.path[i], 0, 0.55))
+        }
+      }
+    }
+  }
+})
+
+test('legacy plans and original layout keep their dimensions while new objectives reach the outskirts', () => {
+  const base = toPlan({ ...defaults(), map: 2 }, true)
+  const classic = fieldExercise(base, 6, 0, undefined, '0.22.0')
+  assert.equal(playable(base).area, 100 * 70)
+  assert.equal(playable(classic).area, 160 * 128)
+  assert.equal(terrainFor(classic).land, undefined)
+  for (const task of ['Convoy escort', 'Reconnaissance'] as const) {
+    const plan = fieldExercise(base, 6, 1, task)
+    const bounds = playable(plan)
+    assert.equal(bounds.area, 220 * 168)
+    const stops = plan.operation!.stops
+    const destination = stops.at(-1)!
+    assert.ok(destination.x >= bounds.right - 32)
+    const b = new Battle(plan, campaignRules)
+    assert.ok(b.paths.find(stops.at(-2)!, destination).length)
+    assert.equal(b.timed, false)
+  }
+})
+
+test('an old sector keeps its open door and damaged roof on the expanded map', () => {
+  const base = toPlan({ ...defaults(), map: 1 }, true)
+  const old = fieldExercise(base, 1, 0, undefined, '0.22.0')
+  const b = new Battle(old, '0.22.0')
+  const door = b.boxes.find((o) => o.part === 'door')!
+  b.environment!.open.push(door)
+  const home = b.environment!.homes[1]
+  home.shell![0].roof!.released.add(2)
+  const sector = JSON.parse(JSON.stringify(saveSector(b)))
+  const current = new Environment({ ...fieldExercise(base, 6), sector }, daylight)
+  assert.deepEqual(current.open.map(xy), [xy(door)])
+  assert.deepEqual(xy(current.homes[1]), xy(home))
+  assert.ok(current.homes[1].shell![0].roof!.released.has(2))
 })

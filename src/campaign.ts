@@ -78,6 +78,8 @@ import {
 import { labelOf, rating } from './attributes'
 import {
   cash,
+  campaignRules,
+  type Rules,
   type Mission,
   type Plan,
   type Standing,
@@ -671,6 +673,7 @@ export function campaignPlan(
   mission: Mission,
   team: Soldier[],
   orders: Pick<Plan, 'reserve' | 'reserveTrigger' | 'route' | 'start' | 'deputies' | 'preparations'>,
+  rules: Rules = campaignRules,
 ) {
   const key = siteKey(mission)
   const { reserveTrigger, preparations, ...settings } = orders
@@ -690,6 +693,7 @@ export function campaignPlan(
       missionTier(mission, c.rep),
       c.sectors?.[key]?.inherited ?? !!(c.sectors?.[key] || c.ruins?.[key]?.length),
       mission.site,
+      rules,
     ),
     mission,
     conditions: forecast(mission),

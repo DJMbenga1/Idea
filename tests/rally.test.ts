@@ -258,8 +258,8 @@ test('the Playground rally drill replays a real breakdown, the call and the retu
   const s = rallyDrill(),
     plan = toPlan(s, true)
   applyReadiness(s, plan)
-  plan.field = fieldSpec(s.seed, s.map, 4)
-  const b = new Battle(plan, campaignRules)
+  plan.field = fieldSpec(s.seed, s.map, 4, false, 0, s.simulation)
+  const b = new Battle(plan, s.simulation)
   const state = (battle: Battle) =>
     battle.units.map((u) => [u.human, u.social, u.mind.options, u.state, u.shots])
   while (!b.outcome && b.time < 35 && !b.leader?.human.rally) b.step()
