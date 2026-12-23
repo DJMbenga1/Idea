@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Battle, hz, limit, tick, resume } from '../src/sim'
+import { listings } from '../src/market'
 import {
   advance,
   createCompany,
@@ -131,13 +132,16 @@ test('equipment and recruitment transactions respect ownership, funds and vetera
   hire(c, 2)
   hire(c, 2)
   assert.equal(c.team.length, 3)
+  const rifle = listings(c, 1).find((o) => o.slot === 'Weapon' && o.model === 1)!
+  const vest = listings(c, 1).find((o) => o.slot === 'Vest')!
   equip(c, 0, 1)
   equip(c, 0, 0)
   equip(c, 0, 1)
-  assert.equal(c.funds, 8000 - c.team[2].fee - 1100)
-  c.funds = 899
+  assert.equal(c.funds, 8000 - c.team[2].fee - rifle.price)
+  c.funds = vest.price - 1
   equip(c, 1, -1)
   assert.equal(c.team[1].plates, false)
+  assert.equal(c.funds, vest.price - 1)
   c.team[0].training = true
   for (let i = 0; i < 4; i++) advance(c)
   assert.equal(c.team[0].stats.Marksmanship, 16)

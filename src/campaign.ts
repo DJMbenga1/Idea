@@ -379,9 +379,13 @@ export function equip(c: Company, id: number, item: number) {
   let asset = c.stores.items.find((i) => i.holder == null && i.slot === slot && i.model === model)
   if (!asset) {
     if (openFreight(c).some((f) => f.items.some((i) => i.slot === slot && i.model === model))) return
-    const network = slot === 'Weapon' && (model === 0 || model === 3) ? 2 : 1
-    const offer = listings(c, network).find((o) => o.slot === slot && o.model === model)
-    if (offer) asset = purchase(c, network, offer.key)
+    const importer = slot === 'Weapon' && (model === 0 || model === 3) ? 2 : 1
+    for (const network of [0, importer]) {
+      const offer = listings(c, network).find((o) => o.slot === slot && o.model === model && o.left)
+      if (!offer) continue
+      asset = purchase(c, network, offer.key)
+      break
+    }
   }
   if (asset) toggleIssue(c, id, asset.id)
 }

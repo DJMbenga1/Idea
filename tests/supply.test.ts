@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, createCompany, loadCompany, offers, type Company } from '../src/campaign'
+import { advance, createCompany, equip, loadCompany, offers, type Company } from '../src/campaign'
 import { creditJob, factions, initialInfluence, type Faction } from '../src/factions'
 import { kick } from '../src/handling'
 import { addAsset, outfitted, repair, spec, toggleIssue, type Issue } from '../src/logistics'
@@ -142,4 +142,16 @@ test('sponsored plates and helmets absorb more impact with identical condition',
     })
     assert.ok(hits[1] < hits[0], part)
   }
+})
+
+test('quick issue takes a local government vest before ordering a foreign import', () => {
+  const c = createCompany(88)
+  advance(c)
+  support(c, 'Drevnik')
+  const vest = listings(c, 0).find((o) => o.slot === 'Vest')!
+  const before = c.funds
+  equip(c, 0, -1)
+  assert.equal(c.funds, before - vest.price)
+  assert.equal(outfitted(c, c.team[0]).equipment?.vestGrade, 2)
+  assert.equal(c.freight?.length ?? 0, 0)
 })
