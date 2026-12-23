@@ -367,7 +367,7 @@ function approach(
         lines:
           a.id === 0 && loss.id === 1
             ? [
-                'Hayes and I came here with two rifles. I never thought I’d pack his things.',
+                last(loss) + ' and I came here with two rifles. I never thought I’d pack his things.',
                 'Leave the box here. I’ll help you finish it in the morning.',
               ]
             : [

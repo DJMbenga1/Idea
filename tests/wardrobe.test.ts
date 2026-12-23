@@ -189,3 +189,17 @@ test('changing uniforms preserves v0.9.4 training and partner links', () => {
   assert.equal(operator.partner, before.team[1].id)
   assert.deepEqual(operator.trust, before.team[0].trust)
 })
+
+test('Playground names stay with the operator when changing command and survive a saved setup', () => {
+  const setup = defaults()
+  const squad = setup.teams[1]
+  const expected = toPlan({
+    ...setup,
+    teams: [setup.teams[0], { ...squad, roster: promote(squad.roster, 1) }],
+  }).adversary!.team[0]
+  squad.roster[1].name = "René O'Neill"
+  squad.roster = promote(squad.roster, 1)
+  const plan = toPlan(JSON.parse(JSON.stringify(setup)))
+  assert.deepEqual(plan.adversary!.team[0], { ...expected, name: "René O'Neill" })
+  assert.equal(plan.team[0].name, 'Marek Voss')
+})

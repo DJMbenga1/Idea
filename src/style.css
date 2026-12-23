@@ -379,6 +379,45 @@ h1 {
 }
 .name b {
   font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.soldierName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.profile h3,
+.soldierName h1 {
+  overflow-wrap: anywhere;
+}
+.soldierName button {
+  flex: none;
+  gap: 5px;
+  padding: 5px 8px;
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  color: var(--lit, var(--gold));
+  border: 1px solid var(--rule, #557e60);
+}
+.soldierName button:hover:enabled {
+  background: #255136;
+  color: white;
+}
+.soldierName button[type='submit']:enabled {
+  background: var(--lit, var(--gold));
+  color: var(--bg);
+}
+.soldierName input {
+  flex: 1;
+  min-width: 0;
+  background: #06130b;
+  color: var(--ink, var(--light));
+  padding: 6px 9px;
+  border: 1px solid #557e60;
+  font: inherit;
+}
+.soldierName input:focus-visible {
+  outline: 1px solid var(--lit, var(--gold));
 }
 .name small {
   display: block;

@@ -8,6 +8,7 @@ import { routine, type Routine } from './links'
 import { memories, type MemoryKind, type Habit } from './impressions'
 import {
   last,
+  normalizeSoldierName,
   currentRules,
   weapons,
   type Rules,
@@ -47,6 +48,7 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  name?: string
   morale?: number
   careerKills?: number
   supply?: 'Standard' | 'Short' | 'Last'
@@ -196,6 +198,7 @@ export function medicDrill() {
 }
 export function member(config: Slot, side: number) {
   const s = soldier(config.face)
+  if (config.name) s.name = normalizeSoldierName(config.name) || s.name
   const rng = random(122 + config.face * 813)
   for (const k of attributes) s.stats[k] = [7, 11, 14, 17][config.level] + Math.floor(rng() * 4)
   s.ops = [0, 4, 12, 28][config.level]

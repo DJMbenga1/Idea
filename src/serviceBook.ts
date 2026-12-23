@@ -554,8 +554,8 @@ export function downloadBook(c: Company, s: Soldier) {
     new Blob([serviceBook(c, s, portrait)], { type: 'text/html;charset=UTF-8' }),
   )
   const link = document.createElement('a')
-  const fileName = c.companyName.replace(/[^\p{L}\p{N}_-]+/gu, '-')
-  link.download = fileName + '-' + last(s) + '-' + (s.id + 1) + '-service.html'
+  const fileName = (c.companyName + '-' + last(s)).replace(/[^\p{L}\p{N}_-]+/gu, '-')
+  link.download = fileName + '-' + (s.id + 1) + '-service.html'
   link.href = url
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 30000)

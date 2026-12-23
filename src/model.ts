@@ -245,7 +245,11 @@ export function role(s: Soldier, leader: number) {
   return s.medic ? 'Field medic' : soldierRole(s)
 }
 export const ready = (s: Soldier) => !s.restDay && !s.days && s.fitness >= 35
-export const last = (s: Soldier) => s.name.split(' ').slice(1).join(' ')
+export const soldierNameLimit = 24
+export function normalizeSoldierName(input: string) {
+  return input.replace(/\s+/g, ' ').trim().slice(0, soldierNameLimit).trimEnd()
+}
+export const last = (s: Soldier) => s.name.slice(s.name.lastIndexOf(' ') + 1)
 export const cash = (n: number) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US')
 export const clock = (seconds: number) =>
   [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((n) => String(n).padStart(2, '0')).join(':')

@@ -200,7 +200,8 @@ export function grievance(c: Company, s: Soldier, founding = false) {
   const t = signArticles(c, s)
   if (t.review || openCase(c, 'review', s.id) || openCase(c, 'pay', s.id)) return
   const intro = founding
-    ? 'Hayes led the last civilian convoy across the Orna before militias closed the road. He says his day rate no longer reflects the work.'
+    ? last(s) +
+      ' led the last civilian convoy across the Orna before militias closed the road. He says his day rate no longer reflects the work.'
     : s.name +
       ' has completed ' +
       s.ops +

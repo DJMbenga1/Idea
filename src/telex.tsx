@@ -12,7 +12,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react'
 import type { Company, Mail } from './campaign'
-import { cash, date, role } from './model'
+import { cash, date, last, role } from './model'
 import { asking } from './career'
 import { active, options, peers, reply } from './management'
 import { Avatar, type UI } from './ui'
@@ -104,6 +104,7 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
           <h2>{m.title}</h2>
           {s && (
             <button className="text" onClick={() => ui.profile(s.id)}>
+              {!m.title.includes(s.name) && s.name + ' · '}
               {role(s, c.leader)} · {s.origin} · File <ArrowUpRight size={14} />
             </button>
           )}
@@ -129,7 +130,7 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
             {ties.length
               ? ties.map((p) => (
                   <button key={p.id} onClick={() => ui.profile(p.id, 'Relationships', s.id)}>
-                    {p.name.split(' ').at(-1)} ↗
+                    {last(p)} ↗
                   </button>
                 ))
               : '—'}

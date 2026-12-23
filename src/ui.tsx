@@ -992,6 +992,7 @@ export function Planning({
             const items = issued(c, s.id)
             const problem = kitProblem(items)
             const i = selected.indexOf(s.id)
+            const partner = c.team.find((v) => v.id === s.partner)
             return (
               <button
                 className={'row ' + (i < 0 ? 'unselected' : '')}
@@ -1026,11 +1027,7 @@ export function Planning({
                         }
                       >
                         {' '}
-                        · Partner{' '}
-                        {c.team
-                          .find((v) => v.id === s.partner)
-                          ?.name.split(' ')
-                          .at(-1) ?? 'away'}
+                        · Partner {partner ? last(partner) : 'away'}
                       </span>
                     )}
                   </small>

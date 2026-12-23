@@ -105,8 +105,9 @@ html:has(.dossier[open]) {
 }
 .fileIdentity {
   flex: 1;
+  min-width: 0;
 }
-.fileIdentity > div,
+.fileRank,
 .fileBars > b,
 .eventBy,
 .fileCount {
@@ -115,7 +116,7 @@ html:has(.dossier[open]) {
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
-.fileIdentity > div span {
+.fileRank span {
   margin: 0 4px;
   color: var(--trace);
 }

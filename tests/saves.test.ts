@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { advance, normalizeCompanyName, createCompany, companyNameLimit, offers } from '../src/campaign'
+import {
+  advance,
+  campaignPlan,
+  normalizeCompanyName,
+  createCompany,
+  companyNameLimit,
+  offers,
+  renameSoldier,
+  hire,
+  settle,
+} from '../src/campaign'
 import { serviceBook } from '../src/serviceBook'
-import { campaignRules, type Plan } from '../src/model'
+import { campaignRules, last, soldierNameLimit, type Plan } from '../src/model'
 import { Battle, hz, resume } from '../src/sim'
 import { readSlot, slots, writeSlot } from '../src/saves'
 
@@ -179,4 +189,55 @@ test('Vardania preview saves retain government influence, contracts and player-e
   assert.equal(d.companyName, c.companyName)
   assert.equal(d.control[0], 'Drevnik')
   assert.equal(d.battle!.plan.mission.client, 'Drevnik')
+})
+
+test('renaming changes just the selected operator and leaves earlier saves alone', (t) => {
+  storage(t)
+  const c = createCompany(123)
+  const before = structuredClone(c)
+  assert.ok(writeSlot(regular.manual, c))
+  renameSoldier(c, 0, '   ')
+  renameSoldier(c, -1, 'Unknown')
+  assert.deepEqual(c, before)
+  renameSoldier(c, 0, '  Mira   <West> & Co  ')
+  assert.deepEqual(c.team[0], { ...before.team[0], name: 'Mira <West> & Co' })
+  assert.deepEqual(c.team[1], before.team[1])
+  assert.deepEqual(c.files, before.files)
+  renameSoldier(c, 1, 'K'.repeat(80))
+  assert.equal(c.team[1].name.length, soldierNameLimit)
+  assert.ok(writeSlot(regular.auto, c))
+  const restored = readSlot(regular.auto).company!
+  assert.deepEqual(restored.team, c.team)
+  assert.match(serviceBook(restored, restored.team[0]), /Mira &lt;West&gt; &amp; Co/)
+  assert.deepEqual(readSlot(regular.manual).company?.team, before.team)
+})
+
+test('a named applicant keeps their identity through hiring, deployment and replay', (t) => {
+  storage(t)
+  const c = createCompany(1986)
+  const id = c.pool[0].id
+  renameSoldier(c, id, 'Anja Blackridge')
+  hire(c, id)
+  const plan = campaignPlan(c, offers(c)[0], c.team, {
+    reserve: 0,
+    route: 'Center',
+    start: 'Balanced',
+  })
+  c.battle = { plan, rules: campaignRules, commands: [], tick: 0 }
+  renameSoldier(c, id, 'Mid-battle change')
+  const battle = resume(c.battle, false)
+  assert.equal(battle.allies.find((u) => u.s.id === id)?.s.name, 'Anja Blackridge')
+  battle.finish('Secured')
+  settle(c, battle)
+  assert.equal(c.team.find((s) => s.id === id)?.name, 'Anja Blackridge')
+  renameSoldier(c, id, 'Rook')
+  assert.ok(writeSlot(regular.auto, c))
+  const restored = readSlot(regular.auto).company!
+  const recruit = restored.team.find((s) => s.id === id)!
+  assert.equal(last(recruit), 'Rook')
+  assert.equal(recruit.ops, 1)
+  assert.ok(restored.ledger.some((v) => v.text === 'Signed Anja Blackridge'))
+  const report = restored.reports[0]
+  assert.equal(report.results.find((v) => v.id === id)?.name, 'Anja Blackridge')
+  assert.equal(resume(report.record, true).allies.find((u) => u.s.id === id)?.s.name, 'Anja Blackridge')
 })
