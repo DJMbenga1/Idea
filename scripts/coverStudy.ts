@@ -1,3 +1,4 @@
+import { observationSeconds } from './observation'
 import { distance, radius, sight } from '../src/arena'
 import { daylight } from '../src/environment'
 import { campaignRules, type Rules } from '../src/model'
@@ -14,6 +15,7 @@ if (![0, 1, 4, 6].includes(tier)) throw new Error('Choose a Playground field siz
 function study(rules: Rules) {
   let seconds = 0,
     battles = 0,
+    ongoing = 0,
     timeouts = 0
   const sides = ['Gold', 'Red'].map((side) => ({
     side,
@@ -33,7 +35,7 @@ function study(rules: Rules) {
         if (tier) plan.field = fieldSpec(seed, map, tier)
         const b = new Battle(plan, rules)
         const entered = new Set<Unit>()
-        while (!b.outcome) {
+        while (!b.outcome && b.time < observationSeconds) {
           b.step()
           if (b.tick % (hz / 4)) continue
           for (const u of b.units) {
@@ -56,11 +58,12 @@ function study(rules: Rules) {
         for (const u of b.units) sides[u.side].deployed++
         seconds += b.time
         battles++
+        if (!b.outcome) ongoing++
         if (b.outcome === 'Timed out') timeouts++
       }
     }
   }
-  console.log(rules, { tier, battles, timeouts, meanSeconds: +(seconds / battles).toFixed(2) })
+  console.log(rules, { tier, battles, timeouts, ongoing, meanSeconds: +(seconds / battles).toFixed(2) })
   const percent = (n: number, d: number) => (d ? ((100 * n) / d).toFixed(1) + '%' : '—')
   console.table(
     sides.map((s) => ({

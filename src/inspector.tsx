@@ -1117,7 +1117,7 @@ export function StudyControls({
               .filter((s) => s !== 'held shot' || b.revision >= 43)
               .filter((s) => s !== 'pace change' || b.revision >= 44)
               .filter((s) => s !== 'duck back' || b.revision >= 47)
-              .filter((s) => s !== 'under fire' || b.revision >= 49)
+              .filter((s) => s !== 'under fire' || b.revision >= 50)
               .filter((s) => s !== 'perimeter' || (b.revision >= 41 && !!b.war && !b.plan.elimination))
               .filter((s) => s !== 'reminder' || !!u.reflection)
               .filter((s) => s !== 'lesson' || !!u.study)

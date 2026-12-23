@@ -745,7 +745,7 @@ function resolve(b: Battle, s: Segment) {
       type: box.kind === 'wood' || box.kind === 'tree' ? 'splinter' : bounce ? 'spark' : 'dust',
       angle: Math.atan2(dy, dx),
     })
-    if (b.revision >= 49 && !after) coverStrike(b, r, wall)
+    if (b.revision >= 50 && !after) coverStrike(b, r, wall)
     const damage = breakCover(b, r, wall, r.energy - after)
     record(b, r, wall.kind, result, after, {
       material,

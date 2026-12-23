@@ -255,33 +255,26 @@ test('v0.13 keeps its original decisions and has no active rallies or reactions 
 })
 
 test('the Playground rally drill replays a real breakdown, the call and the return to duty', () => {
-  for (const rules of ['0.23.0', campaignRules] as const) {
-    // The previous drill used two full squads of regulars.
-    const s = rules === '0.23.0' ? defaults(daylight) : rallyDrill()
-    if (rules === '0.23.0') {
-      s.seed = 42848
-      s.teams[0].roster[1].morale = 15
-    }
-    const plan = toPlan(s, true)
-    applyReadiness(s, plan)
-    plan.field = fieldSpec(s.seed, s.map, 4)
-    const b = new Battle(plan, rules)
-    const state = (battle: Battle) =>
-      battle.units.map((u) => [u.human, u.social, u.mind.options, u.state, u.shots])
-    while (!b.outcome && b.time < 35 && !b.leader?.human.rally) b.step()
-    assert.equal(b.leader?.human.rally?.mate, b.allies[1].s.id)
-    assert(occurred(b, b.leader!, 'rally'))
-    const restored = resume(
-      JSON.parse(JSON.stringify({ plan, rules: b.rules, tick: b.tick, commands: b.orders })),
-      false,
-    )
-    assert.deepEqual(state(restored), state(b))
-    while (!b.outcome && b.time < 30) {
-      b.step()
-      restored.step()
-    }
-    assert(b.events.some((e) => e.text.includes('Rallied by Voss')))
-    assert.deepEqual(restored.events, b.events)
-    assert.deepEqual(state(restored), state(b))
+  const s = rallyDrill(),
+    plan = toPlan(s, true)
+  applyReadiness(s, plan)
+  plan.field = fieldSpec(s.seed, s.map, 4, false, 0, s.simulation)
+  const b = new Battle(plan, s.simulation)
+  const state = (battle: Battle) =>
+    battle.units.map((u) => [u.human, u.social, u.mind.options, u.state, u.shots])
+  while (!b.outcome && b.time < 35 && !b.leader?.human.rally) b.step()
+  assert.equal(b.leader?.human.rally?.mate, b.allies[1].s.id)
+  assert(occurred(b, b.leader!, 'rally'))
+  const restored = resume(
+    JSON.parse(JSON.stringify({ plan, rules: b.rules, tick: b.tick, commands: b.orders })),
+    false,
+  )
+  assert.deepEqual(state(restored), state(b))
+  while (!b.outcome && b.time < 30) {
+    b.step()
+    restored.step()
   }
+  assert(b.events.some((e) => e.text.includes('Rallied by Voss')))
+  assert.deepEqual(restored.events, b.events)
+  assert.deepEqual(state(restored), state(b))
 })

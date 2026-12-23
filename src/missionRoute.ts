@@ -1,4 +1,4 @@
-import { clear, distance, elevation, objective, type Point } from './arena'
+import { clear, distance, elevation, objective, type Box, type Point } from './arena'
 import { random, type Plan } from './model'
 import type { Task } from './operations'
 import { onRoute } from './siteTerrain'
@@ -128,6 +128,22 @@ function survey(plan: Plan) {
   // Roadblocks belong to the main through road, never to a parallel railway.
   const main = land && { roads: land.roads.slice(0, 1), rails: [], plots: [] }
   const homes = boxes.filter((o) => o.shell)
+  // Reuse the surrounding cover for every sample in a ten-metre square.
+  // Seven metres covers the largest probe and every three-metre walk.
+  const sectors = new Map<number, Box[]>()
+  function nearby(x: number, y: number) {
+    const left = Math.floor(x / 10) * 10
+    const top = Math.floor(y / 10) * 10
+    const key = top * bounds.width + left
+    let local = sectors.get(key)
+    if (!local) {
+      local = boxes.filter(
+        (o) => o.x <= left + 17 && o.x + o.w >= left - 7 && o.y <= top + 17 && o.y + o.d >= top - 7,
+      )
+      sectors.set(key, local)
+    }
+    return local
+  }
   // The western five metres are kept clear for deployment. Rounding the
   // crossing back to a grid point can put it inside a tree at metre five.
   const origin = objective(false)
@@ -143,6 +159,7 @@ function survey(plan: Plan) {
     for (let i = 0; i < pending.length; i++) {
       const p = pending[i]
       const { x, y } = p
+      const local = nearby(x, y)
       for (const q of [
         { x: x + step, y },
         { x: x - step, y },
@@ -150,7 +167,7 @@ function survey(plan: Plan) {
         { x, y: y - step },
       ]) {
         const id = cell(q)
-        if (visited.has(id) || !bounds.contains(q, 3) || !clear(boxes, p, q, 0, 0.55)) continue
+        if (visited.has(id) || !bounds.contains(q, 3) || !clear(local, p, q, 0, 0.55)) continue
         visited.add(id)
         pending.push(q)
       }
@@ -164,12 +181,13 @@ function survey(plan: Plan) {
   const points = []
   for (const p of reached) {
     const { x, y } = p
-    if (x < 20 || !bounds.contains(p, 10) || !clear(boxes, p, p, 0, 1.4)) continue
+    const local = nearby(x, y)
+    if (x < 20 || !bounds.contains(p, 10) || !clear(local, p, p, 0, 1.4)) continue
     const road = land ? onRoute(land, { x, y, w: 0, d: 0 }) : Math.abs(y - 35) < 3
     const rail = land?.rails.some((v) => Math.abs(v - y) <= 2)
     const high = elevation({ map, site, banks }, x, y)
     const home = !clear(homes, p, p, 0, 6)
-    const cover = !clear(boxes, p, p, 0, 5)
+    const cover = !clear(local, p, p, 0, 5)
     const landmark = rail
       ? 'Tracks'
       : road
@@ -187,7 +205,7 @@ function survey(plan: Plan) {
       landmark,
       value: {
         highway: (main ? onRoute(main, { x, y, w: 0, d: 0 }, 0.75) : road) ? 80 : 0,
-        clearing: clear(boxes, p, p, 0, 7) ? 24 : cover ? 0 : 10,
+        clearing: clear(local, p, p, 0, 7) ? 24 : cover ? 0 : 10,
         road: road ? 21 : 0,
         shelter: home ? 19 : cover ? 6 : 0,
         ridge: Math.min(18, high * 10) + (cover ? 3 : 0),
@@ -209,7 +227,7 @@ export function planOperation(plan: Plan): Operation | undefined {
   const orderSeed = plan.adversary ? Math.imul(m.seed, 0x9e3779b1) : m.seed
   const rng = random(orderSeed ^ field.seed ^ 0x647b67dc)
   const { first, diversion, last } = routes[task]
-  const { height } = playable(plan)
+  const { height, right } = playable(plan)
   const raid = task === 'Demolition raid'
   const roadblock = task === 'Road interception'
   const hunt = task === 'Signal hunt'
@@ -280,15 +298,18 @@ export function planOperation(plan: Plan): Operation | undefined {
         west && !raid ? 59 : 74,
       )
     }
+    // Long escorts and reconnaissance finish in the eastern outskirts.
+    // Preserve the travel windows of time-sensitive assignments.
+    const remote = field.expanded && (convoy || task === 'Reconnaissance')
     const finalY = stops.length > 1 ? 35 + side * spread * 0.5 : 35 - side * spread
     add(
       last,
-      { x: west ? 26 : convoy ? 82 + tier * 2 : 70 + tier * 2, y: finalY },
-      raid ? 29 : west ? 20 : convoy ? 80 : 44,
-      raid ? 38 : west ? 32 : 92 + tier * 3,
+      { x: remote ? right - 21 : west ? 26 : convoy ? 82 + tier * 2 : 70 + tier * 2, y: finalY },
+      remote ? right - 32 : raid ? 29 : west ? 20 : convoy ? 80 : 44,
+      remote ? right - 12 : raid ? 38 : west ? 32 : 92 + tier * 3,
     )
   }
-  // Allow time for travel and treatment, including the longer contingency.
+  // Keep the original route budget for older Playground rules and recordings.
   const length = stops.reduce((n, p, i) => n + distance(p, stops[i - 1] ?? { x: 12, y: 35 }), 0)
   const work = stops.reduce((n, p) => n + p.seconds, 0)
   const limit = 5 * Math.ceil((56 + work + length * 0.63) / 5)

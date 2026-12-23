@@ -23,7 +23,7 @@ function study(rules: Rules, level: 0 | 2) {
       for (const team of setup.teams) for (const slot of team.roster) slot.level = level
       const b = new Battle(toPlan(setup, true), rules)
       // Compare the same signals in both versions. A round stopped by a
-      // wall starts a new timer only in v0.24 and would bias the comparison.
+      // wall starts a new timer only in v0.25 and would bias the comparison.
       const lastPass = new Map<Unit, number>()
       while (!b.outcome && b.time < 45) {
         b.step()
@@ -68,4 +68,4 @@ function study(rules: Rules, level: 0 | 2) {
   }
 }
 
-for (const level of [0, 2] as const) console.table([study('0.23.0', level), study(campaignRules, level)])
+for (const level of [0, 2] as const) console.table([study('0.24.0', level), study(campaignRules, level)])

@@ -1,6 +1,7 @@
 import { fieldKit } from './combatRoles'
 import { routeAssignments, routeRisk, type Assignment } from './missionRoute'
 import { operationReturn } from './operations'
+import { OrderFields, OrderNotes } from './preparation'
 import { DeploymentBoard, RouteBrief } from './deploymentBoard'
 import { sites, type Site } from './sites'
 import { canBuild, playable, terrainFor } from './terrain'
@@ -42,6 +43,7 @@ import {
 import {
   currentRules,
   campaignRules,
+  openBattles,
   soldierRole,
   warfareRules,
   warfareVersions,
@@ -69,7 +71,7 @@ import { groundPoint, projectedRow } from './groundProjection'
 import { rescueTitle } from './lifeline'
 import { drillResult, careHistory } from './triage'
 import { condition, injuryName } from './care'
-import { hz, type Event, type Battle, type Unit } from './sim'
+import { extendedCaptureTime, hz, type Event, type Battle, type Unit } from './sim'
 import './playground.css'
 
 import {
@@ -118,6 +120,7 @@ function Team({
   medical,
   newTactics,
   readiness,
+  soldierOrders,
   specialists,
   personal,
   lived,
@@ -135,6 +138,7 @@ function Team({
   lived: boolean
   newTactics: boolean
   readiness: boolean
+  soldierOrders: boolean
   personal: boolean
   medical: boolean
   specialists: boolean
@@ -523,6 +527,23 @@ function Team({
                       </select>
                     </div>
                   </>
+                )}
+                {soldierOrders && (
+                  <details className="fieldNotes preparation">
+                    <summary>
+                      Soldier orders · {selected.preparation?.pace ?? 'Normal'} /{' '}
+                      {selected.preparation?.fire ?? 'Adaptive'}
+                    </summary>
+                    <div className="prepGrid">
+                      <label>Pace / fire</label>
+                      <OrderFields
+                        name={operator.name}
+                        order={selected.preparation}
+                        change={(preparation) => update(editing, { preparation })}
+                      />
+                    </div>
+                    <OrderNotes />
+                  </details>
                 )}
                 <button
                   className="text"
@@ -918,7 +939,15 @@ const tools = [
   ['horizontal', 'Wall ↔'],
   ['vertical', 'Wall ↕'],
 ] as const
-function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[]) => void }) {
+function Terrain({
+  plan,
+  version,
+  change,
+}: {
+  plan: Plan
+  version: Rules
+  change: (placements: Placement[]) => void
+}) {
   const [previewOffset, scrub] = useState(crossing / 2)
   const front = plan.conditions?.front
   const time = front ? Math.max(0, front.start + previewOffset) : 0
@@ -1071,7 +1100,7 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
           {placed.length}/16 · {notice || 'Click to place. Select a marked object to remove it.'}
         </div>
       )}
-      {plan.operation && <RouteBrief operation={plan.operation} />}
+      {plan.operation && <RouteBrief operation={plan.operation} rules={version} />}
     </div>
   )
 }
@@ -1363,7 +1392,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                   operationReturn(b.plan.operation.task, b.outcome === 'Secured', b.leg)
                 : b.war?.retreat
                   ? (b.war.retreat.side ? 'Red' : 'Gold') + ' withdrew'
-                  : b.progress.some((p) => p >= 11.999)
+                  : b.progress.some((p) => p >= b.captureSeconds - 1e-8)
                     ? 'Zone captured'
                     : b.time >= b.duration
                       ? 'Time expired'
@@ -1541,7 +1570,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
         for (const s of team) if (s.outlook?.traces.some((t) => recentPattern(t.kind))) delete s.outlook
     if (readiness) applyReadiness(settings, base)
     return warfareRules(version) && tier
-      ? fieldExercise(base, tier, settings.site, settings.assignment)
+      ? fieldExercise(base, tier, settings.site, settings.assignment, version)
       : base
   }
   const plan = setupPlan(setup)
@@ -1704,7 +1733,12 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               </button>
             </div>
             <section className="panel scenario">
-              <Terrain key={setup.map} plan={plan} change={(placements) => update({ placements })} />
+              <Terrain
+                version={version}
+                key={setup.map}
+                plan={plan}
+                change={(placements) => update({ placements })}
+              />
               <div className="scenarioControls">
                 <label htmlFor="simulation">Simulation</label>
                 <select
@@ -1719,8 +1753,11 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   }}
                 >
                   <option value={campaignRules}>v{campaignRules} — Under fire</option>
+                  <option value="0.24.0">v0.24.0 — Wider battlefields</option>
                   <option value="0.23.0">v0.23.0 — Divided loyalties</option>
                   <option value="0.22.0">v0.22.0 — Ducking back</option>
+                  <option value="0.23.0-wide">v0.23.0 — Wider fields preview</option>
+                  <option value="0.22.0-open">v0.22.0 — Open battles preview</option>
                   <option value="0.21.0">v0.21.0 — Inner lives</option>
                   <option value="0.20.0">v0.20.0 — Character and memory</option>
                   <option value="0.19.0">v0.19.0 — Moving together</option>
@@ -1840,7 +1877,13 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                       ))}
                     </div>
                     <p>
-                      {rules[setup.objective]}{' '}
+                      {openBattles(version) && setup.objective !== 1
+                        ? setup.objective === 0
+                          ? 'Hold A alone for ' +
+                            extendedCaptureTime +
+                            's or defeat the other team. No time limit.'
+                          : 'Defeat the other team. No time limit.'
+                        : rules[setup.objective]}{' '}
                       {warfareRules(version) && !setup.objective && 'Stalemate → B.'}
                     </p>
                   </>
@@ -2007,6 +2050,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   school={school}
                   relations={school || version === '0.9.3'}
                   readiness={readiness}
+                  soldierOrders={openBattles(version)}
                   personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
                   specialists={warfareRules(version) && warfareVersions[version].roles >= 2}
                   newTactics={warfareRules(version) && warfareVersions[version].revision >= 35}

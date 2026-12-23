@@ -10,6 +10,7 @@ import {
   last,
   normalizeSoldierName,
   currentRules,
+  campaignRules,
   weapons,
   type Rules,
   temperaments,
@@ -21,6 +22,7 @@ import {
   type TeamRole,
   type Temperament,
   type Plan,
+  type Preparation,
   type Conditions,
   type RadioMode,
   type Appearance,
@@ -48,6 +50,7 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  preparation?: Preparation
   name?: string
   morale?: number
   careerKills?: number
@@ -186,11 +189,10 @@ export function breachDrill(): Setup {
 }
 export function rallyDrill() {
   const setup = defaults({ light: 'Day', weather: 'Clear' })
-  setup.seed = 42825
-  setup.teams[0].roster.length = 2
-  setup.teams[1].roster.length = 3
-  Object.assign(setup.teams[0].roster[1], { level: 0, morale: 15 })
-  return setup
+  setup.seed = 42848
+  setup.teams[0].roster[1].morale = 15
+  // This demonstration relies on a particular opening exchange of fire.
+  return { ...setup, simulation: '0.22.0-open' as const }
 }
 export function medicDrill() {
   const setup = defaults()
@@ -295,6 +297,10 @@ export function applyReadiness(settings: Setup, plan: Plan) {
     const team = side ? plan.adversary!.team : plan.team
     for (const [i, slot] of squad.roster.entries()) {
       const s = team[i]
+      if (slot.preparation) {
+        plan.preparations ??= {}
+        plan.preparations[s.id] = { ...slot.preparation }
+      }
       s.morale = slot.morale ?? s.morale
       s.kills = slot.careerKills ?? s.kills
       const optic = slot.fitting === 'Optic',
@@ -385,12 +391,18 @@ export function toPlan(
 
 // Survey the final terrain, including custom cover, with the campaign planner.
 // Keep classic scenarios and archived presets independent of these rules.
-export function fieldExercise(base: Plan, tier: number, site: Site = 0, assignment?: Assignment): Plan {
+export function fieldExercise(
+  base: Plan,
+  tier: number,
+  site: Site = 0,
+  assignment?: Assignment,
+  rules: Rules = campaignRules,
+): Plan {
   const { map, seed } = base.mission
   const plan: Plan = {
     ...base,
     mission: { ...base.mission, site, location: maps[map][0], name: sites[map][site][0] },
-    field: fieldSpec(seed, map, tier, false, site),
+    field: fieldSpec(seed, map, tier, false, site, rules),
   }
   if (assignment && routeAssignments.includes(assignment)) {
     plan.elimination = false

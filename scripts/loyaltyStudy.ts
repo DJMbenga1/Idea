@@ -29,7 +29,7 @@ for (const name of ['Nightjar', 'Static Line', 'Crosswind', 'Black Water']) {
     const squad = [petric, ...team.filter((s) => s !== petric)]
     for (const route of ['North', 'South'] as const) {
       const draft = structuredClone(
-        campaignPlan(c, offers(c)[0], squad, { start: 'Advance', route, reserve: 0 }),
+        campaignPlan(c, offers(c)[0], squad, { start: 'Advance', route, reserve: 0 }, rules),
       )
       const alt = new Battle(draft, rules)
       while (!alt.outcome && alt.time < 19.5) alt.step()
@@ -48,7 +48,7 @@ for (const name of ['Nightjar', 'Static Line', 'Crosswind', 'Black Water']) {
     }
   }
   const plan = structuredClone(
-    campaignPlan(c, offers(c)[0], team, { start: 'Advance', route: 'Center', reserve: 0 }),
+    campaignPlan(c, offers(c)[0], team, { start: 'Advance', route: 'Center', reserve: 0 }, rules),
   )
   assert.equal(plan.mission.name, name)
   c.battle = { plan, rules, commands: [], tick: 0 }

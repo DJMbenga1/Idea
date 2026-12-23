@@ -1,3 +1,4 @@
+import { observationSeconds } from './observation'
 import assert from 'node:assert/strict'
 import { talk } from '../src/aftercare'
 import { strongest } from '../src/outlook'
@@ -102,13 +103,23 @@ for (const [map, row] of totals.entries()) {
       const m = offers(c).find((v) => v.map === map)!
       assert.equal(!!m.front, returning && !m.rescue && !!c.reports[0]?.field)
       const plan = structuredClone(
-        campaignPlan(c, m, team, {
-          reserve: team.length > 1 ? 1 : 0,
-          reserveTrigger: m.front?.closedThrough ? 'Contact' : trigger,
-          route: lanes[variant],
-          start: m.front?.closedThrough ? 'Advance' : variant === 2 && !returning ? 'Hold' : 'Balanced',
-          deputies: [null, null],
-        }),
+        campaignPlan(
+          c,
+          m,
+          team,
+          {
+            reserve: team.length > 1 ? 1 : 0,
+            reserveTrigger: m.front?.closedThrough ? 'Contact' : trigger,
+            route: lanes[variant],
+            start: m.front?.closedThrough
+              ? 'Advance'
+              : variant === 2 && !returning
+                ? 'Hold'
+                : 'Balanced',
+            deputies: [null, null],
+          },
+          rules,
+        ),
       )
       if (spacing && returning) {
         const setup = new Battle(plan, rules)
@@ -131,11 +142,11 @@ for (const [map, row] of totals.entries()) {
       }
       c.battle = { plan, commands: [], tick: 0, rules }
       const b = new Battle(plan, rules)
-      while (!b.outcome && b.tick < hz * b.duration) {
+      while (!b.outcome && b.time < observationSeconds) {
         if (variant === 0 && !returning && b.tick === 3 * hz) assert(b.command('Withdraw'))
         b.step()
       }
-      assert(b.outcome, 'timeout in ' + seed)
+      assert(b.outcome, 'Unresolved battle, seed ' + seed)
       settle(c, b)
       const saved = JSON.stringify(c)
       settle(c, b)
@@ -144,14 +155,15 @@ for (const [map, row] of totals.entries()) {
       const r = c.reports[0]
       if (returning && spacing) {
         if (rules === campaignRules) {
-          assert(
-            b.allies.some((u) => u.s.id === 0),
-            'Voss should return for this deployment',
-          )
-          if (spacing === 4 || spacing === 5)
-            assert.equal(r.aftermath?.clearedBy, spacing === 4 ? 'Marek Voss' : 'Andrej Petric')
-        }
-        if (rules === '0.23.0' || rules === '0.22.0' || rules === '0.21.0' || rules === '0.20.0') {
+          // On the expanded mill site Cole returns without either founder.
+          assert(b.allies.some((u) => u.s.id === 2))
+          assert(!b.allies.some((u) => u.s.id === 0 || u.s.id === 1))
+        } else if (
+          rules === '0.23.0' ||
+          rules === '0.22.0' ||
+          rules === '0.21.0' ||
+          rules === '0.20.0'
+        ) {
           const hayes = b.allies.find((u) => u.s.id === 1)!
           assert(hayes.s.outlook?.traces.some((t) => t.kind === 'Grief' && t.peer === 0))
           assert(hayes.reflection?.events.some((e) => e.kind === 'War weariness'))
@@ -169,7 +181,7 @@ for (const [map, row] of totals.entries()) {
             )
           }
         }
-        if (spacing === 6 || (spacing === 3 && (rules === campaignRules || rules === '0.21.0'))) {
+        if (rules === campaignRules || spacing === 6 || (spacing === 3 && rules === '0.21.0')) {
           assert.equal(r.outcome, 'Defeated')
           assert(!r.aftermath?.bonus)
         } else {

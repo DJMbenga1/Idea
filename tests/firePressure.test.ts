@@ -85,11 +85,12 @@ test('shots on another storey, friendly shots and a round already felt in passin
   }
 })
 
-test('expired stop, new objective and an obstructed shot cannot send a defender out during sustained fire', () => {
+test('Hustle, a new objective and an obstructed shot cannot send a defender out during sustained fire', () => {
   for (const side of [0, 1]) {
     const { b, u, wall, incoming, enemy, tick } = lane(side)
     // Keep the far side quiet so the lull has no competing target.
     for (const v of b.units) if (v.side !== side) v.reserve = true
+    u.preparation = { pace: 'Hustle', fire: 'Snap' }
     u.cover = { x: u.x, y: u.y }
     u.mind.shelter = wall
     u.mind.coverGoal = { x: 10, y: 10 }
@@ -194,13 +195,13 @@ test('temperament affects patience and explicit withdrawal takes priority', () =
 })
 
 test('observed fire interrupts an advance while the old rules do not create pressure events', () => {
-  for (const rules of ['0.23.0', campaignRules] as const) {
+  for (const rules of ['0.24.0', campaignRules] as const) {
     const { b, u, enemy, terrain } = lane(0, 1, rules)
     terrain([])
     Object.assign(enemy, { x: 68, y: 35, face: Math.PI, lastShot: b.time })
     think(b, u)
     assert(u.target === enemy)
-    if (rules === '0.23.0') {
+    if (rules === '0.24.0') {
       assert(!underFire(b, u) && !underFireEvent(b))
     } else {
       assert.equal(underFire(b, u)?.source, 'Observed fire')

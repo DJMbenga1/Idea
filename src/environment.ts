@@ -147,9 +147,10 @@ export class Environment {
     this.windStep = x + y * grid.width
     // Vegetation belongs to the terrain, independent of team and combat RNG.
     const rand = random(plan.field?.seed ?? map + 51439)
-    const extent = plan.field ? fieldBounds(map, 6) : grid
+    const extent = plan.field ? fieldBounds(map, 6, plan.field.expanded) : grid
+    const scale = plan.field?.expanded ? extent.area / fieldBounds(map, 6).area : 1
     const density = this.site ? [1, 0.8, 0.6, 1.45][this.site] : 1
-    for (let i = 0; i < [45, 21, 258, 12][map] * (plan.field ? 2.55 : 1) * density; i++) {
+    for (let i = 0; i < [45, 21, 258, 12][map] * (plan.field ? 2.55 : 1) * density * scale; i++) {
       const x = extent.left + 2 + rand() * (extent.width - 4),
         y = extent.top + 2 + rand() * (extent.height - 4),
         radius = 1.3 + rand() * 2

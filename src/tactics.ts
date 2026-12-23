@@ -65,7 +65,7 @@ export function think(b: Battle, u: Unit) {
     veteran = experience(u)
   u.nextThink = now + 0.102 + reaction(u) * 0.37 + b.rng() * 0.071
   perceive(b, u)
-  if (b.revision >= 49) observeFire(b, u)
+  if (b.revision >= 50) observeFire(b, u)
   if (u.social) nearbySupport(b, u)
   const best = u.target,
     leader = b.commander(u.side)
@@ -186,7 +186,7 @@ export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: nu
     u.nextCover = 0
     note(b, u, 'Action', 'Under fire', 'Sudden incoming fire. Reassess nearby cover.')
   }
-  if (b.revision >= 49 && from.side !== u.side)
+  if (b.revision >= 50 && from.side !== u.side)
     takeFire(b, u, angle ?? Math.atan2(u.y - from.y, u.x - from.x), 'Incoming fire')
   incoming(b, u, from, angle)
 }

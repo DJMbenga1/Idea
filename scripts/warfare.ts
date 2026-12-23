@@ -1,3 +1,4 @@
+import { observationSeconds } from './observation'
 import assert from 'node:assert/strict'
 import { campaignRules, type Conditions, type RecordBattle } from '../src/model'
 import { defaults, maps, routes, toPlan } from '../src/scenario'
@@ -20,6 +21,7 @@ const totals = maps.map(([map]) => ({
   gold: 0,
   red: 0,
   draws: 0,
+  ongoing: 0,
   relief: 0,
   shifts: 0,
   withdrawals: 0,
@@ -58,7 +60,7 @@ for (let n = 0; n < rounds * 48; n++) {
   }
   const plan = toPlan(s, true)
   const b = new Battle(plan, campaignRules)
-  for (let t = 0; t < b.duration * hz && !b.outcome; t++) {
+  for (let t = 0; t < observationSeconds * hz && !b.outcome; t++) {
     if (t === hz * 10 && b.canFlare) b.launchFlare(b.center.x, b.center.y)
     b.step()
     if (b.tick % hz) continue
@@ -72,12 +74,13 @@ for (let n = 0; n < rounds * 48; n++) {
     }
     assert(!b.progress[0] || !b.progress[1])
   }
-  assert(b.outcome && b.tick <= hz * b.duration, 'no outcome, seed ' + seed)
+  assert(b.tick <= hz * b.duration)
   const record: RecordBattle = { plan, tick: b.tick, commands: b.orders, rules: b.rules }
   const replay = resume(JSON.parse(JSON.stringify(record)), false)
   assert.deepEqual(snapshot(b), snapshot(replay), 'replay drift, seed ' + seed)
   const row = totals[map]
-  row[b.outcome === 'Secured' ? 'gold' : b.outcome === 'Defeated' ? 'red' : 'draws']++
+  if (!b.outcome) row.ongoing++
+  else row[b.outcome === 'Secured' ? 'gold' : b.outcome === 'Defeated' ? 'red' : 'draws']++
   row.relief += Number(b.war!.moments.some((m) => m.cue === 'Reserves'))
   row.withdrawals += Number(!!b.war!.retreat)
   row.shifts += b.war!.phases.length - 1

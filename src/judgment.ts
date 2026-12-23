@@ -427,7 +427,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     contact?.visible &&
     seen === 1 &&
     !contact.cue.startsWith('Firing')
-  const green = b.revision >= 49 && u.s.ops < 4
+  const green = b.revision >= 50 && u.s.ops < 4
   const exposure = opening && !green ? Math.max(0, exposed - 1) : exposed
   const marksman = role === 'Marksman' && u.s.role !== 'Mover' && !advance && !committed
   if (marksman && free && !support && !u.target && !fresh && !u.cover && watchFromRear(b, u, mates))
@@ -790,7 +790,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           'Multiple threats': seen > 1 ? 6 : 0,
           Reloading: u.reload > 0 ? 11 : 0,
           'Position chosen': u.cover ? 12 : 0,
-          ...(b.revision >= 49 &&
+          ...(b.revision >= 50 &&
           contact.visible &&
           !shift &&
           !support &&

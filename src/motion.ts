@@ -13,6 +13,7 @@ import type { Battle, Unit } from './sim'
 function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
   // Use the normal Advance pace for an assault push, including its fatigue cost.
   const mode = b.mode(u)
+  const march = u.preparation?.pace
   const pressing =
     mode === 'Balanced' &&
     u.assaulting &&
@@ -33,6 +34,7 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
           ? 0.74
           : 1
   return (
+    (march === 'Conserve' ? 0.88 : march === 'Hustle' ? 1.1 : 1) *
     (u.drag?.linked ? 0.64 : 1) *
     (2.34 + u.s.stats.Fitness * 0.081 - load * 0.061 * (1 - edge(u.s, 'Strength') * 0.024)) *
     (1 - u.fatigue * 0.004) *
@@ -125,7 +127,9 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   if (b.environment) openDoor(b, u, q)
   const step = distance(u, q)
   const climb = Math.max(0, elevation(b.terrain, q.x, q.y) - elevation(b.terrain, u.x, u.y))
+  const march = u.preparation?.pace
   const effort =
+    (march === 'Conserve' ? 0.7 : march === 'Hustle' ? 1.3 : 1) *
     (step * 0.45 + climb * 1.9 + change * fraction * 0.056) *
     (1 + load * 0.045) *
     (1 - edge(u.s, 'Stamina') * 0.024) *
