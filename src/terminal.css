@@ -966,3 +966,37 @@ body::after {
   background: #24432b;
   color: var(--gold);
 }
+
+.preparation {
+  border-block: 1px solid var(--line);
+  padding-block: 5px;
+}
+.preparation summary span,
+.preparation p b {
+  color: var(--gold);
+}
+.prepGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 29% 32%;
+  gap: 10px;
+  align-items: center;
+  margin: 6px 0;
+}
+.prepGrid b,
+.prepGrid small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.prepGrid select {
+  min-width: 0;
+  min-height: 34px;
+  padding-inline: 6px;
+}
+.preparation p {
+  font-size: 12px;
+  margin: 9px 0;
+}
+.preparation button {
+  display: block;
+  padding: 0;
+}

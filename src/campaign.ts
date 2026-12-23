@@ -102,7 +102,7 @@ import { settleOutlook, unwind, hasBurden } from './aftercare'
 import { recoverHistory, recordService, service } from './history'
 import { injuryName } from './care'
 import { archiveNet, type FieldTape } from './fieldNet'
-import { Battle, captureTime, hz, type Unit, type Outcome } from './sim'
+import { Battle, hz, type Unit, type Outcome } from './sim'
 
 export type Page =
   | 'Map'
@@ -670,12 +670,20 @@ export function campaignPlan(
   c: Company,
   mission: Mission,
   team: Soldier[],
-  orders: Pick<Plan, 'reserve' | 'reserveTrigger' | 'route' | 'start' | 'deputies'>,
+  orders: Pick<Plan, 'reserve' | 'reserveTrigger' | 'route' | 'start' | 'deputies' | 'preparations'>,
 ) {
   const key = siteKey(mission)
-  const { reserveTrigger, ...settings } = orders
+  const { reserveTrigger, preparations, ...settings } = orders
+  // Sign only deployed operators' choices, by service number so changing
+  // leader or calling reserves cannot transfer an order to someone else.
+  const assigned: Plan['preparations'] = {}
+  for (const { id } of team) {
+    const order = preparations?.[id]
+    if (order) assigned[id] = { ...order }
+  }
   const plan = {
     ...settings,
+    ...(Object.keys(assigned).length ? { preparations: assigned } : {}),
     field: fieldSpec(
       c.seed,
       mission.map,
@@ -810,7 +818,7 @@ function battleReason(b: Battle) {
   }
   if (b.outcome === 'Withdrawn') return 'Withdrawal acknowledged.'
   if (b.outcome === 'Timed out') return 'Time expired with the objective still contested.'
-  if (b.progress.some((n) => n >= captureTime - 1e-8)) {
+  if (b.progress.some((n) => n >= b.captureSeconds - 1e-8)) {
     if (b.war) return (win ? 'Your squad' : 'The patrol') + ' secured zone ' + b.war.current.zone + '.'
     if (!win) return 'The patrol captured zone A.'
     return m.map === 3 ? 'Your squad secured the mill.' : 'Your squad secured the junction.'

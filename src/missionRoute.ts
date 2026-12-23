@@ -288,7 +288,7 @@ export function planOperation(plan: Plan): Operation | undefined {
       raid ? 38 : west ? 32 : 92 + tier * 3,
     )
   }
-  // Allow time for travel and treatment, including the longer contingency.
+  // Keep the original route budget for older Playground rules and recordings.
   const length = stops.reduce((n, p, i) => n + distance(p, stops[i - 1] ?? { x: 12, y: 35 }), 0)
   const work = stops.reduce((n, p) => n + p.seconds, 0)
   const limit = 5 * Math.ceil((56 + work + length * 0.63) / 5)

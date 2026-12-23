@@ -14,6 +14,7 @@ import { groundPoint, projectedRow } from './groundProjection'
 import { conditionalStop, letters, type Operation } from './missionRoute'
 import {
   campaignRules,
+  openBattles,
   clock,
   clamp,
   last,
@@ -29,11 +30,17 @@ import { playable } from './terrain'
 import { Preview } from './view'
 import './deploymentBoard.css'
 
-export function RouteBrief({ operation }: { operation: Operation }) {
+export function RouteBrief({
+  operation,
+  rules = campaignRules,
+}: {
+  operation: Operation
+  rules?: Rules
+}) {
   return (
     <div className="routeBrief" aria-label="Mission route">
       <header>
-        Checkpoints <time>{clock(operation.limit)}</time>
+        Checkpoints <time>{openBattles(rules) ? 'No overall limit' : clock(operation.limit)}</time>
       </header>
       {operation.stops.map((p, i) => (
         <div key={i} className={conditionalStop(operation, i) ? 'conditional' : ''}>
@@ -453,7 +460,7 @@ export function DeploymentBoard({
           {count} / {squad.length} set
         </div>
         <div className="deploymentRoster">
-          {squad.map(({ s }, i) => (
+          {squad.map(({ s, preparation }, i) => (
             <button key={s.id} aria-pressed={selected === i} onClick={() => choose(i, true)}>
               <kbd>{i + 1}</kbd>
               <span>
@@ -463,6 +470,11 @@ export function DeploymentBoard({
                   {soldierRole(s)}
                   {s.role && s.role !== 'Flexible' && ' · ' + s.role}
                 </small>
+                {preparation && (
+                  <small>
+                    {preparation.pace} pace · {preparation.fire} fire
+                  </small>
+                )}
               </span>
               {placed[i] ? <Check size={18} /> : <i />}
             </button>

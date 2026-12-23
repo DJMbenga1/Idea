@@ -1268,7 +1268,8 @@ export function draw(
   ground(
     g,
     b.map,
-    b.progress,
+    // The zone marker uses the same twelve-unit scale as route objectives.
+    b.captureSeconds === 12 ? b.progress : b.progress.map((n) => (n * 12) / b.captureSeconds),
     b.center,
     b.boxes,
     cinema || routeOnHud || b.plan.elimination || !!b.crew.length,

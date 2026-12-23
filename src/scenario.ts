@@ -21,6 +21,7 @@ import {
   type TeamRole,
   type Temperament,
   type Plan,
+  type Preparation,
   type Conditions,
   type RadioMode,
   type Appearance,
@@ -48,6 +49,7 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  preparation?: Preparation
   name?: string
   morale?: number
   careerKills?: number
@@ -293,6 +295,10 @@ export function applyReadiness(settings: Setup, plan: Plan) {
     const team = side ? plan.adversary!.team : plan.team
     for (const [i, slot] of squad.roster.entries()) {
       const s = team[i]
+      if (slot.preparation) {
+        plan.preparations ??= {}
+        plan.preparations[s.id] = { ...slot.preparation }
+      }
       s.morale = slot.morale ?? s.morale
       s.kills = slot.careerKills ?? s.kills
       const optic = slot.fitting === 'Optic',

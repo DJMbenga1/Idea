@@ -399,6 +399,15 @@ Check the dimensions above the contract map. Karsk has open fields and orchards,
 yards, Drava has wooded ridges and Belov has brickworks. Higher company ranks open wider fronts
 for complex operations. Return visits keep each site’s landmarks and battle damage.
 
+Open Soldier orders in Deployment to set each operator’s pace and fire for one battle.
+This includes reserves. Normal pace and Adaptive fire use the soldier’s usual judgment.
+Conserve cuts running speed by 12% and movement fatigue by 30%. Hustle raises speed by
+10% and movement fatigue by 30%. Terrain, injury and formation still affect actual speed.
+
+Deliberate fire adds a quarter second of aim for single shots with 15% less spread.
+Snap fire cuts aim time by 0.18 seconds with 20% more spread. These apply to direct shots.
+Reckless attacks can override the order. Covering an unseen target follows separate rules.
+
 Deploy squad opens the starting map. Pick an operator by name or number, then click inside the
 gold strip. Use the wheel to zoom. Arrow keys move the cursor and Enter places the operator.
 Leave two metres between positions. Select an operator again to move them or press Delete to
@@ -440,8 +449,8 @@ Recovery names a film carrier. Only the carrier can deliver the case. If they fa
 moves to F. Get a teammate within three metres for three seconds to pick up the film.
 If a wall or closed door blocks the case, move around the obstacle or through the doorway.
 
-Two more jobs appear from day four. On a demolition raid, arming the charges starts a second
-clock. At least one operator present when the charges are armed must reach the western
+Two more jobs appear from day four. On a demolition raid, arming the charges starts the
+extraction clock. At least one operator present when the charges are armed must reach the western
 transport and hold for four seconds. For a supply drop, signal the aircraft, cover the landing
 zone and hold it for seven uninterrupted seconds after the cargo lands.
 
@@ -457,7 +466,7 @@ time counts if the operator can still work. Success grants six days of local int
 
 To practice, open Playground and choose a Mission. Local patrol gives shorter routes.
 Major operation requires all three stops. Set orders for both squads before deploying Gold.
-Red wins if Gold misses the deadline. Rematch keeps your deployment. New seed changes the
+Red wins by overrunning a checkpoint or stopping Gold. Rematch keeps your deployment. New seed changes the
 terrain and route. To return to Capture, Defense or Elimination, choose Standard objectives.
 
 # Regional battlefields
@@ -519,7 +528,7 @@ and schedule a change. Edit cover on the map and choose each team's approach,
 training and equipment. Open Command, radio & appearance to set coordination, deputy and radio
 orders or choose PMC, U.S. Army or Soviet Army. Generate gives the
 squad new faces and field gear while keeping its weapons and battle seed. Select a soldier to
-inspect him. Choose Rename to set a name for this setup. Operator sets equipment and temperament.
+inspect him. Choose Rename to set a name for this setup. Operator sets equipment, temperament and soldier orders.
 Team sets partners and drills.
 Personality adjusts individual traits. History sets memories, habits and sleep. The inspector
 opens with the leader selected. Pick another name, click a map figure or use the arrows to switch
@@ -785,9 +794,14 @@ the deployment and its costs unchanged.
 # Command by radio
 
 Gold markers are yours. Red markers are hostiles. The observer sees both sides, but soldiers need
-line of sight to start firing. On a junction contract, hold the zone alone for 12 seconds or
+line of sight to start firing. On a junction contract, hold the zone alone for 18 seconds or
 neutralize the enemy. During depot defense, deny the enemy a capture for one minute. On a
 checkpoint contract, follow the active letter and complete every required stop.
+
+Ordinary battles have no time limit. The clock shows elapsed time. Use +60s to skip up to
+one minute and pause if still fighting. You can change orders or withdraw from a standoff.
+Rescues and triage have deadlines. In a raid, interception or signal hunt, watch the transport,
+courier or broadcast window once triggered. Missing a shortcut only adds a stop.
 
 Issue squad orders from the radio bar. Stress and low leadership delay responses. A withdrawal gives
 survivors up to eight seconds to break contact without payment. Lifeline ends on acknowledgment.

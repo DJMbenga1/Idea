@@ -43,6 +43,23 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 [Campaign progression audit and balance notes](PROGRESSION.md)
 
+## Combat v0.22.0 · Open battles
+
+Standard capture now takes **18 uninterrupted seconds** for either side. Capture, elimination and checkpoint routes have no overall time limit. The clock shows elapsed time. **+60s** advances up to one minute and pauses if the battle is still active. If both sides hold position, you can change orders or withdraw.
+
+Rescues and the triage exercise retain their deadlines. A demolition raid starts its extraction window when you arm the charges. Road interception still depends on the courier’s arrival, and Signal hunt ends with the last broadcast. A timed defense is won by surviving the hold. Checkpoint work, enemy control and optional shortcuts still use their own clocks.
+
+At a campaign briefing, open **Deployment → Soldier orders**. Set pace and fire independently for each soldier, including reserves. Choices last one deployment and travel with that soldier in saves and replays.
+
+| Order | Benefit | Cost |
+| --- | --- | --- |
+| Conserve | 30% less movement fatigue | 12% lower pace |
+| Hustle | 10% higher pace | 30% more movement fatigue |
+| Deliberate | Single shots with 15% less spread | 0.25s more aim time |
+| Snap | 0.18s less aim time | 20% more spread |
+
+Normal pace and Adaptive fire keep the usual behavior. Terrain, formation and injuries still affect speed. Reckless attacks can override fire orders. Fire at a last known position uses the existing covering fire rules. Try different combinations in **Playground → Operator → Soldier orders** on either team.
+
 ## Campaign v0.11.5 · Battlefield expansion
 
 **Choose your ground.** Review a contract to see the field dimensions. **Deploy squad** opens a survey before the clock starts. Pick an operator from the roster or press their number, then click in the gold strip. Select an operator again to move them. Keep two metres between positions and leave a route to the objective. The wheel zooms the map. Use the arrows and Enter to place by keyboard, Delete to remove one position and Esc to return to the briefing. **Auto-fill** places the remaining operators along your chosen approach. Reserves wait behind the line. **Start battle** confirms the formation.
@@ -102,7 +119,7 @@ Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Ch
 
 The two opening patrols teach capture. Aircrew jobs use beacons and the ambulance. Other campaign contracts now use two or three checkpoints. Review the ground and the work time at each stop before deployment. The first zone starts at least 20 metres beyond the gold strip. The generator keeps checkpoint centres at least 28 metres apart and checks for connected ground around the site's roads, tracks, buildings, cover and slopes.
 
-**Read the survey.** Green dashes give the order of work. A gold line from A to C means a shortcut is available. Finish A by the listed time to bypass B. Miss the window and the squad has to complete B as well. High-risk routes and second-day deployments require all three stops. The overall deadline allows for distance and work time.
+**Read the survey.** Green dashes give the order of work. A gold line from A to C means a shortcut is available. Finish A by the listed time to bypass B. Miss the window and the squad has to complete B as well. High-risk routes and second-day deployments require all three stops.
 
 **Protect the operator.** At least one operator must be in the circle, unpinned and free to work. For either side to count, the ground-floor walk to the marker must be nine metres or less. Closed doors and walls block access. Clear the patrol from the circle except when recording a signal. The enemy wins after 12 seconds alone. Only village incursions carry across stops. On fresh ground a patrol with reserves can counterattack as you finish A. A returning patrol retains its own relief schedule. Check the roster for the active task and the clock. Hold remains in effect until you change orders. Clearing the patrol still leaves the work to do.
 
@@ -123,7 +140,7 @@ The two opening patrols teach capture. Aircrew jobs use beacons and the ambulanc
 
 Demolition raids and supply drops enter the contract pool on day four. Road interception and Signal hunt join on day eight. Vehicles, cargo and charges are represented by map objectives, radio calls and timers. The carrier, protective detail and wounded aircrew are individual soldiers. Past recordings and battles already in progress keep their original orders.
 
-**Practice a route.** In **Playground**, choose a district, site and battlefield size, then select one of 11 assignments under **Mission**. Local patrol gives you the shorter variants. Major operation requires every checkpoint. Both squads follow the orders you set. Gold must finish before the deadline. Red wins by stopping Gold or overrunning a checkpoint. Use **Rematch** to keep the map, stops and deployment or **New seed** to generate a new exercise. Choose **Standard objectives** to return to Capture, Defense and Elimination.
+**Practice a route.** In **Playground**, choose a district, site and battlefield size, then select one of 11 assignments under **Mission**. Local patrol gives you the shorter variants. Major operation requires every checkpoint. Both squads follow the orders you set. Gold must finish all required stops. Red wins by stopping Gold or overrunning a checkpoint. Use **Rematch** to keep the map, stops and deployment or **New seed** to generate a new exercise. Choose **Standard objectives** to return to Capture, Defense and Elimination.
 
 ## Campaign v0.11.4 · Returning to the front
 
@@ -969,7 +986,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.21.0.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.22.0.
 
 ## Physical reality in 0.6.12
 
@@ -1221,7 +1238,7 @@ On **Contracts**, select **Dustfall**. Open **Background & pay** for the dispatc
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. A client with at least 50% influence can then offer you the operation that decides the war. After victory, keep the company in free play.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.20.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.21.0. The journal starts with new events. Older reports keep their original decisions. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.21.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.22.0. The journal starts with new events. Older reports keep their original decisions. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

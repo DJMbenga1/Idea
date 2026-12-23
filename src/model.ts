@@ -435,7 +435,12 @@ export type Conditions = {
   wind?: Wind
   front?: { weather: Weather; start: number }
 }
+export interface Preparation {
+  pace: 'Normal' | 'Conserve' | 'Hustle'
+  fire: 'Adaptive' | 'Deliberate' | 'Snap'
+}
 export interface Plan {
+  preparations?: Record<number, Preparation>
   operation?: import('./missionRoute').Operation
   // Missing on archived contracts and scripted drills.
   field?: { seed: number; tier: number; inherited: boolean; positions?: import('./arena').Point[] }
@@ -513,7 +518,8 @@ export type Rules =
   | '0.19.0'
   | '0.20.0'
   | '0.21.0'
-export const campaignRules: Rules = '0.21.0'
+  | '0.22.0'
+export const campaignRules: Rules = '0.22.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -536,9 +542,11 @@ export const warfareVersions = {
   '0.19.0': { revision: 44, roles: 4 },
   '0.20.0': { revision: 45, roles: 4 },
   '0.21.0': { revision: 46, roles: 4 },
+  '0.22.0': { revision: 47, roles: 4 },
 } as const
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)
+export const openBattles = (rules: Rules) => warfareRules(rules) && warfareVersions[rules].revision >= 47
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||
