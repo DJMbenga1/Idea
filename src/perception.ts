@@ -179,8 +179,8 @@ export function senses(u: Unit) {
     range: Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22),
   }
 }
-function facing(u: Unit, p: Point, d: number) {
-  return ((p.x - u.x) * Math.cos(gaze(u)) + (p.y - u.y) * Math.sin(gaze(u))) / Math.max(0.01, d)
+function facing(u: Unit, p: Point, d: number, angle = gaze(u)) {
+  return ((p.x - u.x) * Math.cos(angle) + (p.y - u.y) * Math.sin(angle)) / Math.max(0.01, d)
 }
 function retention(u: Unit) {
   return (
@@ -419,7 +419,7 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
       : clear(b.boxes, u, mate, 1.95))
   const seen =
     d <= 24 * visibleFraction(b, u, mate, eyeHeight(u, b.time), 0.35) &&
-    (d < 2.5 || facing(u, mate, d) >= Math.cos(senses(u).half)) &&
+    ((b.revision < 42 && d < 2.5) || facing(u, mate, d) >= Math.cos(senses(u).half)) &&
     sight(
       b.boxes,
       b.terrain,
@@ -632,7 +632,8 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
   }
   u.mind.lastSeen = b.time
   const firing = b.time - v.lastShot < 1.45
-  const facingMe = facing(v, u, d) > 0.94
+  // Judge the direction of a weapon by the shoulders, even mid-glance.
+  const facingMe = facing(v, u, d, v.face) > 0.94
   c.cue = firing ? (facingMe ? 'Firing this way' : 'Firing') : v.moving ? 'Moving' : v.stance
   const obstructed = blocked(b, u, v)
   const preference =

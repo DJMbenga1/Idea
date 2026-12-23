@@ -8,7 +8,7 @@ import { daylight } from '../src/environment'
 import { intention } from '../src/judgment'
 import { campaignRules, type Rules } from '../src/model'
 import { moveUnit } from '../src/motion'
-import { maintain, perceive } from '../src/perception'
+import { maintain, noticeCasualty, perceive } from '../src/perception'
 import { occurred } from '../src/review'
 import { defaults, perimeterDrill, toPlan } from '../src/scenario'
 import { Battle, hz, resume } from '../src/sim'
@@ -205,5 +205,33 @@ test('the glance replay stop lands on the same tick after reloading without chan
   while (previous.tick < b.tick) {
     previous.step()
     assert(!occurred(previous, previous.allies[0], 'glance'))
+  }
+})
+
+test('hearing a close friend fall behind you raises alarm but confirming a death takes sight', () => {
+  for (const side of [0, 1]) {
+    const { b, u, mate, step } = patrol(side)
+    Object.assign(mate, { x: u.x - step * 2, y: u.y, down: true, dead: true })
+    u.s.bonds = { [mate.s.id]: 90 }
+    noticeCasualty(b, u, mate)
+    assert(!u.mind.witnessed.has(mate.s.id))
+    noticeCasualty(b, u, mate, true)
+    assert(u.mind.witnessed.has(mate.s.id))
+    assert(u.stress > 0)
+    assert.equal(u.human.losses, undefined)
+    u.face += Math.PI
+    noticeCasualty(b, u, mate)
+    assert.deepEqual(u.human.losses, [mate.s.id])
+  }
+})
+
+test('looking over a shoulder does not redirect a visible rifle', () => {
+  for (const aligned of [true, false]) {
+    const { b, u, front } = patrol()
+    Object.assign(front, { x: u.x + 8, y: u.y, face: Math.PI + (aligned ? 0 : 0.8), lastShot: b.time })
+    front.mind.headTurn = aligned ? 0.8 : -0.8
+    perceive(b, u)
+    const c = u.mind.contacts.find((c) => c.id === front.s.id)
+    assert.equal(c?.cue, aligned ? 'Firing this way' : 'Firing')
   }
 })
