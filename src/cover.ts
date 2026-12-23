@@ -1,3 +1,4 @@
+import { obstruction } from './demolition'
 import { crossingPace, observationTime } from './temperament'
 import { integrityAt } from './destruction'
 import { clear, distance, radius, sight, inside, type Box, type Point } from './arena'
@@ -197,7 +198,9 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     t.covering == null &&
     !t.requests.length &&
     !b.plan.triageDrill &&
-    !b.plan.mission.rescue
+    !b.plan.mission.rescue &&
+    // Do not claim the obstacle the soldier is about to remove as shelter.
+    !(u.charges && u.s.demolition && !danger && !u.jam && !u.pinned && (u.breach || obstruction(b, u)))
   if (u.cover) {
     const normal = (mode === 'Advance' ? 0.55 : 1.15) + (u.slot % 3) * 0.18
     const pause = b.revision >= 32 ? observationTime(u, normal) : normal

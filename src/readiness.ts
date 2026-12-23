@@ -1,4 +1,5 @@
 import { clear, distance, sight, type Point } from './arena'
+import { suppressing } from './combatRoles'
 import { impairment } from './care'
 import { shelter, stops } from './cover'
 import { beginReload, fullest } from './feed'
@@ -65,7 +66,15 @@ export function chooseWeapon(b: Battle, u: Unit): WeaponPlan {
     haste,
   })
   if (takingRefuge(u)) return plan('Hold fire', 'Trying to get out of sight.', 0)
-  if (u.aid) return plan('Field dressing', 'Treatment takes both hands.', 0)
+  if (u.aid)
+    return plan(
+      u.traumaBag && u.aid.patient !== u ? 'Trauma bag' : 'Field dressing',
+      'Treatment takes both hands.',
+      0,
+    )
+  if (u.breach) return plan('Breach charge', 'Keep the area clear before opening the route.', 0)
+  if (u.suppression && !u.target)
+    return plan('Suppress sector', 'Finish the burst at the last sighting.', u.suppression.remaining)
   if (u.jam) return plan('Clear weapon', 'Restore the feed before firing.', 0)
   if (u.reload)
     return plan('Magazine change', 'Keep the weapon down until the new magazine is seated.', 0)
@@ -86,6 +95,8 @@ export function chooseWeapon(b: Battle, u: Unit): WeaponPlan {
     return plan('Single shots', 'Limit heat and the chance of a stoppage.', 1)
   if (!u.ammo && u.mag <= Math.max(8, gun.burst * 2) && d > 9)
     return plan('Single shots', 'Conserve the last rounds. No spare magazine.', 1)
+  if (u.mag >= 7 && suppressing(b, u, u.target))
+    return plan('Suppress contact', 'Hold the lane with a sustained burst.', 7)
   if (guard && gun.burst > 1) return plan('Covering bursts', 'Keep the lane covered for a teammate.')
   if (gun.burst === 1 || optic || (d > 32 && (u.trait === 'Methodical' || u.trait === 'Cautious')))
     return plan(
@@ -109,7 +120,7 @@ function escape(b: Battle, u: Unit, c: Contact | undefined, run: boolean) {
   if (u.lift) return
   const from = c ?? { x: u.x + (u.side ? -24 : 24), y: u.y }
   const away = Math.atan2(u.y - from.y, u.x - from.x)
-  const near = b.mode(u) === 'Hold' ? 4.6 : 8
+  const near = b.mode(u) === 'Hold' ? 4.6 : takingRefuge(u) ? 8 : 6
   const options: Point[] = []
   for (const box of b.boxes) {
     if (box.upper || box.part === 'door' || box.part === 'deck' || box.part === 'lintel') continue
@@ -199,6 +210,8 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
     ? { purpose, since: now, check: 0, title: '', reason: '', protected: false, moving: false }
     : m.refuge!)
   u.advancing = false
+  u.assaulting = false
+  u.suppression = undefined
   if (start) {
     interruptSupport(b, u, escaping ? 'Broke contact' : 'Weapon unavailable')
     u.burst = u.aimed = m.carryAim = 0
@@ -210,7 +223,13 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
   else m.holdPoint = undefined
   const run = purpose === 'Flee'
   const settled = !!u.cover && distance(u, u.cover) < 0.2
-  const safe = !!c && sheltered(b, u, c)
+  // During a lull, judge nearby shelter from the direction of approach.
+  // It is a terrain check only and never creates a sighting.
+  const approach = { x: u.x + (u.side ? -24 : 24), y: u.y }
+  const safe = c
+    ? sheltered(b, u, c)
+    : (!!m.shelter && settled && b.boxes.includes(m.shelter)) ||
+      !sight(b.boxes, b.terrain, u, approach, 0.73, 1.45)
   const expired = purpose === 'Reload' && now - state.since >= 3.4 && !u.reload
   if (expired && !settled) state.check = Infinity
   const reachable =
@@ -228,10 +247,10 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
     m.shelter = undefined
     u.path = []
   }
-  if (!u.cover && now >= state.check && (!safe || run) && (c || escaping) && !u.pinned) {
+  if (!u.cover && now >= state.check && (!safe || run) && !u.pinned) {
     state.check = now + 0.75
     const stop = c && !run ? shelter(b, u, true, c, false, purpose === 'Reload' ? 7 : 11) : undefined
-    const point = stop?.point ?? (escaping ? escape(b, u, c, run) : undefined)
+    const point = stop?.point ?? (escaping || !c ? escape(b, u, c, run) : undefined)
     if (point && (b.mode(u) !== 'Hold' || distance(m.holdPoint!, point) <= 5)) {
       u.cover = point
       u.path = stop?.via ? [stop.via, point] : [point]
@@ -244,7 +263,7 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
   }
   if (u.cover) u.leaveAt = now + 1.4
   state.moving = !!u.cover && distance(u, u.cover) >= 0.2 && !u.pinned
-  state.protected = !state.moving && (safe || (!c && !!u.cover && (!!m.shelter || (!run && escaping))))
+  state.protected = !state.moving && safe
   const place = state.protected ? 'behind cover' : state.moving ? 'on the way to cover' : 'low in place'
   if (escaping) {
     state.title = state.moving
@@ -275,7 +294,15 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
       ? 'Changing magazines ' + place + '.'
       : rounds + ' left. Reach shelter before changing magazines.'
   }
-  if (escaping || u.reload) m.weapon = chooseWeapon(b, u)
+  m.weapon = chooseWeapon(b, u)
+  if (state.moving && purpose === 'Reload' && !u.reload)
+    m.weapon = {
+      ...m.weapon,
+      mode: 'Seek cover',
+      reason: 'Move before changing magazines.',
+      burst: 0,
+      optic: false,
+    }
   m.options = [
     {
       title: state.title,

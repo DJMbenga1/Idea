@@ -60,6 +60,7 @@ export type Slot = {
   confidence?: number
   attachment?: number
   medic?: boolean
+  demolition?: boolean
   deputy?: boolean
   buddy?: number
   role?: TeamRole
@@ -129,6 +130,23 @@ export function triageDrill(): Plan {
   plan.mission.name = 'Triage drill'
   return plan
 }
+export function sixRoles(): Setup {
+  const setup = defaults({ light: 'Day', weather: 'Clear' })
+  setup.fieldTier = 0
+  setup.teams.forEach(({ roster }, side) => {
+    roster.push({ ...slot(4, side), medic: true }, { ...slot(5, side), demolition: true })
+  })
+  return setup
+}
+export function breachDrill(): Setup {
+  const setup = defaults({ light: 'Day', weather: 'Clear' })
+  setup.map = 0
+  setup.fieldTier = 0
+  for (const team of setup.teams) team.roster.length = 1
+  setup.teams[0].roster[0].demolition = true
+  setup.placements = [{ x: 14, y: 35, shape: 'vertical' }]
+  return setup
+}
 export function medicDrill() {
   const setup = defaults()
   setup.seed = 42826
@@ -144,6 +162,7 @@ export function member(config: Slot, side: number) {
   s.plates = config.plates
   s.temperament = config.trait
   if (config.medic) s.medic = true
+  else if (config.demolition) s.demolition = true
   s.buddy = config.buddy
   s.role = config.role
   s.id += side * 100
@@ -243,6 +262,8 @@ export function applyReadiness(settings: Setup, plan: Plan) {
         pack: false,
         optic,
         brake,
+        traumaBag: !!s.medic,
+        charges: s.demolition ? 2 : 0,
         extraKg: optic ? 0.45 : brake ? 0.2 : 0,
         dressings: s.medic ? 3 : 1,
         magazines: Array.from({ length: count }, (_, n) => ({

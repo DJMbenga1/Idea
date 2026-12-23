@@ -7,6 +7,7 @@ import type { Battle, Unit } from './sim'
 export interface ReturnSheet {
   spent: number
   used: number
+  chargesUsed?: number
   lost: string[]
   recovered: string[]
   service: string[]
@@ -45,8 +46,14 @@ export function checkIn(c: Company, b: Battle, field: Unit[]): ReturnSheet | und
     }
     const fired = u.shots + u.duds
     sheet.spent += fired
+    let charges = u.charges
     let remaining = Number(u.kit) + u.sparesMedical
     for (const i of items) {
+      if (i.slot === 'Charge' && charges-- <= 0) {
+        missing.add(i)
+        sheet.chargesUsed = (sheet.chargesUsed ?? 0) + 1
+        continue
+      }
       if (i.slot === 'Dressing' && remaining-- <= 0) {
         missing.add(i)
         sheet.used++

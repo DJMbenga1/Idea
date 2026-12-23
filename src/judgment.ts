@@ -1,6 +1,8 @@
 import { aggression, chooseWeapon, seekSafety } from './readiness'
 import { confidenceBonus } from './human'
 import { chooseWatch } from './temperament'
+import { flankSweep, rifleDuty, rifleman } from './rifleman'
+import { combatRole, watchFromRear, suppressing } from './combatRoles'
 import { recallDrill, applied, aftereffect, witnessed } from './drills'
 import { memoryOf, strength, preference } from './impressions'
 import { beginReload } from './feed'
@@ -245,6 +247,92 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       [u.trait]: watch || protective ? 8 : 0,
     })
   }
+  const role = combatRole(b, u)
+  const free =
+    !danger &&
+    !u.pinned &&
+    !u.jam &&
+    !u.aid &&
+    !u.drag &&
+    !covering &&
+    !duty &&
+    !lowAmmo &&
+    b.war?.retreat?.side !== u.side
+  const rifle =
+    rifleman(b, u) && free && mode === 'Balanced' && !u.post && !u.stair
+      ? rifleDuty(b, u, mates)
+      : undefined
+  const takeTurn = rifle && support && t.leg && u.s.role !== 'Guard'
+  const coverPush = rifle?.covering && !support
+  const fillGap =
+    rifle?.assaultLost &&
+    !coverPush &&
+    u.s.role !== 'Guard' &&
+    !rifle.guard &&
+    t.requesting == null &&
+    u.fatigue < 70 &&
+    seen < 2 &&
+    (!contact || distance(u, contact) >= 14)
+  if (
+    rifle &&
+    !support &&
+    !u.target &&
+    !fresh &&
+    !u.cover &&
+    !t.requests.length &&
+    t.requesting == null
+  ) {
+    if (rifle.guard) {
+      add('Guard objective', 'Stay inside zone ' + zone + ' and watch the flank.', {
+        'Secure the perimeter': 94,
+      })
+    } else if (
+      u.s.role !== 'Mover' &&
+      !formation &&
+      !fillGap &&
+      far &&
+      !b.plan.mission.task &&
+      !b.plan.mission.rescue &&
+      b.duration - now >= 20 &&
+      b.progress[1 - u.side] < 2
+    ) {
+      if (rifle.watch)
+        add('Cover advance', 'Watch the flank while a teammate moves ahead.', {
+          [rifle.supportLost ? 'Replace lost support' : 'Cover assault']: 88,
+        })
+      else if (rifle.regroup)
+        add('Regroup', 'Let the rest of the squad close the gap.', { 'Keep formation': 88 })
+    }
+  }
+  const push =
+    role === 'Assault' &&
+    free &&
+    u.s.role !== 'Guard' &&
+    !u.post &&
+    u.fatigue < 70 &&
+    t.requesting == null &&
+    (contact
+      ? distance(u, contact) >= 12
+      : far && mates.some((v) => distance(v, u.goal) < distance(u, u.goal) + 4)) &&
+    (seen < 2 || !!support)
+  // The point soldier can close a quiet gap in open ground. A usable
+  // shelter, a second threat or active fire restores the full exposure cost.
+  const clearApproach =
+    (push || fillGap) &&
+    !point &&
+    seen === 1 &&
+    contact?.visible &&
+    !contact.cue.startsWith('Firing') &&
+    !danger &&
+    !cautious &&
+    !u.post &&
+    !u.stair &&
+    mates.some((v) => !v.pinned && !v.aid && !v.drag && distance(u, v) < 14)
+  const marksman = role === 'Marksman' && u.s.role !== 'Mover' && !advance && !committed
+  if (marksman && free && !support && !u.target && !fresh && !u.cover && watchFromRear(b, u, mates))
+    add('Overwatch', 'Let the squad move ahead and watch the approach from here.', {
+      'Marksman spacing': 87,
+    })
   if (guarding) {
     add('Watch teammate', watchPlan.reason + ' to the ' + bearing(u, watchPlan.point) + '.', {
       'Teammate occupied': 78,
@@ -255,6 +343,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   if (move) {
     add('Advance', move.reason + ' while ' + last(partner!.s) + ' covers the sector.', {
       'Cover agreed': 79,
+      ...(takeTurn ? { 'Rifleman · move under cover': 14 } : {}),
       'Finish movement': committed ? 18 : 0,
       'Protected destination': move.sheltered ? 9 : 0,
       'Separated firing angles': move.flank ? 11 : 0,
@@ -274,20 +363,24 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       'Advance',
       partner
         ? last(partner.s) + ' is covering ' + hint + '. Move while the sector is covered.'
-        : formation
-          ? 'Move into the ' +
-            u.squad.order!.formation.toLowerCase() +
-            ' while closing on the objective.'
-          : advance
-            ? advanceReason + ' Orders favor movement.'
-            : bold && contact
-              ? 'Press forward despite the contact.'
-              : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
+        : push
+          ? contact
+            ? 'Close the distance while the approach is clear.'
+            : 'Take the lead on the approach.'
+          : formation
+            ? 'Move into the ' +
+              u.squad.order!.formation.toLowerCase() +
+              ' while closing on the objective.'
+            : advance
+              ? advanceReason + ' Orders favor movement.'
+              : bold && contact
+                ? 'Press forward despite the contact.'
+                : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
       {
         [mode + ' orders']: go,
         ...(tactical
           ? {
-              'Exposed advance': -exposed * (support ? 8 : urgent ? 15 : 32),
+              'Exposed advance': -exposed * (clearApproach ? 0 : support ? 8 : urgent ? 15 : 32),
               'Move by cover': scout && point ? -40 : 0,
               ...(guarding ? { 'Watch teammate': -23 } : {}),
               'Finish taking cover': u.cover && !behind && !shift && !support ? -30 : 0,
@@ -295,6 +388,14 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
               'Weapon unavailable': u.reload || u.jam ? -22 : 0,
             }
           : {}),
+        ...(takeTurn ? { 'Rifleman · move under cover': 14 } : {}),
+        ...(fillGap ? { 'Replace lost assault': 24 } : {}),
+        ...(rifle && !contact && (formation || rifle.follow) ? { 'Rejoin formation': 12 } : {}),
+        ...(role === 'Medic' && u.target && !advance && !committed
+          ? { 'Stay available for aid': -14 }
+          : {}),
+        ...(push && contact ? { 'Assault push': support ? 26 : 21 } : {}),
+        ...(marksman && u.target ? { 'Keep firing distance': -25 } : {}),
         ...(b.war && far && !danger && !u.pinned && !covering && !u.aid && !b.war.retreat
           ? b.progress[1 - u.side] >= 2
             ? { 'Deny capture': 22 }
@@ -359,14 +460,20 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     })
   }
   if (u.target && contact && !lowAmmo) {
-    const reason =
-      contact.cue === 'Firing this way'
-        ? 'Incoming fire makes this the most urgent threat.'
-        : u.s.gun === 3
-          ? 'Brace the support weapon for a steadier burst.'
-          : distance(u, contact) < 12
-            ? 'The contact is close. Stop for a clear shot.'
-            : 'Stop moving to steady the weapon.'
+    const suppress = modern ? m.weapon?.mode === 'Suppress contact' : suppressing(b, u, u.target)
+    const reason = coverPush
+      ? 'Keep firing while a teammate moves.'
+      : suppress
+        ? 'Pin the contact with a sustained burst.'
+        : marksman && distance(u, contact) >= 12
+          ? 'Stay back for a precise shot.'
+          : contact.cue === 'Firing this way'
+            ? 'Incoming fire makes this the most urgent threat.'
+            : u.s.gun === 3
+              ? 'Brace the support weapon for a steadier burst.'
+              : distance(u, contact) < 12
+                ? 'The contact is close. Stop for a clear shot.'
+                : 'Stop moving to steady the weapon.'
     add(
       'Engage ' + tag(contact),
       (covering
@@ -383,6 +490,10 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         '.',
       {
         'Visible target': 70,
+        ...(coverPush ? { [rifle.supportLost ? 'Replace lost support' : 'Cover assault']: 16 } : {}),
+        ...(rifle && t.returnTo && !support ? { 'Return covering fire': 14 } : {}),
+        ...(marksman && distance(u, contact) >= 12 ? { 'Marksman aim': 14 } : {}),
+        ...(suppress ? { 'Suppress contact': 12 } : {}),
         'Covering teammate': covering ? 21 : 0,
         'Close range': distance(u, contact) < 12 ? 17 : 0,
         'Firing this way': contact.cue === 'Firing this way' ? 11 : 0,
@@ -628,7 +739,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     u.nextCover = now + (tactical ? 0.6 : 1.3)
   }
   u.advancing = choice === 'Advance'
-  requestCover(b, u, contact)
+  if (role === 'Assault') u.assaulting = u.advancing && push && mode === 'Balanced'
+  if (!coverPush && !(rifle && t.returnTo)) requestCover(b, u, contact)
   if (now >= m.nextSweep) {
     m.nextSweep = now + 0.8 + b.rng() * 0.65
     m.sweep = (m.sweep <= 0 ? 1 : -1) * (0.32 + b.rng() * 0.36) * (watch ? 1.4 : bold ? 0.67 : 1)
@@ -664,6 +776,9 @@ export function lookAt(b: Battle, u: Unit) {
     const s = u.mind.recheck
     angle = Math.atan2(s.y - u.y, s.x - u.x)
     offset *= 0.24
+  } else if (!c && rifleman(b, u)) {
+    angle = u.side ? Math.PI : 0
+    offset = flankSweep(b, u)
   } else if (b.revision >= 31) {
     // Alternate forward checks with looks to both flanks. Neighbours cover
     // opposite arcs, and a stationary watch occasionally checks the rear.
@@ -713,6 +828,11 @@ export function intention(b: Battle, u: Unit) {
       title: 'Withdraw',
       reason: 'Fall back to the deployment line. ' + b.war.retreat.reason + '.',
     }
+  if (u.breach)
+    return {
+      title: 'Breach obstacle',
+      reason: 'Open a route through the obstacle. Stop if a teammate enters the area.',
+    }
   if (u.stair) return { title: u.state, reason: 'Changing floors through the stairwell.' }
   if (u.mind.refuge) return { title: u.mind.refuge.title, reason: u.mind.refuge.reason }
   if (u.pinned)
@@ -745,6 +865,8 @@ export function intention(b: Battle, u: Unit) {
       title: 'Clear the obstacle',
       reason: 'The contact is visible but cover blocks the weapon. Hold fire and adjust stance.',
     }
+  if (u.state === 'Suppressing')
+    return { title: 'Suppress sector', reason: 'Finish a short burst at the last confirmed position.' }
   if (!u.target && u.mind.peekUntil > b.time && u.cover)
     return {
       title: 'Look over cover',

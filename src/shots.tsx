@@ -285,6 +285,7 @@ export function Shots({
               aria-label="Cover breaches"
               onChange={(e) => {
                 const r = b.rubble[+e.target.value]
+                if (r.charge) return seek(r.tick)
                 reviewHit(
                   b.units.find((v) => v.s.id === r.shooter)!,
                   r.shot,
@@ -299,7 +300,8 @@ export function Shots({
                 .map((r, i) => (
                   <option key={i} value={i}>
                     {timecode(r.tick / hz)} · {coverLabel(r.kind, r.face)} ·{' '}
-                    {b.name(b.units.find((v) => v.s.id === r.shooter)!)} #{r.shot + 1}
+                    {b.name(b.units.find((v) => v.s.id === r.shooter)!)}{' '}
+                    {r.charge ? '· Charge' : '#' + (r.shot + 1)}
                   </option>
                 ))
                 .reverse()}

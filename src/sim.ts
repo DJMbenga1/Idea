@@ -1,4 +1,7 @@
+import { chooseWeapon } from './readiness'
 import { followUp, lastSighting, recordFire } from './suppression'
+import { breach, type Breach } from './demolition'
+import { suppressing, type Suppression } from './combatRoles'
 import { deployField } from './deployment'
 import { original } from './bounds'
 import { recordStride } from './locomotion'
@@ -90,7 +93,7 @@ import {
   type Point,
 } from './arena'
 import { advanceRounds, fly, vitals, type Impact } from './physics'
-import { createMind, maintain, type Message, type Source } from './perception'
+import { createMind, maintain, note, type Message, type Source } from './perception'
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
 import { assess, impairment, treat, type Aid, type Wound } from './care'
@@ -160,6 +163,9 @@ export interface Unit extends Point, Feed {
   side: Side
   reserve: boolean
   target?: Unit
+  suppression?: Suppression
+  burstHeight?: number
+  assaulting?: boolean
   memory?: Point
   memoryTime: number
   face: number
@@ -222,6 +228,9 @@ export interface Unit extends Point, Feed {
   kit: boolean
   medic: boolean
   sparesMedical: number
+  traumaBag: boolean
+  charges: number
+  breach?: Breach
   drag?: Drag
   draggedBy?: Unit
   evacuatedAt?: number
@@ -364,6 +373,8 @@ export function makeUnit(
     ),
     kit: (s.equipment?.dressings ?? 1) > 0,
     medic: false,
+    traumaBag: false,
+    charges: 0,
     sparesMedical: Math.max(0, (s.equipment?.dressings ?? 0) - 1),
     evacuations: 0,
     spokeAt: -10,
@@ -447,7 +458,9 @@ export class Battle {
     return this.piles.length ? this.collapses.concat(this.piles) : this.collapses
   }
   unstable: Pending[] = []
-  rubble: (Box & { tick: number; shooter: number; shot: number; contact: number })[] = []
+  rubble: (Box & { tick: number; shooter: number } & (
+      { charge: true; shot?: never; contact?: never } | { charge?: false; shot: number; contact: number }
+    ))[] = []
   oppositionLeader?: Unit
   // The v0.9.5 visual branch added trauma to v0.9.1 personalities.
   // Memories, routines and field school were developed independently.
@@ -455,6 +468,7 @@ export class Battle {
     return this.rules === '0.9.5-visual' || this.rules === '0.9.6-visual' || this.revision >= 28
   }
   readonly revision: number
+  readonly roleRevision: number
   readonly physicsRevision: number
   get bounds() {
     return this.environment?.bounds ?? original
@@ -502,8 +516,11 @@ export class Battle {
     // The two sets of rules first run together in v0.7.3.
     const patch = Number(rules.split('.')[2])
     const humanCost = rules.startsWith('0.7.')
+    // The role patches and the cover branch evolved separately from v0.10.0.
+    // Preserve both replay lines. New battles run the two systems together.
+    this.roleRevision = rules.startsWith('0.10.') ? patch : rules === campaignRules ? 3 : 0
     this.revision = warfareRules(rules)
-      ? rules === '0.10.0'
+      ? rules.startsWith('0.10.')
         ? 30
         : rules === '0.11.0'
           ? 31
@@ -664,6 +681,12 @@ export class Battle {
       }
       if (this.revision >= 13) {
         u.medic = !!u.s.medic
+        if (this.roleRevision >= 2) {
+          const kit = u.s.equipment
+          // Playground issues practice supplies. Campaign inventory is authoritative.
+          u.traumaBag = kit ? !!kit.traumaBag : !!plan.adversary && u.medic
+          u.charges = kit ? (kit.charges ?? 0) : plan.adversary && u.s.demolition ? 2 : 0
+        }
         if (!u.s.equipment) u.sparesMedical = u.medic ? 2 : 0
         const history = u.s.history
         if (history) {
@@ -896,13 +919,18 @@ export class Battle {
       maintain(this, u)
       if (advanceDrag(this, u, dt)) return
     }
-    if (u.nextThink <= this.time && u.stunnedUntil <= this.time) {
+    const scanning = u.nextThink <= this.time && u.stunnedUntil <= this.time
+    if (scanning) {
       if (u.post) checkPost(this, u)
       think(this, u)
       if (u.down) return
       assess(this, u)
       if (u.drag && advanceDrag(this, u, dt)) return
     } else maintain(this, u)
+    if (u.charges && breach(this, u, scanning)) {
+      if (this.revision >= 34 && scanning) u.mind.weapon = chooseWeapon(this, u)
+      return
+    }
     if (u.stunnedUntil > this.time) {
       u.moving = false
       u.velocity.x = u.velocity.y = 0
@@ -920,6 +948,7 @@ export class Battle {
       return
     }
     if (u.aid) {
+      if (this.revision >= 34 && scanning) u.mind.weapon = chooseWeapon(this, u)
       if (u.aid.patient !== u) turn(u, u.aid.patient, dt)
       if (treat(this, u, dt)) return
     }
@@ -963,7 +992,24 @@ export class Battle {
       u.state = 'Going to aid'
       return
     }
-    const aligned = (!v || this.time >= u.mind.readyAt) && turn(u, lookAt(this, u), dt)
+    const sector = u.suppression
+    if (
+      sector &&
+      (v ||
+        this.time >= sector.until ||
+        u.moving ||
+        u.pinned ||
+        retreating ||
+        u.jam ||
+        u.reload ||
+        !u.mag ||
+        u.panickedUntil > this.time ||
+        u.mind.refuge ||
+        takingRefuge(u) ||
+        u.duckUntil > this.time)
+    )
+      u.suppression = undefined
+    const aligned = (!v || this.time >= u.mind.readyAt) && turn(u, u.suppression ?? lookAt(this, u), dt)
     u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : u.cover ? 'In cover' : 'Holding'
     if (u.moving && retreating) u.state = 'Withdrawing'
     else if (u.moving && u.cover) u.state = u.injury ? 'Seeking shelter' : 'Moving to cover'
@@ -1000,6 +1046,24 @@ export class Battle {
     }
     if (u.pinned || (u.mind.refuge?.purpose === 'Reload' && u.mind.refuge.moving)) return
     if (!v) {
+      if (u.suppression) {
+        const point = u.suppression
+        u.state = 'Suppressing'
+        if (!aligned || u.cool > 0) return
+        if (blocked(this, u, point) || shotHeight(this, u, point) == null) {
+          u.suppression = undefined
+          u.state = 'Checking fire'
+          return
+        }
+        if (malfunction(this, u)) {
+          u.suppression = undefined
+          return
+        }
+        this.launch(u, point, 1, undefined, point.height)
+        if (--point.remaining === 0) u.suppression = undefined
+        u.cool = u.suppression ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
+        return
+      }
       if (this.revision >= 33 && aligned && u.mind.team.covering != null) {
         const point = lastSighting(this, u)
         if (point && !malfunction(this, u)) {
@@ -1032,8 +1096,11 @@ export class Battle {
       }
       u.mind.carryAim = 0
     }
+    const plan =
+      this.revision >= 34 && !u.burst && !u.aimed
+        ? (u.mind.weapon = chooseWeapon(this, u))
+        : u.mind.weapon
     u.aimed += dt
-    const plan = u.mind.weapon
     const haste = plan?.haste ?? 0
     const steady = gun.burst === 1 ? steadyShot(this, u, v) : undefined
     const needed = (u.mind.aimTime = clamp(
@@ -1082,8 +1149,13 @@ export class Battle {
     u.mind.laneSince = -1
     if (malfunction(this, u)) return
     if (!u.burst) {
+      const suppress = plan
+        ? plan.mode === 'Suppress contact' && u.mag >= 7
+        : suppressing(this, u, v) && u.mag >= 7
+      if (suppress)
+        note(this, u, 'Action', 'Suppress contact', 'Fire a sustained burst to pin the threat.')
       const burst = plan?.burst || gun.burst
-      u.burst = haste ? burst : burstSize(this, u, v, burst)
+      u.burst = suppress ? 7 : haste ? burst : burstSize(this, u, v, burst)
     }
     this.fire(u, v, shotFactor(this, u, steady) * (1 + haste * 0.27))
     u.burst--
@@ -1101,7 +1173,7 @@ export class Battle {
       return
     this.launch(u, v, discipline, v)
   }
-  private launch(u: Unit, point: Point, discipline: number, v?: Unit) {
+  private launch(u: Unit, point: Point, discipline: number, v?: Unit, height?: number) {
     if (!u.chamber || !u.inserted || u.jam || u.reload || u.down || u.reserve) return
     const gun = weapons[u.s.gun]
     const muzzle = launchPoint(this, u, point)
@@ -1128,7 +1200,8 @@ export class Battle {
     const lateral = jitter() * error + u.drift
     const vertical = jitter() * error * 0.73 + u.rise
     const dir = Math.atan2(point.y - muzzle.y, point.x - muzzle.x) + lateral
-    const aim = v ? (shotHeight(this, u, v) ?? aimHeight(v, this.time)) : 1.2
+    const aim = v ? (shotHeight(this, u, v) ?? aimHeight(v, this.time)) : (height ?? 1.2)
+    if (this.roleRevision >= 1 && u.s.gun === 3) u.burstHeight = aim
     const dz = altitude(this.terrain, point) + aim - muzzle.z
     const pitch =
       Math.atan2(dz, Math.max(range, 0.01)) + (4.905 * range) / (gun.speed * gun.speed) + vertical
@@ -1142,7 +1215,7 @@ export class Battle {
         load: loadKg(u),
       },
       tick: this.tick,
-      target: v ? this.name(v) : 'Last sighting',
+      target: v ? this.name(v) : height != null ? 'Suppression · last sighting' : 'Last sighting',
       aim: { x: point.x, y: point.y, z: altitude(this.terrain, point) + aim },
       closePasses: [],
       stance: u.stance,
@@ -1180,7 +1253,7 @@ export class Battle {
     kick(u)
     u.lastShot = this.time
     hear(this, u)
-    if (v) offerCover(this, u)
+    if (v || (height != null && this.revision === 30)) offerCover(this, u)
     if (this.revision >= 33) recordFire(this, u, shot, !v)
   }
   fly(r: Round) {

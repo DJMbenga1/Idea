@@ -1,4 +1,5 @@
 import { takingRefuge } from './human'
+import { rifleman, lostRole } from './rifleman'
 import { recordRescue } from './rescue'
 import { changingAction, changingStance } from './animation'
 import { recallDrill, applied, witnessed } from './drills'
@@ -120,6 +121,7 @@ export function assess(b: Battle, u: Unit) {
   u.nextAid = now + 0.48
   if (!u.kit && b.revision < 14) return collect(b, u)
   const rescue = u.human.response?.kind === 'Wants to help' ? u.human.response.mate : undefined
+  const equipped = u.medic && u.traumaBag
   const protective = u.medic || u.trait === 'Protective' || rescue != null
   const danger = now - u.lastThreat
   if (danger < (protective ? 1.1 : 1.45)) return
@@ -156,7 +158,7 @@ export function assess(b: Battle, u: Unit) {
           (u.reflection?.patient === mate.s.id && u.reflection.protectUntil > now ? 3 : 0) -
           aidReach(u, mate) -
           (mate.s.id === rescue ? 5 : 0) -
-          (u.medic ? 6 : 0) >
+          (equipped ? 10 : u.medic ? 6 : rifleman(b, u) && lostRole(b, u, 'Medic') ? 3 : 0) >
           (u.target
             ? protective
               ? 5
@@ -217,6 +219,7 @@ export function assess(b: Battle, u: Unit) {
         impairment(u, 'arm') * 2 +
         u.human.shock * 0.025) *
       (u.medic ? 0.65 : 1) *
+      (equipped && patient !== u ? 0.75 : 1) *
       (1 - edge(u.s, 'Medical') * 0.025),
     started: false,
   }
@@ -229,6 +232,7 @@ export function assess(b: Battle, u: Unit) {
       'Action',
       'Triage · ' + last(patient.s),
       (!u.side && b.priority === patient.s.id ? 'Command priority. ' : '') +
+        (equipped ? 'Trauma bag ready. ' : '') +
         (u.kit ? 'Using own dressing.' : 'Using casualty’s dressing.'),
     )
   }

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { Paths, distance, sight, type Box } from '../src/arena'
 import { daylight } from '../src/environment'
 import { campaignRules, type Rules } from '../src/model'
-import { defaults, toPlan, applyReadiness } from '../src/scenario'
+import { defaults, toPlan, applyReadiness, sixRoles } from '../src/scenario'
 import { Battle, hz, resume } from '../src/sim'
 import { think } from '../src/tactics'
 import { noticeCasualty, observeFall, perceive } from '../src/perception'
@@ -282,12 +282,14 @@ test('only witnessed kills build momentum, which can turn into a costly push and
   observeFall(b, u, enemy)
   assert.equal(u.human.confirmed, 1)
   assert(!Boolean(u.human.momentum))
+  b.plan.mission.seed = 5
   second.attacker = u
   second.dead = true
   confirmKill(b, u, second)
   assert.ok(u.human.momentum)
   assert.ok(b.events.some((e) => e.text.includes('confirmed kills')))
-  u.human.momentum!.reckless = true
+  assert.equal(u.human.momentum.reckless, true)
+  assert.ok(b.events.some((e) => e.text.includes('Overconfident')))
   enemy.dead = false
   perceive(b, u)
   decide(b, u, true)
@@ -301,6 +303,67 @@ test('only witnessed kills build momentum, which can turn into a costly push and
   u.stress = 55
   b.update(u)
   assert(!Boolean(u.human.momentum))
+})
+
+test('the same success can boost confidence without recklessness or trigger a costly rush', () => {
+  for (const trait of ['Assertive', 'Cautious'] as const) {
+    const { b, u, enemy, second } = fixture()
+    u.trait = trait
+    b.plan.mission.seed = 14
+    for (const victim of [enemy, second]) {
+      victim.dead = true
+      victim.attacker = u
+      confirmKill(b, u, victim)
+    }
+    assert.ok(u.human.momentum)
+    assert.equal(u.human.momentum.reckless, trait === 'Assertive')
+    b.tick += hz * 15
+    b.update(u)
+    assert.equal(u.human.momentum, undefined)
+  }
+})
+
+test('the only smoke screen goes to the exposed reloader without changing squad order', () => {
+  for (const side of [0, 1]) {
+    const { b, u, mate } = fixture(side, campaignRules, [])
+    const order = b.units.map((v) => v.s.id)
+    // The second soldier starts in a dip. Put the reloader on the exposed lane.
+    Object.assign(mate, { x: u.x, y: u.y })
+    Object.assign(u, { x: 10, y: 37 })
+    mate.inserted!.rounds = 0
+    mate.chamber = undefined
+    for (const v of [u, mate]) {
+      v.stress = 20
+      v.lastThreat = b.time
+    }
+    think(b, mate)
+    assert.ok(mate.reload)
+    assert.equal(mate.mind.refuge?.protected, false)
+    b.environment!.update(b)
+    b.environment!.update(b)
+    assert.equal(b.events.filter((e) => e.text.includes('Smoke deployed')).length, 1)
+    assert.ok(journal(mate).some((e) => e.title === 'Smoke deployed'))
+    assert.deepEqual(
+      b.units.map((v) => v.s.id),
+      order,
+    )
+  }
+})
+
+test('custom ammunition and sights preserve the issued specialist kits on both sides', () => {
+  const s = sixRoles()
+  for (const t of s.teams)
+    for (const v of t.roster) Object.assign(v, { supply: 'Last', fitting: 'Brake' })
+  const plan = toPlan(s, true)
+  applyReadiness(s, plan)
+  const b = new Battle(plan, campaignRules)
+  for (const v of b.units) {
+    assert.equal(v.ammo, 0)
+    assert.ok(v.s.equipment?.brake)
+    assert.equal(v.charges, v.s.demolition ? 2 : 0)
+    assert.equal(v.traumaBag, !!v.s.medic)
+    assert.equal(v.sparesMedical, v.s.medic ? 2 : 0)
+  }
 })
 
 test('Playground readiness is saved, and earlier combat versions keep their original decisions', () => {

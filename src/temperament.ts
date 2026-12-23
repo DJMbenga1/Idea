@@ -104,7 +104,9 @@ export function personalPriority(
       if (Math.cos(v.face - angle) < 0.978 || !sight(b.boxes, b.terrain, v, mate, 1.4, 1.1)) continue
       return {
         ['Fire toward ' + mate.name]:
-          (u.trait === 'Protective' ? 14 : 5) + (mate.busy ? 6 : 0) + empathy * 0.08,
+          (u.trait === 'Protective' ? 14 : 5) +
+          (mate.busy ? (b.revision >= 34 && u.trait === 'Protective' ? 14 : 6) : 0) +
+          empathy * 0.08,
       }
     }
   }

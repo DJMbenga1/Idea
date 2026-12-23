@@ -10,6 +10,15 @@ import { spacedStep } from './spacing'
 import type { Battle, Unit } from './sim'
 
 function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
+  // Use the normal Advance pace for an assault push, including its fatigue cost.
+  const mode = b.mode(u)
+  const pressing =
+    mode === 'Balanced' &&
+    u.assaulting &&
+    !u.cover &&
+    !u.aid &&
+    !u.drag &&
+    b.war?.retreat?.side !== u.side
   const grade =
     elevation(b.terrain, u.x + (p.x - u.x) / d, u.y + (p.y - u.y) / d) - elevation(b.terrain, u.x, u.y)
   const pace =
@@ -32,7 +41,7 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
     (1 - impairment(u, 'abdomen') * 0.18) *
     (u.stance === 'Prone' ? 0.2 : u.stance === 'Crouching' ? 0.62 : 1) *
     (1 - clamp(grade, 0, 0.4)) *
-    (b.mode(u) === 'Advance' ? 1.23 : 1) *
+    (mode === 'Advance' || pressing ? 1.23 : 1) *
     pace *
     (onRubble(b, u) ? 0.72 : 1) *
     (b.environment?.pace(u) ?? 1)

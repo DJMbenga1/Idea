@@ -60,7 +60,7 @@ test('the mill keeps its v0.9.9 rescue sequence on the original tape', () => {
 })
 
 test('the bandage and the two hands meet at the wounded joint without moving the simulated medic', () => {
-  const b = play(mill(), 14.25)
+  const b = play(mill('0.10.0'), 14.25)
   const [, , helper, u] = b.allies
   const before = JSON.stringify([helper.x, helper.y, helper.face, u.x, u.y, u.face])
   const p = animatedPose(b.terrain, u, b.time)
@@ -106,7 +106,7 @@ test('lifeline pickup blends from the actual pose and each broken grip stays on 
 })
 
 test('a second-floor treatment reaches the same wound without crossing levels', () => {
-  const b = play(mill(), 14.25)
+  const b = play(mill('0.10.0'), 14.25)
   const [, , helper, patient] = b.allies
   assert.ok(b.environment)
   b.environment.boxes = []

@@ -55,7 +55,7 @@ while (last < 50 && c.day < 230 && !bankrupt(c)) {
     if (c.funds > p.fee + 1200) hire(c, p.id)
   }
   for (const p of c.team) {
-    if (!p.medic && (p.id === 1 || p.id === 3)) nominate(c, p.id, true)
+    if (!p.medic && (p.id === 1 || p.id === 3)) nominate(c, p.id, 'medic')
     if (!p.plates && c.funds > 1300) equip(c, p.id, -1)
     if (c.day >= 2 && c.funds > 2500) equip(c, p.id, 2)
     if (!p.guns.length) equip(c, p.id, 0)

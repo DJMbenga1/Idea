@@ -279,21 +279,27 @@ export function changeFocus(s: Soldier, f: File, next: Attribute) {
   s.progress = f.progress[next] ?? 0
   if (rating(s, next) >= trainingLimit(f, next)) s.training = false
 }
-export function nominate(c: Company, id: number, medic = false) {
+export function nominate(c: Company, id: number, duty?: 'medic' | 'demolition') {
   const v = c.team.find((p) => p.id === id)
   if (!v || c.battle) return
-  if (medic) v.medic = !v.medic
-  else c.leader = v.id
+  if (!duty) {
+    c.leader = id
+    entry(c.files[id], c.day, 'Service', 'Appointed squad leader', 'Selected to lead new deployments.')
+    return
+  }
+  const assign = !v[duty]
+  v.medic = assign && duty === 'medic'
+  v.demolition = assign && duty === 'demolition'
   entry(
-    c.files[v.id],
+    c.files[id],
     c.day,
     'Service',
-    medic ? (v.medic ? 'Assigned as medic' : 'Stood down as medic') : 'Appointed squad leader',
-    medic
-      ? v.medic
-        ? 'Issued the medical kit.'
-        : 'Returned to standard kit.'
-      : 'Selected to lead new deployments.',
+    (assign ? 'Assigned to ' : 'Stood down from ') + duty + ' duty',
+    !assign
+      ? 'Returned to weapon duties. Equipment unchanged.'
+      : v.medic
+        ? 'Issue dressings and a trauma bag in Stores.'
+        : 'Issue breach charges in Stores.',
   )
 }
 export function trainAs(c: Company, id: number, path: Specialty) {

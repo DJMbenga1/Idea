@@ -1,4 +1,5 @@
 import { observeAllies, personalPriority, type Ally, type Watch } from './temperament'
+import { combatRole, targetFactors, type Suppression } from './combatRoles'
 import { confirmReport } from './social'
 import { edge } from './attributes'
 import { soundPath, stepRange, type Heard } from './acoustics'
@@ -519,6 +520,26 @@ function lose(b: Battle, u: Unit, c: Contact) {
     'Holding the last observed position to the ' + bearing(u, c) + '.',
   )
   if (u.target?.s.id === c.id) {
+    if (
+      combatRole(b, u) === 'Gunner' &&
+      (b.revision < 34 ||
+        (u.mind.team.covering == null && u.trait !== 'Cautious' && u.heat < 0.8 && u.mag > 2)) &&
+      u.burst > 0 &&
+      u.burstHeight != null &&
+      !u.moving &&
+      b.time - u.lastShot < 0.2 &&
+      distance(u, c) >= 10 &&
+      c.source === 'Sight'
+    ) {
+      u.suppression = {
+        x: c.x,
+        y: c.y,
+        lift: c.lift,
+        height: u.burstHeight,
+        until: b.time + 0.55,
+        remaining: Math.min(3, u.burst),
+      }
+    }
     finishResponse(b, u, 'Lost sight')
     u.target = undefined
     u.mind.carryAim = 0
@@ -612,6 +633,7 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
       ? { 'Threat to flanking teammate': u.trait === 'Watchful' || u.trait === 'Protective' ? 18 : 10 }
       : {}),
     'In sight': 85,
+    ...targetFactors(b, u, v, d, firing),
     'Requested sector': u.mind.team.requests.some((id) => distance(b.signals[id].point, c) < 5) ? 6 : 0,
     'Guarding this sector':
       (guard?.fire?.focus ?? guard?.track) === c.number ? (guard?.fire ? 14 : 9) : 0,
@@ -726,6 +748,7 @@ export function perceive(b: Battle, u: Unit) {
         primary.cue + ' · ' + Math.round(distance(u, primary)) + ' m ' + bearing(u, primary) + '.',
       )
     }
+    u.suppression = undefined
     u.target = best
   }
   rank(b, u)
@@ -765,8 +788,8 @@ export function maintain(b: Battle, u: Unit) {
 }
 
 // Allow for the arc down to a low target, terrain height, crossing teammates and dispersion.
-export function blocked(b: Battle, u: Unit, v: Unit, origin: Point = u) {
-  return blockedPoint(b, u, v, aimHeight(v, b.time), origin)
+export function blocked(b: Battle, u: Unit, v: Unit | Suppression, origin: Point = u) {
+  return blockedPoint(b, u, v, 'height' in v ? v.height : aimHeight(v, b.time), origin)
 }
 export function blockedPoint(b: Battle, u: Unit, v: Point, height: number, origin: Point = u) {
   const range = distance(origin, v)

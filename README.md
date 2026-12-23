@@ -108,9 +108,21 @@ Existing recordings keep their original plans. New deployments record the sector
 
 Run `npm run campaign-warfare` for 14 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 28 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
 
+## Combat v0.13.0 · Equipment and morale
+
+Open **Playground → Reset setup**. Edit Gold’s **Marek Voss**. Set **Morale** to **15%**, **Career kills** to **12**, **Ammunition** to **9 rounds + 1 spare** and **Weapon fitting** to **4× optic**. Keep Belov Mill on **District operation** with seed **42822**. Choose **Done → Deploy squad → Auto-fill → Start battle**. Follow Voss in **Inspector → Intent**. He changes magazines in cover at the start. Watch his morale around 35 seconds.
+
+- **Equipment.** Both sides reassess their issued weapon, fittings and supplies. A steady soldier can take extra time to aim through a fitted optic at range. Movement, recoil, weapon wear, heat, ammunition and covering duty influence burst length. Medics and demolition specialists keep their own kits.
+- **Reloading.** Soldiers compare their remaining rounds with the fullest compatible spare. They look for a short route to shelter, get low for the swap and can ask a teammate for cover. They can spend the last few rounds on a close threat. A pinned soldier or one without a route can reload in place. Each side has one smoke screen and gives priority to exposed soldiers trying to reload or break contact.
+- **Morale.** Low morale under pressure can make someone break. They stop firing, leave their squad assignment and try to hide. They cannot command or claim ground until they regroup. The alert, battle events and Inspector explain what happened.
+- **Friendship.** Witnessing a close friend’s death usually causes grief and greater caution. A rare response is to flee or rush visible opponents with poorly aimed fire. Temperament and morale affect the odds. Each witness reacts once per loss, even if they saw the friend wounded earlier.
+- **Confidence.** Career kills contribute a small lasting bonus. Seeing two or more of their own kills in a battle gives soldiers a temporary confidence boost. A streak can lead to an exposed advance, longer bursts and less accurate fire. Wounds, pressure or time can end it. Hidden deaths give no immediate feedback.
+
+Playground changes stay in the battle record. Earlier recordings retain their rules, including the separate specialist and cover releases. Run `node --import tsx --test tests/readiness.test.ts` to check decisions on both sides.
+
 ## Combat v0.12.0 · Fire and movement
 
-Try **Playground → Reset setup → Karsk Valley**, **District operation**, seed **43809**. Keep **Adaptive squad** and **Reports + cover**. Choose **Deploy squad → Auto-fill → Start battle** and follow Marek Voss around 25 seconds. In **Inspector → Team → Cover**, select **Cover · Flank left**. **Map call** shows the route. **Watch** replays the exchange. The details count shots in the sector and shots fired during the crossing separately.
+Try **Playground → Reset setup**, choose **Simulation → v0.12.0**, then **Karsk Valley**, **District operation**, seed **43809**. Keep **Adaptive squad** and **Reports + cover**. Choose **Deploy squad → Auto-fill → Start battle** and follow Marek Voss around 25 seconds. In **Inspector → Team → Cover**, select **Cover · Flank left**. **Map call** shows the route. **Watch** replays the exchange. The details count shots in the sector and shots fired during the crossing separately.
 
 - **Who moves?** Both squads use assignments, weapons, personality and past cooperation to choose partners. An Assertive soldier is more likely to move. A Protective soldier is more likely to hold the lane. Cautious movers prefer short crossings and shelter. Watchful soldiers pay extra attention to threats near an announced flank.
 - **Where to?** The mover compares forward steps and side routes using local sightings, terrain and the guard’s report. A flank must open a second firing angle, stay out of the supporting lane and leave space for other announced moves. Nearby squadmates receive the route over the radio. A soldier can decline, break off under fire or return cover after arrival.
@@ -120,7 +132,7 @@ Try **Playground → Reset setup → Karsk Valley**, **District operation**, see
 
 ## Combat v0.11.1 · Combat personalities
 
-In **Playground**, choose **Reset setup**. Edit Gold’s Marek Voss and set **Temperament** to **Assertive**. Leave Belov Mill on **District operation**, seed **42822**. Choose **Deploy squad → Auto-fill → Start battle**. Follow Voss in **Inspector → Intent**, then repeat with **Watchful**. Around 12 seconds, look at which direction he checks from the brick wall. In this setup the Assertive Voss moves again at about 13 seconds. The Watchful Voss checks the southeast flank and moves at about 15.5 seconds.
+In **Playground**, choose **Reset setup** and **Simulation → v0.11.1**. Edit Gold’s Marek Voss and set **Temperament** to **Assertive**. Leave Belov Mill on **District operation**, seed **42822**. Choose **Deploy squad → Auto-fill → Start battle**. Follow Voss in **Inspector → Intent**, then repeat with **Watchful**. Around 12 seconds, look at which direction he checks from the brick wall. In this setup the Assertive Voss moves again at about 13 seconds. The Watchful Voss checks the southeast flank and moves at about 15.5 seconds.
 
 | Temperament | What to watch for |
 | --- | --- |
@@ -145,6 +157,42 @@ In **Playground**, choose **Reset setup** and Belov Mill. Select **Deploy squad 
 Select **Simulation → v0.10.0** to compare the same seed or reproduce the earlier Belov Mill examples. Saved battles and replays keep their original rules.
 
 Run `npm run cover-study` to compare v0.10.0 and the latest combat rules across 16 matching capture scenarios on the original layouts. Use `npm run cover-study -- 4` for district operations on seeded terrain, `1` for local patrols or `6` for major operations. Append a baseline version as in `npm run cover-study -- 4 0.11.1` to isolate the squad changes. The study samples each soldier four times a second. Protection means terrain blocks a line to the lower torso from every contact seen or reported within two seconds. The study also counts movement without a cover destination while an opponent is visible, soldiers reaching the zone, battle duration and timeouts.
+
+## Combat v0.10.3 · Six combat roles
+
+Choose **Playground → Six roles → Start battle**. Each side fields one of each role. Select **Gold 02** in **Inspector → Intent** to follow the rifleman. Look under **Last evaluation** to see how he weighed his choices. Use **Simulation → v0.10.2** to compare the same setup with the previous rifleman behavior.
+
+| Role | Assignment | What to watch for |
+| --- | --- | --- |
+| Rifleman | AKM | Watches the flank, covers advances, rejoins the formation and guards an occupied objective. |
+| Assault | CAR-15 | Leads the push and closes on contacts under covering fire. |
+| Gunner | RPK | Braces and fires sustained bursts to suppress opponents. |
+| Marksman | M14 | Hangs back and picks out exposed shooters and support weapons. |
+| Medic | Assign in Personnel | Treats known casualties with dressings. A trauma bag speeds up treatment. |
+| Demolition | Assign in Personnel | Uses breach charges to clear obstructing crates and stone barricades. |
+
+A medic or demolition assignment takes precedence over the weapon role. Squad leaders still have a combat role. **Mover** and **Guard** are preferences for how soldiers cooperate.
+
+Under **Balanced** orders, a rifleman watches a visible assault teammate advance, then follows as the gap reaches about six metres. With radio support he can move to a short stop and return covering fire. He scans outward between contacts and gives extra priority to threats he identifies on the flank. He stays inside an occupied zone while his squad secures it and can move on when the objective shifts.
+
+After seeing a casualty or receiving a report, a rifleman can take the lead for a fallen assault soldier, cover other moving teammates after a gunner or marksman falls, or go farther to give first aid after losing a medic. He keeps his own equipment and still needs a dressing to treat a casualty.
+
+## Combat v0.10.2 · Medics and demolition
+
+In **Personnel**, open a soldier’s file and choose **Assign as medic** or **Assign demolition**. Switching duties keeps the issued gear. Buy supplies under **Stores → Dealers → Orna Supply**, then open **Stores** on the receipt and choose **Issue**. Each soldier can have one of these duties alongside squad leadership.
+
+- **Medic.** Issue field dressings and a reusable trauma bag. The bag extends the medic’s reach to known casualties and cuts treatment time for teammates by 25%. Each completed treatment uses a dressing from the medic or the casualty. Press **T** to review triage.
+- **Demolition.** Issue up to two breach charges. While advancing, a specialist can clear a crate or a section of stone barricade blocking the route. The explosion changes terrain only. Incoming fire, a visible enemy, a teammate near the obstacle or **Hold** can interrupt the action. Only a completed breach uses a charge. The return sheet lists charges spent.
+- **Playground.** Each team can assign a medic with a bag and three dressings and a demolition specialist with two charges. Choose **Breach drill → Start battle** to watch Gold open a route, or **Triage drill** to try medical care. Check **Inspector → Intent** for supplies. Older recordings use their original rules.
+
+## Combat v0.10.1 · Combat roles
+
+Open **Playground → Reset setup** and keep **Balanced** orders. Select a soldier and change his weapon to change how he fights. In battle, check **Inspector → Intent** for the reasons behind each decision. Choose **Simulation → v0.10.0** to compare the same setup under the earlier rules.
+
+- **RPK gunners** can fire seven-round bursts while stationary against moving or firing enemies, or while covering a teammate. Near misses can pin opponents. If a target disappears mid-burst, the gunner can finish up to three rounds at the last sighting within 0.55 seconds. A blocked firing lane cancels the follow-up. Sound and radio alone never start a burst.
+- **M14 marksmen** let teammates open a gap of about eight metres and favor upper windows. They prioritize visible support guns, active shooters and steady targets. They catch up when separated or when the objective needs them.
+- **CAR-15 assault troops** take the lead on a clear approach and favor closing the distance under covering fire. Close threats, injuries and incoming fire can stop a push. **Guard** removes the extra push preference.
+- **AKM riflemen** used general squad behavior through v0.10.2. Squad orders and individual preferences still apply. A **Mover** with an M14 skips the spacing pause.
 
 ## Combat v0.10.0 · Emergent warfare
 
@@ -735,7 +783,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.10.0.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.13.0.
 
 ## Physical reality in 0.6.12
 
@@ -926,7 +974,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 - **Partners and roles.** Select a name in the playground to pair two soldiers or leave someone unpaired. By default, adjacent roster entries form pairs. Changing a pair reconnects the former partners when possible. Roles are preferences. Movers tend to ask for cover, guards offer it more often and either may change jobs. Existing setups default to Flexible. The campaign uses the same decisions and default pairing.
 - **Choosing a teammate.** Recent reports, distance, observed activity, assigned role and past responses affect the choice. A recent missed exchange encourages trying someone else for a few seconds. Only messages received by the soldier affect that history. Under the original simulation these memories last one battle. From v0.9.1, personal trust and the written record carry forward. The inspector preserves candidate scores from dispatch.
 - **Independent assessment.** A request includes a location estimate. If free, a soldier can briefly search the sector. They require their own visual confirmation to provide cover. Nearby danger, poor firing clearance, injuries, a reload or a higher priority task can prevent agreement. When requests arrive together, first aid takes priority over a reload, followed by movement. Two soldiers asking each other to move use preferred roles, then call timing and roster order to break a tie.
-- **Moving together.** A soldier advancing under cover compares up to five short routes. The choice accounts for obstacles, other known threats, the guard’s firing lane, fatigue and temperament. Incoming fire can leave a short-lived memory of an exposed direction. A soldier who reaches the stop can settle, signal readiness and offer cover back when able to shoot. A guard can hold a sector briefly through a lost sighting. Firing still requires a confirmed target.
+- **Moving together.** A soldier advancing under cover compares up to five short routes. The choice accounts for obstacles, other known threats, the guard’s firing lane, fatigue and temperament. Incoming fire can leave a short-lived memory of an exposed direction. A soldier who reaches the stop can settle, signal readiness and offer cover back when able to shoot. A guard can hold a sector briefly through a lost sighting. Starting a burst still requires a confirmed target.
 - **Reading the outcome.** Team combines the request, response, acknowledgment, changes of sight, recall and completion. Coverage measures distance for moves and time for first aid and reloads. It counts steps when the guard still has the agreed target in sight, is stationary and has no recorded interruption such as a blocked lane, jam, reload or suppression. This is an observer measure. It does not guarantee that a shot was fired or that the move was safe. A mover may keep going until a withdrawal reaches them.
 - **Results** prioritizes a move with the greatest distance under observation, then shows a first-aid or reload exchange and a return offer when available. Replays reconstruct the calls at the selected time, including delays.
 
@@ -987,7 +1035,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.11.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use combat v0.11.1. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.12.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use combat v0.13.0. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

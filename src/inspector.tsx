@@ -1,3 +1,4 @@
+import { fieldKit, roleSuffix } from './combatRoles'
 import { linkLabel, linkText } from './links'
 import { habits, memories, origin } from './impressions'
 import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
@@ -129,8 +130,7 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         )}
         {b.revision >= 13 && (
           <small>
-            {u.medic ? 'Field medic' : 'Field kit'} · Dressings {Number(u.kit) + u.sparesMedical} ·
-            Evacuations {u.evacuations}
+            {fieldKit(b, u)} · Dressings {Number(u.kit) + u.sparesMedical} · Evacuations {u.evacuations}
           </small>
         )}
         {m.weapon && !u.down && (
@@ -639,6 +639,7 @@ export function Inspector({
                     v.side === side && (
                       <option key={i} value={i}>
                         {v.s.name}
+                        {roleSuffix(b, v)}
                         {v.evacuatedAt != null
                           ? ' · Evacuated'
                           : v.human.surrendered
