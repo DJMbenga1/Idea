@@ -38,7 +38,7 @@ function win(c: Company, b = deploy(c)) {
   b.finish('Secured')
   settle(c, b)
 }
-function replayMill(incident?: MemoryKind, face = 3, habit?: Habit, rules: Rules = campaignRules) {
+function replayMill(incident?: MemoryKind, face = 3, habit?: Habit, rules: Rules = '0.10.0') {
   const setup = defaults(daylight),
     slot = setup.teams[0].roster[0]
   slot.character = { ...disposition(member(slot, 0)), Initiative: 50 }

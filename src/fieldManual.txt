@@ -366,8 +366,9 @@ needs to see a target before firing.
 # Command by radio
 
 Gold markers are yours. Red markers are hostiles. The observer sees both sides, but soldiers need
-line of sight to fire. On a junction contract, hold the zone alone for 12 seconds or neutralize the
-enemy. On a checkpoint contract, follow the active letter and complete every required stop.
+line of sight to start firing. On a junction contract, hold the zone alone for 12 seconds or
+neutralize the enemy. During depot defense, deny the enemy a capture for one minute. On a
+checkpoint contract, follow the active letter and complete every required stop.
 
 Issue squad orders from the radio bar. Stress and low leadership delay responses. A withdrawal gives
 survivors up to eight seconds to break contact without payment. Lifeline ends on acknowledgment.
@@ -379,6 +380,53 @@ injuries. In Playground or a replay, choose Cinema and turn off the personal fee
 impact to follow a major injury at half speed. Press J again for the next one. To step through a
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
+
+# Six combat roles · v0.10.3
+
+Choose Playground → Six roles → Start battle. Both squads have an AKM rifleman, a CAR-15 assault
+soldier, an RPK gunner, an M14 marksman, a medic and a demolition specialist. Medic and demolition
+duties take priority over the weapon role. A squad leader keeps his combat role.
+
+Follow Gold 02 in Inspector → Intent. Under Balanced orders, the rifleman watches the flank while
+the assault soldier moves. When the gap opens to about six metres he follows. With radio support he
+can advance under cover and then return fire for the teammate who covered him. Riflemen slow down
+for trailing teammates and guard the perimeter while their squad secures the objective.
+
+When a rifleman sees a teammate fall or receives a casualty report, he can take the lead for a
+fallen assault soldier, cover moving teammates after losing a gunner or marksman, or go farther
+to give first aid after losing a medic. He still needs a dressing and carries his own gear.
+
+# Medics and demolition · v0.10.2
+
+In Personnel, open a soldier’s file and assign one specialist duty. Changing duty leaves equipment
+in place. Buy specialist supplies from Orna Supply under Stores → Dealers. Choose Stores on the
+receipt and issue each item to the selected soldier.
+
+A field medic can take a dressing from a casualty if his own run out. A reusable trauma bag lets
+him reach more distant casualties and cuts his treatment time for teammates by a quarter. He still
+uses one dressing per completed treatment. Open Triage with T to prioritize a casualty.
+
+A demolition specialist carries up to two breach charges. On the way to the objective he can clear
+a crate or open a gap in a stone barricade. Charges affect terrain only. Hold, nearby teammates,
+a visible threat or incoming fire can interrupt the action without spending a charge.
+
+Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
+Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
+
+# Combat roles · v0.10.1
+
+The weapon you issue changes how each soldier fights. Try Balanced orders in Playground. Open
+Inspector and select Intent to see why a soldier moves, holds position or engages.
+
+RPK gunners can fire seven-round bursts to pin a moving or firing enemy or cover a teammate.
+If the enemy slips from view, up to three rounds can finish the burst at the last confirmed
+position. A blocked lane stops that fire. A report alone never starts a burst.
+
+M14 marksmen hang back as the squad advances, watch from windows and favor visible machine
+gunners and active shooters. They follow when the gap opens. Mover skips this pause.
+
+CAR-15 assault troops take the lead and push under covering fire. Guard cancels that preference.
+Hold orders still apply. AKM riflemen used general squad tactics through v0.10.2.
 
 # Emergent warfare · v0.10
 
@@ -448,7 +496,7 @@ pause half a second before it, then press 1 for quarter speed and Space to play.
 Test a matchup without risking your company. Edit cover on the map and choose each team's approach,
 training and equipment. Under Appearance, choose PMC, U.S. Army or Soviet Army. Generate gives the
 squad new faces and field gear while keeping its weapons and battle seed. Select a soldier to
-inspect him, change his temperament, assign a partner or choose a preferred role. The inspector
+inspect him, change his temperament, assign a partner or set a team preference. The inspector
 opens with the leader selected. Pick another name, click a map figure or use the arrows to switch
 soldiers. In Intent, choose a second soldier under Compare to see both at the same time. Switch to
 Roster for the field log and score.

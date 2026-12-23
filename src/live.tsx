@@ -1,3 +1,4 @@
+import { roleSuffix } from './combatRoles'
 import { captureStep } from './playbackPose'
 import { stations, cable } from './liaison'
 import { currentStop, routeHint } from './routeBattle'
@@ -858,11 +859,9 @@ export function Live({
     }
     if (found && stop === 'breach') {
       const broken = b.rubble.find((r) => r.tick === b.tick)!
-      reviewHit(
-        b.units.find((u) => u.s.id === broken.shooter)!,
-        broken.shot,
-        broken.contact,
-      )
+      const actor = b.units.find((u) => u.s.id === broken.shooter)!
+      if (broken.charge) track(actor)
+      else reviewHit(actor, broken.shot, broken.contact)
       return
     }
     if (found && medicalStops.includes(stop)) {
@@ -1722,8 +1721,8 @@ export function Live({
                 <div>
                   <b className={focus.side ? 'red' : 'gold'}>{focus.s.name}</b>
                   <small>
-                    {weapons[focus.s.gun].name} · {focus.trait} · {focus.medic ? 'Medic · ' : ''}
-                    {focus.down ? focus.state : focus.stance}
+                    {weapons[focus.s.gun].name}
+                    {roleSuffix(b, focus)} · {focus.trait} · {focus.down ? focus.state : focus.stance}
                   </small>
                 </div>
               </div>
@@ -2135,7 +2134,7 @@ export function Live({
                       <div className="name">
                         <b>
                           {last(u.s)}
-                          {u.medic ? ' · Medic' : ''}
+                          {roleSuffix(b, u)}
                         </b>
                         <small className={u.down ? 'red' : ''}>
                           {u.state}

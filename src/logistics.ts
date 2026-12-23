@@ -13,6 +13,8 @@ export const slots = [
   'Radio',
   'Pack',
   'Dressing',
+  'Trauma bag',
+  'Charge',
 ] as const
 export type Slot = (typeof slots)[number]
 export const calibers = ['7.62×39', '5.56×45', '7.62×51'] as const
@@ -43,6 +45,8 @@ export interface Equipment {
   condition: number
   magazines: { id: string; rounds: number; capacity?: number }[]
   dressings: number
+  traumaBag?: boolean
+  charges?: number
   armor?: Armor
   helmet: number
   radio: boolean
@@ -55,7 +59,21 @@ export function emptyStores(): Stores {
   return { next: 1, items: [], loose: { '7.62×39': 0, '5.56×45': 0, '7.62×51': 0 }, sold: {} }
 }
 
+export const chargeKg = 1.5
+export const bagKg = 1
 const gear = {
+  'Trauma bag': [
+    'Trauma bag',
+    240,
+    bagKg,
+    'Reusable. Medics treat casualties 25% faster. Requires dressings.',
+  ],
+  Charge: [
+    'Breach charge',
+    110,
+    chargeKg,
+    'Demolition only. Clears one obstructing crate or barricade section. Carry up to two.',
+  ],
   Optic: ['4× optic', 340, 0.45, 'Reduces spread by 14%.'],
   Brake: ['Muzzle brake', 180, 0.2, 'Reduces recoil by 20%.'],
   Vest: ['Ballistic vest', 900, 6, 'Front and back plates retain local damage.'],
@@ -202,6 +220,8 @@ export function outfitted(c: Company, s: Soldier): Soldier {
         .filter((i) => i.slot === 'Magazine')
         .map(({ id, rounds, model }) => ({ id, rounds, capacity: weapons[model].mag }))
         .sort((a, b) => b.rounds - a.rounds),
+      traumaBag: !!get('Trauma bag'),
+      charges: items.filter((i) => i.slot === 'Charge').length,
       dressings: items.filter((i) => i.slot === 'Dressing').length,
       ...(armor ? { armor: structuredClone(armor) } : {}),
       helmet: get('Helmet')?.condition ?? 0,
@@ -238,7 +258,9 @@ export function exchange(c: Company, id: number, item: Asset) {
     if ((slot === 'Brake' || slot === 'Optic') && !gun) return 'Issue a weapon first'
     if (slot === 'Magazine' && group.length >= 8) return 'Eight magazines maximum'
     if (slot === 'Dressing' && group.length >= 4) return 'Four dressings maximum'
-    if (slot !== 'Magazine' && slot !== 'Dressing') next = next.filter((i) => i.slot !== slot)
+    if (slot === 'Charge' && group.length >= 2) return 'Two charges maximum'
+    if (slot !== 'Magazine' && slot !== 'Dressing' && slot !== 'Charge')
+      next = next.filter((i) => i.slot !== slot)
     next.push(item)
   } else if (item.holder !== id) return 'Already assigned'
   if (slot === 'Weapon') {

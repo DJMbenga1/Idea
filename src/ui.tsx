@@ -22,7 +22,7 @@ import { priority } from './outlookFile'
 import { FieldSchool, SchoolNav } from './fieldSchool'
 import { teaching } from './school'
 import { canReview } from './debrief'
-import { last, campaignRules } from './model'
+import { last, warfareRules } from './model'
 import { ReceptionNote } from './receiver'
 import {
   fieldNote,
@@ -62,6 +62,7 @@ import {
   cash,
   date,
   role,
+  soldierRole,
   type Standing,
   armies,
   rate,
@@ -984,7 +985,7 @@ export function Planning({
                 <div className="name">
                   <b>{s.name}</b>
                   <small>
-                    {s.medic && 'Medic · '}
+                    {(s.medic || s.demolition || !problem) && soldierRole(s) + ' · '}
                     {problem ? (
                       <span className="red">{problem} · Armory [6]</span>
                     ) : (
@@ -1606,6 +1607,7 @@ export function Debrief({
           <div className="padding flow">
             <b>
               {r.supplies.spent} rounds expended · {r.supplies.used} dressings used
+              {r.supplies.chargesUsed ? ' · ' + r.supplies.chargesUsed + ' charges used' : ''}
             </b>
             {!!r.supplies.recovered.length && <p>Recovered · {r.supplies.recovered.join(' / ')}</p>}
             {!!r.supplies.lost.length && <p className="red">Lost · {r.supplies.lost.join(' / ')}</p>}
@@ -1636,7 +1638,7 @@ export function Debrief({
         r.record.rules === '0.9.7' ||
         r.record.rules === '0.9.8' ||
         r.record.rules === '0.9.9' ||
-        r.record.rules === campaignRules) && (
+        warfareRules(r.record.rules)) && (
         <section className="panel talkQueue">
           <label>Combat strain</label>
           {r.day === ui.c.day - 1 &&
@@ -1645,7 +1647,7 @@ export function Debrief({
               r.record.rules === '0.9.7' ||
               r.record.rules === '0.9.8' ||
               r.record.rules === '0.9.9' ||
-              r.record.rules === campaignRules) && (
+              warfareRules(r.record.rules)) && (
               <button className="secondary" onClick={() => ui.barracks()}>
                 [B] Barracks · {ui.c.team.filter(tired).length} tired
               </button>

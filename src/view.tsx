@@ -979,6 +979,10 @@ function stains(g: Ctx, b: Battle, floors: FloorView, orbit = false) {
   for (const box of b.rubble) {
     if (!floors.onFloor(box, !!box.upper)) continue
     if (b.rules !== '0.6.5' && (box.kind === 'house' || box.kind === 'masonry')) continue
+    if (box.charge && b.tick - box.tick < 10) {
+      const center = { x: box.x + box.w / 2, y: box.y + box.d / 2 }
+      flash(g, center.x, screenY(b, center), 3.4 - (b.tick - box.tick) * 0.32)
+    }
     const rand = random(105 + box.x)
     for (let j = 0; j < 47; j++) {
       const x = box.x + rand() * (box.w + 1) - 0.5,

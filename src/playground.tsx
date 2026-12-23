@@ -1,3 +1,4 @@
+import { fieldKit } from './combatRoles'
 import { routeAssignments, routeRisk, type Assignment } from './missionRoute'
 import { operationReturn } from './operations'
 import { DeploymentBoard, FieldBrief, RouteBrief } from './deploymentBoard'
@@ -41,6 +42,8 @@ import {
 import {
   currentRules,
   campaignRules,
+  soldierRole,
+  warfareRules,
   livingRules,
   type Rules,
   armies,
@@ -83,6 +86,8 @@ import {
   slot,
   defaults,
   medicDrill,
+  sixRoles,
+  breachDrill,
   triageDrill,
   lifelineDrill,
   member,
@@ -112,6 +117,7 @@ function Team({
   side,
   change,
   medical,
+  specialists,
   personal,
   lived,
   relations,
@@ -126,6 +132,7 @@ function Team({
   lived: boolean
   personal: boolean
   medical: boolean
+  specialists: boolean
   squad: Squad
   people: Soldier[]
   side: number
@@ -276,14 +283,45 @@ function Team({
       {medical && (
         <div className="radioSetting">
           <UserCheck size={15} />
-          <span>Field medic</span>
+          <span>Field medic{specialists && ' · Bag + 3 dressings'}</span>
           <select
             aria-label={teamName[side] + ' medic'}
             value={roster.findIndex((v) => v.medic)}
             onChange={(e) =>
               change({
                 ...squad,
-                roster: roster.map((v, i) => ({ ...v, medic: i === +e.target.value })),
+                roster: roster.map((v, i) => ({
+                  ...v,
+                  medic: i === +e.target.value,
+                  demolition: i === +e.target.value ? false : v.demolition,
+                })),
+              })
+            }
+          >
+            <option value={-1}>None</option>
+            {roster.map((v, i) => (
+              <option key={i} value={i}>
+                {member(v, side).name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {specialists && (
+        <div className="radioSetting">
+          <UserCheck size={15} />
+          <span>Demolition · 2 charges</span>
+          <select
+            aria-label={teamName[side] + ' demolition'}
+            value={roster.findIndex((v) => v.demolition)}
+            onChange={(e) =>
+              change({
+                ...squad,
+                roster: roster.map((v, i) => ({
+                  ...v,
+                  demolition: i === +e.target.value,
+                  medic: i === +e.target.value ? false : v.medic,
+                })),
               })
             }
           >
@@ -319,7 +357,7 @@ function Team({
                 <b>{s.name}</b>
                 <small>
                   {i === 0 ? 'Leader · ' : squad.coordination !== 'Pairs' && p.deputy ? 'Deputy · ' : ''}
-                  {medical && p.medic ? 'Medic · ' : ''}
+                  {specialists ? soldierRole(p) + ' · ' : medical && p.medic ? 'Medic · ' : ''}
                   {levels[p.level]}
                   {p.role && p.role !== 'Flexible' ? ' · ' + p.role : ''}
                 </small>
@@ -696,7 +734,7 @@ function Team({
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="role">Preferred role</label>
+                  <label htmlFor="role">Team preference</label>
                   <select
                     id="role"
                     value={selected.role ?? 'Flexible'}
@@ -975,8 +1013,8 @@ function SoldierReport({
       </div>
       {b.revision >= 13 && (
         <p>
-          {u.medic ? 'Field medic' : 'Field kit'} · Dressings left {Number(u.kit) + u.sparesMedical} ·
-          Evacuations {u.evacuations}
+          {fieldKit(b, u)} · Dressings left {Number(u.kit) + u.sparesMedical} · Evacuations{' '}
+          {u.evacuations}
           {u.evacuatedAt != null ? ' · Evacuated at ' + clock(u.evacuatedAt) : ''}
         </p>
       )}
@@ -1300,10 +1338,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
   const [draft, type] = useState(String(setup.seed))
   const update = (patch: Partial<Setup>) => {
     const reroll =
-      version === campaignRules &&
-      setup.fieldTier !== 0 &&
-      patch.seed != null &&
-      patch.seed !== setup.seed
+      warfareRules(version) && setup.fieldTier !== 0 && patch.seed != null && patch.seed !== setup.seed
     set({ ...setup, ...(reroll ? { placements: [] } : {}), ...patch })
   }
   function seed(n: number) {
@@ -1353,7 +1388,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
       />
     )
   const nights =
-    version === campaignRules ||
+    warfareRules(version) ||
     version === '0.9.9' ||
     version === '0.9.8' ||
     version === '0.9.7' ||
@@ -1381,7 +1416,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
             ? version
             : nights,
     )
-    return version === campaignRules && tier
+    return warfareRules(version) && tier
       ? fieldExercise(base, tier, settings.site, settings.assignment)
       : base
   }
@@ -1404,6 +1439,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
       {draftPlan && (
         <DeploymentBoard
           plan={draftPlan}
+          rules={version}
           close={() => deploy(undefined)}
           start={(p) => {
             if (setup.seed !== p.mission.seed) seed(p.mission.seed)
@@ -1507,6 +1543,28 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                 Medic drill
               </button>
               <button
+                className="secondary"
+                onClick={() => {
+                  const drill = sixRoles()
+                  setVersion(campaignRules)
+                  set(drill)
+                  type(String(drill.seed))
+                }}
+              >
+                Six roles
+              </button>
+              <button
+                className="secondary"
+                onClick={() => {
+                  const drill = breachDrill()
+                  setVersion(campaignRules)
+                  set(drill)
+                  type(String(drill.seed))
+                }}
+              >
+                Breach drill
+              </button>
+              <button
                 className="text"
                 onClick={() => {
                   setVersion(campaignRules)
@@ -1530,7 +1588,10 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Emergent warfare</option>
+                  <option value={campaignRules}>v{campaignRules} — Six combat roles</option>
+                  <option value="0.10.2">v0.10.2 — Specialist kits</option>
+                  <option value="0.10.1">v0.10.1 — Combat roles</option>
+                  <option value="0.10.0">v0.10.0 — Emergent warfare</option>
                   <option value="0.9.9">v0.9.9 — Magazine compatibility</option>
                   <option value="0.9.8">v0.9.8 — Field lighting</option>
                   <option value="0.9.7">v0.9.7 — Field camera</option>
@@ -1583,7 +1644,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     </select>
                   </>
                 )}
-                {version === campaignRules && (
+                {warfareRules(version) && (
                   <>
                     <label htmlFor="fieldSize">Battlefield</label>
                     <select
@@ -1637,9 +1698,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     </div>
                     <p>
                       {rules[setup.objective]}{' '}
-                      {version === campaignRules &&
-                        !setup.objective &&
-                        'A stalemate moves the fight to B.'}
+                      {warfareRules(version) && !setup.objective && 'A stalemate moves the fight to B.'}
                     </p>
                   </>
                 )}
@@ -1692,7 +1751,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     </div>
                   </>
                 )}
-                {(version === campaignRules ||
+                {(warfareRules(version) ||
                   (version.startsWith('0.9.') && version !== '0.9.0') ||
                   version === currentRules ||
                   version === '0.8.3') &&
@@ -1772,7 +1831,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                       </label>
                     </div>
                   )}
-                {version === campaignRules && (
+                {warfareRules(version) && (
                   <label>
                     <input
                       type="checkbox"
@@ -1797,9 +1856,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   lived={school || version === '0.9.3' || version === '0.9.2'}
                   school={school}
                   relations={school || version === '0.9.3'}
-                  personal={
-                    version === campaignRules || (version.startsWith('0.9.') && version !== '0.9.0')
-                  }
+                  personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
+                  specialists={version === campaignRules || version === '0.10.2'}
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

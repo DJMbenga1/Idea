@@ -98,7 +98,11 @@
 .kitTitle h3 {
   font: 23px var(--crt);
 }
+.kitList {
+  overflow-y: auto;
+}
 .kitList > button {
+  min-height: 27px;
   flex: 1;
   justify-content: flex-start;
   border-bottom: 1px solid #294534;

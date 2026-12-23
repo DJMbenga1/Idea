@@ -3,6 +3,8 @@ import { freight, supplyRoute } from './world'
 import { useState } from 'react'
 import {
   Backpack,
+  BriefcaseMedical,
+  Bomb,
   ChevronRight,
   Cross,
   Crosshair,
@@ -16,7 +18,7 @@ import {
 } from 'lucide-react'
 import { Avatar, type UI } from './ui'
 import { Inspection } from './inspection'
-import { cash, date, weapons, last, places } from './model'
+import { cash, date, weapons, last, places, soldierRole } from './model'
 import {
   caliber,
   calibers,
@@ -53,6 +55,8 @@ const icons = {
   Radio,
   Pack: Backpack,
   Dressing: Cross,
+  'Trauma bag': BriefcaseMedical,
+  Charge: Bomb,
 }
 type View = 'Stores' | 'Dealers' | 'Service'
 type Filter = Slot | 'All' | 'Ammo'
@@ -209,6 +213,24 @@ export function Armory({ ui }: { ui: UI }) {
                 {kg.toFixed(2)} / {limit} kg
               </b>
             </div>
+            {!s.medic && !s.demolition && actor?.equipment?.serial != null && (
+              <small>
+                {soldierRole(actor)} · {weapons[actor.gun].name}
+              </small>
+            )}
+            {s.medic && (
+              <small>
+                Medic ·{' '}
+                {items.some((i) => i.slot === 'Dressing') ? 'Dressings issued' : 'Needs dressings'} ·{' '}
+                {items.some((i) => i.slot === 'Trauma bag') ? 'Bag ready' : 'Bag optional'}
+              </small>
+            )}
+            {s.demolition && (
+              <small>
+                Demolition ·{' '}
+                {items.some((i) => i.slot === 'Charge') ? 'Charges ready' : 'Needs breach charges'}
+              </small>
+            )}
             <div className="loadBar">
               <div style={{ width: (100 * kg) / limit + '%' }} />
             </div>
@@ -222,7 +244,7 @@ export function Armory({ ui }: { ui: UI }) {
       )}
       <section className="panel kitList">
         <div className="kitTitle">
-          <h3>Loadout</h3>
+          <h3>{s?.medic ? 'Medic' : s?.demolition ? 'Demolition' : 'Loadout'}</h3>
           <span>{items.length} items</span>
         </div>
         {slots.map((slot) => {
@@ -235,7 +257,9 @@ export function Armory({ ui }: { ui: UI }) {
               ? group.length + ' mags · ' + roundCount(group) + ' rd'
               : slot === 'Dressing'
                 ? group.length + ' × dressing'
-                : spec(i).name
+                : slot === 'Charge'
+                  ? group.length + ' × charge'
+                  : spec(i).name
           return (
             <button
               key={slot}

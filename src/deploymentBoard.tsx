@@ -11,7 +11,17 @@ import {
 } from './deployment'
 import { groundPoint } from './flareView'
 import { conditionalStop, letters, type Operation } from './missionRoute'
-import { campaignRules, clock, clamp, last, places, weapons, type Plan } from './model'
+import {
+  campaignRules,
+  clock,
+  clamp,
+  last,
+  places,
+  soldierRole,
+  weapons,
+  type Plan,
+  type Rules,
+} from './model'
 import { Battle } from './sim'
 import { sites } from './sites'
 import { playable } from './terrain'
@@ -76,12 +86,14 @@ export function FieldBrief({ plan }: { plan: Plan }) {
 
 export function DeploymentBoard({
   plan,
+  rules = campaignRules,
   local,
   watch,
   close,
   start,
 }: {
   plan: Plan
+  rules?: Rules
   local?: boolean
   watch?: boolean
   close: () => void
@@ -89,7 +101,7 @@ export function DeploymentBoard({
 }) {
   // Build the same signed operation the simulation will use, without
   // advancing its clock, consuming stores or recording a deployment.
-  const [b] = useState(() => new Battle(plan, campaignRules))
+  const [b] = useState(() => new Battle(plan, rules))
   const dialog = useRef<HTMLDialogElement>(null)
   const map = useRef<HTMLDivElement>(null)
   const { bounds, terrain } = b
@@ -415,8 +427,9 @@ export function DeploymentBoard({
               <span>
                 {s.name}
                 <small>
-                  {weapons[s.gun].name} ·{' '}
-                  {i === 0 ? 'Leader' : s.medic ? 'Medic' : (s.role ?? 'Rifleman')}
+                  {weapons[s.gun].name} · {i === 0 && 'Leader · '}
+                  {soldierRole(s)}
+                  {s.role && s.role !== 'Flexible' && ' · ' + s.role}
                 </small>
               </span>
               {placed[i] ? <Check size={18} /> : <i />}

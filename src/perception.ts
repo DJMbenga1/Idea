@@ -1,3 +1,4 @@
+import { combatRole, targetFactors, type Suppression } from './combatRoles'
 import { confirmReport } from './social'
 import { edge } from './attributes'
 import { soundPath, stepRange, type Heard } from './acoustics'
@@ -502,6 +503,24 @@ function lose(b: Battle, u: Unit, c: Contact) {
     'Holding the last observed position to the ' + bearing(u, c) + '.',
   )
   if (u.target?.s.id === c.id) {
+    if (
+      combatRole(b, u) === 'Gunner' &&
+      u.burst > 0 &&
+      u.burstHeight != null &&
+      !u.moving &&
+      b.time - u.lastShot < 0.2 &&
+      distance(u, c) >= 10 &&
+      c.source === 'Sight'
+    ) {
+      u.suppression = {
+        x: c.x,
+        y: c.y,
+        lift: c.lift,
+        height: u.burstHeight,
+        until: b.time + 0.55,
+        remaining: Math.min(3, u.burst),
+      }
+    }
     finishResponse(b, u, 'Lost sight')
     u.target = undefined
     u.mind.carryAim = 0
@@ -573,6 +592,7 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
   c.cue = firing ? (facingMe ? 'Firing this way' : 'Firing') : v.moving ? 'Moving' : v.stance
   c.reasons = {
     'In sight': 85,
+    ...targetFactors(b, u, v, d, firing),
     'Requested sector': u.mind.team.requests.some((id) => distance(b.signals[id].point, c) < 5) ? 6 : 0,
     'Guarding this sector':
       u.mind.team.covering != null && b.signals[u.mind.team.covering].track === c.number ? 9 : 0,
@@ -686,6 +706,7 @@ export function perceive(b: Battle, u: Unit) {
         primary.cue + ' · ' + Math.round(distance(u, primary)) + ' m ' + bearing(u, primary) + '.',
       )
     }
+    u.suppression = undefined
     u.target = best
   }
   rank(b, u)
@@ -725,13 +746,13 @@ export function maintain(b: Battle, u: Unit) {
 }
 
 // Allow for the arc down to a low target, terrain height, crossing teammates and dispersion.
-export function blocked(b: Battle, u: Unit, v: Unit, origin: Point = u) {
+export function blocked(b: Battle, u: Unit, v: Unit | Suppression, origin: Point = u) {
   const range = distance(origin, v)
   if (range < 0.1) return false
   const c = (v.x - origin.x) / range,
     s = (v.y - origin.y) / range
   const muzzle = altitude(b.terrain, origin) + eyeHeight(u, b.time) - (u.stance === 'Prone' ? 0.1 : 0.18)
-  const target = altitude(b.terrain, v) + aimHeight(v, b.time)
+  const target = altitude(b.terrain, v) + ('height' in v ? v.height : aimHeight(v, b.time))
   const allowance =
     (0.019 + (20 - u.s.stats.Marksmanship) * 0.0014 + u.stress * 0.00023) * (u.moving ? 1.55 : 1)
   for (const mate of b.units) {

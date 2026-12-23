@@ -1,3 +1,4 @@
+import { chargeKg, bagKg } from './logistics'
 import { edge } from './attributes'
 import { impairment } from './care'
 import { clamp, magazineKg, weapons } from './model'
@@ -17,6 +18,8 @@ export function loadKg(u: Unit) {
     (u.s.plates ? 6 : 0) +
     (u.kit ? 0.3 : 0) +
     u.sparesMedical * 0.3 +
+    u.charges * chargeKg +
+    (u.traumaBag ? bagKg : 0) +
     boxes +
     (u.mag + u.ammo) * gun.roundWeight
   )
