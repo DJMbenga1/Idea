@@ -28,8 +28,8 @@ import type { Battle, Outcome, Unit } from './sim'
 export const ranks = ['Operator', 'Corporal', 'Sergeant', 'Staff sergeant', 'Warrant officer']
 export const thresholds = [0, 3, 10, 25, 50]
 export const medals = {
-  'Field Service': 'Completed ten deployments with Blackridge.',
-  'Veteran’s Star': 'Completed fifty deployments with Blackridge.',
+  'Field Service': 'Completed ten deployments with the company.',
+  'Veteran’s Star': 'Completed fifty deployments with the company.',
   Lifesaver: 'Evacuated a casualty from the field.',
   'Distinguished Service': 'Earned a rating of 9.0 or more on a successful contract.',
   'Cross of Merit': 'Treated another person while wounded on the same operation.',
@@ -185,7 +185,7 @@ export function enlist(c: Company, s: Soldier) {
     f,
     c.day,
     'Service',
-    s.id < 2 ? 'Founded Blackridge' : 'Signed with Blackridge',
+    s.id < 2 ? 'Founded the company' : 'Signed with the company',
     s.origin + ' · ' + cash(s.pay) + ' a day · ' + biography(s).posting,
   )
 }
@@ -252,7 +252,7 @@ export function restoreCareers(c: Company) {
         f,
         f.joined,
         'Service',
-        s.id < 2 ? 'Founded Blackridge' : 'Signed with Blackridge',
+        s.id < 2 ? 'Founded the company' : 'Signed with the company',
         biography(s).posting,
       )
     entry(
@@ -673,13 +673,13 @@ export function bondChange(
       'Recent operations strained their relationship.',
     )
 }
-export function historyText(s: Soldier, f: File) {
+export function historyText(s: Soldier, f: File, company: string) {
   const first = f.tours[0],
     best = f.tours.reduce<Tour | undefined>((a, t) => (!a || t.grade > a.grade ? t : a), undefined)
   const wins = f.tours.filter((t) => t.outcome === 'Secured').length
   const opener =
     f.joined === 1 && s.id < 2
-      ? last(s) + ' co-founded Blackridge.'
+      ? last(s) + ' co-founded ' + company + '.'
       : last(s) + ' came from ' + s.origin + '.'
   if (!first || !best) return opener + ' ' + biography(s).bio
   const high =

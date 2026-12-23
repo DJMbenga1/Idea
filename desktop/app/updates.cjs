@@ -45,11 +45,11 @@ async function download(request, name, limit) {
 }
 
 async function stageUpdate(dir, current, request = fetch) {
-  const manifest = JSON.parse((await download(request, 'Blackridge.json', 4096)).toString())
+  const manifest = JSON.parse((await download(request, 'Drevnik86.json', 4096)).toString())
   if (!valid(manifest, current.build)) return
   const { build, sha256 } = manifest
   const html =
-    sha256 === current.sha256 ? current.html : await download(request, 'Blackridge.html', maxSize)
+    sha256 === current.sha256 ? current.html : await download(request, 'Drevnik86.html', maxSize)
   if (!html.length || digest(html) !== sha256) throw new Error('Game checksum mismatch')
 
   await mkdir(dir, { recursive: true })

@@ -142,7 +142,7 @@ export function CivilDesk({ ui, job, close }: { ui: UI; job?: Mission; close: ()
       <div className="cdStrip">
         <span className="cdBadge" aria-hidden="true" />
         <div>
-          <label>Vardania · Northern district / CD–04</label>
+          <label>Drevnik · Northern district / CD–04</label>
           <h2>{sector ? sector.location + ' · Blackout order' : 'District all clear'}</h2>
         </div>
         <span className="spacer" />

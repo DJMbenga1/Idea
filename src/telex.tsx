@@ -66,7 +66,7 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
   return (
     <article className="telexPaper">
       <div className="telexHead">
-        <Radio size={18} /> BR / {m.link} · {date(m.day)} <span className="spacer" />
+        <Radio size={18} /> {c.companyName} / {m.link} · {date(m.day)} <span className="spacer" />
         <button
           title={m.starred ? 'Remove bookmark' : 'Bookmark'}
           onClick={() => change((d) => (d.inbox[index].starred = !m.starred))}

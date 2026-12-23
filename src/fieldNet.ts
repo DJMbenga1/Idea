@@ -5,8 +5,8 @@ import { stations } from './liaison'
 
 // Captions and the optional English voice bank share this script.
 export const fieldLines = {
-  Cedar: ['Radio check', 'Blackridge, this is Cedar. You are clear to move.'],
-  Volna: ['Radio check', 'Blackridge, Volna here. Begin the operation.'],
+  Cedar: ['Radio check', 'Kestrel, this is Cedar. You are clear to move.'],
+  Volna: ['Radio check', 'Kestrel, Volna here. Begin the operation.'],
   Contact: ['First contact', 'Contact. Patrol in sight.'],
   Hold: ['Hold order', 'Copy. Holding here.'],
   Advance: ['Advance order', 'Roger. Moving up.'],
@@ -57,7 +57,7 @@ export const liaisonCall = (cue: Cue) => ['Cedar', 'Volna', 'SuccessUS', 'Succes
 export function sender(m: Mission, call: FieldCall, team: Soldier[]) {
   if (liaisonCall(call.cue)) return stations[m.client].call
   const operator = team.find((s) => s.id === call.subject)
-  return operator ? last(operator) : 'Blackridge'
+  return operator ? last(operator) : 'Kestrel'
 }
 
 export type PlotPoint = [tick: number, x: number, y: number]

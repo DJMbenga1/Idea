@@ -177,7 +177,7 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
       const reason = harmed
         ? 'Hit ' + last(harmed.s) + ' by mistake.'
         : first
-          ? 'First confirmed kill with Blackridge.'
+          ? 'First confirmed kill with the company.'
           : 'A difficult engagement stayed with him.'
       const tr = mark('Second thoughts', harmed ? 68 : empathy >= 55 ? 48 : 29, reason)
       if (harmed || tr.count % 2 === 0) change('Initiative', -1, 'More reluctant to commit to a shot')

@@ -180,7 +180,7 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
     >
       <div className="fileShell">
         <div className="fileTop">
-          <span>Blackridge / Off duty</span>
+          <span>{c.companyName} / Off duty</span>
           <b>{date(c.day)}</b>
           <button aria-label="Close" onClick={close}>
             Esc <X size={16} />
@@ -268,7 +268,7 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
                 </h2>
                 <p>
                   {a.id + b.id === 1
-                    ? 'They arrived in Vardania as close friends.'
+                    ? 'They arrived in Drevnik as close friends.'
                     : shared.length
                       ? 'They served together on ' + shared.at(-1)!.name + '.'
                       : 'They have yet to deploy together.'}

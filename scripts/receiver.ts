@@ -8,7 +8,7 @@ import { fieldLines, fieldClip, type Cue } from '../src/fieldNet'
 mkdirSync('src/airwaves', { recursive: true })
 function record(id: string, voice: string, caption: string) {
   const text = caption
-    .replaceAll('Vardania', 'Var day nia')
+    .replaceAll('Drevnik', 'Drev nick')
     .replaceAll('Volna', 'Vol nah')
     .replaceAll('Vympel', 'Vim pell')
   // The handset's band pass is baked into the clip. Live tuning noise

@@ -56,7 +56,7 @@ import { Freight } from './freightBoard'
 import { Shortwave } from './receiver'
 import { openFreight } from './freight'
 import { FieldManual } from './fieldManual'
-import { CommandMenu, SaveControls, Insignia } from './commandMenu'
+import { CommandMenu, CompanyForm, SaveControls, Insignia } from './commandMenu'
 import { readSlot, writeSlot, slots } from './saves'
 import './command.css'
 
@@ -103,12 +103,13 @@ type Dialog =
   | 'settings'
   | 'advance'
   | 'reset'
+  | 'rename'
   | 'profile'
 // The optional veteran edition opens a simulated squad in its own save slot.
 const example = document.getElementById('example-company')?.textContent
 const storage = slots(!!example)
-function initialCompany() {
-  return example ? loadCompany(example) : createCompany()
+function initialCompany(name: string) {
+  return example ? { ...loadCompany(example), companyName: name } : createCompany(undefined, name)
 }
 
 function App({
@@ -382,7 +383,8 @@ function App({
         <header className="systemLine">
           <button className="brand" onClick={() => go('Overview')}>
             <Insignia />
-            Blackridge{example && <span> / Veteran</span>}
+            <b title={c.companyName}>{c.companyName}</b>
+            {example && <span> / Veteran</span>}
           </button>
           <span className="spacer" />
           {(c.management.work.USA > 0 || c.management.work.USSR > 0) && (
@@ -639,7 +641,7 @@ function App({
         dialog(
           'Settings',
           <>
-            <h3>Campaign</h3>
+            <h3 className="slotName">{c.companyName}</h3>
             <p>
               Day {c.day} · Rank {rank(c.rep)} · {c.victories} victories
               <br />
@@ -647,6 +649,9 @@ function App({
                 ? 'Autosave on · Ctrl+S saves a separate copy.'
                 : 'Progress is kept only in this tab.'}
             </p>
+            <button className="secondary wide" onClick={() => show('rename')}>
+              Rename company
+            </button>
             <button className="secondary wide" onClick={() => show('manual')}>
               Read field manual
             </button>
@@ -655,31 +660,31 @@ function App({
             </button>
           </>,
         )}
-      {modal === 'reset' &&
-        dialog(
-          example ? 'Restore the veteran campaign?' : 'Start a new campaign?',
-          <>
-            <p>
-              {example
-                ? 'This discards your changes to the example squad and returns to Voss’s fiftieth deployment. Your regular company has a separate save.'
-                : 'This replaces your current company, including its personnel, history and replays.'}
-            </p>
-            <div className="actions">
-              <button className="secondary" onClick={close}>
-                Cancel
-              </button>
-              <button
-                className="primary"
-                onClick={() => {
-                  setCompany(initialCompany())
-                  go('Overview')
-                }}
-              >
-                Start over
-              </button>
-            </div>
-          </>,
-        )}
+      {modal === 'rename' && (
+        <CompanyForm
+          current={c.companyName}
+          close={close}
+          submit={(name) => {
+            change((d) => (d.companyName = name))
+            close()
+          }}
+        />
+      )}
+      {modal === 'reset' && (
+        <CompanyForm
+          veteran={!!example}
+          warning={
+            example
+              ? 'This replaces your autosave with Voss’s veteran campaign. Your regular company has a separate save.'
+              : 'This replaces your current company, including its personnel, history and replays. Your manual save stays available.'
+          }
+          close={close}
+          submit={(name) => {
+            setCompany(initialCompany(name))
+            go('Overview')
+          }}
+        />
+      )}
       {modal === 'advance' &&
         dialog(
           'Advance to ' + date(c.day + 1) + '?',
@@ -751,7 +756,7 @@ function App({
 function Router() {
   const [hash, route] = useState(location.hash)
   const [initial] = useState(() => readSlot(storage.auto, storage.previous))
-  const [company, setCompany] = useState(() => initial.company ?? initialCompany())
+  const [company, setCompany] = useState<Company>(() => initial.company ?? initialCompany(''))
   const [started, start] = useState(false)
   const [playing, play] = useState(false)
   const [profile, showProfile] = useState(false)
@@ -770,6 +775,12 @@ function Router() {
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])
+  function enter(c: Company, veteran: boolean) {
+    setCompany(c)
+    showProfile(veteran)
+    start(true)
+    play(true)
+  }
   if (hash === '#playground') return <Playground fromMenu={!playing} />
   if (!playing)
     return (
@@ -777,13 +788,8 @@ function Router() {
         slot={started ? { company, error: saved ? undefined : 'unavailable' } : initial}
         veteran={!!example}
         manualKey={storage.manual}
-        enter={(c) => {
-          if (c) setCompany(c)
-          else if (started || initial.company) setCompany(initialCompany())
-          showProfile(!!example && !c)
-          start(true)
-          play(true)
-        }}
+        enter={(c) => enter(c, false)}
+        start={(name) => enter(initialCompany(name), !!example)}
       />
     )
   return (

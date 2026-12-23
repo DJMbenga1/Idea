@@ -79,7 +79,7 @@ type Props = {
 }
 const pct = (a: number, b: number) => (b ? Math.round((a * 100) / b) + '%' : '—')
 const avg = (t: Tour[]) => (t.length ? (t.reduce((a, v) => a + v.grade, 0) / t.length).toFixed(1) : '—')
-const idCode = (s: Soldier) => 'BR–' + String(s.id + 1).padStart(4, '0')
+const idCode = (s: Soldier) => 'HQ–' + String(s.id + 1).padStart(4, '0')
 const ribbons = Object.keys(medals) as Medal[]
 function Ribbon({ medal }: { medal: Medal }) {
   return (
@@ -191,7 +191,7 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
       <div className="fileColumns">
         <section>
           <h3>
-            Before Blackridge<span>{f.serviceYears} years</span>
+            Prior service<span>{f.serviceYears} years</span>
           </h3>
           <b>{bg.posting}</b>
           <p>{bg.bio}</p>
@@ -582,7 +582,7 @@ function Career(p: Props & { day?: number }) {
         <h3>
           Service history<span>{idCode(s)}</span>
         </h3>
-        <p>{historyText(s, f)}</p>
+        <p>{historyText(s, f, p.ui.c.companyName)}</p>
         {f.tours.length < s.ops && (
           <p className="fileNote">
             Details survive for {f.tours.length} of {s.ops} deployments in the previous save.
@@ -993,7 +993,7 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
           <div className="fileItem">
             <time>{date(1)}</time>
             <b>Founding partners</b>
-            <small>Voss and Hayes arrived in Vardania as close friends.</small>
+            <small>Voss and Hayes arrived in Drevnik as close friends.</small>
           </div>
         )}
       </section>
@@ -1381,8 +1381,8 @@ function Contract({ s, f, ui, active, candidate }: Props) {
             (e) =>
               e.kind === 'Contract' ||
               e.kind === 'Promotion' ||
-              e.title === 'Signed with Blackridge' ||
-              e.title === 'Founded Blackridge',
+              e.title === 'Signed with the company' ||
+              e.title === 'Founded the company',
           )
           .reverse()
           .map((e, i) => (
@@ -1468,7 +1468,7 @@ export function Dossier({
     >
       <div className="fileShell">
         <div className="fileTop">
-          <span>Blackridge / Personnel file</span>
+          <span>{c.companyName} / Personnel file</span>
           <b>{idCode(s)}</b>
           {p.active && <button onClick={() => ui.barracks(s.id)}>[B] Barracks</button>}
           <button aria-label="Previous operator" onClick={() => shift(-1)}>

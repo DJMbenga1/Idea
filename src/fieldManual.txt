@@ -2,10 +2,11 @@
 
 # Quick start
 
-Blackridge starts in Vardania on 14 March 1986. You command two operators with $8,000 in company
+Your campaign starts in Drevnik on 14 March 1986. You command two operators with $8,000 in company
 funds. Reach rank five while keeping the company solvent.
 
-Choose New game. On Overview, point to a contract or use the up and down arrows to see the district.
+Choose New game and enter a company name of up to 32 characters. At base, press S and choose
+Rename company to change it. On Overview, point to a contract or use the arrows to see the district.
 Press Enter to review the operation. Pick a low-risk patrol for your first deployment.
 
 Check your team and orders, then choose Deploy squad. Place your operators in the gold strip or
@@ -51,12 +52,15 @@ Only deployed operators earn allowances. Confidence or loyalty below 40 hurts mo
 shorten medical leave and rehabilitation helps injured limbs recover. Permanent damage can limit
 training.
 
-# Vardania, March 1986
+# Drevnik, March 1986
 
-War broke out when the Soviet Army crossed the Orna. U.S. troops are fighting back. Blackridge is an
-independent private military company. Each army normally offers two jobs, including one small
-patrol. A two-day agreement reserves tomorrow if you win the first stage. Refit and deploy again for
-a completion premium, or rest to break the agreement at a cost of one point of standing.
+Voss taught night navigation in the infantry. Hayes was an airborne signalman. Their first clients
+in Drevnik hired them to train guards and escort civilian convoys. Last night Hayes took the last
+convoy over the Orna before Soviet armour closed the road. This morning both armies are calling.
+
+You run an independent private military company. Each army normally offers two jobs, including one
+small patrol. A two-day agreement reserves tomorrow if you win the first stage. Refit and deploy
+again for a completion premium, or rest to break the agreement at a cost of one point of standing.
 
 A win adds two points of standing with your client and costs one with the enemy. Failure or
 withdrawal costs one with the client. Each point changes that army’s offers by 5%, up to 20% in
@@ -86,10 +90,10 @@ night that followed.
 Press F for the Contracts sheet. Each envelope shows who is paying and the fee on offer. CEDAR is
 Major Harlan of the U.S. Army. VOLNA is Major Sokolov of the Soviet Army. Either can hire you behind
 enemy lines. Match the number on a telex to the campaign day and four-digit grid square. Radio
-Vardania reports changes of control on the district wire.
+Drevnik reports changes of control on the district wire.
 
 Rival companies, neighbouring garrisons and Parliament shift the pressure bar every night, even when
-Blackridge rests. A push into either coloured end takes the sector. A garrison losing most of its
+your company rests. A push into either coloured end takes the sector. A garrison losing most of its
 advantage withdraws. Newly visited sectors get two nights of respite.
 
 Shortages and displacement raise larger contracts’ fees. Supply and trust cut dealer freight costs.
@@ -97,7 +101,7 @@ Shelter civilians to earn trust and contacts. Structural damage drives families 
 Recruit sources on the map or complete reconnaissance to reveal rival moves and face one fewer
 hostile on larger jobs.
 
-# Build Blackridge
+# Build your company
 
 Start with a pair of founders. Open a contract, choose your field team and deploy. The goal is to
 reach rank five while staying solvent. Every 30 reputation points unlock another rank and larger
@@ -608,10 +612,10 @@ At base, press R or click Field radio to switch on the receiver. Tune with the w
 right arrows. Use the up and down arrows to step through the calls on a channel. Space replays a
 call. M mutes the receiver and keeps the transcript. Escape switches it off.
 
-Preset 1 carries Radio Vardania. Presets 2 and 3 carry CEDAR and VOLNA orders. Review a contract
-directly from its call. Preset 4 connects the district offices. When a source is active, you hear
-its patrol report instead. Opening the radio in a briefing tunes to the client. Opening it on the
-map tunes to the selected sector.
+Your radio call sign is Kestrel. Preset 1 carries Radio Drevnik. Presets 2 and 3 carry CEDAR and
+VOLNA orders. Review a contract directly from its call. Preset 4 connects the district offices.
+When a source is active, you hear its patrol report instead. Opening the radio in a briefing tunes
+to the client. Opening it on the map tunes to the selected sector.
 
 On Overview, point to a contract or use the up and down arrows to see the sector’s reconnaissance
 photograph. Photographs are from the opening morning of the war.

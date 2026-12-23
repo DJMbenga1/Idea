@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 
-const profile = await mkdtemp(join(tmpdir(), 'blackridge-test-'))
+const profile = await mkdtemp(join(tmpdir(), 'drevnik86-test-'))
 const [executablePath, ...args] = process.argv.slice(2)
 const game = await electron.launch({
   executablePath: resolve(executablePath),
@@ -15,6 +15,7 @@ try {
   const page = await game.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.locator('#root > *').first().waitFor()
+  assert.equal(await page.locator('.commandMenu h1').textContent(), "Drevnik '86")
   assert.equal(page.url(), 'blackridge://game/')
   assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
   await page.getByRole('button', { name: 'Playground', exact: true }).click()
@@ -92,6 +93,10 @@ try {
   await page.getByRole('button', { name: 'New game', exact: true }).waitFor()
   await page.reload()
   await page.getByRole('button', { name: 'New game', exact: true }).click()
+  const company = 'Overseas Liaison Services'
+  await page.getByLabel('Company name', { exact: true }).fill(company)
+  await page.getByRole('button', { name: 'Start campaign' }).click()
+  assert.equal(await page.locator('.systemLine .brand b').textContent(), company)
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.includes('combined')))
   for (const [width, height] of [
     [1280, 720],
@@ -143,7 +148,7 @@ try {
     await replay.waitFor()
     await page.keyboard.press('Escape')
     await replay.waitFor({ state: 'hidden' })
-    console.log('Launched Blackridge and checked radio controls at', width, height)
+    console.log("Launched Drevnik '86 and checked radio controls at", width, height)
   }
 } finally {
   await game.close()

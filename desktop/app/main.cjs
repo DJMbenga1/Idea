@@ -1,13 +1,22 @@
 const { app, BrowserWindow, Menu, protocol, session } = require('electron')
+const { existsSync } = require('node:fs')
 const { readFile } = require('node:fs/promises')
 const path = require('node:path')
 const { loadGame, stageUpdate } = require('./updates.cjs')
-const bundled = require('./Blackridge.json')
+const bundled = require('./Drevnik86.json')
 
 const url = 'blackridge://game/'
 protocol.registerSchemesAsPrivileged([
   { scheme: 'blackridge', privileges: { standard: true, secure: true } },
 ])
+
+// Electron normally derives the profile from productName. Keep existing saves
+// and the update cache together, while respecting explicit test profiles.
+const legacyProfile = path.join(app.getPath('appData'), 'Blackridge')
+if (!app.commandLine.hasSwitch('user-data-dir') && existsSync(legacyProfile)) {
+  app.setPath('userData', legacyProfile)
+  app.setPath('sessionData', legacyProfile)
+}
 
 // Keep one writer for campaign saves and the update cache.
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -24,7 +33,7 @@ else {
 async function start() {
   const dir = path.join(app.getPath('userData'), 'updates')
   const game = await loadGame(dir, bundled)
-  game.html ??= await readFile(path.join(__dirname, 'Blackridge.html'))
+  game.html ??= await readFile(path.join(__dirname, 'Drevnik86.html'))
 
   // Keep the same storage origin across upgrades and never load remote pages.
   protocol.handle('blackridge', (request) => {

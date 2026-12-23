@@ -12,8 +12,8 @@ function game(build, text) {
 
 function server({ build, sha256, html }) {
   return async (url) => {
-    if (url.endsWith('Blackridge.json')) return Response.json({ build, sha256 })
-    assert.ok(url.endsWith('Blackridge.html'))
+    if (url.endsWith('Drevnik86.json')) return Response.json({ build, sha256 })
+    assert.ok(url.endsWith('Drevnik86.html'))
     return new Response(html)
   }
 }
@@ -22,7 +22,7 @@ const bundled = game(10, 'original')
 const next = game(11, 'updated')
 
 async function cache(t) {
-  const dir = await mkdtemp(join(tmpdir(), 'blackridge-'))
+  const dir = await mkdtemp(join(tmpdir(), 'drevnik86-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   return dir
 }
@@ -58,7 +58,7 @@ test('an older, invalid or unchanged release never triggers a game download', as
   const dir = await cache(t)
   for (const build of [1, 10, '11', 12]) {
     await stageUpdate(dir, bundled, async (url) => {
-      assert.ok(url.endsWith('Blackridge.json'))
+      assert.ok(url.endsWith('Drevnik86.json'))
       return Response.json({ build, sha256: bundled.sha256 })
     })
   }

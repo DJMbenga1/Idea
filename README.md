@@ -1,15 +1,15 @@
-# Blackridge · Vardania 1986
+# Drevnik '86
 
-> **Desktop only.** Blackridge is designed for a desktop or laptop computer with a keyboard and mouse. Use a browser window of 1280 × 720 or larger. Phones and tablets are unsupported.
+> **Desktop only.** Drevnik '86 is designed for a desktop or laptop computer with a keyboard and mouse. Use a browser window of 1280 × 720 or larger. Phones and tablets are unsupported.
 
-A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. The campaign starts on 14 March 1986 with two founders and $8,000.
+A single-player browser game about running an independent private military company during a fictional U.S.–Soviet war. On 14 March 1986, Soviet forces cross the Orna in Drevnik. Start with two founders and $8,000.
 
-## Download Blackridge
+## Download Drevnik '86
 
 | Platform | First launch |
 | --- | --- |
-| [Apple Silicon Mac](https://github.com/DJMbenga1/Idea/releases/latest/download/Blackridge-Mac-Apple-Silicon.zip) | Unzip, then drag **Blackridge.app** to Applications and open it. |
-| [Windows x64](https://github.com/DJMbenga1/Idea/releases/latest/download/Blackridge-Windows-x64.zip) | Extract the whole ZIP. Keep the files together and run **Blackridge.exe**. |
+| [Apple Silicon Mac](https://github.com/DJMbenga1/Idea/releases/latest/download/Drevnik86-Mac-Apple-Silicon.zip) | Unzip, then drag **Drevnik '86.app** to Applications and open it. |
+| [Windows x64](https://github.com/DJMbenga1/Idea/releases/latest/download/Drevnik86-Windows-x64.zip) | Extract the whole ZIP. Keep the files together and run **Drevnik '86.exe**. |
 
 Both apps include the game and work offline. They have no verified publisher signature or Apple notarization, so your system may warn on first launch. The [latest release](https://github.com/DJMbenga1/Idea/releases/latest) includes SHA-256 checksums.
 
@@ -19,7 +19,9 @@ Each successful desktop build on `main` refreshes both links. At launch, the app
 
 ## Main menu and saves
 
-Select **New game** to form a company. Use the mouse or **↑ / ↓** and **Enter** on the title screen. **M** opens the searchable field manual. At base, press **D** for the command directory. You can still use each section’s shortcut directly.
+Select **New game**, enter a company name of up to 32 characters and choose **Start campaign**. The name appears on contracts, messages and personnel records. On the radio your call sign is **Kestrel**. At base, press **S** and choose **Rename company** to change the name without restarting. Older saves open as **Field Services Ltd**. Each save keeps its own company name.
+
+Use the mouse or **↑ / ↓** and **Enter** on the title screen. **M** opens the searchable field manual. At base, press **D** for the command directory. You can still use each section’s shortcut directly.
 
 - **Continue game** resumes the latest autosave. **Menu** returns to the title screen. **Esc** closes an open file or camera mode first.
 - **Save game** or **Ctrl+S** (**⌘S** on Mac) updates one separate manual save, at base or on deployment. **Load game** restores that copy. Starting over and loading a save replace the autosave after confirmation.
@@ -50,7 +52,7 @@ The district’s needs determine the mission. Convoys favor transport routes, vi
 
 **Try a major operation.** Choose **Playground** from the main menu or press **P** at headquarters. Choose **Drava Pass** under Terrain, **Pine Hollow** under Site and **Major operation** under Battlefield. Select **Deploy squad**. Change the seed to regenerate the same type of terrain. The Playground reveals both sides for testing. Changing the seed, field size, site or district clears custom cover. Choose **Original layout** for the earlier camera and combat demonstrations below. Scripted Lifeline and triage exercises keep their fixed setups.
 
-## Phase 5 · A living Vardania
+## Phase 5 · A living Drevnik
 
 **On the morning watch**, point to a contract or use **↑ / ↓** on Overview to bring up the corresponding reconnaissance photograph. These are four archived frames from 14 March. The morning report and sector file track current conditions. Signed figures include yesterday’s deployment and the night that followed. A hollow marker on the pressure bar shows yesterday’s front.
 
@@ -58,7 +60,7 @@ The district’s needs determine the mission. Convoys favor transport routes, vi
 
 | Preset | What comes over the air |
 | --- | --- |
-| 1 · Radio Vardania | The morning news, changes of control and Parliament’s latest measures. |
+| 1 · Radio Drevnik | The morning news, changes of control and Parliament’s latest measures. |
 | 2 · CEDAR | American contracts and the one-time Lifeline rescue while available. |
 | 3 · VOLNA | Soviet contracts. Both liaison channels respect two-day agreements. |
 | 4 · District net | Local shelter and supply reports. An active source calls in rival movements for that sector. |
@@ -71,13 +73,13 @@ Opening the set from a briefing tunes to its order. Opening it on the map tunes 
 
 Press **0** at base for the Orna district map. Click a sector or use the arrow keys, turn the wheel to zoom and click the zoom readout to reset. The **Front** sheet marks garrisons with crossed rectangles and contested ground with diamonds. Longer arrows show greater pressure from the U.S. Army in blue or the Soviet Army in red.
 
-Press **F** to switch to the **Contracts** sheet. The envelopes show who will pay Blackridge to operate in each sector, even behind enemy lines. Major Harlan uses **CEDAR** for U.S. orders. Major Sokolov uses **VOLNA** for Soviet orders. Follow a telex from briefing to field monitor and debrief by its call sign, day and map grid. For example, **VOLNA 001/3473** is the first day’s Soviet order at Belov Mill.
+Press **F** to switch to the **Contracts** sheet. The envelopes show who will pay your company to operate in each sector, even behind enemy lines. Major Harlan uses **CEDAR** for U.S. orders. Major Sokolov uses **VOLNA** for Soviet orders. Follow a telex from briefing to field monitor and debrief by its call sign, day and map grid. For example, **VOLNA 001/3473** is the first day’s Soviet order at Belov Mill.
 
-Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Check the district wire for rival activity and compare the next morning’s front, freight rate and contracts. Radio Vardania covers Parliament and the front. After a deployment, local shelters report how many residents found beds or need help.
+Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Check the district wire for rival activity and compare the next morning’s front, freight rate and contracts. Radio Drevnik covers Parliament and the front. After a deployment, local shelters report how many residents found beds or need help.
 
 - **The war advances one day per deployment or rest.** Northstar works for the U.S. Army and Vympel Group works for the Soviet Army. They attempt to open supply routes and move to neighbouring sectors. Taking a job where a rival is active blocks its operation. Control changes when pressure reaches a coloured end of the bar. Neighbouring garrisons reinforce each other, but a long front stretches an army’s reserves. A weakening garrison can withdraw before the other army takes over. A sector you visit gets two nights of respite.
 - **Politics and trade affect the field.** Parliament changes policy every three days. The Home Guard backs the Americans and the Workers’ Front favours the Soviets. Control, shortages and VIP missions influence their strength. Strikes, curfews, levies and relief corridors affect supplies or civilian movements. Each sector supplies a dealer. Better stocks and trust lower freight costs after opening day.
-- **People remember.** Local trust, displaced residents and supply change after operations. Structural damage can offset a victory. The debrief records the immediate effects, then overnight trade and population movements appear on the map. Sources cost less where Blackridge is trusted. They report rival movements and let a larger deployment bypass one hostile without reducing pay.
+- **People remember.** Local trust, displaced residents and supply change after operations. Structural damage can offset a victory. The debrief records the immediate effects, then overnight trade and population movements appear on the map. Sources cost less where your company is trusted. They report rival movements and let a larger deployment bypass one hostile without reducing pay.
 - **Contracts reflect local needs.** Shortages and displacement raise larger fees. Moderate contracts cover two consecutive deployments. Winning the first reserves the second day for the same client in that sector. Refit or change personnel overnight. Winning the second earns a $1,600 premium before the standing adjustment. Resting instead forfeits that stage and costs one standing point. A field loss ends the agreement. Both liaison offices resume normal offers afterward.
 - **Saves and recordings.** Existing companies keep their sector flags, battlefield damage, operation history and live orders. Local conditions start on the day of migration. Replays use the signed objective and leave the campaign alone. Time stops when the game is closed.
 
@@ -369,7 +371,7 @@ Each departure reaches Orna the next morning. Orders from one supplier on the sa
 - Pay a neutral carrier 10% of the invoice, rounded up with a $40 minimum. Delivery takes two more days.
 - Return the shipment for an 80% credit. This also happens if the reply deadline passes after two days.
 
-The routes, schedules, rates and clearance rules are fictional assumptions for Vardania.
+The routes, schedules, rates and clearance rules are fictional assumptions for Drevnik.
 
 **Magazine issue.** The 7.62×39 AKM and RPK accept both 30- and 40-round boxes. The magazine’s serial, capacity and remaining rounds follow it through swaps and battlefield handovers. Combat rules from v0.9.9 onward support these magazines. Older recordings and battles in progress retain their original supply. Legacy 45-round RPK magazines convert to 40 rounds with the surplus returned to loose stores, after check-in if a battle is underway.
 
@@ -643,7 +645,7 @@ At 7.325 seconds, Voss checks a contact in the first run and advances in the sec
 
 Select a name in **Personnel**, a debrief or the duty roster. Applicants have a file under **Recruitment**. Choose **Profile** for kit and development, **Character** for personality, relationships and outlook, or **Service** for career, debrief, field tapes and statistics. Use **[** and **]** to move between people and **Esc** to close a file. A soldier keeps the same record during captivity, after medical retirement and after death. If the company folds, open **Service archive** on the final screen.
 
-- **Profile** shows the posting and personal history each operator brought to Blackridge, a staff assessment and three strengths per discipline. Select **All skills** for all 24 grades across Combat, Mental and Physical. Select a grade to see its effect. Changes beside each grade are measured since the file opened. Endurance is a long-term attribute. Fitness is today's readiness.
+- **Profile** shows the posting and personal history each operator brought to the company, a staff assessment and three strengths per discipline. Select **All skills** for all 24 grades across Combat, Mental and Physical. Select a grade to see its effect. Changes beside each grade are measured since the file opened. Endurance is a long-term attribute. Fitness is today's readiness.
 - **Career** keeps every new deployment, the people present, field contributions, weapons, awards, pay agreements and major events. Search by operation, location or teammate, or filter for a type of event. Select a ribbon for its citation. **Read in order** groups the record into chapters of ten deployments. **Download record** saves a printable HTML copy. The copy contains the visible career history and cannot be loaded as a campaign.
 - **Statistics** breaks performance down by weapon, activity and outcome. Select a bar in the last 50 field ratings to open that operation. The service log outlives the rolling window of 30 full replays.
 - **Relationships** tracks shared deployments, friendship and strain from each operator's perspective. A teammate's name opens his file. Leadership, stress, repeated support and caring for casualties can all change a soldier's temperament.
@@ -674,7 +676,7 @@ The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring
 - **Watch the front.** On capture, escort, facility, recovery and village assignments, victory puts the sector under the client's control. Defeat or withdrawal gives it to the opposing army. A timeout leaves it contested. Other tasks leave control unchanged.
 - **Manage both rates.** Winning adds two standing points with the client and subtracts one with the enemy. Losses cost one point with the client. A partial rescue preserves standing. Each point changes that army’s payout by 5% of base pay, capped at ±20%. Resting leaves both rates unchanged unless you abandon a second stage. The briefing previews a win and each report preserves its own rates.
 - **Command by radio.** American patrols favour CAR-15s and M14s. Soviet patrols favour AKMs and RPKs. Mixed patrols and your company can use weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
-- **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
+- **Save locally.** Campaigns retain the original `blackridge.company.1986.v1` storage prefix so existing saves still load. The 2005 save stays intact. The playground still uses its own settings.
 
 ## Soldier appearances
 
@@ -1079,7 +1081,7 @@ Use the default scenario with **Pairs only** on both sides and both radios on **
 
 ## Soldiers and field care
 
-Blackridge contractors wear mixed surplus fatigues, soft caps, bush hats and knit watch caps. Each portrait has a consistent outfit across contracts and replays. The squad leader carries a radio with a whip antenna. Equipping armor adds a flak vest. American patrols wear woodland camouflage and covered helmets, while Soviet patrols wear khaki and plain steel helmets. Clothing and headgear are cosmetic.
+Your contractors wear mixed surplus fatigues, soft caps, bush hats and knit watch caps. Each portrait has a consistent outfit across contracts and replays. The squad leader carries a radio with a whip antenna. Equipping armor adds a flak vest. American patrols wear woodland camouflage and covered helmets, while Soviet patrols wear khaki and plain steel helmets. Clothing and headgear are cosmetic.
 
 Select a soldier in the playground setup to rotate the same model used in battle. Click **Inspect equipment** for a close view.
 
@@ -1134,7 +1136,7 @@ npm run dev
 | `npm run balance` | Run 224 seeded battles for a balance comparison |
 | `npm run build` | Type-check and compile the web app into dist |
 | `npm run preview` | Serve the latest build locally |
-| `npm run standalone` | Build and inline all assets into dist/Blackridge.html |
+| `npm run standalone` | Build and inline all assets into dist/Drevnik86.html |
 
 ## Simulation checks
 

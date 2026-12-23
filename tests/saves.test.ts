@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { advance, createCompany, offers } from '../src/campaign'
+import { advance, normalizeCompanyName, createCompany, companyNameLimit, offers } from '../src/campaign'
+import { serviceBook } from '../src/serviceBook'
 import { campaignRules, type Plan } from '../src/model'
 import { Battle, hz, resume } from '../src/sim'
 import { readSlot, slots, writeSlot } from '../src/saves'
@@ -116,4 +117,42 @@ test('full or disabled storage reports failure without deleting the last good sa
     throw new Error('Blocked')
   }
   assert.deepEqual(readSlot(regular.auto, regular.previous), { error: 'unavailable' })
+})
+
+test('company names stay independent across saves, including names that resemble old recruits', (t) => {
+  storage(t)
+  const c = createCompany(123, '  Mira   & Sons <West>  ')
+  assert.equal(c.companyName, 'Mira & Sons <West>')
+  assert.equal(normalizeCompanyName('  '), '')
+  assert.equal(normalizeCompanyName('Z'.repeat(64)).length, companyNameLimit)
+  assert.ok(writeSlot(regular.manual, c))
+  c.companyName = 'Nora Security'
+  assert.ok(writeSlot(regular.auto, c))
+  const restored = readSlot(regular.manual).company!
+  assert.equal(restored.companyName, 'Mira & Sons <West>')
+  assert.equal(readSlot(regular.auto).company?.companyName, 'Nora Security')
+  const record = serviceBook(restored, restored.team[0])
+  assert.match(record, /Mira &amp; Sons &lt;West&gt; \/ Service record/)
+  assert.ok(!record.includes('<West>'))
+  assert.deepEqual(offers(restored), offers(c))
+})
+
+test('a pre-naming company resumes without rewriting the original file', (t) => {
+  const device = storage(t)
+  const old = createCompany(79)
+  Reflect.deleteProperty(old, 'companyName')
+  old.pool[1].origin = 'Vardania'
+  old.world.dispatches[0].from = 'Radio Vardania'
+  old.files[0].events[0].title = 'Founded Blackridge'
+  old.world.dispatches[1].from = 'Blackridge'
+  const raw = JSON.stringify(old)
+  device.setItem(regular.previous, raw)
+  const c = readSlot(regular.auto, regular.previous).company!
+  assert.equal(c.companyName, 'Field Services Ltd')
+  assert.equal(c.files[0].events[0].title, 'Founded the company')
+  assert.equal(c.world.dispatches[1].from, 'HQ')
+  assert.equal(c.world.dispatches[0].from, 'Radio Drevnik')
+  assert.equal(c.pool[1].origin, 'Drevnik')
+  assert.equal(device.getItem(regular.previous), raw)
+  assert.equal(device.getItem(regular.auto), null)
 })

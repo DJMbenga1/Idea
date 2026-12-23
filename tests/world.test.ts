@@ -89,7 +89,7 @@ test('both liaison offices issue distinct orders with stable map references', ()
   }
   assert.equal(seen.size, 2 * Object.keys(orders).length)
   const senders = new Set(c.world.dispatches.map((entry) => entry.from))
-  for (const name of ['CEDAR', 'VOLNA', 'Radio Vardania']) assert.ok(senders.has(name))
+  for (const name of ['CEDAR', 'VOLNA', 'Radio Drevnik']) assert.ok(senders.has(name))
 })
 
 test('a field return can be traced to its original telex after the next day and reload', () => {

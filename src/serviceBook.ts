@@ -28,12 +28,7 @@ export function chapters(f: File, s: Soldier, peers?: ReadonlyMap<number, string
     if (first.number === 1)
       note(
         first.day,
-        name +
-          ' began his Blackridge career at ' +
-          places[first.map] +
-          ' on Operation ' +
-          first.name +
-          '.',
+        name + ' began his service at ' + places[first.map] + ' on Operation ' + first.name + '.',
         3,
       )
     if (saved) {
@@ -155,7 +150,7 @@ export function chapters(f: File, s: Soldier, peers?: ReadonlyMap<number, string
           e.day,
           'On ' +
             date(e.day) +
-            ', Blackridge promoted him to ' +
+            ', the company promoted him to ' +
             e.title.slice('Promoted to '.length).toLowerCase() +
             '.',
           4,
@@ -368,11 +363,11 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
           ? 'Serving'
           : 'Applicant'
   const chaptersList = chapters(f, s, peers)
-  const code = 'BR–' + String(s.id + 1).padStart(4, '0')
+  const code = 'HQ–' + String(s.id + 1).padStart(4, '0')
   const group = new Map<number, Tour>(f.tours.map((t) => [t.day, t]))
   const days = [...new Set([...group.keys(), ...f.events.map((e) => e.day)])].sort((a, b) => a - b)
   const portraitData = /^data:image\/webp;base64,[a-zA-Z0-9+/=]+$/.test(portrait) ? portrait : ''
-  const intro = escapeText(historyText(s, f))
+  const intro = escapeText(historyText(s, f, c.companyName))
   const miss =
     f.tours.length < s.ops
       ? '<p>Only ' +
@@ -535,7 +530,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
  article{display:grid;grid-template-columns:140px 1fr;border-top:1px solid #8b9a84;padding:18px 0;break-inside:avoid}
  time{color:#395641;text-transform:uppercase}article p{font-size:15px}
  @media print{body{margin:0;padding:0;background:white}nav{display:none}header,footer{letter-spacing:0}}
- </style><header id="top"><span>Blackridge / Service record</span>${code} · ${date(c.day)}</header>
+ </style><header id="top"><span>${escapeText(c.companyName)} / Service record</span>${code} · ${date(c.day)}</header>
  ${portraitData ? `<figure style="background-image:url(${portraitData});background-position:${portraitPosition(s)}"></figure>` : ''}
  <h1>${name}</h1><h3>${ranks[f.grade]} · ${status} · ${escapeText(s.origin)} · Age ${s.age} · ${escapeText(personality(s))}</h3>
  <p>${bg.posting} · ${f.serviceYears} years of prior service. ${bg.bio}</p>
@@ -558,7 +553,8 @@ export function downloadBook(c: Company, s: Soldier) {
     new Blob([serviceBook(c, s, portrait)], { type: 'text/html;charset=UTF-8' }),
   )
   const link = document.createElement('a')
-  link.download = 'Blackridge-' + last(s) + '-' + (s.id + 1) + '-service.html'
+  const fileName = c.companyName.replace(/[^\p{L}\p{N}_-]+/gu, '-')
+  link.download = fileName + '-' + last(s) + '-' + (s.id + 1) + '-service.html'
   link.href = url
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 30000)

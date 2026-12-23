@@ -72,7 +72,7 @@ function customs(c: Company, client: Faction, foreignJobs?: number) {
   if (work[opposite] - work[client] >= 2)
     return 'The ' + opposite + ' desk leads by at least two paid operations.'
   if (foreignJobs != null && work[opposite] > foreignJobs)
-    return 'Blackridge accepted payment from ' + opposite + ' while the goods were in transit.'
+    return 'Your company accepted payment from ' + opposite + ' while the goods were in transit.'
   return ''
 }
 

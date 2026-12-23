@@ -1,4 +1,4 @@
-# Blackridge is a desktop-only game
+# Drevnik '86 is a desktop-only game
 
 Design and test for desktop and laptop computers with a keyboard and mouse.
 Keep command keys visible, support mouse selection and wheel zoom, and use the

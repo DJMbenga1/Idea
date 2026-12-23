@@ -5,7 +5,7 @@ export const stations = {
   USSR: { call: 'VOLNA', officer: 'Maj. Sokolov', color: '#ffa184' },
 } satisfies Record<Faction, { call: string; officer: string; color: string }>
 
-// Blackridge's local map sheet. Read eastings first, then northings.
+// Local map sheet. Read eastings first, then northings.
 // The coordinate frame is fixed to the printed grid, independent of zoom.
 export const ornaBridge = [352, 102] as const
 export const fixes = [

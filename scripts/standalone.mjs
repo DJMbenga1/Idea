@@ -19,7 +19,7 @@ const html = read('index.html')
     () =>
       '<script type="text/plain" id="third-party-notices">' + read('notices.txt') + '</script></body>',
   )
-writeFileSync('dist/Blackridge.html', embed(html))
+writeFileSync('dist/Drevnik86.html', embed(html))
 
 // Optionally package the output of scripts/careers.ts as a second, independent game.
 if (process.argv[2]) {
@@ -32,6 +32,6 @@ if (process.argv[2]) {
       '</head>',
       () => '<script id="example-company" type="application/json">' + data + '</script></head>',
     )
-    .replace('<title>Blackridge', '<title>Blackridge · Veteran campaign')
-  writeFileSync('dist/Blackridge-veteran.html', embed(veteran))
+    .replace('<title>', '<title>Veteran campaign · ')
+  writeFileSync('dist/Drevnik86-veteran.html', embed(veteran))
 }

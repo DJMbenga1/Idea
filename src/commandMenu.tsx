@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Company } from './campaign'
+import { normalizeCompanyName, companyNameLimit, type Company } from './campaign'
 import { cash, date, timecode } from './model'
 import { hz } from './sim'
 import { readSlot, type SaveSlot } from './saves'
@@ -15,10 +15,83 @@ export function Insignia() {
   )
 }
 
+export function CompanyForm({
+  current,
+  veteran,
+  warning,
+  close,
+  submit,
+}: {
+  current?: string
+  veteran?: boolean
+  warning?: string
+  close: () => void
+  submit: (name: string) => void
+}) {
+  const [value, setValue] = useState(current ?? '')
+  const name = normalizeCompanyName(value)
+  const title = current ? 'Rename company' : veteran ? 'Veteran campaign' : 'Form a company'
+  return (
+    <Modal title={title} close={close}>
+      <form
+        className="companyForm flow"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name && name !== current) submit(name)
+        }}
+      >
+        {!current && (
+          <div className="companyBrief">
+            <Insignia />
+            <div>
+              <b>{veteran ? 'Veteran file' : '14 March 1986'}</b>
+              <small>
+                {veteran ? 'Marek Voss · 50 deployments' : 'Marek Voss and Evan Hayes · $8,000'}
+              </small>
+            </div>
+          </div>
+        )}
+        <div>
+          <label htmlFor="companyName">Company name</label>
+          <input
+            id="companyName"
+            autoFocus
+            autoComplete="off"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            maxLength={companyNameLimit}
+            required
+            placeholder="e.g. Overseas Liaison Services"
+            aria-describedby="nameHelp"
+          />
+          <small id="nameHelp">
+            Radio call sign · Kestrel{' '}
+            <span>
+              {value.length} / {companyNameLimit}
+            </span>
+          </small>
+        </div>
+        {warning && <p className="gold">{warning}</p>}
+        <div className="actions">
+          <button type="button" className="secondary" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit" className="primary" disabled={!name || name === current}>
+            {current ? 'Save name' : warning ? 'Start over' : 'Start campaign'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 function CampaignLine({ c }: { c: Company }) {
   return (
     <>
-      {date(c.day)} ·{' '}
+      <span className="slotName" title={c.companyName}>
+        {c.companyName}
+      </span>{' '}
+      · {date(c.day)} ·{' '}
       {c.battle
         ? c.battle.plan.mission.name + ' / ' + timecode(c.battle.tick / hz)
         : c.team.length + ' personnel · ' + cash(c.funds)}
@@ -31,11 +104,13 @@ export function CommandMenu({
   manualKey,
   veteran,
   enter,
+  start,
 }: {
   slot: SaveSlot
   manualKey: string
   veteran: boolean
-  enter: (c?: Company) => void
+  enter: (c: Company) => void
+  start: (name: string) => void
 }) {
   const [archive] = useState(() => readSlot(manualKey))
   const [dialog, open] = useState<'new' | 'load' | 'manual'>()
@@ -43,21 +118,23 @@ export function CommandMenu({
   const list = useRef<HTMLElement>(null)
   const [index, select] = useState(slot.company ? 0 : 1)
   const conflict = !!slot.company || slot.error === 'damaged'
+  const warning = conflict
+    ? 'This replaces the autosave' +
+      (slot.company ? ' for ' + slot.company.companyName + ' on day ' + slot.company.day : '') +
+      '.' +
+      (archive.company ? ' Your manual save stays available.' : '')
+    : undefined
   const choices = [
     {
       label: 'Continue game',
-      run: () => enter(slot.company),
+      run: () => slot.company && enter(slot.company),
       disabled: !slot.company,
       company: slot.company,
-      hint: slot.company && (
-        <>
-          Auto · <CampaignLine c={slot.company} />
-        </>
-      ),
+      hint: slot.company && <CampaignLine c={slot.company} />,
     },
     {
       label: veteran ? 'Veteran campaign' : 'New game',
-      run: () => (conflict ? open('new') : enter()),
+      run: () => open('new'),
       hint: veteran ? 'Marek Voss · 50 deployments' : '14 Mar 1986 · Form a new company',
     },
     {
@@ -65,11 +142,7 @@ export function CommandMenu({
       run: () => open('load'),
       disabled: !archive.company,
       company: archive.company,
-      hint: archive.company && (
-        <>
-          Manual · <CampaignLine c={archive.company} />
-        </>
-      ),
+      hint: archive.company && <CampaignLine c={archive.company} />,
     },
     {
       label: 'Playground',
@@ -115,9 +188,9 @@ export function CommandMenu({
           <i className="linkSignal" aria-hidden="true" /> System online
         </header>
         <main>
-          <h1>Blackridge</h1>
+          <h1>Drevnik '86</h1>
           <div className="theatreName">
-            <i /> Vardania &nbsp; // &nbsp; 1986 <i />
+            <i /> Orna district &nbsp; // &nbsp; Mar 1986 <i />
           </div>
           <nav aria-label="Main menu" ref={list}>
             {choices.map(({ label, disabled, run, company }, i) => (
@@ -153,43 +226,27 @@ export function CommandMenu({
         <footer>
           <kbd>↑</kbd>
           <kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm
-          <span className="spacer" /> <span>Blackridge &nbsp; / &nbsp; v0.11.5</span>
+          <span className="spacer" /> <span>Drevnik '86 &nbsp; / &nbsp; v0.11.5</span>
         </footer>
       </div>
       {dialog === 'manual' && <FieldManual close={() => open(undefined)} />}
-      {dialog && dialog !== 'manual' && (
-        <Modal
-          title={
-            dialog === 'load'
-              ? 'Load saved game?'
-              : veteran
-                ? 'Restart veteran campaign?'
-                : 'Start a new game?'
-          }
-          close={() => open(undefined)}
-        >
-          {dialog === 'load' && archive.company && (
-            <h3>
-              Manual save · Day {archive.company.day}
-              <br />
-              <CampaignLine c={archive.company} />
-            </h3>
-          )}
-          {conflict && (
-            <p>
-              This replaces the autosave{slot.company ? ' for day ' + slot.company.day : ''}.
-              {archive.company && ' Your manual save stays available.'}
-            </p>
-          )}
+      {dialog === 'new' && (
+        <CompanyForm veteran={veteran} warning={warning} close={() => open(undefined)} submit={start} />
+      )}
+      {dialog === 'load' && archive.company && (
+        <Modal title="Load saved game?" close={() => open(undefined)}>
+          <h3>
+            Manual save · Day {archive.company.day}
+            <br />
+            <CampaignLine c={archive.company} />
+          </h3>
+          {warning && <p>{warning}</p>}
           <div className="actions">
             <button className="secondary" autoFocus onClick={() => open(undefined)}>
               Cancel
             </button>
-            <button
-              className="primary"
-              onClick={() => enter(dialog === 'load' ? archive.company : undefined)}
-            >
-              {dialog === 'load' ? 'Load game' : 'Start over'}
+            <button className="primary" onClick={() => enter(archive.company!)}>
+              Load game
             </button>
           </div>
         </Modal>

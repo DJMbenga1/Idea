@@ -93,18 +93,18 @@ export function startWorld(control: Company['control'], day: number): World {
     dispatches: [
       {
         day,
-        from: 'Radio Vardania',
+        from: 'Radio Drevnik',
         text:
           day === 1
             ? 'Soviet armour across the Orna. U.S. troops report contact east of Karsk.'
             : 'Orna district service resumes. Check local control before travel.',
       },
-      { day, from: 'Blackridge', text: 'Liaison net open. U.S. Army on CEDAR. Soviet Army on VOLNA.' },
+      { day, from: 'HQ', text: 'Liaison net open. U.S. Army on CEDAR. Soviet Army on VOLNA.' },
     ],
   }
 }
 export const policyText = (w: World) => policies[w.policy]
-function dispatch(c: Company, text: string, map?: number, from = 'Blackridge') {
+function dispatch(c: Company, text: string, map?: number, from = 'HQ') {
   const list = c.world.dispatches
   list.unshift({ day: c.day, text, from, ...(map == null ? {} : { map }) })
   list.length = Math.min(48, list.length)
@@ -345,7 +345,7 @@ function parliament(c: Company) {
   const candidates = options.filter((p) => p !== w.policy)
   w.policy = candidates[Math.floor(rng() * candidates.length)]
   w.until = c.day + 3
-  dispatch(c, policyText(w), undefined, 'Radio Vardania')
+  dispatch(c, policyText(w), undefined, 'Radio Drevnik')
 }
 
 // Orders resolve against yesterday's front. No sector can reinforce another
@@ -381,7 +381,7 @@ export function nextMorning(c: Company) {
       c,
       rival.name +
         (r.lastAction === c.day - 1
-          ? ' stood down. Blackridge took the field.'
+          ? ' stood down. Your company took the field.'
           : win
             ? ' reports the supply road open.'
             : ' reports the column turned back.'),
@@ -420,7 +420,7 @@ export function nextMorning(c: Company) {
             ? 'Soviet motor rifles took the checkpoint.'
             : 'Garrison withdrew. Sector contested.',
         map,
-        'Radio Vardania',
+        'Radio Drevnik',
       )
     const relief = w.policy === 'Relief corridors'
     const disrupted = w.policy === 'Rail strike' || w.policy === 'General levy' || w.policy === 'Curfew'

@@ -232,7 +232,7 @@ function addCredit(c: Company, s: Soldier, d: Drill, points: number, origin: str
       c.day,
       'Training',
       last(s) + ' learned ' + d,
-      'Taught ' + s.name + ' at Blackridge.',
+      'Taught ' + s.name + ' at the company.',
     )
   }
   if (s.course?.drill === d) delete s.course

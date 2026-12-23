@@ -183,6 +183,10 @@
   background: currentColor;
 }
 .commandHint {
+  /* Keep a saved name from moving the menu as the selection changes. */
+  width: 0;
+  min-width: 100%;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 0.6em;
@@ -196,6 +200,7 @@
 }
 .commandHint::after {
   content: '';
+  flex: none;
   width: 0.47em;
   height: 0.82em;
   background: var(--terminalAmber);
@@ -614,6 +619,7 @@
   background: var(--panel);
   border: 1px solid var(--terminalLine);
 }
+.companyForm input,
 .manualIndex input {
   color: var(--bright);
   min-width: 0;
@@ -625,9 +631,11 @@
     14px Terminal,
     monospace;
 }
+.companyForm input::placeholder,
 .manualIndex input::placeholder {
   color: var(--muted);
 }
+.companyForm input:focus-visible,
 .manualIndex input:focus-visible {
   outline: 1px solid var(--screen);
 }
@@ -668,4 +676,64 @@
   margin-top: 16px;
   color: var(--light);
   line-height: 1.55;
+}
+
+.companyBrief {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed var(--terminalLine);
+}
+.companyBrief svg {
+  color: var(--phosphor);
+}
+.companyBrief b,
+.companyForm label {
+  color: var(--terminalAmber);
+  text-transform: uppercase;
+  font: 22px/1 var(--crt);
+  letter-spacing: 0.05em;
+}
+.companyForm small {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font:
+    13px/1.4 Terminal,
+    monospace;
+  color: var(--screen);
+}
+.companyForm input {
+  margin-top: 9px;
+  width: 100%;
+  font-size: 16px;
+  padding: 12px;
+}
+.companyForm .actions {
+  justify-content: flex-end;
+}
+.companyForm p,
+.dialog .slotName,
+.telexHead,
+.telex span,
+.fileTop > span {
+  overflow-wrap: anywhere;
+}
+.systemLine .brand {
+  min-width: 0;
+}
+.systemLine .brand b,
+.commandHint .slotName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+}
+.systemLine .brand b {
+  max-width: 24vw;
+}
+.commandHint .slotName {
+  max-width: 15em;
+  color: var(--bright);
 }

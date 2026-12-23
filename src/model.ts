@@ -150,7 +150,7 @@ const people = [
   ['Marek Voss', 'Poland', 38, 15, 17, 14, 13, 17, 14],
   ['Evan Hayes', 'United States', 30, 16, 13, 16, 16, 10, 12],
   ['Noah Cole', 'United Kingdom', 32, 13, 14, 11, 14, 11, 14],
-  ['Andrej Petric', 'Vardania', 28, 14, 11, 18, 13, 9, 15],
+  ['Andrej Petric', 'Drevnik', 28, 14, 11, 18, 13, 9, 15],
   ['Ivan Orlov', 'Bulgaria', 34, 12, 15, 10, 17, 13, 10],
   ['Louis Aubert', 'France', 46, 16, 15, 15, 10, 18, 17],
   ['Jiho Park', 'South Korea', 31, 18, 11, 14, 12, 10, 12],

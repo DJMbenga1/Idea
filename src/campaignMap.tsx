@@ -434,7 +434,9 @@ export function CampaignMap({ ui }: { ui: UI }) {
             <div key={i}>
               <time>{date(entry.day).slice(0, 6)}</time>
               <span>
-                {entry.from && <strong>{entry.from.toUpperCase()} / </strong>}
+                {entry.from && (
+                  <strong>{(entry.from === 'HQ' ? c.companyName : entry.from).toUpperCase()} / </strong>
+                )}
                 {entry.map != null && <b>{places[entry.map]} · </b>}
                 {entry.text}
               </span>

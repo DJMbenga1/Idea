@@ -173,7 +173,7 @@ export function Receiver({
           <i />
         </div>
         <header>
-          <b>Blackridge &nbsp; / &nbsp; HF receiver</b>
+          <b>Kestrel &nbsp; / &nbsp; HF receiver</b>
           <span>Orna district · {date(ui.c.day)}</span>
           <button aria-label={muted ? 'Enable receiver sound' : 'Mute receiver'} onClick={toggle}>
             {muted ? <VolumeX size={18} /> : <Volume2 size={18} />} {muted ? 'Muted' : 'Sound'} [M]
@@ -262,7 +262,7 @@ export function Receiver({
         </div>
         <footer>
           ← → &nbsp; Tune / Wheel &nbsp; &nbsp; ↑ ↓ &nbsp; Traffic{' '}
-          <span>BR–86 &nbsp; · &nbsp; SET 04</span>
+          <span>HF–86 &nbsp; · &nbsp; SET 04</span>
         </footer>
       </div>
     </dialog>

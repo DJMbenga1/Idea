@@ -160,6 +160,7 @@ export type Prisoner = {
   since: number
 }
 export interface Company {
+  companyName: string
   freight?: Manifest[]
   management: Management
   world: World
@@ -189,7 +190,14 @@ export interface Company {
   battle?: RecordBattle
   victories: number
 }
+// The storage key is shared with earlier desktop and browser campaigns.
 export const key = 'blackridge.company.1986.v1'
+export const companyNameLimit = 32
+export function normalizeCompanyName(input: string) {
+  return input.replace(/\s+/g, ' ').trim().slice(0, companyNameLimit).trimEnd()
+}
+const defaultCompany = 'Field Services Ltd'
+
 // The first 1986 build saved full names in messages, accounts and replay plans
 // as well as in the squad. Keep its IDs, attributes and battle history intact.
 const formerNames: Record<string, string> = {
@@ -221,14 +229,21 @@ export function loadPreviousCompany(raw: string): Company {
 export function loadCompany(raw: string | null): Company {
   if (!raw) return createCompany()
   const c = restoreCareers(
-    JSON.parse(raw, (_, value) =>
-      typeof value === 'string'
-        ? value.replace(/\b(Anja|Amina|Nora|Mira|Awa|Maeve)(?= )/g, (name) => formerNames[name])
-        : value,
-    ) ?? createCompany(),
+    JSON.parse(raw, (key, value) => {
+      // Player-entered names are never part of historical text migrations.
+      if (key === 'companyName' || typeof value !== 'string') return value
+      return value
+        .replace(/\b(Anja|Amina|Nora|Mira|Awa|Maeve)(?= )/g, (name) => formerNames[name])
+        .replace(/\bVardania\b/g, 'Drevnik')
+        .replace(/\bBlackridge\b/g, (_, offset) => {
+          if (key === 'from') return 'HQ'
+          return !offset || value.slice(offset - 2, offset) === '. ' ? 'The company' : 'the company'
+        })
+    }) ?? createCompany(),
   )
   for (const s of [...c.team, ...(c.captives ?? []).map((v) => v.soldier)])
     if (c.files[s.id]) recoverMemories(c, s, c.files[s.id])
+  c.companyName = normalizeCompanyName(c.companyName ?? '') || defaultCompany
   c.world ??= startWorld(c.control, c.day)
   if (!c.stores) {
     c.stores = emptyStores()
@@ -264,11 +279,12 @@ export const available = (c: Company) =>
   c.pool.filter((s) => c.rep >= 30 || (c.files[s.id]?.contract.base ?? s.pay) <= 150)
 export const bankrupt = (c: Company) =>
   c.funds < 0 || (!strength(c) && !available(c).some((s) => s.fee <= c.funds))
-export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Company {
+export function createCompany(seed = Math.floor(Math.random() * 4294967296), name = ''): Company {
   const founders = [soldier(0), soldier(1)]
   founders[0].bonds = { 1: 75 }
   founders[1].bonds = { 0: 75 }
   const c: Company = {
+    companyName: normalizeCompanyName(name) || defaultCompany,
     management: office(),
     stores: emptyStores(),
     files: {},
@@ -290,8 +306,8 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
     inbox: [
       {
         day: 1,
-        title: 'Field telex · CEDAR and VOLNA request Blackridge teams',
-        body: '14 MAR 86 / ORNA DISTRICT. Maj. Harlan (CEDAR, U.S. Army) wants the Karsk crossroads. Maj. Sokolov (VOLNA, Soviet Army) wants Belov Mill. Each offers $2,400 against a two-man patrol. Blackridge answers to neither headquarters until you sign. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
+        title: 'Field telex · CEDAR and VOLNA request teams',
+        body: '14 MAR 86 / ORNA DISTRICT. Maj. Harlan (CEDAR, U.S. Army) wants the Karsk crossroads. Maj. Sokolov (VOLNA, Soviet Army) wants Belov Mill. Each offers $2,400 against a two-man patrol. You answer to neither headquarters until you sign. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
         link: 'Contracts',
         read: false,
       },

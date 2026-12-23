@@ -141,7 +141,7 @@ function Receiver({
         <i className={'bolt bolt' + i} key={i} />
       ))}
       <div className="radioPlate">
-        <b>BR–86</b>
+        <b>HF–86</b>
         <span>HF COMMUNICATIONS RECEIVER</span>
         <span className="spacer" />
         <span>AM &nbsp; / &nbsp; 49 m</span>

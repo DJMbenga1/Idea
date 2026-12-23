@@ -296,7 +296,7 @@ export function Barracks({ ui, initial, close }: { ui: UI; initial: number; clos
     >
       <div className="fileShell">
         <div className="fileTop">
-          <span>Blackridge / Barracks</span>
+          <span>{c.companyName} / Barracks</span>
           <b>{date(c.day)} · 0600</b>
           <span>↑ ↓ Select</span>
           <button aria-label="Close" onClick={close}>

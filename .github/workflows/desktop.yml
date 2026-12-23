@@ -1,4 +1,4 @@
-name: Blackridge desktop
+name: Drevnik '86 desktop
 
 on:
   push:
@@ -34,22 +34,22 @@ jobs:
       - name: Verify archives and generate checksums
         working-directory: dist
         run: |
-          unzip -tq Blackridge-Mac-Apple-Silicon.zip
-          unzip -tq Blackridge-Windows-x64.zip
-          shasum -a 256 Blackridge-*.zip Blackridge.html Blackridge.json > SHA256SUMS
+          unzip -tq Drevnik86-Mac-Apple-Silicon.zip
+          unzip -tq Drevnik86-Windows-x64.zip
+          shasum -a 256 Drevnik86-*.zip Drevnik86.html Drevnik86.json > SHA256SUMS
       - name: Launch the packaged Apple Silicon game
         run: |
-          unzip -q dist/Blackridge-Mac-Apple-Silicon.zip
-          node desktop/smoke.mjs Blackridge-darwin-arm64/Blackridge.app/Contents/MacOS/Blackridge
+          unzip -q dist/Drevnik86-Mac-Apple-Silicon.zip
+          node desktop/smoke.mjs "Drevnik '86-darwin-arm64/Drevnik '86.app/Contents/MacOS/Drevnik '86"
       - uses: actions/upload-artifact@v4
         with:
           name: downloads
           compression-level: 0
           retention-days: 2
           path: |
-            dist/Blackridge-*.zip
-            dist/Blackridge.html
-            dist/Blackridge.json
+            dist/Drevnik86-*.zip
+            dist/Drevnik86.html
+            dist/Drevnik86.json
             dist/SHA256SUMS
 
   windows:
@@ -68,8 +68,8 @@ jobs:
           name: downloads
       - name: Launch the packaged Windows game
         run: |
-          Expand-Archive Blackridge-Windows-x64.zip -DestinationPath .
-          node desktop/smoke.mjs Blackridge-win32-x64/Blackridge.exe
+          Expand-Archive Drevnik86-Windows-x64.zip -DestinationPath .
+          node desktop/smoke.mjs "Drevnik '86-win32-x64/Drevnik '86.exe"
 
   publish:
     if: github.ref == 'refs/heads/main' && github.repository == 'DJMbenga1/Idea'
@@ -89,8 +89,12 @@ jobs:
           sha256sum --check SHA256SUMS
           head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
           if [[ "$head" != "$GITHUB_SHA" ]]; then exit 0; fi
+          # Already installed desktops request these exact URLs.
+          cp Drevnik86.html Blackridge.html
+          cp Drevnik86.json Blackridge.json
+          sha256sum Blackridge.html Blackridge.json >> SHA256SUMS
           gh release create "desktop-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --target "$GITHUB_SHA" --latest \
-            --title "Blackridge · main ${GITHUB_SHA:0:7}" \
-            --notes "Extract the ZIP for your system. On Apple Silicon, move Blackridge.app to Applications. On Windows x64, keep the folder intact and run Blackridge.exe. These builds are not publisher-signed or notarized. The game checks for updates on launch and applies them the next time you open it." \
-            Blackridge-*.zip Blackridge.html Blackridge.json SHA256SUMS
+            --title "Drevnik '86 · main ${GITHUB_SHA:0:7}" \
+            --notes "Extract the ZIP for your system. On Apple Silicon, move Drevnik '86.app to Applications. On Windows x64, keep the folder intact and run Drevnik '86.exe. These builds are not publisher-signed or notarized. The game checks for updates on launch and applies them the next time you open it." \
+            Drevnik86-*.zip Drevnik86.html Drevnik86.json Blackridge.html Blackridge.json SHA256SUMS

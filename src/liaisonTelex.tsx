@@ -28,7 +28,15 @@ export function Insignia({ side }: { side: Faction }) {
   )
 }
 
-export function Telex({ m, filing = false }: { m: Mission; filing?: boolean }) {
+export function Telex({
+  m,
+  company,
+  filing = false,
+}: {
+  m: Mission
+  company: string
+  filing?: boolean
+}) {
   const desk = stations[m.client]
   return (
     <div className="telex" style={{ color: desk.color }}>
@@ -38,7 +46,7 @@ export function Telex({ m, filing = false }: { m: Mission; filing?: boolean }) {
           {filing ? 'To' : 'From'} {desk.officer} · {armies[m.client]}
         </b>
         <span>
-          {filing ? 'Blackridge field return' : 'To Blackridge'} / {m.location} · Grid {gridRef(m.map)}
+          {filing ? company + ' field return' : 'To ' + company} / {m.location} · Grid {gridRef(m.map)}
         </span>
       </div>
       <strong>{cable(m)}</strong>

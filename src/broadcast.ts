@@ -6,9 +6,9 @@ import { stations } from './liaison'
 import type { Task } from './operations'
 import { districts, type World, contracts, policyText } from './world'
 
-// The sets are preset by Blackridge. Frequencies belong to the fictional Orna district.
+// Kestrel is the player’s call sign on the recorded net. Frequencies belong to the fictional Orna district.
 export const channels = [
-  { name: 'Radio Vardania', dial: 39 },
+  { name: 'Radio Drevnik', dial: 39 },
   { name: stations.USA.call, dial: 52 },
   { name: stations.USSR.call, dial: 69 },
   { name: 'District net', dial: 84 },
@@ -19,7 +19,7 @@ export const liaisonPreset = (side: Faction) => (side === 'USA' ? 1 : 2)
 // Each numbered recording has a matching printed transcript. See scripts/receiver.ts.
 export const news = {
   invasion:
-    'This is Radio Vardania. Soviet armour crossed the Orna last night. American forces report contact east of Karsk.',
+    'This is Radio Drevnik. Soviet armour crossed the Orna last night. American forces report contact east of Karsk.',
   'Open roads':
     'Drivers, keep your papers ready. Both armies are letting civilian freight through the checkpoints.',
   'Rail strike':
@@ -36,49 +36,47 @@ type Request = Task | 'Capture' | 'Waiting'
 export const requests = {
   USA: {
     Capture:
-      'Blackridge, this is Cedar. We need that crossroads before the next column gets across the bridge.',
+      'Kestrel, this is Cedar. We need that crossroads before the next column gets across the bridge.',
     'Convoy escort':
       'Cedar here. The drivers are waiting at the west checkpoint. Stay with those trucks all the way through.',
     'Facility protection':
-      'Cedar to Blackridge. That exchange is our last line to the hospital. Keep the linemen covered.',
+      'Cedar to Kestrel. That exchange is our last line to the hospital. Keep the linemen covered.',
     'Village defense':
-      'Blackridge, the families are still in the school cellar. Hold that road until they get clear.',
+      'Kestrel, the families are still in the school cellar. Hold that road until they get clear.',
     Recovery:
       'Cedar calling. One of our Mohawks went down. Bring the radar film back before the Soviets get to it.',
     'VIP protection': 'Cedar here. The deputy has to make that vote. Keep your team leader with her.',
-    Reconnaissance: 'Cedar to Blackridge. We picked up a new call sign. Get us a clean recording.',
-    Evacuation: 'Blackridge, three buses are waiting. Cover each stop until the last one pulls out.',
+    Reconnaissance: 'Cedar to Kestrel. We picked up a new call sign. Get us a clean recording.',
+    Evacuation: 'Kestrel, three buses are waiting. Cover each stop until the last one pulls out.',
     'Supply drop': 'Cedar calling. Mark the approach and hold the drop zone until the cargo is secure.',
-    'Demolition raid': 'Blackridge, this is Cedar. Take out the relay and get back to the trucks.',
-    'Road interception': 'Cedar to Blackridge. Get the route from our lookout and stop the courier.',
+    'Demolition raid': 'Kestrel, this is Cedar. Take out the relay and get back to the trucks.',
+    'Road interception': 'Cedar to Kestrel. Get the route from our lookout and stop the courier.',
     'Signal hunt': 'Cedar here. We have a radio van in the district. Get those short calls on tape.',
     'Search and rescue':
       'Cedar calling. Our helicopter is down. We still have two beacons. Bring those boys home.',
-    Waiting:
-      'Cedar to Blackridge. No orders while you are on another detail. We will call again tomorrow.',
+    Waiting: 'Cedar to Kestrel. No orders while you are on another detail. We will call again tomorrow.',
     Lifeline:
-      'Blackridge, this is Cedar. Two men wounded at the mill. The ambulance cannot wait. Get them out.',
+      'Kestrel, this is Cedar. Two men wounded at the mill. The ambulance cannot wait. Get them out.',
   },
   USSR: {
     Capture:
-      'Blackridge, this is Volna. American scouts are watching the bridge. Take the mill before the crossing.',
+      'Kestrel, this is Volna. American scouts are watching the bridge. Take the mill before the crossing.',
     'Convoy escort':
       'Volna calling. The regiment needs fuel. Escort the trucks east from the checkpoint.',
     'Facility protection':
       'This is Volna. The trunk line is down. Guard the exchange until our operators restore contact.',
     'Village defense':
-      'Volna to Blackridge. The school is a shelter now. Keep the American patrol outside the village.',
+      'Volna to Kestrel. The school is a shelter now. Keep the American patrol outside the village.',
     Recovery:
       'This is Volna. A reconnaissance aircraft is missing. Recover the film and deliver it to our officer.',
     'VIP protection':
       'Volna calling. The delegate has the rail agreement. Your leader will escort him to the meeting.',
-    Reconnaissance:
-      'Volna to Blackridge. The Americans are transmitting again. Record their command net.',
+    Reconnaissance: 'Volna to Kestrel. The Americans are transmitting again. Record their command net.',
     Evacuation:
       'This is Volna. Three buses are ready. Keep the boarding points clear until all three have left.',
     'Supply drop':
       'Volna here. Our transport is on the way. Signal the pilot and bring those crates in.',
-    'Demolition raid': 'Blackridge, Volna calling. Destroy the dispatch post and get your squad out.',
+    'Demolition raid': 'Kestrel, Volna calling. Destroy the dispatch post and get your squad out.',
     'Road interception': 'This is Volna. Find our observer and catch the dispatch car on the west road.',
     'Signal hunt': 'Volna calling. Locate the American transmitter. Listen for short bursts.',
     'Search and rescue':
@@ -87,8 +85,8 @@ export const requests = {
   },
 } satisfies Record<Faction, Record<Request, string> & { Lifeline?: string }>
 export const districtNet = {
-  Northstar: 'Blackridge, I saw Northstar on the road. Expect their patrol here tonight.',
-  Vympel: 'Blackridge, I saw the trucks. The Vympel company is coming through here tonight.',
+  Northstar: 'Kestrel, I saw Northstar on the road. Expect their patrol here tonight.',
+  Vympel: 'Kestrel, I saw the trucks. The Vympel company is coming through here tonight.',
   both: 'Both companies are heading this way. Northstar and Vympel. It will be a long night.',
   quiet: 'All quiet on the road. No sign of the other contractors. I will keep watch.',
   grain:

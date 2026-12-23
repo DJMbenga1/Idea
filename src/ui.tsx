@@ -453,7 +453,7 @@ export function Overview({ ui }: { ui: UI }) {
         <h2>Morning report</h2>
         <div className="summaryText">
           <h1>
-            Vardania <span>/</span> Northern district
+            Drevnik <span>/</span> Northern district
           </h1>
           <p>{morning(c)}</p>
           <div className="accounts">
@@ -771,7 +771,7 @@ export function Planning({
       )}
       <div className="flow">
         <section className="panel">
-          <Telex m={m} />
+          <Telex m={m} company={c.companyName} />
           <div className="padding flow">
             <Location m={m} c={c} />
             <p className="missionOrder">
@@ -1531,7 +1531,7 @@ export function Debrief({
   return (
     <div className="flow">
       <section className="panel hero debrief">
-        <Telex m={m} filing />
+        <Telex m={m} company={ui.c.companyName} filing />
         <FieldPlot record={r.record} tape={r.fieldTape} watch={watch} initial={initial}>
           <div className="heroInfo">
             <label className="eyebrow">
