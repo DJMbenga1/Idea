@@ -2,7 +2,7 @@ import { reserved } from './freight'
 import { useState } from 'react'
 import { Avatar, PanelTitle, type UI } from './ui'
 import { payroll, strength, projection } from './campaign'
-import { cash, date, last, type Soldier } from './model'
+import { cash, date, last, rank, type Soldier } from './model'
 import { labelOf } from './attributes'
 import { ranks } from './career'
 import {
@@ -16,6 +16,8 @@ import {
   days,
   employ,
   facilities,
+  finderCost,
+  installFinder,
   finance,
   insured,
   overhead,
@@ -252,6 +254,23 @@ export function Headquarters({ ui }: Desk) {
               </section>
             )
           })}
+          <section className="panel padding flow">
+            <label>Signals · Rank 3</label>
+            <h3>Radio direction finder</h3>
+            <p>
+              Put field radios on two starting operators to locate patrols within 20 m squares. Add a
+              local source or Shortwave watch for exact positions.
+            </p>
+            <button
+              className="secondary"
+              disabled={!!h.directionFinder || rank(c.rep) < 3 || c.funds < finderCost}
+              onClick={() => change(installFinder)}
+            >
+              {h.directionFinder
+                ? 'Installed'
+                : (rank(c.rep) < 3 ? 'Requires rank 3' : 'Install') + ' · ' + cash(finderCost)}
+            </button>
+          </section>
         </div>
       )}
     </div>

@@ -353,7 +353,8 @@ function CoursePlan({ ui, s, drill }: Props) {
               )}
               {options.map(({ t, reason: r }) => (
                 <option key={t.id} value={t.id} disabled={!!r}>
-                  {t.name} · {rating(t, drills[drill].skill)}
+                  {t.name}
+                  {c.files[t.id].elite ? ' ★ Elite' : ''} · {rating(t, drills[drill].skill)}
                   {r ? ' · ' + r : ' · ' + teachingStyle(t)}
                 </option>
               ))}

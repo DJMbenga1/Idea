@@ -1,6 +1,6 @@
 import { scheduled, trainingBoost } from './management'
 import type { Company, Result } from './campaign'
-import { bondChange, entry, memberById, type File } from './career'
+import { bondChange, eliteCoaching, entry, memberById, type File } from './career'
 import { rating } from './attributes'
 import { weaponFamily, clamp, date, last, type Soldier } from './model'
 import { affinity, reputation } from './social'
@@ -139,6 +139,7 @@ export function forecastLesson(c: Company, s: Soldier, course: Course, deployed:
         : 3
   const bonus =
     trainingBoost(c) +
+    (v && c.files[v.id].elite ? eliteCoaching : 0) +
     (!v
       ? 0
       : Math.round(

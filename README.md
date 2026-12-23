@@ -29,6 +29,20 @@ Use the mouse or **↑ / ↓** and **Enter** on the title screen. **M** opens th
 
 Keep using the same app or browser profile. Browser saves belong to the site or local file, so moving or renaming a standalone HTML file may change which saves are available. The regular and Veteran editions each have their own autosave and manual save.
 
+## Decide who governs Drevnik
+
+Press **3** to compare clients. Paid contracts shift influence, and each win earns 10–20 reputation. Reach **rank 5 (120 reputation)** with **50% influence for one client** to unlock their final operation. Every district they hold takes one opponent out of that battle. A two-day commitment takes precedence. Keep taking other work to change sides, or win the final operation to settle the war. Your ceasefire record stays in **Reports [9]** if you continue in free play.
+
+| Client | Final operation | What you’re fighting for |
+| --- | --- | --- |
+| USA | Negative Space | Recover the film that can force a Soviet withdrawal. |
+| Drevnik | Open Session | Get the minister to a vote on disarming both militias. |
+| USSR | Iron Schedule | Escort the fuel that lets the Workers’ Front control the railway. |
+
+Read field letters after deployments one and three. In **Personnel → Profile → Development**, promote a qualified veteran to Corporal and choose an elite specialty after six deployments. This gives up to one grade in both specialty skills and eight extra points per lesson taught. Quarters expand the roster from 6 to 10 to 12. At rank 3, install the **radio direction finder** at HQ and field two operators with radios. A local source or Shortwave watch then gives exact enemy starts. Choose a client’s gear on the Contracts board to see their four permanent unlocks and buy equipment.
+
+[Campaign progression audit and balance notes](PROGRESSION.md)
+
 ## Campaign v0.11.5 · Battlefield expansion
 
 **Choose your ground.** Review a contract to see the field dimensions. **Deploy squad** opens a survey before the clock starts. Pick an operator from the roster or press their number, then click in the gold strip. Select an operator again to move them. Keep two metres between positions and leave a route to the objective. The wheel zooms the map. Use the arrows and Enter to place by keyboard, Delete to remove one position and Esc to return to the briefing. **Auto-fill** places the remaining operators along your chosen approach. Reserves wait behind the line. **Start battle** confirms the formation.
@@ -1189,7 +1203,7 @@ On **Contracts**, select **Dustfall**. Open **Background & pay** for the dispatc
 - Change doctrine, commit reserves or call for withdrawal over the radio. The field leader's skill and stress influence the delay. You cannot move individual soldiers.
 - Use the playback controls or Space to pause. Use the mouse wheel or **+ / −** to zoom, drag to pan, or select a name in the field team to follow that operator. Press **0** to reset the camera. Keys **1–5** select the five playback speeds in order. Resolve finishes the same simulation immediately.
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
-- Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
+- Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. A client with at least 50% influence can then offer you the operation that decides the war. After victory, keep the company in free play.
 
 The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.19.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.20.0. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 

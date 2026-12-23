@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Crosshair, Radio, Users, ZoomIn, ZoomOut 
 import { distance, type Point } from './arena'
 import {
   deploymentStrip,
+  surveyIntel,
   fillPositions,
   patrolSurvey,
   placementError,
@@ -118,6 +119,7 @@ export function DeploymentBoard({
   rules = campaignRules,
   local,
   watch,
+  finder,
   close,
   start,
 }: {
@@ -125,6 +127,7 @@ export function DeploymentBoard({
   rules?: Rules
   local?: boolean
   watch?: boolean
+  finder?: boolean
   close: () => void
   start: (plan: Plan) => void
 }) {
@@ -147,7 +150,7 @@ export function DeploymentBoard({
   const [lens, zoom] = useState({ factor: 1, left: 0, top: 0 })
   const count = placed.filter(Boolean).length
   const ready = count === squad.length
-  const intel: Intelligence = plan.adversary ? 2 : watch && local ? 2 : watch || local ? 1 : 0
+  const intel = surveyIntel(plan, local, watch, finder)
   const { grid, strip, reports, areas } = useMemo(() => surveyPaths(b, intel), [b, intel])
   const mapFraction = (p: Point) => ({
     x: (p.x - bounds.left) / bounds.width,
@@ -496,7 +499,7 @@ export function DeploymentBoard({
           <small>
             {
               [
-                'Requires a local source or a Shortwave watch.',
+                'Use a local source, Shortwave watch or direction finder.',
                 'Red squares · 20 m patrol areas',
                 'Red diamonds · Starting positions, excluding reserves',
               ][intel]

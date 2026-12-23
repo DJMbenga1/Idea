@@ -1,8 +1,19 @@
 import { clear, distance, elevation, sight, type Point } from './arena'
-import { random, type Route } from './model'
+import { random, type Plan, type Route } from './model'
 import type { Battle } from './sim'
 
 export type Intelligence = 0 | 1 | 2
+export function radioFix(plan: Plan, installed = false) {
+  return (
+    installed &&
+    plan.team.slice(0, plan.team.length - plan.reserve).filter((s) => s.equipment?.radio).length >= 2
+  )
+}
+export function surveyIntel(plan: Plan, local = false, watch = false, installed = false): Intelligence {
+  if (plan.adversary) return 2
+  const reports = Number(local) + Number(watch) + Number(radioFix(plan, installed))
+  return reports >= 2 ? 2 : reports ? 1 : 0
+}
 export function patrolSurvey(b: Battle, intel: Intelligence) {
   if (!intel) return []
   const positions = b.units.filter((u) => u.side && !u.reserve).map(({ x, y }) => ({ x, y }))

@@ -1,3 +1,13 @@
+import {
+  finalOrders,
+  finalist,
+  progressAt,
+  reputationGain,
+  territorial,
+  verdict,
+  type Verdict,
+  type WarProgress,
+} from './war'
 import { creditJob, groups, type Opponent } from './factions'
 import { planOperation, letters } from './missionRoute'
 import { forecast } from './environment'
@@ -27,7 +37,7 @@ import {
 } from './management'
 export { mail } from './management'
 import { contracts, fieldImpact, nextMorning, startWorld, type World } from './world'
-import { orders, operationReturn } from './operations'
+import { operationReturn } from './operations'
 import { post } from './ledger'
 export { post } from './ledger'
 import {
@@ -131,6 +141,7 @@ export type Result = {
   notes?: string[]
 }
 export type Report = {
+  campaign?: { before: WarProgress; after: WarProgress }
   aftermath?: Aftermath
   field?: ReturnType<typeof fieldReport>
   source?: Station
@@ -164,6 +175,7 @@ export type Prisoner = {
   since: number
 }
 export interface Company {
+  verdict?: Verdict
   companyName: string
   customSoldierNames?: true
   freight?: Manifest[]
@@ -334,7 +346,7 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296), nam
       {
         day: 1,
         title: 'Field telex · Three offers of sponsorship',
-        body: '14 MAR 86 / ORNA DISTRICT. Washington (CEDAR) and Moscow (VOLNA) are funding rival groups along the Orna. The Drevnik government (LINDEN) wants them off its roads. Each office will hire your company. Check the target before you sign. The more work you do for one office, the harder its rivals will fight. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
+        body: '14 MAR 86 / ORNA DISTRICT. Washington (CEDAR) and Moscow (VOLNA) are funding rival groups along the Orna. The Drevnik government (LINDEN) wants them off its roads. Reach rank 5 and give one office 50% influence to unlock its final operation. Win it to decide who governs Drevnik. The more work you do for one office, the harder its rivals will fight. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
         link: 'Contracts',
         read: false,
       },
@@ -690,7 +702,7 @@ export function bulletin(m: Mission, outcome: Outcome) {
           ? 'One crew member evacuated.'
           : 'Neither crew member evacuated.') + ' Sector control unchanged.'
     )
-  if (m.task && !orders[m.task].territorial) return 'Sector control unchanged.'
+  if (!territorial(m)) return 'Sector control unchanged.'
   if (outcome === 'Timed out') return m.location + ' is contested.'
   const victor = outcome === 'Secured' ? m.client : groups[m.enemy].backer
   if (!victor) return m.location + ' is contested.'
@@ -811,8 +823,10 @@ export function settle(c: Company, b: Battle) {
   }
   const partial = b.outcome === 'Partial rescue'
   const income = m.rescue ? (rescued(b) * m.pay) / 2 : win ? m.pay : 0
+  const before = progressAt(c, m.client)
+  const previousFinalist = finalist(c)
   const old = rank(c.rep)
-  const rep = partial ? 0 : win ? 10 + m.level * 5 : -Math.min(4, c.rep)
+  const rep = partial ? 0 : win ? reputationGain(m) : -Math.min(4, c.rep)
   c.rep += rep
   if (win) c.victories++
   const results: Result[] = []
@@ -1006,6 +1020,7 @@ export function settle(c: Company, b: Battle) {
     medical,
   )
   c.reports.unshift({
+    campaign: { before, after: progressAt(c, m.client) },
     aftermath: roads,
     field: fieldReport(b),
     source: sourceFor(c, m),
@@ -1046,6 +1061,8 @@ export function settle(c: Company, b: Battle) {
   // Keep the one-time rescue available after it ages out of the recent reports.
   if (m.rescue && !m.task) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)
+  const decided = win && m.finale && c.battle.plan.mission.finale && previousFinalist === m.client
+  if (decided) c.verdict = verdict(c, m)
   delete c.battle
   advance(c, deployed, b.revision >= 24, b.revision >= 27)
   if (b.revision >= 22) {
@@ -1079,7 +1096,33 @@ export function settle(c: Company, b: Battle) {
       'Reputation increased',
       'Your company is now rank ' +
         rank(c.rep) +
-        '. Larger operations are available and veteran contractors will consider joining.',
+        (rank(c.rep) === 2
+          ? '. Veteran contractors will now consider joining.'
+          : rank(c.rep) === 3
+            ? '. You can install a direction finder at HQ under Facilities.'
+            : rank(c.rep) === 5 && !c.verdict
+              ? '. Give one client 50% influence to unlock their final operation.'
+              : '. Larger operations are available.'),
+      'Contracts',
+    )
+  const side = finalist(c)
+  if (decided)
+    mail(
+      c,
+      m.client + ' wins the war',
+      finalOrders[m.client].ending +
+        ' Your campaign record is filed under Reports. Further contracts are free play.',
+      'Reports',
+    )
+  else if (side && (side !== previousFinalist || m.finale))
+    mail(
+      c,
+      side + ' · Final operation available',
+      'Operation ' +
+        finalOrders[side].name +
+        ' is on the Contracts board. A victory will decide the war for ' +
+        side +
+        '. You can still work for another client.',
       'Contracts',
     )
 }

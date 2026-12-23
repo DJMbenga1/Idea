@@ -51,6 +51,12 @@ export function CompanyForm({
             </div>
           </div>
         )}
+        {!current && (
+          <p>
+            Choose who governs Drevnik. Build an elite company, back the USA, the USSR or Drevnik through
+            contracts, then win your client’s final operation.
+          </p>
+        )}
         <div>
           <label htmlFor="companyName">Company name</label>
           <input

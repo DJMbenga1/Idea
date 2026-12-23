@@ -1,3 +1,6 @@
+import { CampaignGoal, Epilogue, WarBoard, WarReturn, Stakes } from './warBoard'
+import { reputationGain, territorial } from './war'
+import { radioFix } from './deployment'
 import { clients, factions, groups } from './factions'
 import { sites } from './sites'
 import { routeRisk } from './missionRoute'
@@ -34,7 +37,7 @@ import {
   strengthLabel,
   type Station,
 } from './shortwave'
-import { changeFocus, ranks, suspended, trainingLimit } from './career'
+import { changeFocus, eliteRequirement, ranks, suspended, trainingLimit } from './career'
 import { disciplines, labelOf, rating, type Attribute } from './attributes'
 import { portraitPosition, type Portrait } from './wardrobe'
 import { type CSSProperties, type ReactNode, useState, useEffect, useRef } from 'react'
@@ -101,6 +104,8 @@ export type UI = {
   facilities: boolean
   depot: () => void
   network?: number
+  factionGear?: Mission['client']
+  gear: (side: Mission['client']) => void
   armory: (id?: number, network?: number) => void
   c: Company
   go: (page: Page, network?: number) => void
@@ -256,12 +261,25 @@ function SoldierRow({ s, ui, full = false }: { s: Soldier; ui: UI; full?: boolea
         <small>
           {full ? ranks[ui.c.files[s.id].grade] + ' · ' : ''}
           {role(s, ui.c.leader)}
+          {ui.c.files[s.id].elite && <span className="gold"> · ★ Elite {ui.c.files[s.id].elite}</span>}
+          {!ui.c.files[s.id].elite && !eliteRequirement(s, ui.c.files[s.id]) && (
+            <span className="gold"> · Elite ready</span>
+          )}
           {ui.c.files[s.id]?.request && (
             <span className="gold">
               {ui.c.files[s.id].request?.promised ? ' · Promise' : ' · Wants a word'}
             </span>
           )}
         </small>
+        {!full && !ui.c.files[s.id].elite && (
+          <small className="careerStep">
+            {s.ops === 0
+              ? 'First deployment · Field letter'
+              : s.ops < 3
+                ? s.ops + '/3 ops · ' + ui.c.files[s.id].track + ' assessment'
+                : eliteRequirement(s, ui.c.files[s.id])}
+          </small>
+        )}
       </div>
       {full && (
         <>
@@ -460,9 +478,7 @@ export function Overview({ ui }: { ui: UI }) {
       <section className="file sitrep">
         <h2>Morning report</h2>
         <div className="summaryText">
-          <h1>
-            Drevnik <span>/</span> Northern district
-          </h1>
+          <CampaignGoal ui={ui} />
           <p>{morning(c)}</p>
           <div className="accounts">
             <button onClick={() => go('Finances')}>
@@ -585,6 +601,7 @@ export function Board({ ui }: { ui: UI }) {
   const retainer = c.management.retainer
   return (
     <div className="flow contractBoard">
+      <WarBoard ui={ui} />
       <div className="contractTools">
         <Rates standing={c.standing} />
         <button className="secondary" onClick={() => ui.go('Shortwave')}>
@@ -630,6 +647,7 @@ export function Board({ ui }: { ui: UI }) {
                   </button>
                   <small>
                     {assignment(m)}
+                    {territorial(m) && ' · Territory'}
                     {m.stage && ' · Day ' + m.stage + '/2'}
                   </small>
                 </td>
@@ -655,7 +673,10 @@ export function Board({ ui }: { ui: UI }) {
                   {source && <small>{source} watch</small>}
                 </td>
                 <td className={'level' + m.level}>{risk[m.level]}</td>
-                <td>{cash(m.pay)}</td>
+                <td>
+                  {cash(m.pay)}
+                  <small>+{reputationGain(m)} rep</small>
+                </td>
                 <td>
                   <ChevronRight aria-hidden="true" size={18} />
                 </td>
@@ -777,6 +798,7 @@ export function Planning({
         <DeploymentBoard
           plan={plan}
           local={c.world.regions[m.map].intel > 0}
+          finder={c.management.directionFinder}
           watch={!!source}
           close={() => deploy(false)}
           start={(order) => launch(order, audio)}
@@ -817,6 +839,14 @@ export function Planning({
               )}
             </p>
             <Details m={m} source={source} />
+            <Stakes ui={ui} m={m} />
+            {c.management.directionFinder && (
+              <small className="gold">
+                {radioFix(plan, true)
+                  ? 'Direction finder active · Additional patrol report'
+                  : 'Direction finder idle · Equip two starting operators with radios'}
+              </small>
+            )}
             {m.stage && <ContractTerms m={m} />}
             <FrontNote m={m} plan={plan} />
             <PowerNote ui={ui} m={m} />
@@ -862,7 +892,7 @@ export function Planning({
             <details className="fieldNotes">
               <summary>Background &amp; pay</summary>
               <div className="flow">
-                <p>{m.story}</p>
+                {!m.finale && <p>{m.story}</p>}
                 <small>
                   Supply {region.supply}% · {region.displaced} displaced · Trust {region.trust}%
                   {m.guided && ' · Local guide bypasses one sentry'}
@@ -1017,6 +1047,9 @@ export function Planning({
                       weapons[s.gun].name + ' · ' + roundCount(items) + ' rd'
                     )}{' '}
                     · {Math.round(s.fitness)}% fit
+                    {c.files[s.id].elite && (
+                      <span className="gold"> · ★ Elite {c.files[s.id].elite}</span>
+                    )}
                     {s.habit && <span title={'Active field habit'}> · {s.habit}</span>}
                     {s.partner != null && (
                       <span
@@ -1483,6 +1516,7 @@ export function Reports({ ui }: { ui: UI }) {
   const { c } = ui
   return (
     <div className="flow">
+      <Epilogue ui={ui} />
       <section className="panel summary">
         <Metric title="Contracts won">{c.victories}</Metric>
         <Metric title="Fallen">{c.fallen.length}</Metric>
@@ -1519,7 +1553,7 @@ export function Debrief({
 }: PlotControls & { ui: UI; r: Report; replay: (e?: import('./sim').Event) => void }) {
   const m = r.record.plan.mission
   const follow =
-    !m.rescue && r.field
+    !m.rescue && !(m.finale && r.outcome === 'Secured') && r.field
       ? offers(ui.c).find((v) => v.map === m.map && v.front?.day === r.day)
       : undefined
   const tiredCount = r.day === ui.c.day - 1 ? ui.c.team.filter(tired).length : 0
@@ -1540,6 +1574,8 @@ export function Debrief({
   })
   return (
     <div className="flow">
+      {m.finale && r.outcome === 'Secured' && <Epilogue ui={ui} />}
+      <WarReturn ui={ui} report={r} />
       <section className="panel hero debrief">
         <Telex m={m} company={ui.c.companyName} filing />
         <FieldPlot record={r.record} tape={r.fieldTape} watch={watch} initial={initial}>
@@ -1572,7 +1608,8 @@ export function Debrief({
             </div>
             <div className="actions">
               <button className="primary" onClick={() => ui.go('Overview')}>
-                Continue <ArrowRight />
+                {m.finale && r.outcome === 'Secured' ? 'Continue in free play' : 'Continue'}{' '}
+                <ArrowRight />
               </button>
               <button
                 className="secondary"
@@ -1636,6 +1673,11 @@ export function Debrief({
         />
         {r.results.map((s) => {
           const talk = talks.find((v) => v.id === s.id)
+          const member = ui.c.team.find((v) => v.id === s.id)
+          const development =
+            member && s.rating && ui.c.day === r.day + 1 && !ui.c.files[s.id].elite
+              ? eliteRequirement(member, ui.c.files[s.id]) || 'Designate elite'
+              : undefined
           const study = ui.c.files[s.id]?.tours.find((t) => t.day === r.day)?.reflection
           return (
             <div className="row operatorResult" key={s.id}>
@@ -1665,6 +1707,11 @@ export function Debrief({
                 {s.rating > 0 && <b className="gold">{s.rating.toFixed(1)}</b>}
                 <ChevronRight size={16} />
               </button>
+              {development && (
+                <button className="text" onClick={() => ui.profile(s.id, 'Development')}>
+                  {development} ↗
+                </button>
+              )}
               {study && !!(study.before || study.after || study.events.length || study.notes.length) && (
                 <button
                   className="text"

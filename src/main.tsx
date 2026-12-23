@@ -4,6 +4,7 @@ import { Headquarters } from './headquarters'
 import { active } from './management'
 import { fieldLines } from './fieldNet'
 import { Receiver } from './fieldReceiver'
+import { finalMission } from './world'
 import { CampaignMap } from './campaignMap'
 import { Barracks } from './barracks'
 import { tired } from './nights'
@@ -59,6 +60,7 @@ import { FieldManual } from './fieldManual'
 import { CommandMenu, CompanyForm, SaveControls, Insignia } from './commandMenu'
 import { readSlot, writeSlot, slots } from './saves'
 import './command.css'
+import './war.css'
 
 const pages = {
   Overview,
@@ -146,6 +148,7 @@ function App({
   const [pair, choosePair] = useState<number[]>()
   const [facilities, openFacilities] = useState(false)
   const [network, setNetwork] = useState<number>()
+  const [gear, selectGear] = useState<UI['factionGear']>()
   const [quartermaster, selectOperator] = useState<number>()
   const [student, chooseStudent] = useState<UI['student']>()
   const [played, rememberCall] = useState<{ report: Report; index: number }>()
@@ -173,6 +176,7 @@ function App({
     }
     jump(undefined)
     setNetwork(dealer)
+    selectGear(undefined)
     openFacilities(false)
     setPage(p)
     show(undefined)
@@ -230,6 +234,11 @@ function App({
       openFacilities(true)
     },
     quartermaster,
+    factionGear: gear,
+    gear: (side) => {
+      go('Armory')
+      selectGear(side)
+    },
     network,
     armory: (id, n) => {
       selectOperator(id)
@@ -482,7 +491,13 @@ function App({
                   .map((s) => s.id)
                   .join(',')
               }
-              m={job.blackout || job.front ? (offers(c).find((m) => m.seed === job.seed) ?? job) : job}
+              m={
+                job.finale
+                  ? (finalMission(c) ?? job)
+                  : job.blackout || job.front
+                    ? (offers(c).find((m) => m.seed === job.seed) ?? job)
+                    : job
+              }
               launch={(plan, audio) => {
                 armSound(audio)
                 brief(undefined)
