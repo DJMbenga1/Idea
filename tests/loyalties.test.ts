@@ -139,9 +139,6 @@ test('a personal grievance changes one understood order, the leader hears later 
     l.squad.listeners.some((v) => v.id === cole.id && v.reply === 'Declined') ||
       l.squad.history.some((e) => e.title.includes('refused')),
   )
-  const frozen = JSON.stringify(b.plan)
-  assert(arrangeAfterCopy(c))
-  assert.equal(JSON.stringify(b.plan), frozen)
   const view = resume(JSON.parse(JSON.stringify({ ...c.battle, tick: b.tick })), false)
   assert.deepEqual(view.allies[2].reflection, u.reflection)
   assert.equal(view.mode(view.allies[2]), 'Hold')
@@ -151,12 +148,14 @@ test('a personal grievance changes one understood order, the leader hears later 
   finish(c, b)
   assert.equal(grudge(c, leader, cole.id)?.cause, 'Walked away')
   assert(c.files[2].tours.at(-1)?.reflection?.events.some((e) => e.kind === 'Refused order'))
+  const record = c.reports[0].record
+  const before = grudge(c, cole, leader.id)!.heat
+  assert(arrange(c, 2, 0, 'Clear the air', c.day))
+  assert((grudge(c, cole, leader.id)?.heat ?? 0) < before)
+  assert.equal(record.plan.team[2].ties?.peers[0].heat, before)
+  const replay = resume(JSON.parse(JSON.stringify({ ...record, tick: hz * 3 })), false)
+  assert.deepEqual(replay.allies[2].reflection, view.allies[2].reflection)
 })
-function arrangeAfterCopy(c: Company) {
-  const copy = loadCompany(JSON.stringify(c))
-  delete copy.battle
-  return arrange(copy, 2, 0, 'Clear the air', copy.day)
-}
 test('a new command ends a refusal, mishearing and radio silence never create a report', () => {
   const c = fired()
   const b = start(c),

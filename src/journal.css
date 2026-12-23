@@ -117,7 +117,8 @@
   font: 18px var(--crt);
   justify-content: center;
   border: 1px solid var(--rule);
-  padding: 3px 16px;
+  padding: 4px 8px;
+  flex: 1;
   text-transform: uppercase;
 }
 .lifeSheet nav button[aria-pressed='true'] {
@@ -167,9 +168,6 @@
 .lifeSheet .lifeChain {
   color: var(--amber);
 }
-.lifeSheet nav button {
-  padding: 4px 10px;
-}
 .lifeSummary {
   justify-content: stretch;
   width: 100%;
@@ -217,10 +215,6 @@
 }
 .loyaltyRows article[data-grudge] > div b {
   color: var(--amber);
-}
-.lifeSheet nav button {
-  padding: 4px 8px;
-  flex: 1;
 }
 .companyMap .mapKey {
   display: flex;
