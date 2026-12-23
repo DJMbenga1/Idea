@@ -1,3 +1,4 @@
+import { observationSeconds } from './observation'
 // Follow a fresh company for up to 24 days or its first finale attempt.
 // Arguments select the campaign seed and the cash threshold for expanding Quarters.
 import {
@@ -17,7 +18,7 @@ import { fillPositions } from '../src/deployment'
 import { issued, kitProblem, repair, roundCount, topUp } from '../src/logistics'
 import { build, bunks, installFinder } from '../src/management'
 import { campaignRules, ready, type Mission } from '../src/model'
-import { Battle, hz } from '../src/sim'
+import { Battle } from '../src/sim'
 import { share } from '../src/war'
 import { finalMission } from '../src/world'
 
@@ -68,7 +69,7 @@ while (c.day <= 24 && !bankrupt(c) && !c.verdict) {
   plan.field.positions = positions
   const b = new Battle(plan, campaignRules)
   c.battle = { plan: structuredClone(plan), commands: [], tick: 0, rules: campaignRules }
-  while (!b.outcome && b.tick < hz * (b.duration + 1)) b.step()
+  while (!b.outcome && b.time < observationSeconds) b.step()
   if (!b.outcome) throw Error('Unresolved contract')
   settle(c, b)
   days.push({ ...morning, order: m.name, client: m.client, deployed: team.length, outcome: b.outcome })

@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight, RotateCcw, StepForward, Undo2 } from 'lucide-react'
 import type { ShotStyle } from './camera'
 import { clock, last, timecode, weapons } from './model'
-import { hz, type Unit, type Battle } from './sim'
+import { hz, skipSeconds, type Unit, type Battle } from './sim'
 
 export function ReplaySoldier({ start }: { start: () => void }) {
   return (
@@ -433,7 +433,9 @@ export function CinemaTimeline({
   // thousands of AI steps while dragging across a completed operation.
   const events = filmEvents(end, focus, personal, partner)
   const injuries = reviewTrauma ? traumaCues(end) : []
-  const limit = end.outcome ? end.tick : recordedEnd || b.duration * hz
+  const limit = end.outcome
+    ? end.tick
+    : recordedEnd || (b.timed ? b.duration * hz : end.tick + skipSeconds * hz)
   const [preview, setPreview] = useState<number>()
   const commit = (at: number) => {
     setPreview(undefined)

@@ -8,7 +8,7 @@ import { original } from './bounds'
 import { recordStride } from './locomotion'
 import type { Stop } from './missionRoute'
 import { inObjective } from './routeBattle'
-import { duration, updateObjective } from './operations'
+import { duration, timedDefense, updateObjective } from './operations'
 import { direct, type Cut } from './director'
 import { knownDown } from './cooperation'
 import { Warfare } from './warfare'
@@ -70,6 +70,7 @@ import {
   weapons,
   type RecordBattle,
   campaignRules,
+  openBattles,
   warfareRules,
   warfareVersions,
   mixedPatrol,
@@ -82,6 +83,7 @@ import {
   type Order,
   type Route,
   type Plan,
+  type Preparation,
   type Soldier,
   type Temperament,
   temperaments,
@@ -99,7 +101,10 @@ import { generateLooks } from './wardrobe'
 import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
   limit = 135,
-  captureTime = 12
+  captureTime = 12,
+  extendedCaptureTime = 18,
+  // A UI navigation increment, never an outcome or a mission deadline.
+  skipSeconds = 60
 const localNames = [
   'Davor Kral',
   'Boris Vuk',
@@ -179,6 +184,7 @@ export interface Unit extends Point, Feed {
   human: Human
   squad: SquadState
   s: Soldier
+  preparation?: Preparation
   side: Side
   reserve: boolean
   target?: Unit
@@ -431,6 +437,9 @@ export class Battle {
   get time() {
     return this.tick / hz
   }
+  get timed() {
+    return Number.isFinite(this.duration)
+  }
   get remainingTicks() {
     return Math.max(0, Math.ceil(this.duration * hz) - this.tick)
   }
@@ -533,7 +542,9 @@ export class Battle {
   leader?: Unit
   contact = false
   center: Point
+  // Infinity is local to the simulation. Plans and checkpoints stay JSON-safe.
   duration: number
+  readonly captureSeconds: number
   mode(u: Unit): Order {
     if (!u.side) return this.revision >= 48 && resisting(this, u) ? 'Hold' : this.order
     if (this.plan.adversary) return this.plan.adversary.start
@@ -600,8 +611,15 @@ export class Battle {
     this.pickup = route
     const first = plan.operation?.stops[0]
     this.center = first ? { x: first.x, y: first.y } : objective(mission.defend)
+    const defense = !plan.operation && (mission.task ? timedDefense(mission.task) : mission.defend)
+    this.captureSeconds =
+      openBattles(rules) && !defense && !mission.task ? extendedCaptureTime : captureTime
+    // A defense hold ends in success. Rescue and triage set their own deadlines below.
     this.duration =
-      plan.operation?.limit ?? (mission.task ? duration(mission.task) : mission.defend ? 60 : limit)
+      openBattles(rules) && !defense
+        ? Infinity
+        : (plan.operation?.limit ??
+          (mission.task ? duration(mission.task) : mission.defend ? 60 : limit))
     if (livingRules(rules))
       this.environment = new Environment(
         plan,
@@ -715,6 +733,8 @@ export class Battle {
     if (this.revision >= 30 && !mission.rescue && !plan.triageDrill) this.war = new Warfare(this)
     if (plan.field) deployField(this)
     for (const u of this.units) {
+      if (openBattles(rules) && (!u.side || plan.adversary) && u.convoyIndex == null)
+        u.preparation = plan.preparations?.[u.s.id]
       if (this.revision >= 42) u.mind.headTurn = 0
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s, this.revision >= 24)
@@ -1211,9 +1231,13 @@ export class Battle {
         : u.mind.weapon
     u.aimed += dt
     const haste = plan?.haste ?? 0
+    // Reckless attacks override the briefing. Indirect covering fire and
+    // emergency actions still use their own routines.
+    const fire = haste ? undefined : u.preparation?.fire
     const steady = gun.burst === 1 ? steadyShot(this, u, v) : undefined
     const needed = (u.mind.aimTime = clamp(
       0.88 +
+        (fire === 'Deliberate' ? 0.25 : fire === 'Snap' ? -0.18 : 0) +
         (steady?.drill ? 0.16 : 0) +
         Math.min(65, distance(u, v)) * 0.0135 -
         u.s.stats.Marksmanship * 0.034 +
@@ -1284,7 +1308,8 @@ export class Battle {
       if (this.revision >= 43 && !haste && u.moving && distance(u, v) > 12)
         u.burst = Math.min(u.burst, u.trait === 'Assertive' ? 2 : 1)
     }
-    this.fire(u, v, shotFactor(this, u, steady) * (1 + haste * 0.27))
+    const spread = fire === 'Deliberate' ? 0.85 : fire === 'Snap' ? 1.2 : 1
+    this.fire(u, v, shotFactor(this, u, steady) * (1 + haste * 0.27) * spread)
     u.burst--
     u.cool = u.burst ? 0.14 : (0.44 + gun.interval + this.rng() * 0.65) * (1 - haste * 0.21)
     if (this.revision >= 38 && !u.mag) u.nextThink = this.time
@@ -1512,7 +1537,7 @@ export class Battle {
         this.progress[side] += 1 / hz
         if (side && Math.round(this.progress[side] * hz) === 6 * hz) this.net('Breach')
         for (const u of present) u.hold += 1 / hz
-        if (this.progress[side] >= captureTime - 1e-8) {
+        if (this.progress[side] >= this.captureSeconds - 1e-8) {
           this.finish(side ? 'Defeated' : 'Secured')
           return
         }
@@ -1541,7 +1566,17 @@ export function restoreOrders(b: Battle, record: RecordBattle) {
   for (const cmd of record.commands.slice(b.orders.length)) if (cmd.tick === b.tick) b.applyCommand(cmd)
 }
 export function resume(record: RecordBattle, replay: boolean) {
-  const b = new Battle(record.plan, record.rules)
+  // Standalone previews shared version numbers with later desktop builds.
+  // Only a signed preview feature can distinguish those records safely.
+  const { plan, rules } = record
+  const b = new Battle(
+    plan,
+    rules === '0.23.0' && plan.field?.expanded
+      ? '0.23.0-wide'
+      : rules === '0.22.0' && plan.preparations
+        ? '0.22.0-open'
+        : rules,
+  )
   if (!replay) {
     while (!b.outcome && b.tick < record.tick) tick(b, record)
     restoreOrders(b, record)

@@ -275,6 +275,7 @@ function landscape(map: number, env?: Environment) {
     env?.site,
     env?.field?.seed,
     env?.field?.tier,
+    env?.field?.expanded,
     env?.field?.inherited,
   ].join('/')
   if (cache?.signature === signature) return cache.canvas
@@ -325,8 +326,8 @@ function landscape(map: number, env?: Environment) {
     }
     g.putImageData(shade, 0, 0)
   }
-  if (env && (map === 1 || map === 3)) yard(g, map, grid, env.land?.rails)
-  if (map === 3 && !env?.land) {
+  if (env && (map === 1 || map === 3)) yard(g, map, grid, env.site ? env.land?.rails : undefined)
+  if (map === 3 && !env?.site) {
     g.save()
     g.translate(40, 26.5 * scaleY)
     g.scale(1, scaleY)
@@ -335,7 +336,7 @@ function landscape(map: number, env?: Environment) {
     if (material.naturalWidth) g.drawImage(material, 2, 2, 622, 622, 0, 0, 20, 17)
     g.restore()
   }
-  if (map === 3 && env && !env.land) loadingBays(g)
+  if (map === 3 && env && !env.site) loadingBays(g)
   for (let i = 0; i < 800; i++) {
     const x = left + rand() * width,
       y = top + rand() * height
@@ -1268,7 +1269,8 @@ export function draw(
   ground(
     g,
     b.map,
-    b.progress,
+    // The zone marker uses the same twelve-unit scale as route objectives.
+    b.captureSeconds === 12 ? b.progress : b.progress.map((n) => (n * 12) / b.captureSeconds),
     b.center,
     b.boxes,
     cinema || routeOnHud || b.plan.elimination || !!b.crew.length,

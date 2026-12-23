@@ -56,7 +56,7 @@ import {
   Brain,
 } from 'lucide-react'
 import { draw, collapseCamera, coverCamera, flightCamera, pick, screenY, type Camera } from './view'
-import { Battle, captureTime, hz, type Unit, type Event, tick, resume } from './sim'
+import { Battle, skipSeconds, hz, type Unit, type Event, tick, resume } from './sim'
 import { tunnelVision } from './human'
 import { partnerName } from './cooperation'
 import { cash, currentRules, weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
@@ -161,7 +161,7 @@ function objectiveTitle(b: Battle) {
       : b.map === 3
         ? 'Mill A'
         : 'Junction A'
-  return zone + ' · Hold ' + captureTime + 's'
+  return zone + ' · Hold ' + b.captureSeconds + 's'
 }
 
 const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
@@ -254,6 +254,15 @@ export function Live({
   const [side, inspect] = useState<number>(focus?.side ?? 0)
   const lab = !!b.plan.adversary
   const reviewable = lab || replay
+  // Highlight clips supply a start tick instead of the final frame.
+  const recordedEnd = replay && !moment ? record.tick : undefined
+  const canResolve = b.timed || !!recordedEnd
+  // A live standoff may have no next event. Bound speculative searches without
+  // inventing an outcome. Finished replays already have a known end frame.
+  function searchEnd() {
+    if (recordedEnd) return Math.max(b.tick, recordedEnd)
+    return b.timed ? b.tick + b.remainingTicks : b.tick + skipSeconds * hz
+  }
   const squadView = !reviewable && !!b.plan.field
   const [inspecting, openInspector] = useState(
     !moment?.field && reviewable && (replay || (!exercise && !b.plan.operation)),
@@ -554,11 +563,12 @@ export function Live({
     }
     const record = initial.current
     const end = resume(record, true)
+    const until = canResolve ? searchEnd() : furthest.current.tick + skipSeconds * hz
     let timer = 0
     function index() {
       const deadline = performance.now() + 14
-      while (!end.outcome && performance.now() < deadline) tick(end, record)
-      if (!end.outcome) {
+      while (!end.outcome && end.tick < until && performance.now() < deadline) tick(end, record)
+      if (!end.outcome && end.tick < until) {
         scan(Math.floor(end.time))
         timer = window.setTimeout(index, 0)
         return
@@ -599,7 +609,8 @@ export function Live({
     let next = cues.find((c) => c.time > after)
     if (!next && !end.outcome) {
       advance(end.tick - b.tick)
-      while (!b.outcome) {
+      const until = searchEnd()
+      while (!b.outcome && b.tick < until) {
         advance(1)
         if (
           b.time > after &&
@@ -836,7 +847,8 @@ export function Live({
     const unit = b.units.find((v) => v.s.id === id)!
     if (at == null) {
       // An action clock can pause, so follow actual progress to completion.
-      while (!b.outcome && !unit.down && (unit.jam || unit.reload)) advance(1)
+      const until = searchEnd()
+      while (!b.outcome && b.tick < until && !unit.down && (unit.jam || unit.reload)) advance(1)
     }
     const snapshot = seek(at ?? b.tick)
     if (!snapshot) return
@@ -854,9 +866,10 @@ export function Live({
     tail.current = 0
     pause(true)
     opening.current = false
+    const until = searchEnd()
     do {
       advance(1)
-    } while (!b.outcome && (global || !subject.down) && !occurred(b, subject, stop))
+    } while (!b.outcome && b.tick < until && (global || !subject.down) && !occurred(b, subject, stop))
     const found = occurred(b, subject, stop)
     if (
       found &&
@@ -1037,7 +1050,8 @@ export function Live({
   function skip() {
     scan(undefined)
     if (flight || collapse != null || plotted != null || signal != null) reset()
-    advance(b.remainingTicks)
+    advance(searchEnd() - b.tick)
+    if (!b.outcome) pause(true)
     checkpoint()
     update()
   }
@@ -1539,7 +1553,7 @@ export function Live({
           </h3>
         </div>
         <div className="timer">
-          {clock(b.time)} <small>/ {clock(b.duration)}</small>
+          {clock(b.time)} <small>{b.timed ? '/ ' + clock(b.duration) : 'elapsed'}</small>
         </div>
         <span className="spacer" />
         <button
@@ -1597,8 +1611,14 @@ export function Live({
                 </button>
               ))}
             </div>
-            <button className="secondary" onClick={skip}>
-              Resolve
+            <button
+              className="secondary"
+              onClick={skip}
+              title={
+                canResolve ? 'Resolve battle' : 'Advance up to one minute and pause if still fighting'
+              }
+            >
+              {canResolve ? 'Resolve' : '+' + skipSeconds + 's'}
             </button>
           </>
         )}
@@ -1825,7 +1845,9 @@ export function Live({
           )}
           {inspecting && miss?.id === selected && miss.tick === b.tick && (
             <div className="missedStop" role="status">
-              {fieldEvent(miss.stop) ? (
+              {!b.outcome && (!subject.down || fieldEvent(miss.stop) || miss.stop === 'command') ? (
+                'No ' + miss.stop + ' found · Search again to continue'
+              ) : fieldEvent(miss.stop) ? (
                 'No later ' + miss.stop + ' · Battle ended'
               ) : (
                 <>
@@ -1845,6 +1867,12 @@ export function Live({
                   <small>
                     {weapons[focus.s.gun].name}
                     {roleSuffix(b, focus)} · {focus.trait} · {focus.down ? focus.state : focus.stance}
+                    {focus.preparation && (
+                      <span>
+                        {' '}
+                        · {focus.preparation.pace} pace · {focus.preparation.fire} fire
+                      </span>
+                    )}
                   </small>
                 </div>
               </div>
@@ -2158,7 +2186,8 @@ export function Live({
               mapShot={mapShot}
               flight={flight}
               followRound={(shot) => {
-                while (!b.outcome && shot.endTick == null) advance(1)
+                const until = searchEnd()
+                while (!b.outcome && b.tick < until && shot.endTick == null) advance(1)
                 seek(b.tick)
               }}
               review={review}
@@ -2220,13 +2249,13 @@ export function Live({
                       <div key={i} className={i ? 'red' : 'gold'}>
                         <span>{lab ? (i ? 'Red' : 'Gold') : i ? b.plan.mission.enemy : 'PMC'}</span>
                         <span className="meter">
-                          <i style={{ width: (100 * n) / captureTime + '%' }} />
+                          <i style={{ width: (100 * n) / b.captureSeconds + '%' }} />
                         </span>
                         {b.plan.operation
                           ? routeProgress(b, i)
                           : i === 0 && b.plan.mission.task === 'Evacuation'
-                            ? (Math.min(captureTime, n) * 2).toFixed(1)
-                            : Math.min(captureTime, n).toFixed(1)}
+                            ? (Math.min(b.captureSeconds, n) * 2).toFixed(1)
+                            : Math.min(b.captureSeconds, n).toFixed(1)}
                         s
                       </div>
                     ),
@@ -2379,7 +2408,7 @@ export function Live({
             personal={personal}
             focus={subject}
             partner={paired}
-            recordedEnd={replay && !moment ? record.tick : undefined}
+            recordedEnd={recordedEnd}
             seek={seek}
             restart={() => {
               seek(0)

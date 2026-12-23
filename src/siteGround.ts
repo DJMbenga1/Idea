@@ -10,8 +10,8 @@ export function siteGround(g: CanvasRenderingContext2D, env: Environment, earth:
   g.save()
   g.scale(1, 5 / 7)
   if (earth.naturalWidth) {
-    for (let i = -1; i <= 2; i++)
-      for (let j = -2; j <= 3; j++) {
+    for (let i = Math.floor((left - 5) / 48); 5 + i * 48 < right; i++)
+      for (let j = Math.floor((top - 5) / 30); 5 + j * 30 < bottom; j++) {
         g.save()
         g.translate(5 + i * 48, 5 + j * 30)
         if (i % 2) {

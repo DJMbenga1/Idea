@@ -3,6 +3,7 @@ import { reputationGain, territorial } from './war'
 import { radioFix } from './deployment'
 import { clients, factions, groups } from './factions'
 import { sites } from './sites'
+import { PreparationPanel } from './preparation'
 import { routeRisk } from './missionRoute'
 import { DeploymentBoard, FieldBrief, RouteBrief } from './deploymentBoard'
 import { clearancePay, roadReport } from './frontline'
@@ -20,7 +21,7 @@ import { forecast } from './environment'
 import { morning } from './broadcast'
 import { Recon } from './recon'
 import { Insignia, Telex } from './liaisonTelex'
-import { orders, duration, timedDefense } from './operations'
+import { orders, timedDefense } from './operations'
 import { issued, kitProblem, roundCount } from './logistics'
 import { tired, debt } from './nights'
 import { priority } from './outlookFile'
@@ -61,6 +62,7 @@ import {
   type Order,
   type ReserveTrigger,
   type Plan,
+  type Preparation,
   type Route,
   attributes,
   ready,
@@ -93,7 +95,7 @@ import {
   bulletin,
 } from './campaign'
 import { lifeline, rescueLimit } from './lifeline'
-import { captureTime, hz } from './sim'
+import { captureTime, extendedCaptureTime, hz } from './sim'
 import { Preview } from './view'
 
 export type UI = {
@@ -756,7 +758,9 @@ export function Planning({
   )
   const choices = team.slice(1, team.length - res)
   const appointed = choices.some((v) => v.id === deputy) ? deputy : null
+  const [preparations, prepare] = useState<Record<number, Preparation>>({})
   const plan = campaignPlan(c, m, team, {
+    preparations,
     route,
     start,
     reserve: res,
@@ -832,14 +836,16 @@ export function Planning({
               ) : m.task ? (
                 <>
                   <b>{orders[m.task].goal}</b>{' '}
-                  {!timedDefense(m.task) && <>Limit {duration(m.task)}s · Enemy wins after 12s alone.</>}
+                  {!timedDefense(m.task) && <>No time limit · Enemy wins after 12s alone.</>}
                 </>
               ) : m.defend ? (
                 <b>
                   Hold for 60s or defeat the patrol. They win after {captureTime}s alone in the zone.
                 </b>
               ) : (
-                <b>Hold the zone alone for {captureTime}s or defeat the patrol by 02:15.</b>
+                <b>
+                  Hold the zone alone for {extendedCaptureTime}s or defeat the patrol. No time limit.
+                </b>
               )}
             </p>
             <Details m={m} source={source} />
@@ -1098,6 +1104,9 @@ export function Planning({
             )
           })}
           <div className="padding flow">
+            {size > 0 && (
+              <PreparationPanel team={team} reserve={res} orders={preparations} change={prepare} />
+            )}
             {size > 1 && (
               <>
                 <div className="field">

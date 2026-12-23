@@ -1,3 +1,4 @@
+import { observationSeconds } from './observation'
 import {
   issued,
   kitProblem,
@@ -121,7 +122,8 @@ while (last < 50 && c.day < 230 && !bankrupt(c)) {
   }
   const b = new Battle(plan, rules)
   c.battle = { plan, rules, tick: 0, commands: [] }
-  while (!b.outcome) b.step()
+  while (!b.outcome && b.time < observationSeconds) b.step()
+  if (!b.outcome) throw Error('Unresolved contract')
   settle(c, b)
   c = loadCompany(JSON.stringify(c))
   last = c.files[0].tours.length

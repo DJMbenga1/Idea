@@ -436,10 +436,21 @@ export type Conditions = {
   wind?: Wind
   front?: { weather: Weather; start: number }
 }
+export interface Preparation {
+  pace: 'Normal' | 'Conserve' | 'Hustle'
+  fire: 'Adaptive' | 'Deliberate' | 'Snap'
+}
 export interface Plan {
+  preparations?: Record<number, Preparation>
   operation?: import('./missionRoute').Operation
   // Missing on archived contracts and scripted drills.
-  field?: { seed: number; tier: number; inherited: boolean; positions?: import('./arena').Point[] }
+  field?: {
+    seed: number
+    tier: number
+    inherited: boolean
+    expanded?: true
+    positions?: import('./arena').Point[]
+  }
   engineers?: number[]
   reserveTrigger?: ReserveTrigger
   conditions?: Conditions
@@ -516,7 +527,10 @@ export type Rules =
   | '0.21.0'
   | '0.22.0'
   | '0.23.0'
-export const campaignRules: Rules = '0.23.0'
+  | '0.22.0-open'
+  | '0.23.0-wide'
+  | '0.24.0'
+export const campaignRules: Rules = '0.24.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -541,9 +555,16 @@ export const warfareVersions = {
   '0.21.0': { revision: 46, roles: 4 },
   '0.22.0': { revision: 47, roles: 4 },
   '0.23.0': { revision: 48, roles: 4 },
+  // The two standalone previews branched before Ducking back and Divided loyalties.
+  '0.22.0-open': { revision: 46, roles: 4 },
+  '0.23.0-wide': { revision: 46, roles: 4 },
+  '0.24.0': { revision: 49, roles: 4 },
 } as const
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)
+export const expandedFields = (rules: Rules) =>
+  rules === '0.23.0-wide' || (warfareRules(rules) && warfareVersions[rules].revision >= 49)
+export const openBattles = (rules: Rules) => rules === '0.22.0-open' || expandedFields(rules)
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
   rules === '0.8.0' ||

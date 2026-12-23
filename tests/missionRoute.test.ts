@@ -106,9 +106,9 @@ test('a few steps, an eliminated patrol and waiting out a defense cannot finish 
     assert.ok(distance(first, b.center) >= 28)
     assert.equal(b.progress[0], 0)
     assert.equal(b.outcome, undefined)
-    b.tick = b.duration * hz - 1
+    b.tick = b.plan.operation!.limit * hz - 1
     b.step()
-    assert.equal(b.outcome, 'Timed out')
+    assert.equal(b.outcome, undefined)
   }
 })
 
@@ -381,7 +381,7 @@ test('Advance still reaches the handoff after the last round, even if the carrie
     assert.ok(b.allies.every((u) => !u.travel))
     assert.equal(!!b.droppedFilm, drop)
     assert.ok(b.command('Advance'))
-    while (!b.outcome && b.time < b.duration) b.step()
+    while (!b.outcome && b.time < 300) b.step()
     assert.equal(b.outcome, 'Secured')
     assert.equal(b.carrier, drop ? mate : carrier)
     assert.ok(b.allies.every((u) => !u.shots && !u.ammo && !u.mag))
@@ -409,7 +409,7 @@ test('an empty weapon still stops an advance under fire and on previously signed
 test('a raid squad rounds the wall and reaches transport before extraction expires', () => {
   const b = new Battle(draft('Demolition raid', { level: 0, count: 2 }, 12))
   for (const u of b.units) if (u.side) u.down = true
-  while (!b.outcome && b.time < b.duration) b.step()
+  while (!b.outcome && b.time < 300) b.step()
   assert.equal(b.outcome, 'Secured')
   assert.ok(b.raiders?.some((u) => distance(u, b.center) <= radius))
   assert.ok(b.time <= b.extractBy!)
@@ -435,7 +435,7 @@ test('boarding resets under attack and only completed pickups count for relief',
 })
 
 test('checkpoint defenders avoid positions isolated from the bus by a wall', () => {
-  const b = routed('Evacuation')
+  const b = new Battle(draft('Evacuation', {}, 1339))
   const stop = b.plan.operation!.stops[1]
   const guard = b.units.find((u) => u.side)!
   const slot = { x: stop.x + 3, y: stop.y - 4 }
@@ -504,9 +504,26 @@ test('the aircraft gates cargo pickup and missing transport ends a raid early', 
   assert.ok(d.time < d.duration)
 })
 
+test('a late start preserves cargo delivery and gives raiders their full extraction window', () => {
+  const drop = routed('Supply drop')
+  drop.tick = (drop.plan.operation!.limit + 60) * hz
+  occupy(drop, 10, drop.allies[0])
+  assert.equal(deadlineWarning(drop), undefined)
+  occupy(drop, drop.plan.operation!.flightSeconds! + 7, drop.allies[0])
+  assert.equal(drop.outcome, 'Secured')
+
+  const raid = routed('Demolition raid', 0)
+  raid.tick = (raid.plan.operation!.limit + 60) * hz
+  occupy(raid, 8, raid.allies[0])
+  const window = raid.plan.operation!.extractionSeconds!
+  assert.equal(raid.extractBy, raid.time + window)
+  occupy(raid, window)
+  assert.equal(raid.outcome, 'Timed out')
+})
+
 test('cargo and transport warnings allow a hold that finishes on the last tick', () => {
   for (const late of [false, true]) {
-    const b = routed('Supply drop')
+    const b = new Battle(draft('Supply drop'), '0.21.0')
     const flight = b.plan.operation!.flightSeconds!
     b.tick = (b.duration - 10 - flight - 7) * hz + Number(late)
     occupy(b, 10, b.allies[0])
@@ -642,7 +659,7 @@ test('a missed hold only redirects to C when a second chance is still possible',
       assert.equal(b.outcome, 'Secured')
     }
 
-    const late = routed('Road interception', level)
+    const late = new Battle(draft('Road interception', { level }), '0.21.0')
     late.tick = (late.duration - 5 - east - (level ? west : 0)) * hz + 1
     occupy(late, 5, late.allies[0])
     assert.match(deadlineWarning(late)!, /after mission ends/)
@@ -695,7 +712,7 @@ test('a contested signal can be recorded only on air, and the last burst is a ha
 })
 
 test('the recording warning excludes quiet gaps and broadcasts past the mission limit', () => {
-  const b = routed('Signal hunt', 0)
+  const b = new Battle(draft('Signal hunt', { level: 0 }), '0.21.0')
   const { delay, gap, length } = b.plan.operation!.signal!
   b.tick = (b.duration - 5 - delay - length - gap - 4) * hz
   occupy(b, 5, b.allies[0])
@@ -731,7 +748,7 @@ test('Playground surveys still reach every stop when a tree covers the first gri
 test('the Playground finds gaps between custom barricades that fall between survey rows', () => {
   const setup = defaults()
   setup.map = 3
-  setup.seed = 7
+  setup.seed = 22
   setup.placements = [2, 11, 20, 29, 38, 47, 56, 65].map((y) => ({ x: 5, y, shape: 'vertical' }))
   setup.placements.push({ x: 8, y: 68, shape: 'vertical' })
   const base = toPlan(setup)
@@ -743,15 +760,15 @@ test('the Playground finds gaps between custom barricades that fall between surv
   assert.ok(p.operation!.stops.slice(1).every((stop) => stop.landmark === 'Road'))
 })
 
-test('resolving a long standoff reaches the signed deadline from deployment or a paused save', () => {
+test('v0.21.0 replay of a long standoff reaches the signed deadline from deployment or a paused save', () => {
   const setup = defaults()
   for (const squad of setup.teams) {
     squad.roster.length = 1
     squad.order = 'Hold'
   }
   const plan = fieldExercise(toPlan(setup, true), 6, 0, 'Road interception')
-  const record = { plan, commands: [], tick: 0, rules: campaignRules }
-  const b = new Battle(plan)
+  const record = { plan, commands: [], tick: 0, rules: '0.21.0' as const }
+  const b = new Battle(plan, record.rules)
   assert.ok(b.duration > limit)
   const resolve = (battle: Battle) => {
     const frames = battle.remainingTicks
@@ -783,7 +800,8 @@ test('Playground exercises use campaign routes and win conditions without alteri
     assert.deepEqual(p.operation, planOperation(p))
     const b = new Battle(p)
     assert.deepEqual(b.center, xy(p.operation!.stops[0]))
-    assert.equal(b.duration, p.operation!.limit)
+    assert.equal(b.timed, false)
+    assert.equal(new Battle(p, '0.21.0').duration, p.operation!.limit)
     assert.ok(b.units.every((u) => !u.reserve))
     b.finish('Timed out')
     assert.equal(b.playgroundResult, 'Red wins')
@@ -825,7 +843,7 @@ for (const [rules, cases] of [
       const c = createCompany(seed)
       while (c.day < day) advance(c)
       const m = offers(c).find((m) => m.task === task && !m.level)!
-      const p = campaignPlan(c, m, c.team, standing)
+      const p = campaignPlan(c, m, c.team, standing, rules)
       if (rules === '0.10.0') delete p.operation!.revision
       const a = p.operation!.stops[0]
       p.field.positions = [
@@ -836,7 +854,7 @@ for (const [rules, cases] of [
       for (const [i, point] of p.field.positions.entries()) {
         assert.equal(placementError(b, point, p.field.positions.slice(0, i)), undefined, task)
       }
-      while (!b.outcome && b.time < b.duration) b.step()
+      while (!b.outcome && b.time < 300) b.step()
       assert.equal(b.outcome, 'Secured', task)
       assert.ok(b.war!.phases.length >= 2)
       const replay = resume(

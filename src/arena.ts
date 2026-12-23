@@ -324,6 +324,7 @@ export function clear(boxes: Box[], a: Point, b: Point, height: number, pad = 0)
 // Visibility graph around expanded footprints. Reused by all soldiers in a battle.
 export class Paths {
   private floors = new Map<Stair, Paths>()
+  private visible: (a: Point, b: Point, pad: number) => boolean
   nodes: Point[] = []
   links: number[][] = []
   constructor(
@@ -377,26 +378,29 @@ export class Paths {
           top: o.y - 0.4,
           bottom: o.y + o.d + 0.4,
         }))
-      const linked = (a: Point, b: Point) => {
+      // Reuse the same broad phase for the first and last leg of a
+      // route. Dense woodlands have over a thousand possible corners.
+      this.visible = (a, b, pad) => {
         const left = Math.min(a.x, b.x),
           right = Math.max(a.x, b.x)
         const top = Math.min(a.y, b.y),
           bottom = Math.max(a.y, b.y)
         for (const wall of barriers) {
           if (wall.left > right || wall.right < left || wall.top > bottom || wall.bottom < top) continue
-          if (intersect(a, b.x - a.x, b.y - a.y, wall.o, 0.4) <= 1) return false
+          if (intersect(a, b.x - a.x, b.y - a.y, wall.o, pad) <= 1) return false
         }
         return true
       }
       this.links = this.nodes.map(() => [])
       for (let i = 0; i < this.nodes.length; i++)
         for (let j = 0; j < i; j++)
-          if (linked(this.nodes[i], this.nodes[j])) {
+          if (this.visible(this.nodes[i], this.nodes[j], 0.4)) {
             this.links[i].push(j)
             this.links[j].push(i)
           }
       return
     }
+    this.visible = (a, b, pad) => clear(boxes, a, b, 0, pad)
     this.links = this.nodes.map((p, i) =>
       this.nodes.flatMap((q, j) => (i !== j && clear(boxes, p, q, 0, 0.4) ? [j] : [])),
     )
@@ -424,20 +428,20 @@ export class Paths {
     return this.route(a, b)
   }
   private route(a: Point, b: Point) {
-    if (clear(this.boxes, a, b, 0, 0.38)) return [b]
-    const score = this.nodes.map((p) => (clear(this.boxes, a, p, 0, 0.38) ? distance(a, p) : Infinity))
+    if (this.visible(a, b, 0.38)) return [b]
+    const score = this.nodes.map((p) => (this.visible(a, p, 0.38) ? distance(a, p) : Infinity))
     const prev = this.nodes.map(() => -1)
-    const visited = new Set<number>()
+    const visited = new Uint8Array(score.length)
     for (;;) {
       let best = Infinity,
         u = -1
       for (let i = 0; i < score.length; i++)
-        if (!visited.has(i) && score[i] < best) {
+        if (score[i] < best && !visited[i]) {
           best = score[i]
           u = i
         }
       if (u < 0) return []
-      if (clear(this.boxes, this.nodes[u], b, 0, 0.38)) {
+      if (this.visible(this.nodes[u], b, 0.38)) {
         const path = [b]
         while (u !== -1) {
           path.unshift(this.nodes[u])
@@ -445,7 +449,7 @@ export class Paths {
         }
         return path
       }
-      visited.add(u)
+      visited[u] = 1
       for (const v of this.links[u]) {
         const s = best + distance(this.nodes[u], this.nodes[v])
         if (s < score[v]) {

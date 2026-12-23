@@ -1,7 +1,7 @@
 {
   "name": "drevnik-86",
   "private": true,
-  "version": "0.11.5+combat.0.23.0",
+  "version": "0.11.6+combat.0.24.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

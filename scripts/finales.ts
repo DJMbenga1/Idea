@@ -1,3 +1,4 @@
+import { observationSeconds } from './observation'
 // Compare final operations with identical staffing, funding and territory.
 // This isolates the objectives from the cost of building up the company.
 import { advance, campaignPlan, createCompany, hire, settle } from '../src/campaign'
@@ -6,7 +7,7 @@ import { fillPositions } from '../src/deployment'
 import { factions, type Faction } from '../src/factions'
 import { build, installFinder } from '../src/management'
 import { campaignRules } from '../src/model'
-import { Battle, hz } from '../src/sim'
+import { Battle } from '../src/sim'
 import { finalRep } from '../src/war'
 import { finalMission } from '../src/world'
 
@@ -46,7 +47,7 @@ function simulate(seed: number, side: Faction) {
   plan.field.positions = positions
   const b = new Battle(plan, campaignRules)
   c.battle = { plan, commands: [], tick: 0, rules: campaignRules }
-  while (!b.outcome && b.tick < hz * (b.duration + 1)) b.step()
+  while (!b.outcome && b.time < observationSeconds) b.step()
   if (!b.outcome) throw Error('Unresolved final operation')
   settle(c, b)
   if ((c.verdict?.winner === side) !== (b.outcome === 'Secured')) throw Error('Incorrect verdict')

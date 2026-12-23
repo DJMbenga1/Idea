@@ -1,3 +1,4 @@
+import { observationSeconds } from './observation'
 import assert from 'node:assert/strict'
 import { talk } from '../src/aftercare'
 import { strongest } from '../src/outlook'
@@ -101,13 +102,23 @@ for (const [map, row] of totals.entries()) {
       const m = offers(c).find((v) => v.map === map)!
       assert.equal(!!m.front, returning && !m.rescue && !!c.reports[0]?.field)
       const plan = structuredClone(
-        campaignPlan(c, m, team, {
-          reserve: team.length > 1 ? 1 : 0,
-          reserveTrigger: m.front?.closedThrough ? 'Contact' : trigger,
-          route: lanes[variant],
-          start: m.front?.closedThrough ? 'Advance' : variant === 2 && !returning ? 'Hold' : 'Balanced',
-          deputies: [null, null],
-        }),
+        campaignPlan(
+          c,
+          m,
+          team,
+          {
+            reserve: team.length > 1 ? 1 : 0,
+            reserveTrigger: m.front?.closedThrough ? 'Contact' : trigger,
+            route: lanes[variant],
+            start: m.front?.closedThrough
+              ? 'Advance'
+              : variant === 2 && !returning
+                ? 'Hold'
+                : 'Balanced',
+            deputies: [null, null],
+          },
+          rules,
+        ),
       )
       if (spacing && returning) {
         const setup = new Battle(plan, rules)
@@ -130,11 +141,11 @@ for (const [map, row] of totals.entries()) {
       }
       c.battle = { plan, commands: [], tick: 0, rules }
       const b = new Battle(plan, rules)
-      while (!b.outcome && b.tick < hz * b.duration) {
+      while (!b.outcome && b.time < observationSeconds) {
         if (variant === 0 && !returning && b.tick === 3 * hz) assert(b.command('Withdraw'))
         b.step()
       }
-      assert(b.outcome, 'timeout in ' + seed)
+      assert(b.outcome, 'Unresolved battle, seed ' + seed)
       settle(c, b)
       const saved = JSON.stringify(c)
       settle(c, b)

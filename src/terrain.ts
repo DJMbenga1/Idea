@@ -10,8 +10,17 @@ import {
   type Box,
   type Placement,
 } from './arena'
+import { outskirts } from './outskirts'
 import { fieldBounds } from './bounds'
-import { random, rank, type Mission, type Plan } from './model'
+import {
+  campaignRules,
+  expandedFields,
+  type Rules,
+  random,
+  rank,
+  type Mission,
+  type Plan,
+} from './model'
 import { generateSite, type Landscape } from './siteTerrain'
 
 // Level sets the initial footprint. Complex objectives add a band once the
@@ -37,16 +46,18 @@ export function fieldSpec(
   tier: number,
   inherited = false,
   site = 0,
+  rules: Rules = campaignRules,
 ): NonNullable<Plan['field']> {
   return {
     seed: (seed ^ Math.imul(map + 1, 0x85ebca6b) ^ Math.imul(site, 0xc2b2ae35)) >>> 0,
     tier,
     inherited,
+    ...(tier && expandedFields(rules) ? { expanded: true } : {}),
   }
 }
 
 export function playable(plan: Plan) {
-  return fieldBounds(plan.mission.map, plan.field?.tier)
+  return fieldBounds(plan.mission.map, plan.field?.tier, plan.field?.expanded)
 }
 
 export function canBuild(boxes: Box[], box: Box, plan: Plan) {
@@ -72,13 +83,20 @@ export function terrainFor(
   const { map } = plan.mission
   const field = plan.field
   if (!field) return { boxes: arena(map, plan.placements, living), banks: undefined }
-  if (plan.mission.site) {
-    const survey = generateSite(map, plan.mission.site, field.seed, playable(plan))
+  const { expanded, seed } = field
+  const bounds = expanded ? fieldBounds(map, 6, true) : playable(plan)
+  function finish(boxes: Box[], banks: Bank[], land?: Landscape) {
+    const survey = expanded
+      ? outskirts(map, seed, playable(plan), boxes, banks, land)
+      : { boxes, banks, land }
     addPlacements(survey.boxes, plan)
     return survey
   }
+  if (plan.mission.site) {
+    const { boxes, banks, land } = generateSite(map, plan.mission.site, field.seed, bounds)
+    return finish(boxes, banks, land)
+  }
   const rand = random(field.seed)
-  const bounds = playable(plan)
   const boxes = arena(map, [], true).filter(
     (o) => field.inherited || o.shell || (map === 3 && o.kind === 'masonry'),
   )
@@ -181,8 +199,7 @@ export function terrainFor(
       add({ x, y, w: 0.75, d: 0.75, h: map === 2 ? 5 : 4.4, kind: 'tree' })
     }
   }
-  addPlacements(boxes, plan)
-  return { boxes, banks }
+  return finish(boxes, banks)
 }
 
 function addPlacements(boxes: Box[], plan: Plan) {

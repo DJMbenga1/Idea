@@ -92,6 +92,8 @@ export function chooseWeapon(b: Battle, u: Unit): WeaponPlan {
       haste === 2 ? 'Grief overrides fire discipline.' : 'Overconfidence is cutting aiming time.',
       gun.burst === 1 ? 1 : gun.burst + haste,
     )
+  if (u.preparation?.fire === 'Deliberate')
+    return plan('Single shots', 'Deliberate fire · Take extra aim and conserve rounds.', 1)
   if ((u.heat > 0.78 || (kit && kit.condition < 45 && u.heat > 0.42)) && d > 10)
     return plan('Single shots', 'Limit heat and the chance of a stoppage.', 1)
   if (!u.ammo && u.mag <= Math.max(8, gun.burst * 2) && d > 9)
