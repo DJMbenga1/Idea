@@ -39,6 +39,7 @@ export const plateBonus = (grade = 0) => grade * 8
 export const helmetBlock = (grade = 0) => 28 + grade * 4
 
 export type Asset = {
+  formerOwners?: { id: number; name: string; day: number; operation: string }[]
   id: string
   slot: Slot
   model: number

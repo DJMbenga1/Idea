@@ -718,6 +718,7 @@ export class Battle {
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s, this.revision >= 24)
         if (this.revision >= 26) u.reflection = fieldOutlook()
+        if (this.revision >= 46 && u.reflection) u.reflection.intentions = u.s.intentions
         if (this.revision >= 25) u.study = fieldStudy()
         if (this.revision >= 23) u.impressions = impressions(u.s)
         // Convert permanent service numbers to the slots in this particular detail.

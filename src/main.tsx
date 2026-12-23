@@ -139,7 +139,9 @@ function App({
     [page, setPage] = useState<Page>('Overview')
   const [modal, show] = useState<Dialog | undefined>(profile ? 'profile' : undefined),
     [index, setIndex] = useState(0)
-  const [initialTab, showTab] = useState<'Debrief' | 'Relationships' | 'Development' | 'Outlook'>()
+  const [initialTab, showTab] = useState<
+    'Debrief' | 'Relationships' | 'Development' | 'Outlook' | 'Journal'
+  >()
   const [reminder, chooseReminder] = useState<UI['reminder']>()
   const [tape, project] = useState<Playback>()
   const [bookmark, mark] = useState<Bookmark>()
@@ -157,7 +159,13 @@ function App({
     [r, report] = useState<Report>(),
     [replay, setReplay] = useState<{
       record: RecordBattle
-      moment?: BattleEvent & { field?: true; lesson?: true; outlook?: true; barracks?: boolean }
+      moment?: BattleEvent & {
+        field?: true
+        lesson?: true
+        outlook?: true
+        barracks?: boolean
+        journal?: boolean
+      }
     }>()
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -199,15 +207,16 @@ function App({
       jump(i)
     },
     reminder,
-    watchOutlook: (r, id, e) => {
+    watchOutlook: (r, id, e, journal) => {
       chooseReminder(e)
-      showTab('Outlook')
+      showTab(journal ? 'Journal' : 'Outlook')
       setIndex(id)
       const moment = {
         time: e.time,
         subject: id,
         decision: true,
-        text: 'Outlook · ' + e.kind,
+        text: (journal ? 'Journal · ' : 'Outlook · ') + e.kind,
+        journal,
         tone: 'neutral' as const,
         outlook: true as const,
         barracks: modal === 'barracks',
@@ -297,6 +306,7 @@ function App({
       } else if (target) go(target)
       else if (key === '+' && !end) go('Recruitment')
       else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
+      else if (key === 'j' && c.team.length) ui.profile(c.team[0].id, 'Journal')
       else if (key === 'b') ui.barracks()
       else if (key === 'o') ui.offDuty()
       else if (key === 'c' && !end) ui.civil()
@@ -634,6 +644,9 @@ function App({
               </button>
               <button disabled={!c.team.length} onClick={() => ui.profile(priority(c).id, 'Outlook')}>
                 <span>W</span>Outlook
+              </button>
+              <button disabled={!c.team.length} onClick={() => ui.profile(c.team[0].id, 'Journal')}>
+                <span>J</span>Journal
               </button>
             </section>
             <section>

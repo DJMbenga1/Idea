@@ -111,7 +111,7 @@ export type UI = {
   go: (page: Page, network?: number) => void
   change: (fn: (draft: Company) => void) => void
   reminder?: import('./outlook').Recall
-  watchOutlook: (r: Report, id: number, e: import('./outlook').Recall) => void
+  watchOutlook: (r: Report, id: number, e: import('./outlook').Recall, journal?: boolean) => void
   watchLesson: (r: Report, id: number, e: import('./drills').Lesson) => void
   student?: { id: number; drill?: import('./drills').Drill }
   train: (id: number, drill?: import('./drills').Drill) => void
@@ -122,7 +122,7 @@ export type UI = {
   offDuty: (a?: number, b?: number) => void
   profile: (
     id: number,
-    tab?: 'Debrief' | 'Relationships' | 'Development' | 'Outlook',
+    tab?: 'Debrief' | 'Relationships' | 'Development' | 'Outlook' | 'Journal',
     withId?: number,
   ) => void
   brief: (m: Mission) => void

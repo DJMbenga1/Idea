@@ -74,8 +74,16 @@ export function checkIn(c: Company, b: Battle, field: Unit[]): ReturnSheet | und
         lose(i)
         continue
       }
-      if (i.slot === 'Weapon')
+      if (i.slot === 'Weapon') {
         i.condition = Math.max(0, i.condition - 1 - Math.ceil(fired / 10) - u.jams)
+        if (b.revision >= 46 && u.dead && kit.serial === i.id)
+          (i.formerOwners ??= []).push({
+            id: u.s.id,
+            name: u.s.name,
+            day: c.day,
+            operation: b.plan.mission.name,
+          })
+      }
       if (i.slot === 'Helmet') i.condition = u.helmet
       if (i.slot === 'Vest') {
         i.armor = structuredClone(u.armor)

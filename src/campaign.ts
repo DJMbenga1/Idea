@@ -1,3 +1,4 @@
+import { evenings, livedThrough, leaveBase, newLife } from './lives'
 import {
   finalOrders,
   finalist,
@@ -367,7 +368,10 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296), nam
     ],
   }
   provision(c)
-  for (const s of c.team) enlist(c, s)
+  for (const s of c.team) {
+    enlist(c, s)
+    c.files[s.id].life = newLife(c, s)
+  }
   dressApplicants(c.pool, founders, seed)
   for (const s of c.pool) register(c, s)
   for (const s of founders) signArticles(c, s)
@@ -389,6 +393,7 @@ export function hire(c: Company, id: number) {
   c.team.push(s)
   initialIssue(c, s)
   enlist(c, s)
+  c.files[s.id].life = newLife(c, s)
   signArticles(c, s)
   c.pool = c.pool.filter((p) => p !== s)
   post(c, 'Signed ' + s.name, -s.fee)
@@ -480,7 +485,15 @@ export function secureReturn(c: Company, id: number, exchange?: string) {
   repatriate(c, held)
 }
 
-export function advance(c: Company, deployed: number[] = [], social = true, nights = true) {
+export function advance(
+  c: Company,
+  deployed: number[] = [],
+  social = true,
+  nights = true,
+  personal = true,
+) {
+  const resting = new Set(c.team.filter((s) => s.restDay).map((s) => s.id))
+  const ward = new Set(c.team.filter((s) => s.days).map((s) => s.id))
   const order = requisition(c)
   const location = warning(c)?.location
   const assignment = order?.dispatch?.choice
@@ -599,6 +612,8 @@ export function advance(c: Company, deployed: number[] = [], social = true, nigh
     delete s.restDay
     s.morale = clamp(s.morale + 3)
   }
+  if (personal && social && nights)
+    evenings(c, deployed, resting, new Set([...classroom.keys(), ...scheduledTraining]), ward)
   for (const entry of c.captives ?? []) if (c.day >= entry.returnDay) repatriate(c, entry)
   for (const prisoner of c.prisoners ?? [])
     if (c.day - prisoner.since >= 7) releasePrisoner(c, prisoner.id)
@@ -672,7 +687,7 @@ export function campaignPlan(
     conditions: forecast(mission),
     ruins: c.ruins?.[key],
     sector: c.sectors?.[key],
-    team: team.map((s) => outfitted(c, s)),
+    team: team.map((s) => leaveBase(c, outfitted(c, s), team)),
     ...(settings.reserve && !mission.rescue && reserveTrigger ? { reserveTrigger } : {}),
     ...(mission.front?.closedThrough
       ? {
@@ -1058,13 +1073,14 @@ export function settle(c: Company, b: Battle) {
   if (b.revision >= 25) returnFromField(c, field, results)
   if (b.revision >= 24) settleLinks(c, field, results)
   if (b.revision >= 23) archiveDepartures(c)
+  if (b.revision >= 46) livedThrough(c, field, results)
   // Keep the one-time rescue available after it ages out of the recent reports.
   if (m.rescue && !m.task) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)
   const decided = win && m.finale && c.battle.plan.mission.finale && previousFinalist === m.client
   if (decided) c.verdict = verdict(c, m)
   delete c.battle
-  advance(c, deployed, b.revision >= 24, b.revision >= 27)
+  advance(c, deployed, b.revision >= 24, b.revision >= 27, b.revision >= 46)
   if (b.revision >= 22) {
     const caller = invite(c)
     if (caller)

@@ -226,6 +226,8 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
   const { Empathy = 50, Cooperation = 50 } = u.social?.values ?? {}
   const willingness = Empathy * 0.65 + Cooperation * 0.35
   const purpose = b.revision >= 45 && strongest(u.s, 'Purpose')
+  const personal = u.reflection?.intentions
+  const taps = personal?.custom?.kind === 'Two taps'
   const helpful = u.trait === 'Protective' || willingness >= 68
   if (b.time >= m.nextGuard) {
     let best: Ally | undefined
@@ -234,15 +236,23 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
       const d = distance(u, a)
       const distress = a.busy === 'panic' || a.busy === 'wounded'
       const loyalty = (a.bond ?? 0) >= 60 ? a.bond! * 0.45 : 0
-      if (!purpose && !helpful && (!loyalty || willingness + loyalty + (distress ? 14 : 0) < 68))
+      const pledged = personal?.vow?.peer === a.id
+      if (
+        !pledged &&
+        !taps &&
+        !purpose &&
+        !helpful &&
+        (!loyalty || willingness + loyalty + (distress ? 14 : 0) < 68)
+      )
         continue
       if (
         !a.busy ||
-        d > 6 + Empathy * 0.1 + loyalty * 0.08 + (purpose ? 2 : 0) ||
+        d > 6 + Empathy * 0.1 + loyalty * 0.08 + (purpose || taps || pledged ? 2 : 0) ||
         m.allies.some((v) => v.guarding === a.id)
       )
         continue
       const score =
+        (pledged ? 9 : 0) +
         (a.id === u.s.partner ? 5 : 0) +
         (a.busy === 'aid' || a.busy === 'drag' ? 6 : 0) +
         (distress ? 9 : 0) +

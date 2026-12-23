@@ -1,3 +1,4 @@
+import { stoodBy } from './convictions'
 import {
   callDelay,
   heardCall,
@@ -1033,6 +1034,7 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
       note(b, u, 'Radio', 'Cannot cover ' + last(mate.s), why + '.')
       continue
     }
+    stoodBy(b, u, mate.s.id, 'Agreed to cover him. Stress tolerance +5 for this request.')
     r.result = 'Agreed'
     r.reason = taskName(q.task) + ' support'
     r.track = local!.number

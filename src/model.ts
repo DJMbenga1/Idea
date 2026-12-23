@@ -189,6 +189,7 @@ export interface ServiceHistory {
 export type Force = 'PMC' | Foreign
 export type Appearance = { force: Force; seed: number; portrait: number }
 export interface Soldier {
+  intentions?: import('./convictions').Intentions
   appearance?: Appearance
   equipment?: import('./logistics').Equipment
   outlook?: import('./outlook').Outlook
@@ -511,7 +512,8 @@ export type Rules =
   | '0.18.0'
   | '0.19.0'
   | '0.20.0'
-export const campaignRules: Rules = '0.20.0'
+  | '0.21.0'
+export const campaignRules: Rules = '0.21.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -533,6 +535,7 @@ export const warfareVersions = {
   '0.18.0': { revision: 43, roles: 4 },
   '0.19.0': { revision: 44, roles: 4 },
   '0.20.0': { revision: 45, roles: 4 },
+  '0.21.0': { revision: 46, roles: 4 },
 } as const
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)

@@ -32,7 +32,12 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[], revi
     for (const s of away) {
       if (s.outlook)
         s.outlook.traces = s.outlook.traces.filter((t) => t.kind !== 'Safe hands' || t.peer !== v.s.id)
-      if (affinity(s, v.s.id) < 55 && v.s.partner !== s.id) continue
+      if (
+        affinity(s, v.s.id) < 55 &&
+        v.s.partner !== s.id &&
+        !(revision >= 46 && c.files[s.id].life?.regular?.peer === v.s.id)
+      )
+        continue
       const state = (s.outlook ??= { strain: 0, traces: [] })
       state.strain = clamp(state.strain + 16)
       const name = last(v.s)
@@ -141,7 +146,8 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[], revi
         (u.mind.witnessed.has(v.s.id) ||
           raw.saw.has(v.s.id) ||
           u.s.partner === v.s.id ||
-          affinity(u.s, v.s.id) >= 55),
+          affinity(u.s, v.s.id) >= 55 ||
+          (revision >= 46 && f.life?.regular?.peer === v.s.id)),
     )
     let burden = Math.min(
       14,
@@ -180,7 +186,10 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[], revi
     if (captive) burden += 25
     if (u.breakdowns) burden += Math.min(25, 13 + u.breakdowns * 5)
     for (const v of losses) {
-      const close = affinity(u.s, v.s.id) >= 50 || u.s.partner === v.s.id
+      const close =
+        affinity(u.s, v.s.id) >= 50 ||
+        u.s.partner === v.s.id ||
+        (revision >= 46 && f.life?.regular?.peer === v.s.id)
       const direct = raw.saw.has(v.s.id)
       burden += (close ? 23 : 11) + (direct ? 5 : 0)
       mark(

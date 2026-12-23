@@ -85,7 +85,7 @@ function stockGroups(items: Asset[]) {
   const groups = new Map<string, Asset[]>()
   for (const item of items) {
     const key =
-      item.holder == null && item.condition === 100 && !item.armor
+      item.holder == null && item.condition === 100 && !item.armor && !item.formerOwners
         ? JSON.stringify([item.slot, item.model, item.rounds, item.source, item.issue])
         : item.id
     const group = groups.get(key)
@@ -146,6 +146,17 @@ function AssetRow({
           </select>
         )}{' '}
         · {owner ? last(owner) : i.source}
+        {i.formerOwners && (
+          <span
+            className="gold"
+            title={i.formerOwners
+              .map((o) => o.name + ' · ' + o.operation + ' · Day ' + o.day)
+              .join(' → ')}
+          >
+            {' '}
+            · In memory of {i.formerOwners.at(-1)!.name}
+          </span>
+        )}
         {mag ? ' · ' + i.rounds + '/' + weapons[i.model].mag + ' rd' : ''}
       </small>
       <small>{mag ? caliber(i.model) : data.detail}</small>

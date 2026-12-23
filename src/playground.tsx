@@ -1718,7 +1718,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Character and memory</option>
+                  <option value={campaignRules}>v{campaignRules} — Inner lives</option>
+                  <option value="0.20.0">v0.20.0 — Character and memory</option>
                   <option value="0.19.0">v0.19.0 — Moving together</option>
                   <option value="0.18.0">v0.18.0 — Fire and movement</option>
                   <option value="0.17.0">v0.17.0 — Movement and attention</option>

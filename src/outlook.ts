@@ -1,3 +1,4 @@
+import { practice } from './convictions'
 // Only active associations travel in a battle plan. All decisions use the
 // observer's own experience and local cues. Nothing here consumes a random roll.
 import { distance, sight } from './arena'
@@ -47,7 +48,16 @@ export type Trace = {
 }
 export type Outlook = { strain: number; traces: Trace[] }
 export type Recall = {
-  kind: Pattern | 'Stoppage' | 'Trauma reminder' | 'Sleep loss' | 'Watch partner'
+  kind:
+    | Pattern
+    | 'Preoccupation'
+    | 'Custom'
+    | 'Word of mouth'
+    | 'Personal vow'
+    | 'Stoppage'
+    | 'Trauma reminder'
+    | 'Sleep loss'
+    | 'Watch partner'
   time: number
   detail: string
   origin: number
@@ -81,6 +91,7 @@ export function strongest(s: Soldier, kind: Pattern, peer?: number) {
 export function fieldOutlook() {
   return {
     events: [] as Recall[],
+    intentions: undefined as Soldier['intentions'],
     peak: 0,
     pinned: 0,
     underFire: 0,
@@ -241,9 +252,10 @@ export function incomingRecall(b: Battle, u: Unit, jump: boolean) {
     const vest = u.s.equipment?.armor
     const sound = u.s.plates && (!vest || Math.min(...vest.front, ...vest.back) >= 0.6)
     const plate = response && (hurt.incident === 'breach' || hurt.incident === 'stopped')
-    const delay = response
+    let delay = response
       ? (base * response.duck + (plate && !sound ? 0.2 : 0)) * (friend ? 0.65 : 1)
       : base
+    if (practice(b, u, 'Count to four', 'Cut the interruption from sudden fire by 20%.')) delay *= 0.8
     const seconds = friend ? 3 : 5
     if (response) state.shockUntil = b.time + seconds
     const was = u.stress
@@ -508,7 +520,8 @@ export function reactToFault(b: Battle, u: Unit) {
   const stress = u.stress
   const delay = u.jam
   u.stress = clamp(stress + r.strain + tension)
-  u.jam = Math.max(0.35, delay + r.clearance + (repeated ? 0.15 : 0))
+  const chalk = practice(b, u, 'Chalk mark', 'Cleared the fault 0.25 s sooner.')
+  u.jam = Math.max(0.35, delay + r.clearance + (repeated ? 0.15 : 0) - (chalk ? 0.25 : 0))
   observePressure(u, 0)
   const line = u.jams ? 'Again? I just cleared it.' : r.blocked
   const detail =

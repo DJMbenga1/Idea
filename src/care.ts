@@ -1,3 +1,4 @@
+import { stoodBy } from './convictions'
 import { takingRefuge } from './human'
 import { rifleman, lostRole } from './rifleman'
 import { recordRescue } from './rescue'
@@ -235,6 +236,8 @@ export function assess(b: Battle, u: Unit) {
 
 export function startAid(b: Battle, u: Unit, patient: Unit, stop: Point, afterPull = false) {
   const equipped = u.medic && u.traumaBag
+  if (patient !== u)
+    stoodBy(b, u, patient.s.id, 'Went to his aid. Will consider a safe approach 2 m farther away.')
   const memory = memoryOf(u, patient.s.id, 'Rescue')
   if (memory)
     rememberDuring(

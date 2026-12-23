@@ -1,3 +1,4 @@
+import { weighStory } from './convictions'
 import { bond, takingRefuge, reactToSquad } from './human'
 import { cautionWith, reassurance, familiarHelp } from './outlook'
 import { radioLink, originOf, type Routine } from './links'
@@ -190,7 +191,7 @@ export function weighReport(b: Battle, u: Unit, id: number, track: number, at: n
     -16,
     16,
   )
-  const weight = cautionWith(b, u, id, baseWeight)
+  const weight = weighStory(b, u, id, cautionWith(b, u, id, baseWeight))
   state.reports.set(track, { from: id, at, weight })
   const sender = ally(b, u, id)
   if (
@@ -308,13 +309,18 @@ export function careExchange(b: Battle, u: Unit, mate: Unit) {
 export function aidReach(u: Unit, mate: Unit) {
   if (!u.social || !mate.social) return 0
   return (
+    (u.reflection?.intentions?.vow?.peer === mate.s.id ? 2 : 0) +
     strength(memoryOf(u, mate.s.id, 'Rescue')) / 4 +
     clamp((u.social.values.Empathy - 50) * 0.048 + affinity(u.s, mate.s.id) * 0.016, -1.2, 3)
   )
 }
 export function supportBias(u: Unit, id: number) {
   if (!u.social) return 0
-  return clamp(Math.round((u.social.values.Cooperation - 50) * 0.14 + rapport(u, id) * 0.65), -7, 9)
+  const loyal = u.reflection?.intentions?.vow?.peer === id
+  return (
+    (loyal ? 5 : 0) +
+    clamp(Math.round((u.social.values.Cooperation - 50) * 0.14 + rapport(u, id) * 0.65), -7, 9)
+  )
 }
 // Close voices can be heard behind the listener. Farther away, require
 // a visual observation from this scan. Neither crosses floors or a wall.

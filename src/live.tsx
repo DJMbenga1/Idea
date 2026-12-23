@@ -180,7 +180,13 @@ export function Live({
   tape?: Playback
   startSound?: boolean
   startPaused?: boolean
-  moment?: Event & { field?: boolean; lesson?: boolean; outlook?: boolean; barracks?: boolean }
+  moment?: Event & {
+    field?: boolean
+    lesson?: boolean
+    outlook?: boolean
+    barracks?: boolean
+    journal?: boolean
+  }
   leave?: () => void
   record: RecordBattle
   replay: boolean
@@ -1593,7 +1599,9 @@ export function Live({
               : moment?.barracks
                 ? 'Back to barracks'
                 : moment?.outlook
-                  ? 'Back to outlook'
+                  ? moment.journal
+                    ? 'Back to journal'
+                    : 'Back to outlook'
                   : moment?.lesson
                     ? 'Back to training'
                     : moment
@@ -2047,7 +2055,9 @@ export function Live({
                 {moment?.barracks
                   ? 'Back to barracks'
                   : moment?.outlook
-                    ? 'Back to outlook'
+                    ? moment.journal
+                      ? 'Back to journal'
+                      : 'Back to outlook'
                     : moment?.lesson
                       ? 'Back to training'
                       : moment

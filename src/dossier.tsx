@@ -1,3 +1,4 @@
+import { Journal } from './journal'
 import { personalVoice } from './personalVoices'
 import { fieldLetter } from './fieldLetters'
 import { clients } from './factions'
@@ -81,7 +82,7 @@ import {
 
 const sections = [
   { name: 'Profile', pages: ['Profile', 'Kit', 'Development'] },
-  { name: 'Character', pages: ['Personality', 'Relationships', 'Outlook'] },
+  { name: 'Character', pages: ['Personality', 'Relationships', 'Outlook', 'Journal'] },
   { name: 'Service', pages: ['Career', 'Debrief', 'Field tapes', 'Statistics'] },
   { name: 'Medical', pages: ['Medical'] },
   { name: 'Contract', pages: ['Contract'] },
@@ -219,6 +220,9 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
           <b>{bg.posting}</b>
           <p>{bg.bio}</p>
           <p className="gold">“{personalVoice(s).war}”</p>
+          <button className="fileLink" onClick={() => open('Journal')}>
+            Personal journal ↗
+          </button>
           {letters.length > 0 && (
             <details className="fieldNotes">
               <summary>Field letters · {letters.length}</summary>
@@ -1480,7 +1484,7 @@ export function Dossier({
   ui: UI
   s: Soldier
   close: () => void
-  initial?: 'Debrief' | 'Relationships' | 'Development' | 'Outlook'
+  initial?: 'Debrief' | 'Relationships' | 'Development' | 'Outlook' | 'Journal'
   play: (t: Playback) => void
   bookmark?: Bookmark
 }) {
@@ -1496,7 +1500,7 @@ export function Dossier({
   const shift = (by: number) =>
     ui.profile(
       pool[(pool.indexOf(s) + by + pool.length) % pool.length].id,
-      tab === 'Outlook' ? 'Outlook' : undefined,
+      tab === 'Outlook' || tab === 'Journal' ? tab : undefined,
     )
   const open = (name: Section, when?: number) => {
     view(name)
@@ -1581,6 +1585,8 @@ export function Dossier({
             <Overview {...p} />
           ) : tab === 'Kit' ? (
             <Inspection operator={s} leader={s.id === c.leader} side={0} />
+          ) : tab === 'Journal' ? (
+            <Journal {...p} />
           ) : tab === 'Outlook' ? (
             <OutlookFile {...p} />
           ) : tab === 'Personality' ? (

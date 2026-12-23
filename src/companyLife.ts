@@ -1,3 +1,4 @@
+import { shareTable } from './lives'
 import { bondChange, relationship } from './career'
 import { affinity, reputation, signed } from './social'
 import { clamp, date, last, random, type Soldier } from './model'
@@ -283,7 +284,9 @@ export function arrange(c: Company, id: number, peer: number, choice: Activity, 
       two: { trust: ready ? 4 : 1 },
     }
 
-  return meet(c, a, b, scene, true)
+  const encounter = meet(c, a, b, scene, true)
+  if (choice === 'Share a meal') shareTable(c, a, b, day)
+  return encounter
 }
 function meal(a: Soldier, b: Soldier, day: number): Scene {
   const close = affinity(a, b.id) >= 50

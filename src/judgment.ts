@@ -1,3 +1,4 @@
+import { personalWeights, actingOn, practice, stoodBy } from './convictions'
 import { checkingFlank, travelDirection } from './attention'
 import { adjustedPace } from './spacing'
 import { planPerimeter } from './perimeter'
@@ -222,6 +223,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       if (previous === title) factors['Continue current plan'] = settling ? 10 : 5
       else if (m.previousPlan === title && settling) factors['Just left this plan'] = -7
     }
+    if (weighMemories) personalWeights(u, title, factors, watchPlan?.ally)
     if (weighMemories)
       memoryPriorities(b, u, title, factors, !!contact && !support && !danger && mode !== 'Hold')
     const concern = u.human.concern
@@ -773,6 +775,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   )
   const choice = weights[0].title
   const factors = weights[0].factors
+  actingOn(b, u, choice, factors)
   if (scan && factors['Contact check'])
     applied(
       b,
@@ -801,7 +804,11 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   if (personal) {
     m.watch = choice === 'Watch teammate' || choice === 'Use cover' ? watchPlan : undefined
     if (m.watch?.purpose) purposeGuard(b, u, m.watch.reason)
-    if (m.watch?.ally != null) m.nextGuard = m.watch.until + 3
+    if (m.watch?.ally != null) {
+      m.nextGuard = m.watch.until + 3
+      practice(b, u, 'Two taps', m.watch.reason + '.')
+      stoodBy(b, u, m.watch.ally, 'Watched the approach while he was occupied.')
+    }
   }
   if (choice === 'Guard objective' && post) {
     m.perimeter = post

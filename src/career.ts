@@ -100,6 +100,7 @@ type Nature = {
   coping: number
 }
 export interface File {
+  life?: import('./lives').Life
   elite?: Specialty
   nights?: import('./nights').Night[]
   mornings?: { count: number; tired: number; lost: number }
