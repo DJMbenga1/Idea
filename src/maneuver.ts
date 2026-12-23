@@ -51,7 +51,7 @@ export function roleFit(u: Unit, specialty?: ReturnType<typeof combatRole>) {
 
 // Check the entire segment in the guard's frame, including its endpoints.
 // Left and right are relative to the guard looking toward the reported sector.
-function lane(origin: Point, sector: Point) {
+export function lane(origin: Point, sector: Point) {
   const angle = Math.atan2(sector.y - origin.y, sector.x - origin.x)
   const dx = Math.cos(angle),
     dy = Math.sin(angle)

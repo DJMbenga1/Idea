@@ -212,27 +212,40 @@ test('observed fire interrupts an advance while the old rules do not create pres
   }
 })
 
-test('under fire is a field-wide replay event with a reproducible route to shelter', () => {
-  const s = defaults(daylight)
-  s.map = 0
-  const b = new Battle(toPlan(s, true), campaignRules)
-  while (!b.outcome && b.time < 20 && !underFireEvent(b)) b.step()
-  const actor = underFireEvent(b)
-  assert(actor && actor.cover && actor.mind.shelter)
-  assert(fieldEvent('under fire') && occurred(b, b.units[0], 'under fire'))
-  assert.equal(intention(b, actor).title, 'Seek cover')
-  const copy = resume(
-    JSON.parse(JSON.stringify({ plan: b.plan, rules: b.rules, commands: b.orders, tick: b.tick - 1 })),
-    false,
+for (const rules of ['0.28.0', campaignRules] as const)
+  test(
+    'v' + rules + ' under fire is a field-wide replay event with a reproducible route to shelter',
+    () => {
+      const s = defaults(daylight)
+      s.map = 0
+      const b = new Battle(toPlan(s, true), rules)
+      while (!b.outcome && b.time < 20 && !underFireEvent(b)) b.step()
+      const actor = underFireEvent(b)
+      assert(actor && actor.cover && actor.mind.shelter)
+      assert(fieldEvent('under fire') && occurred(b, b.units[0], 'under fire'))
+      assert.equal(actor.mind.options[0].title, 'Seek cover')
+      // In the new opening Hayes flinches as he starts running to the wall.
+      assert.equal(intention(b, actor).title, rules === campaignRules ? 'Flinch' : 'Seek cover')
+      const start = distance(actor, actor.cover)
+      const copy = resume(
+        JSON.parse(
+          JSON.stringify({ plan: b.plan, rules: b.rules, commands: b.orders, tick: b.tick - 1 }),
+        ),
+        false,
+      )
+      assert(!underFireEvent(copy))
+      copy.step()
+      assert.equal(underFireEvent(copy)?.s.id, actor.s.id)
+      for (let i = 0; i < 2 * hz; i++) {
+        b.step()
+        copy.step()
+        if (i === hz / 2 && rules === campaignRules) {
+          assert.equal(intention(b, actor).title, 'Seek cover')
+          assert(actor.cover && distance(actor, actor.cover) < start)
+        }
+      }
+      const state = (sim: Battle) =>
+        sim.units.map((u) => [u.x, u.y, u.shots, u.cover, u.mind.firePressure, u.stance, u.state])
+      assert.deepEqual(state(b), state(copy))
+    },
   )
-  assert(!underFireEvent(copy))
-  copy.step()
-  assert.equal(underFireEvent(copy)?.s.id, actor.s.id)
-  for (let i = 0; i < 2 * hz; i++) {
-    b.step()
-    copy.step()
-  }
-  const state = (sim: Battle) =>
-    sim.units.map((u) => [u.x, u.y, u.shots, u.cover, u.mind.firePressure, u.stance, u.state])
-  assert.deepEqual(state(b), state(copy))
-})

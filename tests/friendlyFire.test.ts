@@ -53,10 +53,10 @@ function hit(c: Company, rules: Rules = campaignRules) {
 }
 const reload = (c: Company) => loadCompany(JSON.stringify(c))
 const memory = (c: Company) => ties(c, c.team[1])!.ties[2].fire!
-function dispute(seed = 2006) {
+function dispute(seed = 2006, rules: Rules = campaignRules) {
   const c = company(seed)
-  hit(c)
-  hit(c)
+  hit(c, rules)
+  hit(c, rules)
   for (let i = 0; i < 7; i++) advance(c)
   assert(dangerous(c, c.team[1], c.team[2]))
   return reload(c)
@@ -126,15 +126,16 @@ test('a feud can be defused before deployment and the earlier briefing stays fro
   assert.equal(w.id, 0)
 })
 
-test('Iron Gate · the same feud stays quiet or turns violent according to the actual deployment', () => {
-  const c = dispute()
-  const normal = deploy(reload(c), 'Advance')
+test('v0.28.0 Iron Gate · the same feud stays quiet or turns violent according to the actual deployment', () => {
+  const rules = '0.28.0'
+  const c = dispute(2006, rules)
+  const normal = deploy(reload(c), 'Advance', rules)
   while (!normal.outcome && normal.time < 60) normal.step()
   assert(!normal.allies.some((u) => u.feud?.outcome === 'Fired'))
-  const original = deploy(c, 'Advance')
+  const original = deploy(c, 'Advance', rules)
   const plan = c.battle!.plan
   plan.field!.positions = original.allies.map((u) => ({ x: u.x, y: u.y - (u.s.id === 2 ? 1 : 0) }))
-  const b = new Battle(plan, campaignRules)
+  const b = new Battle(plan, rules)
   assert.equal(b.plan.mission.name, 'Iron Gate')
   while (!b.outcome && b.time < 34.75) b.step()
   const [, a, v] = b.allies
@@ -159,6 +160,23 @@ test('Iron Gate · the same feud stays quiet or turns violent according to the a
   assert.equal(c.inbox.filter((m) => m.title.startsWith('Deliberate fire')).length, 1)
   assert(!JSON.stringify(c.reports[0].results).includes('by mistake'))
   assert.doesNotMatch(serviceBook(c, c.team[0]), /Witnessed attack/)
+})
+
+test('Iron Gate · Cole stops when Hayes falls silent and the same feud stays quiet', () => {
+  const c = dispute()
+  const original = deploy(c, 'Advance')
+  const plan = c.battle!.plan
+  plan.field!.positions = original.allies.map((u) => ({ x: u.x, y: u.y - (u.s.id === 2 ? 1 : 0) }))
+  const b = new Battle(plan, campaignRules)
+  assert(b.allies[1].reflection?.ties?.peers[2]?.feud)
+  while (!b.outcome && b.time < 34.75) b.step()
+  const move = b.signals.find((c) => c.kind === 'Cover' && c.from === 1 && c.recipients[0].to === 2)!
+  assert.equal(move.recipients[0].stopReason, 'Covering fire stopped')
+  assert(!move.recipients[0].completedAt)
+  assert(!b.allies.some((u) => u.feud?.outcome === 'Fired'))
+  const copy = resume(JSON.parse(JSON.stringify({ ...c.battle, tick: b.tick })), false)
+  assert.deepEqual(copy.events, b.events)
+  assert.deepEqual(copy.signals, b.signals)
 })
 
 // Isolate the normal shot, armor and casualty pipeline in a clear lane.

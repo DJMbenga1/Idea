@@ -113,6 +113,7 @@ export function think(b: Battle, u: Unit) {
       (!!fire && now < fire.lowUntil))
   const peek = u.mind.firingPeek
   const shouldDuck =
+    (u.mind.team.crossing?.kind === 'Cover lost' && behind) ||
     (peek?.back != null && behind) ||
     (!!u.mind.refuge && !u.mind.refuge.moving) ||
     u.pinned ||
@@ -195,7 +196,7 @@ export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: nu
 }
 
 export function sidestep(b: Battle, u: Unit, v: Unit) {
-  if (underFire(b, u) || u.mind.firingPeek) return
+  if (underFire(b, u) || u.mind.firingPeek || u.mind.team.crossing) return
   if ((u.cover && distance(u.cover, u) > 0.15) || u.nextShift > b.time) return
   u.nextShift = b.time + 1.1
   const left = u.slot % 2 ? -1 : 1

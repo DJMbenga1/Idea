@@ -1,3 +1,4 @@
+import { hearSupport } from './crossing'
 import { weaponFamily } from './model'
 import { altitude, distance, sight, type Point } from './arena'
 import { knownDown } from './cooperation'
@@ -54,7 +55,10 @@ export function followUp(b: Battle, u: Unit) {
     (weaponFamily(u.s.gun) === 2 ? 1.4 : weaponFamily(u.s.gun) === 3 ? 0.8 : 0.96) +
     (u.trait === 'Methodical' || u.trait === 'Cautious' ? 0.18 : 0) +
     u.heat * 0.26
-  const coveringMove = b.revision >= 52 && call.task === 'Move' && call.recipients[0].replyAt != null
+  const coveringMove =
+    b.revision >= 52 &&
+    call.task === 'Move' &&
+    (call.recipients[0].replyAt != null || call.recipients[0].readyAt != null)
   return b.time - u.lastShot >= (coveringMove && weaponFamily(u.s.gun) !== 2 ? pause * 0.76 : pause)
 }
 
@@ -92,6 +96,7 @@ export function recordFire(b: Battle, u: Unit, shot: Shot, area: boolean) {
   fire.last = b.time
   fire.lastTrack = fire.focus
   shot.coverCall = call.id
+  if (b.revision >= 54 && call.task === 'Move') hearSupport(b, u, call)
 }
 
 // After a positive reply, a guard who has already fired at this contact
@@ -106,20 +111,22 @@ export function lastSighting(b: Battle, u: Unit): Point | undefined {
   )
     return
   const call = fireMission(b, u)
-  if (
-    !call ||
-    call.task !== 'Move' ||
-    call.recipients[0].replyAt == null ||
-    call.recipients[0].result !== 'Moving'
-  )
-    return
+  if (!call || call.task !== 'Move') return
+  // A mover can explicitly ask for another burst while still sheltered.
+  // Wait for the message to reach the guard before acting on it.
+  const r = call.recipients[0]
+  const confirmed = r.replyAt != null ? (r.result === 'Moving' ? r.replyAt : undefined) : r.readyAt
+  if (confirmed == null) return
   const fire = call.fire!
   const c = currentContact(u)!
   // A reply can take longer than the first burst. For the first half-second
   // after hearing it, finish a pair on the lip where the shooter ducked.
   // Nothing refreshes the sighting, even if the mover sends another report.
-  const responding = b.revision >= 52 && b.time - call.recipients[0].replyAt < 0.5
+  const responding = b.revision >= 52 && b.time - confirmed < 0.5
   const age = responding ? supportWindow(u) : 1.05
+  // Space the pair so the waiting soldier can react to the first round
+  // before the second. Never extend the lifetime of the sighting.
+  const interval = fire.area ? (r.readyAt != null ? 0.38 : 0.2) : 0.48
   if (
     fire.lastTrack !== c.number ||
     fire.area >= 2 ||
@@ -129,7 +136,7 @@ export function lastSighting(b: Battle, u: Unit): Point | undefined {
     c.lastLost < call.sent ||
     b.time - c.lastLost > age ||
     b.time - c.at > (responding ? age : 1.2) ||
-    b.time - fire.last < (fire.area ? 0.2 : 0.48) ||
+    b.time - fire.last < interval ||
     b.time - fire.last > (responding ? age : 1.5) ||
     Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - u.face) < 0.998
   )

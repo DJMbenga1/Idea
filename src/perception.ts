@@ -69,7 +69,7 @@ export type Contact = Point & {
 }
 export type Message = {
   call?: number
-  notice?: 'Maneuver' | 'Reply' | 'Recall' | 'Done' | 'Decline'
+  notice?: 'Maneuver' | 'Ready' | 'Reply' | 'Recall' | 'Done' | 'Decline'
   point: Point
   at: number
   seen: number

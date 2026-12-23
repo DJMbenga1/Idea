@@ -27,6 +27,8 @@ export const stops = [
   'duck back',
   'under fire',
   'firing peek',
+  'wait for fire',
+  'cover lost',
   'repeat',
   'sighting',
   'sound',
@@ -102,6 +104,13 @@ export function duckBackEvent(b: Battle) {
   return b.units.find((u) => !u.down && u.state === 'Ducking back' && u.mind.duckBack?.since === b.time)
 }
 
+export function crossingEvent(b: Battle, stop: 'wait for fire' | 'cover lost') {
+  return b.units.find((u) => {
+    const move = u.mind.team.crossing
+    return !u.down && !u.aid && move?.at === b.time && move.kind.toLowerCase() === stop
+  })
+}
+
 export function firingPeekEvent(b: Battle) {
   return b.units.find(
     (u) =>
@@ -120,6 +129,8 @@ export function fieldEvent(stop: Stop) {
     stop === 'duck back' ||
     stop === 'under fire' ||
     stop === 'firing peek' ||
+    stop === 'wait for fire' ||
+    stop === 'cover lost' ||
     stop === 'perimeter' ||
     stop === 'weather change' ||
     stop === 'flare' ||
@@ -159,6 +170,9 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       )
     case 'held shot':
       return !!heldShot(b)
+    case 'wait for fire':
+    case 'cover lost':
+      return !!crossingEvent(b, stop)
     case 'firing peek':
       return !!firingPeekEvent(b)
     case 'under fire':

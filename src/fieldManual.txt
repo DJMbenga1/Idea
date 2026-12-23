@@ -621,6 +621,21 @@ a visible threat or incoming fire can interrupt the action without spending a ch
 Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
 Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
 
+# Waiting for covering fire
+
+With Adaptive squad and Reports + cover, a soldier behind shelter can ask for a burst
+before crossing. A radio offer may arrive after the first shots. The mover can wait
+for more fire or call off the move. Team → Cover shows the timing of both replies.
+
+A recruit needs a little longer to react. Cautious soldiers want a fresh burst.
+A recall, a fallen guard or a long silence can interrupt the move. A Cautious soldier
+may turn back while an Assertive one finishes the dash. A Watchful soldier may spot
+nearer shelter. If the exposed routes look worse, the soldier can drop to the ground.
+
+Reset Playground, choose Original layout on Karsk Valley and start the battle.
+Pause with Space. Choose wait for fire and then cover lost in the event menu.
+Click Next for each and read Intent to see what the soldier decided.
+
 # Peeking to return fire
 
 Reset Playground, choose Original layout on Karsk Valley and start the battle. Press Space,

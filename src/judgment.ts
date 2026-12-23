@@ -18,7 +18,9 @@ import { considerSupport, commitSupport, requestCover } from './team'
 import { reconsider, hesitating, reaction } from './psychology'
 import { underFire } from './firePressure'
 import { cancelPeek, updatePeek } from './firingPeek'
-import { planCover } from './cover'
+import { squadPlay } from './maneuver'
+import { retainPosition, waitForFire } from './crossing'
+import { coverAt, planCover } from './cover'
 import { searchPoint } from './memory'
 import { clear, distance, radius, sight } from './arena'
 import { weaponFamily, clamp, last, weapons, type Temperament } from './model'
@@ -160,6 +162,19 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     }
   } else if (topOff && beginReload(b, u, 3.45 - u.s.stats.Fieldcraft * 0.06)) {
     note(b, u, 'Action', 'Early reload', u.mag + ' rounds left and no visible threat.')
+  }
+  if (b.revision >= 54) {
+    if (
+      !support &&
+      !covering &&
+      !danger &&
+      !t.crossing &&
+      !m.firingPeek &&
+      t.requesting != null &&
+      squadPlay(b, u)
+    )
+      waitForFire(b, u, b.signals[t.requesting])
+    if (retainPosition(b, u)) return
   }
   const fresh =
     contact && !contact.visible && now - contact.at < (watch ? 2.85 : bold ? 0.8 : cautious ? 2.2 : 1.65)
@@ -841,6 +856,26 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       (!!u.target && distance(u, u.target) < 10),
   )
   const choice = weights[0].title
+  // Ask before abandoning a protected position on an exposed route.
+  // Routine moves out of contact, emergencies and independent pairs continue.
+  if (
+    b.revision >= 54 &&
+    !support &&
+    !covering &&
+    !danger &&
+    !risk &&
+    !peek &&
+    !u.aid &&
+    !u.drag &&
+    contact &&
+    (exposed > 0 || t.requesting != null) &&
+    squadPlay(b, u) &&
+    choice === 'Advance' &&
+    coverAt(b, u, contact)
+  ) {
+    const id = t.requesting ?? requestCover(b, u, contact, undefined, true)
+    if (id != null && waitForFire(b, u, b.signals[id]) && retainPosition(b, u)) return
+  }
   if (fire && (choice === 'Seek cover' || choice === 'Use cover' || choice === 'Get low'))
     fire.decided ??= now
   const factors = weights[0].factors
@@ -1065,6 +1100,8 @@ export function intention(b: Battle, u: Unit) {
         ? 'A lull gives time to replace a low magazine.'
         : 'Magazine empty. Load from reserves.',
     }
+  const crossing = u.mind.team.crossing
+  if (crossing && b.time < crossing.until) return { title: crossing.kind, reason: crossing.reason }
   const peek = u.mind.firingPeek
   if (peek && u.cover === peek.home) {
     if (peek.back != null) return { title: 'Duck into cover', reason: peek.reason }

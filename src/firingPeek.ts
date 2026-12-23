@@ -137,7 +137,7 @@ export function updatePeek(b: Battle, u: Unit) {
       c &&
       (c.visible || (c.source === 'Sight' && now - c.at < 1.5))
     ) {
-      const acknowledged = call.recipients[0].replyAt != null
+      const acknowledged = call.recipients[0].replyAt != null || call.recipients[0].readyAt != null
       const hold = acknowledged ? (protective ? 3.85 : cautious ? 2.45 : bold ? 3.5 : 3.05) : 1.55
       old.until = Math.max(old.until, Math.min(call.until, call.sent + hold))
     }

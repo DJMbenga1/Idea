@@ -40,7 +40,10 @@ function study(rules: Rules) {
         }
         const end = Math.min(c.ended ?? c.until, r.stopped ?? b.time)
         const supporting = guard.shotLog.filter(
-          (s) => s.tick / hz >= r.arrived! && s.tick / hz <= end && distance(s.aim, c.point) <= 6.5,
+          (s) =>
+            s.tick / hz >= (r.departed ?? r.arrived!) &&
+            s.tick / hz <= end &&
+            distance(s.aim, c.point) <= 6.5,
         )
         if (supporting.length) row.withFire++
         row.shots += supporting.length

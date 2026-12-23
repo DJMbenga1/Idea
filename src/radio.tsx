@@ -65,6 +65,7 @@ function details(b: Battle, root: TeamCall) {
         '+' + seconds(r.arrived - root.sent) + 's · ' + (root.reason ?? 'Check sector'),
         'recipient',
       )
+    if (r.waited != null) row(r.waited, from + ' held position', 'Waiting for a reply and covering fire')
     if (r.checking != null)
       row(r.checking, to + ' checked the sector', 'Looking for visual confirmation', 'recipient')
     if (r.result === 'Declined' && r.decided != null) {
@@ -93,12 +94,22 @@ function details(b: Battle, root: TeamCall) {
       const delay = seconds(r.arrived - c.sent) + 's'
       const moved = r.result === 'Moving',
         assisted = r.result === 'Assisted'
-      row(
-        r.arrived,
-        to + ' · ' + (r.result ?? 'Received'),
-        '+' + delay + (r.track ? ' · ' + tag(r.track) : '') + (r.reason ? ' · ' + r.reason : ''),
-        moved || assisted ? 'moved' : 'recipient',
-      )
+      const receipt = '+' + delay + (r.track ? ' · ' + tag(r.track) : '')
+      if (r.waited != null) {
+        row(r.arrived, to + ' received the offer', receipt, 'recipient')
+        row(r.waited, to + ' held position', 'Asked for a fresh burst before moving', 'recipient')
+        if (r.readyAt != null) row(r.readyAt, from + ' heard the request', to + ' is ready to move')
+        if (r.heardAtDeparture != null)
+          row(r.heardAtDeparture, to + ' heard covering fire', 'Shot on the agreed lane', 'recipient')
+        if (r.departed != null) row(r.departed, to + ' started moving', r.reason!, 'moved')
+        if (r.decided != null) row(r.decided, to + ' stayed behind', r.reason!, 'recipient')
+      } else
+        row(
+          r.arrived,
+          to + ' · ' + (r.result ?? 'Received'),
+          receipt + (r.reason ? ' · ' + r.reason : ''),
+          moved || assisted ? 'moved' : 'recipient',
+        )
       if (r.replyAt != null)
         row(
           r.replyAt,
@@ -139,7 +150,8 @@ function Coverage({ c, b }: { c: TeamCall; b: Battle }) {
   const r = c.recipients[0]
   const moving = r.result === 'Moving'
   if (!moving && r.result !== 'Assisted') return null
-  const elapsed = (r.stopped ?? b.time) - r.arrived!
+  const start = r.departed ?? r.arrived!
+  const elapsed = (r.stopped ?? b.time) - start
   const total = moving ? r.progress! : elapsed
   const amount = moving ? r.activeDistance! : r.supportedTime!
   const ratio = total > 0 ? Math.min(1, amount / total) : 0
@@ -150,9 +162,7 @@ function Coverage({ c, b }: { c: TeamCall; b: Battle }) {
       .find((v) => v.s.id === c.from)
       ?.shotLog.filter(
         (shot) =>
-          shot.coverCall === c.id &&
-          shot.tick / hz >= r.arrived! &&
-          shot.tick / hz <= (r.stopped ?? b.time),
+          shot.coverCall === c.id && shot.tick / hz >= start && shot.tick / hz <= (r.stopped ?? b.time),
       )
   return (
     <div className="coverage">
@@ -333,6 +343,7 @@ function TeamStatus({ u, b, choose }: Props) {
     const m = v.mind.team
     if (v.down) return v.state
     if (m.covering != null) return 'Covering ' + partnerName(b, b.signals[m.covering].recipients[0].to)
+    if (m.crossing && m.crossing.until > b.time) return m.crossing.kind
     if (m.support != null)
       return (
         (m.leg?.flank ? 'Flanking ' + m.leg.flank.toLowerCase() + ' with ' : 'Moving with ') +
