@@ -87,7 +87,7 @@ The two opening patrols teach capture. Aircrew jobs use beacons and the ambulanc
 
 **Read the survey.** Green dashes give the order of work. A gold line from A to C means a shortcut is available. Finish A by the listed time to bypass B. Miss the window and the squad has to complete B as well. High-risk routes and second-day deployments require all three stops. The overall deadline allows for distance and work time.
 
-**Protect the operator.** At least one operator must be in the circle, unpinned and free to work. Clear the patrol from the circle except when recording a signal. The enemy wins after 12 seconds alone. Only village incursions carry across stops. On fresh ground a patrol with reserves can counterattack as you finish A. A returning patrol retains its own relief schedule. Check the roster for the active task and the clock. Hold remains in effect until you change orders. Clearing the patrol still leaves the work to do.
+**Protect the operator.** At least one operator must be in the circle, unpinned and free to work. For either side to count, the ground-floor walk to the marker must be nine metres or less. Closed doors and walls block access. Clear the patrol from the circle except when recording a signal. The enemy wins after 12 seconds alone. Only village incursions carry across stops. On fresh ground a patrol with reserves can counterattack as you finish A. A returning patrol retains its own relief schedule. Check the roster for the active task and the clock. Hold remains in effect until you change orders. Clearing the patrol still leaves the work to do.
 
 | Assignment | Field objective |
 | --- | --- |

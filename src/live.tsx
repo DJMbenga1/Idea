@@ -1,7 +1,7 @@
 import { roleSuffix } from './combatRoles'
 import { captureStep } from './playbackPose'
 import { stations, cable } from './liaison'
-import { currentStop, routeHint } from './routeBattle'
+import { accessBlocked, currentStop, routeHint } from './routeBattle'
 import { objectiveLabel, timedDefense } from './operations'
 import { clearanceTeam, clearancePay } from './frontline'
 import { composition, type Cut } from './director'
@@ -2056,7 +2056,12 @@ export function Live({
               <section className="capture">
                 <label>{objectiveTitle(b)}</label>
                 {b.plan.operation && !b.war?.retreat && (
-                  <small className="routeHint">{routeHint(b)}</small>
+                  <>
+                    <small className="routeHint">{routeHint(b)}</small>
+                    {accessBlocked(b) && (
+                      <small className="routeHint">Blocked · Get within a 9 m walk</small>
+                    )}
+                  </>
                 )}
                 {!exercise &&
                   b.progress.map((n, i) =>

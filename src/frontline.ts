@@ -1,4 +1,4 @@
-import { distance, radius } from './arena'
+import { inObjective } from './routeBattle'
 import type { Company } from './campaign'
 import { cash, date, type Mission } from './model'
 import type { Battle } from './sim'
@@ -65,10 +65,7 @@ export function clearanceTeam(b: Battle) {
   const able = b.allies.filter(
     (u) => !u.down && !u.reserve && !u.dead && !u.lost && u.convoyIndex == null,
   )
-  return (
-    able.find((u) => !u.lift && distance(u, b.center) <= radius) ??
-    able.find((u) => b.plan.engineers?.includes(u.s.id))
-  )
+  return able.find((u) => inObjective(b, u)) ?? able.find((u) => b.plan.engineers?.includes(u.s.id))
 }
 
 export function aftermath(b: Battle): Aftermath | undefined {

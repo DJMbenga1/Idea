@@ -1,4 +1,5 @@
-import { altitude, distance, radius, type Point } from './arena'
+import { altitude, type Point } from './arena'
+import { inObjective } from './routeBattle'
 import { clamp } from './model'
 import type { Battle, Unit } from './sim'
 
@@ -40,13 +41,7 @@ export function direct(b: Battle, previous?: Cut): Cut | undefined {
     if (u.drag || u.aid)
       offer(72, u.drag ? 'Evacuation' : 'First aid', 10, u.drag?.patient ?? u.aid?.patient)
     if (b.war?.retreat?.side === u.side) offer(68, 'Withdrawal', 5)
-    if (
-      !b.crew.length &&
-      !b.plan.elimination &&
-      !b.plan.triageDrill &&
-      !u.lift &&
-      distance(u, b.center) <= radius
-    ) {
+    if (!b.crew.length && !b.plan.elimination && !b.plan.triageDrill && inObjective(b, u)) {
       offer(b.progress[u.side] > 8 ? 78 : 40, 'Zone ' + (b.war?.current.zone ?? 'A'), 3.5, b.center)
     }
     if (u.target && !u.target.down) offer(52, 'Contact', 7, u.target)

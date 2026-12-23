@@ -98,7 +98,8 @@ const routes: Record<Assignment, RouteOrders> = {
 export type Stop = Point & { name: string; work: Work; seconds: number; landmark: string }
 export type Operation = {
   // Unversioned orders keep the original movement, pickup and radio rules on replay.
-  revision?: 2
+  // Revision 3 measures the walk to the checkpoint, including closed doors.
+  revision?: 2 | 3
   task: Assignment
   stops: Stop[]
   limit: number
@@ -293,7 +294,7 @@ export function planOperation(plan: Plan): Operation | undefined {
   const limit = 5 * Math.ceil((56 + work + length * 0.63) / 5)
   const finalDistance = distance(stops.at(-2)!, stops.at(-1)!)
   return {
-    revision: 2,
+    revision: 3,
     task,
     stops,
     limit,

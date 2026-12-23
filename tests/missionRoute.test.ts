@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clear, distance, radius, type Point } from '../src/arena'
+import { clear, distance, Paths, radius, type Point } from '../src/arena'
 import { advance, campaignPlan, createCompany, offers } from '../src/campaign'
 import { deploymentStrip, patrolSurvey, placementError } from '../src/deployment'
-import { aftermath } from '../src/frontline'
+import { aftermath, clearanceTeam } from '../src/frontline'
 import { decide } from '../src/judgment'
 import { planOperation, routeAssignments, type Operation } from '../src/missionRoute'
 import { campaignRules, soldier, type Mission } from '../src/model'
 import { orders, updateObjective } from '../src/operations'
-import { currentStop, routeHint } from '../src/routeBattle'
+import { accessBlocked, currentStop, inObjective, routeHint } from '../src/routeBattle'
 import { defaults, fieldExercise, toPlan } from '../src/scenario'
 import { saveSector } from '../src/sector'
 import { Battle, hz, limit, resume, tick, type Unit } from '../src/sim'
@@ -186,6 +186,108 @@ test('film changes hands only at the dropped case and only the carrier can deliv
   assert.equal(b.progress[0], 0)
   occupy(b, 5, v)
   assert.equal(b.outcome, 'Secured')
+})
+
+test('a soldier in a sealed room cannot collect film, load buses or arm charges through the wall', () => {
+  for (const task of ['Recovery', 'Evacuation', 'Demolition raid'] as const) {
+    const p = draft(task, { level: 0, count: 2 })
+    p.start = 'Hold'
+    const b = new Battle(p)
+    const u = b.allies[0]
+    for (const other of b.units) if (other !== u) other.down = true
+    const room = task === 'Recovery' ? { x: 53.5, y: 48.5 } : { x: 43, y: 18.5 }
+    Object.assign(u, room)
+    assert.ok(distance(u, b.center) < radius)
+    assert.ok(b.paths.find(u, b.center).some((q) => distance(q, b.center) > radius))
+    assert.ok(accessBlocked(b))
+    const seconds = currentStop(b).seconds
+    for (let i = 0; i < seconds * hz; i++) b.step()
+    assert.equal(u.travel, 0)
+    assert.equal(b.leg, 0)
+    assert.deepEqual(b.progress, [0, 0])
+    assert.equal(b.war!.current.alone[0], 0)
+    assert.equal(b.carrier, undefined)
+    assert.equal(b.raiders, undefined)
+    Object.assign(u, b.center)
+    assert.equal(accessBlocked(b), false)
+    for (let i = 0; i < seconds * hz; i++) b.step()
+    assert.ok(b.leg > 0)
+  }
+})
+
+test('only an accessible patrol contests a checkpoint and only an accessible operator can clear a road', () => {
+  const b = new Battle(
+    draft('Evacuation', {
+      level: 0,
+      count: 2,
+      front: {
+        day: 1,
+        posture: 'Patrolling',
+        reliefAt: 14,
+        reason: 'Recent fighting',
+        closedThrough: 4,
+      },
+    }),
+  )
+  const [u, , enemy] = b.units
+  const room = { x: 43, y: 18.5 }
+  Object.assign(u, room)
+  assert.equal(clearanceTeam(b), undefined)
+  Object.assign(u, b.center)
+  assert.equal(clearanceTeam(b), u)
+  Object.assign(enemy, room)
+  b.step()
+  assert.equal(b.war!.current.contested, 0)
+  assert.ok(b.progress[0] > 0)
+  Object.assign(enemy, { x: b.center.x + 1, y: b.center.y })
+  b.step()
+  assert.equal(b.war!.current.contested, 1 / hz)
+  assert.equal(b.progress[0], 0)
+})
+
+test('checkpoint access follows short detours when a door opens or the terrain changes', () => {
+  const b = routed('Recovery')
+  const u = b.allies[0]
+  b.center = { x: 50, y: 35 }
+  Object.assign(u, { x: 56, y: 35 })
+  // A crate blocks the direct path. The only short detour runs through the door.
+  b.boxes = [
+    { kind: 'wood', x: 51.5, y: 34, w: 1, d: 2, h: 1 },
+    { kind: 'house', part: 'wall', x: 54, y: 25, w: 0.4, d: 7, h: 3 },
+    { kind: 'house', part: 'wall', x: 54, y: 35, w: 0.4, d: 10, h: 3 },
+    { kind: 'wood', part: 'door', x: 54, y: 32, w: 0.4, d: 3, h: 2.35 },
+  ]
+  b.paths = new Paths(b.boxes)
+  assert.equal(inObjective(b, u), false)
+  b.boxes.pop()
+  assert.ok(!clear(b.boxes, u, b.center, 0.1))
+  assert.equal(inObjective(b, u), true)
+  u.x = 58.9
+  assert.equal(inObjective(b, u), false)
+  u.x = 56
+  b.boxes[2].y = 32
+  b.paths = new Paths(b.boxes)
+  assert.equal(inObjective(b, u), false)
+  b.boxes[2].y = 35
+  b.paths = new Paths(b.boxes)
+  assert.equal(inObjective(b, u), true)
+  b.center = { x: 52, y: 42 }
+  assert.ok(distance(u, b.center) < radius)
+  assert.equal(inObjective(b, u), false)
+})
+
+test('signed checkpoints from previous releases retain circular control behind a wall', () => {
+  const p = draft('Recovery', { level: 0, count: 2 })
+  for (const revision of [undefined, 2] as const) {
+    p.operation!.revision = revision
+    const b = new Battle(p)
+    const u = b.allies[0]
+    Object.assign(u, { x: 53.5, y: 48.5 })
+    assert.equal(accessBlocked(b), false)
+    assert.equal(inObjective(b, u), true)
+    b.step()
+    assert.ok(b.progress[0] > 0)
+  }
 })
 
 test('a dropped case needs a clear reach and every new recovery gets its own station call', () => {

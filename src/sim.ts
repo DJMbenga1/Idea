@@ -5,6 +5,7 @@ import { deployField } from './deployment'
 import { original } from './bounds'
 import { recordStride } from './locomotion'
 import type { Stop } from './missionRoute'
+import { inObjective } from './routeBattle'
 import { duration, updateObjective } from './operations'
 import { direct, type Cut } from './director'
 import { knownDown } from './cooperation'
@@ -82,18 +83,7 @@ import {
   type Temperament,
   temperaments,
 } from './model'
-import {
-  arena,
-  objective,
-  radius,
-  Paths,
-  distance,
-  clear,
-  altitude,
-  sight,
-  type Box,
-  type Point,
-} from './arena'
+import { arena, objective, Paths, distance, clear, altitude, sight, type Box, type Point } from './arena'
 import { advanceRounds, fly, vitals, type Impact } from './physics'
 import { createMind, maintain, note, type Message, type Source } from './perception'
 import { lookAt, recordIntent } from './judgment'
@@ -725,7 +715,8 @@ export class Battle {
       u.goal.y += this.center.y - 35
       if (!clear(this.boxes, u, u, 0, 0.42)) u.x = u.side ? 97 : 3
       const stop = plan.operation?.revision ? this.center : u.goal
-      if (!clear(this.boxes, u.goal, stop, 0, 0.42)) u.goal = { ...this.center }
+      if (!clear(this.boxes, u.goal, stop, plan.operation?.revision === 3 ? 0.1 : 0, 0.42))
+        u.goal = { ...this.center }
       u.advancing = this.mode(u) === 'Advance'
       u.cool = this.rng() * 0.2
     }
@@ -1336,7 +1327,7 @@ export class Battle {
     if (this.war?.update(this, 1 / hz)) return
     if (this.plan.reserveTrigger) this.callReserves()
     const alive = this.units.filter(active)
-    const present = alive.filter((u) => !u.lift && distance(u, this.center) <= radius)
+    const present = alive.filter((u) => inObjective(this, u))
     if (this.war && (this.plan.operation || alive.some((u) => u.side)) && alive.some((u) => !u.side)) {
       const before = this.center
       this.war.control(this, present, 1 / hz)

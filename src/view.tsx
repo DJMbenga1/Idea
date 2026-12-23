@@ -476,28 +476,43 @@ function ground(
     }
     lighting(g, env, time, shown, floors)
   }
-  if (noZone) return
+  if (!noZone)
+    zoneMarker(
+      g,
+      center.x,
+      (center.y - elevation(env ?? map, center.x, center.y)) * scaleY,
+      progress,
+      zone,
+    )
+}
+
+// The camera feed can be only 352 pixels wide. Live routes use the annotation
+// canvas so dashes, progress and the letter stay readable at full-map zoom.
+function zoneMarker(g: Ctx, x: number, y: number, progress: number[], zone: string, scale?: number) {
   g.save()
-  g.translate(0, -elevation(env ?? map, center.x, center.y) * scaleY)
+  g.translate(x, y)
   g.save()
-  g.translate(center.x, center.y * scaleY)
   g.scale(1, scaleY)
-  g.strokeStyle = '#fff5c8dd'
-  g.lineWidth = Math.min(0.16, 2 / g.getTransform().a)
-  g.setLineDash([0.75, 0.54])
+  g.setLineDash(scale ? [6 / scale, 4 / scale] : [0.75, 0.54])
   oval(g, '#f1d38a1f', 0, 0, radius, radius)
+  if (scale) {
+    g.strokeStyle = '#102016c9'
+    g.lineWidth = 3 / scale
+    g.stroke()
+  }
+  g.strokeStyle = '#fff5c8dd'
+  g.lineWidth = scale ? 1.5 / scale : Math.min(0.16, 2 / g.getTransform().a)
   g.stroke()
   g.setLineDash([])
   for (let i = 0; i < 2; i++) {
     g.strokeStyle = colors[i]
-    g.lineWidth = Math.min(0.42, 5 / g.getTransform().a)
+    g.lineWidth = scale ? 4 / scale : Math.min(0.42, 5 / g.getTransform().a)
     g.beginPath()
     g.arc(0, 0, radius, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * progress[i]) / 12)
     g.stroke()
   }
   g.restore()
-  g.save()
-  g.translate(center.x, center.y * scaleY)
+  if (scale) g.scale(9 / scale, 9 / scale)
   g.rotate(Math.PI / 4)
   g.fillStyle = '#1e221ec9'
   g.fillRect(-1, -1, 2, 2)
@@ -509,7 +524,6 @@ function ground(
   g.font = 'bold 1.45px Arial'
   g.textAlign = 'center'
   g.fillText(zone, 0, 0.5)
-  g.restore()
   g.restore()
 }
 // Dashed lines show the order of work, independent of a squad's chosen path.
@@ -1157,6 +1171,7 @@ export function draw(
   if (!width || !height || !scenery.complete || !earth.complete || !material.complete) return
   const scale = Math.min(width / 100, height / 50) * cam.zoom
   const size = figureScale(cam.zoom)
+  const markerRise = (u: Unit) => size * scale * (u.stance === 'Prone' ? 0.96 : 1.52) + 5
   const floors = floorView(b, floor, observer, focus ?? selected, squadView)
   const { shown } = floors
   const wetSurface = (g: Ctx, scale: number) => {
@@ -1238,13 +1253,14 @@ export function draw(
   const g = prepare(canvas, cam, scale, true),
     fx = prepare(particles, cam, scale, true),
     overlay = prepare(hud, cam, scale)
+  const routeOnHud = !!b.plan.operation && !observer && !flight
   ground(
     g,
     b.map,
     b.progress,
     b.center,
     b.boxes,
-    cinema || b.plan.elimination || !!b.crew.length,
+    cinema || routeOnHud || b.plan.elimination || !!b.crew.length,
     b.environment,
     floors,
     time,
@@ -1341,6 +1357,14 @@ export function draw(
         true,
         shortcut,
       )
+      zoneMarker(
+        overlay,
+        b.center.x,
+        screenY(b, b.center),
+        b.progress,
+        b.war?.current.zone ?? 'A',
+        scale,
+      )
       if (b.droppedFilm) {
         overlay.strokeStyle = '#ffda83'
         overlay.lineWidth = 1.5 / scale
@@ -1357,17 +1381,31 @@ export function draw(
     const window = b.plan.operation && !b.outcome ? missionWindow(b) : undefined
     const centerY = screenY(b, b.center)
     const edge = radius * scaleY
-    // Soldier names occupy the space above the ring. Keep the two-line
-    // countdown below it unless it would run into the camera controls.
-    const below = window && height / 2 + (centerY + edge - cam.y) * scale + 100 <= height
-    overlay.translate(b.center.x, centerY + (below ? edge : -edge))
+    overlay.translate(b.center.x, centerY)
     overlay.scale(1 / scale, 1 / scale)
-    if (window) overlay.translate(0, below ? 24 : -56)
     const caption = objectiveLabel(b).toUpperCase()
     overlay.font = '600 12px Terminal, monospace'
     overlay.textAlign = 'center'
     const clock = window?.label.toUpperCase() ?? ''
     const w = Math.max(overlay.measureText(caption).width, overlay.measureText(clock).width) + 16
+    // Keep the whole caption clear of visible soldiers, their nameplates and
+    // the controls at the foot of the camera. Off-screen units reveal nothing.
+    const x = width / 2 + (b.center.x - cam.x) * scale
+    const y = height / 2 + (centerY - cam.y) * scale
+    const dx = x < 0 || x > width ? 0 : clamp(x, w / 2 + 4, width - w / 2 - 4) - x
+    const above = -edge * scale - (window ? 56 : 4)
+    const below = edge * scale + 24
+    const choices = window ? [below, above] : [above, below, above - 42]
+    const visible = choices.filter((dy) => y + dy >= 23 && y + dy + (window ? 18 : 1) <= height - 56)
+    const free = visible.find(
+      (dy) =>
+        !shown.some((u) => {
+          if (u.down || Math.abs((u.x - b.center.x) * scale - dx) > w / 2 + 40) return false
+          const feet = (screenY(b, u) - centerY) * scale
+          return feet >= dy - 23 && feet - markerRise(u) - 29 <= dy + (window ? 18 : 1)
+        }),
+    )
+    overlay.translate(dx, free ?? visible[0] ?? choices[0])
     overlay.fillStyle = '#0b1d17ee'
     overlay.fillRect(-w / 2, -19, w, 20)
     overlay.fillStyle = '#ffe29b'
@@ -1492,7 +1530,7 @@ export function draw(
     overlay.save()
     overlay.translate(x, y)
     overlay.scale(1 / scale, 1 / scale)
-    overlay.translate(0, -size * scale * (u.stance === 'Prone' ? 0.96 : 1.52) - 5)
+    overlay.translate(0, -markerRise(u))
     poly(overlay, '#141719', -7, -8, 7, -8, 0, 2)
     poly(overlay, colors[u.side], -5, -7, 5, -7, 0, 0)
     // Narrow displays already show the selected name in the floating card.

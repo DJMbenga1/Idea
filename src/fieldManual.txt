@@ -132,6 +132,8 @@ listed deadline to skip B. Higher-risk jobs and second days require all three st
 
 Send an unpinned operator who is free to work. Use Advance to move on if you ordered Hold.
 On a quiet approach, Advance lets operators continue even after their last round.
+Both sides need a ground-floor path of nine metres or less to the marker. A wall or closed
+door can block access inside the circle. Move through the doorway or around the wall.
 Keep enemies outside the circle. The patrol wins after 12 seconds alone. Clearing the patrol
 still leaves the work to do. On fresh ground, expect patrol reserves to respond after A.
 

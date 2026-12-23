@@ -1,7 +1,43 @@
-import { clear, distance, type Point } from './arena'
+import { clear, distance, radius, type Point } from './arena'
 import { letters, type Stop } from './missionRoute'
 import { last } from './model'
 import type { Battle, Unit } from './sim'
+
+// Only corners within the capture radius can contribute to a short walk.
+// Work out their cost from the marker once per stop. A breach replaces the
+// walking graph, while opening a door removes a box without replacing it.
+function approaches(b: Battle) {
+  const { center, paths, boxes } = b
+  const corners = paths.nodes.filter((p) => distance(center, p) < radius)
+  const costs = new Map<Point, number>([[center, 0]])
+  const pending = [center]
+  for (const from of pending) {
+    for (const to of corners) {
+      const cost = costs.get(from)! + distance(from, to)
+      if (cost >= (costs.get(to) ?? radius) || !clear(boxes, from, to, 0.1, 0.38)) continue
+      costs.set(to, cost)
+      pending.push(to)
+    }
+  }
+  costs.delete(center)
+  return { center, paths, count: boxes.length, costs }
+}
+
+const cachedApproaches = new WeakMap<Battle, ReturnType<typeof approaches>>()
+
+export function inObjective(b: Battle, u: Unit) {
+  if (u.lift || distance(u, b.center) > radius) return false
+  if (b.plan.operation?.revision !== 3 || clear(b.boxes, u, b.center, 0.1, 0.38)) return true
+  // A tree or a crate may block the straight line without cutting off access.
+  let routes = cachedApproaches.get(b)
+  if (routes?.center !== b.center || routes.paths !== b.paths || routes.count !== b.boxes.length) {
+    routes = approaches(b)
+    cachedApproaches.set(b, routes)
+  }
+  for (const [corner, cost] of routes.costs)
+    if (cost + distance(u, corner) <= radius && clear(b.boxes, u, corner, 0.1, 0.38)) return true
+  return false
+}
 
 export function currentStop(b: Battle): Stop {
   const stops = b.plan.operation!.stops
@@ -42,6 +78,24 @@ export function missionWindow(b: Battle, at = b.time) {
     }
     return { kind: 'ended' as const, left: 0, label: 'Station silent' }
   }
+}
+
+function assigned(b: Battle, u: Unit, stop: Stop) {
+  return (
+    (stop.work !== 'escort' || u === b.units[0]) &&
+    (stop.work !== 'deliver' || u === b.carrier) &&
+    (!b.raiders || b.raiders.includes(u))
+  )
+}
+
+// Keep the countdown and carrier name visible while someone rounds a wall.
+export function accessBlocked(b: Battle) {
+  if (b.plan.operation?.revision !== 3 || b.outcome || b.droppedFilm) return false
+  const stop = currentStop(b)
+  const near = b.allies.filter(
+    (u) => !u.down && !u.reserve && !u.lift && assigned(b, u, stop) && distance(u, b.center) <= radius,
+  )
+  return near.length > 0 && !near.some((u) => inObjective(b, u))
 }
 
 export function routeHint(b: Battle) {
@@ -93,7 +147,8 @@ function redirect(b: Battle, message: string) {
     const p = { x: stop.x + (u.side ? 3 : -3), y: stop.y + ((u.slot % 5) - 2) * 2 }
     // A reachable slot behind a wall can leave both squads standing still
     // on opposite sides of a contested checkpoint.
-    const open = clear(b.boxes, p, b.plan.operation!.revision ? b.center : p, 0, 0.45)
+    const revision = b.plan.operation!.revision
+    const open = clear(b.boxes, p, revision ? b.center : p, revision === 3 ? 0.1 : 0, 0.45)
     u.goal = !b.droppedFilm && open && b.paths.find(u, p).length ? p : { ...b.center }
     u.path = []
     u.post = u.cover = u.mind.team.leg = undefined
@@ -222,9 +277,7 @@ export function updateRoute(b: Battle, present: Unit[], dt: number) {
   const worker = allies.find(
     (u) =>
       ready(b, u) &&
-      (stop.work !== 'escort' || u === b.units[0]) &&
-      (stop.work !== 'deliver' || u === b.carrier) &&
-      (!b.raiders || b.raiders.includes(u)) &&
+      assigned(b, u, stop) &&
       (!b.droppedFilm || (distance(u, b.center) <= 3 && canReachCase(b, u))),
   )
   const rate = 12 / stop.seconds
