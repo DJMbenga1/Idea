@@ -49,10 +49,12 @@ export function think(b: Battle, u: Unit) {
   if (u.panickedUntil > 0 && now >= u.panickedUntil) {
     u.ralliedAt = now
     u.panickedUntil = 0
-    u.stress *= supported ? 0.48 : 0.72
-    u.human.fear *= supported ? 0.52 : 0.76
+    const passive = b.revision < 39 && supported
+    u.stress *= passive ? 0.48 : 0.72
+    u.human.fear *= passive ? 0.52 : 0.76
+    const helper = passive && leader !== u ? last(leader.s) : u.human.steadied?.by
     b.log(
-      b.name(u) + (supported && leader !== u ? ' · Rallied by ' + last(leader.s) : ' · Regrouped'),
+      b.name(u) + (helper ? ' · Rallied by ' + helper : ' · Regrouped'),
       u.side ? 'neutral' : 'good',
       u,
     )

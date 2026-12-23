@@ -40,6 +40,10 @@
   justify-content: space-between;
   padding: 28px 0 20px;
 }
+.labTitle > button {
+  white-space: nowrap;
+  padding-inline: 12px;
+}
 .labTitle p {
   font-size: 13px;
   margin-top: 5px;

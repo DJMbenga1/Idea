@@ -170,6 +170,27 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       if (previous === title) factors['Continue current plan'] = settling ? 10 : 5
       else if (m.previousPlan === title && settling) factors['Just left this plan'] = -7
     }
+    const concern = u.human.concern
+    if (
+      concern &&
+      !grief &&
+      !risk &&
+      !urgent &&
+      !covering &&
+      !committed &&
+      !u.post &&
+      !u.aid &&
+      b.war?.retreat?.side !== u.side
+    ) {
+      const cue = concern.event === 'Loss' ? 'Squadmate killed' : 'Panic nearby'
+      if (title === 'Advance' && !bold) factors[cue] = cautious ? -18 : -9
+      if (title === 'Seek cover' || title === 'Use cover') factors[cue] = cautious ? 19 : bold ? 0 : 8
+      if (title === 'Watch teammate' && protective) factors[cue] = 14
+      if (title === 'Hold position' && u.trait === 'Methodical') factors[cue] = 16
+      if (title === 'Check contact' || title === 'Recheck sector') factors[cue] = watch ? 19 : 5
+      if (title.startsWith('Engage') && !danger && !u.pinned && !u.jam)
+        factors[cue] = bold ? 18 : protective ? 12 : cautious ? 0 : 7
+    }
     if (grief) {
       if (title === 'Advance') factors['Lost a friend'] = -12
       if (title === 'Seek cover' || title === 'Use cover') factors['Lost a friend'] = 12
@@ -817,6 +838,11 @@ export function intention(b: Battle, u: Unit) {
     return {
       title: 'Recover from impact',
       reason: 'The hit interrupted movement and aim. Regain control before acting.',
+    }
+  if (u.human.rally)
+    return {
+      title: 'Rally ' + u.human.rally.name,
+      reason: 'Hold fire briefly to steady a squadmate within calling distance.',
     }
   if (u.human.response?.kind === 'Frozen') return { title: 'Frozen', reason: u.human.response.detail }
   if (u.panickedUntil > b.time)

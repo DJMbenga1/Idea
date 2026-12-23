@@ -21,6 +21,10 @@ export type Reaction =
   | 'Reckless attack'
 export interface Human {
   losses?: number[]
+  concern?: { event: 'Panic' | 'Loss'; mate: number; detail: string; at: number; until: number }
+  rally?: { mate: number; name: string; episode: number; at: number; due: number }
+  nextRally?: number
+  steadied?: { by: string; episode: number; at: number; saved: number }
   confirmed?: number
   momentum?: { until: number; reckless: boolean; detail: string }
   shock: number
@@ -90,6 +94,8 @@ export function recover(b: Battle, u: Unit, dt: number) {
     h.exhaustion + dt * ((contact ? 0.61 : calm ? -0.9 : 0) + h.adrenaline * 0.014 + h.fear * 0.006),
   )
   const r = h.response
+  if (h.concern && h.concern.until <= b.time) h.concern = undefined
+  if (h.steadied && !r && b.time - h.steadied.at >= 4) h.steadied = undefined
   if (
     h.momentum &&
     (b.time >= h.momentum.until || u.stress > 40 || b.time - u.woundTime < 2 || u.down)
@@ -107,15 +113,21 @@ export function recover(b: Battle, u: Unit, dt: number) {
     h.momentum = undefined
     u.nextThink = b.time
   }
-  if (r?.kind === 'Reckless attack' && r.until <= b.time) u.nextThink = b.time
+  if (
+    r &&
+    r.until <= b.time &&
+    (r.kind === 'Reckless attack' || (b.revision >= 39 && u.panickedUntil > 0))
+  )
+    u.nextThink = b.time
   if (r && !u.down && r.until <= b.time && takingRefuge(u)) {
     u.ralliedAt = b.time
     u.nextThink = b.time
     u.stress *= 0.74
     h.fear *= 0.8
-    note(b, u, 'Judgment', 'Regrouped', 'Ready to follow orders again.')
+    const title = h.steadied?.episode === r.at ? 'Rallied by ' + h.steadied.by : 'Regrouped'
+    note(b, u, 'Judgment', title, 'Ready to follow orders again.')
     b.log(
-      b.name(u) + ' · Regrouped after ' + (r.kind === 'Fleeing' ? 'fleeing' : 'hiding'),
+      b.name(u) + ' · ' + title + ' after ' + (r.kind === 'Fleeing' ? 'fleeing' : 'hiding'),
       'neutral',
       u,
     )
@@ -143,6 +155,7 @@ export function bond(b: Battle, u: Unit, mate: Unit) {
 }
 
 function respond(b: Battle, u: Unit, kind: Reaction, duration: number, detail: string, mate?: Unit) {
+  if (b.revision >= 39) u.human.steadied = undefined
   u.human.response = { kind, at: b.time, until: b.time + duration, detail, mate: mate?.s.id }
   u.nextThink = b.time
   note(b, u, 'Judgment', kind, detail)
@@ -156,6 +169,10 @@ function respond(b: Battle, u: Unit, kind: Reaction, duration: number, detail: s
 }
 
 function stop(b: Battle, u: Unit) {
+  if (b.revision >= 39) {
+    u.human.rally = undefined
+    u.human.concern = undefined
+  }
   cancelAid(b, u)
   u.moving = false
   u.velocity.x = u.velocity.y = 0
@@ -207,6 +224,27 @@ function breakAway(b: Battle, u: Unit, detail: string, mate?: Unit) {
   )
 }
 
+// This short-lived change in priorities is separate from a breakdown or
+// bereavement. Multiple witnesses never manufacture a contact or a bearing.
+export function reactToSquad(b: Battle, u: Unit, mate: Unit, event: 'Loss' | 'Panic') {
+  const h = u.human
+  if (takingRefuge(u) || u.panickedUntil > b.time || h.surrendered) return
+  if (event === 'Loss') h.momentum = undefined
+  if (event === 'Panic' && h.concern?.event === 'Loss' && h.concern.until > b.time) return
+  const response = {
+    Assertive: 'Ready to return fire on visible threats.',
+    Cautious: 'More reluctant to cross open ground.',
+    Watchful: 'More alert to signs of movement in the sector.',
+    Methodical: 'Prefers to hold a steady firing position.',
+    Protective: 'More inclined to cover the squad.',
+  }[u.trait]
+  const detail = last(mate.s) + (event === 'Loss' ? ' was killed. ' : ' lost composure. ') + response
+  const duration = (event === 'Loss' ? 4 : 2) + (u.social?.values.Sensitivity ?? 50) * 0.02
+  h.concern = { event, mate: mate.s.id, detail, at: b.time, until: b.time + duration }
+  note(b, u, 'Judgment', event === 'Loss' ? 'Squadmate killed' : 'Panic nearby', detail)
+  u.nextThink = Math.min(u.nextThink, b.time)
+}
+
 // A witnessed death is distinct from seeing a friend fall unconscious.
 // Handle delayed blood loss once, even if the initial fall was already seen.
 export function recognizeLoss(b: Battle, u: Unit, mate: Unit) {
@@ -215,7 +253,10 @@ export function recognizeLoss(b: Battle, u: Unit, mate: Unit) {
   if (lost.includes(mate.s.id)) return
   lost.push(mate.s.id)
   const attachment = bond(b, u, mate)
-  if (attachment < 60) return
+  if (attachment < 60) {
+    if (b.revision >= 39) reactToSquad(b, u, mate, 'Loss')
+    return
+  }
   speak(b, u, 'loss')
   const detail = 'Saw ' + last(mate.s) + ' die. Bond ' + Math.round(attachment) + '%. '
   note(b, u, 'Judgment', 'Lost a friend', detail)

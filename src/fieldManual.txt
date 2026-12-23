@@ -337,6 +337,20 @@ impact to follow a major injury at half speed. Press J again for the next one. T
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
 
+# Rally and friendship · v0.14.0
+
+Choose Playground → Rally drill → Deploy squad → Auto-fill → Start battle. Pause with Space.
+Select Voss and choose Next rally. He holds fire to steady Hayes. Select Hayes and use Next
+rally again to see how much sooner he can return to duty.
+
+Leaders can reach one shaken teammate at a time. They need a clear path on the same floor,
+within nine metres by voice or fifteen with visual contact. A close threat or an urgent duty
+can interrupt them. Leadership, empathy and the listener’s trust affect how much the call helps.
+
+Use Next reaction and Inspector → Intent to see who noticed a panic or a death. One soldier
+might seek shelter while another returns fire or checks a recent contact. Soldiers may guard
+a struggling friend’s approach or give priority to a visible enemy firing at that friend.
+
 # Equipment and morale · v0.13.0
 
 Select a soldier and open Inspector → Intent. Look under the current decision to see how the
@@ -599,7 +613,7 @@ playground to compare the same setup without squad coordination.
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
 selects a successor. Next command follows the team through succession, the first order and each
-soldier’s receipt. Open Why in Team to see the selection. Next rally follows a nearby veteran
+soldier’s receipt. Open Why in Team to see the selection. Next rally also follows a nearby veteran
 helping a scattered teammate keep pace.
 
 # Team radio

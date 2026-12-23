@@ -37,6 +37,7 @@ import {
 } from './lifeline'
 import { type VoiceCue } from './voice'
 import { advanceDrag, releasePatient, type Drag } from './evacuation'
+import { rally } from './rally'
 import { humanState, recover, takingRefuge, type Human } from './human'
 import { settleStructures, type Collapse, type Pending } from './collapse'
 import { freshArmor, type Armor } from './armor'
@@ -907,6 +908,7 @@ export class Battle {
     if (!u.moving && this.time - u.lastThreat > 1.4)
       u.fatigue = clamp(u.fatigue - dt * (0.75 + Fitness * 0.075))
     if (u.drag) {
+      if (u.human.rally) u.human.rally = undefined
       maintain(this, u)
       if (advanceDrag(this, u, dt)) return
     }
@@ -916,12 +918,17 @@ export class Battle {
       think(this, u)
       if (u.down) return
       assess(this, u)
-      if (u.drag && advanceDrag(this, u, dt)) return
+      if (u.drag && advanceDrag(this, u, dt)) {
+        if (u.human.rally) u.human.rally = undefined
+        return
+      }
     } else maintain(this, u)
     if (u.charges && breach(this, u, scanning)) {
+      if (u.human.rally) u.human.rally = undefined
       if (this.revision >= 38 && scanning) u.mind.weapon = chooseWeapon(this, u)
       return
     }
+    if (this.revision >= 39 && (u.human.rally || (scanning && u === leader))) rally(this, u, scanning)
     if (u.stunnedUntil > this.time) {
       u.moving = false
       u.velocity.x = u.velocity.y = 0
@@ -1011,6 +1018,10 @@ export class Battle {
     }
     if (takingRefuge(u)) {
       if (!retreating) u.state = u.mind.refuge?.title ?? 'Breaking contact'
+      return
+    }
+    if (u.human.rally) {
+      u.state = 'Rallying ' + u.human.rally.name
       return
     }
     if (u.jam > 0) {

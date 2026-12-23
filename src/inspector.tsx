@@ -138,6 +138,18 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             <b>{m.weapon.mode}</b> · {m.weapon.reason}
           </small>
         )}
+        {u.human.concern && !u.down && (
+          <p className="fieldReaction">
+            <b>{u.human.concern.event === 'Panic' ? 'Panic nearby' : 'Squadmate killed'}</b> ·{' '}
+            {u.human.concern.detail}
+          </p>
+        )}
+        {u.human.steadied && !u.down && (
+          <p className="fieldReaction">
+            <b>Steadied by {u.human.steadied.by}</b> · Recovery {u.human.steadied.saved.toFixed(1)} s
+            sooner.
+          </p>
+        )}
         {u.human.momentum && !u.down && (
           <p className="fieldReaction">
             <b>{u.human.momentum.reckless ? 'Overconfident' : 'Confident'}</b> ·{' '}

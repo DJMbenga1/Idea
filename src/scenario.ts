@@ -147,6 +147,12 @@ export function breachDrill(): Setup {
   setup.placements = [{ x: 14, y: 35, shape: 'vertical' }]
   return setup
 }
+export function rallyDrill() {
+  const setup = defaults({ light: 'Day', weather: 'Clear' })
+  setup.seed = 42823
+  setup.teams[0].roster[1].morale = 15
+  return setup
+}
 export function medicDrill() {
   const setup = defaults()
   setup.seed = 42826
@@ -241,7 +247,7 @@ function detail(
     })
   return group
 }
-// Apply only to the current Playground version. The snapshot travels with
+// Apply to Playground v0.13.0 and later. The snapshot travels with
 // its replay. Earlier rules and company inventory keep their own equipment.
 export function applyReadiness(settings: Setup, plan: Plan) {
   for (const [side, squad] of settings.teams.entries()) {

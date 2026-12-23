@@ -115,6 +115,21 @@ function FrontTracker({ b, enabled, toggle }: { b: Battle; enabled: boolean; tog
   )
 }
 
+function moraleMessage(b: Battle, u: Unit) {
+  const { response, rally, steadied, momentum } = u.human
+  if (rally) return 'Rallying ' + rally.name
+  if (steadied && b.time - steadied.at < 4)
+    return 'Steadied by ' + steadied.by + ' · recovery ' + steadied.saved.toFixed(1) + ' s sooner'
+  if (response && b.time - response.at < 4) {
+    if (response.kind === 'Broken') return 'Morale broke · ' + (u.mind.refuge?.title ?? 'Seeking cover')
+    if (response.kind === 'Fleeing') return 'Fleeing after losing a friend'
+    if (response.kind === 'Reckless attack') return 'Reckless attack after losing a friend'
+    if (b.revision >= 39 && (response.kind === 'Panicking' || response.kind === 'Frozen'))
+      return response.kind
+  }
+  if (momentum?.reckless && momentum.until - b.time > 11) return 'Overconfident · taking risks'
+}
+
 const finishTime = 1.55
 function objectiveTitle(b: Battle) {
   if (b.crew.length) return rescueTitle(b)
@@ -877,7 +892,12 @@ export function Live({
     if (found && (teamWide || stop === 'rally' || stop === 'shot')) {
       if (teamWide) choose(b.commander(subject.side)!)
       requestReview((previous) => ({
-        tab: stop === 'shot' ? 'Shots' : 'Team',
+        tab:
+          stop === 'shot'
+            ? 'Shots'
+            : stop === 'rally' && subject.squad.lastRally !== b.time
+              ? 'Intent'
+              : 'Team',
         sequence: (previous?.sequence ?? 0) + 1,
       }))
     }
@@ -1384,11 +1404,7 @@ export function Live({
     !collapse &&
     b.units.find((v) => {
       if (v.down || v.reserve || (observer ? v !== observer : !lab && v.side)) return false
-      const r = v.human.response
-      return (
-        (r && ['Broken', 'Fleeing', 'Reckless attack'].includes(r.kind) && b.time - r.at < 4) ||
-        (v.human.momentum?.reckless && v.human.momentum.until - b.time > 11)
-      )
+      return moraleMessage(b, v)
     })
   const cue = b.voices.at(-1)
   const speaker =
@@ -1643,14 +1659,7 @@ export function Live({
           )}
           {moraleAlert && (
             <div className="terrainMoment moraleAlert" role="status">
-              {b.name(moraleAlert)} ·{' '}
-              {moraleAlert.human.response?.kind === 'Broken'
-                ? 'Morale broke · ' + (moraleAlert.mind.refuge?.title ?? 'Seeking cover')
-                : moraleAlert.human.response?.kind === 'Fleeing'
-                  ? 'Fleeing after losing a friend'
-                  : moraleAlert.human.response?.kind === 'Reckless attack'
-                    ? 'Reckless attack after losing a friend'
-                    : 'Overconfident · taking risks'}
+              {b.name(moraleAlert)} · {moraleMessage(b, moraleAlert)}
             </div>
           )}
           {terrainMoment && (

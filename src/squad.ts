@@ -327,11 +327,17 @@ function receive(b: Battle, u: Unit, order: Direction) {
 function followVeteran(b: Battle, u: Unit, nearby: Unit[]) {
   const s = u.squad
   const previous = s.guide
-  const eligible = s.status === 'Scattered' && !u.aid && !u.pinned && u.panickedUntil <= b.time
+  const eligible =
+    (b.revision < 39 || !takingRefuge(u)) &&
+    s.status === 'Scattered' &&
+    !u.aid &&
+    !u.pinned &&
+    u.panickedUntil <= b.time
   const guides = eligible
     ? nearby.filter(
         (v) =>
           v.squad.status === 'Initiative' &&
+          (b.revision < 39 || !takingRefuge(v)) &&
           !v.pinned &&
           !v.aid &&
           v.stunnedUntil <= b.time &&
@@ -413,7 +419,11 @@ export function updateSquad(b: Battle, u: Unit) {
   )
   followVeteran(b, u, nearby)
   const example = nearby.some(
-    (v) => v.squad.status === 'Initiative' && !v.pinned && v.panickedUntil <= b.time,
+    (v) =>
+      v.squad.status === 'Initiative' &&
+      (b.revision < 39 || !takingRefuge(v)) &&
+      !v.pinned &&
+      v.panickedUntil <= b.time,
   )
   const confidence = nearby.reduce((sum, v) => sum + trust(u, v.s.id), 0) / Math.max(1, nearby.length)
   const target = clamp(

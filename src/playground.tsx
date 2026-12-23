@@ -85,6 +85,7 @@ import {
   slot,
   defaults,
   medicDrill,
+  rallyDrill,
   sixRoles,
   breachDrill,
   triageDrill,
@@ -1473,13 +1474,19 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           ? version
           : nights,
   )
-  if (version === campaignRules) applyReadiness(setup, plan)
+  const readiness = warfareRules(version) && warfareVersions[version].revision >= 38
+  if (readiness) applyReadiness(setup, plan)
   const tier = setup.fieldTier ?? 4
   if (warfareRules(version) && tier) {
     plan.mission.site = setup.site ?? 0
     plan.mission.location = maps[setup.map][0]
     plan.mission.name = sites[setup.map][plan.mission.site][0]
     plan.field = fieldSpec(plan.mission.seed, setup.map, tier, false, setup.site)
+  }
+  function preset(drill: Setup) {
+    setVersion(campaignRules)
+    set(drill)
+    type(String(drill.seed))
   }
   function prepare(order: Plan) {
     if (order.field) deploy(order)
@@ -1605,36 +1612,16 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               >
                 Medic drill
               </button>
-              <button
-                className="secondary"
-                onClick={() => {
-                  const drill = sixRoles()
-                  setVersion(campaignRules)
-                  set(drill)
-                  type(String(drill.seed))
-                }}
-              >
+              <button className="secondary" onClick={() => preset(rallyDrill())}>
+                Rally drill
+              </button>
+              <button className="secondary" onClick={() => preset(sixRoles())}>
                 Six roles
               </button>
-              <button
-                className="secondary"
-                onClick={() => {
-                  const drill = breachDrill()
-                  setVersion(campaignRules)
-                  set(drill)
-                  type(String(drill.seed))
-                }}
-              >
+              <button className="secondary" onClick={() => preset(breachDrill())}>
                 Breach drill
               </button>
-              <button
-                className="text"
-                onClick={() => {
-                  setVersion(campaignRules)
-                  set(fieldSetup())
-                  type(String(defaults().seed))
-                }}
-              >
+              <button className="text" onClick={() => preset(fieldSetup())}>
                 <RefreshCw size={14} />
                 Reset setup
               </button>
@@ -1651,7 +1638,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Equipment and morale</option>
+                  <option value={campaignRules}>v{campaignRules} — Rally and friendship</option>
+                  <option value="0.13.0">v0.13.0 — Equipment and morale</option>
                   <option value="0.12.1">v0.12.1 — Squad AI and combat roles</option>
                   <option value="0.12.0">v0.12.0 — Fire and movement</option>
                   <option value="0.11.1">v0.11.1 — Combat personalities</option>
@@ -1898,7 +1886,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   lived={school || version === '0.9.3' || version === '0.9.2'}
                   school={school}
                   relations={school || version === '0.9.3'}
-                  readiness={version === campaignRules}
+                  readiness={readiness}
                   personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
                   specialists={warfareRules(version) && warfareVersions[version].roles >= 2}
                   newTactics={warfareRules(version) && warfareVersions[version].revision >= 35}
