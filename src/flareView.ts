@@ -1,25 +1,13 @@
-import { elevation, inside, storey, type Terrain, type Point } from './arena'
+import { inside, storey, type Point } from './arena'
+import { groundPoint, projectedRow } from './groundProjection'
 import type { Environment } from './environment'
 import type { FloorView } from './floors'
 import { flareAge, flareAt, flareLight, ignition, radius } from './flare'
 import { winds } from './weather'
 
-type Ctx = CanvasRenderingContext2D
-// Undo the battlefield's height offset. The targeting reticle and the
-// projected pool of light use the same terrain as walking and vision.
-export function groundPoint(map: Terrain, x: number, row: number) {
-  let y = row
-  for (let i = 0; i < 9; i++) {
-    const next = row + elevation(map, x, y)
-    if (Math.abs(next - y) < 0.01) break
-    y = next
-  }
-  return { x, y }
-}
-export function projectedRow(map: Terrain, p: Point) {
-  return p.y - elevation(map, p.x, p.y)
-}
+export { groundPoint, projectedRow }
 
+type Ctx = CanvasRenderingContext2D
 const textures = new WeakMap<Environment, { canvas: HTMLCanvasElement; stamp: string }>()
 
 // Sample the same shadow rays as the simulation on a one-metre grid.
@@ -49,7 +37,7 @@ export function illuminateGround(g: Ctx, env: Environment, time: number, floors?
     const top = Math.max(grid.top, Math.floor(source.y - radius - 4))
     for (let row = top; row < Math.min(grid.bottom, source.y + radius); row++) {
       for (let col = left; col < Math.min(grid.right, source.x + radius); col++) {
-        const p: Point = groundPoint(env, col + 0.5, row + 0.5)
+        const p: Point = groundPoint(env, col + 0.5, row + 0.5, grid)
         for (const home of upper) {
           const above = { x: p.x, y: row + 0.5 + home.base! + storey }
           if (inside(home, above)) {

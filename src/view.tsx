@@ -5,7 +5,7 @@ import { openingZone } from './warfare'
 import { loadingBays } from './millYard'
 import { paintFace, paintCoping } from './coverFaces'
 import { conditionalStop, letters, type Operation } from './missionRoute'
-import { missionWindow } from './routeBattle'
+import { missionWindow, shortcutAvailable } from './routeBattle'
 import { objectiveLabel } from './operations'
 import { wetness } from './precipitation'
 import { treeShadows } from './canopy'
@@ -18,6 +18,7 @@ import { surfaceDetail, groundDamage } from './surface'
 import { winds } from './weather'
 import { flareAt, flareLight } from './flare'
 import { flareMarker } from './flareView'
+import { projectedRow } from './groundProjection'
 import { Environment } from './environment'
 import { floorView, type Floor, type FloorView } from './floors'
 import { lampHeight } from './fieldLight'
@@ -300,19 +301,28 @@ function landscape(map: number, env?: Environment) {
   if (map === 2 || env) {
     const shade = g.getImageData(0, 0, 2400, 1200)
     const src = shade.data.slice()
-    for (let x = 0; x < 2400; x += 1)
-      for (let y = 0; y < 1200; y += 3) {
-        const east = left + (x * width) / 2400,
-          south = grid.top + (y * grid.height) / 1200
-        const h = elevation(env ?? map, east, south),
-          slope = elevation(env ?? map, east + 1, south + 1) - h
-        const delta = y - Math.round((h * 1200) / grid.height)
-        for (let j = 0; j < 4; j++) {
-          const index = ((delta + j) * 2400 + x) * 4
-          const source = ((y + j) * 2400 + x) * 4
-          for (let k = 0; k < 3; k++) shade.data[index + k] = src[source + k] * (1 - slope * 0.92)
+    // Fill the span between projected samples. Fixed-height strips left rows
+    // of unshaded terrain showing through the front faces of steep ridges.
+    const rowsPerMetre = canvas.height / grid.height
+    for (let x = 0; x < canvas.width; x++) {
+      const east = left + (x * width) / canvas.width
+      let h = elevation(env ?? map, east, grid.top)
+      let start = -Math.round(h * rowsPerMetre)
+      for (let y = 0; y < canvas.height; y += 3) {
+        const south = grid.top + y / rowsPerMetre
+        const slope = elevation(env ?? map, east + 1, south + 1) - h
+        const light = clamp(1 - slope * 0.92, 0.35, 1.65)
+        h = elevation(env ?? map, east, grid.top + (y + 3) / rowsPerMetre)
+        const end = y + 3 - Math.round(h * rowsPerMetre)
+        for (let row = Math.max(0, start); row < end; row++) {
+          const sample = y + Math.floor(((row - start) * 3) / (end - start))
+          const index = (row * canvas.width + x) * 4
+          const source = (sample * canvas.width + x) * 4
+          for (let k = 0; k < 3; k++) shade.data[index + k] = src[source + k] * light
         }
+        start = end
       }
+    }
     g.putImageData(shade, 0, 0)
   }
   if (env && (map === 1 || map === 3)) yard(g, map, grid, env.land?.rails)
@@ -609,7 +619,7 @@ export function Preview({
         weather(g, env, time)
         frontLine(g, env, time, 9)
       }
-      const project = (p: Point) => (p.y - elevation(env ?? plan.mission.map, p.x, p.y)) * scaleY
+      const project = (p: Point) => projectedRow(env ?? plan.mission.map, p) * scaleY
       const offset = plan.field ? grid.height * 0.2 * scaleY : 8
       const west = grid.left + 7,
         east = grid.right - 7
@@ -620,15 +630,16 @@ export function Preview({
       g.setLineDash([1, 1])
       if (plan.mission.rescue) {
         const q = pickupPoint(plan.route)
+        const pickupY = project(q)
         for (const i of convoy.keys()) {
           const p = beacon(plan.mission, i)
-          line(g, '#ffc966', 0.35, p.x, p.y * scaleY, q.x, q.y * scaleY)
-          oval(g, '#ffc966', p.x, p.y * scaleY, 1.4, 1.4)
+          line(g, '#ffc966', 0.35, p.x, project(p), q.x, pickupY)
+          oval(g, '#ffc966', p.x, project(p), 1.4, 1.4)
         }
-        oval(g, '#142627', q.x, q.y * scaleY, 2.7, 2.7)
+        oval(g, '#142627', q.x, pickupY, 2.7, 2.7)
         g.fillStyle = '#77efc2'
-        g.fillRect(q.x - 1.65, q.y * scaleY - 0.48, 3.3, 0.96)
-        g.fillRect(q.x - 0.48, q.y * scaleY - 1.65, 0.96, 3.3)
+        g.fillRect(q.x - 1.65, pickupY - 0.48, 3.3, 0.96)
+        g.fillRect(q.x - 0.48, pickupY - 1.65, 0.96, 3.3)
       } else {
         if (plan.operation) {
           routeOverlay(
@@ -1346,7 +1357,6 @@ export function draw(
     const task = b.plan.mission.task
     overlay.save()
     if (b.plan.operation) {
-      const shortcut = !b.leg && b.time <= (b.plan.operation.bypassBy ?? -1)
       routeOverlay(
         overlay,
         b.plan.operation,
@@ -1355,7 +1365,7 @@ export function draw(
         (p) => screenY(b, p),
         10 / scale,
         true,
-        shortcut,
+        shortcutAvailable(b),
       )
       zoneMarker(
         overlay,
