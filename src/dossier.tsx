@@ -1184,9 +1184,41 @@ function Medical({ s, f, ui, active }: Props) {
         </p>
         {s.recovery?.map((w, i) => (
           <p className="fileNote" key={i}>
-            {w.name} · {w.days} rest days to full recovery
+            {w.name}
+            {w.kind ? ' · ' + w.kind : ''}
+            {w.fieldCare === 'untreated'
+              ? ' · left open in the field'
+              : w.fieldCare === 'dressed'
+                ? ' · dressed'
+                : ''}
+            {w.infection ? ' · infected' : ''}
+            {' · '}
+            {w.need ?? 'Recovery'} · {w.days} days of care remaining
           </p>
         ))}
+        {!!f.injuries?.length && <h3>Injury chart</h3>}
+        {f.injuries
+          ?.slice()
+          .reverse()
+          .map((w, i) => (
+            <div className="fileItem" key={i}>
+              <time>{date(w.day)}</time>
+              <b>
+                {w.name} · {w.kind}
+              </b>
+              <small>
+                {w.operation} ·{' '}
+                {w.fieldCare === 'untreated'
+                  ? 'Reached the ward open'
+                  : w.fieldCare === 'dressed'
+                    ? 'Dressed in the field'
+                    : 'No dressing needed'}
+                {' · '}
+                {w.care === 'healed' ? 'Healed' : w.need + ' · ' + w.days + ' days left'}
+                {w.infection ? ' · Infection recorded' : ''}
+              </small>
+            </div>
+          ))}
         {f.events
           .filter((e) => e.kind === 'Medical')
           .reverse()

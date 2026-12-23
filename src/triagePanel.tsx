@@ -3,6 +3,7 @@ import { rescueTitle } from './lifeline'
 import { last, type Route } from './model'
 import type { Battle, Unit } from './sim'
 import { condition, bloodLossRate, injuryName } from './care'
+import { openWounds, woundSummary } from './wounds'
 import { careHistory, needsAid, untreatedSeconds, urgency, drillResult } from './triage'
 import { Avatar } from './ui'
 
@@ -122,7 +123,13 @@ export function TriagePanel({
                     <b>{p.s.name}</b>
                     <small>
                       {p.convoyIndex != null ? (b.plan.mission.task ? 'Aircrew · ' : 'Convoy · ') : ''}
-                      {p.wounds.length ? injuryName(p.wounds.at(-1)!) : p.injury}
+                      {p.wounds.length
+                        ? b.revision >= 57
+                          ? openWounds(p)[0]
+                            ? woundSummary(openWounds(p)[0])
+                            : woundSummary(p.wounds.at(-1)!)
+                          : injuryName(p.wounds.at(-1)!)
+                        : p.injury}
                     </small>
                   </span>
                   {p.evacuatedAt == null && <Crosshair size={13} />}

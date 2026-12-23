@@ -134,7 +134,12 @@ function Ward({ ui }: { ui: UI }) {
                 <b>{s.days ? s.injury + ' · until ' + date(s.days + c.day) : 'Cleared for duty'}</b>
                 {s.recovery?.map((w, i) => (
                   <small key={i}>
-                    {w.name} · {w.days} days residual
+                    {w.name}
+                    {w.kind ? ' · ' + w.kind : ''}
+                    {w.fieldCare === 'untreated' ? ' · open' : ''}
+                    {w.infection ? ' · infected' : ''}
+                    {' · '}
+                    {w.need ?? 'Residual'} · {w.days} days
                   </small>
                 ))}
                 {c.files[s.id].scars.map((w, i) => (

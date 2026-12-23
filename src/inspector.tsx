@@ -46,6 +46,7 @@ import { Analysis, timecode } from './analysis'
 import { last, weapons } from './model'
 import { sidearmOf } from './ordnance'
 import { condition, injuryName, bloodLossRate } from './care'
+import { careLabel, vitality, woundKind } from './wounds'
 import { gaze } from './body'
 import { bearing, compass, senses, tag, currentContact, reaction } from './perception'
 import { tendencies } from './temperament'
@@ -289,17 +290,24 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             {Math.round(u.conscious) < 100 && (
               <Meter name="Consciousness" value={u.conscious} color="var(--aqua)" />
             )}
+            {b.revision >= 57 && <Meter name="Health" value={vitality(u)} color="var(--green)" />}
+            {Math.round(u.infection ?? 0) > 0 && (
+              <Meter name="Infection" value={u.infection ?? 0} color="var(--red)" />
+            )}
             {u.wounds.map((w, i) => (
               <p className="injuryDetail" key={i}>
                 {w.limb ?? w.region ?? w.part} ·{' '}
-                {w.severity >= 0.7 ? 'Severe' : w.severity >= 0.25 ? 'Moderate' : 'Minor'} ·{' '}
-                {w.blunt
+                {w.severity >= 0.7 ? 'Severe' : w.severity >= 0.25 ? 'Moderate' : 'Minor'}
+                {b.revision >= 57 ? ' · ' + (w.kind ?? woundKind(w)) : ''} ·{' '}
+                {w.blunt && b.revision < 57
                   ? 'Blunt'
                   : u.dead
                     ? 'Untreated'
-                    : w.dressed
-                      ? 'Dressed'
-                      : w.bleed.toFixed(2) + '%/s'}
+                    : b.revision >= 57
+                      ? careLabel(w)
+                      : w.dressed
+                        ? 'Dressed'
+                        : w.bleed.toFixed(2) + '%/s'}
               </p>
             ))}
             {u.s.recovery?.map((w, i) => (
@@ -342,9 +350,14 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         {Math.round(u.fatigue) > 0 && <Meter name="Fatigue" value={u.fatigue} color="var(--gold)" />}
         <div className="vitals">
           <span>
-            {u.drawn === 'sidearm' && u.sidearm ? sidearmOf(u.sidearm.model).name + ' drawn' : weapons[u.s.gun].name}{' '}
+            {u.drawn === 'sidearm' && u.sidearm
+              ? sidearmOf(u.sidearm.model).name + ' drawn'
+              : weapons[u.s.gun].name}{' '}
             <b>
-              {u.drawn === 'sidearm' && u.sidearm ? u.sideMag : u.mag} / {u.drawn === 'sidearm' && u.sidearm ? u.sideSpare.reduce((n, rounds) => n + rounds, 0) : u.ammo}
+              {u.drawn === 'sidearm' && u.sidearm ? u.sideMag : u.mag} /{' '}
+              {u.drawn === 'sidearm' && u.sidearm
+                ? u.sideSpare.reduce((n, rounds) => n + rounds, 0)
+                : u.ammo}
             </b>
           </span>
           <span>

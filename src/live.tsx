@@ -67,6 +67,7 @@ import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
 import { condition, injuryName } from './care'
+import { woundSummary } from './wounds'
 import { useFigures } from './useFigures'
 import { Inspector, StudyControls, type ReviewRequest } from './inspector'
 import { lines } from './voice'
@@ -1934,7 +1935,9 @@ export function Live({
                   <span>
                     {focus.lost
                       ? 'Lost ' + focus.lost
-                      : [...new Set(focus.wounds.map(injuryName))].join(' · ')}
+                      : b.revision >= 57
+                        ? focus.wounds.map(woundSummary).join(' · ')
+                        : [...new Set(focus.wounds.map(injuryName))].join(' · ')}
                   </span>
                 </div>
               )}

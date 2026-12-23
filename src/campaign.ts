@@ -106,6 +106,15 @@ import { restoreAccount } from './reflections'
 import { settleOutlook, unwind, hasBurden } from './aftercare'
 import { recoverHistory, recordService, service } from './history'
 import { injuryName } from './care'
+import {
+  battleWoundNotes,
+  closeOpenWounds,
+  healthNote,
+  leaveFromWounds,
+  medicalCost,
+  tickRecovery,
+  woundCareRevision,
+} from './wounds'
 import { archiveNet, type FieldTape } from './fieldNet'
 import { Battle, hz, type Unit, type Outcome } from './sim'
 
@@ -586,8 +595,13 @@ export function advance(
     if (s.history && s.history.trauma > 0 && file.traits.coping > 13)
       s.history.trauma = clamp(s.history.trauma - 1)
     if (s.recovery) {
-      s.recovery = s.recovery.filter((w) => --w.days > 0)
-      if (!s.recovery.length) delete s.recovery
+      if (s.recovery.some((w) => w.kind)) {
+        tickRecovery(s, file.injuries)
+        closeOpenWounds(s, file.injuries)
+      } else {
+        s.recovery = s.recovery.filter((w) => --w.days > 0)
+        if (!s.recovery.length) delete s.recovery
+      }
     }
     if (s.days) {
       if (assignment === 'ward' && s.days > 1) {
@@ -826,7 +840,7 @@ function status(u: Unit, s: Soldier) {
   const injury = s.days ? s.injury + ' · ' + s.days + 'd' : ''
   if (u.evacuatedAt != null) return 'Evacuated' + (injury ? ' · ' + injury : '')
   if (u.human.surrendered) return 'Surrendered' + (injury ? ' · ' + injury : '')
-  return injury || (s.recovery?.length ? 'Recovering' : 'Unhurt')
+  return injury || (s.recovery?.length ? healthNote(s) : 'Unhurt')
 }
 
 function battleReason(b: Battle) {
@@ -937,6 +951,29 @@ export function settle(c: Company, b: Battle) {
       s.ops++
       if (u.social && s.promiseEffect && --s.promiseEffect.deployments <= 0) delete s.promiseEffect
       rememberWound(s, u, file, c.day)
+      if (b.revision >= woundCareRevision && u.wounds.length) {
+        const leave =
+          u.lost || u.dead
+            ? 0
+            : leaveFromWounds(u.wounds, u.down, u.blood, u.bleeding, u.evacuatedAt != null)
+        const written = battleWoundNotes(u.wounds, leave, c.day, m.name)
+        if (!u.lost && !u.dead) {
+          s.recovery ??= []
+          for (const row of written) s.recovery.push(row.recovery)
+        }
+        file.injuries ??= []
+        for (const row of written) {
+          file.injuries.push(row.record)
+          notes.push(row.note)
+          entry(
+            file,
+            c.day,
+            'Medical',
+            row.name,
+            m.name + ' · ' + row.need + ' · ' + row.days + ' days of care.',
+          )
+        }
+      }
       s.kills += u.kills
       if (!u.s.equipment) cost += (u.shots + u.duds) * 2
       s.fitness = clamp(s.fitness - 20 - u.fatigue * 0.28)
@@ -960,14 +997,17 @@ export function settle(c: Company, b: Battle) {
           'Personnel',
         )
       } else if (u.injury) {
-        s.days = (u.down ? 3 : 1) + (u.bleeding > 0.7 || u.blood < 65 ? 1 : 0)
-        if (u.evacuatedAt != null) s.days = Math.max(1, s.days - 1)
+        s.days =
+          b.revision >= woundCareRevision
+            ? leaveFromWounds(u.wounds, u.down, u.blood, u.bleeding, u.evacuatedAt != null)
+            : (u.down ? 3 : 1) + (u.bleeding > 0.7 || u.blood < 65 ? 1 : 0)
+        if (b.revision < woundCareRevision && u.evacuatedAt != null) s.days = Math.max(1, s.days - 1)
         const worst = u.wounds.reduce<(typeof u.wounds)[number] | undefined>(
           (a, w) => (!a || w.severity > a.severity ? w : a),
           undefined,
         )
         s.injury = worst ? injuryName(worst) : u.injury
-        if (b.revision >= 12) {
+        if (b.revision >= 12 && b.revision < woundCareRevision) {
           for (const w of u.wounds) {
             if (w.severity < 0.18) continue
             s.recovery ??= []
@@ -980,7 +1020,7 @@ export function settle(c: Company, b: Battle) {
             })
           }
         }
-        medical += u.down ? 225 : 85
+        medical += b.revision >= woundCareRevision ? medicalCost(u.wounds, u.down) : u.down ? 225 : 85
       }
     }
     if (b.revision >= 13 && !u.reserve && !u.dead && !u.lost) {

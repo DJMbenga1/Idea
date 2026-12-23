@@ -123,6 +123,7 @@ export interface File {
   events: Entry[]
   ribbons: Medal[]
   scars: { day: number; location: string; penalty?: Attribute }[]
+  injuries?: import('./wounds').InjuryRecord[]
   progress: Partial<Record<Attribute, number>>
   contract: {
     base: number
@@ -191,6 +192,7 @@ export function register(c: Company, s: Soldier) {
     events: [],
     ribbons: [],
     scars: [],
+    injuries: [],
     progress: {},
     contract: { base: s.pay, due: 5, until: 0 },
   }
@@ -239,7 +241,10 @@ export function restoreCareers(c: Company) {
   for (const s of everyone(c)) {
     const f = c.files[s.id]
     if (!f) missing.push(s)
-    else if (!f.growth) initCharacter(c, s, f)
+    else {
+      if (!f.growth) initCharacter(c, s, f)
+      f.injuries ??= []
+    }
   }
   if (!missing.length) return c
   const reports = [...c.reports]
