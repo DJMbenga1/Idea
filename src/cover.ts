@@ -67,7 +67,7 @@ export function stops(u: Unit, box: Box, primary: Point, reach: number): Point[]
 // of the objective is a terrain test only. It never enters sensory memory.
 function approachCover(b: Battle, u: Unit, lane: Point) {
   const axis = { x: b.center.x + (u.side ? -18 : 18), y: b.center.y }
-  const pace = b.revision >= 35 ? crossingPace(u) : 0
+  const pace = b.revision >= 35 ? crossingPace(u, b.revision) : 0
   const reach = (b.mode(u) === 'Advance' ? 14 : 11) + Math.max(0, pace) * 2
   const remaining = distance(u, u.goal)
   const mates = b.units.filter((v) => v !== u && v.side === u.side && !v.down && !v.reserve && !v.lift)
@@ -248,7 +248,7 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     !breachAvailable(b, u)
   if (u.cover) {
     const normal = (mode === 'Advance' ? 0.55 : 1.15) + (u.slot % 3) * 0.18
-    const pause = b.revision >= 35 ? observationTime(u, normal) : normal
+    const pause = b.revision >= 35 ? observationTime(u, normal, b.revision) : normal
     const busy = b.revision >= 35 && (u.reload > 0 || (m.watch?.ally != null && m.watch.until > now))
     const checked = !busy && m.settledAt >= 0 && now - m.settledAt >= pause
     const changed = tactical && (retiring || (m.coverGoal && m.coverGoal !== u.goal))

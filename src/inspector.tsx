@@ -4,6 +4,7 @@ import { adjustedPace } from './spacing'
 import { linkLabel, linkText } from './links'
 import { habits, memories, origin } from './impressions'
 import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
+import { identityOf } from './identity'
 import { flareAge, burnout, radius as flareRadius, flareAt } from './flare'
 import { crossing } from './weather'
 import { sameLevel, levelLabel } from './evidence'
@@ -342,9 +343,14 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         {Math.round(u.fatigue) > 0 && <Meter name="Fatigue" value={u.fatigue} color="var(--gold)" />}
         <div className="vitals">
           <span>
-            {u.drawn === 'sidearm' && u.sidearm ? sidearmOf(u.sidearm.model).name + ' drawn' : weapons[u.s.gun].name}{' '}
+            {u.drawn === 'sidearm' && u.sidearm
+              ? sidearmOf(u.sidearm.model).name + ' drawn'
+              : weapons[u.s.gun].name}{' '}
             <b>
-              {u.drawn === 'sidearm' && u.sidearm ? u.sideMag : u.mag} / {u.drawn === 'sidearm' && u.sidearm ? u.sideSpare.reduce((n, rounds) => n + rounds, 0) : u.ammo}
+              {u.drawn === 'sidearm' && u.sidearm ? u.sideMag : u.mag} /{' '}
+              {u.drawn === 'sidearm' && u.sidearm
+                ? u.sideSpare.reduce((n, rounds) => n + rounds, 0)
+                : u.ammo}
             </b>
           </span>
           <span>
@@ -890,6 +896,11 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
           </p>
         ) : (
           <p>{dispositionText(state.values)}</p>
+        )}
+        {b.revision >= 57 && (
+          <p>
+            {identityOf(u.s).values.join(' · ')} · likes {identityOf(u.s).likes.join(' and ')}
+          </p>
         )}
         {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}
       </div>

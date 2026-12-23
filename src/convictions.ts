@@ -1,3 +1,4 @@
+import type { Facet } from './identity'
 import type { Need } from './endeavours'
 import type { Custom, Vow } from './lives'
 import { note } from './psychology'
@@ -9,6 +10,7 @@ export type Intentions = {
   vow?: Vow & { name: string }
   custom?: { kind: Custom; day: number; via: string }
   stories?: { id: number; day: number; weight: number; via: string; name: string }[]
+  hearsay?: { id: number; facet: Facet; high: boolean; via: string; name: string }[]
 }
 type Motive = 'Custom' | 'Word of mouth' | 'Preoccupation' | 'Personal vow'
 function remember(b: Battle, u: Unit, kind: Motive, origin: number, detail: string, peer?: number) {
@@ -65,7 +67,13 @@ export function personalWeights(
     factors['Preoccupied · ' + p.need] = Math.round((p.intensity ?? 60) * 0.13)
   if (p.custom?.kind === 'Second bearing' && (title === 'Check contact' || title === 'Recheck sector'))
     factors['Second bearing'] = 10
+  const curious = u.s.identity?.facets.Curiosity
+  if (curious != null && curious >= 70 && (title === 'Check contact' || title === 'Recheck sector'))
+    factors.Curiosity = 3
   if (title === 'Watch teammate' && guard != null && p.vow?.peer === guard) factors['Personal vow'] = 15
+  const heard = guard != null ? p.hearsay?.find((row) => row.id === guard) : undefined
+  if (title === 'Watch teammate' && heard?.facet === 'Warmth' && heard.high)
+    factors['Heard he looks after people'] = 4
 }
 export function stoodBy(b: Battle, u: Unit, id: number, action: string) {
   const v = u.reflection?.intentions?.vow
