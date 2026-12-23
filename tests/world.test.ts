@@ -10,7 +10,7 @@ import {
   settle,
   type Company,
 } from '../src/campaign'
-import { campaignRules, soldier, type Mission, type Plan } from '../src/model'
+import { campaignRules, soldier, type Mission, type Plan, type Rules } from '../src/model'
 import { orders, type Task } from '../src/operations'
 import { listings } from '../src/market'
 import { fieldImpact, recruitSource, sourceCost } from '../src/world'
@@ -212,21 +212,28 @@ test('local trust, displacement, intelligence and damage depend on the field res
   assert.equal(r.intel, 7)
 })
 
-function operation(task: Task) {
+function operation(task: Task, route: Plan['route'] = 'Center', rules: Rules = campaignRules) {
   const m = {
     ...offers(createCompany(1337))[0],
     task,
     defend: orders[task].defend,
     rescue: task === 'Search and rescue',
   }
-  return new Battle(plan(m), campaignRules)
+  return new Battle({ ...plan(m), route }, rules)
 }
 test('checkpoint moves, convoy and recovery run in opposite directions and replay exactly', () => {
-  for (const task of ['Convoy escort', 'Recovery'] as const) {
-    const b = operation(task)
+  // Under 0.18.0 the patrol overruns A after the column moves on the center route.
+  // Exercise both endings and preserve the original successful convoy recording.
+  for (const [task, route, rules, outcome] of [
+    ['Convoy escort', 'Center', '0.17.0', 'Secured'],
+    ['Convoy escort', 'Center', campaignRules, 'Defeated'],
+    ['Convoy escort', 'North', campaignRules, 'Secured'],
+    ['Recovery', 'Center', campaignRules, 'Secured'],
+  ] as const) {
+    const b = operation(task, route, rules)
     const first = b.center.x
     while (!b.outcome) b.step()
-    assert.equal(b.outcome, 'Secured')
+    assert.equal(b.outcome, outcome, `${task} · ${route} · ${rules}`)
     assert.equal(b.leg, 1)
     assert.equal(b.center.x > first, task === 'Convoy escort')
     const copy = resume(
