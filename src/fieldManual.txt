@@ -39,7 +39,7 @@ one contract per day.
 
 The top bar shows who has influence over your company. Blue is the USA, gold is the Drevnik
 government and red is the USSR. Select it to compare contracts. Each paid job grows the client’s
-share. Higher risk, more kills by your operators and larger contract payments shift it further.
+share. Higher risk, larger opposing forces, more kills and larger fees shift it further.
 A partial rescue earns less influence. Unpaid missions, rest and replay leave the bar alone.
 
 The further a rival falls behind, the better it trains its patrols. At a large gap it sends extra
@@ -150,8 +150,8 @@ locally. Orders are prepaid and reserve depot space. Check Freight for arrival d
 hold in the Inbox.
 
 The liaison office checks the route on arrival. Enemy control, standing at −2 or below, an opposing
-retainer or an opposing lead of two paid jobs can stop a load. Getting paid by the rival foreign office in
-transit also triggers a hold. Request an escort, pay a neutral carrier or recover 80% of the
+retainer or a strong influence lead for the rival foreign office can stop a load. Getting paid by
+that rival in transit also triggers a hold. Request an escort, pay a neutral carrier or recover 80% of the
 invoice.
 
 # Equipment and logistics
@@ -175,8 +175,10 @@ rifles with less recoil and stronger helmets. When Drevnik leads, Orna Supply op
 Guard stores for immediate pickup. Its rifles reduce both spread and recoil. It also stocks
 reinforced vests and helmets. Karsk Surplus remains independent.
 
-Select Faction gear to see each client’s four exclusive purchases in unlock order. Complete
-paid jobs for that client to unlock one item per job. Check your Inbox after returning.
+Select Faction gear to see each client’s progress bar. Each filled segment unlocks one item.
+Paid jobs build permanent access with the client that hired you. Risk, enemy numbers, kills and
+fees have the same weight here as on the influence bar. Several patrols can add up to one major
+contract. Partial rescues earn less. Check your Inbox for new unlocks.
 USA      Starfire 4× optic / M16A2 / PASGT helmet / M21
 Drevnik  Drava patrol pack / Orna K-80 / Civil Guard vest / Drava M83
 USSR     Buran brake / AKMS / 6B3 vest / Sokol-82

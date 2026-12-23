@@ -1,4 +1,4 @@
-import { influenceLead } from './factions'
+import { arsenalTier, influenceLead } from './factions'
 import { fits } from './management'
 import { freight } from './world'
 import type { Company } from './campaign'
@@ -75,6 +75,7 @@ export function listings(c: Company, network: number, view: 'shop' | 'faction' =
   const daily = random(seed)
   const side = supplier(network)
   const rival = rivalTerms(c, network)
+  const tier = side ? arsenalTier(c.management.arsenal[side]) : 0
   const standing = 'faction' in dealer ? c.standing[dealer.faction] : 0
   const terms = supplyTerms(c, network)
   // Append government stores so old sale keys keep their original meaning.
@@ -86,7 +87,7 @@ export function listings(c: Company, network: number, view: 'shop' | 'faction' =
     const key = [c.day, network, lot].join('-')
     const lotSeed = seed ^ Math.imul(lot + 1, 0x27d4eb2d)
     const rng = required ? random(lotSeed) : daily
-    const needed = side ? Math.max(0, required - c.management.work[side]) : 0
+    const locked = required > tier
     const surplus = network === 3
     const condition =
       surplus && ['Weapon', 'Vest', 'Helmet'].includes(slot) ? 45 + Math.floor(rng() * 41) : 100
@@ -120,14 +121,14 @@ export function listings(c: Company, network: number, view: 'shop' | 'faction' =
       condition,
       issue,
       required,
-      needed,
+      locked,
       withheld,
-      left: needed ? 0 : Math.max(0, quantity - (c.stores.sold[key] ?? 0)),
+      left: locked ? 0 : Math.max(0, quantity - (c.stores.sold[key] ?? 0)),
     }
   }
   const exclusive = side ? factionGear[side].map((product, i) => offer(product, i, i + 1)) : []
   if (view === 'faction') return exclusive
-  return [...catalog.map((product, i) => offer(product, i)), ...exclusive.filter((o) => !o.needed)]
+  return [...catalog.map((product, i) => offer(product, i)), ...exclusive.filter((o) => !o.locked)]
 }
 // Immediate release of pre-positioned imports is available on mobilisation day.
 // An order placed with the same dealer draws down the same finite allocation.

@@ -107,7 +107,7 @@ const gear = {
   Pack: ['Field pack', 185, 1, 'Raises carrying capacity from 12 to 22 kg.'],
   Dressing: ['Field dressing', 28, 0.3, 'One treatment. Carry up to four.'],
 } as const
-// One permanent purchase right per paid job for the named client. Model
+// Permanent unlocks in order of increasing sponsor trust. Model
 // numbers are local to their slot, just like standard gear (model zero).
 export const factionGear: Record<Faction, Product[]> = {
   USA: [

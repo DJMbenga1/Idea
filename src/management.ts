@@ -1,4 +1,11 @@
-import { factions, initialInfluence, type Balance } from './factions'
+import {
+  arsenalThresholds,
+  arsenalTier,
+  factions,
+  initialInfluence,
+  jobWeight,
+  type Balance,
+} from './factions'
 import { generatorOptions, notice, requisition, warning } from './civilDefence'
 import type { Station } from './shortwave'
 import {
@@ -68,6 +75,7 @@ export type Management = {
   wireUntil?: number
   work: Standing
   influence: Balance
+  arsenal: Balance
   terms: Record<number, Terms>
   staff: Job[]
   levels: Record<Room, number>
@@ -116,6 +124,7 @@ export function office(): Management {
   return {
     work: { USA: 0, USSR: 0, Drevnik: 0 },
     influence: initialInfluence(),
+    arsenal: { USA: 0, USSR: 0, Drevnik: 0 },
     terms: {},
     staff: [],
     levels: { Quarters: 0, Depot: 0, Infirmary: 0, Range: 0 },
@@ -136,10 +145,44 @@ export function signArticles(c: Company, s: Soldier) {
     schedule: days.map(() => true),
   })
 }
+// Migrate once. The saved fee excludes survey allowances and road bonuses.
+// Lifeline may appear both on its own and in the rolling list of reports.
+function restoreArsenal(c: Company): Balance {
+  const score = { USA: 0, USSR: 0, Drevnik: 0 }
+  const missing = { ...c.management.work }
+  const seen = new Set<number>()
+  for (const report of [...c.reports, c.lifeline]) {
+    if (!report || seen.has(report.day) || report.income <= 0) continue
+    if (report.outcome !== 'Secured' && report.outcome !== 'Partial rescue') continue
+    seen.add(report.day)
+    const m = report.record.plan.mission
+    const income = report.outcome === 'Partial rescue' ? m.pay / 2 : m.pay
+    score[m.client] += jobWeight(
+      m,
+      income,
+      report.results.reduce((n, r) => n + r.kills, 0),
+    )
+    missing[m.client]--
+  }
+  const purchases = [...c.stores.items, ...(c.freight ?? []).flatMap((f) => f.items)]
+  for (const side of factions) {
+    // Older operations without a report receive a routine patrol's weight.
+    score[side] += Math.max(0, missing[side]) * 0.115
+    // Keep access already granted by the earlier arsenal preview.
+    for (const [i, product] of factionGear[side].entries()) {
+      const title = side + ' · ' + spec(product).name + ' unlocked'
+      const bought = purchases.some((item) => item.slot === product.slot && item.model === product.model)
+      if (bought || c.inbox.some((message) => message.title === title))
+        score[side] = Math.max(score[side], arsenalThresholds[i])
+    }
+  }
+  return score
+}
 export function restoreManagement(c: Company) {
   if (c.management) {
     c.management.work.Drevnik ??= 0
     c.management.influence ??= initialInfluence(c.management.work)
+    c.management.arsenal ??= restoreArsenal(c)
     return
   }
   const h = (c.management = office())
@@ -152,6 +195,7 @@ export function restoreManagement(c: Company) {
   if (c.lifeline?.income) archive.set(c.lifeline.day, c.lifeline.record.plan.mission.client)
   for (const client of archive.values()) h.work[client]++
   h.influence = initialInfluence(h.work)
+  h.arsenal = restoreArsenal(c)
   h.levels.Quarters = Math.min(
     2,
     Math.max(0, Math.ceil((c.team.length + (c.captives?.length ?? 0) - 6) / 4)),
@@ -342,15 +386,17 @@ export function afterField(
   deployed: Soldier[],
   m: Mission,
   win: boolean,
-  paid: boolean,
+  weight: number,
   medical: number,
 ) {
   let extra = 0
   const h = c.management
-  if (paid) {
-    const jobs = ++h.work[m.client]
-    const unlock = factionGear[m.client][jobs - 1]
-    if (unlock) {
+  if (weight > 0) {
+    h.work[m.client]++
+    const before = arsenalTier(h.arsenal[m.client])
+    h.arsenal[m.client] += weight
+    const after = arsenalTier(h.arsenal[m.client])
+    for (const unlock of factionGear[m.client].slice(before, after)) {
       const item = spec(unlock)
       mail(
         c,

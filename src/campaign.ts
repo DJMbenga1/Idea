@@ -988,7 +988,7 @@ export function settle(c: Company, b: Battle) {
   if (income) post(c, m.name + ' · ' + m.client, income)
   cost += medical
   if (cost) post(c, m.name + (supplies ? ' · treatment' : ' · medical & ammunition'), -cost)
-  creditJob(
+  const weight = creditJob(
     c.management.influence,
     m,
     income,
@@ -999,7 +999,7 @@ export function settle(c: Company, b: Battle) {
     field.map((u) => participants.get(u.s.id)!),
     m,
     win,
-    income > 0,
+    weight,
     medical,
   )
   c.reports.unshift({

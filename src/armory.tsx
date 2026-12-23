@@ -1,5 +1,5 @@
 import { stations } from './liaison'
-import { factions, influenceLead } from './factions'
+import { arsenalThresholds, arsenalTier, factions, influenceLead } from './factions'
 import { fits } from './management'
 import { freight, supplyRoute } from './world'
 import { useState } from 'react'
@@ -27,7 +27,6 @@ import {
   calibers,
   capacity,
   exchange,
-  factionGear,
   issued,
   issueName,
   kitProblem,
@@ -206,6 +205,8 @@ export function Armory({ ui }: { ui: UI }) {
   const damaged = c.stores.items.filter((i) => i.condition < 100)
   const position = (i: Asset) => (i.holder === s?.id ? 0 : i.holder == null ? 1 : 2)
   const exclusive = view === 'Faction gear'
+  const side = supplier(network)
+  const nextTier = side ? arsenalTier(c.management.arsenal[side]) + 1 : 0
   const buying = view === 'Dealers' || exclusive
   const visible = buying
     ? []
@@ -399,7 +400,7 @@ export function Armory({ ui }: { ui: UI }) {
         {exclusive ? (
           <div className="factionSuppliers" role="group" aria-label="Faction gear">
             {networks.map(({ side, n }) => {
-              const jobs = c.management.work[side]
+              const score = c.management.arsenal[side]
               return (
                 <button
                   key={side}
@@ -412,12 +413,18 @@ export function Armory({ ui }: { ui: UI }) {
                 >
                   {side}
                   <span>
-                    {jobs} paid {jobs === 1 ? 'job' : 'jobs'}
+                    {['New contact', 'Known', 'Trusted', 'Preferred', 'Full access'][arsenalTier(score)]}
                   </span>
                   <div className="unlocks" aria-hidden="true">
-                    {factionGear[side].map((_, index) => (
-                      <i key={index} className={jobs > index ? 'earned' : ''} />
-                    ))}
+                    {arsenalThresholds.map((target, i) => {
+                      const start = arsenalThresholds[i - 1] ?? 0
+                      const fill = Math.max(0, Math.min(1, (score - start) / (target - start)))
+                      return (
+                        <i key={i}>
+                          <b style={{ width: fill * 100 + '%' }} />
+                        </i>
+                      )
+                    })}
                   </div>
                 </button>
               )
@@ -516,6 +523,12 @@ export function Armory({ ui }: { ui: UI }) {
                             Rival supplier · +{rival.markup}% · Limited stock
                           </div>
                         )}
+                        {exclusive && nextTier <= arsenalThresholds.length && (
+                          <small>
+                            Paid work builds access. Bigger fights, higher risk, more kills and larger
+                            fees fill the bar faster.
+                          </small>
+                        )}
                         {!exclusive && (
                           <small>
                             {dealer.note} · {places[supplyRoute[n]]} freight {freight(c, n)}%
@@ -540,10 +553,10 @@ export function Armory({ ui }: { ui: UI }) {
                       <div className="stockName">
                         <b>{product.name}</b>
                         <span>{o.condition < 100 ? o.condition + '%' : ''}</span>
-                        {o.needed ? (
+                        {o.locked ? (
                           <span className="gearLock">
                             <LockKeyhole size={13} />
-                            {o.needed} more {supplier(n)} {o.needed === 1 ? 'job' : 'jobs'}
+                            {o.required === nextTier ? 'Next unlock' : 'Locked'}
                           </span>
                         ) : o.withheld ? (
                           <span className="red">Withheld today</span>
@@ -554,9 +567,9 @@ export function Armory({ ui }: { ui: UI }) {
                       <small>
                         {product.detail}
                         {o.slot === 'Weapon' ? ' · includes 3 full mags' : ''}
-                        {o.needed > 0 && ' · ' + product.kg + ' kg'}
+                        {o.locked && ' · ' + product.kg + ' kg'}
                       </small>
-                      {!o.needed && (
+                      {!o.locked && (
                         <div className="stockActions">
                           {quotes(c, n, o.price).map(({ price, delivery }) => {
                             const scheduled = delivery > c.day

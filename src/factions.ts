@@ -46,14 +46,25 @@ export function influenceLead(balance: Balance) {
   return gap < 0.025 ? undefined : { leader, gap }
 }
 
-export function creditJob(balance: Balance, m: Mission, income: number, kills: number) {
-  if (income <= 0) return
-  // Move a fraction of the remaining distance on each paid return. Repeated
-  // work has diminishing returns, but switching sides always moves the bar.
+// A routine two-person patrol for $2,400 earns 0.115 before kills. A large
+// contract may cross several thresholds. Keep the raw weight for permanent
+// access and apply diminishing returns only to the three-way influence bar.
+export const arsenalThresholds = [0.14, 0.34, 0.62, 1] as const
+// Summing fractional fees can put an exact unlock a few ulps below its threshold.
+export const arsenalTier = (score: number) => arsenalThresholds.filter((t) => score >= t - 1e-9).length
+export function jobWeight(m: Mission, income: number, kills: number) {
+  if (income <= 0) return 0
   const completion = m.rescue ? income / m.pay : 1
-  const weight = completion * (0.075 + 0.04 * m.level + 0.015 * kills) + income / 60000
+  const size = 0.005 * Math.max(0, m.count - 2)
+  return completion * (0.075 + 0.04 * m.level + size + 0.015 * kills) + income / 60000
+}
+
+export function creditJob(balance: Balance, m: Mission, income: number, kills: number) {
+  const weight = jobWeight(m, income, kills)
+  if (!weight) return 0
   const shift = 1 - Math.exp(-weight)
   for (const side of factions) balance[side] += ((side === m.client ? 1 : 0) - balance[side]) * shift
+  return weight
 }
 
 // Freeze resistance in the offer before intelligence and deployment. Neither

@@ -208,10 +208,12 @@
 }
 .unlocks i {
   flex: 1;
-  height: 4px;
+  height: 6px;
   background: #294534;
 }
-.unlocks .earned {
+.unlocks b {
+  display: block;
+  height: 100%;
   background: currentColor;
 }
 .gearLock {

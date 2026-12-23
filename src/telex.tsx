@@ -23,7 +23,7 @@ export function Alignment({ influence, open }: { influence: Balance; open: () =>
   const title =
     'Influence · USA, Drevnik, USSR · ' +
     state +
-    ' · Paid jobs, risk, kills and fees shift the balance. Your leading sponsor supplies better gear. Rivals reinforce patrols. Open contracts.'
+    ' · Paid jobs shift the balance with risk, enemy numbers, kills and fees. Your leading sponsor supplies better gear. Rivals reinforce patrols. Open contracts.'
   return (
     <button className="alignment" title={title} aria-label={title} onClick={open}>
       <span className="influenceLabels">

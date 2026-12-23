@@ -1,5 +1,6 @@
+import { addAsset } from '../src/logistics'
 import { dealers, listings, supplier } from '../src/market'
-import { creditJob, factions, groups, initialInfluence, resistance } from '../src/factions'
+import { creditJob, factions, groups, initialInfluence, jobWeight, resistance } from '../src/factions'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCompany, advance, offers, settle, loadCompany, type Company } from '../src/campaign'
@@ -225,30 +226,74 @@ test('legacy work seeds the bar once and existing regular-army plans remain repr
   assert.deepEqual(loadCompany(JSON.stringify(migrated)).management, migrated.management)
 })
 
-test('each client unlocks one exclusive per paid job, once, even across saves', () => {
+test('paid weight can fill part of a tier or cross several at once, independently for each client', () => {
   for (const side of factions) {
     let c = createCompany(754)
     const network = dealers.findIndex((_, i) => supplier(i) === side)
-    // A rescue pays per evacuee, so use the ordinary patrols here.
     const patrol = () => missions(c.day, c.rep, c.seed, c.standing).find((m) => m.client === side)!
     const unlocked = () => listings(c, network).filter((o) => o.required)
-    play(c, patrol(), 'Withdrawn')
+    play(c, patrol(), 'Withdrawn', 2)
     advance(c)
+    assert.equal(c.management.arsenal[side], 0)
     assert.equal(unlocked().length, 0)
-    for (let count = 1; count <= 5; count++) {
-      const b = play(c, patrol(), 'Secured')
+    for (const [i, earned] of [0, 1, 3, 4, 4].entries()) {
+      const routine = i < 2
+      const m = {
+        ...patrol(),
+        level: routine ? 0 : 2,
+        count: routine ? 2 : 8,
+        pay: routine ? 2400 : 9000,
+      }
+      const previous: number = c.management.arsenal[side]
+      const b = play(c, m, 'Secured', routine ? 0 : 6)
       settle(c, b)
       c = loadCompany(JSON.stringify(c))
-      assert.equal(c.management.work[side], count)
-      const offersNow = unlocked()
-      assert.equal(offersNow.length, Math.min(count, 4))
-      assert.equal(
-        c.inbox.filter((m) => m.link === 'Armory' && m.title.endsWith(' unlocked')).length,
-        offersNow.length,
-      )
-      for (const i of dealers.keys()) {
-        if (i !== network) assert.equal(listings(c, i).filter((o) => o.required).length, 0)
+      assert.equal(c.management.work[side], i + 1)
+      assert.ok(Math.abs(c.management.arsenal[side] - previous - (routine ? 0.115 : 0.425)) < 1e-9)
+      assert.equal(unlocked().length, earned)
+      const notices = c.inbox.filter((m) => m.link === 'Armory' && m.title.endsWith(' unlocked'))
+      assert.equal(notices.length, earned)
+      assert.equal(new Set(notices.map((m) => m.title)).size, earned)
+      for (const n of dealers.keys()) {
+        if (n !== network) assert.equal(listings(c, n).filter((o) => o.required).length, 0)
       }
     }
   }
+})
+
+test('size, risk, kills and the paid fee each add weight, and partial rescues earn proportionally', () => {
+  const m = missions(1, 0, 34)[0]
+  const base = jobWeight(m, m.pay, 1)
+  assert.ok(jobWeight({ ...m, count: m.count + 2 }, m.pay, 1) > base)
+  assert.ok(jobWeight({ ...m, level: 2 }, m.pay, 1) > base)
+  assert.ok(jobWeight(m, m.pay, 2) > base)
+  assert.ok(jobWeight(m, m.pay + 1200, 1) > base)
+  assert.equal(jobWeight({ ...m, rescue: true }, m.pay / 2, 1), base / 2)
+  assert.equal(jobWeight(m, 0, 2), 0)
+})
+
+test('old campaigns recover weighted access once, excluding bonus payments and duplicate reports', () => {
+  const c = createCompany(754)
+  const m = missions(c.day, c.rep, c.seed)[0]
+  play(c, m, 'Secured', 1)
+  const expected = c.management.arsenal
+  const old = () =>
+    loadCompany(
+      JSON.stringify({
+        ...c,
+        management: { ...c.management, arsenal: undefined },
+        lifeline: c.reports[0],
+      }),
+    )
+  c.reports[0].income += 500
+  const migrated = old()
+  assert.deepEqual(migrated.management.arsenal, expected)
+  assert.deepEqual(loadCompany(JSON.stringify(migrated)).management.arsenal, expected)
+  c.inbox.push({ title: 'USA · M16A2 unlocked', body: '', link: 'Armory', day: 1, read: true })
+  assert.equal(listings(old(), 1, 'faction')[1].locked, false)
+  c.inbox = []
+  c.reports = []
+  assert.ok(old().management.arsenal.USA > 0)
+  addAsset(c, 'Weapon', 'Atlantic Line', 5)
+  assert.equal(listings(old(), 1, 'faction')[3].locked, false)
 })

@@ -27,7 +27,7 @@ function lead(c: Company, side: Faction) {
 function supported(side: Faction) {
   const c = createCompany(138)
   lead(c, side)
-  c.management.work[side] = 4
+  c.management.arsenal[side] = 1
   return c
 }
 
@@ -37,10 +37,11 @@ test('influence, quick issue and freight cannot bypass a faction’s paid work r
     const n = network[side]
     const c = createCompany(99)
     lead(c, side)
+    c.management.work[side] = 10
     const menu = listings(c, n, 'faction')
     assert.deepEqual(
-      menu.map((o) => o.needed),
-      [1, 2, 3, 4],
+      menu.map((o) => o.locked),
+      [true, true, true, true],
     )
     assert.equal(menu.filter((o) => o.slot === 'Weapon').length, 2)
     const before = JSON.stringify(c)
@@ -57,10 +58,10 @@ test('influence, quick issue and freight cannot bypass a faction’s paid work r
       if (o.slot === 'Weapon') equip(c, 0, o.model)
     }
     assert.equal(JSON.stringify(c), before)
-    c.management.work[side] = 2
+    c.management.arsenal[side] = 0.4
     assert.deepEqual(
-      listings(c, n, 'faction').map((o) => o.needed),
-      [0, 0, 1, 2],
+      listings(c, n, 'faction').map((o) => o.locked),
+      [false, false, true, true],
     )
     assert.deepEqual(
       listings(c, n)
@@ -75,7 +76,7 @@ test('influence, quick issue and freight cannot bypass a faction’s paid work r
 test('both rivals progressively raise quotes and cut daily stock while earned access persists', () => {
   for (const leader of factions) {
     const c = createCompany(434)
-    c.management.work = { USA: 4, Drevnik: 4, USSR: 4 }
+    c.management.arsenal = { USA: 1, Drevnik: 1, USSR: 1 }
     const rivals = factions.filter((s) => s !== leader)
     const supplies = () => rivals.map((s) => listings(c, network[s], 'faction'))
     const surplus = listings(c, 3)
@@ -88,7 +89,7 @@ test('both rivals progressively raise quotes and cut daily stock while earned ac
       for (const [i, o] of items.entries()) {
         assert.ok(normal[n][i].price < early[n][i].price && early[n][i].price < o.price)
         assert.ok(normal[n][i].left > early[n][i].left && early[n][i].left >= o.left)
-        assert.equal(o.needed, 0)
+        assert.equal(o.locked, false)
       }
       assert.deepEqual(
         listings(c, network[rivals[n]]).filter((o) => o.required),
