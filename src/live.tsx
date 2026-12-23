@@ -19,6 +19,7 @@ import type { FlightReview, MapShot } from './ballistics'
 import { originCall, activeCall } from './cooperation'
 import {
   medicalStops,
+  heldShot,
   perimeterEvent,
   careEvent,
   fieldEvent,
@@ -860,6 +861,25 @@ export function Live({
     ) {
       mark(undefined)
       requestReview((previous) => ({ tab: 'People', sequence: (previous?.sequence ?? 0) + 1 }))
+    }
+    if (found && stop === 'held shot') {
+      const mover = heldShot(b)!
+      const target = mover.target!
+      showMap()
+      inspect(mover.side)
+      selectUnit(mover.s.id)
+      camera.current = {
+        x: (mover.x + target.x) / 2,
+        y: (screenY(b, mover) + screenY(b, target)) / 2,
+        zoom: Math.min(
+          3.2,
+          84 / (Math.abs(mover.x - target.x) + 16),
+          38 / (Math.abs(screenY(b, mover) - screenY(b, target)) + 12),
+        ),
+      }
+      reportMiss(undefined)
+      requestReview((previous) => ({ tab: 'Intent', sequence: (previous?.sequence ?? 0) + 1 }))
+      return
     }
     if (found && stop === 'glance') {
       showMap()

@@ -147,6 +147,13 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             {u.evacuations > 0 && ' · Evacuations ' + u.evacuations}
           </small>
         )}
+        {m.firePause && (u.state === 'Tracking on the move' || u.state === 'Steadying weapon') && (
+          <small>
+            <b>{Math.hypot(u.velocity.x, u.velocity.y).toFixed(1)} m/s</b>
+            {u.cover && m.shelter && ' · ' + distance(u, u.cover).toFixed(1) + ' m to cover'}
+            {' · Shot held ' + (b.time - m.firePause.since).toFixed(2) + 's'}
+          </small>
+        )}
         {m.weapon && !u.down && (
           <small>
             <b>{m.weapon.mode}</b> · {m.weapon.reason}
@@ -1081,6 +1088,7 @@ export function StudyControls({
           >
             {(medical ? medicalStops : stops)
               .filter((s) => s !== 'glance' || b.revision >= 42)
+              .filter((s) => s !== 'held shot' || b.revision >= 43)
               .filter((s) => s !== 'perimeter' || (b.revision >= 41 && !!b.war && !b.plan.elimination))
               .filter((s) => s !== 'reminder' || !!u.reflection)
               .filter((s) => s !== 'lesson' || !!u.study)

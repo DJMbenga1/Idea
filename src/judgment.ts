@@ -963,6 +963,13 @@ export function intention(b: Battle, u: Unit) {
     }
   const check = checkingFlank(b, u)
   if (check) return { title: 'Check flank', reason: check.reason }
+  if (u.mind.firePause && u.state === 'Tracking on the move')
+    return { title: 'Wait for a steadier shot', reason: u.mind.firePause.reason }
+  if (u.mind.firePause && u.state === 'Steadying weapon')
+    return {
+      title: 'Steady weapon',
+      reason: 'Settle the sights after moving. Check the firing lane again.',
+    }
   if (u.state === 'Raising weapon')
     return {
       title: 'Clear the obstacle',

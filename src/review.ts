@@ -21,6 +21,7 @@ export const stops = [
   'rally',
   'perimeter',
   'glance',
+  'held shot',
   'repeat',
   'sighting',
   'sound',
@@ -84,8 +85,13 @@ export function perimeterEvent(b: Battle, side: number) {
       guards.some((other) => other.mind.perimeter!.lane !== v.mind.perimeter!.lane),
   )
 }
+export function heldShot(b: Battle) {
+  return b.units.find((v) => !v.down && v.mind.firePause?.since === b.time && v.target)
+}
+
 export function fieldEvent(stop: Stop) {
   return (
+    stop === 'held shot' ||
     stop === 'perimeter' ||
     stop === 'weather change' ||
     stop === 'flare' ||
@@ -123,6 +129,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       return b.handovers.some(
         (h) => h.side === u.side && (h.at === b.time || h.candidates.some((c) => c.received === b.time)),
       )
+    case 'held shot':
+      return !!heldShot(b)
     case 'glance':
       return b.revision >= 42 && !u.down && m.glanceAt === b.time
     case 'perimeter':

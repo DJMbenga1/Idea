@@ -469,6 +469,19 @@ a visible threat or incoming fire can interrupt the action without spending a ch
 Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
 Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
 
+# Fire and movement
+
+Reset Playground, choose Original layout on Karsk Valley and start the battle.
+Select Next held shot in the next-event menu. The view pauses when a moving soldier passes
+up a clear shot. Intent shows why they waited. Step forward with 0.25s to watch the crossing.
+
+A mover can let a teammate cover the approach, then settle the weapon after slowing down.
+Assertive soldiers fire sooner. Methodical and Cautious soldiers wait longer. A close threat,
+incoming fire or danger to a friend can prompt an earlier shot if the lane is clear.
+
+When a position is occupied, a soldier can settle alongside the teammate if the same obstacle
+protects them. At a crowded turn, the pair can close up briefly to pass.
+
 # Movement and attention
 
 Choose Playground → Perimeter drill, select glance in the next-event menu and click Next glance.

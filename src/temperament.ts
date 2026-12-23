@@ -104,6 +104,30 @@ export function observationTime(u: Unit, normal: number) {
 
 // Target selection only runs after identification. A person facing an ally is
 // not a threat to them until we also see fire and a plausible line of fire.
+export function threatenedAlly(b: Battle, u: Unit, v: Unit) {
+  const empathy = u.social?.values.Empathy ?? 50
+  let best: Ally | undefined,
+    score = 0
+  for (const mate of u.mind.allies) {
+    const close = (mate.bond ?? 0) >= 60
+    if (!close && u.trait !== 'Protective' && empathy < 70) continue
+    const angle = Math.atan2(mate.y - v.y, mate.x - v.x)
+    if (Math.cos(v.face - angle) < 0.978 || !sight(b.boxes, b.terrain, v, mate, 1.4, 1.1)) continue
+    const loyalty = close ? (mate.bond! - 40) * (u.trait === 'Cautious' ? 0.12 : 0.32) : 0
+    const urgency =
+      (u.trait === 'Protective' ? 14 : 5) +
+      (mate.busy ? (b.revision >= 38 && u.trait === 'Protective' ? 14 : 6) : 0) +
+      empathy * 0.08 +
+      loyalty
+    if (urgency > score) {
+      best = mate
+      score = urgency
+    }
+    if (b.revision < 39) break
+  }
+  if (best) return { name: best.name, score }
+}
+
 export function personalPriority(
   b: Battle,
   u: Unit,
@@ -113,29 +137,6 @@ export function personalPriority(
   obstructed: boolean,
 ): Record<string, number> {
   if (obstructed) return {}
-  const empathy = u.social?.values.Empathy ?? 50
-  if (firing) {
-    let best: Ally | undefined,
-      score = 0
-    for (const mate of u.mind.allies) {
-      const close = (mate.bond ?? 0) >= 60
-      if (!close && u.trait !== 'Protective' && empathy < 70) continue
-      const angle = Math.atan2(mate.y - v.y, mate.x - v.x)
-      if (Math.cos(v.face - angle) < 0.978 || !sight(b.boxes, b.terrain, v, mate, 1.4, 1.1)) continue
-      const loyalty = close ? (mate.bond! - 40) * (u.trait === 'Cautious' ? 0.12 : 0.32) : 0
-      const urgency =
-        (u.trait === 'Protective' ? 14 : 5) +
-        (mate.busy ? (b.revision >= 38 && u.trait === 'Protective' ? 14 : 6) : 0) +
-        empathy * 0.08 +
-        loyalty
-      if (urgency > score) {
-        best = mate
-        score = urgency
-      }
-      if (b.revision < 39) break
-    }
-    if (best) return { ['Fire toward ' + best.name]: score }
-  }
   switch (u.trait) {
     case 'Watchful': {
       const heading =

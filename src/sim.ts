@@ -88,6 +88,7 @@ import {
 import { arena, objective, Paths, distance, clear, altitude, sight, type Box, type Point } from './arena'
 import { advanceRounds, fly, vitals, type Impact } from './physics'
 import { checkingFlank } from './attention'
+import { waitForFooting } from './fireDiscipline'
 import { createMind, maintain, note, type Message, type Source } from './perception'
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
@@ -1017,6 +1018,8 @@ export class Battle {
       u.burst = 0
     }
     const v = u.target
+    if (u.mind.firePause && (!v || u.pinned || u.reload || u.jam || u.duckUntil > this.time))
+      u.mind.firePause = undefined
     // A supporting rifleman covers the approach from an upstairs window,
     // then rejoins the squad. Aid, danger and explicit orders take priority.
     const post = mode === 'Balanced' ? u.post : undefined
@@ -1241,6 +1244,7 @@ export class Battle {
       return
     }
     u.mind.laneSince = -1
+    if (this.revision >= 43 && waitForFooting(this, u, v)) return
     if (malfunction(this, u)) return
     if (!u.burst) {
       const suppress = plan
@@ -1250,6 +1254,8 @@ export class Battle {
         note(this, u, 'Action', 'Suppress contact', 'Fire a sustained burst to pin the threat.')
       const burst = plan?.burst || gun.burst
       u.burst = suppress ? 7 : haste ? burst : burstSize(this, u, v, burst)
+      if (this.revision >= 43 && !haste && u.moving && distance(u, v) > 12)
+        u.burst = Math.min(u.burst, u.trait === 'Assertive' ? 2 : 1)
     }
     this.fire(u, v, shotFactor(this, u, steady) * (1 + haste * 0.27))
     u.burst--

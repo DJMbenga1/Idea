@@ -1,4 +1,6 @@
 import { yieldToRoute } from './maneuver'
+import { protects } from './cover'
+import { currentContact } from './perception'
 import { clear, distance, Paths, type Point } from './arena'
 import type { Battle, Unit } from './sim'
 
@@ -28,8 +30,17 @@ export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number
   // Leave more room on formation approaches, relaxing at stalled doorways.
   const order = u.squad.order
   const following = order?.point && u.advancing && !u.aid && !u.cover && !u.mind.team.leg
-  const spacing = wait > 0.28 ? 0.86 : following ? Math.min(2.1, order.interval * 0.86) : 1.43
-  const free = (q: Point) => nearby.every((v) => distance(v, q) >= Math.min(spacing, distance(u, v)))
+  // Once the column closes up to get through a gap, keep the shorter
+  // interval for a few strides. A single successful step must not force a
+  // fresh stop at the wider formation interval on the very next tick.
+  if (b.revision >= 43 && wait > 0.28) u.mind.passing = { mate: mate.s.id, until: b.time + 0.85 }
+  const spacing = following ? Math.min(2.1, order.interval * 0.86) : 1.43
+  const pass = u.mind.passing
+  const free = (q: Point) =>
+    nearby.every((v) => {
+      const close = wait > 0.28 || (pass?.mate === v.s.id && b.time < pass.until)
+      return distance(v, q) >= Math.min(close ? 0.86 : spacing, distance(u, v))
+    })
   function detour(angle: number) {
     const q = {
       x: u.x + step * Math.cos(heading + side * angle),
@@ -60,7 +71,29 @@ export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number
     u.path.shift()
     return
   }
-  if (wait > 1.15 && !u.cover && u.path.length > 1) {
+  const occupied = b.revision >= 43 && !mate.moving && distance(mate, p) < 0.86
+  if (
+    occupied &&
+    wait > 0.4 &&
+    d < 1 &&
+    u.cover === p &&
+    u.mind.shelter &&
+    !u.aid &&
+    !u.drag &&
+    !u.mind.refuge &&
+    u.mind.team.support == null
+  ) {
+    // The last metre is occupied. Settle alongside the teammate only if
+    // the chosen obstacle already shields us from the observed threat.
+    const threat = currentContact(u)
+    if (threat && protects(b, u.mind.shelter, u, threat)) {
+      u.cover = { x: u.x, y: u.y }
+      u.path = []
+      u.mind.yieldSince = -1
+      return
+    }
+  }
+  if (wait > (occupied ? 0.45 : 1.15) && !u.cover && u.path.length > 1) {
     // Replan around this person's footprint without modifying the shared graph.
     const detour = new Paths(
       [...b.boxes, { kind: 'stone', x: mate.x - 0.18, y: mate.y - 0.18, w: 0.36, d: 0.36, h: 1 }],

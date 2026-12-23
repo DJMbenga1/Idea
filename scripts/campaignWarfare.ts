@@ -11,7 +11,7 @@ import {
   type Company,
 } from '../src/campaign'
 import { issued, kitProblem } from '../src/logistics'
-import { campaignRules, places, ready, type ReserveTrigger, type Route } from '../src/model'
+import { campaignRules, places, ready, type ReserveTrigger, type Route, type Rules } from '../src/model'
 import { fillPositions, placementError } from '../src/deployment'
 import { Battle, hz, resume } from '../src/sim'
 import { fieldReport } from '../src/warfare'
@@ -45,19 +45,30 @@ for (const [map, row] of totals.entries()) {
     seed: 1986 + 101 * map + 37 * (variant - 1),
     rep: 0,
     spacing: 0,
+    rules: campaignRules as Rules,
   }))
   // Include a rank-five deployment across the pass, with a manual starting
   // position outside the old map. Retain the original twelve campaigns.
-  if (map === 2) cases.push({ variant: 1, trigger: 'Casualty', seed: 2002, rep: 120, spacing: 0 })
+  if (map === 2)
+    cases.push({
+      variant: 1,
+      trigger: 'Casualty',
+      seed: 2002,
+      rep: 120,
+      spacing: 0,
+      rules: campaignRules,
+    })
   // Keep the squad AI mill scenario with its default deployment.
-  if (map === 3) cases.push({ variant: 1, trigger: 'Casualty', seed: 2001, rep: 0, spacing: 0 })
-  // Repeat the same return with reinforcements. Compare the original wide
-  // approach with a tighter column that keeps the flankers closer to the lead.
+  if (map === 3)
+    cases.push({ variant: 1, trigger: 'Casualty', seed: 2001, rep: 0, spacing: 0, rules: campaignRules })
+  // Compare three starting intervals on the same reinforced return.
+  // Retain the successful 0.17.0 column as a replay regression case.
   if (map === 3) {
-    for (const spacing of [4, 3])
-      cases.push({ variant: 1, trigger: 'Casualty', seed: 2289, rep: 0, spacing })
+    const mill = { variant: 1, trigger: 'Casualty' as const, seed: 2289, rep: 0 }
+    for (const spacing of [3, 4, 5]) cases.push({ ...mill, spacing, rules: campaignRules })
+    cases.push({ ...mill, spacing: 3, rules: '0.17.0' })
   }
-  for (const { variant, trigger, seed, rep, spacing } of cases) {
+  for (const { variant, trigger, seed, rep, spacing, rules } of cases) {
     let c = createCompany(seed)
     c.rep = rep
     if (variant === 0) advance(c)
@@ -76,7 +87,7 @@ for (const [map, row] of totals.entries()) {
         }),
       )
       if (spacing && returning) {
-        const setup = new Battle(plan, campaignRules)
+        const setup = new Battle(plan, rules)
         assert(m.front?.closedThrough && plan.operation)
         const positions = setup.allies
           .filter((u) => !u.reserve)
@@ -88,14 +99,14 @@ for (const [map, row] of totals.entries()) {
         plan.field.positions = positions
       }
       if (rep && !returning) {
-        const setup = new Battle(plan, campaignRules)
+        const setup = new Battle(plan, rules)
         assert.equal(plan.field.tier, 6)
         const positions = fillPositions(setup, [{ x: setup.bounds.left + 6, y: 35 }])
         assert.ok(positions.every((p) => !!p))
         plan.field.positions = positions
       }
-      c.battle = { plan, commands: [], tick: 0, rules: campaignRules }
-      const b = new Battle(plan, campaignRules)
+      c.battle = { plan, commands: [], tick: 0, rules }
+      const b = new Battle(plan, rules)
       while (!b.outcome && b.tick < hz * b.duration) {
         if (variant === 0 && !returning && b.tick === 3 * hz) assert(b.command('Withdraw'))
         b.step()
@@ -107,7 +118,7 @@ for (const [map, row] of totals.entries()) {
       assert.equal(JSON.stringify(c), saved, 'settled twice for ' + seed)
       c = loadCompany(saved)
       const r = c.reports[0]
-      if (spacing === 3 && returning) {
+      if (returning && (spacing === 5 || rules === '0.17.0')) {
         assert.equal(r.outcome, 'Secured')
         assert.ok(r.aftermath?.bonus && r.aftermath.clearedBy)
       }

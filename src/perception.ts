@@ -1,5 +1,5 @@
 import type { Post, WatchReport } from './perimeter'
-import { observeAllies, personalPriority, type Ally, type Watch } from './temperament'
+import { observeAllies, personalPriority, threatenedAlly, type Ally, type Watch } from './temperament'
 import { combatRole, targetFactors, type Suppression } from './combatRoles'
 import { confirmReport } from './social'
 import { edge } from './attributes'
@@ -56,6 +56,7 @@ export type Contact = Point & {
   priority: number
   reasons: Record<string, number>
   personalReason?: string
+  allyAtRisk?: string
   trail: Observation[]
   lastAim?: number
   clearedSince?: number
@@ -102,6 +103,8 @@ export function createMind() {
     peeks: 0,
     raisedUntil: 0,
     laneSince: -1,
+    firePause: undefined as import('./fireDiscipline').FirePause | undefined,
+    passing: undefined as { mate: number; until: number } | undefined,
     previousPlan: '',
     lastFocus: 0,
 
@@ -636,8 +639,13 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
   const facingMe = facing(v, u, d, v.face) > 0.94
   c.cue = firing ? (facingMe ? 'Firing this way' : 'Firing') : v.moving ? 'Moving' : v.stance
   const obstructed = blocked(b, u, v)
-  const preference =
-    b.revision >= 35 ? personalPriority(b, u, v, firing, facingMe, obstructed) : undefined
+  const ally = b.revision >= 35 && firing && !obstructed ? threatenedAlly(b, u, v) : undefined
+  if (b.revision >= 43) c.allyAtRisk = ally?.name
+  const preference = ally
+    ? { ['Fire toward ' + ally.name]: ally.score }
+    : b.revision >= 35
+      ? personalPriority(b, u, v, firing, facingMe, obstructed)
+      : undefined
   if (preference) c.personalReason = Object.keys(preference)[0]
   const guard = u.mind.team.covering == null ? undefined : b.signals[u.mind.team.covering]
   c.reasons = {
@@ -753,6 +761,7 @@ export function perceive(b: Battle, u: Unit) {
   updateAreas(b, u, senses(u).range)
   if (best !== u.target) {
     m.laneSince = -1
+    m.firePause = undefined
     m.carryAim = m.aimTime = u.aimed = u.burst = 0
     if (best && primary) {
       beginResponse(b, u, primary, m.contacts.filter((c) => c.visible).length)
