@@ -1,3 +1,4 @@
+import { takingRefuge } from './human'
 import { recordSignal } from './signals'
 import { confidenceIn } from './social'
 import { recordDirection, succession } from './command'
@@ -72,6 +73,7 @@ export function inCommand(b: Battle, u: Unit) {
   return (
     !u.down &&
     !u.reserve &&
+    !takingRefuge(u) &&
     (!coordinated(b, u) ||
       (u.squad.ready <= b.time && u.panickedUntil <= b.time && u.stunnedUntil <= b.time))
   )

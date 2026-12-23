@@ -299,6 +299,7 @@ export function shelter(
   hurt: boolean,
   primary = currentContact(u),
   changeAngle = false,
+  maxRoute = Infinity,
 ) {
   if (!primary || u.stair) return
   const room = u.lift ? b.paths.stairs.find((s) => inside(s.home, u))?.home : undefined
@@ -365,6 +366,7 @@ export function shelter(
       const path = route(b, u, p, reach)
       if (!path) continue
       const { via, length } = path
+      if (length > maxRoute) continue
       const hidden = !sight(b.boxes, b.terrain, p, primary, 1.66, 1.4)
       const firingPosition = tactical && !hidden && sight(b.boxes, b.terrain, p, primary, 1.43, 1.05)
       if (changeAngle && !firingPosition) continue

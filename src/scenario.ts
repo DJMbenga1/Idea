@@ -5,6 +5,7 @@ import { memories, type MemoryKind, type Habit } from './impressions'
 import {
   last,
   currentRules,
+  weapons,
   type Rules,
   temperaments,
   attributes,
@@ -42,6 +43,10 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  morale?: number
+  careerKills?: number
+  supply?: 'Standard' | 'Short' | 'Last'
+  fitting?: 'Standard' | 'Optic' | 'Brake'
   debt?: number
   watch?: boolean
   outlook?: Pattern
@@ -216,6 +221,38 @@ function detail(
       }
     })
   return group
+}
+// Apply only to the current Playground version. The snapshot travels with
+// its replay. Earlier rules and company inventory keep their own equipment.
+export function applyReadiness(settings: Setup, plan: Plan) {
+  for (const [side, squad] of settings.teams.entries()) {
+    const team = side ? plan.adversary!.team : plan.team
+    for (const [i, slot] of squad.roster.entries()) {
+      const s = team[i]
+      s.morale = slot.morale ?? s.morale
+      s.kills = slot.careerKills ?? s.kills
+      const optic = slot.fitting === 'Optic',
+        brake = slot.fitting === 'Brake'
+      if (!optic && !brake && (!slot.supply || slot.supply === 'Standard')) continue
+      const capacity = weapons[s.gun].mag
+      const count = slot.supply === 'Last' ? 1 : slot.supply === 'Short' ? 2 : 5
+      s.equipment = {
+        condition: 100,
+        helmet: 0,
+        radio: true,
+        pack: false,
+        optic,
+        brake,
+        extraKg: optic ? 0.45 : brake ? 0.2 : 0,
+        dressings: s.medic ? 3 : 1,
+        magazines: Array.from({ length: count }, (_, n) => ({
+          id: (side ? 'R' : 'G') + String(i + 1).padStart(2, '0') + '-' + String.fromCharCode(65 + n),
+          rounds: n === 0 && slot.supply === 'Short' ? Math.min(9, capacity) : capacity,
+          capacity,
+        })),
+      }
+    }
+  }
 }
 export function toPlan(
   settings: Setup,

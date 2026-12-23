@@ -10,6 +10,7 @@ import {
 } from './social'
 import { planManeuver, roleFit, squadPlay, type Announcement } from './maneuver'
 import { edge } from './attributes'
+import { takingRefuge } from './human'
 import {
   recall,
   knownDown,
@@ -241,6 +242,7 @@ export function offerCover(b: Battle, u: Unit) {
     now = b.time
   if (
     radioMode(b, u) !== 'Full' ||
+    takingRefuge(u) ||
     u.moving ||
     u.pinned ||
     u.mag < 2 ||
@@ -466,6 +468,7 @@ function sendNotice(
 }
 function reasonToStay(b: Battle, u: Unit, call: TeamCall, contact?: Contact) {
   const now = b.time
+  if (takingRefuge(u) || u.mind.refuge) return 'Seeking shelter'
   if (call.fire && b.war?.retreat?.side === u.side) return 'Withdrawing'
   if (call.fire && (u.post || u.drag || u.stair || u.lift)) return 'Assigned elsewhere'
   if (now >= call.until) return 'Time elapsed'
@@ -685,6 +688,11 @@ function release(b: Battle, u: Unit, reason: string, notify = true) {
     u.nextThink = Math.min(u.nextThink, b.time + 0.1)
   }
 }
+export function interruptSupport(b: Battle, u: Unit, reason: string) {
+  if (u.mind.team.covering != null) release(b, u, reason)
+  if (u.mind.team.support != null) stopMoving(b, u, reason)
+  if (u.mind.team.duty != null) endDuty(b, u, reason)
+}
 function currentlyOpen(b: Battle, u: Unit, call: TeamCall) {
   return sight(b.boxes, b.terrain, u, call.point, 1.43, 1.45)
 }
@@ -897,6 +905,7 @@ function refusal(b: Battle, u: Unit, mate: Unit, q: TeamCall, local?: Contact, f
     (b.war?.retreat?.side === u.side || (q.task === 'Move' && (u.moving || u.mag < 4)))
   )
     return 'Cannot hold lane'
+  if (takingRefuge(u) || u.mind.refuge) return 'Seeking shelter'
   if (b.time >= q.until - 0.4) return 'Too late'
   if (knownDown(u, q.from)) return 'Teammate down'
   if (t.covering != null || t.support != null || t.duty != null || u.aid || u.drag)

@@ -86,6 +86,7 @@ import {
   lifelineDrill,
   member,
   toPlan,
+  applyReadiness,
   changeSquad,
 } from './scenario'
 import { tendencies } from './temperament'
@@ -112,6 +113,7 @@ function Team({
   change,
   medical,
   newTactics,
+  readiness,
   personal,
   lived,
   relations,
@@ -125,6 +127,7 @@ function Team({
   relations: boolean
   lived: boolean
   newTactics: boolean
+  readiness: boolean
   personal: boolean
   medical: boolean
   squad: Squad
@@ -435,6 +438,60 @@ function Team({
             </p>
             {lived && (
               <div className="historyEditor">
+                {readiness && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="morale">Morale</label>
+                      <select
+                        id="morale"
+                        value={selected.morale ?? 85}
+                        onChange={(e) => update(editing, { morale: +e.target.value })}
+                      >
+                        {[15, 35, 55, 70, 85, 100].map((n) => (
+                          <option key={n} value={n}>
+                            {n}%
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="careerKills">Career kills</label>
+                      <select
+                        id="careerKills"
+                        value={selected.careerKills ?? 0}
+                        onChange={(e) => update(editing, { careerKills: +e.target.value })}
+                      >
+                        {[0, 3, 6, 12, 20].map((n) => (
+                          <option key={n}>{n}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="supply">Ammunition</label>
+                      <select
+                        id="supply"
+                        value={selected.supply ?? 'Standard'}
+                        onChange={(e) => update(editing, { supply: e.target.value as Slot['supply'] })}
+                      >
+                        <option value="Standard">5 full magazines</option>
+                        <option value="Short">9 rounds + 1 spare</option>
+                        <option value="Last">1 full magazine</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="fitting">Weapon fitting</label>
+                      <select
+                        id="fitting"
+                        value={selected.fitting ?? 'Standard'}
+                        onChange={(e) => update(editing, { fitting: e.target.value as Slot['fitting'] })}
+                      >
+                        <option value="Standard">Standard</option>
+                        <option value="Optic">4× optic</option>
+                        <option value="Brake">Muzzle brake</option>
+                      </select>
+                    </div>
+                  </>
+                )}
                 {nights && (
                   <>
                     <div className="field">
@@ -1378,6 +1435,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           ? version
           : nights,
   )
+  if (version === campaignRules) applyReadiness(setup, plan)
   const tier = setup.fieldTier ?? 4
   if (warfareRules(version) && tier) {
     plan.mission.site = setup.site ?? 0
@@ -1533,7 +1591,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Fire and movement</option>
+                  <option value={campaignRules}>v{campaignRules} — Equipment and morale</option>
+                  <option value="0.12.0">v0.12.0 — Fire and movement</option>
                   <option value="0.11.1">v0.11.1 — Combat personalities</option>
                   <option value="0.11.0">v0.11.0 — Cover and movement</option>
                   <option value="0.10.0">v0.10.0 — Emergent warfare</option>
@@ -1775,7 +1834,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   lived={school || version === '0.9.3' || version === '0.9.2'}
                   school={school}
                   relations={school || version === '0.9.3'}
-                  newTactics={version === '0.11.1' || version === campaignRules}
+                  readiness={version === campaignRules}
+                  newTactics={version === '0.11.1' || version === '0.12.0' || version === campaignRules}
                   personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
                   medical={
                     livingRules(version) ||

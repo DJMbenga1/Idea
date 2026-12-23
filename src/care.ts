@@ -1,3 +1,4 @@
+import { takingRefuge } from './human'
 import { recordRescue } from './rescue'
 import { changingAction, changingStance } from './animation'
 import { recallDrill, applied, witnessed } from './drills'
@@ -110,6 +111,8 @@ export function assess(b: Battle, u: Unit) {
     u.down ||
     u.stunnedUntil > now ||
     u.nextAid > now ||
+    takingRefuge(u) ||
+    (!!u.mind.refuge && u.bleeding <= 0.15) ||
     u.panickedUntil > now ||
     u.stress > 46
   )

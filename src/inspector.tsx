@@ -133,6 +133,17 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             Evacuations {u.evacuations}
           </small>
         )}
+        {m.weapon && !u.down && (
+          <small>
+            <b>{m.weapon.mode}</b> · {m.weapon.reason}
+          </small>
+        )}
+        {u.human.momentum && !u.down && (
+          <p className="fieldReaction">
+            <b>{u.human.momentum.reckless ? 'Overconfident' : 'Confident'}</b> ·{' '}
+            {u.human.momentum.detail}
+          </p>
+        )}
         {u.drag && (
           <small>
             Evacuation · {last(u.drag.patient.s)} · {Math.ceil(distance(u, u.drag.exit))} m to collection
@@ -215,6 +226,19 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         {u.compression && <p className="injuryDetail">Pressure applied · Blood loss reduced 65%</p>}
         {aid?.started && (
           <Meter name="First aid" value={(100 * aid.elapsed) / aid.duration} color="var(--green)" />
+        )}
+        {b.revision >= 34 && (
+          <>
+            <Meter
+              name="Morale"
+              value={u.s.morale}
+              color={u.s.morale < 45 ? 'var(--red)' : 'var(--gold)'}
+            />
+            <div className="mindLine">
+              <span>{u.s.kills} career kills</span>
+              <span>{u.human.confirmed ?? 0} confirmed here</span>
+            </div>
+          </>
         )}
         <Meter name="Confidence" value={u.down ? 0 : m.confidence} color="var(--aqua)" />
         <Meter name="Stress" value={u.stress} color="var(--red)" />

@@ -1,3 +1,5 @@
+import { aggression, chooseWeapon, seekSafety } from './readiness'
+import { confidenceBonus } from './human'
 import { chooseWatch } from './temperament'
 import { recallDrill, applied, aftereffect, witnessed } from './drills'
 import { memoryOf, strength, preference } from './impressions'
@@ -57,6 +59,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const incoming = now - u.lastThreat < 2.3,
     injured = now - u.woundTime < 4.8 || u.bleeding > 0.28
   const fighting = u.human.response?.kind === 'Fighting back'
+  const modern = b.revision >= 34
+  const grief = u.human.response?.kind === 'Grieving'
+  const risk = modern ? aggression(b, u) : 0
   const retreat = u.human.fear > 45 || u.human.shock > 25 || u.human.exhaustion > 60
   const danger = retreat || injured || incoming || u.stress > 38 || !!u.reload || u.mag === 0
   const veteran = experience(u),
@@ -95,6 +100,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     clamp(
       18 +
         u.s.morale * 0.23 +
+        (modern ? confidenceBonus(u) - (grief ? 10 : 0) : 0) +
         u.s.stats.Composure * 1.6 +
         veteran * 11 +
         (supported ? 5 : 0) +
@@ -107,7 +113,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         (u.mag + u.ammo === 0 ? 34 : u.mag <= gun.burst ? 9 : 0),
     ),
   )
-  if (
+  const topOff =
     !u.target &&
     !covering &&
     u.mag > 0 &&
@@ -118,9 +124,11 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !incoming &&
     now - u.lastShot > 2.4 &&
     u.mag / (u.inserted?.capacity ?? gun.mag) <
-      (prepare ? 0.5 : bold ? 0.15 : watch || protective ? 0.24 : 0.31) &&
-    beginReload(b, u, 3.45 - u.s.stats.Fieldcraft * 0.06)
-  ) {
+      (prepare ? 0.5 : bold ? 0.15 : watch || protective ? 0.24 : 0.31)
+  if (modern) {
+    m.weapon = chooseWeapon(b, u)
+    if (seekSafety(b, u, topOff)) return
+  } else if (topOff && beginReload(b, u, 3.45 - u.s.stats.Fieldcraft * 0.06)) {
     note(b, u, 'Action', 'Early reload', u.mag + ' rounds left and no visible threat.')
   }
   const fresh =
@@ -158,6 +166,24 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     if (!interrupted && !m.bias && now - m.chosenAt < 1.8) {
       if (previous === title) factors['Continue current plan'] = settling ? 10 : 5
       else if (m.previousPlan === title && settling) factors['Just left this plan'] = -7
+    }
+    if (grief) {
+      if (title === 'Advance') factors['Lost a friend'] = -12
+      if (title === 'Seek cover' || title === 'Use cover') factors['Lost a friend'] = 12
+    }
+    if (
+      risk &&
+      !danger &&
+      !covering &&
+      !support &&
+      !u.post &&
+      mode !== 'Hold' &&
+      contact?.visible &&
+      distance(u, contact) > 9
+    ) {
+      const reason = risk === 2 ? 'Reckless attack' : 'Overconfidence'
+      if (title === 'Advance') factors[reason] = risk === 2 ? 70 : 43
+      if (title === 'Seek cover' || title === 'Use cover') factors[reason] = risk === 2 ? -48 : -25
     }
     if (retreat && contact) {
       if (title === 'Advance') factors['Self-preservation'] = -24
@@ -688,6 +714,7 @@ export function intention(b: Battle, u: Unit) {
       reason: 'Fall back to the deployment line. ' + b.war.retreat.reason + '.',
     }
   if (u.stair) return { title: u.state, reason: 'Changing floors through the stairwell.' }
+  if (u.mind.refuge) return { title: u.mind.refuge.title, reason: u.mind.refuge.reason }
   if (u.pinned)
     return { title: 'Stay low', reason: 'Pressure is too high to move or fire safely. Wait for a lull.' }
   if (b.time < u.duckUntil)
@@ -704,6 +731,14 @@ export function intention(b: Battle, u: Unit) {
       reason: u.mag
         ? 'A lull gives time to replace a low magazine.'
         : 'Magazine empty. Load from reserves.',
+    }
+  if (b.revision >= 34 && aggression(b, u) && u.advancing && !u.cover && !u.mind.team.leg)
+    return {
+      title: u.human.response?.kind === 'Reckless attack' ? 'Reckless attack' : 'Pushing too far',
+      reason:
+        u.human.response?.kind === 'Reckless attack'
+          ? u.human.response.detail
+          : u.human.momentum!.detail,
     }
   if (u.state === 'Raising weapon')
     return {

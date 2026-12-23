@@ -1375,6 +1375,22 @@ export function Live({
     focus &&
     !observer &&
     b.events.findLast((e) => e.terrain && e.time === b.time && e.subject === focus.s.id)
+  // Only the subject's own state belongs in a personal view.
+  const moraleAlert =
+    b.revision >= 34 &&
+    !done &&
+    !cinema &&
+    !terrainMoment &&
+    !flight &&
+    !collapse &&
+    b.units.find((v) => {
+      if (v.down || v.reserve || (observer ? v !== observer : !lab && v.side)) return false
+      const r = v.human.response
+      return (
+        (r && ['Broken', 'Fleeing', 'Reckless attack'].includes(r.kind) && b.time - r.at < 4) ||
+        (v.human.momentum?.reckless && v.human.momentum.until - b.time > 11)
+      )
+    })
   const cue = b.voices.at(-1)
   const speaker =
     cue && b.time - cue.time < 1.85 && !flight && !collapse && (!observer || observer.side === cue.side)
@@ -1620,11 +1636,23 @@ export function Live({
             <RescueMonitor b={b} end={furthest.current} u={focus} seek={seek} />
           )}
           {cinema && focus && !paired && personal && <PersonalReport b={b} u={focus} />}
-          {showTracker && !terrainMoment && (
+          {showTracker && !terrainMoment && !moraleAlert && (
             <FrontTracker b={b} enabled={displayFront} toggle={() => setMarkFront((v) => !v)} />
           )}
           {cinema && personal && !paired && focus && reviewable && (
             <RouteMonitor key={focus.s.id} b={b} u={focus} seek={seek} />
+          )}
+          {moraleAlert && (
+            <div className="terrainMoment moraleAlert" role="status">
+              {b.name(moraleAlert)} ·{' '}
+              {moraleAlert.human.response?.kind === 'Broken'
+                ? 'Morale broke · ' + (moraleAlert.mind.refuge?.title ?? 'Seeking cover')
+                : moraleAlert.human.response?.kind === 'Fleeing'
+                  ? 'Fleeing after losing a friend'
+                  : moraleAlert.human.response?.kind === 'Reckless attack'
+                    ? 'Reckless attack after losing a friend'
+                    : 'Overconfident · taking risks'}
+            </div>
           )}
           {terrainMoment && (
             <div className="terrainMoment" role="status">
