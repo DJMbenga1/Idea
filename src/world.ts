@@ -196,10 +196,10 @@ export function assignments(c: Company) {
     })
     list.splice(0, list.length, m)
   }
-  // The ministry gives priority to evicting the group holding a checkpoint.
+  // When a rival proxy holds the checkpoint, its network is the first target.
   for (const m of list) {
     const held = c.control[m.map]
-    if (m.client === 'Vardania' && held && held !== m.client && groups[m.enemy].backer !== held)
+    if (held && held !== 'Vardania' && held !== m.client && groups[m.enemy].backer !== held)
       m.enemy = held === 'USA' ? 'Northstar' : 'Vympel'
   }
   // The most depleted region gets first call on a convoy. Each office
