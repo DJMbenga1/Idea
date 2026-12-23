@@ -1716,7 +1716,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Perimeter defense</option>
+                  <option value={campaignRules}>v{campaignRules} — Movement and attention</option>
+                  <option value="0.16.0">v0.16.0 — Perimeter defense</option>
                   <option value="0.15.0">v0.15.0 — Rescue under fire</option>
                   <option value="0.14.0">v0.14.0 — Rally and friendship</option>
                   <option value="0.13.0">v0.13.0 — Equipment and morale</option>

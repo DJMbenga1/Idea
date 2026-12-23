@@ -164,7 +164,9 @@ export function assess(b: Battle, u: Unit) {
         mate.evacuatedAt != null ||
         mate.human.surrendered ||
         !mate.down ||
-        (!reported && !u.mind.witnessed.has(mate.s.id) && distance(u, mate) > 2.5) ||
+        (!reported &&
+          !u.mind.witnessed.has(mate.s.id) &&
+          (b.revision >= 42 || distance(u, mate) > 2.5)) ||
         mate.bleeding <= 0.05 ||
         now - mate.fell < 0.5
       )

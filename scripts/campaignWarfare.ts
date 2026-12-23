@@ -44,22 +44,25 @@ for (const [map, row] of totals.entries()) {
     trigger,
     seed: 1986 + 101 * map + 37 * (variant - 1),
     rep: 0,
-    approach: false,
+    spacing: 0,
   }))
   // Include a rank-five deployment across the pass, with a manual starting
   // position outside the old map. Retain the original twelve campaigns.
-  if (map === 2) cases.push({ variant: 1, trigger: 'Casualty', seed: 2002, rep: 120, approach: false })
+  if (map === 2) cases.push({ variant: 1, trigger: 'Casualty', seed: 2002, rep: 120, spacing: 0 })
   // Keep the squad AI mill scenario with its default deployment.
-  if (map === 3) cases.push({ variant: 1, trigger: 'Casualty', seed: 2001, rep: 0, approach: false })
-  // Reinforce the returning squad to cover all three evacuation stops.
-  // Keep the original three-person centre deployment as a comparison.
-  if (map === 3) cases.push({ variant: 1, trigger: 'Casualty', seed: 2289, rep: 0, approach: true })
-  for (const { variant, trigger, seed, rep, approach } of cases) {
+  if (map === 3) cases.push({ variant: 1, trigger: 'Casualty', seed: 2001, rep: 0, spacing: 0 })
+  // Repeat the same return with reinforcements. Compare the original wide
+  // approach with a tighter column that keeps the flankers closer to the lead.
+  if (map === 3) {
+    for (const spacing of [4, 3])
+      cases.push({ variant: 1, trigger: 'Casualty', seed: 2289, rep: 0, spacing })
+  }
+  for (const { variant, trigger, seed, rep, spacing } of cases) {
     let c = createCompany(seed)
     c.rep = rep
     if (variant === 0) advance(c)
     for (const returning of [false, true]) {
-      const team = squad(c, approach && returning ? 4 : 3)
+      const team = squad(c, spacing && returning ? 4 : 3)
       assert(team.length, 'no deployable operator for ' + seed)
       const m = offers(c).find((v) => v.map === map)!
       assert.equal(!!m.front, returning && !m.rescue && !!c.reports[0]?.field)
@@ -72,14 +75,14 @@ for (const [map, row] of totals.entries()) {
           deputies: [null, null],
         }),
       )
-      if (approach && returning) {
+      if (spacing && returning) {
         const setup = new Battle(plan, campaignRules)
         assert(m.front?.closedThrough && plan.operation)
         const positions = setup.allies
           .filter((u) => !u.reserve)
           .map((_, i) => ({
             x: 14 - i,
-            y: setup.center.y + (i - 1) * 4,
+            y: setup.center.y + (i - 1) * spacing,
           }))
         assert(positions.every((p, i) => !placementError(setup, p, positions.slice(0, i))))
         plan.field.positions = positions
@@ -104,7 +107,7 @@ for (const [map, row] of totals.entries()) {
       assert.equal(JSON.stringify(c), saved, 'settled twice for ' + seed)
       c = loadCompany(saved)
       const r = c.reports[0]
-      if (approach && returning) {
+      if (spacing === 3 && returning) {
         assert.equal(r.outcome, 'Secured')
         assert.ok(r.aftermath?.bonus && r.aftermath.clearedBy)
       }

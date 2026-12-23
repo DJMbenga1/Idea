@@ -469,6 +469,18 @@ a visible threat or incoming fire can interrupt the action without spending a ch
 Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
 Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
 
+# Movement and attention
+
+Choose Playground → Perimeter drill, select glance in the next-event menu and click Next glance.
+In Perception, cyan points where the soldier looks and gold marks the direction their body faces.
+Contacts shows both bearings. Step forward 0.25 seconds at a time to follow the turn.
+
+Soldiers can glance aside while moving and slow down to backpedal. Someone behind them must
+come into view before they can identify the person. A soldier focused on a distant opponent
+can still hear nearby footsteps. Check flank in Intent explains a turn toward an unseen sound.
+Watchful soldiers check more often. Protective soldiers pay particular attention to noises near
+a busy teammate. An immediate threat or a covering assignment can keep them focused ahead.
+
 # Perimeter defense
 
 Choose Playground → Perimeter drill. Click Next perimeter to see which approaches the squad

@@ -36,7 +36,7 @@ import {
 } from './psychology'
 export { experience, reaction, note, type Entry } from './psychology'
 import { altitude, clear, distance, sight, type Box, type Point } from './arena'
-import { eyeHeight, aimHeight } from './body'
+import { eyeHeight, aimHeight, gaze } from './body'
 import { clamp, last } from './model'
 import type { Battle, Unit } from './sim'
 
@@ -127,6 +127,11 @@ export function createMind() {
 
     readyAt: 0,
     orientAt: 0,
+    headTurn: undefined as number | undefined,
+    scanRate: 0,
+    glanceAt: -1,
+    flankCheck: undefined as import('./attention').FlankCheck | undefined,
+    nextFlankCheck: 0,
     nextSweep: 0,
     scanStep: 0,
     sweep: 0,
@@ -150,10 +155,11 @@ export function createMind() {
 export const tag = (c: Contact) => '#' + String(c.number).padStart(2, '0')
 export { certainty, spread } from './evidence'
 export const currentContact = (u: Unit) => u.mind.contacts.find((c) => c.number === u.mind.primary)
-export const bearing = (a: Point, b: Point) =>
-  ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][
-    (8 + Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 4) / Math.PI)) % 8
-  ]
+export const compass = (angle: number) => {
+  const index = Math.round((angle * 4) / Math.PI)
+  return ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][((index % 8) + 8) % 8]
+}
+export const bearing = (a: Point, b: Point) => compass(Math.atan2(b.y - a.y, b.x - a.x))
 export function senses(u: Unit) {
   const alert = u.s.stats.Awareness,
     veteran = experience(u)
@@ -173,8 +179,8 @@ export function senses(u: Unit) {
     range: Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22),
   }
 }
-function facing(u: Unit, p: Point, d: number) {
-  return ((p.x - u.x) * Math.cos(u.face) + (p.y - u.y) * Math.sin(u.face)) / Math.max(0.01, d)
+function facing(u: Unit, p: Point, d: number, angle = gaze(u)) {
+  return ((p.x - u.x) * Math.cos(angle) + (p.y - u.y) * Math.sin(angle)) / Math.max(0.01, d)
 }
 function retention(u: Unit) {
   return (
@@ -413,7 +419,7 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
       : clear(b.boxes, u, mate, 1.95))
   const seen =
     d <= 24 * visibleFraction(b, u, mate, eyeHeight(u, b.time), 0.35) &&
-    (d < 2.5 || facing(u, mate, d) >= Math.cos(senses(u).half)) &&
+    ((b.revision < 42 && d < 2.5) || facing(u, mate, d) >= Math.cos(senses(u).half)) &&
     sight(
       b.boxes,
       b.terrain,
@@ -452,7 +458,7 @@ function listen(b: Battle, u: Unit) {
     receive(b, u, msg, () => report(b, u, msg.point, 'Radio', 'Radio from ' + msg.sender, 2.2, msg.seen))
     u.message = u.mind.messages.shift()
   }
-  if (b.time < u.mind.nextListen || u.target) return
+  if (b.time < u.mind.nextListen || (u.target && b.revision < 42)) return
   u.mind.nextListen = b.time + 0.95
   for (const v of b.units) {
     if (v.side === u.side || v.reserve || v.down || !v.moving || v.stance === 'Prone') continue
@@ -475,7 +481,12 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
     d = distance(u, v),
     dot = facing(u, v, d)
   const { half, range } = senses(u)
-  if (d > 3 && dot < Math.cos(half + (known?.visible && u.target === v ? 0.22 : 0))) return false
+  // A close silhouette is quick to identify, but still has to enter view.
+  if (
+    (d > 3 || b.revision >= 42) &&
+    dot < Math.cos(half + (known?.visible && u.target === v ? 0.22 : 0))
+  )
+    return false
   const firing = now - v.lastShot < 1.3
   const alerted =
     !!known?.visible ||
@@ -621,7 +632,8 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
   }
   u.mind.lastSeen = b.time
   const firing = b.time - v.lastShot < 1.45
-  const facingMe = facing(v, u, d) > 0.94
+  // Judge the direction of a weapon by the shoulders, even mid-glance.
+  const facingMe = facing(v, u, d, v.face) > 0.94
   c.cue = firing ? (facingMe ? 'Firing this way' : 'Firing') : v.moving ? 'Moving' : v.stance
   const obstructed = blocked(b, u, v)
   const preference =

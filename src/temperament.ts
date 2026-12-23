@@ -1,7 +1,7 @@
 import { observePost } from './perimeter'
 import { bond, takingRefuge } from './human'
 import { distance, sight, type Point } from './arena'
-import { eyeHeight } from './body'
+import { eyeHeight, gaze } from './body'
 import { visibleFraction } from './environment'
 import { clamp, last, type Temperament } from './model'
 import type { Battle, Unit } from './sim'
@@ -47,7 +47,11 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
   for (const v of b.units) {
     if (u === v || v.side !== u.side || v.down || v.reserve) continue
     const d = distance(u, v)
-    if (d > 18 || (d > 3 && Math.cos(Math.atan2(v.y - u.y, v.x - u.x) - u.face) < Math.cos(half)))
+    if (
+      d > 18 ||
+      ((b.revision >= 42 || d > 3) &&
+        Math.cos(Math.atan2(v.y - u.y, v.x - u.x) - gaze(u)) < Math.cos(half))
+    )
       continue
     const head = eyeHeight(v, b.time)
     if (!sight(b.boxes, b.terrain, u, v, eye, head) || d > range * visibleFraction(b, u, v, eye, head))
@@ -58,7 +62,7 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
       x: v.x,
       y: v.y,
       lift: v.lift,
-      face: v.face,
+      face: gaze(v),
       bond: b.revision >= 39 ? bond(b, u, v) : undefined,
       busy:
         b.revision >= 39 && (v.panickedUntil > b.time || takingRefuge(v))

@@ -861,6 +861,13 @@ export function Live({
       mark(undefined)
       requestReview((previous) => ({ tab: 'People', sequence: (previous?.sequence ?? 0) + 1 }))
     }
+    if (found && stop === 'glance') {
+      showMap()
+      camera.current = { x: subject.x, y: screenY(b, subject), zoom: 3.7 }
+      reportMiss(undefined)
+      requestReview((previous) => ({ tab: 'Contacts', sequence: (previous?.sequence ?? 0) + 1 }))
+      return
+    }
     if (found && stop === 'perimeter') {
       const guard = perimeterEvent(b, subject.side)!
       reset()

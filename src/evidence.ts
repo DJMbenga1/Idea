@@ -133,6 +133,7 @@ export function footRange(u: Unit, now: number, standing = true) {
       u.stress * 0.05 -
       (u.moving ? 3 : 0) +
       (u.trait === 'Watchful' ? 2 : 0) -
-      masking(u, now) * 8,
+      masking(u, now) * 8 -
+      (u.mind.headTurn != null && u.target ? (u.trait === 'Watchful' ? 1.5 : 3) : 0),
   )
 }

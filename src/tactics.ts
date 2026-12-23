@@ -1,3 +1,4 @@
+import { considerFlank, travelDirection } from './attention'
 import { incomingRecall } from './outlook'
 import { nearbySupport } from './social'
 import { alarm as startle, checkNerve, takingRefuge } from './human'
@@ -13,7 +14,7 @@ import { decide } from './judgment'
 import type { Battle, Unit } from './sim'
 export { hear, blocked } from './perception'
 
-export function turn(u: Unit, point: Point | undefined, dt: number) {
+export function turn(u: Unit, point: Point | undefined, dt: number, scanning = false) {
   if (!point) return true
   const desired = Math.atan2(point.y - u.y, point.x - u.x)
   const delta = Math.atan2(Math.sin(desired - u.face), Math.cos(desired - u.face))
@@ -23,6 +24,35 @@ export function turn(u: Unit, point: Point | undefined, dt: number) {
     (u.stance === 'Prone' ? 0.58 : 1) *
     (1 - u.pain * 0.003) *
     (0.8 + u.balance * 0.2)
+  if (u.mind.headTurn != null) {
+    // Lead with the eyes. During a running scan keep the torso closer to
+    // the route. Aimed fire still requires the weapon to finish turning.
+    const limit = u.stance === 'Prone' ? 0.52 : 0.96
+    const m = u.mind
+    const head = u.mind.headTurn
+    const turnTo = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+    const away = scanning && u.moving ? turnTo(desired - travelDirection(u)) : 0
+    // When looking straight back either shoulder works. Avoid switching
+    // shoulders every time a step takes us across the +/- pi boundary.
+    const glance = clamp(away * 0.72, -limit, limit) * clamp((Math.PI - Math.abs(away)) / 0.65, 0, 1)
+    const arc = turnTo(delta - glance)
+    let body = clamp(arc, -step, step)
+    if (scanning && dt > 0) {
+      const desiredRate = body / dt
+      m.scanRate += clamp(desiredRate - m.scanRate, -32 * dt, 32 * dt)
+      body = m.scanRate * dt
+      if (body * arc >= 0 && Math.abs(body) >= Math.abs(arc)) {
+        body = arc
+        m.scanRate = 0
+      }
+    } else m.scanRate = 0
+    u.face += body
+    // Cap the combined rotation of head and body. A fast turn of the
+    // shoulders must not double the observer's visual sweep speed.
+    const eyes = head + clamp(turnTo(delta - head), -step, step)
+    m.headTurn = clamp(eyes - body, -limit, limit)
+    return Math.abs(delta - body) < 0.001 && Math.abs(m.headTurn) < 0.01
+  }
   u.face += clamp(delta, -step, step)
   return Math.abs(delta) <= step + 0.001
 }
@@ -65,6 +95,7 @@ export function think(b: Battle, u: Unit) {
   u.pinned = (pinned && !takingRefuge(u)) || u.panickedUntil > now
   updateSquad(b, u)
   decide(b, u, supported)
+  if (b.revision >= 42) considerFlank(b, u)
   const behind = !!u.cover && distance(u, u.cover) < 0.2
   const breakSight =
     b.revision >= 34 &&
@@ -100,7 +131,17 @@ export function think(b: Battle, u: Unit) {
   if (!shouldDuck && (u.mind.peekUntil > now || u.mind.raisedUntil > now)) next = 'Standing'
   if (hurt && !shouldDuck)
     next = u.injury === 'leg' && !u.cover && now - u.woundTime < 1.6 ? 'Prone' : 'Crouching'
-  if (!treating) changeStance(u, next, now, b.terrain)
+  // Let a movement finish before reversing it on the next scan. A hit,
+  // a duck for safety or a deliberate peek can interrupt the transition.
+  const settle =
+    b.revision >= 42 &&
+    u.previousStance &&
+    now - u.stanceAt < (u.trait === 'Methodical' ? 0.62 : 0.48) &&
+    !shouldDuck &&
+    !hurt &&
+    u.mind.peekUntil <= now &&
+    u.mind.raisedUntil <= now
+  if (!treating && !settle) changeStance(u, next, now, b.terrain)
   if (u.pinned && !previousPin) b.log(b.name(u) + ' · Pinned down', u.side ? 'neutral' : 'bad', u)
 }
 export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: number) {

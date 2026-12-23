@@ -4,7 +4,7 @@ import { activeCall, taskName } from './cooperation'
 import { relevance } from './memory'
 import { visibleFraction } from './environment'
 import { elevation, sight, inside, intersect, distance, type Point } from './arena'
-import { eyeHeight } from './body'
+import { eyeHeight, gaze } from './body'
 import { last } from './model'
 import { bearing, certainty, senses, spread, tag } from './perception'
 import type { Battle, Unit } from './sim'
@@ -60,7 +60,7 @@ export function field(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: Point) 
   g.beginPath()
   g.moveTo(u.x, y)
   for (let i = 0; i <= 112; i++) {
-    const a = u.face - half + (2 * half * i) / 112
+    const a = gaze(u) - half + (2 * half * i) / 112
     const dx = range * Math.cos(a),
       dy = range * Math.sin(a)
     let end = 1
@@ -262,6 +262,33 @@ export function annotate(
   if (!perception || u.down) {
     g.restore()
     return
+  }
+  if (b.revision >= 42) {
+    // The selection ring is projected at ground level. Gold marks the torso,
+    // cyan the centre of the visual arc, including during a moving glance.
+    g.save()
+    g.translate(u.x, y)
+    g.scale(1, 0.715)
+    for (const [angle, color] of [
+      [u.face, gold],
+      [gaze(u), cyan],
+    ] as const) {
+      g.save()
+      g.rotate(angle)
+      g.beginPath()
+      const size = Math.max(7 / scale, 0.32)
+      g.moveTo(r + size * 1.5, 0)
+      g.lineTo(r - size * 0.4, -size)
+      g.lineTo(r - size * 0.4, size)
+      g.closePath()
+      g.strokeStyle = '#061814'
+      g.lineWidth = 2 / scale
+      g.stroke()
+      g.fillStyle = color
+      g.fill()
+      g.restore()
+    }
+    g.restore()
   }
   if (u.moving && u.path.length) {
     g.save()

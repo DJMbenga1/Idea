@@ -1,3 +1,4 @@
+import { checkingFlank, travelDirection } from './attention'
 import { planPerimeter } from './perimeter'
 import { aggression, chooseWeapon, seekSafety } from './readiness'
 import { confidenceBonus } from './human'
@@ -853,7 +854,7 @@ export function lookAt(b: Battle, u: Unit) {
     return { x: u.x + Math.cos(angle) * 10, y: u.y + Math.sin(angle) * 10 }
   }
   if (!c && u.mind.watch && b.time < u.mind.watch.until) return u.mind.watch.point
-  const ahead = u.moving ? u.heading : u.side ? Math.PI : 0
+  const ahead = u.moving ? travelDirection(u) : u.side ? Math.PI : 0
   let angle = ahead,
     offset = u.mind.sweep
   const keepWatching = b.revision >= 34 ? b.time < u.mind.peekUntil : !u.moving
@@ -960,6 +961,8 @@ export function intention(b: Battle, u: Unit) {
           ? u.human.response.detail
           : u.human.momentum!.detail,
     }
+  const check = checkingFlank(b, u)
+  if (check) return { title: 'Check flank', reason: check.reason }
   if (u.state === 'Raising weapon')
     return {
       title: 'Clear the obstacle',

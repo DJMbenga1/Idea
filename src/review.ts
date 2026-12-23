@@ -20,6 +20,7 @@ export const stops = [
   'command',
   'rally',
   'perimeter',
+  'glance',
   'repeat',
   'sighting',
   'sound',
@@ -122,6 +123,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       return b.handovers.some(
         (h) => h.side === u.side && (h.at === b.time || h.candidates.some((c) => c.received === b.time)),
       )
+    case 'glance':
+      return b.revision >= 42 && !u.down && m.glanceAt === b.time
     case 'perimeter':
       return !!perimeterEvent(b, u.side)
     case 'rally':
