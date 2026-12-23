@@ -108,6 +108,18 @@ Existing recordings keep their original plans. New deployments record the sector
 
 Run `npm run campaign-warfare` for 14 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 28 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. It also requires a successful road reopening.
 
+## Combat v0.12.2 · Campaign patrols
+
+U.S. and Soviet patrols now use the same six combat roles as your company. Assault troops lead the push, riflemen support the line, gunners suppress contacts and marksmen cover longer lanes. Medics carry a reusable trauma bag and three dressings. Demolition specialists carry two charges for clearing obstacles. Each army supplies its own equipment.
+
+On Moderate and High risk contracts, count the whole patrol, including reserves.
+
+- **Three soldiers** cover assault, rifleman and either marksman or gunner duties.
+- **Four or five soldiers** prioritize a demolition specialist when attacking your position and a medic when defending theirs. Five soldiers on High risk bring both specialists.
+- **Six or more soldiers** cover all six roles. At ten soldiers the patrol adds another specialist for its objective.
+
+Low risk patrols and the scripted Lifeline rescue keep their original equipment. Press **T** for Shortwave and assign the watch to your client’s station. Confirmed briefings list medic and demolition numbers alongside weapons and armour. The after-action report shows the patrol’s original equipment even if you went in without a watch.
+
 ## Combat v0.12.1 · Squad AI and combat roles
 
 Try **Playground → Six roles → Start battle** with **Adaptive squad** and **Reports + cover**. Select a soldier and open **Inspector → Intent** to see how their assignment, surroundings and temperament affect the decision. Open **Team → Cover** to review the route and supporting shots.
@@ -597,7 +609,7 @@ The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring
 - **Pick a client each morning.** Outside a second-stage commitment each army offers two contracts, including one against a two-person patrol. On day one, choose Dustfall for the U.S. Army or Sawmill for the Soviet Army. You can switch clients the next day. The four sectors rotate through the risk levels, with 12 named operations in total.
 - **Watch the front.** On capture, escort, facility, recovery and village assignments, victory puts the sector under the client's control. Defeat or withdrawal gives it to the opposing army. A timeout leaves it contested. Other tasks leave control unchanged.
 - **Manage both rates.** Winning adds two standing points with the client and subtracts one with the enemy. Losses cost one point with the client. A partial rescue preserves standing. Each point changes that army’s payout by 5% of base pay, capped at ±20%. Resting leaves both rates unchanged unless you abandon a second stage. The briefing previews a win and each report preserves its own rates.
-- **Command by radio.** American patrols use CAR-15s and M14s. Soviet patrols use AKMs and RPKs. Your company can equip weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
+- **Command by radio.** American patrols favour CAR-15s and M14s. Soviet patrols favour AKMs and RPKs. Mixed patrols and your company can use weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify the PMC under either contract.
 - **Save locally.** The campaign uses a separate browser save named `blackridge.company.1986.v1`. The 2005 save stays intact. The playground still uses its own settings.
 
 ## Soldier appearances
@@ -782,7 +794,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.12.1.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.12.2.
 
 ## Physical reality in 0.6.12
 
@@ -1034,7 +1046,7 @@ Open **Review contract** on Operation Dustfall. Choose a field leader, route, in
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. Operations can continue indefinitely after that.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.12.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.12.1. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.12.1 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.12.2. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

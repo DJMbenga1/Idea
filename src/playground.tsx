@@ -1593,7 +1593,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Squad AI and combat roles</option>
+                  <option value={campaignRules}>v{campaignRules} — Mixed patrols</option>
+                  <option value="0.12.1">v0.12.1 — Squad AI and combat roles</option>
                   <option value="0.12.0">v0.12.0 — Fire and movement</option>
                   <option value="0.11.1">v0.11.1 — Combat personalities</option>
                   <option value="0.11.0">v0.11.0 — Cover and movement</option>

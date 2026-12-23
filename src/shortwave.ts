@@ -2,7 +2,16 @@ import { reliefSize } from './warfare'
 import { roadReport } from './frontline'
 import { warning, requisition } from './civilDefence'
 import type { Company, Report } from './campaign'
-import { patrolKit, type Mission, type Route, clamp, random, weapons } from './model'
+import {
+  campaignRules,
+  patrolKit,
+  type Rules,
+  type Mission,
+  type Route,
+  clamp,
+  random,
+  weapons,
+} from './model'
 import { orders } from './operations'
 import { forecast } from './environment'
 import { forecastText } from './weather'
@@ -162,17 +171,31 @@ export function outlook(c: Company, m: Mission) {
     : sky.light + ' · ' + sky.weather + ' at departure'
 }
 
-export function fieldNote(m: Mission) {
+export function fieldNote(m: Mission, rules: Rules = campaignRules) {
   const models = new Map<number, number>()
-  let armour = 0
+  let armour = 0,
+    medics = 0,
+    demolition = 0
   for (let i = 0; i < m.count; i++) {
-    const kit = patrolKit(m, i)
+    const kit = patrolKit(m, i, rules)
+    if (kit.medic) medics++
+    if (kit.demolition) demolition++
     models.set(kit.gun, (models.get(kit.gun) ?? 0) + 1)
     if (kit.plates) armour++
   }
   const arms = [...models].map(([id, n]) => n + ' × ' + weapons[id].name).join(' · ')
   const relief = m.front && reliefSize(m.count) ? ' · Reserves by ' + m.front.reliefAt + 's' : ''
-  return m.patrol + ' approach · ' + arms + (armour ? ' · ' + armour + ' in body armour' : '') + relief
+  return (
+    m.patrol +
+    ' approach · ' +
+    arms +
+    (medics ? ' · ' + medics + (medics === 1 ? ' medic' : ' medics') : '') +
+    (demolition
+      ? ' · ' + demolition + (demolition === 1 ? ' demolition specialist' : ' demolition specialists')
+      : '') +
+    (armour ? ' · ' + armour + ' in body armour' : '') +
+    relief
+  )
 }
 
 export function previous(c: Company) {

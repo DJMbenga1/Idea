@@ -273,7 +273,9 @@ function DutyWatch({
                     local.location +
                     ', plus wind and front forecasts across the district.'
                   : files.length
-                    ? 'Check enemy numbers, weapons and approach for ' + target + ' assignments.'
+                    ? 'Check enemy numbers, weapons, specialists and approach for ' +
+                      target +
+                      ' assignments.'
                     : 'No contracts from this office during your current commitment.'}
               </p>
             )}
