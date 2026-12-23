@@ -479,7 +479,7 @@ export function radioMap(
     y: (sy(p) - cam.y) * scale + height / 2,
   })
   const find = (id: number) => b.units.find((v) => v.s.id === id)!
-  const name = (id: number) => find(id).s.name.split(' ').at(-1)!
+  const name = (id: number) => last(find(id).s)
   const origin = screen(c.origin),
     target = screen(c.point)
   g.save()

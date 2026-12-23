@@ -24,9 +24,19 @@ import { ambition, assignPair, coaching, lessons } from './growth'
 import { chapters, downloadBook } from './serviceBook'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, X, Star, ChevronUp, Search, ArrowUpRight } from 'lucide-react'
+import { SoldierName } from './soldierName'
 import { Inspection } from './inspection'
 import { Avatar, Focus, type UI } from './ui'
-import { available, bankrupt, counsel, counsellingCost, hire, payroll, strength } from './campaign'
+import {
+  available,
+  bankrupt,
+  counsel,
+  counsellingCost,
+  hire,
+  payroll,
+  renameSoldier,
+  strength,
+} from './campaign'
 import { armies, cash, clock, date, last, places, role, weapons, type Soldier } from './model'
 import {
   biography,
@@ -130,11 +140,15 @@ function Identity(p: Props) {
     <header className="fileHead">
       <Avatar s={s} />
       <div className="fileIdentity">
-        <div>
+        <div className="fileRank">
           {candidate ? 'Applicant' : ranks[f.grade]} <span>/</span>{' '}
           {active ? role(s, ui.c.leader) : biography(s).specialty}
         </div>
-        <h1>{s.name}</h1>
+        <SoldierName
+          heading="h1"
+          name={s.name}
+          onRename={(name) => ui.change((c) => renameSoldier(c, s.id, name))}
+        />
         <p>
           {s.origin} · Age {s.age} · {personality(s)}
         </p>
@@ -993,7 +1007,7 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
           <div className="fileItem">
             <time>{date(1)}</time>
             <b>Founding partners</b>
-            <small>Voss and Hayes arrived in Drevnik as close friends.</small>
+            <small>The founding partners arrived in Drevnik as close friends.</small>
           </div>
         )}
       </section>

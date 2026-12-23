@@ -59,6 +59,7 @@ import {
   suspended,
   trainingLimit,
   rememberWound,
+  memberById,
   restoreCareers,
   type File,
 } from './career'
@@ -72,6 +73,7 @@ import {
   armies,
   clamp,
   last,
+  normalizeSoldierName,
   soldier,
   rank,
   type Soldier,
@@ -161,6 +163,7 @@ export type Prisoner = {
 }
 export interface Company {
   companyName: string
+  customSoldierNames?: true
   freight?: Manifest[]
   management: Management
   world: World
@@ -198,6 +201,14 @@ export function normalizeCompanyName(input: string) {
 }
 const defaultCompany = 'Field Services Ltd'
 
+export function renameSoldier(c: Company, id: number, input: string) {
+  const s = memberById(c, id)
+  const name = normalizeSoldierName(input)
+  if (!s || c.battle || !name || s.name === name) return
+  s.name = name
+  c.customSoldierNames = true
+}
+
 // The first 1986 build saved full names in messages, accounts and replay plans
 // as well as in the squad. Keep its IDs, attributes and battle history intact.
 const formerNames: Record<string, string> = {
@@ -226,21 +237,25 @@ export function loadPreviousCompany(raw: string): Company {
   }
   return loadCompany(raw)
 }
+function readCompany(raw: string): Company | null {
+  const saved = JSON.parse(raw)
+  // Old builds wrote names into reports and messages too. Once a player can
+  // supply those names, even an exact match may be intentional.
+  const legacy = /\b(?:(?:Anja|Amina|Nora|Mira|Awa|Maeve)(?= )|Vardania\b|Blackridge\b)/g
+  if (saved?.customSoldierNames || raw.search(legacy) === -1) return saved
+  return JSON.parse(raw, (key, value) => {
+    if (key === 'companyName' || typeof value !== 'string') return value
+    return value.replace(legacy, (name: string, offset: number) => {
+      if (name === 'Vardania') return 'Drevnik'
+      if (name !== 'Blackridge') return formerNames[name]
+      if (key === 'from') return 'HQ'
+      return !offset || value.slice(offset - 2, offset) === '. ' ? 'The company' : 'the company'
+    })
+  })
+}
 export function loadCompany(raw: string | null): Company {
   if (!raw) return createCompany()
-  const c = restoreCareers(
-    JSON.parse(raw, (key, value) => {
-      // Player-entered names are never part of historical text migrations.
-      if (key === 'companyName' || typeof value !== 'string') return value
-      return value
-        .replace(/\b(Anja|Amina|Nora|Mira|Awa|Maeve)(?= )/g, (name) => formerNames[name])
-        .replace(/\bVardania\b/g, 'Drevnik')
-        .replace(/\bBlackridge\b/g, (_, offset) => {
-          if (key === 'from') return 'HQ'
-          return !offset || value.slice(offset - 2, offset) === '. ' ? 'The company' : 'the company'
-        })
-    }) ?? createCompany(),
-  )
+  const c = restoreCareers(readCompany(raw) ?? createCompany())
   for (const s of [...c.team, ...(c.captives ?? []).map((v) => v.soldier)])
     if (c.files[s.id]) recoverMemories(c, s, c.files[s.id])
   c.companyName = normalizeCompanyName(c.companyName ?? '') || defaultCompany

@@ -60,6 +60,7 @@ import {
 } from './model'
 import { Avatar, Modal, modes } from './ui'
 import { Live } from './live'
+import { SoldierName } from './soldierName'
 import { Inspection } from './inspection'
 import { Preview } from './view'
 import { fits, piece, type Placement } from './arena'
@@ -418,7 +419,12 @@ function Team({
             <div className="profile">
               <Avatar s={operator} />
               <div>
-                <h3>{operator.name}</h3>
+                <SoldierName
+                  key={operator.id}
+                  heading="h3"
+                  name={operator.name}
+                  onRename={(name) => update(editing, { name })}
+                />
                 <p>
                   {operator.appearance ? forceNames[force] : operator.origin} · {operator.ops}{' '}
                   deployments
@@ -444,7 +450,7 @@ function Team({
                   <select
                     id="identity"
                     value={selected.face}
-                    onChange={(e) => update(editing, { face: +e.target.value })}
+                    onChange={(e) => update(editing, { face: +e.target.value, name: undefined })}
                   >
                     {Array.from({ length: 16 }, (_, i) => (
                       <option
@@ -452,7 +458,7 @@ function Team({
                         value={i}
                         disabled={roster.some((p, j) => j !== editing && p.face === i)}
                       >
-                        {soldier(i).name}
+                        {roster.find((p) => p.face === i)?.name ?? soldier(i).name}
                       </option>
                     ))}
                   </select>

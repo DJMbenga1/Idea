@@ -127,6 +127,7 @@
   width: 100%;
 }
 .member {
+  min-width: 0;
   flex: 1;
   justify-content: flex-start;
 }
@@ -266,6 +267,10 @@
   min-height: min(530px, 72vh);
   gap: 12px;
   min-width: 0;
+}
+.editSettings .profile > div {
+  min-width: 0;
+  flex: 1;
 }
 .editSettings .segments button {
   padding-inline: 6px;
