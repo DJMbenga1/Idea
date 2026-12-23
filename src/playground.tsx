@@ -42,6 +42,7 @@ import {
   campaignRules,
   soldierRole,
   warfareRules,
+  warfareVersions,
   livingRules,
   type Rules,
   armies,
@@ -92,6 +93,7 @@ import {
   toPlan,
   changeSquad,
 } from './scenario'
+import { tendencies } from './temperament'
 import { personalities } from './judgment'
 const key = 'blackridge.playground.v2'
 const fieldSetup = () => defaults(daylight)
@@ -115,6 +117,7 @@ function Team({
   change,
   medical,
   specialists,
+  newTactics,
   personal,
   lived,
   relations,
@@ -127,6 +130,7 @@ function Team({
   school: boolean
   relations: boolean
   lived: boolean
+  newTactics: boolean
   personal: boolean
   medical: boolean
   specialists: boolean
@@ -464,7 +468,9 @@ function Team({
               <Shield size={15} />
               {selected.plates ? 'Remove vest' : 'Equip vest'}
             </button>
-            <p className="personalityNote">{personalities[selected.trait]}</p>
+            <p className="personalityNote">
+              {newTactics ? tendencies[selected.trait] : personalities[selected.trait]}
+            </p>
             {lived && (
               <div className="historyEditor">
                 {nights && (
@@ -1587,7 +1593,11 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Six combat roles</option>
+                  <option value={campaignRules}>v{campaignRules} — Squad AI and combat roles</option>
+                  <option value="0.12.0">v0.12.0 — Fire and movement</option>
+                  <option value="0.11.1">v0.11.1 — Combat personalities</option>
+                  <option value="0.11.0">v0.11.0 — Cover and movement</option>
+                  <option value="0.10.3">v0.10.3 — Six combat roles</option>
                   <option value="0.10.2">v0.10.2 — Specialist kits</option>
                   <option value="0.10.1">v0.10.1 — Combat roles</option>
                   <option value="0.10.0">v0.10.0 — Emergent warfare</option>
@@ -1830,7 +1840,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   school={school}
                   relations={school || version === '0.9.3'}
                   personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
-                  specialists={version === campaignRules || version === '0.10.2'}
+                  specialists={warfareRules(version) && warfareVersions[version].roles >= 2}
+                  newTactics={warfareRules(version) && warfareVersions[version].revision >= 35}
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

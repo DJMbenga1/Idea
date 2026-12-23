@@ -1,3 +1,5 @@
+import { breachAvailable } from './demolition'
+import { crossingPace, observationTime } from './temperament'
 import { integrityAt } from './destruction'
 import { clear, distance, radius, sight, inside, type Box, type Point } from './arena'
 import { certainty, currentContact, experience } from './perception'
@@ -43,16 +45,278 @@ function route(b: Battle, u: Unit, p: Point, reach: number) {
 function along(a: Point, b: Point, t: number) {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, lift: a.lift }
 }
-export function shelter(b: Battle, u: Unit, hurt: boolean) {
-  const primary = currentContact(u)
+export function stops(u: Unit, box: Box, primary: Point, reach: number): Point[] {
+  const mid = box.x + box.w * 0.5,
+    cy = box.y + box.d * 0.5
+  if (distance(u, { x: mid, y: cy }) > reach + Math.max(box.w, box.d)) return []
+  const x = primary.x > mid ? box.x - 0.82 : box.x + box.w + 0.82
+  const y = primary.y > cy ? box.y - 0.82 : box.y + box.d + 0.82
+  return [
+    { x, y: box.y + 0.18 },
+    { x, y: box.y + box.d - 0.18 },
+    { x, y: cy },
+    { x: box.x + 0.18, y },
+    { x: box.x + box.w - 0.18, y },
+    { x: mid, y },
+  ]
+}
+
+// Before contact, bound toward the assigned lane. A line from the far side
+// of the objective is a terrain test only. It never enters sensory memory.
+function approachCover(b: Battle, u: Unit, lane: Point) {
+  const axis = { x: b.center.x + (u.side ? -18 : 18), y: b.center.y }
+  const pace = b.revision >= 35 ? crossingPace(u) : 0
+  const reach = (b.mode(u) === 'Advance' ? 14 : 11) + Math.max(0, pace) * 2
+  const remaining = distance(u, u.goal)
+  const mates = b.units.filter((v) => v !== u && v.side === u.side && !v.down && !v.reserve && !v.lift)
+  const options: Shelter[] = []
+  for (const box of b.boxes) {
+    if (box.upper || box.part === 'deck' || box.part === 'lintel' || box.part === 'door') continue
+    for (const p of stops(u, box, axis, reach)) {
+      const length = distance(u, p)
+      const progress = remaining - distance(p, u.goal)
+      if (
+        length > reach ||
+        progress < 2 ||
+        length - progress > 2.8 ||
+        !b.bounds.contains(p) ||
+        !protects(b, box, p, axis) ||
+        !clear(b.boxes, u, p, 0, 0.4)
+      )
+        continue
+      const detour = length + distance(p, lane) - distance(u, lane)
+      if (
+        detour > 4.5 ||
+        mates.some((v) => distance(v, p) < 1.65 || (v.cover && distance(v.cover, p) < 2))
+      )
+        continue
+      const weak = box.kind === 'wood' || box.kind === 'tree' || (integrityAt(box, p) ?? Infinity) < 1
+      const view = sight(b.boxes, b.terrain, p, axis, 1.64, 1.3)
+      const factors = {
+        ...(b.revision >= 35
+          ? {
+              'Preferred crossing length': -pace * length * 0.85,
+              'Sturdy shelter': weak && u.trait === 'Cautious' ? 2.5 : 0,
+              'Clear lane ahead': view && u.trait === 'Methodical' ? -2 : 0,
+              'Stay near the team':
+                u.trait === 'Protective' &&
+                u.mind.allies.length &&
+                !u.mind.allies.some((a) => distance(a, p) < 9)
+                  ? 3
+                  : 0,
+            }
+          : {}),
+        'Lane detour': detour * 1.6,
+        'Fragile cover': weak ? 1.5 : 0,
+        'Limited view': view ? 0 : 1.8,
+        'Forward progress': -progress * 0.45,
+      }
+      const cost = Object.values(factors).reduce((n, v) => n + v, 0)
+      options.push({
+        box,
+        point: p,
+        length,
+        kind: names[box.kind],
+        cost,
+        factors,
+        exposure: 0,
+        protectedFrom: 0,
+        threats: 0,
+        changing: false,
+        weak,
+      })
+    }
+  }
+  if (options.length) return review(b, u, options)
+}
+
+// Compare the next few metres of the ordinary route with a diversion to
+// shelter. Only this soldier's recent estimates can make a crossing risky.
+function exposedAdvance(b: Battle, u: Unit, destination: Point) {
+  const next =
+    u.path.at(-1) === destination
+      ? u.path[0]
+      : clear(b.boxes, u, destination, 0, 0.38)
+        ? destination
+        : b.paths.find(u, destination)[0]
+  if (!next) return 0
+  const end = Math.min(1, 5 / Math.max(0.1, distance(u, next)))
+  let exposure = 0
+  for (const c of u.mind.contacts) {
+    if (!c.visible && b.time - c.at > 2.5) continue
+    const weight = certainty(c, b.time)
+    for (const t of [0.25, 0.6, 1]) {
+      if (sight(b.boxes, b.terrain, along(u, next, end * t), c, 1.35, 1.45)) exposure += weight / 3
+    }
+    if (exposure >= 1.5) return 1.5
+  }
+  return exposure
+}
+
+type Approach = { fresh: boolean; danger: boolean; urgent: boolean; lane: Point }
+
+// The direction worth sheltering from can differ from the visible target.
+// A near miss gives a bearing, never an identity or permission to fire.
+function coverThreat(b: Battle, u: Unit) {
+  const focus = currentContact(u)
+  if (b.revision < 34 || !focus || b.time - u.lastThreat >= 2.3) return focus
+  let threat = focus
+  for (const c of u.mind.contacts) {
+    if (c.cue !== 'Incoming fire' || b.time - c.at >= 2.3) continue
+    if (threat.cue !== 'Incoming fire' || c.at > threat.at) threat = c
+  }
+  return threat
+}
+
+export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: Approach) {
+  const m = u.mind,
+    t = m.team,
+    now = b.time
+  const threat = coverThreat(b, u)
+  const tactical = b.revision >= 34
+  const mode = b.mode(u)
+  const retiring = b.war?.retreat?.side === u.side
+  if (tactical) {
+    if (mode === 'Hold') m.holdPoint ??= { x: u.x, y: u.y }
+    else m.holdPoint = undefined
+    if (threat && m.primary !== m.lastFocus) u.nextCover = now
+    if (u.cover && m.shelter && distance(u, u.cover) < 0.2) m.lastStop = { ...u.cover, at: now }
+  }
+  const scout =
+    tactical &&
+    !threat &&
+    mode !== 'Hold' &&
+    !retiring &&
+    !urgent &&
+    !u.lift &&
+    !u.stair &&
+    !u.aid &&
+    !u.drag &&
+    u.mag + u.ammo > 0 &&
+    !u.post &&
+    t.support == null &&
+    t.covering == null &&
+    !t.requests.length &&
+    !b.plan.triageDrill &&
+    !b.plan.mission.rescue &&
+    !breachAvailable(b, u)
+  if (u.cover) {
+    const normal = (mode === 'Advance' ? 0.55 : 1.15) + (u.slot % 3) * 0.18
+    const pause = b.revision >= 35 ? observationTime(u, normal) : normal
+    const busy = b.revision >= 35 && (u.reload > 0 || (m.watch?.ally != null && m.watch.until > now))
+    const checked = !busy && m.settledAt >= 0 && now - m.settledAt >= pause
+    const changed = tactical && (retiring || (m.coverGoal && m.coverGoal !== u.goal))
+    const invalid =
+      m.shelter &&
+      (!b.boxes.includes(m.shelter) ||
+        (threat &&
+          (tactical
+            ? !protects(b, m.shelter, u.cover, threat)
+            : clear([m.shelter], u.cover, threat, 0.59))))
+    if (
+      (!threat && (!scout || !m.shelter || checked)) ||
+      changed ||
+      invalid ||
+      now >= u.leaveAt ||
+      !clear(b.boxes, u.cover, u.cover, 0, 0.38)
+    ) {
+      u.cover = undefined
+      m.shelter = undefined
+      m.coverKind = ''
+      u.path = []
+      u.nextCover = tactical ? (threat ? now : now + 0.45) : now + (danger ? 0.25 : 1.9)
+    }
+  }
+  let candidate: Shelter | undefined
+  const committed =
+    b.revision >= 36 &&
+    !danger &&
+    ((t.covering != null && b.signals[t.covering].fire) ||
+      (t.support != null && b.signals[t.support].fire))
+  if (!committed && !u.aid && !u.pinned && !u.cover && now >= u.nextCover) {
+    if (threat && (!tactical || (!retiring && (threat.visible || fresh || danger)))) {
+      u.nextCover = now + (danger ? 0.52 : 1.05)
+      candidate = shelter(b, u, danger, threat)
+    } else if (
+      scout &&
+      (distance(u, b.center) > radius || b.plan.elimination) &&
+      distance(u, u.goal) > 4
+    ) {
+      u.nextCover = now + 0.65
+      candidate = approachCover(b, u, lane)
+    }
+  }
+  // A wall can still stop rounds after it has become a dead end for observation.
+  // Change angle only towards a last *seen* contact when a standing peek fails.
+  if (
+    b.revision >= 35 &&
+    u.cover &&
+    m.shelter &&
+    m.settledAt >= 0 &&
+    now >= u.nextCover &&
+    !danger &&
+    !urgent &&
+    !retiring &&
+    !u.aid &&
+    !u.drag &&
+    !u.pinned &&
+    !u.jam &&
+    !u.post &&
+    !t.requests.length &&
+    t.support == null &&
+    t.covering == null &&
+    t.duty == null &&
+    mode !== 'Hold' &&
+    u.trait !== 'Cautious' &&
+    threat?.source === 'Sight' &&
+    !threat.visible &&
+    threat.lastLost != null &&
+    now - threat.lastLost < 3.2 &&
+    distance(u, threat) > 10 &&
+    now - m.settledAt >= (u.trait === 'Assertive' ? 0.35 : 0.8) &&
+    !sight(b.boxes, b.terrain, u, threat, 1.66, 1.4)
+  ) {
+    u.nextCover = now + 1.2
+    candidate = shelter(b, u, false, threat, true)
+  }
+  const exposed =
+    tactical && mode !== 'Hold' && threat && (threat.visible || fresh || now - u.lastThreat < 2.3)
+      ? exposedAdvance(b, u, t.leg?.point ?? lane)
+      : 0
+  return { point: candidate?.point ?? u.cover, candidate, exposed, scout, threat }
+}
+
+// Require the selected obstacle itself to obstruct the low sight line.
+// Earlier recordings tested the whole scene, including unrelated obstacles.
+function protects(b: Battle, box: Box, p: Point, from: Point) {
+  return (
+    !clear([box], p, { x: from.x, y: from.y, lift: p.lift }, 0.59) &&
+    !sight(b.revision >= 34 ? [box] : b.boxes, b.terrain, p, from, 0.73, 1.45)
+  )
+}
+
+export function shelter(
+  b: Battle,
+  u: Unit,
+  hurt: boolean,
+  primary = currentContact(u),
+  changeAngle = false,
+) {
   if (!primary || u.stair) return
   const room = u.lift ? b.paths.stairs.find((s) => inside(s.home, u))?.home : undefined
   if (u.lift && !room) return
   const field = u.s.stats.Fieldcraft,
     mode = b.mode(u),
     cautious = u.trait === 'Cautious'
+  const tactical = b.revision >= 34
   const here = distance(u, b.center)
-  const reach = mode === 'Hold' ? 5 : Math.min(16, 6 + field * 0.48 + experience(u) * 2)
+  const reach = changeAngle
+    ? u.trait === 'Assertive'
+      ? 7
+      : 5
+    : mode === 'Hold'
+      ? 5
+      : Math.min(16, 6 + field * 0.48 + experience(u) * 2)
   const mates = b.units.filter((v) => v !== u && v.side === u.side && !v.down && !v.reserve)
   const contacts = [
     primary,
@@ -74,39 +338,38 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
   for (const box of b.boxes) {
     if (!!box.upper !== !!u.lift || box.part === 'deck' || box.part === 'lintel' || box.part === 'door')
       continue
-    const mid = box.x + box.w * 0.5,
-      cy = box.y + box.d * 0.5
-    if (distance(u, { x: mid, y: cy }) > reach + Math.max(box.w, box.d)) continue
-    const x = primary.x > mid ? box.x - 0.82 : box.x + box.w + 0.82
-    const y = primary.y > cy ? box.y - 0.82 : box.y + box.d + 0.82
-    const points: Point[] = [
-      { x, y: box.y + 0.18 },
-      { x, y: box.y + box.d - 0.18 },
-      { x, y: cy },
-      { x: box.x + 0.18, y },
-      { x: box.x + box.w - 0.18, y },
-      { x: mid, y },
-    ]
+    const points = stops(u, box, primary, reach)
     for (const p of points) {
       if (room) {
         if (!inside(room, p, 0.8)) continue
         p.lift = u.lift
       }
       if (distance(u, p) > reach || !b.bounds.contains(p)) continue
+      if (tactical) {
+        const { holdPoint, lastStop } = u.mind
+        if (holdPoint && distance(holdPoint, p) > 5) continue
+        // A weak, repeated report must not pull a mover back to the same stop.
+        if (
+          !hurt &&
+          !primary.visible &&
+          lastStop &&
+          b.time - lastStop.at < 4 &&
+          distance(lastStop, p) < 2.5
+        )
+          continue
+      }
       const forward = distance(p, b.center) - here
-      if (!hurt && mode === 'Advance' && forward > -0.6) continue
+      // An exposed advancing soldier can step sideways or back into safety.
+      if (!hurt && mode === 'Advance' && forward > (tactical ? 3 : -0.6)) continue
       if (!hurt && !b.plan.elimination && here < radius && distance(p, b.center) > radius) continue
-      if (
-        clear([box], p, { ...primary, lift: p.lift }, 0.59) ||
-        !clear(b.boxes, p, p, 0, 0.39) ||
-        sight(b.boxes, b.terrain, p, primary, 0.73, 1.45)
-      )
-        continue
+      if (!protects(b, box, p, primary) || !clear(b.boxes, p, p, 0, 0.39)) continue
       if (mates.some((m) => distance(m, p) < 1.45 || (m.cover && distance(m.cover, p) < 1.85))) continue
       const path = route(b, u, p, reach)
       if (!path) continue
       const { via, length } = path
       const hidden = !sight(b.boxes, b.terrain, p, primary, 1.66, 1.4)
+      const firingPosition = tactical && !hidden && sight(b.boxes, b.terrain, p, primary, 1.43, 1.05)
+      if (changeAngle && !firingPosition) continue
       const weakness =
         (box.kind === 'wood' ? 1.4 : box.kind === 'tree' ? 1.1 : 0) +
         ((integrityAt(box, p) ?? Infinity) < 1 ? 2 : 0)
@@ -142,11 +405,28 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
         exposure += seen / samples
         for (const s of old) if (distance(q, s) < 12) warning += relevance(s, b.time) / samples
       }
+      if (changeAngle && (protectedFrom < threats.length || exposure * length > 2.5)) continue
       const isolated =
         u.trait === 'Protective' &&
         mates.some((m) => distance(m, u) < 12) &&
         !mates.some((m) => distance(m, p) < 9)
       const factors = {
+        ...(tactical
+          ? {
+              Crossfire: exposed * 4,
+              'Protected firing position': !hurt && firingPosition ? -3 : 0,
+              'Time in the open': exposure * length * (hurt ? 0.68 : 0.32),
+              'Unstable protection': changing ? 2.5 : 0,
+            }
+          : {}),
+        ...(b.revision >= 35 && !hurt
+          ? {
+              'Keep a clear shot': firingPosition && u.trait === 'Methodical' ? -3 : 0,
+              'Avoid a long crossing': u.trait === 'Cautious' ? exposure * length * 0.6 : 0,
+              'Close behind cover':
+                u.trait === 'Assertive' && exposure < 0.4 ? Math.min(0, forward) * 0.55 : 0,
+            }
+          : {}),
         ...(b.environment ? { Vegetation: -b.environment.density(p) * 1.8 } : {}),
         Distance: length * (hurt ? 0.86 : 0.46),
         'Fragile cover': weakness,
@@ -176,6 +456,10 @@ export function shelter(b: Battle, u: Unit, hurt: boolean) {
       })
     }
   }
+  if (!changeAngle || options.length) return review(b, u, options)
+}
+
+function review(b: Battle, u: Unit, options: Shelter[]) {
   options.sort((a, b) => a.cost - b.cost)
   // Keep distinct stops for comparison, without references to mutable terrain.
   const choices: RouteOption[] = []

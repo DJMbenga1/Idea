@@ -5,7 +5,7 @@ import { knownDown } from './cooperation'
 import type { Battle, Unit } from './sim'
 
 export function rifleman(b: Battle, u: Unit) {
-  return b.revision >= 33 && combatRole(b, u) === 'Rifleman'
+  return b.roleRevision >= 3 && combatRole(b, u) === 'Rifleman'
 }
 
 // The roster is known. A missing specialist only changes plans after a

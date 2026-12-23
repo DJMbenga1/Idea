@@ -106,6 +106,8 @@ test('a rifleman takes a covered bound and returns fire for the original guard',
 test('riflemen prefer to cover the assault soldier, respecting assigned preferences', () => {
   const { b, u, assault, gunner } = sector()
   gunner.reserve = false
+  // The fixture cleared the buildings. Release the generated window duty too.
+  gunner.post = undefined
   gunner.s.gun = 0
   u.social = undefined
   u.s.buddy = gunner.slot
@@ -206,5 +208,21 @@ test('six-role battles replay deterministically on current and archived speciali
       battle.units.map((u) => [u.x, u.y, u.mind.options, u.shotLog, u.charges, u.kit])
     assert.deepEqual(state(copy), state(b))
     assert.equal(copy.rng(), b.rng())
+  }
+})
+
+test('archived role and tactical rules keep their original features and the live version combines them', () => {
+  for (const rules of ['0.10.3', '0.11.0', '0.11.1', '0.12.0', campaignRules] as const) {
+    const b = new Battle(toPlan(sixRoles(), true), rules)
+    const roles = rules === '0.10.3' || rules === campaignRules
+    const [assault, u, , , medic, demo] = b.allies
+    assert.equal(combatRole(b, u), roles ? 'Rifleman' : undefined)
+    assert.equal(demo.charges, roles ? 2 : 0)
+    assert.equal(medic.traumaBag, roles)
+    const s = sector(rules)
+    perceive(s.b, s.u)
+    const call = transmit(s.b, s.u, currentContact(s.u)!, 'Cover', [s.assault], 'Move')!
+    assert.equal(!!call.fire, rules === '0.12.0' || rules === campaignRules)
+    assert.equal(combatRole(b, assault), roles ? 'Assault' : undefined)
   }
 })

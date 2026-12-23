@@ -160,3 +160,20 @@ test('campaign specialists require real issue, consume only completed actions an
   assert.equal(issued(c, a.id).filter((i) => i.slot === 'Charge').length, 1)
   assert.ok(issued(c, m.id).some((i) => i.id === bag.id))
 })
+
+test('only a ready charge takes priority over the quiet approach to cover', () => {
+  for (const equipped of [true, false]) {
+    const b = practice()
+    const u = b.allies[0]
+    if (!equipped) u.charges = 0
+    play(b, hz / 2)
+    assert.equal(!!u.breach, equipped)
+    assert.equal(!!u.cover, !equipped)
+    if (equipped) {
+      u.lastThreat = b.time
+      b.step()
+      assert.equal(u.breach, undefined)
+      assert.equal(u.charges, 2)
+    }
+  }
+})

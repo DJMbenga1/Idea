@@ -1,3 +1,4 @@
+import { millRules } from './fixtures'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { dressingSite, rollHand, socket } from '../src/aidMotion'
@@ -5,24 +6,24 @@ import { animatedPose } from '../src/animation'
 import { mix } from '../src/body'
 import { cancelAid } from '../src/care'
 import { daylight } from '../src/environment'
-import { campaignRules, type Rules } from '../src/model'
+import type { Rules } from '../src/model'
 import { orbitCenter, rescueFrame } from '../src/orbit'
 import { mainWound, nextCase, rescueCases, rescueChapters, rescueMarks, wrapping } from '../src/rescue'
 import { defaults, lifelineDrill, toPlan } from '../src/scenario'
 import { Battle, hz, resume } from '../src/sim'
 
-const mill = (rules: Rules = campaignRules) => new Battle(toPlan(defaults(daylight), true), rules)
+const mill = (rules: Rules = millRules) => new Battle(toPlan(defaults(daylight), true), rules)
 function play(b: Battle, seconds: number) {
   while (!b.outcome && b.tick < Math.round(seconds * hz)) b.step()
   return b
 }
 
 test('the two 0.9 lines keep independent medical and learning rules on the same frame', () => {
-  for (const rules of ['0.9.1', '0.9.2', '0.9.3', '0.9.4', '0.9.5-visual', '0.10.0'] as const) {
+  for (const rules of ['0.9.1', '0.9.2', '0.9.3', '0.9.4', '0.9.5-visual', millRules] as const) {
     const b = play(mill(rules), 9)
     const petric = b.allies[3]
-    assert.equal(!!petric.lost, rules === '0.9.5-visual' || rules === '0.10.0', rules)
-    assert.equal(!!petric.study, rules === '0.9.4' || rules === '0.10.0', rules)
+    assert.equal(!!petric.lost, rules === '0.9.5-visual' || rules === millRules, rules)
+    assert.equal(!!petric.study, rules === '0.9.4' || rules === millRules, rules)
     assert.equal(!!petric.impressions, rules !== '0.9.1' && rules !== '0.9.5-visual', rules)
   }
 })
@@ -59,7 +60,7 @@ test('the mill keeps its v0.9.9 rescue sequence on the original tape', () => {
 })
 
 test('the bandage and the two hands meet at the wounded joint without moving the simulated medic', () => {
-  const b = play(mill('0.10.0'), 14.25)
+  const b = play(mill(), 14.25)
   const [, , helper, u] = b.allies
   const before = JSON.stringify([helper.x, helper.y, helper.face, u.x, u.y, u.face])
   const p = animatedPose(b.terrain, u, b.time)
@@ -105,7 +106,7 @@ test('lifeline pickup blends from the actual pose and each broken grip stays on 
 })
 
 test('a second-floor treatment reaches the same wound without crossing levels', () => {
-  const b = play(mill('0.10.0'), 14.25)
+  const b = play(mill(), 14.25)
   const [, , helper, patient] = b.allies
   assert.ok(b.environment)
   b.environment.boxes = []

@@ -337,6 +337,56 @@ impact to follow a major injury at half speed. Press J again for the next one. T
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
 
+# Squad AI and combat roles · v0.12.1
+
+Choose Playground → Six roles. Keep Adaptive squad and Reports + cover. Open Inspector → Intent
+to see how the soldier weighs cover, personal judgment and duty. Team → Cover shows who agreed
+to move and who provided fire. A gunner covering an agreed move waits for confirmation before
+firing at a lost sighting and can spend up to two rounds there.
+
+Assault soldiers can close on one quiet contact in the open. A rifleman who learns that an assault
+soldier fell can take the lead. A demolition specialist with a charge can open a route through an
+obstacle that other soldiers would use as cover.
+
+# Fire and movement · v0.12.0
+
+With Adaptive squad and Reports + cover, either side can move under covering fire. Look in
+Inspector → Team → Cover. Select an exchange to see the guard, the route and how many rounds
+the guard fired during the move. Choose Watch to replay it or Map call to see the crossing.
+
+A guard opens fire, then offers to hold the lane. A teammate can decline, move forward or flank
+left or right. Other soldiers hear the plan after a radio delay. They leave space for the mover,
+keep the firing lane clear and watch the flank. At the next stop the mover can return the favour.
+Hold orders, incoming fire or a radio recall can break off the move.
+
+Guards fire in bursts. After hearing that a teammate is moving, they may spend up to two rounds
+on their own last sighting for about a second. Cautious soldiers and marksmen wait for another
+clear look. A radio report or a sound alone can never start firing.
+
+# Combat personalities · v0.11.1
+
+Watch two soldiers approach the same wall. An Assertive soldier takes longer steps and moves
+on sooner. A Cautious soldier prefers short crossings and solid shelter. A Methodical soldier uses
+a pause to check a firing lane or replace a low magazine. A Watchful soldier checks an open flank.
+A Protective soldier may stop to watch over a teammate who is reloading or giving first aid.
+
+Look for Watch teammate in Intent. Seeing the teammate finish, spotting a threat or running out of
+time ends the watch. When several threats are visible, check Contacts → Threat priority to see
+how the soldier chose a target. People shows individual tendencies within each temperament.
+
+# Cover and movement · v0.11
+
+Both sides use nearby cover on the way to an objective. Soldiers check their flanks, pause at
+shelter and move on. Advance shortens these pauses. Hold allows a move of up to five metres to
+shelter. Urgent capture attempts can cut a routine stop short.
+
+During a fight, soldiers compare the open ground ahead with routes to shelter. They can step
+sideways to get out of fire, duck during a reload or change cover when a new threat appears.
+A shot heard from the flank can change their route. They still need to see a target to open fire.
+
+In Playground, select a soldier and open Analysis → Cover comparison. Select a route to trace it on
+the map. Dashes mean there was no known contact when the soldier chose that stop.
+
 # Six combat roles · v0.10.3
 
 Choose Playground → Six roles → Start battle. Both squads have an AKM rifleman, a CAR-15 assault

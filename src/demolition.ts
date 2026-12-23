@@ -41,11 +41,12 @@ function obstruction(b: Battle, u: Unit): Breach | undefined {
   return { box, point, ready: b.time + 1.5 }
 }
 
-export function breach(b: Battle, u: Unit, scanning: boolean) {
-  if (!u.charges || !u.s.demolition || u.medic || b.revision < 32) return false
-  if (
-    !u.advancing ||
-    u.cover ||
+function readyToBreach(b: Battle, u: Unit) {
+  return !(
+    !u.charges ||
+    !u.s.demolition ||
+    u.medic ||
+    b.roleRevision < 2 ||
     u.post ||
     u.lift ||
     u.stair ||
@@ -64,7 +65,17 @@ export function breach(b: Battle, u: Unit, scanning: boolean) {
     u.mind.team.support != null ||
     b.mode(u) === 'Hold' ||
     b.war?.retreat?.side === u.side
-  ) {
+  )
+}
+
+// A quiet approach must not claim a breachable obstruction as a cover stop.
+// This check cannot start a timer or spend a charge.
+export function breachAvailable(b: Battle, u: Unit) {
+  return readyToBreach(b, u) && !!(u.breach || obstruction(b, u))
+}
+
+export function breach(b: Battle, u: Unit, scanning: boolean) {
+  if (!u.advancing || u.cover || !readyToBreach(b, u)) {
     u.breach = undefined
     return false
   }
