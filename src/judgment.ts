@@ -131,6 +131,23 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const shift = m.coverKind === 'clear lane'
   const advance = mode === 'Advance'
   const lowAmmo = u.mag + u.ammo === 0
+  // Checkpoint work can still be completed without ammunition. Judge the
+  // approach from this operator's contacts, never the opposing roster.
+  const waitForAmmo =
+    lowAmmo &&
+    (!b.plan.operation?.revision ||
+      !advance ||
+      !!seen ||
+      !!u.target ||
+      fresh ||
+      incoming ||
+      injured ||
+      u.pinned ||
+      !!u.aid ||
+      !!u.drag ||
+      !!u.reload ||
+      !!u.jam ||
+      !!b.war?.retreat)
   patrol(b, u)
   const arrived = distance(u, u.goal) < 0.2
   const formation = formationPoint(b, u)
@@ -327,7 +344,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       'Trust in cover': rapport(u, partner!.s.id),
       'Route exposure': -move.risk,
     })
-  } else if (mode !== 'Hold' && !arrived && !lowAmmo && !guard) {
+  } else if (mode !== 'Hold' && !arrived && !waitForAmmo && !guard) {
     const go = advance ? 83 : 61
     const advanceReason = b.plan.elimination
       ? 'Sweep the assigned lane.'
@@ -336,21 +353,23 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         : 'Move into position inside zone ' + zone + '.'
     add(
       'Advance',
-      partner
-        ? last(partner.s) + ' is covering ' + hint + '. Move while the sector is covered.'
-        : push
-          ? contact
-            ? 'Close the distance while the approach is clear.'
-            : 'Take the lead on the approach.'
-          : formation
-            ? 'Move into the ' +
-              u.squad.order!.formation.toLowerCase() +
-              ' while closing on the objective.'
-            : advance
-              ? advanceReason + ' Orders favor movement.'
-              : bold && contact
-                ? 'Press forward despite the contact.'
-                : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
+      lowAmmo
+        ? 'Out of ammunition. The approach looks clear. Follow Advance orders to zone ' + zone + '.'
+        : partner
+          ? last(partner.s) + ' is covering ' + hint + '. Move while the sector is covered.'
+          : push
+            ? contact
+              ? 'Close the distance while the approach is clear.'
+              : 'Take the lead on the approach.'
+            : formation
+              ? 'Move into the ' +
+                u.squad.order!.formation.toLowerCase() +
+                ' while closing on the objective.'
+              : advance
+                ? advanceReason + ' Orders favor movement.'
+                : bold && contact
+                  ? 'Press forward despite the contact.'
+                  : advanceReason + (contact ? ' Keep watching ' + hint + '.' : ' No confirmed threat.'),
       {
         [mode + ' orders']: go,
         ...(takeTurn ? { 'Rifleman · move under cover': 14 } : {}),
@@ -521,7 +540,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   }
   add(
     'Hold position',
-    lowAmmo
+    waitForAmmo
       ? 'Out of ammunition. Wait for a nearby teammate with a compatible weapon.'
       : mode === 'Hold'
         ? 'Orders are to hold this position. Scan the approaches.'
@@ -529,13 +548,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           ? 'Reached the assigned position. Watch the approaches.'
           : 'Pause and scan the route ahead.',
     {
-      [lowAmmo
+      [waitForAmmo
         ? 'Out of ammunition'
         : mode === 'Hold'
           ? 'Hold orders'
           : arrived
             ? 'In position'
-            : 'Base priority']: lowAmmo ? 69 : mode === 'Hold' || arrived ? 46 : 22,
+            : 'Base priority']: waitForAmmo ? 69 : mode === 'Hold' || arrived ? 46 : 22,
     },
   )
   if (point && scout && !guarding) {

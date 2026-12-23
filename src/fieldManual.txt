@@ -131,6 +131,7 @@ Green dashes show the sequence. A gold line from A to C marks a shortcut. Finish
 listed deadline to skip B. Higher-risk jobs and second days require all three stops.
 
 Send an unpinned operator who is free to work. Use Advance to move on if you ordered Hold.
+On a quiet approach, Advance lets operators continue even after their last round.
 Keep enemies outside the circle. The patrol wins after 12 seconds alone. Clearing the patrol
 still leaves the work to do. On fresh ground, expect patrol reserves to respond after A.
 
@@ -145,6 +146,7 @@ needs seven uninterrupted seconds. Each bus that leaves shelters families, even 
 
 Recovery names a film carrier. Only the carrier can deliver the case. If they fall, the marker
 moves to F. Get a teammate within three metres for three seconds to pick up the film.
+If a wall or closed door blocks the case, move around the obstacle or through the doorway.
 
 Two more jobs appear from day four. On a demolition raid, arming the charges starts a second
 clock. At least one operator present when the charges are armed must reach the western

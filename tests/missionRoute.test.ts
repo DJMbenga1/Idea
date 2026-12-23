@@ -4,8 +4,9 @@ import { clear, distance, radius, type Point } from '../src/arena'
 import { advance, campaignPlan, createCompany, offers } from '../src/campaign'
 import { deploymentStrip, patrolSurvey, placementError } from '../src/deployment'
 import { aftermath } from '../src/frontline'
+import { decide } from '../src/judgment'
 import { planOperation, routeAssignments, type Operation } from '../src/missionRoute'
-import { campaignRules, type Mission } from '../src/model'
+import { campaignRules, soldier, type Mission } from '../src/model'
 import { orders, updateObjective } from '../src/operations'
 import { currentStop, routeHint } from '../src/routeBattle'
 import { defaults, fieldExercise, toPlan } from '../src/scenario'
@@ -41,6 +42,7 @@ test('the campaign surveys separated, accessible stops on all sixteen battlefiel
       const { stops } = p.operation!
       assert.equal(stops.length, 3)
       assert.deepEqual(xy(stops[0]), b.center)
+      for (const u of b.units) assert.ok(clear(b.boxes, u.goal, b.center, 0, 0.42))
       assert.ok(b.center.x - radius - deploymentStrip(b).right >= 20)
       assert.ok(patrolSurvey(b, 2).every((v) => distance(v, b.center) >= 26))
       for (const [i, s] of stops.entries()) {
@@ -186,6 +188,100 @@ test('film changes hands only at the dropped case and only the carrier can deliv
   assert.equal(b.outcome, 'Secured')
 })
 
+test('a dropped case needs a clear reach and every new recovery gets its own station call', () => {
+  const plan = draft('Recovery')
+  plan.team.push(soldier(2))
+  const b = new Battle(plan)
+  const [first, second, third] = b.allies
+  Object.assign(first, b.center)
+  occupy(b, 5, first)
+  first.down = true
+  occupy(b, 1)
+  const { x, y } = b.center
+  Object.assign(second, { x: x - 2, y })
+  b.boxes.push({ kind: 'house', part: 'wall', x: x - 1.2, y: y - 2, w: 0.4, d: 4, h: 3 })
+  assert.match(routeHint(b), /blocked/)
+  occupy(b, 3, second)
+  assert.equal(b.carrier, undefined)
+  assert.equal(b.progress[0], 0)
+  Object.assign(second, b.center)
+  occupy(b, 3, second)
+  assert.equal(b.carrier, second)
+  Object.assign(second, b.center)
+  occupy(b, 1, second)
+  second.down = true
+  occupy(b, 1)
+  Object.assign(third, b.center)
+  occupy(b, 1, third)
+  occupy(b, 1)
+  occupy(b, 3, third)
+  assert.equal(b.carrier, third)
+  occupy(b, 1, third)
+  const stations = b.fieldCalls.filter((call) => call.cue === 'Securing')
+  assert.deepEqual(
+    stations.map((call) => call.zone),
+    ['A', 'F', 'B', 'F', 'B'],
+  )
+  assert.notDeepEqual(stations[1].target, stations[3].target)
+})
+
+test('Advance still reaches the handoff after the last round, even if the carrier falls', () => {
+  for (const drop of [false, true]) {
+    const b = new Battle(draft('Recovery', { level: 0, count: 2 }))
+    const [carrier, mate] = b.allies
+    for (const u of b.units) {
+      if (u.side) u.down = true
+      else {
+        u.chamber = undefined
+        u.inserted!.rounds = 0
+        u.spares = []
+      }
+    }
+    Object.assign(carrier, b.center)
+    Object.assign(mate, { x: b.center.x - 4, y: b.center.y })
+    occupy(b, 5, carrier)
+    assert.equal(b.carrier, carrier)
+    assert.ok(b.center.x < carrier.x)
+    if (drop) carrier.down = true
+    b.order = 'Hold'
+    for (let i = 0; i < 2 * hz; i++) b.step()
+    assert.ok(b.allies.every((u) => !u.travel))
+    assert.equal(!!b.droppedFilm, drop)
+    assert.ok(b.command('Advance'))
+    while (!b.outcome && b.time < b.duration) b.step()
+    assert.equal(b.outcome, 'Secured')
+    assert.equal(b.carrier, drop ? mate : carrier)
+    assert.ok(b.allies.every((u) => !u.shots && !u.ammo && !u.mag))
+  }
+})
+
+test('an empty weapon still stops an advance under fire and on previously signed routes', () => {
+  const p = draft('VIP protection')
+  for (const archived of [false, true]) {
+    if (archived) delete p.operation!.revision
+    const b = new Battle(p)
+    const [leader] = b.allies
+    leader.chamber = undefined
+    leader.inserted!.rounds = 0
+    leader.spares = []
+    leader.lastThreat = b.time
+    decide(b, leader, false)
+    assert.ok(!leader.advancing)
+    b.tick += 4 * hz
+    decide(b, leader, false)
+    assert.equal(leader.advancing, !archived)
+  }
+})
+
+test('a raid squad rounds the wall and reaches transport before extraction expires', () => {
+  const b = new Battle(draft('Demolition raid', { level: 0, count: 2 }, 12))
+  for (const u of b.units) if (u.side) u.down = true
+  while (!b.outcome && b.time < b.duration) b.step()
+  assert.equal(b.outcome, 'Secured')
+  assert.ok(b.raiders?.some((u) => distance(u, b.center) <= radius))
+  assert.ok(b.time <= b.extractBy!)
+})
+
 test('boarding resets under attack and only completed pickups count for relief', () => {
   const b = routed('Evacuation'),
     u = b.units[0]
@@ -203,6 +299,21 @@ test('boarding resets under attack and only completed pickups count for relief',
   occupy(b, 7, u)
   assert.equal(b.leg, 3)
   assert.equal(b.outcome, 'Secured')
+})
+
+test('checkpoint defenders avoid positions isolated from the bus by a wall', () => {
+  const b = routed('Evacuation')
+  const stop = b.plan.operation!.stops[1]
+  const guard = b.units.find((u) => u.side)!
+  const slot = { x: stop.x + 3, y: stop.y - 4 }
+  // The slot itself is open, but the wall cuts it off from the bus.
+  b.boxes.push({ kind: 'masonry', x: stop.x + 1, y: stop.y - 3, w: 0.6, d: 3, h: 2.5 })
+  assert.ok(clear(b.boxes, slot, slot, 0, 0.45))
+  assert.ok(!clear(b.boxes, slot, stop, 0, 0.45))
+  occupy(b, 7, b.allies[0])
+  assert.deepEqual(b.center, xy(stop))
+  assert.notDeepEqual(guard.goal, slot)
+  assert.ok(b.units.every((u) => clear(b.boxes, u.goal, b.center, 0, 0.45)))
 })
 
 test('the aircraft gates cargo pickup and missing transport ends a raid early', () => {
@@ -486,6 +597,7 @@ for (const [rules, cases] of [
       while (c.day < day) advance(c)
       const m = offers(c).find((m) => m.task === task && !m.level)!
       const p = campaignPlan(c, m, c.team, standing)
+      if (rules === '0.10.0') delete p.operation!.revision
       const a = p.operation!.stops[0]
       p.field.positions = [
         { x: 15, y: a.y - 2 },

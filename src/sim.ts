@@ -431,9 +431,15 @@ export class Battle {
     if (this.plan.adversary || this.plan.triageDrill || u?.side) return
     if (
       ['Breach', 'Securing', 'Recording', 'Envoy'].includes(cue) &&
-      this.fieldCalls.some(
-        (c) => c.cue === cue && (!this.plan.operation || c.zone === this.war?.current.zone),
-      )
+      this.fieldCalls.some((c) => {
+        if (c.cue !== cue) return false
+        if (!this.plan.operation) return true
+        // Recovering a dropped case can send the squad back to the same
+        // letter more than once. Suppress repeats only within one visit.
+        if (this.plan.operation.revision && this.war)
+          return c.tick >= Math.round(this.war.current.start * hz)
+        return c.zone === this.war?.current.zone
+      })
     )
       return
     this.fieldCalls.push({
@@ -707,7 +713,8 @@ export class Battle {
       u.goal.x += this.center.x - 50
       u.goal.y += this.center.y - 35
       if (!clear(this.boxes, u, u, 0, 0.42)) u.x = u.side ? 97 : 3
-      if (!clear(this.boxes, u.goal, u.goal, 0, 0.42)) u.goal = { ...this.center }
+      const stop = plan.operation?.revision ? this.center : u.goal
+      if (!clear(this.boxes, u.goal, stop, 0, 0.42)) u.goal = { ...this.center }
       u.advancing = this.mode(u) === 'Advance'
       u.cool = this.rng() * 0.2
     }

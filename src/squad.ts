@@ -154,7 +154,11 @@ function dispatch(b: Battle, leader: Unit) {
   // Radio silence and reports-only allow short visual signals.
   const visual =
     leader.s.equipment?.radio === false || (b.plan.radio?.[leader.side] ?? 'Full') !== 'Full'
-  const sign = leader.side ? -1 : 1
+  // A return leg can reverse either squad's approach. Continuing to issue
+  // slots toward the old front can repeatedly pull a carrier behind cover.
+  const forward = leader.side ? -1 : 1
+  const sign =
+    b.plan.operation?.revision && b.leg ? Math.sign(b.center.x - leader.x) || forward : forward
   const x = leader.x + sign * 10
   // Preserve the approach lane while converging on the objective.
   const route = leader.side ? b.plan.adversary?.route : b.plan.route

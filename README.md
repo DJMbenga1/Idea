@@ -96,7 +96,7 @@ The two opening patrols teach capture. Aircrew jobs use beacons and the ambulanc
 | Search and rescue | Recover two wounded aircrew at their beacons in 75 seconds. Each handoff pays half. Operation Lifeline remains a separate one-time rescue. |
 | Reconnaissance | Record from different bearings. Contested time counts. Success gives seven days of local intelligence. |
 | Evacuation | Hold three separate boarding points for seven uninterrupted seconds each. Every departed bus shelters up to 80 residents, even if the contract fails. |
-| Recovery | Bring the film carrier to the western handoff. If they fall, get within three metres of F and recover the case before continuing. |
+| Recovery | Bring the film carrier to the western handoff. If they fall, keep a teammate within three metres of F for three seconds with a clear path to the case. |
 | Village defense | Secure the school and hold the escape road. The patrol's time alone adds up across the route. |
 | VIP protection | Keep the original leader on their feet. They must personally escort the envoy at each stop without interruption. |
 | Demolition raid | At least one operator present when the charges are armed must reach the western transport before it leaves. A successful raid shifts pressure toward the client. |

@@ -55,7 +55,11 @@ export function routeHint(b: Battle) {
     return rider + 'Transport leaves in ' + Math.max(0, Math.ceil(b.extractBy - b.time)) + 's'
   }
   if (b.dropAt && b.time < b.dropAt) return 'Cargo lands in ' + Math.ceil(b.dropAt - b.time) + 's'
-  if (b.droppedFilm) return 'Get within 3 m of the case'
+  if (b.droppedFilm) {
+    const close = b.allies.filter((u) => !u.down && !u.reserve && !u.lift && distance(u, b.center) <= 3)
+    if (close.length && !close.some((u) => canReachCase(b, u))) return 'Case blocked · Move around cover'
+    return 'Get within 3 m of the case'
+  }
   if (!b.leg && bypassBy && b.time <= bypassBy)
     return 'Skip B · Finish A in ' + Math.ceil(bypassBy - b.time) + 's'
   if (b.carrier) return 'Film · ' + last(b.carrier.s)
@@ -87,8 +91,10 @@ function redirect(b: Battle, message: string) {
   b.war?.nextStop(b, zone, message + ' · ' + zone + ' / ' + stop.name)
   for (const u of b.units) {
     const p = { x: stop.x + (u.side ? 3 : -3), y: stop.y + ((u.slot % 5) - 2) * 2 }
-    u.goal =
-      !b.droppedFilm && clear(b.boxes, p, p, 0, 0.45) && b.paths.find(u, p).length ? p : { ...b.center }
+    // A reachable slot behind a wall can leave both squads standing still
+    // on opposite sides of a contested checkpoint.
+    const open = clear(b.boxes, p, b.plan.operation!.revision ? b.center : p, 0, 0.45)
+    u.goal = !b.droppedFilm && open && b.paths.find(u, p).length ? p : { ...b.center }
     u.path = []
     u.post = u.cover = u.mind.team.leg = undefined
     u.squad.pending = u.squad.order = u.squad.repeat = undefined
@@ -107,6 +113,12 @@ function dropPoint(b: Battle, u: Unit): Point {
       .sort((a, c) => distance(a, p) - distance(c, p))
       .find((q) => b.paths.find(b.center, q).length) ?? b.center
   )
+}
+
+function canReachCase(b: Battle, u: Unit) {
+  // A route around a wall is enough to approach the case, but the actual
+  // pickup needs an unobstructed reach, including through a doorway.
+  return !b.plan.operation?.revision || clear(b.boxes, u, b.center, 0.1)
 }
 
 function ready(b: Battle, u: Unit) {
@@ -213,7 +225,7 @@ export function updateRoute(b: Battle, present: Unit[], dt: number) {
       (stop.work !== 'escort' || u === b.units[0]) &&
       (stop.work !== 'deliver' || u === b.carrier) &&
       (!b.raiders || b.raiders.includes(u)) &&
-      (!b.droppedFilm || distance(u, b.center) <= 3),
+      (!b.droppedFilm || (distance(u, b.center) <= 3 && canReachCase(b, u))),
   )
   const rate = 12 / stop.seconds
   if (b.dropAt && Math.abs(b.time - b.dropAt) < 1e-8) {
