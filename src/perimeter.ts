@@ -167,14 +167,16 @@ export function planPerimeter(b: Battle, u: Unit, previous?: Post): Post | undef
     return
   const { covered, gaps } = localPosts(b, u)
   const keep = previous?.center === b.center ? previous : undefined
-  const relief = keep?.relief != null && gaps.get(keep.lane)?.id === keep.relief
   // A duplicate sector goes to one guard only. Recheck when a new gap
   // opens, but don't keep swapping positions on successive scans.
   if (
     keep &&
     keep.review > b.time &&
     (covered.get(keep.lane) ?? Infinity) > u.s.id &&
-    (!gaps.size || relief || b.time - keep.since < 0.75) &&
+    // Hand the lane back as soon as the original guard is seen covering it.
+    (keep.relief != null
+      ? gaps.get(keep.lane)?.id === keep.relief
+      : !gaps.size || b.time - keep.since < 0.75) &&
     (!keep.box || (b.boxes.includes(keep.box) && protects(b, keep.box, keep.stop, keep.point))) &&
     (mode === 'Balanced' || distance(u, keep.stop) < 0.14) &&
     (m.yieldSince < 0 || b.time - m.yieldSince < 0.8) &&

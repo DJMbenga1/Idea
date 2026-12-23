@@ -5,6 +5,7 @@ import { protects } from '../src/cover'
 import { daylight } from '../src/environment'
 import { decide, lookAt } from '../src/judgment'
 import { campaignRules, type Rules } from '../src/model'
+import { think } from '../src/tactics'
 import { planPerimeter } from '../src/perimeter'
 import { perimeterEvent } from '../src/review'
 import { inObjective } from '../src/routeBattle'
@@ -59,7 +60,7 @@ test('both squads split visible sectors and take over for a friend changing maga
     b.tick += hz
     g.reload = 2
     decide(b, g, true)
-    assert(!g.mind.perimeter)
+    assert.equal(!!g.mind.perimeter, false)
     observe()
     decide(b, u, true)
     const post = u.mind.perimeter
@@ -71,6 +72,16 @@ test('both squads split visible sectors and take over for a friend changing maga
     const p = lookAt(b, u)!
     assert((p.x - u.x) * (side ? -1 : 1) > 0)
     assert.equal(distance(u, post.stop), 0)
+    // A visible return to the same lane should end the temporary handoff.
+    b.tick += 2 * hz
+    g.reload = 0
+    decide(b, g, true)
+    assert.equal(g.mind.perimeter?.lane, eastOrWest.lane)
+    observe()
+    decide(b, u, true)
+    assert(u.mind.perimeter)
+    assert.equal(u.mind.perimeter.relief, undefined)
+    assert.notEqual(u.mind.perimeter.lane, eastOrWest.lane)
   }
 })
 
@@ -152,6 +163,28 @@ test('a cautious guard moves a few metres to a protected firing position and che
   terrain()
   decide(b, u, true)
   assert.equal(u.mind.perimeter?.box, undefined)
+})
+
+test('contact interrupts the watch and turns an occupied wall into fighting cover', () => {
+  const { b, u, terrain } = checkpoint(0, 'Balanced')
+  const wall = piece({ x: u.x + 3, y: u.y, shape: 'vertical' })
+  terrain(wall)
+  u.trait = 'Cautious'
+  decide(b, u, true)
+  const post = u.mind.perimeter!
+  assert.equal(post.box, wall)
+  Object.assign(u, post.stop)
+  u.face = Math.atan2(post.point.y - u.y, post.point.x - u.x)
+  const attacker = b.units.find((v) => v.side !== u.side)!
+  Object.assign(attacker, post.point)
+  for (let i = 0; i < 10 && !u.target; i++) {
+    b.tick += hz / 4
+    think(b, u)
+  }
+  assert.equal(u.target?.s.id, attacker.s.id)
+  assert(!u.mind.perimeter)
+  assert.equal(u.mind.shelter, wall)
+  assert(u.cover && distance(u, u.cover) < 0.2)
 })
 
 test('orders, stress, a new checkpoint and earlier rules constrain a perimeter', () => {
