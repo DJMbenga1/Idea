@@ -23,7 +23,7 @@ import { priority } from './outlookFile'
 import { FieldSchool, SchoolNav } from './fieldSchool'
 import { teaching } from './school'
 import { canReview } from './debrief'
-import { last, warfareRules } from './model'
+import { last } from './model'
 import { ReceptionNote } from './receiver'
 import {
   fieldNote,
@@ -1301,9 +1301,7 @@ export function Recruit({ ui }: { ui: UI }) {
   const { c } = ui
   return (
     <div className="flow">
-      <p>
-        Signing fees are due immediately. Shortlist refreshes on {date(c.day + 4 - ((c.day - 1) % 4))}.
-      </p>
+      <p>New shortlist · {date(c.day + 4 - ((c.day - 1) % 4))}.</p>
       <Agencies ui={ui} />
       <div className="grid">
         {c.pool.map((s) => {
@@ -1358,7 +1356,7 @@ export function Focus({ s, ui }: { s: Soldier; ui: UI }) {
         <Avatar s={s} />
         <div>
           <h3>{s.name}</h3>
-          <small>{s.progress}% toward next improvement</small>
+          <small>{s.progress}% progress</small>
         </div>
       </div>
       <div className="meter">
@@ -1425,11 +1423,7 @@ export function Training({ ui }: { ui: UI }) {
   return (
     <div className="flow">
       {nav}
-      <p>
-        Base progress is 50 points for a win, 30 for other deployments and 25 per healthy training day at
-        base. Age, aptitude and specialty affect learning. Each skill keeps its own progress. Training
-        slows recovery. Only attended sessions are charged. Set active days in the weekly schedule.
-      </p>
+      <p>Training slows recovery. Only attended sessions are charged.</p>
       <div className="grid">
         {ui.c.team.map((s) => (
           <section className="panel" key={s.id}>
@@ -1518,6 +1512,17 @@ export function Debrief({
     !m.rescue && r.field
       ? offers(ui.c).find((v) => v.map === m.map && v.front?.day === r.day)
       : undefined
+  const tiredCount = r.day === ui.c.day - 1 ? ui.c.team.filter(tired).length : 0
+  const supplies = r.supplies
+  const spent = supplies
+    ? [
+        supplies.spent && supplies.spent + ' rounds',
+        supplies.used && supplies.used + ' dressings',
+        supplies.chargesUsed && supplies.chargesUsed + ' charges',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
   const talks = ui.c.team.filter((s) => {
     const f = ui.c.files[s.id]
     return ui.c.funds >= 0 && f.tours.at(-1)?.day === r.day && canReview(s, f)
@@ -1548,7 +1553,7 @@ export function Debrief({
             </div>
             <div className="details">
               <Metric title="Payout">{cash(r.income)}</Metric>
-              <Metric title="Field costs">{cash(r.cost)}</Metric>
+              {!!r.cost && <Metric title="Field costs">{cash(r.cost)}</Metric>}
               <Metric title="Reputation">
                 {r.rep > 0 ? '+' : ''}
                 {r.rep}
@@ -1612,26 +1617,61 @@ export function Debrief({
           )}
         </section>
       )}
-      {r.field && (
-        <details className="fieldNotes reportNotes">
-          <summary>Field analysis &amp; turning points</summary>
-          <FieldReview report={r.field} review={replay} />
-        </details>
-      )}
-      {r.supplies && (
-        <section className="panel">
-          <PanelTitle title="Quartermaster return" link="Open armory" click={() => ui.go('Armory')} />
-          <div className="padding flow">
-            <b>
-              {r.supplies.spent} rounds expended · {r.supplies.used} dressings used
-              {r.supplies.chargesUsed ? ' · ' + r.supplies.chargesUsed + ' charges used' : ''}
-            </b>
-            {!!r.supplies.recovered.length && <p>Recovered · {r.supplies.recovered.join(' / ')}</p>}
-            {!!r.supplies.lost.length && <p className="red">Lost · {r.supplies.lost.join(' / ')}</p>}
-            {!!r.supplies.service.length && <p>Service advised · {r.supplies.service.join(' / ')}</p>}
-          </div>
-        </section>
-      )}
+      <section className="panel">
+        <PanelTitle
+          title="Operator performance"
+          link={tiredCount ? '[B] Barracks · ' + tiredCount + ' tired' : undefined}
+          click={() => ui.barracks()}
+        />
+        {r.results.map((s) => {
+          const talk = talks.find((v) => v.id === s.id)
+          const study = ui.c.files[s.id]?.tours.find((t) => t.day === r.day)?.reflection
+          return (
+            <div className="row operatorResult" key={s.id}>
+              <button className="archiveName result" onClick={() => ui.profile(s.id)}>
+                <Avatar s={s} />
+                <div className="name">
+                  <b>{s.name}</b>
+                  {(s.shots > 0 || s.kills > 0) && (
+                    <small>
+                      {[
+                        s.shots > 0 && s.hits + '/' + s.shots + ' hits',
+                        s.kills > 0 && s.kills + (s.kills === 1 ? ' kill' : ' kills'),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  )}
+                  {s.notes?.map((note, i) => (
+                    <small className="gold" key={i}>
+                      {note}
+                    </small>
+                  ))}
+                  {s.improvement && <small className="green">+1 {s.improvement}</small>}
+                </div>
+                <span className="spacer" />
+                <small className={s.status === 'Killed' ? 'red' : ''}>{s.status}</small>
+                {s.rating > 0 && <b className="gold">{s.rating.toFixed(1)}</b>}
+                <ChevronRight size={16} />
+              </button>
+              {study && !!(study.before || study.after || study.events.length || study.notes.length) && (
+                <button
+                  className="text"
+                  aria-label={'Outlook for ' + s.name}
+                  onClick={() => ui.profile(s.id, 'Outlook')}
+                >
+                  Outlook ↗
+                </button>
+              )}
+              {talk && (
+                <button className="secondary" onClick={() => ui.profile(talk.id, 'Debrief')}>
+                  Debrief {last(talk)} ↗
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </section>
       {r.crew && (
         <section className="panel">
           <PanelTitle title={m.task ? 'Aircrew' : 'Convoy crew'} />
@@ -1650,79 +1690,30 @@ export function Debrief({
           ))}
         </section>
       )}
-      {(r.record.rules === '0.9.5' ||
-        r.record.rules === '0.9.6' ||
-        r.record.rules === '0.9.7' ||
-        r.record.rules === '0.9.8' ||
-        r.record.rules === '0.9.9' ||
-        warfareRules(r.record.rules)) && (
-        <section className="panel talkQueue">
-          <label>Combat strain</label>
-          {r.day === ui.c.day - 1 &&
-            ui.c.team.length > 0 &&
-            (r.record.rules === '0.9.6' ||
-              r.record.rules === '0.9.7' ||
-              r.record.rules === '0.9.8' ||
-              r.record.rules === '0.9.9' ||
-              warfareRules(r.record.rules)) && (
-              <button className="secondary" onClick={() => ui.barracks()}>
-                [B] Barracks · {ui.c.team.filter(tired).length} tired
-              </button>
-            )}
-          {r.results.map((v) => {
-            const study = ui.c.files[v.id]?.tours.find((t) => t.day === r.day)?.reflection
-            return (
-              study && (
-                <button className="secondary" key={v.id} onClick={() => ui.profile(v.id, 'Outlook')}>
-                  {v.name} · {study.before} → {study.after} ↗
-                </button>
-              )
-            )
-          })}
-        </section>
-      )}
-      {!!talks.length && (
-        <section className="panel talkQueue">
-          <label>After-action talks</label>
-          {talks.map((s) => (
-            <button className="secondary" key={s.id} onClick={() => ui.profile(s.id, 'Debrief')}>
-              Debrief {last(s)} ↗
-            </button>
-          ))}
-        </section>
-      )}
-      <label>Updated contract rates</label>
-      <Rates standing={r.standing} />
-      <section className="panel">
-        <PanelTitle title="Operator performance" />
-        {r.results.map((s) => (
-          <button className="row result archiveName" key={s.id} onClick={() => ui.profile(s.id)}>
-            <Avatar s={s} />
-            <div className="name">
-              <b>{s.name}</b>
-              <small>
-                {s.hits}/{s.shots} hits · {s.kills} kills
-              </small>
-              {s.notes?.map((note, i) => (
-                <small className="gold" key={i}>
-                  {note}
-                </small>
-              ))}
-              {s.improvement && <small className="green">+1 {s.improvement}</small>}
+      {supplies &&
+        !!(spent || supplies.lost.length || supplies.recovered.length || supplies.service.length) && (
+          <section className="panel">
+            <PanelTitle title="Quartermaster return" link="Open armory" click={() => ui.go('Armory')} />
+            <div className="padding flow">
+              {!!supplies.lost.length && <p className="red">Lost · {supplies.lost.join(' / ')}</p>}
+              {!!supplies.service.length && <p>Service advised · {supplies.service.join(' / ')}</p>}
+              {!!supplies.recovered.length && <p>Recovered · {supplies.recovered.join(' / ')}</p>}
+              {spent && <p>Used · {spent}</p>}
             </div>
-            <span className="spacer" />
-            <small className={s.status === 'Killed' ? 'red' : ''}>{s.status}</small>
-            <b className="gold">{s.rating ? s.rating.toFixed(1) : '—'}</b>
-            <ChevronRight size={16} />
-          </button>
-        ))}
-      </section>
-      <details className="fieldNotes">
-        <summary>Ratings &amp; field costs</summary>
+          </section>
+        )}
+      {r.field && (
+        <details className="fieldNotes reportNotes">
+          <summary>Field analysis &amp; turning points</summary>
+          <FieldReview report={r.field} review={replay} />
+        </details>
+      )}
+      <details className="fieldNotes reportTerms">
+        <summary>Contract rates &amp; field costs</summary>
+        <Rates standing={r.standing} />
         <p>
-          Ratings (out of 10) reflect hits, suppression, care, objective time and survival. Costs include
-          treatment, allowances{!r.supplies && ', ammunition'} and retainer penalties. Daily pay appears
-          in Finances.
+          Field costs cover treatment, allowances{!supplies && ', ammunition'} and retainer penalties.
+          Daily pay is listed in Finances.
         </p>
       </details>
     </div>

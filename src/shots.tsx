@@ -336,7 +336,7 @@ export function Shots({
           </div>
         )}
         {!shot ? (
-          <p>No rounds fired yet. Choose Next shot in the playback controls to find a launch.</p>
+          <p>No rounds fired.</p>
         ) : (
           <>
             <select

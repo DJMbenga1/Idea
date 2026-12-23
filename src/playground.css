@@ -259,44 +259,28 @@
   grid-template-columns: 1fr 1fr;
   align-items: stretch;
 }
-.playground .dialog:has(.personalityEdit) {
-  width: min(1200px, 100%);
-  --aqua: #88d8cc;
-}
-.playground .dialog .flow:has(.personalityEdit) {
-  grid-template-columns: 1fr 2fr;
-}
-.editSettings:has(.personalityEdit) {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 24px;
-  row-gap: 10px;
-}
-.editSettings:has(.personalityEdit) > :not(.editTeam) {
-  grid-column: 1;
-}
-.editSettings:has(.personalityEdit) .field {
-  margin: 0;
-}
-.editSettings:has(.personalityEdit) .personalityNote {
-  margin: 0;
-}
-.editSettings:has(.personalityEdit) .stats {
-  align-self: start;
-}
-.editTeam:has(.personalityEdit) {
-  grid-column: 2;
-  grid-row: 1 / span 9;
-}
-.editTeam .primary {
-  margin-top: auto;
-}
-.editTeam,
 .editSettings {
+  --aqua: #88d8cc;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  min-height: min(530px, 72vh);
+  gap: 12px;
   min-width: 0;
+}
+.editSettings .segments button {
+  padding-inline: 6px;
+}
+.editSettings .primary {
+  margin-top: auto;
+}
+.editSettings .field {
+  margin: 0;
+}
+.editSettings .field select {
+  max-width: 62%;
+}
+.editSettings .personalityNote {
+  margin: 0;
 }
 .editSettings .text {
   align-self: flex-end;
@@ -361,11 +345,6 @@
   left: 10px;
   color: #ddd;
   pointer-events: none;
-}
-.reportHint {
-  display: block;
-  margin-bottom: 12px;
-  color: var(--light);
 }
 .reportStats {
   display: grid;
@@ -557,52 +536,15 @@
   font-size: 12px;
   line-height: 1.35;
 }
-.editSettings:has(.historyEditor) {
-  row-gap: 7px;
-}
-.editSettings:has(.historyEditor) .field select {
-  max-width: 208px;
-}
-.editSettings:has(.historyEditor) .editTeam {
-  grid-row: 1 / span 9;
-  gap: 9px;
-}
-
-.editSettings:has(.historyEditor) .stats div {
+.editSettings .stats div {
   padding: 6px 0;
 }
-.editSettings:has(.historyEditor) .personalityEdit {
-  padding: 6px 0;
-  gap: 4px;
-}
-.editSettings:has(.historyEditor) .pairEditor {
-  padding: 9px;
-  gap: 6px;
-}
 
-/* Keep the soldier, both settings columns and Done visible on short laptops. */
-@media (max-height: 910px) {
-  .editSettings:has(#morale) {
-    row-gap: 4px;
+@media (max-height: 820px) {
+  .editSettings {
+    gap: 8px;
   }
-  .editSettings:has(#morale) .field select {
-    min-height: 29px;
-  }
-  .historyEditor:has(#morale) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px 12px;
-    padding: 5px 0;
-  }
-  .historyEditor:has(#morale) .field {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-  }
-  .historyEditor:has(#morale) select {
-    width: 100%;
-    padding-inline: 6px;
-  }
-  .historyEditor:has(#morale) small {
-    grid-column: 1 / -1;
+  .editSettings .field select {
+    min-height: 30px;
   }
 }

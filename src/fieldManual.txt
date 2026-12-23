@@ -1,3 +1,5 @@
+## Getting started
+
 # Quick start
 
 Blackridge starts in Vardania on 14 March 1986. You command two operators with $8,000 in company
@@ -64,30 +66,14 @@ Capture, convoy, recovery, village and facility jobs decide control. Victory giv
 your client. Defeat or withdrawal gives it to the other army. Timeouts leave contested ground. Other
 jobs affect local conditions while leaving the flag in place.
 
-# Field radio · R
+# Keyboard
 
-At base, press R or click Field radio to switch on the receiver. Tune with the wheel or left and
-right arrows. Use the up and down arrows to step through the calls on a channel. Space replays a
-call. M mutes the receiver and keeps the transcript. Escape switches it off.
+Press D for the directory of command keys. Keys 1 through 9 open the corresponding menu. Press H for
+HQ and L for freight. On Overview, use the up and down arrows to select a contract and Enter to
+review it. Escape closes a file. M opens this manual, P opens the playground, S opens settings and N
+opens the next-day confirmation.
 
-Preset 1 carries Radio Vardania. Presets 2 and 3 carry CEDAR and VOLNA orders. Review a contract
-directly from its call. Preset 4 connects the district offices. When a source is active, you hear
-its patrol report instead. Opening the radio in a briefing tunes to the client. Opening it on the
-map tunes to the selected sector.
-
-On Overview, point to a contract or use the up and down arrows to see the sector’s reconnaissance
-photograph. Photographs are from the opening morning of the war.
-
-# Squad radio and after-action plot
-
-Switch on Sound beside Deploy squad to hear the opening call. In the live roster, R switches between
-the field log and radio traffic. Orders take time to reach the squad. Listen for the leader’s reply.
-First contact gives range and bearing from the observer.
-
-In a new report, select a call along the bottom of the plot. Use the left and right arrows to step
-through calls. Select a name to trace that operator. The red diamond marks the first sighting. Play
-call repeats the message. Watch starts just before the call at half speed. Back to results leaves
-the deployment and its costs unchanged.
+## Campaign
 
 # Campaign map · 0
 
@@ -110,6 +96,186 @@ Shortages and displacement raise larger contracts’ fees. Supply and trust cut 
 Shelter civilians to earn trust and contacts. Structural damage drives families out and harms trust.
 Recruit sources on the map or complete reconnaissance to reveal rival moves and face one fewer
 hostile on larger jobs.
+
+# Build Blackridge
+
+Start with a pair of founders. Open a contract, choose your field team and deploy. The goal is to
+reach rank five while staying solvent. Every 30 reputation points unlock another rank and larger
+contracts. You can keep playing after rank five.
+
+# Civil defence · C
+
+On blackout nights, check the district exchange [C] or the Inbox before you deploy or rest. The
+clock runs from the start of the marked night operation. At 00:06 a siren warns both sides. At 00:14
+the mains go off for the rest of that operation. Use L for a flare. The warning is visible even with
+battle sound off.
+
+One generator can support the public shelter, a second medical shift at HQ or lighting at the night
+detail for both sides. Filing an order pays for fuel immediately. Silence keeps the set in reserve.
+Radio Orna carries the wardens’ report at 0600Z.
+
+# Shortwave · T
+
+Use a preset or tune with the mouse wheel and arrow keys. Hold Shift for five-kilohertz steps.
+Switch on audio for the station calls and morning news. Each service has its own version of
+yesterday’s fighting. The company log records what your men reported.
+
+You can listen to all three stations but only follow up one set of leads per day. Forces Radio
+covers both U.S. contracts. Moscow covers both Soviet contracts. Radio Orna covers one local road
+and supplies wind and front forecasts for every sector. Check the Inbox for a chance to arrange a
+separate weather line.
+
+A question mark on the map means the patrol’s approach is unknown. A confirmed report marks its
+entry lane and strength. Patrols can change direction once fighting begins. Contract fees stay fixed
+even if the opposition is stronger than expected.
+
+# Wartime freight · L
+
+On 14 March, buy from stocks already in Orna or save 20% by ordering on the next flight or train.
+From 15 March, all imports travel on scheduled services. Orna Supply and Karsk Surplus still issue
+locally. Orders are prepaid and reserve depot space. Check Freight for arrival dates and answer any
+hold in the Inbox.
+
+The liaison office checks the route on arrival. Enemy control, standing at −2 or below, an opposing
+retainer or an opposing lead of two paid jobs can stop a load. Getting paid by the other side in
+transit also triggers a hold. Request an escort, pay a neutral carrier or recover 80% of the
+invoice.
+
+# Equipment and logistics
+
+Matching spare items share a row in Stores. Use the serial menu to choose a particular item.
+Issue, load and sell apply to that one item. Select a loadout slot to return equipment.
+
+Press 6 to open the Armory. Pick an operator, then select a slot to see his issue, matching stores
+and dealer offers. Return an item before issuing it to a teammate. A weapon change stows
+incompatible magazines and draws up to five loaded ones. Dealer weapons include three full
+magazines. The AKM and RPK share 30- and 40-round magazines. Spare magazines come empty. Top up
+draws loose rounds of the right caliber. Everyone deploying needs a working weapon and ammunition.
+
+Each recruit brings a starter kit. The pack raises the carrying limit from 12 to 22 kg. Weight slows
+movement. Without a radio, the operator relies on nearby visual orders. Weapons wear with use and
+jam more often in poor condition. Service restores condition and repairs plate damage.
+
+On a secured battlefield, crews collect dropped magazines and can bring back an enemy weapon. Lost
+gear and spent supplies need replacing. See the return sheet after each contract. Dealers restock
+daily. Standing affects prices and stock on foreign supply lines.
+
+# Keep the company running
+
+Each deployment or rest advances one day. Wages and training are due daily. Spending more than your
+balance ends the campaign. Rest injured operators and anyone below 35% fitness. Survivors who lose a
+limb retire permanently. Use Training to set the skill improved by field experience. Ratings run
+from 1 to 20.
+
+## Personnel
+
+# Personnel files
+
+Open a name in Personnel or a field report. Profile shows strengths. Choose All skills for the full
+assessment. Character holds personality, relationships and outlook. Under Service, Career keeps
+each operation and major event. Search for
+a name or operation and select an entry to read it. Read in order groups the record into chapters of
+ten deployments. Download record saves a printable copy. Select any bar in Statistics to revisit
+that operation. Only recent reports and Lifeline keep full replays. Fallen and retired operators
+keep their files.
+
+Under Profile, Development sets a specialty and training focus. Qualify with three deployments and both skills at
+14. Promote eligible soldiers here. Use Contract to review pay every five deployments or after a
+promotion. Two refused offers suspend talks for three days. Medical lists lasting injuries and
+counselling. Use [ and ] to switch files and Esc to close.
+
+# Personalities and partners
+
+Personality shows how a soldier has changed and what he wants to learn. Each lesson counts once per
+day. A soldier who wants a word will wait three days. Listen without committing or give your word
+and follow through in the next four days. The result affects morale and his breaking point over the
+next two deployments.
+
+Relationships compares two views of trust, friendship and tension. Select a teammate to pair them
+for field support. At base, start paid training under Development. A healthy partner who is two
+grades ahead can coach the trainee if both stay behind.
+
+In a replay or Playground, open Inspector → People and select Next interaction. Compare each
+soldier’s view by selecting a teammate. A trusted report can change a search, but the listener still
+needs to see a target before firing.
+
+# Memories and habits
+
+Choose Service → Debrief in a personnel file, or Debrief beside a name on the field report.
+Give feedback once before his next deployment. Reinforce something he practised or talk through a
+difficult incident to halve its remaining effect. A habit takes three deployments of practice, or
+two with coaching. An active habit changes how he weighs decisions in battle.
+
+A soldier can trust a colleague’s reports while avoiding his cover. Shared memories fade as the pair
+deploy together. A witnessed loss fades over three personal deployments. Open a memory to revisit
+its source. In Playground or a replay choose Next memory or Next habit and look in Inspector →
+People. Intent shows the scores behind each choice.
+
+# Barracks
+
+Press B at base. Use the up and down arrows to compare soldiers. Pick a night to see what kept
+someone awake. Sleep debt can build over several deployments. Two hours owed slows the first
+response to a new sighting. Five hours can cause a second lapse after 25 seconds. Prior warning
+halves the delay.
+
+A trusted teammate may volunteer for the morning watch. Accepting uses today’s off-duty meeting. The
+soldier gets two hours back and the volunteer owes one more. If both spot the same contact nearby,
+the volunteer can call out to help. Protected rest stands a soldier down until morning. Wages
+continue.
+
+In the Playground, open History in the soldier editor to set Sleep debt and Morning watch.
+These settings represent the balance after any relief.
+
+# Off duty
+
+Press O at base or open Off duty in Personnel. Pairs compares both sides of every relationship.
+Company keeps their conversations. Soldiers at base can make their own plans, visit a wounded friend
+or confront a colleague. You can arrange one meeting a day. Allow three days between appointments
+for the same pair.
+
+Rehearse calls to recognise each other's messages sooner. Watch each other lets a nearby soldier
+spot distress earlier, briefly holding fire. Either replaces the pair’s earlier routine for three
+shared deployments. A dispute delays calls for two shared deployments. Clear the air to ease it, or
+share a meal to build a bond without changing a routine.
+
+Real help, verified reports and reliable cover earn one step per operation. At three steps a
+familiar voice speeds up radio exchanges even without rehearsal. Friendly fire or lost cover costs a
+step. In a replay use Inspector → People and Next bond to see these effects.
+
+# Combat psychology
+
+Press W at base to check the most strained soldier. Open Outlook in any file and use [ and ] to
+compare people. Select a memory for the originating operation, or a chart bar for that deployment’s
+record. Watch replays an incident from the soldier’s point of view. In the Playground, set Outlook
+in Edit soldier and choose Next reminder in the inspector.
+
+Strain lowers the pressure a soldier can withstand. A familiar location, a casualty, a particular
+voice or an unexpected burst can bring back an experience. Trust is specific to the people involved.
+Holding together and coming through a similar situation safely can build confidence.
+
+Choose protected rest to skip tomorrow’s duties and pause training fees for one day. At base,
+counselling helps ease distress. A conversation with a trusted peer uses the off-duty meeting for
+today. Someone may decline, particularly during a dispute. These are game abstractions.
+
+# Field school
+
+Open Training with 7. Choose a soldier and a drill. Specific field experiences earn practice without
+a course. Study alone or choose a mentor and a workload. A mentor must have grade 14 and a two-grade
+lead, or instructor status in that drill. They each need a free day at base. A paused class is free.
+Light practice leaves more time for recovery. Intensive classes cost fitness.
+
+At 100 points a drill is learned. Two prepared drills travel with each soldier. The first two fill
+automatically. Select another learned drill to replace either one. Two independent uses on separate
+operations make a drill more reliable under pressure. Four qualify the soldier to teach it. A nearby
+mentor can prompt a pupil once during a battle. Even after graduation, a reminder can help when the
+pupil struggles under pressure. Guided actions do not count toward independent use.
+
+A wound can make a soldier favour shelter. A breakdown can bring hesitation on the next unexpected
+sighting. These effects last two deployments at most. Matching practice or applying the drill can
+clear them sooner. Review Inspector → People → Next lesson and the Learning record in Training.
+Choose Watch to open the original replay at a recorded lesson.
+
+## Operations
 
 # Field deployment
 
@@ -203,176 +369,263 @@ Control and sources cover the district. Damage and open doors stay at the site w
 Choose Terrain, Site and Battlefield in Playground to compare the maps. Change the seed for a
 different layout. Changing the seed, site, district or field size clears cover you added.
 
-# Build Blackridge
+# Campaign patrols
 
-Start with a pair of founders. Open a contract, choose your field team and deploy. The goal is to
-reach rank five while staying solvent. Every 30 reputation points unlock another rank and larger
-contracts. You can keep playing after rank five.
+Both armies field assault troops, riflemen, gunners, marksmen, medics and demolition specialists.
+On Moderate and High risk assignments, a patrol of six or more covers all six roles. Count reserves
+as part of the patrol. A medic carries a trauma bag and three dressings. A demolition specialist
+can spend two charges opening routes through obstacles.
 
-# Keyboard
+Patrols of four or five favour demolition when attacking your position and a medic when defending
+their own. Five soldiers on High risk bring both. Low risk patrols and Lifeline keep their usual
+equipment. Press T and assign the watch to your client’s station to check the numbers before a fight.
+The after-action report identifies the specialists even if you missed the watch.
 
-Press D for the directory of command keys. Keys 1 through 9 open the corresponding menu. Press H for
-HQ and L for freight. On Overview, use the up and down arrows to select a contract and Enter to
-review it. Escape closes a file. M opens this manual, P opens the playground, S opens settings and N
-opens the next-day confirmation.
+# Operation Lifeline
 
-# Civil defence · C
+Open Contracts → Review rescue or practice in Playground → Operation Lifeline. Two wounded convoy
+crew are stranded west of Belov Mill. Stabilize and evacuate both before the 75-second deadline. A
+patrol is closing in. Clearing the patrol alone leaves the rescue unfinished.
 
-On blackout nights, check the district exchange [C] or the Inbox before you deploy or rest. The
-clock runs from the start of the marked night operation. At 00:06 a siren warns both sides. At 00:14
-the mains go off for the rest of that operation. Use L for a flare. The warning is visible even with
-battle sound off.
+Press T to select the north, center or south pickup. The green cross marks the active post. Changing
+posts reroutes rescuers already dragging crew. Anyone can evacuate convoy crew. A medic treats them
+faster. Incoming fire can interrupt either task.
 
-One generator can support the public shelter, a second medical shift at HQ or lighting at the night
-detail for both sides. Filing an order pays for fuel immediately. Silence keeps the set in reserve.
-Radio Orna carries the wardens’ report at 0600Z.
+You get one attempt per campaign. The rescue report stays in Contracts. Each handoff earns half the
+advertised fee. With one survivor, reputation and standing stay unchanged. With both, the company
+wins the contract. This operation leaves sector control unchanged.
 
-# Shortwave · T
+# Battlefield playground
 
-Use a preset or tune with the mouse wheel and arrow keys. Hold Shift for five-kilohertz steps.
-Switch on audio for the station calls and morning news. Each service has its own version of
-yesterday’s fighting. The company log records what your men reported.
+Test a matchup without risking your company. Open Wind & weather changes to set wind direction
+and schedule a change. Edit cover on the map and choose each team's approach,
+training and equipment. Open Command, radio & appearance to set coordination, deputy and radio
+orders or choose PMC, U.S. Army or Soviet Army. Generate gives the
+squad new faces and field gear while keeping its weapons and battle seed. Select a soldier to
+inspect him. Operator sets equipment and temperament. Team sets partners and drills.
+Personality adjusts individual traits. History sets memories, habits and sleep. The inspector
+opens with the leader selected. Pick another name, click a map figure or use the arrows to switch
+soldiers. In Intent, choose a second soldier under Compare to see both at the same time. Switch to
+Roster for the field log and score.
 
-You can listen to all three stations but only follow up one set of leads per day. Forces Radio
-covers both U.S. contracts. Moscow covers both Soviet contracts. Radio Orna covers one local road
-and supplies wind and front forecasts for every sector. Check the Inbox for a chance to arrange a
-separate weather line.
+## Combat
 
-A question mark on the map means the patrol’s approach is unknown. A confirmed report marks its
-entry lane and strength. Patrols can change direction once fighting begins. Contract fees stay fixed
-even if the opposition is stronger than expected.
+# Six combat roles
 
-# Wartime freight · L
+Choose Playground → Six roles → Start battle. Both squads have an AKM rifleman, a CAR-15 assault
+soldier, an RPK gunner, an M14 marksman, a medic and a demolition specialist. Medic and demolition
+duties take priority over the weapon role. A squad leader keeps his combat role.
 
-On 14 March, buy from stocks already in Orna or save 20% by ordering on the next flight or train.
-From 15 March, all imports travel on scheduled services. Orna Supply and Karsk Surplus still issue
-locally. Orders are prepaid and reserve depot space. Check Freight for arrival dates and answer any
-hold in the Inbox.
+Follow Gold 02 in Inspector → Intent. Under Balanced orders, the rifleman watches the flank while
+the assault soldier moves. When the gap opens to about six metres he follows. With radio support he
+can advance under cover and then return fire for the teammate who covered him. Riflemen slow down
+for trailing teammates and guard the perimeter while their squad secures the objective.
 
-The liaison office checks the route on arrival. Enemy control, standing at −2 or below, an opposing
-retainer or an opposing lead of two paid jobs can stop a load. Getting paid by the other side in
-transit also triggers a hold. Request an escort, pay a neutral carrier or recover 80% of the
-invoice.
+When a rifleman sees a teammate fall or receives a casualty report, he can take the lead for a
+fallen assault soldier, cover moving teammates after losing a gunner or marksman, or go farther
+to give first aid after losing a medic. He still needs a dressing and carries his own gear.
 
-# Equipment and logistics
+# Medics and demolition
 
-Press 6 to open the Armory. Pick an operator, then select a slot to see his issue, matching stores
-and dealer offers. Return an item before issuing it to a teammate. A weapon change stows
-incompatible magazines and draws up to five loaded ones. Dealer weapons include three full
-magazines. The AKM and RPK share 30- and 40-round magazines. Spare magazines come empty. Top up
-draws loose rounds of the right caliber. Everyone deploying needs a working weapon and ammunition.
+In Personnel, open a soldier’s file and assign one specialist duty. Changing duty leaves equipment
+in place. Buy specialist supplies from Orna Supply under Stores → Dealers. Choose Stores on the
+receipt and issue each item to the selected soldier.
 
-Each recruit brings a starter kit. The pack raises the carrying limit from 12 to 22 kg. Weight slows
-movement. Without a radio, the operator relies on nearby visual orders. Weapons wear with use and
-jam more often in poor condition. Service restores condition and repairs plate damage.
+A field medic can take a dressing from a casualty if his own run out. A reusable trauma bag lets
+him reach more distant casualties and cuts his treatment time for teammates by a quarter. He still
+uses one dressing per completed treatment. Open Triage with T to prioritize a casualty.
 
-On a secured battlefield, crews collect dropped magazines and can bring back an enemy weapon. Lost
-gear and spent supplies need replacing. See the return sheet after each contract. Dealers restock
-daily. Standing affects prices and stock on foreign supply lines.
+A demolition specialist carries up to two breach charges. On the way to the objective he can clear
+a crate or open a gap in a stone barricade. Charges affect terrain only. Hold, nearby teammates,
+a visible threat or incoming fire can interrupt the action without spending a charge.
 
-# Barracks · v0.9.6
+Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
+Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
 
-Press B at base. Use the up and down arrows to compare soldiers. Pick a night to see what kept
-someone awake. Sleep debt can build over several deployments. Two hours owed slows the first
-response to a new sighting. Five hours can cause a second lapse after 25 seconds. Prior warning
-halves the delay.
+# Perimeter defense
 
-A trusted teammate may volunteer for the morning watch. Accepting uses today’s off-duty meeting. The
-soldier gets two hours back and the volunteer owes one more. If both spot the same contact nearby,
-the volunteer can call out to help. Protected rest stands a soldier down until morning. Wages
-continue.
+Choose Playground → Perimeter drill. Click Next perimeter to see which approaches the squad
+watches. Click again to follow a change. The selected guard's sector is cyan. Gold shows other
+guards on the same team. A dashed line leads to a planned position. These sectors show where
+guards intend to look. Switch to Perception to see what one guard can actually detect.
 
-In the Playground, edit Sleep debt and Morning watch, then follow Next reminder in the inspector.
-These settings represent the balance after any relief.
+Balanced lets a guard move up to five metres at a time to find cover inside the objective.
+Hold keeps the guard in place. Advance takes the soldier to the assigned destination first.
+If a guard reloads, panics or goes down, a teammate who knows about it can take over that
+approach. Close friends give it extra priority. Check Inspector → Intent for the reason.
 
-# Combat psychology · v0.9.5
+# Rescue under fire
 
-Press W at base to check the most strained soldier. Open Outlook in any file and use [ and ] to
-compare people. Select a memory for the originating operation, or a chart bar for that deployment’s
-record. Watch replays an incident from the soldier’s point of view. In the Playground, set Outlook
-in Edit soldier and choose Next reminder in the inspector.
+Choose Playground → Rescue drill. Click Next rescue to see Voss pull Hayes toward + COVER
+while Cole covers the approach. Press Space to watch or use Next pressure to follow treatment.
+Inspector → Intent shows what the rescuer considered. Team shows the covering request and reply.
 
-Strain lowers the pressure a soldier can withstand. A familiar location, a casualty, a particular
-voice or an unexpected burst can bring back an experience. Trust is specific to the people involved.
-Holding together and coming through a similar situation safely can build confidence.
+A soldier needs a clear pull to shelter for both people. Close friends can take greater risks.
+Cautious soldiers are more likely to wait for covering fire. A guard must see the threat and
+fire down that lane before confirming. A hit, panic or the loss of cover can break the grip.
 
-Choose protected rest to skip tomorrow’s duties and pause training fees for one day. At base,
-counselling helps ease distress. A conversation with a trusted peer uses the off-duty meeting for
-today. Someone may decline, particularly during a dispute. These are game abstractions.
+The casualty keeps bleeding during the pull. If time runs short, soldiers may give first aid
+where the casualty fell. Evacuation to the collection line comes after stabilization.
 
-# Field school · v0.9.4
+# Rally and friendship
 
-Open Training with 7. Choose a soldier and a drill. Specific field experiences earn practice without
-a course. Study alone or choose a mentor and a workload. A mentor must have grade 14 and a two-grade
-lead, or instructor status in that drill. They each need a free day at base. A paused class is free.
-Light practice leaves more time for recovery. Intensive classes cost fitness.
+Choose Playground → Rally drill → Deploy squad → Auto-fill → Start battle. Pause with Space.
+Select Voss and choose Next rally. He holds fire to steady Hayes. Select Hayes and use Next
+rally again to see how much sooner he can return to duty.
 
-At 100 points a drill is learned. Two prepared drills travel with each soldier. The first two fill
-automatically. Select another learned drill to replace either one. Two independent uses on separate
-operations make a drill more reliable under pressure. Four qualify the soldier to teach it. A nearby
-mentor can prompt a pupil once during a battle. Even after graduation, a reminder can help when the
-pupil struggles under pressure. Guided actions do not count toward independent use.
+Leaders can reach one shaken teammate at a time. They need a clear path on the same floor,
+within nine metres by voice or fifteen with visual contact. A close threat or an urgent duty
+can interrupt them. Leadership, empathy and the listener’s trust affect how much the call helps.
 
-A wound can make a soldier favour shelter. A breakdown can bring hesitation on the next unexpected
-sighting. These effects last two deployments at most. Matching practice or applying the drill can
-clear them sooner. Review Inspector → People → Next lesson and the Learning record in Training.
-Choose Watch to open the original replay at a recorded lesson.
+Use Next reaction and Inspector → Intent to see who noticed a panic or a death. One soldier
+might seek shelter while another returns fire or checks a recent contact. Soldiers may guard
+a struggling friend’s approach or give priority to a visible enemy firing at that friend.
 
-# Off duty · v0.9.3
+# Equipment and morale
 
-Press O at base or open Off duty in Personnel. Pairs compares both sides of every relationship.
-Company keeps their conversations. Soldiers at base can make their own plans, visit a wounded friend
-or confront a colleague. You can arrange one meeting a day. Allow three days between appointments
-for the same pair.
+Select a soldier and open Inspector → Intent. Look under the current decision to see how the
+soldier is using their equipment. A fitted optic helps at range. Movement, heat, recoil and
+low supplies can all shorten a burst. The same rules apply to both sides.
 
-Rehearse calls to recognise each other's messages sooner. Watch each other lets a nearby soldier
-spot distress earlier, briefly holding fire. Either replaces the pair’s earlier routine for three
-shared deployments. A dispute delays calls for two shared deployments. Clear the air to ease it, or
-share a meal to build a bond without changing a routine.
+A soldier running low looks for nearby cover before changing magazines. They can keep the last
+rounds ready against a close threat. If pinned or cut off, they get low and reload in place.
+Watch the radio for a request for cover. Each side can deploy one smoke screen.
 
-Real help, verified reports and reliable cover earn one step per operation. At three steps a
-familiar voice speeds up radio exchanges even without rehearsal. Friendly fire or lost cover costs a
-step. In a replay use Inspector → People and Next bond to see these effects.
+Low morale and pressure can make soldiers break and hide. A warning appears over the map.
+They stop firing, directing the squad and claiming ground until they regroup. The event log
+records the break and recovery. Seeing a close friend die usually makes a soldier more cautious.
+On rare occasions they flee or rush a visible enemy and fire wildly.
 
-# Personnel files · v0.9.6
+Career kills add confidence. Soldiers who see two or more of their own kills in a battle can
+get overconfident. Look for rushed shots and risky advances. Injury or pressure can end a streak.
 
-Open a name in Personnel or a field report. Career keeps each operation and major event. Search for
-a name or operation and select an entry to read it. Read in order groups the record into chapters of
-ten deployments. Download record saves a printable copy. Select any bar in Statistics to revisit
-that operation. Only recent reports and Lifeline keep full replays. Fallen and retired operators
-keep their files.
+In Playground, edit a soldier to set ammunition and weapon fittings under Operator.
+Morale is under Personality and career kills are under History.
+Use the same seed to compare their choices. Company stores are unaffected.
 
-Development sets a specialty and training focus. Qualify with three deployments and both skills at
-14. Promote eligible soldiers here. Use Contract to review pay every five deployments or after a
-promotion. Two refused offers suspend talks for three days. Medical lists lasting injuries and
-counselling. Use [ and ] to switch files and Esc to close.
+# Squad AI and combat roles
 
-# Memories and habits · v0.9.2
+Choose Playground → Six roles. Keep Adaptive squad and Reports + cover. Open Inspector → Intent
+to see how the soldier weighs cover, personal judgment and duty. Team → Cover shows who agreed
+to move and who provided fire. A gunner covering an agreed move waits for confirmation before
+firing at a lost sighting and can spend up to two rounds there.
 
-Open Debrief in a personnel file or select a soldier under After-action talks on the field report.
-Give feedback once before his next deployment. Reinforce something he practised or talk through a
-difficult incident to halve its remaining effect. A habit takes three deployments of practice, or
-two with coaching. An active habit changes how he weighs decisions in battle.
+Assault soldiers can close on one quiet contact in the open. A rifleman who learns that an assault
+soldier fell can take the lead. A demolition specialist with a charge can open a route through an
+obstacle that other soldiers would use as cover.
 
-A soldier can trust a colleague’s reports while avoiding his cover. Shared memories fade as the pair
-deploy together. A witnessed loss fades over three personal deployments. Open a memory to revisit
-its source. In Playground or a replay choose Next memory or Next habit and look in Inspector →
-People. Intent shows the scores behind each choice.
+# Combat roles
 
-# Personalities and partners
+The weapon you issue changes how each soldier fights. Try Balanced orders in Playground. Open
+Inspector and select Intent to see why a soldier moves, holds position or engages.
 
-Personality shows how a soldier has changed and what he wants to learn. Each lesson counts once per
-day. A soldier who wants a word will wait three days. Listen without committing or give your word
-and follow through in the next four days. The result affects morale and his breaking point over the
-next two deployments.
+RPK gunners can fire seven-round bursts to pin a moving or firing enemy or cover a teammate.
+If the enemy slips from view, up to three rounds can finish the burst at the last confirmed
+position. A blocked lane stops that fire. A report alone never starts a burst.
 
-Relationships compares two views of trust, friendship and tension. Select a teammate to pair them
-for field support. At base, start paid training under Development. A healthy partner who is two
-grades ahead can coach the trainee if both stay behind.
+M14 marksmen hang back as the squad advances, watch from windows and favor visible machine
+gunners and active shooters. They follow when the gap opens. Mover skips this pause.
 
-In a replay or Playground, open Inspector → People and select Next interaction. Compare each
-soldier’s view by selecting a teammate. A trusted report can change a search, but the listener still
-needs to see a target before firing.
+CAR-15 assault troops take the lead and push under covering fire. Guard cancels that preference.
+Hold orders still apply. AKM riflemen used general squad tactics through v0.10.2.
+
+# Combat personalities
+
+Watch two soldiers approach the same wall. An Assertive soldier takes longer steps and moves
+on sooner. A Cautious soldier prefers short crossings and solid shelter. A Methodical soldier uses
+a pause to check a firing lane or replace a low magazine. A Watchful soldier checks an open flank.
+A Protective soldier may stop to watch over a teammate who is reloading or giving first aid.
+
+Look for Watch teammate in Intent. Seeing the teammate finish, spotting a threat or running out of
+time ends the watch. When several threats are visible, check Contacts → Threat priority to see
+how the soldier chose a target. People shows individual tendencies within each temperament.
+
+# Fire and movement
+
+With Adaptive squad and Reports + cover, either side can move under covering fire. Look in
+Inspector → Team → Cover. Select an exchange to see the guard, the route and how many rounds
+the guard fired during the move. Choose Watch to replay it or Map call to see the crossing.
+
+A guard opens fire, then offers to hold the lane. A teammate can decline, move forward or flank
+left or right. Other soldiers hear the plan after a radio delay. They leave space for the mover,
+keep the firing lane clear and watch the flank. At the next stop the mover can return the favour.
+Hold orders, incoming fire or a radio recall can break off the move.
+
+Guards fire in bursts. After hearing that a teammate is moving, they may spend up to two rounds
+on their own last sighting for about a second. Cautious soldiers and marksmen wait for another
+clear look. A radio report or a sound alone can never start firing.
+
+# Cover and movement
+
+Both sides use nearby cover on the way to an objective. Soldiers check their flanks, pause at
+shelter and move on. Advance shortens these pauses. Hold allows a move of up to five metres to
+shelter. Urgent capture attempts can cut a routine stop short.
+
+During a fight, soldiers compare the open ground ahead with routes to shelter. They can step
+sideways to get out of fire, duck during a reload or change cover when a new threat appears.
+A shot heard from the flank can change their route. They still need to see a target to open fire.
+
+In Playground, select a soldier and open Analysis → Cover comparison. Select a route to trace it on
+the map. Dashes mean there was no known contact when the soldier chose that stop.
+
+# Emergent warfare
+
+Four seconds of contested control, or an empty capture zone after 45 seconds, can shift the
+objective once. Capture can reuse that ground. Checkpoint routes keep their assigned positions.
+Patrols reserve one soldier in four. On single-zone jobs, pressure or losses can bring relief
+early. Relief is due at 14 seconds on fresh ground, 8 for an entrenched force and
+20 for one regrouping. Shortwave can confirm timing and the approach lane.
+
+With reserves selected you can set a standing order. The acting leader needs a radio and must see an
+enemy, know about a casualty or see the enemy claim begin, depending on the trigger. You can call
+manually before the trigger. If everyone in the field falls, reserves take over immediately.
+
+Fighting can close an access road for three days. Win the return contract with an active operator in
+the final zone or a deployed Engineer still in action to earn $300 and reopen it. Karsk affects
+Atlantic Line and Lesna affects Volga Export. A road hold gets another customs check if the road
+opens by the inbox deadline. Other clearance rules still apply.
+
+# Squad coordination
+
+Open Team and choose Next formation to follow a soldier’s instructions. Leaders call for a wedge in
+open ground, a column around obstacles and a line under threat. Missed orders slow movement. After a
+loss, veterans can steady nearby teammates while a successor takes charge. Use Next repeat to follow
+a clarification. Open Formation log for replies and replay times. Choose Pairs only in the
+playground to compare the same setup without squad coordination.
+
+# Changes of command
+
+Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
+selects a successor. Next command follows the team through succession, the first order and each
+soldier’s receipt. Open Why in Team to see the selection. Next rally also follows a nearby veteran
+helping a scattered teammate keep pace.
+
+## Communications
+
+# Field radio · R
+
+At base, press R or click Field radio to switch on the receiver. Tune with the wheel or left and
+right arrows. Use the up and down arrows to step through the calls on a channel. Space replays a
+call. M mutes the receiver and keeps the transcript. Escape switches it off.
+
+Preset 1 carries Radio Vardania. Presets 2 and 3 carry CEDAR and VOLNA orders. Review a contract
+directly from its call. Preset 4 connects the district offices. When a source is active, you hear
+its patrol report instead. Opening the radio in a briefing tunes to the client. Opening it on the
+map tunes to the selected sector.
+
+On Overview, point to a contract or use the up and down arrows to see the sector’s reconnaissance
+photograph. Photographs are from the opening morning of the war.
+
+# Squad radio and after-action plot
+
+Switch on Sound beside Deploy squad to hear the opening call. In the live roster, R switches between
+the field log and radio traffic. Orders take time to reach the squad. Listen for the leader’s reply.
+First contact gives range and bearing from the observer.
+
+In a new report, select a call along the bottom of the plot. Use the left and right arrows to step
+through calls. Select a name to trace that operator. The red diamond marks the first sighting. Play
+call repeats the message. Watch starts just before the call at half speed. Back to results leaves
+the deployment and its costs unchanged.
 
 # Command by radio
 
@@ -392,193 +645,130 @@ impact to follow a major injury at half speed. Press J again for the next one. T
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
 
-# Perimeter defense · v0.16.0
+# Team radio
 
-Choose Playground → Perimeter drill. Click Next perimeter to see which approaches the squad
-watches. Click again to follow a change. The selected guard's sector is cyan. Gold shows other
-guards on the same team. A dashed line leads to a planned position. These sectors show where
-guards intend to look. Switch to Perception to see what one guard can actually detect.
+Each team can share reports and cover each other, share reports only or stay silent. In the
+inspector, open Team to see a soldier’s partner and calls. Next request finds a request for cover.
+Next bound finds an accepted move. Next assist finds a guarded reload or treatment. Next handoff
+finds an offer to cover a teammate in return. Use Watch to follow both sides at half speed. Purple
+links show calls. The red arrow points toward the threat. The gold diamond marks the intended stop
+and the solid line traces the path taken. The meter shows how much of the move happened while the
+guard had a target in sight and could provide support.
 
-Balanced lets a guard move up to five metres at a time to find cover inside the objective.
-Hold keeps the guard in place. Advance takes the soldier to the assigned destination first.
-If a guard reloads, panics or goes down, a teammate who knows about it can take over that
-approach. Close friends give it extra priority. Check Inspector → Intent for the reason.
+## Battlefield
 
-# Rescue under fire · v0.15.0
+# The living battlefield
 
-Choose Playground → Rescue drill. Click Next rescue to see Voss pull Hayes toward + COVER
-while Cole covers the approach. Press Space to watch or use Next pressure to follow treatment.
-Inspector → Intent shows what the rescuer considered. Team shows the covering request and reply.
+Try the same Playground seed in the village, woodland and mill. Change Light or Weather and compare
+first contact in the field log. Use Inspector → Contacts to check local light, elevation, foliage
+and smoke. Older simulations remain under Simulation.
 
-A soldier needs a clear pull to shelter for both people. Close friends can take greater risks.
-Cautious soldiers are more likely to wait for covering fire. A guard must see the threat and
-fire down that lane before confirming. A hit, panic or the loss of cover can break the grip.
+Doors open as soldiers approach. Low windows protect a prone soldier. Striped stairs lead to the
+upper floor, marked 2F. A Balanced squad can send a guard upstairs. Only soldiers on the ground can
+capture A. Medics follow the stairs to reach casualties.
 
-The casualty keeps bleeding during the pull. If time runs short, soldiers may give first aid
-where the casualty fell. Evacuation to the collection line comes after stabilization.
+Press F or use the floor buttons to cycle between Auto, Ground and 2F. Auto follows your selected
+soldier. The arrow counts known soldiers on the other floor. Choose Next door, Next floor change or
+Next smoke in the Inspector playback menu to pause and follow the soldier involved.
 
-# Rally and friendship · v0.14.0
+Rain and fog affect the exposed part of a sight line. Check Contacts for shelter. An intact ceiling
+blocks smoke. A hole in the roof lets rain reach the room below and any open stairs beneath the
+hole.
 
-Choose Playground → Rally drill → Deploy squad → Auto-fill → Start battle. Pause with Space.
-Select Voss and choose Next rally. He holds fire to steady Hayes. Select Hayes and use Next
-rally again to see how much sooner he can return to duty.
+Brush slows movement and hides low silhouettes. Fog shortens sight lines. Rain slows outdoor
+movement and clears smoke faster. Each side can deploy smoke once under fire. Smoke can enter
+through windows and rise through stairwells. A damaged roof can knock out the lamps. Open doors,
+structural damage and rubble remain on return visits in the campaign. A replay starts with the
+sector as it was before that battle.
 
-Leaders can reach one shaken teammate at a time. They need a clear path on the same floor,
-within nine metres by voice or fifteen with visual contact. A close threat or an urgent duty
-can interrupt them. Leadership, empathy and the listener’s trust affect how much the call helps.
+# Battlefield acoustics
 
-Use Next reaction and Inspector → Intent to see who noticed a panic or a death. One soldier
-might seek shelter while another returns fire or checks a recent contact. Soldiers may guard
-a struggling friend’s approach or give priority to a visible enemy firing at that friend.
+In Playground or a report replay, open Inspector and press H for Hearing. The solid amber line shows
+where the selected soldier could hear standing footsteps on this floor. A brief ring marks their
+estimate of a sound source. Press H again for Perception.
 
-# Equipment and morale · v0.13.0
+Choose Next sound to pause at a new estimate or open Contacts and select a recent sound to replay
+it. Walls, floors, brush and ridges muffle sound. Listen through open doors, windows and stairwells.
+Rain masks footsteps outdoors. A noise can draw attention, but the listener must see the enemy
+before firing. Radio reports and sighting histories mark the ground floor with G and the upper floor
+with 2F.
 
-Select a soldier and open Inspector → Intent. Look under the current decision to see how the
-soldier is using their equipment. A fitted optic helps at range. Movement, heat, recoil and
-low supplies can all shorten a burst. The same rules apply to both sides.
+# Shifting weather
 
-A soldier running low looks for nearby cover before changing magazines. They can keep the last
-rounds ready against a close threat. If pinned or cut off, they get low and reload in place.
-Watch the radio for a request for cover. Each side can deploy one smoke screen.
+In Playground, choose Wind to for the direction smoke drifts. Leave Changes to on Steady or pick a
+second weather condition and a start time. Drag Forecast to preview the next 20 seconds of changing
+weather. In calm air the whole map changes together.
 
-Low morale and pressure can make soldiers break and hide. A warning appears over the map.
-They stop firing, directing the squad and claiming ground until they regroup. The event log
-records the break and recovery. Seeing a close friend die usually makes a soldier more cautious.
-On rare occasions they flee or rush a visible enemy and fire wildly.
+Press W or click the forecast during a battle to toggle the moving front marker. In the Inspector,
+Next weather change pauses at the start, midpoint and end of the crossing. Compare Contacts and
+Hearing on either side. Rain slows exposed soldiers, masks footsteps and disperses smoke faster. The
+briefing shows initial conditions. Radio Orna provides the extended forecast.
 
-Career kills add confidence. Soldiers who see two or more of their own kills in a battle can
-get overconfident. Look for rushed shots and risky advances. Injury or pressure can end a streak.
+# Illumination flares
 
-In Playground, edit any soldier to set morale, career kills, ammunition and weapon fittings.
-Use the same seed to compare their choices. Company stores are unaffected.
+At dusk or night, press L or click Flare to pause and aim. The dashed ring marks the initial reach
+of the light. With wind, the dotted ring shows where the light will end up. Click the map to launch
+or move the reticle with the arrows and press Enter. Hold Shift for five-metre steps. Esc cancels.
+You have one flare per battle.
 
-# Campaign patrols · v0.12.2
+The flare ignites after two seconds and burns for sixteen. It can expose either squad. Trees and
+buildings cast shadows. Smoke, rain and fog weaken the light. In Inspector, choose Next flare to
+pause at ignition, halfway and burnout. Open Contacts to compare flare exposure with the soldier’s
+total local light.
 
-Both armies field assault troops, riflemen, gunners, marksmen, medics and demolition specialists.
-On Moderate and High risk assignments, a patrol of six or more covers all six roles. Count reserves
-as part of the patrol. A medic carries a trauma bag and three dressings. A demolition specialist
-can spend two charges opening routes through obstacles.
+# Wounds and first aid
 
-Patrols of four or five favour demolition when attacking your position and a medic when defending
-their own. Five soldiers on High risk bring both. Low risk patrols and Lifeline keep their usual
-equipment. Press T and assign the watch to your client’s station to check the numbers before a fight.
-The after-action report identifies the specialists even if you missed the watch.
+Campaign soldiers carry issued dressings. In the playground medics carry three and others carry one.
+They can treat themselves or move to help nearby casualties when they feel safe. Incoming fire may
+interrupt treatment. A stabilized casualty stops bleeding and stays out of action. Select a name in
+playground results to review wounds and replay treatment. Select a name before deployment in the
+playground to rotate the figure and inspect its gear.
 
-# Squad AI and combat roles · v0.12.1
+# Triage
 
-Choose Playground → Six roles. Keep Adaptive squad and Reports + cover. Open Inspector → Intent
-to see how the soldier weighs cover, personal judgment and duty. Team → Cover shows who agreed
-to move and who provided fire. A gunner covering an agreed move waits for confirmation before
-firing at a lost sighting and can spend up to two rounds there.
+Press T to review downed teammates. Select a name to follow the casualty. Enable automatic pause to
+catch the next teammate who falls and needs help. Time estimates assume no care. Immediate means 12
+seconds or less, urgent means up to 30 seconds, and delayed means more than 30.
 
-Assault soldiers can close on one quiet contact in the open. A rifleman who learns that an assault
-soldier fell can take the lead. A demolition specialist with a charge can open a route through an
-obstacle that other soldiers would use as cover.
+Prioritize a casualty to move them to the front of the queue. Helpers still need a report or a
+sighting, supplies and a safe approach. They finish care already in progress. Pressure reduces blood
+loss while a dressing is applied. If the helper runs out, they can use the casualty’s dressing.
 
-# Fire and movement · v0.12.0
+Playground → Triage drill starts paused. Evacuate two men with one medic. Choose Next pressure, Next
+stabilization or Next evacuation to follow each stage. A rematch clears priority orders.
 
-With Adaptive squad and Reports + cover, either side can move under covering fire. Look in
-Inspector → Team → Cover. Select an exchange to see the guard, the route and how many rounds
-the guard fired during the move. Choose Watch to replay it or Map call to see the crossing.
+# The human cost
 
-A guard opens fire, then offers to hold the lane. A teammate can decline, move forward or flank
-left or right. Other soldiers hear the plan after a radio delay. They leave space for the mover,
-keep the firing lane clear and watch the flank. At the next stop the mover can return the favour.
-Hold orders, incoming fire or a radio recall can break off the move.
+A dressing stops blood loss. Shock subsides slowly and lost blood still limits alertness. Personnel
+lists lingering injuries. A soldier cleared for light duty can deploy, but only days off count
+toward full recovery.
 
-Guards fire in bursts. After hearing that a teammate is moving, they may spend up to two rounds
-on their own last sighting for about a second. Cautious soldiers and marksmen wait for another
-clear look. A radio report or a sound alone can never start firing.
+Shared operations and first aid strengthen bonds. A bond of 50% marks a close friend. Playground
+partners start close. Seeing or hearing a friend fall can make a soldier freeze, try to help or
+fight harder. Experience and temperament shape the response.
 
-# Combat personalities · v0.11.1
+Adrenaline speeds reactions but narrows vision with fear. Sustained combat lowers each soldier’s
+breaking point. An isolated soldier facing a nearby enemy can surrender and leave the fight alive.
+Use Inspector → Intent and Next reaction to follow these changes.
 
-Watch two soldiers approach the same wall. An Assertive soldier takes longer steps and moves
-on sooner. A Cautious soldier prefers short crossings and solid shelter. A Methodical soldier uses
-a pause to check a firing lane or replace a low magazine. A Watchful soldier checks an open flank.
-A Protective soldier may stop to watch over a teammate who is reloading or giving first aid.
+# After combat
 
-Look for Watch teammate in Intent. Seeing the teammate finish, spotting a threat or running out of
-time ends the watch. When several threats are visible, check Contacts → Threat priority to see
-how the soldier chose a target. People shows individual tendencies within each temperament.
+Open a Personnel file to assign a medic. Medics treat wounds faster and can drag stable casualties
+to the collection line. Fire can interrupt the rescue. Try Playground → Medic drill, then open
+Inspector and choose Next evacuation. Sound enables spoken calls. Captions stay on when muted.
 
-# Cover and movement · v0.11
+Witnessing a death can leave survivor’s guilt. Repeated trauma can lead to PTSD symptoms, and sudden
+fire may disrupt aim. Days off and counselling ease the burden. A lasting change in temperament
+remains. Missed calls and friendly fire breed resentment. Helping each other can rebuild trust.
 
-Both sides use nearby cover on the way to an objective. Soldiers check their flanks, pause at
-shelter and move on. Advance shortens these pauses. Hold allows a move of up to five metres to
-shelter. Urgent capture attempts can cut a routine stop short.
+A guard within five metres for two uncontested seconds can hold a prisoner even on withdrawal.
+Losing contact breaks custody. The side that secures the field takes any remaining prisoners. On a
+timeout only guarded prisoners are held. Personnel shows return dates and lets you release
+prisoners, pay for a return or exchange prisoners with the same army.
 
-During a fight, soldiers compare the open ground ahead with routes to shelter. They can step
-sideways to get out of fire, duck during a reload or change cover when a new threat appears.
-A shot heard from the flank can change their route. They still need to see a target to open fire.
+## Replay & analysis
 
-In Playground, select a soldier and open Analysis → Cover comparison. Select a route to trace it on
-the map. Dashes mean there was no known contact when the soldier chose that stop.
-
-# Six combat roles · v0.10.3
-
-Choose Playground → Six roles → Start battle. Both squads have an AKM rifleman, a CAR-15 assault
-soldier, an RPK gunner, an M14 marksman, a medic and a demolition specialist. Medic and demolition
-duties take priority over the weapon role. A squad leader keeps his combat role.
-
-Follow Gold 02 in Inspector → Intent. Under Balanced orders, the rifleman watches the flank while
-the assault soldier moves. When the gap opens to about six metres he follows. With radio support he
-can advance under cover and then return fire for the teammate who covered him. Riflemen slow down
-for trailing teammates and guard the perimeter while their squad secures the objective.
-
-When a rifleman sees a teammate fall or receives a casualty report, he can take the lead for a
-fallen assault soldier, cover moving teammates after losing a gunner or marksman, or go farther
-to give first aid after losing a medic. He still needs a dressing and carries his own gear.
-
-# Medics and demolition · v0.10.2
-
-In Personnel, open a soldier’s file and assign one specialist duty. Changing duty leaves equipment
-in place. Buy specialist supplies from Orna Supply under Stores → Dealers. Choose Stores on the
-receipt and issue each item to the selected soldier.
-
-A field medic can take a dressing from a casualty if his own run out. A reusable trauma bag lets
-him reach more distant casualties and cuts his treatment time for teammates by a quarter. He still
-uses one dressing per completed treatment. Open Triage with T to prioritize a casualty.
-
-A demolition specialist carries up to two breach charges. On the way to the objective he can clear
-a crate or open a gap in a stone barricade. Charges affect terrain only. Hold, nearby teammates,
-a visible threat or incoming fire can interrupt the action without spending a charge.
-
-Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
-Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
-
-# Combat roles · v0.10.1
-
-The weapon you issue changes how each soldier fights. Try Balanced orders in Playground. Open
-Inspector and select Intent to see why a soldier moves, holds position or engages.
-
-RPK gunners can fire seven-round bursts to pin a moving or firing enemy or cover a teammate.
-If the enemy slips from view, up to three rounds can finish the burst at the last confirmed
-position. A blocked lane stops that fire. A report alone never starts a burst.
-
-M14 marksmen hang back as the squad advances, watch from windows and favor visible machine
-gunners and active shooters. They follow when the gap opens. Mover skips this pause.
-
-CAR-15 assault troops take the lead and push under covering fire. Guard cancels that preference.
-Hold orders still apply. AKM riflemen used general squad tactics through v0.10.2.
-
-# Emergent warfare · v0.10
-
-Four seconds of contested control, or an empty capture zone after 45 seconds, can shift the
-objective once. Capture can reuse that ground. Checkpoint routes keep their assigned positions.
-Patrols reserve one soldier in four. On single-zone jobs, pressure or losses can bring relief
-early. Relief is due at 14 seconds on fresh ground, 8 for an entrenched force and
-20 for one regrouping. Shortwave can confirm timing and the approach lane.
-
-With reserves selected you can set a standing order. The acting leader needs a radio and must see an
-enemy, know about a casualty or see the enemy claim begin, depending on the trigger. You can call
-manually before the trigger. If everyone in the field falls, reserves take over immediately.
-
-Fighting can close an access road for three days. Win the return contract with an active operator in
-the final zone or a deployed Engineer still in action to earn $300 and reopen it. Karsk affects
-Atlantic Line and Lesna affects Volga Export. A road hold gets another customs check if the road
-opens by the inbox deadline. Other clearance rules still apply.
-
-# Cinema · v0.9.9
+# Cinema
 
 For a night patrol, reset the Playground and choose Belov Mill, Night and Rain. Start the battle,
 press C, select Evan Hayes and press O for Orbit. Watch the lamps and reflections as he opens fire
@@ -590,7 +780,7 @@ chapters to pause at an injury, treatment, lift or handoff. The field care monit
 responder, blood remaining and treatment time. Try Operation Lifeline to see an interrupted
 evacuation. Rescue review also works with graphic effects off.
 
-Open a personnel file and choose Field tapes. Select a deployment and a recorded moment. Play moment
+Open a personnel file and choose Service → Field tapes. Select a deployment and a recorded moment. Play moment
 rolls back one second and follows the operator at half speed. From deployment starts with their
 arrival in the field. Back to tapes returns to the same moment. The company keeps the last 30 battle
 recordings. Older entries remain in Career.
@@ -624,122 +814,26 @@ graph tracks stress. Click Track to fold the map away.
 Drag the timeline to seek. Events lists moments observed so far for that soldier. Choose one to
 pause half a second before it, then press 1 for quarter speed and Space to play.
 
-# Battlefield playground
-
-Test a matchup without risking your company. Open Wind & weather changes to set wind direction
-and schedule a change. Edit cover on the map and choose each team's approach,
-training and equipment. Open Command, radio & appearance to set coordination, deputy and radio
-orders or choose PMC, U.S. Army or Soviet Army. Generate gives the
-squad new faces and field gear while keeping its weapons and battle seed. Select a soldier to
-inspect him, change his temperament, assign a partner or set a team preference. The inspector
-opens with the leader selected. Pick another name, click a map figure or use the arrows to switch
-soldiers. In Intent, choose a second soldier under Compare to see both at the same time. Switch to
-Roster for the field log and score.
-
-# The living battlefield · v0.8
-
-Try the same Playground seed in the village, woodland and mill. Change Light or Weather and compare
-first contact in the field log. Use Inspector → Contacts to check local light, elevation, foliage
-and smoke. Older simulations remain under Simulation.
-
-Doors open as soldiers approach. Low windows protect a prone soldier. Striped stairs lead to the
-upper floor, marked 2F. A Balanced squad can send a guard upstairs. Only soldiers on the ground can
-capture A. Medics follow the stairs to reach casualties.
-
-Press F or use the floor buttons to cycle between Auto, Ground and 2F. Auto follows your selected
-soldier. The arrow counts known soldiers on the other floor. Choose Next door, Next floor change or
-Next smoke in the Inspector playback menu to pause and follow the soldier involved.
-
-Rain and fog affect the exposed part of a sight line. Check Contacts for shelter. An intact ceiling
-blocks smoke. A hole in the roof lets rain reach the room below and any open stairs beneath the
-hole.
-
-Brush slows movement and hides low silhouettes. Fog shortens sight lines. Rain slows outdoor
-movement and clears smoke faster. Each side can deploy smoke once under fire. Smoke can enter
-through windows and rise through stairwells. A damaged roof can knock out the lamps. Open doors,
-structural damage and rubble remain on return visits in the campaign. A replay starts with the
-sector as it was before that battle.
-
-# Battlefield acoustics · v0.8.2
-
-In Playground or a report replay, open Inspector and press H for Hearing. The solid amber line shows
-where the selected soldier could hear standing footsteps on this floor. A brief ring marks their
-estimate of a sound source. Press H again for Perception.
-
-Choose Next sound to pause at a new estimate or open Contacts and select a recent sound to replay
-it. Walls, floors, brush and ridges muffle sound. Listen through open doors, windows and stairwells.
-Rain masks footsteps outdoors. A noise can draw attention, but the listener must see the enemy
-before firing. Radio reports and sighting histories mark the ground floor with G and the upper floor
-with 2F.
-
-# Shifting weather · v0.8.3
-
-In Playground, choose Wind to for the direction smoke drifts. Leave Changes to on Steady or pick a
-second weather condition and a start time. Drag Forecast to preview the next 20 seconds of changing
-weather. In calm air the whole map changes together.
-
-Press W or click the forecast during a battle to toggle the moving front marker. In the Inspector,
-Next weather change pauses at the start, midpoint and end of the crossing. Compare Contacts and
-Hearing on either side. Rain slows exposed soldiers, masks footsteps and disperses smoke faster. The
-briefing shows initial conditions. Radio Orna provides the extended forecast.
-
-# Illumination flares · v0.8.4
-
-At dusk or night, press L or click Flare to pause and aim. The dashed ring marks the initial reach
-of the light. With wind, the dotted ring shows where the light will end up. Click the map to launch
-or move the reticle with the arrows and press Enter. Hold Shift for five-metre steps. Esc cancels.
-You have one flare per battle.
-
-The flare ignites after two seconds and burns for sixteen. It can expose either squad. Trees and
-buildings cast shadows. Smoke, rain and fog weaken the light. In Inspector, choose Next flare to
-pause at ignition, halfway and burnout. Open Contacts to compare flare exposure with the soldier’s
-total local light.
-
-# Squad coordination
-
-Open Team and choose Next formation to follow a soldier’s instructions. Leaders call for a wedge in
-open ground, a column around obstacles and a line under threat. Missed orders slow movement. After a
-loss, veterans can steady nearby teammates while a successor takes charge. Use Next repeat to follow
-a clarification. Open Formation log for replies and replay times. Choose Pairs only in the
-playground to compare the same setup without squad coordination.
-
-# Changes of command
-
-Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
-selects a successor. Next command follows the team through succession, the first order and each
-soldier’s receipt. Open Why in Team to see the selection. Next rally also follows a nearby veteran
-helping a scattered teammate keep pace.
-
-# Team radio
-
-Each team can share reports and cover each other, share reports only or stay silent. In the
-inspector, open Team to see a soldier’s partner and calls. Next request finds a request for cover.
-Next bound finds an accepted move. Next assist finds a guarded reload or treatment. Next handoff
-finds an offer to cover a teammate in return. Use Watch to follow both sides at half speed. Purple
-links show calls. The red arrow points toward the threat. The gold diamond marks the intended stop
-and the solid line traces the path taken. The meter shows how much of the move happened while the
-guard had a target in sight and could provide support.
-
 # Inside a decision
 
 Choose Perception to hide unseen opponents and show what the selected soldier remembers. Open a
 track in Contacts to see its priority, check what the soldier heard and replay each observation. Map
-evidence plots the most recent estimates and how uncertain they were when received. Expand a
-priority under Intent to see how the soldier weighed each choice. Violet circles mark areas worth a
+evidence plots the most recent estimates and how uncertain they were when received. Under Intent, expand
+Decision scores and choose a priority to see how the soldier weighed each choice. Violet circles mark areas worth a
 second look.
 
-Open Analysis to review a hesitation, a judgment error or the time spent aiming. Select a phase to
+Choose Review → Analysis to examine a hesitation, a judgment error or the time spent aiming. Select a phase to
 revisit it. Choose a cover route to pause when it was considered and compare it with the
 alternatives on the map.
 
 Use the arrow beside Next decision to choose a moment such as a sighting, a peek over cover or a
-judgment error. Press the button to advance to it. Use History to revisit an entry or a point on the
+judgment error. Press the button to advance to it. Use Review → History to revisit an entry or a point on the
 stress chart. Latest returns to the furthest step you have watched. In Results, open a soldier’s
 report to replay decisions or a battle log entry to watch at half speed.
 
 # Review a shot
 
-Open Shots in the playground Inspector or a campaign replay. Choose Next shot, then Track to end.
+Choose Review → Shots in the Playground inspector or a campaign replay. Choose Next shot, then Track to end.
 Select Map shot to compare the white aim point with the gold flight path. Drag the slider or select
 a flight log entry to see the round’s position and remaining energy while the battle stays paused.
 The graph shows height over distance traveled. Latest returns to the furthest step you’ve watched.
@@ -764,7 +858,7 @@ losing energy. Expand Plate integrity to compare both plates at the current batt
 
 # Follow a magazine
 
-Open Shots and choose Weapon. Campaign magazines retain their BR serial. In the playground each
+Choose Review → Shots → Weapon. Campaign magazines retain their BR serial. In the playground each
 magazine keeps its original team, roster position and letter even when a teammate takes it. G03-A is
 Gold 03’s first magazine. Round numbers count from the first cartridge fed. The chamber holds one
 round separately. An early reload can leave a full magazine and one round from the previous magazine
@@ -814,74 +908,3 @@ dislodge earlier debris and can interrupt a soldier’s aim. Bullets can set res
 again or split them in two. Material contacts shows the cut, the new masses and the energy absorbed
 relative to the threshold for that material. Each generation can split again if large enough. Rubble
 slows movement.
-
-# Wounds and first aid
-
-Campaign soldiers carry issued dressings. In the playground medics carry three and others carry one.
-They can treat themselves or move to help nearby casualties when they feel safe. Incoming fire may
-interrupt treatment. A stabilized casualty stops bleeding and stays out of action. Select a name in
-playground results to review wounds and replay treatment. Select a name before deployment in the
-playground to rotate the figure and inspect its gear.
-
-# The human cost · v0.7
-
-A dressing stops blood loss. Shock subsides slowly and lost blood still limits alertness. Personnel
-lists lingering injuries. A soldier cleared for light duty can deploy, but only days off count
-toward full recovery.
-
-Shared operations and first aid strengthen bonds. A bond of 50% marks a close friend. Playground
-partners start close. Seeing or hearing a friend fall can make a soldier freeze, try to help or
-fight harder. Experience and temperament shape the response.
-
-Adrenaline speeds reactions but narrows vision with fear. Sustained combat lowers each soldier’s
-breaking point. An isolated soldier facing a nearby enemy can surrender and leave the fight alive.
-Use Inspector → Intent and Next reaction to follow these changes.
-
-# After combat · v0.7.1
-
-Open a Personnel file to assign a medic. Medics treat wounds faster and can drag stable casualties
-to the collection line. Fire can interrupt the rescue. Try Playground → Medic drill, then open
-Inspector and choose Next evacuation. Sound enables spoken calls. Captions stay on when muted.
-
-Witnessing a death can leave survivor’s guilt. Repeated trauma can lead to PTSD symptoms, and sudden
-fire may disrupt aim. Days off and counselling ease the burden. A lasting change in temperament
-remains. Missed calls and friendly fire breed resentment. Helping each other can rebuild trust.
-
-A guard within five metres for two uncontested seconds can hold a prisoner even on withdrawal.
-Losing contact breaks custody. The side that secures the field takes any remaining prisoners. On a
-timeout only guarded prisoners are held. Personnel shows return dates and lets you release
-prisoners, pay for a return or exchange prisoners with the same army.
-
-# Triage · v0.7.2
-
-Press T to review downed teammates. Select a name to follow the casualty. Enable automatic pause to
-catch the next teammate who falls and needs help. Time estimates assume no care. Immediate means 12
-seconds or less, urgent means up to 30 seconds, and delayed means more than 30.
-
-Prioritize a casualty to move them to the front of the queue. Helpers still need a report or a
-sighting, supplies and a safe approach. They finish care already in progress. Pressure reduces blood
-loss while a dressing is applied. If the helper runs out, they can use the casualty’s dressing.
-
-Playground → Triage drill starts paused. Evacuate two men with one medic. Choose Next pressure, Next
-stabilization or Next evacuation to follow each stage. A rematch clears priority orders.
-
-# Operation Lifeline · v0.7.3
-
-Open Contracts → Review rescue or practice in Playground → Operation Lifeline. Two wounded convoy
-crew are stranded west of Belov Mill. Stabilize and evacuate both before the 75-second deadline. A
-patrol is closing in. Clearing the patrol alone leaves the rescue unfinished.
-
-Press T to select the north, center or south pickup. The green cross marks the active post. Changing
-posts reroutes rescuers already dragging crew. Anyone can evacuate convoy crew. A medic treats them
-faster. Incoming fire can interrupt either task.
-
-You get one attempt per campaign. The rescue report stays in Contracts. Each handoff earns half the
-advertised fee. With one survivor, reputation and standing stay unchanged. With both, the company
-wins the contract. This operation leaves sector control unchanged.
-
-# Keep the company running
-
-Each deployment or rest advances one day. Wages and training are due daily. Spending more than your
-balance ends the campaign. Rest injured operators and anyone below 35% fitness. Survivors who lose a
-limb retire permanently. Use Training to set the skill improved by field experience. Ratings run
-from 1 to 20.

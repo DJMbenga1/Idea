@@ -592,27 +592,46 @@ function App({
         dialog(
           'Command directory',
           <div className="directory">
-            <h3>Company</h3>
-            {programs.map(program)}
-            <h3>Field services</h3>
-            <button disabled={!c.team.length} onClick={() => ui.barracks()}>
-              <span>B</span>Barracks
-            </button>
-            <button disabled={c.team.length < 2 && !c.encounters?.length} onClick={() => ui.offDuty()}>
-              <span>O</span>Off duty
-            </button>
-            <button disabled={!c.team.length} onClick={() => ui.profile(priority(c).id, 'Outlook')}>
-              <span>W</span>Outlook
-            </button>
-            <button disabled={end} onClick={ui.civil}>
-              <span>C</span>Civil defence
-            </button>
-            <button disabled={end} onClick={ui.radio}>
-              <span>R</span>Field radio
-            </button>
-            <button onClick={() => (location.hash = 'playground')}>
-              <span>P</span>Playground
-            </button>
+            <section>
+              <h3>Company</h3>
+              {program('Overview')}
+              {program('Inbox')}
+              {program('HQ')}
+              {program('Finances')}
+              {program('Freight')}
+              {program('Armory')}
+            </section>
+            <section>
+              <h3>Personnel</h3>
+              {program('Personnel')}
+              {program('Recruitment')}
+              {program('Training')}
+              <button disabled={!c.team.length} onClick={() => ui.barracks()}>
+                <span>B</span>Barracks
+              </button>
+              <button disabled={c.team.length < 2 && !c.encounters?.length} onClick={() => ui.offDuty()}>
+                <span>O</span>Off duty
+              </button>
+              <button disabled={!c.team.length} onClick={() => ui.profile(priority(c).id, 'Outlook')}>
+                <span>W</span>Outlook
+              </button>
+            </section>
+            <section>
+              <h3>Operations</h3>
+              {program('Contracts')}
+              {program('Map')}
+              {program('Reports')}
+              {program('Shortwave')}
+              <button disabled={end} onClick={ui.civil}>
+                <span>C</span>Civil defence
+              </button>
+              <button disabled={end} onClick={ui.radio}>
+                <span>R</span>Field radio
+              </button>
+              <button onClick={() => (location.hash = 'playground')}>
+                <span>P</span>Playground
+              </button>
+            </section>
           </div>,
         )}
       {modal === 'manual' && <FieldManual close={close} />}

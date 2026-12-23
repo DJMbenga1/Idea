@@ -75,10 +75,6 @@ function Log({ ui, s }: { ui: UI; s: Soldier }) {
         <div className="nightEmpty">
           <Moon size={28} />
           <h3>First night ahead</h3>
-          <p>
-            Advance a day or return from an operation to see how {last(s)} slept. The log holds fourteen
-            mornings.
-          </p>
         </div>
       ) : (
         <>
@@ -241,15 +237,6 @@ function Plans({ ui, s }: { ui: UI; s: Soldier }) {
                     ? 'No volunteer'
                     : 'No relief needed'}
           </b>
-          <p>
-            {s.restDay
-              ? 'No watch or classes today.'
-              : s.days || s.fitness < 35
-                ? 'He needs time to recover before his next shift.'
-                : tired(s)
-                  ? 'A rested teammate who trusts him may offer to cover a shift.'
-                  : 'When someone owes at least two hours, a trusted teammate can offer to take the morning watch.'}
-          </p>
         </div>
       )}
       <h3>Duty status</h3>
@@ -263,11 +250,12 @@ function Plans({ ui, s }: { ui: UI; s: Soldier }) {
         <span>1 day</span>
       </button>
       <small>Skip deployment and training. Wages continue. Recover up to 7 h.</small>
-      <h3>On deployment</h3>
-      <p>
-        {tired(s) ? 'Prior warning halves the delay.' : 'Less than 2 h owed. No delay on sighting.'}{' '}
-        {debt(s) >= 5 ? 'Another lapse is possible after 25 seconds.' : ''}
-      </p>
+      {tired(s) && (
+        <>
+          <h3>On deployment</h3>
+          <p>Slower response{debt(s) >= 5 ? ' · Risk of further lapses' : ''}</p>
+        </>
+      )}
       {s.sleep?.cover != null && <p>A nearby volunteer can prompt him if both spot the same target.</p>}
     </section>
   )

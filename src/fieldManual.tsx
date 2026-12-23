@@ -2,31 +2,59 @@ import { useState, useRef } from 'react'
 import { Modal } from './ui'
 import text from './fieldManual.txt?raw'
 
-const topics = text
+const chapters = text
   .trim()
-  .split(/^# /m)
+  .split(/^## /m)
   .slice(1)
-  .map((section) => {
-    const [title, ...body] = section.trim().split(/\n\n+/)
-    return { title, body, search: section.toLowerCase().replace(/\s+/g, ' ') }
+  .map((chapter) => {
+    const [name, ...sections] = chapter.split(/^# /m)
+    return {
+      name: name.trim(),
+      topics: sections.map((section) => {
+        const [title, ...body] = section.trim().split(/\n\n+/)
+        return { title, body, search: section.toLowerCase().replace(/\s+/g, ' ') }
+      }),
+    }
   })
+const topics = chapters.flatMap((chapter) => chapter.topics)
 
 export function FieldManual({ close }: { close: () => void }) {
   const list = useRef<HTMLElement>(null)
   const [query, search] = useState('')
   const [index, select] = useState(0)
-  const results = topics.filter((t) => t.search.includes(query.toLowerCase().trim()))
+  const [chapter, browse] = useState(0)
+  const term = query.toLowerCase().trim()
+  const results = term ? topics.filter((t) => t.search.includes(term)) : chapters[chapter].topics
   const topic = results[index]
   return (
     <Modal title="Field manual" close={close}>
       <div className="manualIndex">
-        <label>
-          <span>Find</span>
+        <div className="manualSearch">
+          <select
+            aria-label="Manual chapter"
+            value={term ? '' : chapter}
+            onChange={(e) => {
+              browse(+e.target.value)
+              search('')
+              select(0)
+            }}
+          >
+            {term && (
+              <option value="" disabled>
+                All chapters
+              </option>
+            )}
+            {chapters.map((c, i) => (
+              <option value={i} key={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </select>
           <input
             type="search"
             autoFocus
             aria-label="Search manual"
-            placeholder="Search field manual"
+            placeholder="Search all chapters"
             value={query}
             onChange={(e) => {
               search(e.target.value)
@@ -42,10 +70,10 @@ export function FieldManual({ close }: { close: () => void }) {
               }
             }}
           />
-        </label>
+        </div>
         <nav
           ref={list}
-          key={query}
+          key={chapter + '/' + query}
           aria-label="Manual topics"
           onKeyDown={(e) => {
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return

@@ -154,11 +154,7 @@ export function FieldTapes({ tapes, total, day, bookmark, jump, play }: Props) {
       <div className="emptyTapes">
         <Clapperboard size={30} />
         <h2>No field tapes</h2>
-        <p>
-          {total
-            ? 'The written record remains in Career. The full replays have expired.'
-            : 'A recording will appear here after the operator serves in a battle.'}
-        </p>
+        {!!total && <p>Replays expired. Written reports remain in Career.</p>}
       </div>
     )
   const unit = frame?.b.units.find((v) => v.side === 0 && v.s.id === subject)

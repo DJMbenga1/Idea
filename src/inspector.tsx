@@ -67,30 +67,42 @@ function HumanCost({ b, u }: Props) {
   const friends = b.units.filter((v) => bond(b, u, v) >= 50)
   const limit = breakingPoint(u)
   const load = pressure(u)
+  const pressureVisible =
+    [load, h.fear, h.adrenaline, h.exhaustion].some((n) => Math.round(n) > 0) || tunnelVision(u) > 0
+  const history = u.s.history
+  const affected = history && (history.ptsd || history.trauma || history.guilt)
+  if (!pressureVisible && !affected && !friends.length) return null
   return (
     <div className="mindSection">
-      <div className="mindLine">
-        <label>Under pressure</label>
-        <span>Breaking point {Math.round(limit)}%</span>
-      </div>
-      <div className="pressureGauge" aria-label={'Pressure ' + Math.round(load) + '%'}>
-        <i style={{ width: load + '%', background: load >= limit ? 'var(--red)' : 'var(--aqua)' }} />
-        <b style={{ left: limit + '%' }} />
-      </div>
-      <div className="mindLine">
-        <span>Pressure {Math.round(load)}%</span>
-        <span>
-          {tunnelVision(u) > 0 ? 'Tunnel vision' : 'Field of view'} ·{' '}
-          {Math.round((senses(u).half * 360) / Math.PI)}°
-        </span>
-      </div>
-      <Meter name="Fear" value={h.fear} color="var(--red)" />
-      <Meter name="Adrenaline" value={h.adrenaline} color="var(--gold)" />
-      <Meter name="Exhaustion" value={h.exhaustion} color="var(--gold)" />
-      {u.s.history && (
+      {pressureVisible && (
+        <>
+          <div className="mindLine">
+            <label>Under pressure</label>
+            <span>Breaking point {Math.round(limit)}%</span>
+          </div>
+          <div className="pressureGauge" aria-label={'Pressure ' + Math.round(load) + '%'}>
+            <i style={{ width: load + '%', background: load >= limit ? 'var(--red)' : 'var(--aqua)' }} />
+            <b style={{ left: limit + '%' }} />
+          </div>
+          <div className="mindLine">
+            <span>Pressure {Math.round(load)}%</span>
+            <span>
+              {tunnelVision(u) > 0 ? 'Tunnel vision' : 'Field of view'} ·{' '}
+              {Math.round((senses(u).half * 360) / Math.PI)}°
+            </span>
+          </div>
+          {Math.round(h.fear) > 0 && <Meter name="Fear" value={h.fear} color="var(--red)" />}
+          {Math.round(h.adrenaline) > 0 && (
+            <Meter name="Adrenaline" value={h.adrenaline} color="var(--gold)" />
+          )}
+          {Math.round(h.exhaustion) > 0 && (
+            <Meter name="Exhaustion" value={h.exhaustion} color="var(--gold)" />
+          )}
+        </>
+      )}
+      {!!affected && (
         <p className="bondLine">
-          {u.s.history.ptsd ? 'PTSD · ' : ''}Trauma {u.s.history.trauma}% · Survivor’s guilt{' '}
-          {u.s.history.guilt}%
+          {history.ptsd ? 'PTSD · ' : ''}Trauma {history.trauma}% · Survivor’s guilt {history.guilt}%
         </p>
       )}
       {friends.length > 0 && (
@@ -130,7 +142,8 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         )}
         {b.revision >= 13 && (
           <small>
-            {fieldKit(b, u)} · Dressings {Number(u.kit) + u.sparesMedical} · Evacuations {u.evacuations}
+            {fieldKit(b, u)} · Dressings {Number(u.kit) + u.sparesMedical}
+            {u.evacuations > 0 && ' · Evacuations ' + u.evacuations}
           </small>
         )}
         {m.weapon && !u.down && (
@@ -193,19 +206,20 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
                 : 'Last sighting ' + (b.time - m.lastSeen).toFixed(1) + 's ago'}
           </span>
         </div>
-        <div className="contactSummary">
-          <div>
-            <b>{u.down ? 0 : seen}</b> Visible
+        {!u.down && m.contacts.length > 0 && (
+          <div className="contactSummary">
+            <div>
+              <b>{seen}</b> Visible
+            </div>
+            <div>
+              <b>{m.contacts.length - seen}</b> Suspected
+            </div>
+            <div>
+              <b>{target ? tag(target) : '—'}</b> Focus
+            </div>
           </div>
-          <div>
-            <b>{u.down ? 0 : m.contacts.length - seen}</b> Suspected
-          </div>
-          <div>
-            <b>{u.down ? '—' : target ? tag(target) : '—'}</b> Focus
-          </div>
-        </div>
+        )}
       </div>
-      {compare}
       <div className="mindSection">
         <div className="mindLine">
           <label>Condition</label>
@@ -215,8 +229,12 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         </div>
         {b.revision >= 12 && (
           <>
-            <Meter name="Shock" value={u.human.shock} color="var(--red)" />
-            <Meter name="Consciousness" value={u.conscious} color="var(--aqua)" />
+            {Math.round(u.human.shock) > 0 && (
+              <Meter name="Shock" value={u.human.shock} color="var(--red)" />
+            )}
+            {Math.round(u.conscious) < 100 && (
+              <Meter name="Consciousness" value={u.conscious} color="var(--aqua)" />
+            )}
             {u.wounds.map((w, i) => (
               <p className="injuryDetail" key={i}>
                 {w.limb ?? w.region ?? w.part} ·{' '}
@@ -257,15 +275,17 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
               value={u.s.morale}
               color={u.s.morale < 45 ? 'var(--red)' : 'var(--gold)'}
             />
-            <div className="mindLine">
-              <span>{u.s.kills} career kills</span>
-              <span>{u.human.confirmed ?? 0} confirmed here</span>
-            </div>
+            {!!(u.s.kills || u.human.confirmed) && (
+              <div className="mindLine">
+                <span>Career kills · {u.s.kills}</span>
+                <span>Confirmed here · {u.human.confirmed ?? 0}</span>
+              </div>
+            )}
           </>
         )}
         <Meter name="Confidence" value={u.down ? 0 : m.confidence} color="var(--aqua)" />
-        <Meter name="Stress" value={u.stress} color="var(--red)" />
-        <Meter name="Fatigue" value={u.fatigue} color="var(--gold)" />
+        {Math.round(u.stress) > 0 && <Meter name="Stress" value={u.stress} color="var(--red)" />}
+        {Math.round(u.fatigue) > 0 && <Meter name="Fatigue" value={u.fatigue} color="var(--gold)" />}
         <div className="vitals">
           <span>
             {weapons[u.s.gun].name}{' '}
@@ -276,55 +296,56 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
           <span>
             Blood <b>{Math.round(u.blood)}%</b>
           </span>
-          <span>
-            Pain <b>{Math.round(u.pain)}%</b>
-          </span>
+          {Math.round(u.pain) > 0 && (
+            <span>
+              Pain <b>{Math.round(u.pain)}%</b>
+            </span>
+          )}
         </div>
       </div>
       {b.revision >= 12 && <HumanCost b={b} u={u} />}
-      <div className="mindSection">
-        <div className="mindLine">
-          <label>Last evaluation</label>
-          <span>{timecode(m.evaluatedAt)} · Priority</span>
-        </div>
-        {m.options.map((o, i) => (
-          <div key={o.title}>
-            <button
-              className={'optionRow ' + (!i ? 'winner' : '')}
-              aria-expanded={expanded === o.title}
-              onClick={() => expand(expanded === o.title ? '' : o.title)}
-            >
-              {i === 0 ? <ArrowRight size={13} /> : <span className="arrowSpace" />}
-              <span>{o.title}</span>
-              <span className="scoreBar">
-                <i style={{ width: o.score + '%' }} />
-              </span>
-              <b>{o.score}</b>
-              <ChevronDown size={13} />
-            </button>
-            {expanded === o.title && (
-              <div className="reasonDetail">
-                <p className="explain">{o.reason}</p>
-                {Object.entries(o.factors)
-                  .filter(([, v]) => Math.abs(v) >= 0.05)
-                  .map(([name, n]) => (
-                    <div key={name}>
-                      <span>{name}</span>
-                      <b className={n < 0 ? 'red' : 'green'}>
-                        {n > 0 ? '+' : ''}
-                        {Number(n.toFixed(1))}
-                      </b>
-                    </div>
-                  ))}
-                <small>Priority is rounded and capped at 100.</small>
-              </div>
-            )}
-          </div>
-        ))}
-        {!u.down && m.options[0] && m.options[0].title !== action.title && (
-          <p className="explain">The immediate reaction takes priority over the last plan.</p>
-        )}
-      </div>
+      {compare}
+      {m.options.length > 0 && (
+        <details className="mindSection fieldNotes">
+          <summary>Decision scores · {timecode(m.evaluatedAt)}</summary>
+          {m.options.map((o, i) => (
+            <div key={o.title}>
+              <button
+                className={'optionRow ' + (!i ? 'winner' : '')}
+                aria-expanded={expanded === o.title}
+                onClick={() => expand(expanded === o.title ? '' : o.title)}
+              >
+                {i === 0 ? <ArrowRight size={13} /> : <span className="arrowSpace" />}
+                <span>{o.title}</span>
+                <span className="scoreBar">
+                  <i style={{ width: o.score + '%' }} />
+                </span>
+                <b>{o.score}</b>
+                <ChevronDown size={13} />
+              </button>
+              {expanded === o.title && (
+                <div className="reasonDetail">
+                  <p className="explain">{o.reason}</p>
+                  {Object.entries(o.factors)
+                    .filter(([, v]) => Math.abs(v) >= 0.05)
+                    .map(([name, n]) => (
+                      <div key={name}>
+                        <span>{name}</span>
+                        <b className={n < 0 ? 'red' : 'green'}>
+                          {n > 0 ? '+' : ''}
+                          {Number(n.toFixed(1))}
+                        </b>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          ))}
+          {!u.down && m.options[0] && m.options[0].title !== action.title && (
+            <p className="explain">The immediate reaction takes priority over the last plan.</p>
+          )}
+        </details>
+      )}
       <div className="mindSection profileRead">
         <div className="mindLine">
           <label>{u.trait}</label>
@@ -540,7 +561,7 @@ function Journal({ u, seek }: { u: Unit; seek: Seek }) {
         </button>
       </div>
       <HistoryChart u={u} seek={seek} />
-      <p className="explain">Select the chart or an entry to pause at that moment.</p>
+
       {entries.map((e, i) => {
         const Icon = {
           Judgment: TriangleAlert,
@@ -575,6 +596,7 @@ export type ReviewRequest = {
   shot?: { shooter: number; index: number; layer?: number }
   weapon?: number
 }
+const reviewTabs = ['Shots', 'Analysis', 'History']
 export function Inspector({
   reviewSound,
   reviewCollapse,
@@ -619,6 +641,13 @@ export function Inspector({
   showMap: () => void
 }) {
   const [tab, setTab] = useState<string>(review?.tab ?? 'Intent')
+  const reviewing = reviewTabs.includes(tab)
+  function open(t: string) {
+    if (t !== 'Shots' && (flight || collapse != null)) mapShot()
+    if (t !== 'Contacts' && plotted != null) plot(plotted)
+    if (t !== 'Team' && signal != null) trace()
+    setTab(t)
+  }
   useEffect(() => {
     if (review) setTab(review.tab)
   }, [review])
@@ -683,31 +712,28 @@ export function Inspector({
           <ChevronRight size={16} />
         </button>
       </div>
-      <div className={b.revision >= 22 ? 'mindTabs moreTabs' : 'mindTabs'}>
-        {[
-          'Intent',
-          'Contacts',
-          'Team',
-          ...(b.revision >= 22 ? ['People'] : []),
-          'Shots',
-          'Analysis',
-          'History',
-        ].map((t) => (
-          <button
-            key={t}
-            aria-pressed={tab === t}
-            onClick={() => {
-              if (t !== 'Shots' && (flight || collapse != null)) mapShot()
-              if (t !== 'Contacts' && plotted != null) plot(plotted)
-              if (t !== 'Team' && signal != null) trace()
-              setTab(t)
-            }}
-          >
+      <nav className="mindTabs" aria-label="Soldier inspector">
+        {['Intent', 'Contacts', 'Team', ...(b.revision >= 22 ? ['People'] : [])].map((t) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => open(t)}>
             {t}
-            {t === 'Contacts' && <span aria-hidden="true">{u.mind.contacts.length}</span>}
+            {t === 'Contacts' && u.mind.contacts.length > 0 && (
+              <span aria-hidden="true">{u.mind.contacts.length}</span>
+            )}
           </button>
         ))}
-      </div>
+        <button aria-pressed={reviewing} onClick={() => open('Shots')}>
+          Review
+        </button>
+      </nav>
+      {reviewing && (
+        <nav className="mindTabs reviewTabs" aria-label="Review">
+          {reviewTabs.map((t) => (
+            <button key={t} aria-pressed={tab === t} onClick={() => open(t)}>
+              {t}
+            </button>
+          ))}
+        </nav>
+      )}
       {/* Stepping to a new event clears any previous shot selection and scroll position. */}
       <div className="mindScroll" key={tab + u.s.id + '/' + review?.sequence}>
         {tab === 'Intent' ? (
@@ -826,7 +852,7 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
             </p>
           )}
           <p>{u.s.outlook?.traces.map(nameOf).join(' / ')}</p>
-          {!u.reflection.events.length && <p>Choose Next reminder to follow a reminder in combat.</p>}
+
           {u.reflection.events
             .slice()
             .reverse()
@@ -843,7 +869,7 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
             ))}
         </div>
       ) : null}
-      {u.study && (
+      {u.study && !!(u.study.events.length || u.s.prepared?.length || u.s.course || u.s.setback) && (
         <div className="mindSection">
           <div className="mindLine">
             <label>Field school</label>
@@ -866,13 +892,6 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
                 (u.s.course.mentor == null ? 'Independent' : 'Mentor absent')}
             </p>
           )}
-          {!u.study.events.length && (
-            <p>
-              {u.s.prepared?.length || u.s.course || u.s.setback
-                ? 'Choose Next lesson to follow this soldier.'
-                : 'No prepared drills. Field experience can still build progress.'}
-            </p>
-          )}
           {u.study.events
             .slice()
             .reverse()
@@ -887,23 +906,23 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
             ))}
         </div>
       )}
-      <div className="mindSection">
-        <div className="mindLine">
-          <label>Interactions</label>
-          <span>Jump to time</span>
+      {state.events.length > 0 && (
+        <div className="mindSection">
+          <div className="mindLine">
+            <label>Interactions</label>
+          </div>
+          {state.events
+            .slice()
+            .reverse()
+            .map((e, i) => (
+              <button key={i} className="interactionRow" onClick={() => seek(Math.round(e.time * hz))}>
+                <time>{timecode(e.time)}</time>
+                <b>{e.kind}</b>
+                <span>{e.text}</span>
+              </button>
+            ))}
         </div>
-        {!state.events.length && <p>Choose Next interaction in playback to follow this soldier.</p>}
-        {state.events
-          .slice()
-          .reverse()
-          .map((e, i) => (
-            <button key={i} className="interactionRow" onClick={() => seek(Math.round(e.time * hz))}>
-              <time>{timecode(e.time)}</time>
-              <b>{e.kind}</b>
-              <span>{e.text}</span>
-            </button>
-          ))}
-      </div>
+      )}
       {state.links && allies.some((v) => linkLabel(state.links?.[v.s.id])) && (
         <div className="mindSection">
           <div className="mindLine">

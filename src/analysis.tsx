@@ -34,7 +34,7 @@ function Timing({ u, seek }: Review) {
   const list = u.mind.responses
   const r = list.find((r) => r.at === chosen) ?? list[0]
   const recognizing = !u.down && u.mind.glimpseAt.size > 0 && !u.target
-  const checking = 'Checking a possible sighting. No confirmed visual contact yet.'
+  const checking = 'Checking a possible sighting.'
   if (!r)
     return (
       <div className="mindSection">
@@ -46,7 +46,7 @@ function Timing({ u, seek }: Review) {
             ? checking
             : u.down
               ? 'No visual contact before going down.'
-              : 'Waiting for visual contact. Each response ends at the first shot, a change of focus or loss of sight.'}
+              : 'Waiting for visual contact.'}
         </p>
       </div>
     )
@@ -137,7 +137,6 @@ function Timing({ u, seek }: Review) {
           </button>
         ))}
       </div>
-      <p className="explain">Select a phase to pause where it began.</p>
     </div>
   )
 }
@@ -157,100 +156,95 @@ export function Analysis({
   return (
     <>
       <Timing u={u} seek={seek} />
-      <div className="mindSection routeStudy">
-        <div className="mindLine">
-          <label>
-            <Shield size={14} />
-            Cover comparison
-          </label>
-          <span>{review && timecode(review.at)}</span>
-        </div>
-        {!review ? (
-          <p className="explain">Routes appear when this soldier considers cover.</p>
-        ) : !review.choices.length ? (
-          <p className="explain">No reachable shelter met the current constraints.</p>
-        ) : (
-          <>
-            <p className="explain">
-              {review.accepted ? 'Chose A.' : 'Passed up cover.'} Select a route to see it on the map.
-            </p>
-            <div className="coverGrid headings">
-              <span>Route</span>
-              <span>Length</span>
-              <span>Exposed</span>
-              <span>Blocks</span>
-            </div>
-            {review.choices.map((o, i) => (
-              <button
-                className={'coverGrid ' + (!i && review.accepted ? 'usedRoute' : '')}
-                key={i}
-                onClick={() => showRoute(i)}
-                aria-pressed={marked === i}
-                aria-label={'Show route ' + 'ABC'[i] + ' on map'}
-              >
-                <span>
-                  <b>{'ABC'[i]}</b> {o.kind}
-                </span>
-                <span>{o.length.toFixed(1)} m</span>
-                <span>{o.threats ? Math.round(o.exposure * 100) + '%' : '—'}</span>
-                <span>{o.threats ? o.protectedFrom + '/' + o.threats : '—'}</span>
-              </button>
-            ))}
-            {marked != null && review.choices[marked] && (
-              <div className="markedRoute">
-                <MapPin size={13} />
-                {'ABC'[marked]} · {bearing(review.origin, review.choices[marked].point)} ·{' '}
-                {review.choices[marked].via ? 'Around a corner' : 'Direct route'}
-                {review.choices[marked].weak ? ' · Fragile' : ''}
-                {review.choices[marked].changing ? ' · Moving threat' : ''}
+      {review && (
+        <div className="mindSection routeStudy">
+          <div className="mindLine">
+            <label>
+              <Shield size={14} />
+              Cover comparison
+            </label>
+            <span>{timecode(review.at)}</span>
+          </div>
+          {!review.choices.length ? (
+            <p className="explain">No reachable shelter met the current constraints.</p>
+          ) : (
+            <>
+              <p className="explain">{review.accepted ? 'Chose A.' : 'Passed up cover.'}</p>
+              <div className="coverGrid headings">
+                <span>Route</span>
+                <span>Length</span>
+                <span>Exposed</span>
+                <span>Blocks</span>
               </div>
-            )}
-            {route && (
-              <details className="routeCost">
-                <summary>Route cost · {route.cost.toFixed(1)} points</summary>
-                <div className="reasonDetail">
-                  {Object.entries(route.factors)
-                    .filter(([, v]) => Math.abs(v) >= 0.05)
-                    .map(([key, v]) => (
-                      <div key={key}>
-                        <span>{key}</span>
-                        <b className={v < 0 ? 'green' : ''}>
-                          {v > 0 ? '+' : ''}
-                          {v.toFixed(1)}
-                        </b>
-                      </div>
-                    ))}
-                  <small>Lower cost is better. Route A ranked first.</small>
+              {review.choices.map((o, i) => (
+                <button
+                  className={'coverGrid ' + (!i && review.accepted ? 'usedRoute' : '')}
+                  key={i}
+                  onClick={() => showRoute(i)}
+                  aria-pressed={marked === i}
+                  aria-label={'Show route ' + 'ABC'[i] + ' on map'}
+                >
+                  <span>
+                    <b>{'ABC'[i]}</b> {o.kind}
+                  </span>
+                  <span>{o.length.toFixed(1)} m</span>
+                  <span>{o.threats ? Math.round(o.exposure * 100) + '%' : '—'}</span>
+                  <span>{o.threats ? o.protectedFrom + '/' + o.threats : '—'}</span>
+                </button>
+              ))}
+              {marked != null && review.choices[marked] && (
+                <div className="markedRoute">
+                  <MapPin size={13} />
+                  {'ABC'[marked]} · {bearing(review.origin, review.choices[marked].point)} ·{' '}
+                  {review.choices[marked].via ? 'Around a corner' : 'Direct route'}
+                  {review.choices[marked].weak ? ' · Fragile' : ''}
+                  {review.choices[marked].changing ? ' · Moving threat' : ''}
                 </div>
-              </details>
-            )}
-            <p className="explain">
-              Exposure estimates risk along the route. The last column counts contacts the cover could
-              block.
-            </p>
-          </>
-        )}
-      </div>
-      <div className="mindSection judgments">
-        <div className="mindLine">
-          <label>
-            <TriangleAlert size={14} />
-            Judgment
-          </label>
-          <span>{judgmentCount(u)}</span>
+              )}
+              {route && (
+                <details className="routeCost">
+                  <summary>Route cost · {route.cost.toFixed(1)} points</summary>
+                  <div className="reasonDetail">
+                    {Object.entries(route.factors)
+                      .filter(([, v]) => Math.abs(v) >= 0.05)
+                      .map(([key, v]) => (
+                        <div key={key}>
+                          <span>{key}</span>
+                          <b className={v < 0 ? 'green' : ''}>
+                            {v > 0 ? '+' : ''}
+                            {v.toFixed(1)}
+                          </b>
+                        </div>
+                      ))}
+                  </div>
+                </details>
+              )}
+            </>
+          )}
         </div>
-        {!moments.length && <p className="explain">No hesitation or errors in the recent log.</p>}
-        {moments.map((e, i) => (
-          <button key={i} className="journalEvent" onClick={() => seek(Math.round(e.time * hz))}>
-            <time>{timecode(e.time)}</time>
-            <div>
-              <b>{e.title}</b>
-              <p>{e.detail}</p>
-            </div>
-            <ChevronRight size={14} />
-          </button>
-        ))}
-      </div>
+      )}
+      {(moments.length > 0 || u.mind.hesitations > 0 || u.mind.mistakes > 0) && (
+        <div className="mindSection judgments">
+          <div className="mindLine">
+            <label>
+              <TriangleAlert size={14} />
+              Judgment
+            </label>
+            <span>{judgmentCount(u)}</span>
+          </div>
+
+          {moments.map((e, i) => (
+            <button key={i} className="journalEvent" onClick={() => seek(Math.round(e.time * hz))}>
+              <time>{timecode(e.time)}</time>
+              <div>
+                <b>{e.title}</b>
+                <p>{e.detail}</p>
+              </div>
+              <ChevronRight size={14} />
+            </button>
+          ))}
+        </div>
+      )}
     </>
   )
 }

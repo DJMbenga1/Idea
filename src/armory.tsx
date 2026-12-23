@@ -63,18 +63,35 @@ type Filter = Slot | 'All' | 'Ammo'
 function condition(i: Asset) {
   return ['Weapon', 'Helmet', 'Vest'].includes(i.slot) ? i.condition + '%' : ''
 }
+// Only combine interchangeable stock. Issued gear, damaged items and plates
+// keep their own rows so the holder and repair condition stay in view.
+function stockGroups(items: Asset[]) {
+  const groups = new Map<string, Asset[]>()
+  for (const item of items) {
+    const key =
+      item.holder == null && item.condition === 100 && !item.armor
+        ? JSON.stringify([item.slot, item.model, item.rounds, item.source])
+        : item.id
+    const group = groups.get(key)
+    if (group) group.push(item)
+    else groups.set(key, [item])
+  }
+  return [...groups.values()]
+}
 function AssetRow({
   ui,
-  item: i,
+  items,
   id,
   select,
 }: {
   ui: UI
-  item: Asset
+  items: Asset[]
   id?: number
   select: (id: number) => void
 }) {
   const { c, change } = ui
+  const [serial, choose] = useState<string>()
+  const i = items.find((v) => v.id === serial) ?? items[0]
   const [confirm, ask] = useState(false)
   const data = spec(i)
   const owner = c.team.find((v) => v.id === i.holder)
@@ -86,12 +103,33 @@ function AssetRow({
   return (
     <article className="supplyRow">
       <div className="stockName">
-        <b>{data.name}</b>
+        <b>
+          {data.name}
+          {items.length > 1 && ' × ' + items.length}
+        </b>
         <span className={i.condition < 60 ? 'red' : ''}>{condition(i)}</span>
         <span>{mass(i).toFixed(2)} kg</span>
       </div>
       <small>
-        {i.id} · {owner ? last(owner) : i.source}
+        {items.length === 1 ? (
+          i.id
+        ) : (
+          <select
+            aria-label={data.name + ' serial'}
+            value={i.id}
+            onChange={(e) => {
+              choose(e.target.value)
+              ask(false)
+            }}
+          >
+            {items.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.id}
+              </option>
+            ))}
+          </select>
+        )}{' '}
+        · {owner ? last(owner) : i.source}
         {mag ? ' · ' + i.rounds + '/' + weapons[i.model].mag + ' rd' : ''}
       </small>
       <small>{mag ? caliber(i.model) : data.detail}</small>
@@ -107,7 +145,7 @@ function AssetRow({
         {mag && (free || owner?.id === id) && (
           <>
             <button disabled={!loadable(c, i)} onClick={() => change((d) => loadRounds(d, i.id))}>
-              Fill +{loadable(c, i)}
+              {loadable(c, i) ? 'Fill +' + loadable(c, i) : 'Fill'}
             </button>
             <button disabled={!i.rounds} onClick={() => change((d) => loadRounds(d, i.id, true))}>
               Unload
@@ -324,7 +362,7 @@ export function Armory({ ui }: { ui: UI }) {
           {(['Stores', 'Dealers', 'Service'] as const).map((v) => (
             <button key={v} aria-pressed={view === v} onClick={() => show(v, 'All')}>
               {v}
-              {v === 'Service' ? ' · ' + damaged.length : ''}
+              {v === 'Service' && damaged.length > 0 && ' · ' + damaged.length}
             </button>
           ))}
         </div>
@@ -471,25 +509,17 @@ export function Armory({ ui }: { ui: UI }) {
                       : 'No matching items. Check Dealers.'}
                 </p>
               )}
-              {visible.map((i) => (
-                <AssetRow key={i.id} item={i} ui={ui} id={s?.id} select={select} />
+              {stockGroups(visible).map((items) => (
+                <AssetRow key={items[0].id} items={items} ui={ui} id={s?.id} select={select} />
               ))}
             </>
           )}
         </div>
-        <div className="stockHint">
-          {view === 'Service' ? (
-            'Repairs restore full condition and plate strength.'
-          ) : view === 'Dealers' ? (
+        {view === 'Dealers' && (
+          <div className="stockHint">
             <button onClick={() => ui.go('Freight')}>[L] Freight ↗</button>
-          ) : filter === 'All' ? (
-            'Select a loadout slot to return gear'
-          ) : filter === 'Weapon' ? (
-            'Swaps draw up to five loaded magazines.'
-          ) : (
-            'Return gear to share it.'
-          )}
-        </div>
+          </div>
+        )}
       </section>
     </div>
   )

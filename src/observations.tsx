@@ -176,14 +176,9 @@ export function ContactBook({
         <div className="mindLine">
           <label>{u.down ? 'Last observations' : 'Contact memory'}</label>
           <span>
-            {list.length} {list.length === 1 ? 'track' : 'tracks'}
+            {list.length ? list.length + (list.length === 1 ? ' track' : ' tracks') : 'No tracks'}
           </span>
         </div>
-        <p className="explain">
-          {list.length
-            ? 'Open a contact to see its priority and replay the evidence.'
-            : 'No active tracks. Sightings, sounds and radio reports appear here.'}
-        </p>
         {list.map((c) => {
           const Icon = icons[c.source],
             visual = c.visible,

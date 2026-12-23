@@ -212,6 +212,12 @@
 .supplyRow {
   border-bottom: 1px solid #294534;
 }
+.supplyRow small select {
+  min-height: 22px;
+  font-size: inherit;
+  padding: 0 4px;
+  color: var(--light);
+}
 .stockName {
   margin-bottom: 3px;
 }

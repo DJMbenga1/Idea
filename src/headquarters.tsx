@@ -297,7 +297,7 @@ export function Rota({ ui }: Desk) {
         Weekly schedule · {days[(c.day - 1) % 7]}
         {trainingBoost(c) > 0 && ' · Training bonus +' + trainingBoost(c)}
       </summary>
-      <p>Select weekly training days. Days off are free.</p>
+
       {c.team.map((s) => (
         <div className="caseRow" key={s.id}>
           <b>{last(s)}</b>
@@ -369,8 +369,7 @@ export function FinanceDesk({ ui }: Desk) {
           </div>
         ))}
         <small>
-          Planning target only. Assumes today’s roster and training availability, scheduled days,
-          expiring papers, no deployments or new orders.
+          Estimate for the current roster and schedule, excluding deployments and new orders.
         </small>
       </section>
       <section className="panel padding flow">

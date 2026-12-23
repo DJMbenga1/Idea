@@ -292,7 +292,7 @@ function SquadReadout({ b, u, seek }: Props) {
               </div>
             </>
           )}
-          <p className="explain">Select a time to review this soldier’s instructions.</p>
+
           {s.history.map((event, i) => (
             <button
               key={event.at + '-' + i}
@@ -377,9 +377,6 @@ function TeamStatus({ u, b, choose }: Props) {
           </button>
         )
       })}
-      <p className="explain">
-        Live squad activity. Counts reflect only what {last(u.s)} has learned in this battle.
-      </p>
     </details>
   )
 }
@@ -477,7 +474,7 @@ function Thread({ b, u, signal, trace, choose, c: root }: { c: TeamCall } & Prop
         <details key={root.id} className="partnerChoice">
           <summary>Why {partnerName(b, root.recipients[0].to)}?</summary>
           <p className="explain">
-            {partnerName(b, root.from)}’s preferences at {timecode(root.sent)}. Higher scores win.
+            {partnerName(b, root.from)}’s preferences at {timecode(root.sent)}.
           </p>
           {root.candidates.map((v) => (
             <div key={v.id}>
@@ -521,11 +518,7 @@ function Thread({ b, u, signal, trace, choose, c: root }: { c: TeamCall } & Prop
             .join(' / ')}
         </p>
       )}
-      <p className="explain">
-        {mapped
-          ? 'Purple links show calls. Red points toward the threat. A gold diamond marks the planned stop.'
-          : 'Select a time to replay the exchange. Contact numbers belong to each soldier.'}
-      </p>
+      {mapped && <p className="explain">Purple · Calls / Red · Threat / Gold · Planned stop</p>}
     </div>
   )
 }
@@ -581,18 +574,20 @@ export function TeamRadio(props: Props) {
           </label>
           <span>{modes[mode]}</span>
         </div>
-        <div className="radioStats">
-          <div>
-            <b>{all.filter((c) => c.from === u.s.id).length}</b>Sent
+        {all.length > 0 && (
+          <div className="radioStats">
+            <div>
+              <b>{all.filter((c) => c.from === u.s.id).length}</b>Sent
+            </div>
+            <div>
+              <b>{all.filter((c) => c.from !== u.s.id).length}</b>Received
+            </div>
+            <div>
+              <b>{sharedMoves}</b>
+              {sharedMoves === 1 ? 'Shared move' : 'Shared moves'}
+            </div>
           </div>
-          <div>
-            <b>{all.filter((c) => c.from !== u.s.id).length}</b>Received
-          </div>
-          <div>
-            <b>{sharedMoves}</b>
-            {sharedMoves === 1 ? 'Shared move' : 'Shared moves'}
-          </div>
-        </div>
+        )}
         <div className="mindLine">
           <span>{leader ? 'Led by ' + last(leader.s) : 'No active leader'}</span>
           <span>
@@ -613,14 +608,14 @@ export function TeamRadio(props: Props) {
         <div className="mindSection">
           <p className="explain">
             {mode === 'Silent'
-              ? 'Radio silence. Soldiers use their own senses and can follow nearby visual signals.'
+              ? 'Radio silence · Visual signals only'
               : !filtered.length && all.length
                 ? 'No matching calls yet.'
                 : u.down || b.outcome
                   ? 'No contact reports or cover calls.'
                   : mode === 'Reports'
-                    ? 'Waiting for a contact report. This team cannot offer covering fire.'
-                    : 'Waiting for a call. Try Next radio to follow a report or Next bound to see this soldier accept cover.'}
+                    ? 'Reports only · No covering fire'
+                    : 'Listening for calls.'}
           </p>
         </div>
       )}

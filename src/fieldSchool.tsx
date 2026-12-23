@@ -24,20 +24,24 @@ import './fieldSchool.css'
 export function SchoolSummary({ s, ui }: { s: Soldier; ui: UI }) {
   const pupil = teaching(ui.c, s),
     course = s.course
+  const available = ui.c.team.includes(s) && ui.c.funds >= 0
+  if (!course && !pupil && !s.prepared?.length && !s.setback) {
+    return available ? (
+      <button className="fileLink" onClick={() => ui.train(s.id)}>
+        Field school ↗
+      </button>
+    ) : null
+  }
   return (
     <div className="schoolSummary">
       <b>{course ? 'Studying · ' + course.drill : pupil ? 'Teaching ' + pupil.name : 'Field school'}</b>
-      <small>
-        {s.prepared?.length
-          ? 'Prepared · ' + s.prepared.map((p) => p.drill).join(' / ')
-          : 'No field drills prepared.'}
-      </small>
+      {!!s.prepared?.length && <small>Prepared · {s.prepared.map((p) => p.drill).join(' / ')}</small>}
       {s.setback && (
         <small className="schoolGold">
           {concernText(s.setback)} · {s.setback.left} left
         </small>
       )}
-      {ui.c.team.includes(s) && ui.c.funds >= 0 && (
+      {available && (
         <button className="fileLink" onClick={() => ui.train(s.id)}>
           Open field school ↗
         </button>
@@ -153,21 +157,22 @@ function Student({ s, ui }: { s: Soldier; ui: UI }) {
             const p = recordOf(f, d),
               level = grade(p)
             const ready = s.prepared?.some((x) => x.drill === d)
+            const status = ready
+              ? 'Prepared'
+              : s.course?.drill === d
+                ? 'In class'
+                : level
+                  ? 'On file'
+                  : d === rec
+                    ? 'Suggested'
+                    : ''
             return (
               <button key={d} aria-pressed={drill === d} onClick={() => select(d)}>
                 <div>
                   <b>{d}</b>
                   <small>
-                    {drills[d].skill} {rating(s, drills[d].skill)} ·{' '}
-                    {ready
-                      ? 'Prepared'
-                      : s.course?.drill === d
-                        ? 'In class'
-                        : level
-                          ? 'On file'
-                          : d === rec
-                            ? 'Suggested'
-                            : 'Practice'}
+                    {drills[d].skill} {rating(s, drills[d].skill)}
+                    {status && ' · ' + status}
                   </small>
                 </div>
                 <div className="schoolMeter">
@@ -181,17 +186,19 @@ function Student({ s, ui }: { s: Soldier; ui: UI }) {
             )
           })}
         </div>
-        <div className="readyDrills">
-          <small>Prepared at deployment</small>
-          {[0, 1].map((i) => {
-            const slot = s.prepared?.[i]
-            return (
-              <button key={i} disabled={!slot} onClick={() => slot && select(slot.drill)}>
-                {i + 1} · {slot?.drill ?? 'Empty'}
-              </button>
-            )
-          })}
-        </div>
+        {!!s.prepared?.length && (
+          <div className="readyDrills">
+            <small>Prepared at deployment</small>
+            {[0, 1].map((i) => {
+              const slot = s.prepared?.[i]
+              return (
+                <button key={i} disabled={!slot} onClick={() => slot && select(slot.drill)}>
+                  {i + 1} · {slot?.drill ?? 'Empty'}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </section>
       <section className="schoolLesson">
         <h3>
@@ -299,7 +306,7 @@ function CoursePlan({ ui, s, drill }: Props) {
   const [pace, setPace] = useState<Pace>(active ? s.course!.pace : 'Standard')
   const [mentor, setMentor] = useState<number | undefined>(active ? s.course?.mentor : undefined)
   const plan = { drill, pace, mentor }
-  const { v, style, bonus, base, points, days, reason, availability, recovery, cost, reflection } =
+  const { v, style, bonus, points, days, reason, availability, recovery, cost, reflection } =
     forecastLesson(c, s, plan)
   const staffBonus = trainingBoost(c)
   const mentorBonus = bonus - staffBonus
@@ -395,16 +402,7 @@ function CoursePlan({ ui, s, drill }: Props) {
               </b>
             </div>
             <small>
-              {reason ||
-                availability ||
-                base +
-                  ' base' +
-                  (mentorBonus ? ' + ' + mentorBonus + ' mentor' : '') +
-                  (staffBonus ? ' + ' + staffBonus + ' HQ' : '') +
-                  (reflection ? ' + 12 setback review' : '') +
-                  ' · About ' +
-                  days +
-                  (days === 1 ? ' class' : ' classes')}
+              {reason || availability || 'About ' + days + (days === 1 ? ' class' : ' classes')}
             </small>
           </div>
           {(availability || reason) && <small>Resumes when eligible. No charge while paused.</small>}
@@ -420,11 +418,7 @@ function CoursePlan({ ui, s, drill }: Props) {
           {request?.promised && request.kind === 'Rest' && (
             <small className="schoolGold">A class does not count towards the promised day off.</small>
           )}
-          {s.training && (
-            <small className="schoolGold">
-              Enrolling stops paid attribute training. Progress stays on file.
-            </small>
-          )}
+          {s.training && <small className="schoolGold">Enrolling stops paid attribute training.</small>}
           {reflection > 0 && <small className="schoolGold">The first class resolves the setback.</small>}
           {same ? (
             <button className="secondary" onClick={() => ui.change((d) => schedule(d, s.id))}>

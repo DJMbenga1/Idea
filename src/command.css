@@ -331,9 +331,13 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
+.directory section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .directory h3 {
   margin: 6px 0;
-  grid-column: 1/-1;
   border-bottom: 1px solid var(--terminalLine);
   padding-block: 6px;
   color: var(--terminalAmber);
@@ -593,7 +597,7 @@
   grid-template-rows: auto minmax(0, 1fr);
   height: min(73vh, 670px);
 }
-.manualIndex label {
+.manualIndex .manualSearch {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -602,6 +606,13 @@
   grid-column: 1/-1;
   color: var(--terminalAmber);
   font: 21px var(--crt);
+}
+.manualSearch select {
+  width: 30%;
+  font-size: 14px;
+  color: var(--bright);
+  background: var(--panel);
+  border: 1px solid var(--terminalLine);
 }
 .manualIndex input {
   color: var(--bright);

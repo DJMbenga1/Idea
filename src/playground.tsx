@@ -151,6 +151,8 @@ function Team({
 }) {
   const { roster, route, order } = squad
   const [editing, edit] = useState<number>()
+  const [page, showPage] = useState('Operator')
+  const pages = ['Operator', 'Team', ...(personal ? ['Personality'] : []), ...(lived ? ['History'] : [])]
   const selected = editing == null ? undefined : roster[editing]
   const operator = editing == null ? undefined : people[editing]
   const force = squad.force ?? (side ? 'USSR' : 'PMC')
@@ -366,7 +368,14 @@ function Team({
         const s = people[i]
         return (
           <div key={i} className="row">
-            <button className="member" title="Edit soldier" onClick={() => edit(i)}>
+            <button
+              className="member"
+              title="Edit soldier"
+              onClick={() => {
+                showPage('Operator')
+                edit(i)
+              }}
+            >
               <Avatar s={s} />
               <div className="name">
                 <b>{s.name}</b>
@@ -416,105 +425,80 @@ function Team({
                 </p>
               </div>
             </div>
-            <div className="field">
-              <label htmlFor="identity">Operator</label>
-              <select
-                id="identity"
-                value={selected.face}
-                onChange={(e) => update(editing, { face: +e.target.value })}
-              >
-                {Array.from({ length: 16 }, (_, i) => (
-                  <option
-                    key={i}
-                    value={i}
-                    disabled={roster.some((p, j) => j !== editing && p.face === i)}
+            <nav className="segments" aria-label="Soldier settings">
+              {pages.map((name) => (
+                <button
+                  key={name}
+                  className={page === name ? 'on' : ''}
+                  aria-pressed={page === name}
+                  onClick={() => showPage(name)}
+                >
+                  {name}
+                </button>
+              ))}
+            </nav>
+            {page === 'Operator' && (
+              <>
+                <div className="field">
+                  <label htmlFor="identity">Operator</label>
+                  <select
+                    id="identity"
+                    value={selected.face}
+                    onChange={(e) => update(editing, { face: +e.target.value })}
                   >
-                    {soldier(i).name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="training">Training</label>
-              <select
-                id="training"
-                value={selected.level}
-                onChange={(e) => update(editing, { level: +e.target.value })}
-              >
-                {levels.map((l, i) => (
-                  <option key={l} value={i}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="personality">Temperament</label>
-              <select
-                id="personality"
-                value={selected.trait}
-                onChange={(e) => update(editing, { trait: e.target.value as Temperament })}
-              >
-                {traits.map((l) => (
-                  <option key={l}>{l}</option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="inspectWeapon">Weapon</label>
-              <select
-                id="inspectWeapon"
-                value={selected.gun}
-                onChange={(e) => update(editing, { gun: +e.target.value })}
-              >
-                {weapons.map((w, i) => (
-                  <option key={w.name} value={i}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              className="text"
-              aria-pressed={selected.plates}
-              onClick={() => update(editing, { plates: !selected.plates })}
-            >
-              <Shield size={15} />
-              {selected.plates ? 'Remove vest' : 'Equip vest'}
-            </button>
-            <p className="personalityNote">
-              {newTactics ? tendencies[selected.trait] : personalities[selected.trait]}
-            </p>
-            {lived && (
-              <div className="historyEditor">
+                    {Array.from({ length: 16 }, (_, i) => (
+                      <option
+                        key={i}
+                        value={i}
+                        disabled={roster.some((p, j) => j !== editing && p.face === i)}
+                      >
+                        {soldier(i).name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="training">Training</label>
+                  <select
+                    id="training"
+                    value={selected.level}
+                    onChange={(e) => update(editing, { level: +e.target.value })}
+                  >
+                    {levels.map((l, i) => (
+                      <option key={l} value={i}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="personality">Temperament</label>
+                  <select
+                    id="personality"
+                    value={selected.trait}
+                    onChange={(e) => update(editing, { trait: e.target.value as Temperament })}
+                  >
+                    {traits.map((l) => (
+                      <option key={l}>{l}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="inspectWeapon">Weapon</label>
+                  <select
+                    id="inspectWeapon"
+                    value={selected.gun}
+                    onChange={(e) => update(editing, { gun: +e.target.value })}
+                  >
+                    {weapons.map((w, i) => (
+                      <option key={w.name} value={i}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 {readiness && (
                   <>
-                    <div className="field">
-                      <label htmlFor="morale">Morale</label>
-                      <select
-                        id="morale"
-                        value={selected.morale ?? 85}
-                        onChange={(e) => update(editing, { morale: +e.target.value })}
-                      >
-                        {[15, 35, 55, 70, 85, 100].map((n) => (
-                          <option key={n} value={n}>
-                            {n}%
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label htmlFor="careerKills">Career kills</label>
-                      <select
-                        id="careerKills"
-                        value={selected.careerKills ?? 0}
-                        onChange={(e) => update(editing, { careerKills: +e.target.value })}
-                      >
-                        {[0, 3, 6, 12, 20].map((n) => (
-                          <option key={n}>{n}</option>
-                        ))}
-                      </select>
-                    </div>
                     <div className="field">
                       <label htmlFor="supply">Ammunition</label>
                       <select
@@ -537,6 +521,232 @@ function Team({
                         <option value="Standard">Standard</option>
                         <option value="Optic">4× optic</option>
                         <option value="Brake">Muzzle brake</option>
+                      </select>
+                    </div>
+                  </>
+                )}
+                <button
+                  className="text"
+                  aria-pressed={selected.plates}
+                  onClick={() => update(editing, { plates: !selected.plates })}
+                >
+                  <Shield size={15} />
+                  {selected.plates ? 'Remove vest' : 'Equip vest'}
+                </button>
+                <p className="personalityNote">
+                  {newTactics ? tendencies[selected.trait] : personalities[selected.trait]}
+                </p>
+                {editing !== 0 && (
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      change({ ...squad, roster: promote(roster, editing) })
+                      edit(0)
+                    }}
+                  >
+                    <ChevronUp />
+                    Make team leader
+                  </button>
+                )}
+              </>
+            )}
+            {page === 'Team' && (
+              <>
+                <div className="pairEditor">
+                  <div className="field">
+                    <label htmlFor="buddy">Partner</label>
+                    <select
+                      id="buddy"
+                      value={teammate(roster, editing)}
+                      onChange={(e) =>
+                        change({ ...squad, roster: pair(roster, editing, +e.target.value) })
+                      }
+                    >
+                      <option value={-1}>Unpaired</option>
+                      {roster.map((v, i) =>
+                        i === editing ? null : (
+                          <option key={i} value={i}>
+                            {member(v, side).name}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="role">Team preference</label>
+                    <select
+                      id="role"
+                      value={selected.role ?? 'Flexible'}
+                      onChange={(e) => update(editing, { role: e.target.value as Slot['role'] })}
+                    >
+                      <option>Flexible</option>
+                      <option>Mover</option>
+                      <option>Guard</option>
+                    </select>
+                  </div>
+                  {school ? (
+                    <>
+                      <div className="field">
+                        <label htmlFor="drill">Prepared drill</label>
+                        <select
+                          id="drill"
+                          value={selected.drill ?? ''}
+                          onChange={(e) =>
+                            update(editing, { drill: (e.target.value || undefined) as Slot['drill'] })
+                          }
+                        >
+                          <option value="">None</option>
+                          {drillNames.map((d) => (
+                            <option key={d}>{d}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="proficiency">Drill level</label>
+                        <select
+                          disabled={!selected.drill}
+                          id="proficiency"
+                          value={selected.proficiency ?? 1}
+                          onChange={(e) =>
+                            update(editing, { proficiency: +e.target.value as Slot['proficiency'] })
+                          }
+                        >
+                          {stages.slice(1).map((s, i) => (
+                            <option key={s} value={i + 1}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </>
+                  ) : (
+                    <p>
+                      {squad.radio && squad.radio !== 'Full'
+                        ? 'Choose Reports + cover to enable support.'
+                        : 'Former partners pair up automatically.'}
+                    </p>
+                  )}
+                </div>
+                <div className="stats">
+                  {attributes.map((k) => (
+                    <div key={k}>
+                      {k}
+                      <b>{operator.stats[k]}</b>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {page === 'Personality' && (
+              <>
+                {readiness && (
+                  <div className="field">
+                    <label htmlFor="morale">Morale</label>
+                    <select
+                      id="morale"
+                      value={selected.morale ?? 85}
+                      onChange={(e) => update(editing, { morale: +e.target.value })}
+                    >
+                      {[15, 35, 55, 70, 85, 100].map((n) => (
+                        <option key={n} value={n}>
+                          {n}%
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <section className="personalityEdit">
+                  <div>
+                    <b>Personality</b>
+                    <button
+                      onClick={() =>
+                        update(editing, {
+                          character: undefined,
+                          confidence: undefined,
+                          attachment: undefined,
+                          habit: undefined,
+                          memory: undefined,
+                          routine: undefined,
+                          rememberFace: undefined,
+                          drill: undefined,
+                          debt: undefined,
+                          watch: undefined,
+                          outlook: undefined,
+                          proficiency: undefined,
+                        })
+                      }
+                    >
+                      Reset personality, history & drills
+                    </button>
+                  </div>
+                  {dimensions.map((key) => {
+                    const scores = selected.character ?? disposition(operator)
+                    return (
+                      <label key={key} title={qualities[key][2]}>
+                        {key}
+                        <input
+                          type="range"
+                          aria-label={key}
+                          min={5}
+                          max={95}
+                          value={scores[key]}
+                          onChange={(e) =>
+                            update(editing, { character: { ...scores, [key]: +e.target.value } })
+                          }
+                        />
+                        <b>{scores[key]}</b>
+                      </label>
+                    )
+                  })}
+                  {teammate(roster, editing) !== -1 && (
+                    <>
+                      <label>
+                        Partner trust
+                        <input
+                          type="range"
+                          aria-label="Partner trust"
+                          min={5}
+                          max={95}
+                          value={selected.confidence ?? 65}
+                          onChange={(e) => update(editing, { confidence: +e.target.value })}
+                        />
+                        <b>{selected.confidence ?? 65}</b>
+                      </label>
+                      <label>
+                        Partner bond
+                        <input
+                          type="range"
+                          aria-label="Partner bond"
+                          min={0}
+                          max={100}
+                          value={selected.attachment ?? 65}
+                          onChange={(e) => update(editing, { attachment: +e.target.value })}
+                        />
+                        <b>{selected.attachment ?? 65}</b>
+                      </label>
+                      <small>
+                        How {last(operator)} sees {last(member(roster[teammate(roster, editing)], side))}
+                        .
+                      </small>
+                    </>
+                  )}
+                </section>
+              </>
+            )}
+            {page === 'History' && (
+              <div className="historyEditor">
+                {readiness && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="careerKills">Career kills</label>
+                      <select
+                        id="careerKills"
+                        value={selected.careerKills ?? 0}
+                        onChange={(e) => update(editing, { careerKills: +e.target.value })}
+                      >
+                        {[0, 3, 6, 12, 20].map((n) => (
+                          <option key={n}>{n}</option>
+                        ))}
                       </select>
                     </div>
                   </>
@@ -693,184 +903,9 @@ function Team({
                 )}
               </div>
             )}
-            {editing !== 0 && (
-              <button
-                className="secondary"
-                onClick={() => {
-                  change({ ...squad, roster: promote(roster, editing) })
-                  edit(0)
-                }}
-              >
-                <ChevronUp />
-                Make team leader
-              </button>
-            )}
-            <div className="editTeam">
-              {personal && (
-                <section className="personalityEdit">
-                  <div>
-                    <b>Personality</b>
-                    <button
-                      onClick={() =>
-                        update(editing, {
-                          character: undefined,
-                          confidence: undefined,
-                          attachment: undefined,
-                          habit: undefined,
-                          memory: undefined,
-                          routine: undefined,
-                          rememberFace: undefined,
-                          drill: undefined,
-                          debt: undefined,
-                          watch: undefined,
-                          outlook: undefined,
-                          proficiency: undefined,
-                        })
-                      }
-                    >
-                      Reset tendencies
-                    </button>
-                  </div>
-                  {dimensions.map((key) => {
-                    const scores = selected.character ?? disposition(operator)
-                    return (
-                      <label key={key} title={qualities[key][2]}>
-                        {key}
-                        <input
-                          type="range"
-                          aria-label={key}
-                          min={5}
-                          max={95}
-                          value={scores[key]}
-                          onChange={(e) =>
-                            update(editing, { character: { ...scores, [key]: +e.target.value } })
-                          }
-                        />
-                        <b>{scores[key]}</b>
-                      </label>
-                    )
-                  })}
-                  {teammate(roster, editing) !== -1 && (
-                    <>
-                      <label>
-                        Partner trust
-                        <input
-                          type="range"
-                          aria-label="Partner trust"
-                          min={5}
-                          max={95}
-                          value={selected.confidence ?? 65}
-                          onChange={(e) => update(editing, { confidence: +e.target.value })}
-                        />
-                        <b>{selected.confidence ?? 65}</b>
-                      </label>
-                      <label>
-                        Partner bond
-                        <input
-                          type="range"
-                          aria-label="Partner bond"
-                          min={0}
-                          max={100}
-                          value={selected.attachment ?? 65}
-                          onChange={(e) => update(editing, { attachment: +e.target.value })}
-                        />
-                        <b>{selected.attachment ?? 65}</b>
-                      </label>
-                      <small>
-                        How {last(operator)} sees {last(member(roster[teammate(roster, editing)], side))}
-                        . Edit his partner to change the reverse direction.
-                      </small>
-                    </>
-                  )}
-                </section>
-              )}
-              <div className="pairEditor">
-                <div className="field">
-                  <label htmlFor="buddy">Partner</label>
-                  <select
-                    id="buddy"
-                    value={teammate(roster, editing)}
-                    onChange={(e) =>
-                      change({ ...squad, roster: pair(roster, editing, +e.target.value) })
-                    }
-                  >
-                    <option value={-1}>Unpaired</option>
-                    {roster.map((v, i) =>
-                      i === editing ? null : (
-                        <option key={i} value={i}>
-                          {member(v, side).name}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="role">Team preference</label>
-                  <select
-                    id="role"
-                    value={selected.role ?? 'Flexible'}
-                    onChange={(e) => update(editing, { role: e.target.value as Slot['role'] })}
-                  >
-                    <option>Flexible</option>
-                    <option>Mover</option>
-                    <option>Guard</option>
-                  </select>
-                </div>
-                {school ? (
-                  <>
-                    <div className="field">
-                      <label htmlFor="drill">Prepared drill</label>
-                      <select
-                        id="drill"
-                        value={selected.drill ?? ''}
-                        onChange={(e) =>
-                          update(editing, { drill: (e.target.value || undefined) as Slot['drill'] })
-                        }
-                      >
-                        <option value="">None</option>
-                        {drillNames.map((d) => (
-                          <option key={d}>{d}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label htmlFor="proficiency">Drill level</label>
-                      <select
-                        disabled={!selected.drill}
-                        id="proficiency"
-                        value={selected.proficiency ?? 1}
-                        onChange={(e) =>
-                          update(editing, { proficiency: +e.target.value as Slot['proficiency'] })
-                        }
-                      >
-                        {stages.slice(1).map((s, i) => (
-                          <option key={s} value={i + 1}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </>
-                ) : (
-                  <p>
-                    {squad.radio && squad.radio !== 'Full'
-                      ? 'Choose Reports + cover to enable support.'
-                      : 'Partners favor each other. Changing pairs also pairs their former partners. Movers ask for cover more often. Guards offer it more often.'}
-                  </p>
-                )}
-              </div>
-              <div className="stats">
-                {attributes.map((k) => (
-                  <div key={k}>
-                    {k}
-                    <b>{operator.stats[k]}</b>
-                  </div>
-                ))}
-              </div>
-              <button className="primary" onClick={() => edit(undefined)}>
-                Done
-              </button>
-            </div>
+            <button className="primary" onClick={() => edit(undefined)}>
+              Done
+            </button>
           </div>
         </Modal>
       )}
@@ -1051,6 +1086,10 @@ function SoldierReport({
   review: (e: Event) => void
 }) {
   const moments = b.events.filter((e) => e.subject === u.s.id)
+  const decisions = u.mind.journal.filter((e) => e.kind === 'Decision').slice(-6)
+  const judgments = u.mind.journal
+    .filter((e) => e.kind === 'Judgment' && e.title !== 'Reassessed')
+    .slice(-4)
   return (
     <Modal title="Soldier report" close={close}>
       <div className="profile">
@@ -1084,16 +1123,19 @@ function SoldierReport({
       </div>
       {b.revision >= 13 && (
         <p>
-          {fieldKit(b, u)} · Dressings left {Number(u.kit) + u.sparesMedical} · Evacuations{' '}
-          {u.evacuations}
+          {fieldKit(b, u)} · Dressings left {Number(u.kit) + u.sparesMedical}
+          {u.evacuations > 0 && ' · Evacuations ' + u.evacuations}
           {u.evacuatedAt != null ? ' · Evacuated at ' + clock(u.evacuatedAt) : ''}
         </p>
       )}
       {b.revision >= 12 && (
-        <p>
-          Shock {Math.round(u.human.shock)}% · Fear {Math.round(u.human.fear)}% · Adrenaline{' '}
-          {Math.round(u.human.adrenaline)}% · Exhaustion {Math.round(u.human.exhaustion)}%
-        </p>
+        <details className="fieldNotes">
+          <summary>Condition details</summary>
+          <p>
+            Shock {Math.round(u.human.shock)}% · Fear {Math.round(u.human.fear)}% · Adrenaline{' '}
+            {Math.round(u.human.adrenaline)}% · Exhaustion {Math.round(u.human.exhaustion)}%
+          </p>
+        </details>
       )}
       {b.revision >= 14 && careHistory(u, b.units).map((item) => <small key={item}>{item}</small>)}
       {!!u.wounds.length && (
@@ -1119,31 +1161,11 @@ function SoldierReport({
           ))}
         </section>
       )}
-      <section>
-        <label>Judgment · {judgmentCount(u)}</label>
-        {u.mind.journal
-          .filter((e) => e.kind === 'Judgment' && e.title !== 'Reassessed')
-          .slice(-4)
-          .map((e, i) => (
-            <button
-              key={i}
-              className="row moment"
-              onClick={() =>
-                review({ subject: u.s.id, time: e.time, text: e.title, tone: 'neutral', decision: true })
-              }
-            >
-              <Play size={13} />
-              <small>{clock(e.time)}</small>
-              {e.title}
-            </button>
-          ))}
-      </section>
-      {u.mind.journal.length > 0 && (
-        <section>
-          <label>Review decisions in the inspector</label>
-          {u.mind.journal
-            .filter((e) => e.kind === 'Decision')
-            .slice(-6)
+      {judgments.length + decisions.length > 0 && (
+        <details className="fieldNotes">
+          <summary>Decisions{judgments.length > 0 && ' · Judgment ' + judgmentCount(u)}</summary>
+          {[...judgments, ...decisions]
+            .sort((a, b) => a.time - b.time)
             .map((e, i) => (
               <button
                 key={i}
@@ -1163,11 +1185,11 @@ function SoldierReport({
                 {e.title}
               </button>
             ))}
-        </section>
+        </details>
       )}
       {moments.length > 0 && (
         <section>
-          <label>Replay a moment</label>
+          <label>Highlights</label>
           {moments.map((e, i) => (
             <button key={i} className="row moment" onClick={() => review(e)}>
               <Play size={13} />
@@ -1301,6 +1323,7 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
 
 function Results({ battle: b, review }: { battle: Battle; review: (event: Event) => void }) {
   const [inspected, show] = useState<Unit>()
+  const report = fieldReport(b)
   const winner = b.crew.length
     ? rescueTitle(b)
     : b.plan.triageDrill
@@ -1331,10 +1354,6 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                       : 'Opposing force incapacitated'}
         </p>
       </div>
-      <FieldReview report={fieldReport(b)} review={review} />
-      <small className="reportHint">
-        Select a soldier to review decisions, injuries and individual replays.
-      </small>
       {inspected && <SoldierReport b={b} u={inspected} review={review} close={() => show(undefined)} />}
       <div className="grid">
         {(b.plan.triageDrill ? [0] : [0, 1]).map((side) => {
@@ -1356,9 +1375,12 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                   <Avatar s={u.s} />
                   <div className="name">
                     <b>{u.s.name}</b>
-                    <small>
-                      Hits {u.hits}/{u.shots} · Jams {u.jams}
-                    </small>
+                    {(u.shots > 0 || u.jams > 0) && (
+                      <small>
+                        Hits {u.hits}/{u.shots}
+                        {u.jams > 0 && ' · Jams ' + u.jams}
+                      </small>
+                    )}
                   </div>
                   <span className="spacer" />
                   <div className="name">
@@ -1382,20 +1404,24 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
           )
         })}
       </div>
-      <section className="panel">
-        <div className="panelTitle">
-          <h3>Battle log</h3>
-          <span className="spacer" />
-          <small>Replay a moment at 0.5×</small>
-        </div>
-        {b.events.map((e, i) => (
-          <button key={i} onClick={() => review(e)} className="row moment">
-            <Play size={13} />
-            <small>{clock(e.time)}</small>
-            {e.text}
-          </button>
-        ))}
-      </section>
+      {report && (
+        <details className="fieldNotes reportNotes">
+          <summary>Field analysis &amp; turning points</summary>
+          <FieldReview report={report} review={review} />
+        </details>
+      )}
+      {b.events.length > 0 && (
+        <details className="fieldNotes reportNotes">
+          <summary>Battle log · {b.events.length}</summary>
+          {b.events.map((e, i) => (
+            <button key={i} onClick={() => review(e)} className="row moment">
+              <Play size={13} />
+              <small>{clock(e.time)}</small>
+              {e.text}
+            </button>
+          ))}
+        </details>
+      )}
     </div>
   )
 }

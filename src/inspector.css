@@ -2198,15 +2198,12 @@
 .soundLog b {
   color: #ffda89;
 }
-.inspector .mindTabs.moreTabs {
-  padding: 0 7px;
-  gap: 3px;
+.inspector .mindTabs.reviewTabs {
+  background: #ffffff06;
+  justify-content: space-around;
 }
-.moreTabs button {
-  font-size: 11px;
-}
-.moreTabs button span {
-  display: none;
+.reviewTabs button {
+  min-height: 30px;
 }
 .peopleReview p {
   line-height: 1.5;

@@ -200,16 +200,30 @@ html:has(.dossier[open]) {
   font: 21px/1 var(--crt);
   text-transform: uppercase;
   letter-spacing: 0.3px;
-  flex: 1 0 auto;
-  padding: 10px 8px;
+  padding: 10px 20px;
   border-right: 1px solid #33523d;
 }
 .fileNav button:last-child {
   border-right: none;
 }
-.fileNav button[aria-pressed='true'],
+.filePages {
+  display: flex;
+  margin-left: auto;
+  padding: 0 8px;
+  gap: 4px;
+}
+.filePages button {
+  font-size: 18px;
+  color: var(--dim);
+  padding: 7px 10px;
+  border: none;
+}
+.filePages button[aria-pressed='true'] {
+  color: var(--lit);
+  box-shadow: inset 0 -2px var(--lit);
+}
+.fileNav > button[aria-pressed='true'],
 .fileButton,
-.fileActions button:first-child,
 .fileActions button[aria-pressed='true'] {
   color: #0b1a10;
   background: var(--lit);
@@ -244,6 +258,23 @@ html:has(.dossier[open]) {
   font: 30px/1.15 var(--crt);
   color: var(--ink);
   margin-bottom: 5px;
+}
+.skillHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 12px;
+  padding: 5px 10px;
+  background: #112c1d;
+}
+.dossier .skillHeader h3 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fileIntro .fileActions {
+  margin-top: 20px;
+  padding-top: 16px;
 }
 .matrix {
   display: grid;
@@ -337,7 +368,7 @@ html:has(.dossier[open]) {
   text-transform: uppercase;
   font: 19px/1 var(--crt);
 }
-.fileActions button:first-child:hover,
+.fileActions button[aria-pressed='true']:hover,
 .fileButton:hover:not(:disabled) {
   color: var(--bg);
   background: #e1ffe6;
@@ -696,9 +727,6 @@ html:has(.dossier[open]) {
 
 .tapeCount {
   color: var(--amber);
-}
-.fileNav button[aria-pressed='true'] .tapeCount {
-  color: #144529;
 }
 .playTour {
   margin-right: 14px;
@@ -1128,14 +1156,21 @@ time.tapeBurn {
   margin: 8px 0 3px;
   color: var(--accent);
 }
-.talkQueue {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 10px 16px;
+.operatorResult .result {
+  flex: 1;
+  min-width: 0;
+  gap: 14px;
+  padding: 6px;
+  text-align: left;
 }
-.talkQueue .secondary {
+.operatorResult .result > small,
+.operatorResult > button:not(.result) {
+  flex: none;
+}
+.operatorResult {
+  padding-block: 6px;
+}
+.operatorResult .secondary {
   min-height: 30px;
   padding: 4px 12px;
 }

@@ -214,7 +214,7 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
                     </button>
                   ))
                 ) : (
-                  <p>Conversations will appear here after the first meeting.</p>
+                  <p>No conversations yet.</p>
                 )
               ) : (
                 pairs.map(({ s, v }) => (
@@ -271,12 +271,7 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
                     ? 'They arrived in Vardania as close friends.'
                     : shared.length
                       ? 'They served together on ' + shared.at(-1)!.name + '.'
-                      : 'They have yet to deploy together.'}{' '}
-                  Bring them together now or let them find their own reasons to talk.
-                </p>
-                <p>
-                  Soldiers on rest days can visit the wounded, talk through a difficult operation or get
-                  to know a new arrival. Training and field duty keep them busy.
+                      : 'They have yet to deploy together.'}
                 </p>
               </div>
             )}
@@ -289,15 +284,12 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
               Today’s meeting<span>{!serving ? 'Archive' : blocked ? 'Closed' : 'Available'}</span>
             </h3>
             {!serving ? (
-              <p>
-                At least one of these soldiers is away or has left the company. The last assessment is
-                shown.
-              </p>
+              <p>Last assessment on file. </p>
             ) : blocked ? (
               <p className="messResult">{blocked}</p>
             ) : (
               <>
-                <small>One pair a day. Three days between appointments for the same pair.</small>
+                <small>One meeting daily · 3 days between meetings for this pair.</small>
                 {actions.map(({ label, note, reason }) => (
                   <button
                     key={label}
@@ -314,15 +306,11 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
                 ))}
               </>
             )}
-            {serving && (
+            {serving && !!(a.links?.[b.id] || b.links?.[a.id]) && (
               <>
                 <h3>In the field</h3>
                 <PairRoutine s={a} v={b} />
                 <PairRoutine s={b} v={a} />
-                <small>
-                  Three reliable operations earn faster recognition. Lost cover or friendly fire costs a
-                  step.
-                </small>
               </>
             )}
           </div>

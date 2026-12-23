@@ -118,9 +118,7 @@ export function AfterAction({ s, f, ui, active, open }: Props) {
         )}
         {choice && t ? (
           <div className="reviewChoices">
-            <p>
-              Pick one topic with {last(s)} before his next deployment. Feedback stays in his record.
-            </p>
+            <p>Choose one topic before {last(s)}’s next deployment.</p>
             {rows.map((row, i) => (
               <button
                 key={row.title}
@@ -154,59 +152,54 @@ export function AfterAction({ s, f, ui, active, open }: Props) {
               ? 'Field development is on hold.'
               : t?.review
                 ? 'No new coaching point from this deployment.'
-                : 'After his next deployment you can discuss a difficult memory or reinforce something he practised.'}
+                : 'No field feedback yet.'}
           </p>
         )}
         <SchoolSummary s={s} ui={ui} />
-        <h3>
-          Field habits
-          <span>
-            {habitNames.filter((h) => progress(f, h) >= 3).length} / {habitNames.length} learned
-          </span>
-        </h3>
-        {habitNames.map((h) => {
-          const n = progress(f, h)
-          return (
-            <div className={'habitLine' + (s.habit === h ? ' selectedHabit' : '')} key={h}>
-              <div>
-                <b>{h}</b>
-                <span>
-                  {s.habit === h ? '★ Active' : f.emphasis === h ? 'In focus' : n === 3 ? 'Learned' : ''}{' '}
-                  {n}/3
-                </span>
+        <details className="fieldNotes" open={!!s.habit || !!f.emphasis}>
+          <summary>
+            Field habits ·{' '}
+            <span>
+              {habitNames.filter((h) => progress(f, h) >= 3).length} / {habitNames.length} learned
+            </span>
+          </summary>
+          {habitNames.map((h) => {
+            const n = progress(f, h)
+            return (
+              <div className={'habitLine' + (s.habit === h ? ' selectedHabit' : '')} key={h}>
+                <div>
+                  <b>{h}</b>
+                  <span>
+                    {s.habit === h
+                      ? '★ Active'
+                      : f.emphasis === h
+                        ? 'In focus'
+                        : n === 3
+                          ? 'Learned'
+                          : ''}{' '}
+                    {n}/3
+                  </span>
+                </div>
+                <small>{habits[h].effect}</small>
+                {n < 3 && <small>Practice · {habits[h].evidence}</small>}
               </div>
-              <small>{habits[h].effect}</small>
-              {n < 3 && <small>Practice · {habits[h].evidence}</small>}
-            </div>
-          )
-        })}
-        <p>
-          Practise a habit on three deployments or reinforce it after one of the first two. Only one
-          habit is active. He chooses according to temperament until you coach him.
-        </p>
+            )
+          })}
+        </details>
       </section>
       <section>
-        <h3>
-          What he remembers<span>{recall.length} active</span>
-        </h3>
+        <h3>What he remembers{recall.length > 0 && <span>{recall.length} active</span>}</h3>
         {recall.length ? (
           <>
-            <small>
-              Bars show deployments left. Shared memories fade only when both serve together. Choose one
-              to see where it began.
-            </small>
             {recall.map((m) => (
               <MemoryCard key={m.kind + m.peer} m={m} ui={ui} visit={(day) => open('Career', day)} />
             ))}
           </>
         ) : (
-          <p>
-            Confirmed calls, cover, panic, reassurance, rescues and witnessed losses can affect a later
-            decision.
-          </p>
+          <p>No active memories.</p>
         )}
         <button className="fileLink" onClick={() => open('Relationships')}>
-          View both sides of a relationship ↗
+          Relationships ↗
         </button>
         {!!examples.length && (
           <>
