@@ -1227,3 +1227,6 @@ button.frontTracker:hover {
     12px/1.35 Terminal,
     monospace;
 }
+.capture .routeHint.warning {
+  color: #ffb18c;
+}

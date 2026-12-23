@@ -137,7 +137,8 @@
   position: relative;
   width: min(100cqw, 200cqh);
   aspect-ratio: 2;
-  overflow: hidden;
+  /* Keyboard focus must pan the map through the same offsets as wheel zoom. */
+  overflow: clip;
   cursor: crosshair;
   user-select: none;
 }

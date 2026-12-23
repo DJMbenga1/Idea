@@ -28,13 +28,46 @@ try {
   assert.match(briefing, /Pine Hollow/)
   assert.match(briefing, /160 × 128 m/)
   assert.equal(await page.locator('.surveyGoal').count(), 3)
-  // Both buttons disable themselves. The next key must still reach the board.
   const markers = page.locator('.operatorFix')
+  // Inspect the east roadblock, then place a soldier in the west by keyboard.
+  const frame = page.locator('.surveyWindow')
+  const box = await frame.boundingBox()
+  async function zoomAt(x, y) {
+    await page.mouse.move(box.x + box.width * x, box.y + box.height * y)
+    await page.mouse.wheel(0, -1200)
+    await page.waitForFunction(() => {
+      const map = document.querySelector('.surveyMap')
+      return map.clientWidth > map.parentElement.clientWidth * 3
+    })
+  }
+  async function insideFrame(marker) {
+    const { x, y, width, height } = await marker.boundingBox()
+    assert.ok(x >= box.x && x + width <= box.x + box.width)
+    assert.ok(y >= box.y && y + height <= box.y + box.height)
+  }
+  await zoomAt(0.92, 0.75)
+  await page.keyboard.press('2')
+  await page.keyboard.press('ArrowDown')
+  await insideFrame(page.locator('.surveyCursor'))
+  await page.keyboard.press('Enter')
+  await insideFrame(markers)
+  assert.equal(await markers.innerText(), '2')
+  assert.ok((await page.locator('.surveyMap').boundingBox()).width > box.width * 3)
+  await page.keyboard.press('0')
+  await page.getByRole('button', { name: 'Clear all' }).click()
+  // Both buttons disable themselves. The next key must still reach the board.
   const squad = await page.locator('.deploymentRoster button').count()
   await page.getByRole('button', { name: 'Auto-fill' }).click()
   assert.equal(await markers.count(), squad)
+  // Tab must reveal a marker without scrolling the viewport under the map.
+  await zoomAt(0.07, 0.05)
+  await page.keyboard.press('Tab')
+  await insideFrame(page.locator('.operatorFix:focus'))
+  assert.equal(await frame.evaluate((el) => el.scrollTop), 0)
   await page.keyboard.press('2')
   assert.equal(await page.locator('.operatorFix.chosen').innerText(), '2')
+  await insideFrame(page.locator('.operatorFix.chosen'))
+  await page.keyboard.press('0')
   await page.keyboard.press('Delete')
   assert.equal(await markers.count(), squad - 1)
   await page.getByRole('button', { name: 'Clear all' }).click()

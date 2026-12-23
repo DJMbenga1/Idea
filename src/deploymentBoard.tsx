@@ -120,10 +120,14 @@ export function DeploymentBoard({
   const ready = count === squad.length
   const intel: Intelligence = plan.adversary ? 2 : watch && local ? 2 : watch || local ? 1 : 0
   const reports = patrolSurvey(b, intel)
-  const project = (p: Point) => ({
-    left: ((p.x - bounds.left) / bounds.width) * 100 + '%',
-    top: ((screenY(b, p) * 1.4 - bounds.top) / bounds.height) * 100 + '%',
+  const mapFraction = (p: Point) => ({
+    x: (p.x - bounds.left) / bounds.width,
+    y: (screenY(b, p) * 1.4 - bounds.top) / bounds.height,
   })
+  function project(p: Point) {
+    const { x, y } = mapFraction(p)
+    return { left: x * 100 + '%', top: y * 100 + '%' }
+  }
   // Leave the diamond at the actual spawn. Only confirmed reports may
   // displace a label, or a shifted checkpoint could reveal a hidden patrol.
   function labelSide(p: Point) {
@@ -159,18 +163,37 @@ export function DeploymentBoard({
       ?.querySelector('.deploymentRoster [aria-pressed="true"]')
       ?.scrollIntoView({ block: 'nearest' })
   }, [selected])
-  function magnify(multiplier: number, x = 0.15, y = 0.5) {
+  // Keep the cursor and its outline in view without changing the zoom level.
+  function reveal(p: Point) {
+    const { width, height } = map.current!.parentElement!.getBoundingClientRect()
+    const { x, y } = mapFraction(p)
+    zoom(({ factor, left, top }) => {
+      const pan = (origin: number, position: number, size: number) => {
+        const margin = 18 / size
+        const offset = position * factor
+        return clamp(clamp(origin, margin - offset, 1 - margin - offset), 1 - factor, 0)
+      }
+      return { factor, left: pan(left, x, width), top: pan(top, y, height) }
+    })
+  }
+  function magnify(multiplier: number, pointer?: Point) {
+    const target = cursor ?? placed[selected]
+    const focus = target && mapFraction(target)
+    if (pointer) point(undefined)
     zoom((old) => {
+      const x = pointer?.x ?? (focus ? clamp(old.left + focus.x * old.factor, 0, 1) : 0.15)
+      const y = pointer?.y ?? (focus ? clamp(old.top + focus.y * old.factor, 0, 1) : 0.5)
       const factor = clamp(old.factor * multiplier, 1, 4)
       const anchor = (v: number, origin: number) =>
         clamp(v - ((v - origin) * factor) / old.factor, 1 - factor, 0)
       return { factor, left: anchor(x, old.left), top: anchor(y, old.top) }
     })
   }
-  function choose(i: number) {
+  function choose(i: number, show = false) {
     select(i)
     report('')
     point(undefined)
+    if (show && placed[i]) reveal(placed[i])
   }
   function position(e: MouseEvent) {
     const rect = map.current!.getBoundingClientRect()
@@ -200,7 +223,7 @@ export function DeploymentBoard({
     }
     if (e.altKey || e.ctrlKey || e.metaKey) return
     const k = e.key
-    if (/^[1-9]$/.test(k) && +k <= squad.length) choose(+k - 1)
+    if (/^[1-9]$/.test(k) && +k <= squad.length) choose(+k - 1, true)
     else if (k === '+' || k === '=') magnify(1.35)
     else if (k === '-') magnify(1 / 1.35)
     else if (k === '0') magnify(0)
@@ -210,10 +233,12 @@ export function DeploymentBoard({
     } else if (k.startsWith('Arrow')) {
       const d = e.shiftKey ? 4 : 1
       const p = cursor ?? placed[selected] ?? current
-      point({
+      const next = {
         x: clamp(p.x + (k === 'ArrowLeft' ? -d : k === 'ArrowRight' ? d : 0), zone.left, zone.right),
         y: clamp(p.y + (k === 'ArrowUp' ? -d : k === 'ArrowDown' ? d : 0), zone.top, zone.bottom),
-      })
+      }
+      point(next)
+      reveal(next)
       report('')
     } else if (k === 'Enter' && cursor && !(e.target instanceof HTMLButtonElement)) assign(cursor)
     else return
@@ -263,11 +288,10 @@ export function DeploymentBoard({
             className="surveyWindow"
             onWheel={(e) => {
               const r = e.currentTarget.getBoundingClientRect()
-              magnify(
-                Math.exp(-e.deltaY * 0.0015),
-                (e.clientX - r.left) / r.width,
-                (e.clientY - r.top) / r.height,
-              )
+              magnify(Math.exp(-e.deltaY * 0.0015), {
+                x: (e.clientX - r.left) / r.width,
+                y: (e.clientY - r.top) / r.height,
+              })
             }}
           >
             <div
@@ -391,6 +415,9 @@ export function DeploymentBoard({
                       className={'operatorFix' + (i === selected ? ' chosen' : '')}
                       style={project(p)}
                       aria-label={'Move ' + squad[i].s.name}
+                      onFocus={(e) => {
+                        if (e.currentTarget.matches(':focus-visible')) reveal(p)
+                      }}
                       onClick={(e) => {
                         e.stopPropagation()
                         choose(i)
@@ -420,7 +447,7 @@ export function DeploymentBoard({
         </div>
         <div className="deploymentRoster">
           {squad.map(({ s }, i) => (
-            <button key={s.id} aria-pressed={selected === i} onClick={() => choose(i)}>
+            <button key={s.id} aria-pressed={selected === i} onClick={() => choose(i, true)}>
               <kbd>{i + 1}</kbd>
               <span>
                 {s.name}

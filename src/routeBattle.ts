@@ -1,5 +1,5 @@
 import { clear, distance, radius, type Point } from './arena'
-import { letters, type Stop } from './missionRoute'
+import { letters, type Operation, type Stop } from './missionRoute'
 import { last } from './model'
 import type { Battle, Unit } from './sim'
 
@@ -44,6 +44,25 @@ export function currentStop(b: Battle): Stop {
   return b.droppedFilm ?? stops[Math.min(b.leg, stops.length - 1)]
 }
 
+// Subtracting fractional timestamps can round a whole second slightly upward.
+function countdown(seconds: number) {
+  return Math.max(0, Math.ceil(seconds - 1e-8)) + 's'
+}
+
+function worked(b: Battle, side: number) {
+  const progress = Math.min(12, b.progress[side])
+  return side ? progress : (progress / 12) * currentStop(b).seconds
+}
+
+// Only show tenths already earned. Leaving even one tick early can reset a hold.
+export function routeProgress(b: Battle, side: number) {
+  return (Math.floor(worked(b, side) * 10 + 1e-7) / 10).toFixed(1)
+}
+
+function burstStart(signal: NonNullable<Operation['signal']>, index: number) {
+  return signal.delay + index * (signal.gap + signal.length)
+}
+
 // Use the phase's simulation clock for both the HUD and adjudication. Sampling
 // at the start of a step means an eight-second transmission yields exactly 8s.
 export function missionWindow(b: Battle, at = b.time) {
@@ -55,29 +74,60 @@ export function missionWindow(b: Battle, at = b.time) {
     return {
       kind: 'car' as const,
       left,
-      label: 'Car arrives in ' + Math.max(0, Math.ceil(left - 1e-8)) + 's',
+      label: 'Car arrives in ' + countdown(left),
     }
   }
   if (signal && work === 'record') {
-    const { delay, count, gap, length } = signal
+    const { count, length } = signal
     for (let i = 0; i < count; i++) {
-      const start = delay + i * (gap + length)
+      const start = burstStart(signal, i)
       const prefix = 'Burst ' + (i + 1) + '/' + count
       if (elapsed < start - 1e-8)
         return {
           kind: 'quiet' as const,
           left: start - elapsed,
-          label: prefix + ' in ' + Math.ceil(start - elapsed - 1e-8) + 's',
+          label: prefix + ' in ' + countdown(start - elapsed),
         }
       if (elapsed < start + length - 1e-8)
         return {
           kind: 'live' as const,
           left: start + length - elapsed,
-          label: prefix + ' · On air ' + Math.ceil(start + length - elapsed - 1e-8) + 's',
+          label: prefix + ' · On air ' + countdown(start + length - elapsed),
         }
     }
     return { kind: 'ended' as const, left: 0, label: 'Station silent' }
   }
+}
+
+// Check only hard deadlines. Movement, combat and possible interruptions
+// are up to the player, and finishing on the last tick is still a success.
+export function deadlineWarning(b: Battle) {
+  if (b.outcome || !b.plan.operation || b.war?.retreat) return
+  const { signal, traffic } = b.plan.operation
+  const stop = currentStop(b)
+  const needed = stop.seconds - worked(b, 0)
+  const remaining = b.duration - b.time
+  if (signal && stop.work === 'record') {
+    let airtime = 0
+    for (let i = 0; i < signal.count; i++) {
+      const start = (b.war?.current.start ?? 0) + burstStart(signal, i)
+      airtime += Math.max(0, Math.min(start + signal.length, b.duration) - Math.max(start, b.time))
+    }
+    if (airtime + 1e-8 < needed) return 'Too little airtime left to finish'
+  }
+  if (traffic && stop.work === 'intercept') {
+    const arrival = missionWindow(b)!.left
+    if (arrival > remaining + 1e-8) return 'Car arrives after mission ends'
+    const missed = arrival + 1e-8 < needed
+    const fallback = b.leg === 1 && !traffic.twoCars
+    if (missed && !fallback) return 'Too late to stop the car'
+    if (b.leg === 1 && (traffic.twoCars || missed) && arrival + traffic.travel[1] > remaining + 1e-8)
+      return 'Second car arrives after mission ends'
+    if (missed) return 'Too late for B · Move to C'
+  }
+  if (b.dropAt && Math.max(b.time, b.dropAt) + needed > b.duration + 1e-8)
+    return 'Too late to secure the cargo'
+  if (b.extractBy && b.time + needed > b.extractBy + 1e-8) return 'Too late to finish extraction'
 }
 
 function assigned(b: Battle, u: Unit, stop: Stop) {
@@ -106,16 +156,16 @@ export function routeHint(b: Battle) {
   if (b.extractBy) {
     const survivors = b.raiders?.filter((u) => !u.down)
     const rider = survivors?.length === 1 ? last(survivors[0].s) + ' · ' : ''
-    return rider + 'Transport leaves in ' + Math.max(0, Math.ceil(b.extractBy - b.time)) + 's'
+    return rider + 'Transport leaves in ' + countdown(b.extractBy - b.time)
   }
-  if (b.dropAt && b.time < b.dropAt) return 'Cargo lands in ' + Math.ceil(b.dropAt - b.time) + 's'
+  if (b.dropAt && b.time < b.dropAt - 1e-8) return 'Cargo lands in ' + countdown(b.dropAt - b.time)
   if (b.droppedFilm) {
     const close = b.allies.filter((u) => !u.down && !u.reserve && !u.lift && distance(u, b.center) <= 3)
     if (close.length && !close.some((u) => canReachCase(b, u))) return 'Case blocked · Move around cover'
     return 'Get within 3 m of the case'
   }
-  if (!b.leg && bypassBy && b.time <= bypassBy)
-    return 'Skip B · Finish A in ' + Math.ceil(bypassBy - b.time) + 's'
+  if (!b.leg && bypassBy && b.time + stops[0].seconds - worked(b, 0) <= bypassBy + 1e-8)
+    return 'Skip B · Finish A in ' + countdown(bypassBy - b.time)
   if (b.carrier) return 'Film · ' + last(b.carrier.s)
   if (currentStop(b).work === 'escort') return 'Leader · ' + last(b.units[0].s)
   const next = stops[b.leg + 1]
@@ -229,7 +279,7 @@ function complete(b: Battle, worker: Unit, allies: Unit[]) {
     if (b.plan.operation!.requireRaider) b.raiders = allies
     b.extractBy = Math.min(b.duration, b.time + extractionSeconds)
     b.net('Extract', worker)
-    b.log('Transport leaving in ' + Math.ceil(b.extractBy - b.time) + 's', 'bad')
+    b.log('Transport leaving in ' + countdown(b.extractBy - b.time), 'bad')
   }
   b.war?.deploy(b, 1, 'Counterattack at ' + letters[b.leg])
 }

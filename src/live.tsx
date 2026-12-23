@@ -1,7 +1,7 @@
 import { roleSuffix } from './combatRoles'
 import { captureStep } from './playbackPose'
 import { stations, cable } from './liaison'
-import { accessBlocked, currentStop, routeHint } from './routeBattle'
+import { accessBlocked, deadlineWarning, routeHint, routeProgress } from './routeBattle'
 import { objectiveLabel, timedDefense } from './operations'
 import { clearanceTeam, clearancePay } from './frontline'
 import { composition, type Cut } from './director'
@@ -1383,6 +1383,7 @@ export function Live({
       ? b.units.find((v) => v.s.id === cue.id && v.side === cue.side)
       : undefined
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
+  const warning = deadlineWarning(b)
   return (
     <div
       className={
@@ -2059,8 +2060,12 @@ export function Live({
                 {b.plan.operation && !b.war?.retreat && (
                   <>
                     <small className="routeHint">{routeHint(b)}</small>
-                    {accessBlocked(b) && (
-                      <small className="routeHint">Blocked · Get within a 9 m walk</small>
+                    {warning ? (
+                      <small className="routeHint warning">{warning}</small>
+                    ) : (
+                      accessBlocked(b) && (
+                        <small className="routeHint">Blocked · Get within a 9 m walk</small>
+                      )
                     )}
                   </>
                 )}
@@ -2095,8 +2100,8 @@ export function Live({
                         <span className="meter">
                           <i style={{ width: (100 * n) / captureTime + '%' }} />
                         </span>
-                        {i === 0 && b.plan.operation
-                          ? (Math.min(1, n / captureTime) * currentStop(b).seconds).toFixed(1)
+                        {b.plan.operation
+                          ? routeProgress(b, i)
                           : i === 0 && b.plan.mission.task === 'Evacuation'
                             ? (Math.min(captureTime, n) * 2).toFixed(1)
                             : Math.min(captureTime, n).toFixed(1)}

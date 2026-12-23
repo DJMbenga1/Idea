@@ -8,7 +8,14 @@ import { decide } from '../src/judgment'
 import { planOperation, routeAssignments, type Operation } from '../src/missionRoute'
 import { campaignRules, soldier, type Mission } from '../src/model'
 import { orders, updateObjective } from '../src/operations'
-import { accessBlocked, currentStop, inObjective, routeHint } from '../src/routeBattle'
+import {
+  accessBlocked,
+  currentStop,
+  deadlineWarning,
+  inObjective,
+  routeHint,
+  routeProgress,
+} from '../src/routeBattle'
 import { defaults, fieldExercise, toPlan } from '../src/scenario'
 import { saveSector } from '../src/sector'
 import { Battle, hz, limit, resume, tick, type Unit } from '../src/sim'
@@ -111,9 +118,12 @@ test('an early checkpoint opens the shortcut, a late one forces the diversion an
     const snapshot = structuredClone(b.plan.operation)
     const end = bypassBy! + (late ? 1 / hz : 0)
     b.tick = Math.round((end - stops[0].seconds) * hz)
+    assert.match(routeHint(b), late ? /Next B/ : /Skip B/)
     b.war!.command(b, 1 / hz)
     assert.ok(b.units.at(-1)!.reserve)
-    occupy(b, stops[0].seconds, b.units[0])
+    occupy(b, stops[0].seconds - 1 / hz, b.units[0])
+    assert.match(routeHint(b), late ? /Next B/ : /Finish A in 1s/)
+    occupy(b, 1 / hz, b.units[0])
     assert.equal(b.leg, late ? 1 : 2)
     assert.deepEqual(b.center, xy(stops[b.leg]))
     assert.ok(b.units.every((u) => !u.reserve && distance(u.goal, b.center) < radius))
@@ -418,6 +428,43 @@ test('checkpoint defenders avoid positions isolated from the bus by a wall', () 
   assert.ok(b.units.every((u) => clear(b.boxes, u.goal, b.center, 0, 0.45)))
 })
 
+test('starting a countdown between whole seconds agrees with the radio and never adds a second', () => {
+  const b = routed('Supply drop')
+  b.tick = 3
+  occupy(b, 10, b.allies[0])
+  const flight = b.plan.operation!.flightSeconds!
+  assert.equal(routeHint(b), 'Cargo lands in ' + flight + 's')
+  occupy(b, flight - 1 / hz)
+  assert.equal(routeHint(b), 'Cargo lands in 1s')
+  occupy(b, 1 / hz)
+  assert.match(routeHint(b), /Cargo down/)
+
+  const d = routed('Demolition raid', 0)
+  d.tick = 13 * hz + 1
+  occupy(d, 8, d.allies[0])
+  const ride = d.plan.operation!.extractionSeconds!
+  assert.ok(routeHint(d).endsWith('Transport leaves in ' + ride + 's'))
+  assert.ok(d.events.some((e) => e.text === 'Transport leaving in ' + ride + 's'))
+  occupy(d, ride - 4)
+  occupy(d, 4, d.allies[0])
+  assert.equal(d.outcome, 'Secured')
+})
+
+test('neither squad is shown at full progress a tick before finishing a checkpoint', () => {
+  const b = routed('Evacuation')
+  const u = b.allies[0]
+  occupy(b, 7 - 1 / hz, u)
+  assert.equal(routeProgress(b, 0), '6.9')
+  occupy(b, 1 / hz)
+  assert.equal(routeProgress(b, 0), '0.0')
+  const enemy = b.units.find((v) => v.side)!
+  occupy(b, 12 - 1 / hz, enemy)
+  assert.equal(routeProgress(b, 1), '11.9')
+  occupy(b, 1 / hz, enemy)
+  assert.equal(routeProgress(b, 1), '12.0')
+  assert.equal(b.outcome, 'Defeated')
+})
+
 test('the aircraft gates cargo pickup and missing transport ends a raid early', () => {
   const b = routed('Supply drop')
   occupy(b, 5, b.units[0])
@@ -434,6 +481,27 @@ test('the aircraft gates cargo pickup and missing transport ends a raid early', 
   occupy(d, d.plan.operation!.extractionSeconds!)
   assert.equal(d.outcome, 'Timed out')
   assert.ok(d.time < d.duration)
+})
+
+test('cargo and transport warnings allow a hold that finishes on the last tick', () => {
+  for (const late of [false, true]) {
+    const b = routed('Supply drop')
+    const flight = b.plan.operation!.flightSeconds!
+    b.tick = (b.duration - 10 - flight - 7) * hz + Number(late)
+    occupy(b, 10, b.allies[0])
+    assert.equal(!!deadlineWarning(b), late)
+    assert.match(routeHint(b), /Cargo lands/)
+    occupy(b, flight + 7, b.allies[0])
+    assert.equal(b.outcome, late ? 'Timed out' : 'Secured')
+    assert.equal(deadlineWarning(b), undefined)
+
+    const d = routed('Demolition raid', 0)
+    occupy(d, 8, d.allies[0])
+    occupy(d, d.plan.operation!.extractionSeconds! - 4 + Number(late) / hz)
+    assert.equal(!!deadlineWarning(d), late)
+    occupy(d, 4, d.allies[0])
+    assert.equal(d.outcome, late ? 'Timed out' : 'Secured')
+  }
 })
 
 test('extraction requires a surviving member of the raiding party, even with someone waiting at transport', () => {
@@ -525,6 +593,7 @@ test('the car must be stopped at arrival, with a second chance after a contested
   assert.match(routeHint(b), /Car arrives/)
   occupy(b, east - 1 / hz, u)
   assert.equal(b.progress[0], 12)
+  assert.equal(routeProgress(b, 0), '5.0')
   assert.equal(b.outcome, undefined)
   occupy(b, 1 / hz, u, enemy)
   assert.equal(b.leg, 2)
@@ -533,6 +602,30 @@ test('the car must be stopped at arrival, with a second chance after a contested
   occupy(b, west - 5)
   occupy(b, 5, u)
   assert.equal(b.outcome, 'Secured')
+})
+
+test('a missed hold only redirects to C when a second chance is still possible', () => {
+  for (const level of [0, 2]) {
+    const b = routed('Road interception', level)
+    const [east, west] = b.plan.operation!.traffic!.travel
+    occupy(b, 5, b.allies[0])
+    occupy(b, east - 5)
+    assert.equal(deadlineWarning(b), undefined)
+    occupy(b, 1 / hz)
+    assert.match(deadlineWarning(b)!, level ? /Too late to stop/ : /Move to C/)
+    occupy(b, 5 - 1 / hz)
+    assert.equal(deadlineWarning(b), undefined)
+    assert.equal(b.outcome, level ? 'Timed out' : undefined)
+    if (!level) {
+      occupy(b, west, b.allies[0])
+      assert.equal(b.outcome, 'Secured')
+    }
+
+    const late = routed('Road interception', level)
+    late.tick = (late.duration - 5 - east - (level ? west : 0)) * hz + 1
+    occupy(late, 5, late.allies[0])
+    assert.match(deadlineWarning(late)!, /after mission ends/)
+  }
 })
 
 test('major interceptions require both roadblocks and end on the first escape', () => {
@@ -574,9 +667,23 @@ test('a contested signal can be recorded only on air, and the last burst is a ha
     assert.ok(Math.abs(b.progress[0] - 8) < 1e-7)
     assert.equal(b.fieldCalls.filter((c) => c.cue === 'Burst').length, 3)
     occupy(b, length - 4 + (late ? 1 / hz : 0))
+    assert.equal(!!deadlineWarning(b), late)
     occupy(b, 4, u)
     assert.equal(b.outcome, late ? 'Timed out' : 'Secured')
   }
+})
+
+test('the recording warning excludes quiet gaps and broadcasts past the mission limit', () => {
+  const b = routed('Signal hunt', 0)
+  const { delay, gap, length } = b.plan.operation!.signal!
+  b.tick = (b.duration - 5 - delay - length - gap - 4) * hz
+  occupy(b, 5, b.allies[0])
+  assert.equal(deadlineWarning(b), undefined)
+  occupy(b, delay + 1 / hz)
+  assert.match(deadlineWarning(b)!, /airtime/)
+  assert.match(routeHint(b), /On air/)
+  occupy(b, b.duration - b.time, b.allies[0])
+  assert.equal(b.outcome, 'Timed out')
 })
 
 test('Playground surveys still reach every stop when a tree covers the first grid point', () => {
