@@ -2,7 +2,7 @@ import { routeAssignments, planOperation, type Assignment } from './missionRoute
 import { orders } from './operations'
 import { sites, type Site } from './sites'
 import { fieldSpec } from './terrain'
-import { responses, type Pattern } from './outlook'
+import { responses, weaponKey, type Pattern } from './outlook'
 import type { Drill } from './drills'
 import { routine, type Routine } from './links'
 import { memories, type MemoryKind, type Habit } from './impressions'
@@ -253,6 +253,7 @@ function detail(
                   day: 0,
                   map,
                   operation: 'Playground',
+                  ...(kind === 'Weapon doubt' ? { weapon: weaponKey(s) } : {}),
                   peer: peer?.id,
                   name: peer ? last(peer) : kind === 'Grief' ? 'a former teammate' : undefined,
                   strength: 65,

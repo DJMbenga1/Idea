@@ -11,7 +11,7 @@ import { duration, updateObjective } from './operations'
 import { direct, type Cut } from './director'
 import { knownDown } from './cooperation'
 import { Warfare } from './warfare'
-import { fieldOutlook, observePressure, type FieldOutlook } from './outlook'
+import { checkWeapon, fieldOutlook, observePressure, type FieldOutlook } from './outlook'
 import { sampleContacts } from './fallContacts'
 import { liaisonCues, type Cue, type FieldCall } from './fieldNet'
 import { recordFix } from './experience'
@@ -1246,6 +1246,10 @@ export class Battle {
     }
     u.mind.laneSince = -1
     if (this.revision >= 43 && waitForFooting(this, u, v)) return
+    if (this.revision >= 44 && checkWeapon(this, u, v)) {
+      u.state = 'Checking weapon'
+      return
+    }
     if (malfunction(this, u)) return
     if (!u.burst) {
       const suppress = plan

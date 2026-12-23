@@ -86,6 +86,7 @@ import { rescueReport, rescued } from './lifeline'
 import { careHistory } from './triage'
 import { recordNight } from './nights'
 import { dressApplicants } from './wardrobe'
+import { restoreAccount } from './reflections'
 import { settleOutlook, unwind, hasBurden } from './aftercare'
 import { recoverHistory, recordService, service } from './history'
 import { injuryName } from './care'
@@ -262,8 +263,10 @@ function readCompany(raw: string): Company | null {
 export function loadCompany(raw: string | null): Company {
   if (!raw) return createCompany()
   const c = restoreCareers(readCompany(raw) ?? createCompany())
-  for (const s of [...c.team, ...(c.captives ?? []).map((v) => v.soldier)])
+  for (const s of [...c.team, ...(c.captives ?? []).map((v) => v.soldier)]) {
     if (c.files[s.id]) recoverMemories(c, s, c.files[s.id])
+    restoreAccount(s)
+  }
   c.companyName = normalizeCompanyName(c.companyName ?? '') || defaultCompany
   c.world ??= startWorld(c.control, c.day)
   if (!c.stores) {
@@ -1036,7 +1039,7 @@ export function settle(c: Company, b: Battle) {
         'Personnel',
       )
   }
-  if (b.revision >= 26) settleOutlook(c, field, results)
+  if (b.revision >= 26) settleOutlook(c, field, results, b.revision)
   if (b.revision >= 25) returnFromField(c, field, results)
   if (b.revision >= 24) settleLinks(c, field, results)
   if (b.revision >= 23) archiveDepartures(c)

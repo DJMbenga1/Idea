@@ -1,5 +1,5 @@
 import { considerFlank, travelDirection } from './attention'
-import { incomingRecall } from './outlook'
+import { incomingRecall, traumaReminder } from './outlook'
 import { nearbySupport } from './social'
 import { alarm as startle, checkNerve, takingRefuge } from './human'
 import { shareMagazine } from './feed'
@@ -160,13 +160,15 @@ export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: nu
     startle(u, 16)
     u.duckUntil = Math.max(u.duckUntil, b.time + 0.85)
     u.aimed = u.burst = 0
-    note(
-      b,
-      u,
-      'Judgment',
-      'Trauma reminder',
-      'Sudden fire brought back a previous incident. Aim interrupted.',
-    )
+    if (b.revision >= 44) traumaReminder(b, u)
+    else
+      note(
+        b,
+        u,
+        'Judgment',
+        'Trauma reminder',
+        'Sudden fire brought back a previous incident. Aim interrupted.',
+      )
     b.log(b.name(u) + ' · Trauma reminder', 'neutral', u)
   }
   if (jump) {

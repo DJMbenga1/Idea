@@ -1,3 +1,4 @@
+import { personalVoice } from './personalVoices'
 import { clients } from './factions'
 import { openCase, reply, bunks } from './management'
 import { OutlookFile } from './outlookFile'
@@ -211,6 +212,7 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
           </h3>
           <b>{bg.posting}</b>
           <p>{bg.bio}</p>
+          <p className="gold">“{personalVoice(s).war}”</p>
           {!candidate && (
             <button className="fileLink" onClick={() => open('Relationships')}>
               Relationships ↗

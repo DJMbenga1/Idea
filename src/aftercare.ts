@@ -1,12 +1,17 @@
 // Persistent campaign state is only written at settlement or at base.
 // A replay draws on its original roster and cannot apply these changes twice.
 import type { Company, Result } from './campaign'
-import { entry, memberById, type File } from './career'
+import { account, supportLines, type Incident } from './reflections'
+import { entry, memberById, personality, type File } from './career'
 import { meet, options } from './companyLife'
 import { shiftCharacter } from './growth'
-import { clamp, last, type Soldier } from './model'
+import { clamp, last, places, weapons, type Soldier } from './model'
 import {
+  canSteady,
   nameOf,
+  sameReminder,
+  weaponKey,
+  weaponMemory,
   positive,
   strongest,
   source,
@@ -18,41 +23,8 @@ import { affinity, reputation, signed, type Dimension } from './social'
 import type { Unit } from './sim'
 
 const crossed = (a: number, b: number) => (a < 35 && b >= 35) || (a < 65 && b >= 65)
-const perspective = (u: Unit, kind: Pattern, peer?: Soldier) => {
-  const empathetic = u.social!.values.Empathy >= 55
-  const together = u.social!.values.Cooperation >= 52
-  const who = peer ? last(peer) : 'a teammate'
-  switch (kind) {
-    case 'Second thoughts':
-      return empathetic
-        ? '“I still think about the man on the other end of that shot.”'
-        : '“I run it back in my head. Did I have to fire when I did?”'
-    case 'Under fire':
-      return u.moving
-        ? '“I can still hear those rounds when we step out.”'
-        : '“I keep waiting for the next burst.”'
-    case 'Isolation':
-      return together
-        ? '“I needed an answer on the radio. Any answer.”'
-        : '“If I can’t see the others I start looking for a way back.”'
-    case 'Grief':
-      return empathetic
-        ? '“Every time someone goes down, I think of ' + who + '. I want to get there sooner.”'
-        : '“I keep seeing the empty place where ' + who + ' used to be.”'
-    case 'Doubt':
-      return '“When ' + who + ' calls something in, I want to check it myself.”'
-    case 'Safe hands':
-      return together
-        ? '“I knew I could count on ' + who + '. That helped.”'
-        : '“I didn’t ask for help. ' + who + ' came anyway.”'
-    case 'Self-belief':
-      return u.breakdowns
-        ? '“I froze. Then I got moving again. I want to remember that part.”'
-        : '“I could hear the firing and still think straight.”'
-  }
-}
-
-export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
+export function settleOutlook(c: Company, field: Unit[], results: Result[], revision: number) {
+  const mission = c.reports[0].record.plan.mission
   // Friends at base receive the news, never an eyewitness memory, guilt
   // from seeing the death or a deployment credit.
   const away = c.team.filter((s) => !field.some((u) => u.s.id === s.id))
@@ -61,13 +33,10 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
       if (s.outlook)
         s.outlook.traces = s.outlook.traces.filter((t) => t.kind !== 'Safe hands' || t.peer !== v.s.id)
       if (affinity(s, v.s.id) < 55 && v.s.partner !== s.id) continue
-      const mission = c.reports[0].record.plan.mission
       const state = (s.outlook ??= { strain: 0, traces: [] })
       state.strain = clamp(state.strain + 16)
       const name = last(v.s)
-      const detail =
-        'Heard of the loss at base. “I kept waiting for ' + name + ' to walk in with the others.”'
-      state.traces.push({
+      const trace: Trace = {
         kind: 'Grief',
         peer: v.s.id,
         name,
@@ -76,10 +45,13 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
         map: mission.map,
         count: 1,
         strength: 40,
-        detail,
-      })
+        detail: '',
+      }
+      trace.quote = account(s, personality(s), trace, 'news')
+      trace.detail = 'Heard of the loss at base. “' + trace.quote + '”'
+      state.traces.push(trace)
       state.traces.sort((a, b) => b.strength - a.strength)
-      entry(c.files[s.id], c.day, 'Character', 'Grief · ' + name, mission.name + ' · ' + detail)
+      entry(c.files[s.id], c.day, 'Character', 'Grief · ' + name, mission.name + ' · ' + trace.detail)
     }
   }
   for (const u of field) {
@@ -119,14 +91,16 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
         note(cause + ' · ' + k + ' ' + signed(delta) + '.')
       }
     }
-    function mark(kind: Pattern, weight: number, detail: string, peer?: Soldier) {
-      const existing = strongest(s, kind, peer?.id)
+    function mark(kind: Pattern, weight: number, detail: string, incident: Incident, peer?: Soldier) {
+      const weapon = kind === 'Weapon doubt' ? weaponKey(u.s) : undefined
+      const existing = weapon ? weaponMemory(s, weapon) : strongest(s, kind, peer?.id)
       const trace: Trace = existing ?? {
         kind,
         operation: t.name,
         map: t.map,
         day: t.day,
         ...(peer ? { peer: peer.id, name: last(peer) } : {}),
+        ...(weapon ? { weapon, name: weapon } : {}),
         strength: 0,
         count: 0,
         detail: '',
@@ -141,7 +115,16 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
         trace.operation = t.name
         trace.map = t.map
       }
-      trace.detail = detail + ' ' + perspective(u, kind, peer)
+      if (peer) trace.name = last(peer)
+      trace.quote = account(
+        u.s,
+        u.trait,
+        trace,
+        incident,
+        incident === 'mistake' && harmed ? last(harmed.s) : undefined,
+      )
+      trace.incident = incident
+      trace.detail = detail + ' “' + trace.quote + '”'
       const line = nameOf(trace) + ' · ' + trace.detail
       note(line)
       if (!existing) entry(f, t.day, 'Character', nameOf(trace), t.name + ' · ' + trace.detail)
@@ -179,7 +162,12 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
         : first
           ? 'First confirmed kill with the company.'
           : 'A difficult engagement stayed with him.'
-      const tr = mark('Second thoughts', harmed ? 68 : empathy >= 55 ? 48 : 29, reason)
+      const tr = mark(
+        'Second thoughts',
+        harmed ? 68 : empathy >= 55 ? 48 : 29,
+        reason,
+        harmed ? 'mistake' : first ? 'firstKill' : 'killing',
+      )
       if (harmed || tr.count % 2 === 0) change('Initiative', -1, 'More reluctant to commit to a shot')
       if (harmed && s.history) {
         const prior = s.history.guilt
@@ -203,6 +191,7 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
           : u.mind.witnessed.has(v.s.id)
             ? 'Heard ' + last(v.s) + ' go down.'
             : 'Learned of the death on return.',
+        direct ? 'sawLoss' : 'heardLoss',
         v.s,
       )
       if (empathy >= 55) change('Empathy', 2, 'Drawn to others after losing ' + last(v.s))
@@ -213,14 +202,23 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
       (tr) => tr.kind !== 'Safe hands' || !field.some((v) => v.dead && v.s.id === tr.peer),
     )
     if (hurt || raw.pinned >= 3 || raw.peak >= 76) {
+      const stopped = u.wounds.some((w) => w.blunt)
+      const cause: [string, Incident] = raw.breached
+        ? ['A round penetrated his plate.', 'breach']
+        : stopped
+          ? ['His vest stopped a round.', 'stopped']
+          : hurt
+            ? ['Wounded during the operation.', 'wound']
+            : [
+                raw.pinned >= 3
+                  ? 'Pinned for ' + record.pinned + ' seconds.'
+                  : 'Overwhelmed by incoming fire.',
+                u.s.history?.ptsd ? 'trauma' : raw.pinned >= 3 ? 'pinned' : 'fire',
+              ]
       const x = mark(
         'Under fire',
         Math.round(27 + (hurt ? 13 : 0) + sensitive * 0.15 + Math.min(13, raw.pinned)),
-        hurt
-          ? 'Wounded during the operation.'
-          : raw.pinned >= 3
-            ? 'Pinned for ' + record.pinned + ' seconds.'
-            : 'Overwhelmed by incoming fire.',
+        ...cause,
       )
       if (x.count % 2 === 0) change('Initiative', -1, 'Repeated exposure to fire')
       if (x.count >= 2 && sensitive >= 55) change('Sensitivity', 1, 'Anticipating fire')
@@ -234,6 +232,7 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
           : u.breakdowns
             ? 'Lost composure in contact.'
             : 'Under pressure without support in sight.',
+        captive ? 'captive' : u.breakdowns ? 'panic' : 'alone',
       )
       if (u.social.values.Cooperation >= 50) change('Cooperation', 1, 'Wants to stay closer to the team')
       else change('Initiative', -1, 'Reluctant to move alone')
@@ -251,19 +250,22 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
         'Doubt',
         hit ? 66 : 38,
         hit ? 'Hit by friendly fire.' : 'Agreed cover was withdrawn.',
+        hit ? 'friendlyFire' : 'cover',
         v,
       )
       if (x.count % 2 === 0) change('Cooperation', -1, 'Repeated letdowns by ' + last(v))
     }
     if (helped && c.team.includes(helped)) {
+      const treated = u.treatedBy === support || actualSupport?.kind === 'Received aid'
       const x = mark(
         'Safe hands',
-        u.treatedBy === support || u.evacuatedBy === support ? 58 : 32,
+        treated || u.evacuatedBy === support ? 58 : 32,
         u.evacuatedBy === support
           ? 'Brought to safety.'
-          : u.treatedBy === support
+          : treated
             ? 'Received first aid.'
             : 'Talked down under pressure.',
+        u.evacuatedBy === support ? 'carried' : treated ? 'aid' : 'voice',
         helped,
       )
       if (x.count % 3 === 0) change('Empathy', 1, 'Repeated help from ' + last(helped))
@@ -279,17 +281,100 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[]) {
         rallied
           ? 'Rallied and returned to the fight.'
           : 'Recovered from heavy pressure without breaking.',
+        rallied ? 'rally' : 'steady',
       )
       if (x.count % 2 === 0) {
         change('Sensitivity', -1, 'Learned to recover under fire')
         change('Initiative', 1, 'Confidence earned under pressure')
       }
     }
+    if (revision >= 44) {
+      if (u.jams) {
+        const fault = raw.fault ?? (u.duds ? 'Misfire' : 'Feed jam')
+        const repeated = !!weaponMemory(u.s) || u.jams > 1
+        const model = weapons[u.s.gun].name
+        const description = u.jams === 1 ? fault : u.jams + ' stoppages, last a ' + fault.toLowerCase()
+        mark(
+          'Weapon doubt',
+          Math.min(65, 25 + 8 * u.jams + Math.round(sensitive * 0.1)),
+          description + ' with ' + model + '.',
+          repeated ? 'repeatFault' : fault === 'Misfire' ? 'misfire' : 'feed',
+        )
+        burden += Math.min(10, 3 * u.jams)
+      }
+
+      // Only compare this person's own deployments. A change of employer
+      // elsewhere in the company is not a memory of fighting on both sides.
+      const previous = f.tours.findLast((v) => v !== t && v.map === t.map)
+      const won = t.outcome === 'Secured'
+      const rescue = mission.rescue || mission.task === 'Evacuation'
+      const protection = mission.task === 'Village defense' || mission.task === 'Convoy escort'
+      const divided = previous && previous.client !== t.client
+      const setback = !won && (raw.peak >= 40 || hurt || u.shots > 0)
+      if (!captive && (divided || (won && losses.length) || (!won && rescue) || setback)) {
+        const incident =
+          !won && rescue ? 'unfinished' : won && losses.length ? 'cost' : divided ? 'divided' : 'setback'
+        const reason =
+          incident === 'unfinished'
+            ? 'Could not complete the evacuation.'
+            : incident === 'cost'
+              ? 'Secured the contract but lost ' + last(losses[0].s) + '.'
+              : incident === 'divided'
+                ? 'Back in ' +
+                  places[t.map] +
+                  ' for ' +
+                  t.client +
+                  ' after serving ' +
+                  previous!.client +
+                  ' here.'
+                : 'Came under pressure on an unsuccessful contract.'
+        const x = mark(
+          'War weariness',
+          Math.round(21 + sensitive * 0.15 + (losses.length ? 12 : 0)),
+          reason,
+          incident,
+        )
+        burden += losses.length ? 5 : 3
+        if (x.count % 3 === 0) change('Initiative', -1, 'Growing doubts about the war')
+      }
+      if (!captive && (u.evacuations || u.helped || (won && (protection || rescue)))) {
+        const reason = u.evacuations
+          ? 'Brought a casualty to safety.'
+          : u.helped
+            ? 'Treated a teammate.'
+            : mission.task === 'Village defense'
+              ? 'Held the village shelter.'
+              : mission.task === 'Convoy escort'
+                ? 'Got the convoy through.'
+                : mission.task === 'Evacuation'
+                  ? 'Covered the evacuation buses.'
+                  : 'Helped bring the stranded crew home.'
+        const x = mark('Purpose', Math.round(27 + empathy * 0.18), reason, 'purpose')
+        if (x.count % 3 === 0) change('Cooperation', 1, 'Found a reason to look after others')
+      }
+    }
     // Corrective experiences require the same cue or the same person. A quiet
     // patrol can lower the burden but cannot by itself restore interpersonal trust.
     for (const tr of state.traces) {
       if (marked.has(tr)) continue
-      const recalled = record.events.some((e) => e.kind === tr.kind && e.peer === tr.peer)
+      if (tr.kind === 'Weapon doubt') {
+        if (tr.weapon === weaponKey(u.s) && !u.jams && u.shots >= 3) {
+          const before = tr.strength
+          tr.strength -= 18
+          note(
+            nameOf(tr) +
+              ' · ' +
+              u.shots +
+              ' rounds without a stoppage. “I’m starting to trust it again.” Strength ' +
+              before +
+              ' → ' +
+              Math.max(0, tr.strength) +
+              '.',
+          )
+        }
+        continue
+      }
+      const recalled = record.events.some((e) => sameReminder(tr, e))
       const peer = tr.peer
       const repair =
         tr.kind === 'Doubt' &&
@@ -412,9 +497,7 @@ export function listener(c: Company, s: Soldier, v: Soldier, topic?: Trace) {
     : 0
   const choice =
     topic && !positive(topic.kind)
-      ? s.outlook?.traces.find(
-          (t) => t.kind === topic.kind && t.peer === topic.peer && t.day === topic.day,
-        )
+      ? s.outlook?.traces.find((t) => sameReminder(t, topic) && t.day === topic.day)
       : undefined
   const concern = choice ?? issue ?? s.outlook?.traces.find((t) => !positive(t.kind))
   return { reason, relief, concern, ready }
@@ -427,19 +510,10 @@ export function talk(c: Company, id: number, peer: number, day: number, topic?: 
   if (reason || !s.outlook) return
   const prior = s.outlook.strain
   const subject = concern ? source(concern) : 'Recent deployments'
-  const question =
-    concern?.detail.split('“').at(1)?.replace('”', '') ?? 'I can’t seem to switch off after we get back.'
-  const reply =
-    concern?.kind === 'Doubt' && concern.peer === v.id
-      ? 'I let you down. Judge me by what I do next time.'
-      : concern?.kind === 'Grief'
-        ? 'Tell me what you remember about ' + concern.name + '. We have time.'
-        : v.character!.Empathy >= 55
-          ? 'Take your time. You don’t have to get through it all today.'
-          : 'Tell me when it starts. We can work out what helps.'
   if (ready) {
     s.outlook.strain = Math.max(0, prior - relief)
     if (concern && (concern.kind !== 'Doubt' || v.id === concern.peer)) {
+      if (canSteady(concern.kind)) concern.listener = v.id
       concern.strength -= Math.ceil(relief * 0.65)
       s.outlook.traces = s.outlook.traces.filter((t) => t.strength > 0)
     }
@@ -452,16 +526,18 @@ export function talk(c: Company, id: number, peer: number, day: number, topic?: 
       '.' +
       (concern ? ' ' + nameOf(concern) + ' · ' + Math.max(0, concern.strength) + '/100.' : '')
     : 'He chose to wait. Try another listener or give them time.'
+  const support =
+    ready && concern?.listener === v.id && concern.strength > 0
+      ? ' Seeing ' + last(v) + ' close by can steady him when this comes back.'
+      : ''
   return meet(
     c,
     s,
     v,
     {
       title: ready ? 'Talking it through at base' : 'Not ready to talk',
-      context: subject + ' · ' + detail,
-      lines: ready
-        ? [question, reply]
-        : ['I don’t feel like going through it with you today.', 'All right. I’ll give you some space.'],
+      context: subject + ' · ' + detail + support,
+      lines: supportLines(s, v, ready, concern),
       one: ready ? { bond: 3, trust: 2, guilt: -4, morale: 2 } : {},
       two: ready ? { bond: 2, trust: 1 } : {},
     },

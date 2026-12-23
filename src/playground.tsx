@@ -6,7 +6,7 @@ import { sites, type Site } from './sites'
 import { canBuild, playable, terrainFor } from './terrain'
 import { FieldReview } from './fieldReview'
 import { fieldReport } from './warfare'
-import { patterns, responses } from './outlook'
+import { patterns, recentPattern, responses } from './outlook'
 import { drillNames, stages } from './drills'
 import { routines, linkText } from './links'
 import { habits, habitNames, memories, memoryNames } from './impressions'
@@ -124,10 +124,12 @@ function Team({
   relations,
   school,
   outlook,
+  newMemories,
   nights,
 }: {
   nights: boolean
   outlook: boolean
+  newMemories: boolean
   school: boolean
   relations: boolean
   lived: boolean
@@ -794,16 +796,18 @@ function Team({
                       }
                     >
                       <option value="">No prior experience</option>
-                      {patterns.map((kind) => (
-                        <option
-                          value={kind}
-                          key={kind}
-                          disabled={!remembered && (kind === 'Doubt' || kind === 'Safe hands')}
-                        >
-                          {kind}
-                          {kind === 'Doubt' || kind === 'Safe hands' ? ' · teammate' : ''}
-                        </option>
-                      ))}
+                      {patterns
+                        .filter((kind) => newMemories || !recentPattern(kind))
+                        .map((kind) => (
+                          <option
+                            value={kind}
+                            key={kind}
+                            disabled={!remembered && (kind === 'Doubt' || kind === 'Safe hands')}
+                          >
+                            {kind}
+                            {kind === 'Doubt' || kind === 'Safe hands' ? ' · teammate' : ''}
+                          </option>
+                        ))}
                     </select>
                   </div>
                 )}
@@ -1509,6 +1513,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
   const outlook = nights || version === '0.9.5'
   const school = outlook || version === '0.9.4' || version === '0.9.6-visual'
   const readiness = warfareRules(version) && warfareVersions[version].revision >= 38
+  const newMemories = warfareRules(version) && warfareVersions[version].revision >= 44
   const tier = setup.fieldTier ?? 4
   function setupPlan(settings: Setup) {
     const base = toPlan(
@@ -1530,6 +1535,10 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
             ? version
             : nights,
     )
+    // Switching back to older rules shouldn't destroy the edited roster.
+    if (!newMemories)
+      for (const team of [base.team, base.adversary!.team])
+        for (const s of team) if (s.outlook?.traces.some((t) => recentPattern(t.kind))) delete s.outlook
     if (readiness) applyReadiness(settings, base)
     return warfareRules(version) && tier
       ? fieldExercise(base, tier, settings.site, settings.assignment)
@@ -1709,7 +1718,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Fire and movement</option>
+                  <option value={campaignRules}>v{campaignRules} — Character and memory</option>
+                  <option value="0.18.0">v0.18.0 — Fire and movement</option>
                   <option value="0.17.0">v0.17.0 — Movement and attention</option>
                   <option value="0.16.0">v0.16.0 — Perimeter defense</option>
                   <option value="0.15.0">v0.15.0 — Rescue under fire</option>
@@ -1987,6 +1997,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                 <Team
                   nights={nights}
                   outlook={outlook}
+                  newMemories={newMemories}
                   lived={school || version === '0.9.3' || version === '0.9.2'}
                   school={school}
                   relations={school || version === '0.9.3'}

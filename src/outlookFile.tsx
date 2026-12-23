@@ -1,8 +1,20 @@
 import { useState } from 'react'
 import { counsel, counsellingCost, type Company } from './campaign'
 import { hasBurden, listener, rest, talk } from './aftercare'
-import { memberById, type File, type Tour } from './career'
-import { nameOf, positive, pressureLabel, responses, source, type Recall, type Trace } from './outlook'
+import { memberById, personality, type File, type Tour } from './career'
+import { personalVoice } from './personalVoices'
+import {
+  nameOf,
+  responseToFire,
+  sameReminder,
+  type Reminder,
+  positive,
+  pressureLabel,
+  responses,
+  source,
+  type Recall,
+  type Trace,
+} from './outlook'
 import { cash, date, last, timecode, type Soldier } from './model'
 import { dimensions, reputation, signed } from './social'
 import type { UI } from './ui'
@@ -125,7 +137,11 @@ function Recovery({ s, ui, f, active, topic }: Props & { topic?: Trace }) {
                   <button
                     className="careAction"
                     disabled={!!chat.reason}
-                    onClick={() => ui.change((d) => talk(d, s.id, v.id, c.day, topic))}
+                    onClick={(event) => {
+                      // The meeting replaces this button. Keep roster shortcuts inside the file.
+                      event.currentTarget.closest('dialog')?.focus({ preventScroll: true })
+                      ui.change((d) => talk(d, s.id, v.id, c.day, topic))
+                    }}
                   >
                     Talk with {last(v)} <span>↗</span>
                   </button>
@@ -145,8 +161,10 @@ export function OutlookFile(props: Props) {
   const { ui, s, f } = props
   const strain = s.outlook?.strain ?? 0,
     traces = s.outlook?.traces ?? []
-  const [focus, choose] = useState<Pick<Recall, 'kind' | 'peer'> | undefined>(ui.reminder)
-  const selected = traces.find((tr) => tr.kind === focus?.kind && tr.peer === focus.peer) ?? traces[0]
+  const [focus, choose] = useState<Reminder | undefined>(ui.reminder)
+  const selected = traces.find((tr) => sameReminder(tr, focus)) ?? traces[0]
+  const friend =
+    selected?.listener == null ? undefined : ui.c.team.find((v) => v.id === selected.listener)
   const [day, view] = useState<number>()
   const [all, expand] = useState(false)
   const tours = f.tours.filter((t) => t.reflection).reverse()
@@ -155,13 +173,8 @@ export function OutlookFile(props: Props) {
   const base = f.growth?.initial
   const changed = dimensions.filter((k) => base && s.character && s.character[k] !== base[k])
   const lastEvent =
-    selected &&
-    tours.find((t) =>
-      t.reflection!.events.some((e) => e.kind === selected.kind && e.peer === selected.peer),
-    )
-  const recall = lastEvent?.reflection?.events.find(
-    (e) => e.kind === selected?.kind && e.peer === selected?.peer,
-  )
+    selected && tours.find((t) => t.reflection!.events.some((e) => sameReminder(e, selected)))
+  const recall = lastEvent?.reflection?.events.find((e) => sameReminder(e, selected))
   const rows = day
     ? tours.filter((t) => t.day === day)
     : tours.filter(
@@ -189,6 +202,10 @@ export function OutlookFile(props: Props) {
             <i style={{ width: strain + '%' }} />
           </div>
           {strain >= 5 && <small>Nerve −{Math.round(strain * 0.105)} under pressure.</small>}
+          <h3>
+            On the war<span>On joining</span>
+          </h3>
+          <p>“{personalVoice(s).war}”</p>
           {chart.length > 0 && (
             <>
               <h3>
@@ -244,7 +261,7 @@ export function OutlookFile(props: Props) {
               <div className="outlookList">
                 {traces.map((tr) => (
                   <button
-                    key={tr.kind + '-' + tr.peer}
+                    key={tr.kind + '-' + (tr.weapon ?? tr.peer)}
                     aria-pressed={selected === tr}
                     data-positive={positive(tr.kind)}
                     onClick={() => choose(tr)}
@@ -266,7 +283,19 @@ export function OutlookFile(props: Props) {
                 </small>
               </div>
               <h3>In the field</h3>
-              <p>{responses[selected.kind]}</p>
+              <p>
+                {responses[selected.kind]}
+                {selected.kind === 'Under fire' &&
+                  ' ' + responseToFire(personality(s)) + ' for up to five seconds.'}
+                {(selected.incident === 'breach' || selected.incident === 'stopped') &&
+                  ' Without a vest at 60% or better he stays down longer.'}
+              </p>
+              {friend && (
+                <small>
+                  After their talk, seeing {last(friend)} free within 8 m can soften this reaction while
+                  trust holds.
+                </small>
+              )}
               {recall && lastEvent && (
                 <div className="outlookLast">
                   <small>
@@ -289,7 +318,13 @@ export function OutlookFile(props: Props) {
         <section className="outlookRecord">
           <h3>
             Field record
-            <span>{day ? 'Selected operation' : rows.length + ' operations with changes'}</span>
+            <span>
+              {day
+                ? 'Selected operation'
+                : rows.length === 1
+                  ? 'One operation with changes'
+                  : rows.length + ' operations with changes'}
+            </span>
           </h3>
 
           {day && (

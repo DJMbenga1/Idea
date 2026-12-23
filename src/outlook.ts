@@ -2,11 +2,17 @@
 // observer's own experience and local cues. Nothing here consumes a random roll.
 import { distance, sight } from './arena'
 import { eyeHeight } from './body'
-import { clamp, date, last, places, type Soldier } from './model'
+import { clamp, date, last, places, weapons, type Soldier } from './model'
 import type { Battle, Unit } from './sim'
 import { note } from './psychology'
 
 export const responses = {
+  'Weapon doubt':
+    'Pauses to check this weapon before a clear shot at range. A clean outing with it helps restore confidence.',
+  'War weariness':
+    'With a contact ahead and nobody covering the move, favours shelter over advancing. Urgent orders take priority.',
+  Purpose:
+    'Looks farther for a chance to help a wounded teammate and more readily guards someone occupied nearby.',
   'Second thoughts':
     'Rechecks a visible target before committing to a shot, unless the threat is close or he is already under fire.',
   'Under fire': 'The first sudden burst interrupts aim. Familiar ground makes the reaction stronger.',
@@ -21,7 +27,9 @@ export const responses = {
 } as const
 export type Pattern = keyof typeof responses
 export const patterns = Object.keys(responses) as Pattern[]
-export const positive = (p: Pattern) => p === 'Self-belief' || p === 'Safe hands'
+export const recentPattern = (p: Pattern) =>
+  p === 'Weapon doubt' || p === 'War weariness' || p === 'Purpose'
+export const positive = (p: Pattern) => p === 'Purpose' || p === 'Self-belief' || p === 'Safe hands'
 export type Trace = {
   kind: Pattern
   day: number
@@ -29,16 +37,21 @@ export type Trace = {
   map: number
   peer?: number
   name?: string
+  weapon?: string
+  quote?: string
+  listener?: number
+  incident?: import('./reflections').Incident
   strength: number
   count: number
   detail: string
 }
 export type Outlook = { strain: number; traces: Trace[] }
 export type Recall = {
-  kind: Pattern | 'Sleep loss' | 'Watch partner'
+  kind: Pattern | 'Stoppage' | 'Trauma reminder' | 'Sleep loss' | 'Watch partner'
   time: number
   detail: string
   origin: number
+  weapon?: string
   peer?: number
 }
 export type Reflection = {
@@ -54,6 +67,14 @@ export const pressureLabel = (n: number) =>
 export const source = (t: Trace) =>
   t.day ? t.operation + ' · ' + date(t.day) : 'Playground · ' + places[t.map]
 export const nameOf = (t: Trace) => t.kind + (t.name ? ' · ' + t.name : '')
+export type Reminder = Pick<Recall, 'kind' | 'peer' | 'weapon'>
+export function sameReminder(a: Reminder, b?: Reminder) {
+  return a.kind === b?.kind && a.peer === b.peer && a.weapon === b.weapon
+}
+export const weaponKey = (s: Soldier) => s.equipment?.serial ?? weapons[s.gun].name
+export function weaponMemory(s: Soldier, weapon = weaponKey(s)) {
+  return s.outlook?.traces.find((t) => t.kind === 'Weapon doubt' && t.weapon === weapon)
+}
 export function strongest(s: Soldier, kind: Pattern, peer?: number) {
   return s.outlook?.traces.find((t) => t.kind === kind && (peer == null || t.peer === peer))
 }
@@ -63,6 +84,10 @@ export function fieldOutlook() {
     peak: 0,
     pinned: 0,
     underFire: 0,
+    breached: false,
+    checkUntil: 0,
+    shockUntil: 0,
+    fault: undefined as Unit['fault'],
     protectUntil: 0,
     patient: undefined as number | undefined,
     alone: false,
@@ -77,12 +102,74 @@ export function observePressure(u: Unit, dt: number) {
   if (u.pinned) state.pinned += dt
   if (u.stress >= 28) state.underFire += dt
 }
+const inContact: Partial<Record<Pattern, string[]>> = {
+  'Second thoughts': [
+    'Look at the hands. Be sure.',
+    'There’s time for one more look.',
+    'What can I actually see?',
+    'Easy on that trigger.',
+    'Give him another second.',
+  ],
+  Isolation: [
+    'Where is everybody?',
+    'Somebody say something.',
+    'Too far out. Too far.',
+    'I can’t see our lot.',
+    'Anyone still with me?',
+  ],
+  Grief: [
+    'No. I know this bit.',
+    'I can’t lose another one.',
+    'Oh, God. Here we go again.',
+    'I’ve seen somebody fall like that before.',
+    'Don’t let it end the same way.',
+  ],
+  Doubt: [
+    'I want a second look at that.',
+    'Let me check that myself.',
+    'Who else has seen it?',
+    'How sure are you?',
+    'I’ll believe it when I see it.',
+  ],
+  'Safe hands': [
+    'I know that voice.',
+    'Stay there a second, will you?',
+    'All right. I hear you.',
+    'Good to have you here.',
+    'I can breathe now.',
+  ],
+  'Self-belief': [
+    'Been here before. Got through it.',
+    'I can work with this.',
+    'Steady. I know what to do.',
+    'It passes. Let it pass.',
+    'My hands are all right. I’m all right.',
+  ],
+  'War weariness': [
+    'Who’s covering this one?',
+    'This ground again. Where’s the cover?',
+    'Let somebody come up with me.',
+    'A few yards at a time will do.',
+    'I’d like to get home in one piece.',
+  ],
+  'Weapon doubt': [
+    'Bolt home? All right.',
+    'Just let me check it.',
+    'Come on, old thing.',
+    'Please work this time.',
+    'One look at the feed.',
+  ],
+}
+
 function recall(b: Battle, u: Unit, t: Trace, line: string) {
-  const detail = source(t) + '. ' + line
+  const words = b.revision >= 44 && inContact[t.kind]
+  const thought = words ? '“' + words[Math.abs(u.s.id + u.s.ops) % words.length] + '” ' : ''
+  const detail = source(t) + '. ' + thought + line
   u.reflection!.events.push({
     time: b.time,
     kind: t.kind,
     origin: t.day,
+    ...(t.weapon ? { weapon: t.weapon } : {}),
     ...(t.peer == null ? {} : { peer: t.peer }),
     detail,
   })
@@ -98,6 +185,16 @@ function available(u: Unit, kind: Pattern, id?: number) {
     return
   return strongest(u.s, kind, id)
 }
+export const canSteady = (p: Pattern) =>
+  p === 'Under fire' || p === 'Weapon doubt' || p === 'War weariness'
+
+// Use the last visible ally snapshot, never the unseen unit's current position.
+function confidant(u: Unit, t: Trace) {
+  const id = t.listener
+  if (id == null || (u.social?.trust[id] ?? 50) < 40) return
+  return u.mind.allies.find((a) => a.id === id && !a.busy && distance(a, u) <= 8)
+}
+
 function separated(b: Battle, u: Unit) {
   return !b.units.some(
     (v) =>
@@ -136,7 +233,19 @@ export function incomingRecall(b: Battle, u: Unit, jump: boolean) {
   const hurt = available(u, 'Under fire')
   if (hurt) {
     const here = hurt.map === b.plan.mission.map
-    const delay = 0.15 + hurt.strength * 0.003 + (here ? 0.18 : 0)
+    const base = 0.15 + hurt.strength * 0.003 + (here ? 0.18 : 0)
+    const response = b.revision >= 44 ? reactions[u.trait] : undefined
+    const friend = response && confidant(u, hurt)
+    // Judge the protection issued at deployment, not the unobserved
+    // condition of individual plate zones after a shot.
+    const vest = u.s.equipment?.armor
+    const sound = u.s.plates && (!vest || Math.min(...vest.front, ...vest.back) >= 0.6)
+    const plate = response && (hurt.incident === 'breach' || hurt.incident === 'stopped')
+    const delay = response
+      ? (base * response.duck + (plate && !sound ? 0.2 : 0)) * (friend ? 0.65 : 1)
+      : base
+    const seconds = friend ? 3 : 5
+    if (response) state.shockUntil = b.time + seconds
     const was = u.stress
     u.stress = clamp(was + Math.round(2 + hurt.strength * 0.08 + (here ? 4 : 0)))
     u.aimed = u.burst = u.mind.carryAim = 0
@@ -145,7 +254,10 @@ export function incomingRecall(b: Battle, u: Unit, jump: boolean) {
       b,
       u,
       hurt,
-      (here ? 'Back at ' + places[hurt.map] + '. ' : '') +
+      (response ? '“' + reactionLine(u) + '” ' + response.effect + ' for ' + seconds + ' s. ' : '') +
+        (friend ? 'Seeing ' + friend.name + ' after their talk shortened the reaction. ' : '') +
+        (plate && !sound ? 'No sound plate set at issue. Stayed down longer. ' : '') +
+        (here ? 'Back at ' + places[hurt.map] + '. ' : '') +
         'Sudden fire interrupted aim for ' +
         delay.toFixed(2) +
         ' s. Stress +' +
@@ -166,7 +278,22 @@ export function casualtyRecall(b: Battle, u: Unit, mate: Unit, seen: boolean) {
   if (!seen || !u.reflection || u.down || u.reserve) return
   u.reflection.saw.add(mate.s.id)
   const t = available(u, 'Grief')
-  if (!t || u.panickedUntil > b.time) return
+  if (u.panickedUntil > b.time) return
+  if (!t && b.revision >= 44 && !mate.dead && mate.bleeding > 0.05 && u.kit) {
+    const purpose = available(u, 'Purpose')
+    if (purpose) {
+      u.reflection.protectUntil = b.time + 9
+      u.reflection.patient = mate.s.id
+      u.nextAid = b.time
+      recall(
+        b,
+        u,
+        purpose,
+        '“Hang on, ' + last(mate.s) + '.” Will look 3 m farther for a safe way to help for 9 s.',
+      )
+    }
+  }
+  if (!t) return
   const empathy = u.social!.values.Empathy
   const protective = empathy + u.s.stats.Composure - (u.s.outlook?.strain ?? 0) * 0.28 >= 65
   if (protective && !mate.dead && mate.bleeding > 0.05 && u.kit) {
@@ -236,4 +363,203 @@ export function secondThoughts(b: Battle, u: Unit, target: { x: number; y: numbe
   const pause = Math.round(10 + t.strength * 0.32) / 100
   recall(b, u, t, 'Checked the target again before committing. Hesitation +' + pause.toFixed(2) + ' s.')
   return pause
+}
+
+// Short-lived priorities, applied only to options that the normal planner
+// already considers. A startle neither creates a target nor orders a move.
+const reactions = {
+  Methodical: {
+    duck: 1.05,
+    lines: [
+      'Back to the first step. Check the ground.',
+      'Stop. Get my bearings first.',
+      'One breath. Then start again.',
+    ],
+    effect: 'Pauses to regroup',
+    scores: { 'Hold position': 14, Advance: -6 },
+    blocked: 'Hands know this one. Go through it in order.',
+    clearance: -0.22,
+    strain: 2,
+  },
+  Assertive: {
+    duck: 0.72,
+    lines: [
+      'Get me a look at him. I can still shoot.',
+      'Give me a clear shot this time.',
+      'I’m through lying here. Where’s he firing from?',
+    ],
+    effect: 'Favours returning fire',
+    scores: { Engage: 11 },
+    blocked: 'Oh, come on! Work, damn you.',
+    clearance: -0.12,
+    strain: 6,
+  },
+  Watchful: {
+    duck: 1,
+    lines: [
+      'Where did that come from? Check the sides.',
+      'One sound at a time. Listen.',
+      'Look round. What did I miss?',
+    ],
+    effect: 'Favours checking contacts',
+    scores: { 'Check contact': 16, 'Recheck sector': 13 },
+    blocked: 'Eyes down for a second. What am I missing?',
+    clearance: 0.12,
+    strain: 4,
+  },
+  Cautious: {
+    duck: 1.42,
+    lines: [
+      'Lower. There’s room to get lower.',
+      'Something solid. Anything solid.',
+      'Get down before it starts up again.',
+    ],
+    effect: 'Favours shelter',
+    scores: { 'Seek cover': 14, 'Use cover': 14, Advance: -10 },
+    blocked: 'Don’t drop it. Please don’t drop it.',
+    clearance: 0.32,
+    strain: 7,
+  },
+  Protective: {
+    duck: 0.9,
+    lines: [
+      'Who’s still out? Let me cover them.',
+      'Anybody need a hand?',
+      'Please let them all be down.',
+    ],
+    effect: 'Favours helping the team',
+    scores: { 'Watch teammate': 16, 'Check request': 15, 'Cover advance': 12 },
+    blocked: 'Hold up, I can’t cover you!',
+    clearance: 0.05,
+    strain: 5,
+  },
+}
+
+export function responseToFire(trait: Unit['trait']) {
+  return reactions[trait].effect
+}
+function reactionLine(u: Unit) {
+  const lines = reactions[u.trait].lines
+  const prior = u.reflection!.events.filter(
+    (e) => e.kind === 'Under fire' || e.kind === 'Trauma reminder',
+  ).length
+  return lines[Math.abs(u.s.id + u.s.ops + prior) % lines.length]
+}
+
+export function traumaReminder(b: Battle, u: Unit) {
+  const state = u.reflection
+  if (!state || state.shockUntil > b.time || u.down || u.reserve) return
+  const r = reactions[u.trait]
+  state.shockUntil = b.time + 5
+  const detail = '“' + reactionLine(u) + '” Previous trauma interrupted aim. ' + r.effect + ' for 5 s.'
+  state.events.push({ kind: 'Trauma reminder', origin: 0, time: b.time, detail })
+  note(b, u, 'Judgment', 'Trauma reminder', detail)
+}
+
+export function memoryPriorities(
+  b: Battle,
+  u: Unit,
+  title: string,
+  factors: Record<string, number>,
+  unsupported: boolean,
+) {
+  const state = u.reflection
+  if (!state || u.down || u.reserve || u.panickedUntil > b.time) return
+  if (state.shockUntil > b.time) {
+    const scores: Record<string, number> = reactions[u.trait].scores
+    const value = scores[title.startsWith('Engage') ? 'Engage' : title]
+    if (value) factors['After sudden fire'] = value
+  }
+  if (!unsupported || (title !== 'Advance' && title !== 'Seek cover' && title !== 'Use cover')) return
+  const weary = strongest(u.s, 'War weariness')
+  if (!weary) return
+  const friend = confidant(u, weary)
+  const penalty = Math.round(
+    (4 + weary.strength * 0.1 + (u.trait === 'Cautious' ? 3 : 0)) * (friend ? 0.5 : 1),
+  )
+  factors['War weariness'] = title === 'Advance' ? -penalty : penalty
+  if (available(u, 'War weariness'))
+    recall(
+      b,
+      u,
+      weary,
+      (friend ? '“There’s ' + friend.name + '.” Their talk halved the penalty. ' : '') +
+        'No covering fire. Advance −' +
+        penalty +
+        ', shelter +' +
+        penalty +
+        '.',
+    )
+}
+
+export function purposeGuard(b: Battle, u: Unit, reason: string) {
+  const t = available(u, 'Purpose')
+  if (t) recall(b, u, t, '“Take your time. I’ve got this side.” ' + reason + '.')
+}
+
+// Resolve the reaction before recording the clearing time. Never roll again,
+// clear the fault here, or put a round back into the chamber.
+export function reactToFault(b: Battle, u: Unit) {
+  const state = u.reflection
+  if (!state || !u.fault || u.down || u.reserve) return
+  const r = reactions[u.trait]
+  const repeated = u.jams > 0 || !!weaponMemory(u.s)
+  const tension = repeated ? 3 : 0
+  const stress = u.stress
+  const delay = u.jam
+  u.stress = clamp(stress + r.strain + tension)
+  u.jam = Math.max(0.35, delay + r.clearance + (repeated ? 0.15 : 0))
+  observePressure(u, 0)
+  const line = u.jams ? 'Again? I just cleared it.' : r.blocked
+  const detail =
+    '“' +
+    line +
+    '” ' +
+    u.fault +
+    ' · ' +
+    weaponKey(u.s) +
+    '. Stress +' +
+    Math.round(u.stress - stress) +
+    '. Clearance ' +
+    delay.toFixed(2) +
+    ' → ' +
+    u.jam.toFixed(2) +
+    ' s.'
+  state.fault = u.fault
+  state.events.push({ kind: 'Stoppage', origin: 0, time: b.time, detail, weapon: weaponKey(u.s) })
+  note(b, u, 'Judgment', 'Stoppage', detail)
+}
+
+export function checkWeapon(b: Battle, u: Unit, target: Unit) {
+  const state = u.reflection
+  if (
+    !state ||
+    u.down ||
+    u.reserve ||
+    u.burst ||
+    u.mind.team.covering != null ||
+    b.time - u.lastThreat < 1.5 ||
+    distance(u, target) < 12 ||
+    u.mind.weapon?.haste
+  )
+    return false
+  if (state.checkUntil > b.time) return true
+  if (state.checkUntil || u.shots >= 3) return false
+  const t = weaponMemory(u.s)
+  if (!t) return false
+  const friend = confidant(u, t)
+  const delay = (0.1 + t.strength * 0.003 + (u.trait === 'Cautious' ? 0.1 : 0)) * (friend ? 0.5 : 1)
+  state.checkUntil = b.time + delay
+  recall(
+    b,
+    u,
+    t,
+    (friend ? 'Seeing ' + friend.name + ' after their talk halved the pause. ' : '') +
+      'Checked ' +
+      weaponKey(u.s) +
+      ' before firing. Paused for ' +
+      delay.toFixed(2) +
+      ' s.',
+  )
+  return true
 }

@@ -5,7 +5,7 @@ import { entry, type File } from './career'
 import type { Company } from './campaign'
 import { meet, options } from './companyLife'
 import { affinity, reputation } from './social'
-import { nameOf, positive, type Trace } from './outlook'
+import { nameOf, sameReminder, positive, type Trace } from './outlook'
 import { strain } from './links'
 
 export type Sleep = { day: number; debt: number; cover?: number }
@@ -29,6 +29,20 @@ export const stateOf = (s: Soldier) =>
 
 function waking(t: Trace, practical: boolean): [Night['pattern'], string] {
   switch (t.kind) {
+    case 'Weapon doubt':
+      return [
+        'Late',
+        practical
+          ? 'Took a lamp down to the bench. I wanted to see the bolt go all the way home.'
+          : 'Kept hearing a click. In the end I got up and wrapped the clock in my socks.',
+      ]
+    case 'War weariness':
+      return [
+        'Early',
+        practical
+          ? 'I lay there adding up what I’ve earned here. Then I tried adding up what I’ve spent.'
+          : 'Dreamt I was home and somebody asked what we’d achieved. Woke up before I had to answer.',
+      ]
     case 'Grief':
       return [
         'Early',
@@ -81,9 +95,7 @@ export function recordNight(s: Soldier, f: File, day: number, deployed: boolean,
   const echo = concerns.find(
     (t) => t.day === day - 2 && t.strength >= 40 && (sensitive >= 55 || t.kind === 'Grief'),
   )
-  const reminder = concerns.find((t) =>
-    pressure?.events.some((e) => e.kind === t.kind && e.peer === t.peer),
-  )
+  const reminder = concerns.find((t) => pressure?.events.some((e) => sameReminder(t, e)))
   const burden =
     newest ?? reminder ?? echo ?? (deployed ? concerns.find((t) => t.strength >= 55) : undefined)
   const exposure = Math.min(2, (pressure?.peak ?? 0) / 55 + (pressure?.pinned ?? 0) / 7)

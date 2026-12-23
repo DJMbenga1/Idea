@@ -2,6 +2,7 @@ import { checkingFlank, travelDirection } from './attention'
 import { planPerimeter } from './perimeter'
 import { aggression, chooseWeapon, seekSafety } from './readiness'
 import { confidenceBonus } from './human'
+import { memoryPriorities, purposeGuard } from './outlook'
 import { chooseWatch } from './temperament'
 import { flankSweep, rifleDuty, rifleman } from './rifleman'
 import { combatRole, watchFromRear, suppressing } from './combatRoles'
@@ -200,11 +201,28 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const interrupted = injured || incoming || u.pinned || !!u.aid || lowAmmo || m.lastFocus !== m.primary
   const settling = now - m.chosenAt < 0.78 + veteran * 0.3
 
+  const weighMemories =
+    b.revision >= 44 &&
+    !urgent &&
+    !risk &&
+    !committed &&
+    !covering &&
+    !u.pinned &&
+    !u.aid &&
+    !u.drag &&
+    !u.post &&
+    !u.jam &&
+    !u.reload &&
+    b.war?.retreat?.side !== u.side &&
+    (!contact || distance(u, contact) >= 10)
+
   function add(title: string, reason: string, factors: Record<string, number>) {
     if (!interrupted && !m.bias && now - m.chosenAt < 1.8) {
       if (previous === title) factors['Continue current plan'] = settling ? 10 : 5
       else if (m.previousPlan === title && settling) factors['Just left this plan'] = -7
     }
+    if (weighMemories)
+      memoryPriorities(b, u, title, factors, !!contact && !support && !danger && mode !== 'Hold')
     const concern = u.human.concern
     if (
       concern &&
@@ -781,6 +799,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   m.options = weights
   if (personal) {
     m.watch = choice === 'Watch teammate' || choice === 'Use cover' ? watchPlan : undefined
+    if (m.watch?.purpose) purposeGuard(b, u, m.watch.reason)
     if (m.watch?.ally != null) m.nextGuard = m.watch.until + 3
   }
   if (choice === 'Guard objective' && post) {

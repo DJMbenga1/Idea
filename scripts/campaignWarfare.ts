@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { talk } from '../src/aftercare'
+import { strongest } from '../src/outlook'
 import {
   advance,
   available,
@@ -39,13 +41,21 @@ function squad(c: Company, size: number) {
   return team.slice(0, size)
 }
 for (const [map, row] of totals.entries()) {
-  const cases = triggers.map((trigger, variant) => ({
+  const cases: {
+    variant: number
+    trigger: ReserveTrigger
+    seed: number
+    rep: number
+    spacing: number
+    rules: Rules
+    conversation?: boolean
+  }[] = triggers.map((trigger, variant) => ({
     variant,
     trigger,
     seed: 1986 + 101 * map + 37 * (variant - 1),
     rep: 0,
     spacing: 0,
-    rules: campaignRules as Rules,
+    rules: campaignRules,
   }))
   // Include a rank-five deployment across the pass, with a manual starting
   // position outside the old map. Retain the original twelve campaigns.
@@ -61,20 +71,30 @@ for (const [map, row] of totals.entries()) {
   // Keep the squad AI mill scenario with its default deployment.
   if (map === 3)
     cases.push({ variant: 1, trigger: 'Casualty', seed: 2001, rep: 0, spacing: 0, rules: campaignRules })
-  // Compare three starting intervals on the same reinforced return.
-  // Retain the successful 0.17.0 column as a replay regression case.
+  // Compare four intervals after the loss of Voss. Keep both earlier
+  // winning formations under the rules in which they were recorded.
   if (map === 3) {
     const mill = { variant: 1, trigger: 'Casualty' as const, seed: 2289, rep: 0 }
-    for (const spacing of [3, 4, 5]) cases.push({ ...mill, spacing, rules: campaignRules })
+    for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules: campaignRules })
+    cases.push({ ...mill, spacing: 4, rules: campaignRules, conversation: true })
+    cases.push({ ...mill, spacing: 5, rules: '0.18.0' })
     cases.push({ ...mill, spacing: 3, rules: '0.17.0' })
   }
-  for (const { variant, trigger, seed, rep, spacing, rules } of cases) {
+  for (const { variant, trigger, seed, rep, spacing, rules, conversation } of cases) {
     let c = createCompany(seed)
     c.rep = rep
     if (variant === 0) advance(c)
     for (const returning of [false, true]) {
       const team = squad(c, spacing && returning ? 4 : 3)
       assert(team.length, 'no deployable operator for ' + seed)
+      if (returning && conversation) {
+        const hayes = team.find((s) => s.id === 1)!
+        const concern = strongest(hayes, 'War weariness')!
+        const before = concern.strength
+        assert(talk(c, hayes.id, 2, c.day, concern))
+        assert.equal(concern.listener, 2)
+        assert(concern.strength < before)
+      }
       const m = offers(c).find((v) => v.map === map)!
       assert.equal(!!m.front, returning && !m.rescue && !!c.reports[0]?.field)
       const plan = structuredClone(
@@ -118,14 +138,29 @@ for (const [map, row] of totals.entries()) {
       assert.equal(JSON.stringify(c), saved, 'settled twice for ' + seed)
       c = loadCompany(saved)
       const r = c.reports[0]
-      if (returning && (spacing === 5 || rules === '0.17.0')) {
-        assert.equal(r.outcome, 'Secured')
-        assert.ok(r.aftermath?.bonus && r.aftermath.clearedBy)
+      if (returning && spacing) {
+        if (rules === campaignRules && (spacing === 4 || spacing === 5)) {
+          const hayes = b.allies.find((u) => u.s.id === 1)!
+          assert(hayes.s.outlook?.traces.some((t) => t.kind === 'Grief' && t.peer === 0))
+          assert(hayes.reflection?.events.some((e) => e.kind === 'War weariness'))
+          if (!conversation) {
+            assert.equal(r.outcome, 'Defeated')
+            assert(!r.aftermath?.bonus)
+          }
+        }
+        if (conversation || spacing === 6 || rules === '0.18.0' || rules === '0.17.0') {
+          assert.equal(r.outcome, 'Secured')
+          assert.ok(r.aftermath?.bonus && r.aftermath.clearedBy)
+        }
       }
       const replay = resume(r.record, false)
       assert.equal(replay.outcome, r.outcome)
       assert.equal(replay.tick, b.tick)
       assert.deepEqual(replay.events, b.events)
+      assert.deepEqual(
+        replay.allies.map((u) => u.reflection?.events),
+        b.allies.map((u) => u.reflection?.events),
+      )
       const field = fieldReport(replay)
       assert.deepEqual(field && JSON.parse(JSON.stringify(field)), r.field)
       assert.deepEqual(replay.fieldCalls, r.fieldTape?.calls)

@@ -123,7 +123,24 @@ After a battle, choose **Review return contract** in the after-action report whe
 
 Existing recordings keep their original plans. New deployments record the sector briefing, standing order and any Engineers eligible for clearance. Replaying a fight never pays the company again.
 
-Run `npm run campaign-warfare` for 18 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 36 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. The Belov Mill return compares three starting intervals and requires a road reopening on both current and v0.17.0 rules.
+Run `npm run campaign-warfare` for 21 two-contract campaigns across all four maps. The test uses the same deployment preparation as the briefing, saves and reloads the company after each operation, replays all 42 battles and checks outcomes, event histories, field analysis, income and duplicate settlement. The Belov Mill return compares four starting intervals after the loss of Voss. In v0.19.0 Hayes recalls the cost of the first victory. With a four-metre interval and the same seed, the squad loses the return engagement in one run and reopens the road in another. The only change is a conversation at base where Hayes talks through his war weariness with Cole. Without the conversation the squad also loses at five metres and wins at six. The test also verifies the earlier wins at five metres in v0.18.0 and three metres in v0.17.0.
+
+## Combat v0.19.0 · Character and memory
+
+Press **W** at base and use **[** and **]** to compare soldiers. **On the war** records how they felt when they joined. Select an incident under **What stayed with him** to read their latest account and see what it changes. The field record keeps earlier accounts even after a memory fades. **Watch** opens the relevant moment in a retained replay. In battle, check **Inspector → People** for the soldier’s own words and **Intent** for the priorities behind a decision.
+
+The original sixteen operators draw on their lives before the company. Later recruits draw on the five backgrounds in their service files. The same person can talk differently about being pinned, being wounded, losing someone in sight and hearing the news back at base. A soldier can grieve for a friend and still find purpose in getting other people through the same operation.
+
+| Experience | What changes in the field |
+| --- | --- |
+| Sudden fire after an earlier injury, heavy pressure or trauma | For up to five seconds, Methodical soldiers favour regrouping, Assertive soldiers returning fire, Watchful soldiers checking contacts, Cautious soldiers shelter and Protective soldiers watching others. After a vest impact or penetration, going back without a vest at 60% condition or better lengthens the duck. |
+| Weapon doubt | A misfire or feed jam changes stress and clearance time. On a later deployment with that weapon, the soldier can pause to check it before a distant shot. Close threats, incoming fire and covering duty take priority. Three or more rounds without a fault on a deployment with that weapon reduce doubt. |
+| War weariness | Losing a friend on a successful job, leaving people behind on a rescue or evacuation, a setback under pressure or serving a new client in a familiar district can make someone less willing to advance without covering fire. |
+| Purpose | Treating or evacuating a teammate, getting a convoy through, protecting a village or completing a rescue or evacuation can make a soldier watch over a busy teammate or look farther for a safe route to a casualty. |
+
+**Peer support.** Select a difficult memory and choose a listener. Their reply depends on their temperament and whether they were involved. After a successful talk about **Under fire**, **Weapon doubt** or **War weariness**, seeing that listener free within eight metres can soften the reaction. Trust must still be at least 40%. Only soldiers who take part in the operation gain field experience.
+
+**Try the same decision twice.** In **Playground**, use **v0.19.0**, **Original layout**, Belov Mill, daylight and seed **42822**. Leave the default teams in place. Under **Edit soldier → History → Outlook**, give all four Gold operators **Weapon doubt**. At 8.9 seconds Noah Cole checks his RPK where he would have fired. Try **War weariness** instead. At 16.475 seconds Evan Hayes seeks cover where he would have engaged. Use **Next reminder** to find when each memory first affected a decision. Older recordings retain their original simulation. Loading a campaign refreshes the old shared descriptions of incoming fire in active memories. The original reports and replay plans stay as recorded.
 
 ## Combat v0.18.0 · Fire and movement
 
@@ -1272,6 +1289,7 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 - `src/logistics.ts` tracks stock, assignment, capacity, ammunition and repairs. `src/market.ts` generates daily dealer offers. `src/returns.ts` reconciles field equipment on settlement. `src/armory.tsx` combines these with the existing soldier inspection model.
 
 - `src/nights.ts` tracks sleep, the morning watch and relationship changes at base. `src/alertness.ts` applies response delays to new sightings. `src/barracks.tsx` connects the duty roster and morning log to replay evidence.
+- `src/personalVoices.ts` holds the soldiers’ accounts of home and the war. `src/reflections.ts` selects incident accounts and peer replies.
 - `src/outlook.ts` handles reminders in combat. `src/aftercare.ts` turns each soldier’s experiences into memories, changes in personality and recovery between operations. `src/outlookFile.tsx` links those records to replays and support choices.
 - `src/school.ts` handles teaching eligibility, daily forecasts, field experience, setbacks and instructor records. `src/drills.ts` evaluates prepared drills and local coaching during combat. `src/fieldSchool.tsx` connects the training plan and both service files to recorded decisions.
 - `src/fieldNet.ts` holds the squad radio script and samples friendly tracks for the debrief. `src/fieldRadio.tsx` shows incoming traffic and `src/fieldPlot.tsx` links calls to the replay. Use `node --import tsx scripts/receiver.ts --field` to regenerate only the field recordings.
