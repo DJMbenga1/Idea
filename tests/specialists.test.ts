@@ -145,6 +145,7 @@ test('campaign specialists require real issue, consume only completed actions an
   assert.equal(demo.charges, 1)
   Object.assign(medic, { reserve: false, x: demo.x, y: demo.y + 1, nextAid: 0 })
   Object.assign(demo, { down: true, bleeding: 1, fell: 0 })
+  medic.squad.casualties.set(demo.s.id, b.time)
   assess(b, medic)
   assert.ok(medic.aid)
   cancelAid(b, medic)
