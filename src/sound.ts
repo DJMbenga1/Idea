@@ -14,6 +14,7 @@ import { hz, type Battle, type Unit } from './sim'
 import type { Camera } from './camera'
 import type { VoiceCue } from './voice'
 import { clipIds, decodeClip, seamless } from './samples'
+import { Casualties, type CasualtyCue } from './casualty'
 
 // Data URLs keep the same clips available from the standalone HTML file.
 const clips = import.meta.glob<string>('./voices/*.mp3', {
@@ -53,6 +54,9 @@ export class BattleAudio {
   private effects = new Set<AudioBufferSourceNode>()
   private steps = new WeakMap<Unit, number>()
   private focus?: Unit
+  private casualties = new Casualties()
+  // Cries and injuries sit outside the effect cap, so gunfire cannot cut a scream short.
+  private wounded = new Map<AudioBufferSourceNode, CasualtyCue>()
   private ear = { x: 0, y: 0, z: 0 }
   constructor() {
     const c = this.ctx
@@ -186,6 +190,39 @@ export class BattleAudio {
       sources.clear()
     }
     this.steps = new WeakMap()
+    for (const src of this.wounded.keys()) src.stop()
+    this.wounded.clear()
+    this.casualties.clear()
+  }
+  private casualty(b: Battle, cue: CasualtyCue, muffled: boolean) {
+    const buffer = this.samples.get(cue.clip)
+    if (!buffer) return
+    const u = cue.unit
+    // A new cry from the same man replaces his last one.
+    if (cue.vocal) this.hush((c) => c.unit === u)
+    const src = this.ctx.createBufferSource(),
+      level = this.ctx.createGain()
+    src.buffer = buffer
+    // Each man keeps his own pitch.
+    src.playbackRate.value = cue.vocal ? 0.95 + ((u.s.id * 7) % 9) * 0.0125 : 0.97 + Math.random() * 0.06
+    level.gain.value = cue.gain * (muffled ? 0.5 : 1)
+    let out: AudioNode = src.connect(level)
+    if (muffled) {
+      const low = this.ctx.createBiquadFilter()
+      low.frequency.value = 900
+      out = out.connect(low)
+    }
+    out.connect(this.source(u, altitude(b.terrain, u) + (u.down ? 0.3 : 1.4))).connect(this.bus)
+    this.wounded.set(src, cue)
+    src.onended = () => this.wounded.delete(src)
+    src.start(this.ctx.currentTime + cue.delay)
+  }
+  private hush(which: (cue: CasualtyCue) => boolean) {
+    for (const [src, cue] of this.wounded)
+      if (cue.vocal && which(cue)) {
+        src.stop()
+        this.wounded.delete(src)
+      }
   }
   private voice(e: VoiceCue, z: number) {
     const buffer = this.voices.get('./voices/' + e.line + '.mp3')
@@ -274,9 +311,15 @@ export class BattleAudio {
       if (u && (!observer || observer.side === u.side))
         this.sample('door-open', u, altitude(b.terrain, u) + 1, { gain: muffled(u) ? 0.3 : 0.9 })
     }
+    this.hush((c) => c.unit.dead || c.unit.conscious < 1)
+    const cues = this.casualties.cues(b, since, observer, gore)
+    for (const cue of cues) this.casualty(b, cue, !!muffled(cue.unit))
+    const crying = new Set(cues.filter((c) => c.vocal).map((c) => c.unit.s.id))
     for (let i = b.voices.length - 1; i >= 0 && b.voices[i].time > since; i--) {
       const e = b.voices[i]
       if (observer && observer.side !== e.side) continue
+      // The recorded cry stands in for the spoken one. Calls for a medic still play.
+      if ((e.line === 'hurt' || e.line === 'cry') && crying.has(e.id)) continue
       const u = b.units.find((v) => v.s.id === e.id)
       this.voice(e, altitude(b.terrain, u ?? e) + (u ? eyeHeight(u, b.time) : 1.5))
     }
