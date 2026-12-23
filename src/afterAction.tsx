@@ -73,7 +73,7 @@ export function AfterAction({ s, f, ui, active, open }: Props) {
       const n = progress(f, h)
       const effect =
         n === 1
-          ? 'One more deployment practising this will make it his active habit.'
+          ? 'One more deployment to form this habit.'
           : s.habit
             ? 'Replaces “' + s.habit + '”.'
             : 'Becomes his active habit.'

@@ -676,7 +676,7 @@ function Team({
                         })
                       }
                     >
-                      Reset personality, history & drills
+                      Reset traits, memories & drills
                     </button>
                   </div>
                   {dimensions.map((key) => {
@@ -1106,20 +1106,26 @@ function SoldierReport({
           <label>Condition</label>
           <b className={u.dead ? 'red' : u.injury ? 'gold' : 'green'}>{condition(u)}</b>
         </div>
-        <div>
-          <label>Shots on target</label>
-          <b>
-            {u.hits} / {u.shots}
-          </b>
-        </div>
-        <div>
-          <label>Blood remaining</label>
-          <b>{u.dead ? '—' : Math.round(u.blood) + '%'}</b>
-        </div>
-        <div>
-          <label>Teammates stabilized</label>
-          <b>{u.helped}</b>
-        </div>
+        {u.shots > 0 && (
+          <div>
+            <label>Shots on target</label>
+            <b>
+              {u.hits} / {u.shots}
+            </b>
+          </div>
+        )}
+        {!u.dead && u.blood < 100 && (
+          <div>
+            <label>Blood remaining</label>
+            <b>{Math.round(u.blood)}%</b>
+          </div>
+        )}
+        {u.helped > 0 && (
+          <div>
+            <label>Teammates stabilized</label>
+            <b>{u.helped}</b>
+          </div>
+        )}
       </div>
       {b.revision >= 13 && (
         <p>
@@ -1163,7 +1169,9 @@ function SoldierReport({
       )}
       {judgments.length + decisions.length > 0 && (
         <details className="fieldNotes">
-          <summary>Decisions{judgments.length > 0 && ' · Judgment ' + judgmentCount(u)}</summary>
+          <summary>
+            Decisions{(u.mind.hesitations > 0 || u.mind.mistakes > 0) && ' · ' + judgmentCount(u)}
+          </summary>
           {[...judgments, ...decisions]
             .sort((a, b) => a.time - b.time)
             .map((e, i) => (
@@ -1231,6 +1239,14 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
     ]),
   ].filter(Boolean)
   const name = (id: number) => last(units.find((v) => v.s.id === id)!.s)
+  const summary = [
+    reports.length && count(reports.length, 'report'),
+    requests.length && count(requests.length, 'request'),
+    moves.length && count(moves.length, 'move'),
+    assists.length && count(assists.length, 'assist'),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <div className="teamRecap">
       <div>
@@ -1243,12 +1259,11 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
           )
         ) : (
           <span>
-            {count(reports.length, 'report')} · {count(requests.length, 'request')} ·{' '}
-            {count(moves.length, 'move')} · {count(assists.length, 'assist')}
+            {summary || count(calls.length, 'call')}
             {moves.length > 0 && (
               <small>
                 {moves.reduce((a, c) => a + (c.recipients[0].activeDistance ?? 0), 0).toFixed(1)} m with
-                eyes on target · {count(returned.length, 'return offer')}
+                eyes on target{returned.length > 0 && ' · ' + count(returned.length, 'return offer')}
               </small>
             )}
           </span>
@@ -1358,6 +1373,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
       <div className="grid">
         {(b.plan.triageDrill ? [0] : [0, 1]).map((side) => {
           const units = b.units.filter((u) => u.side === side)
+          const deaths = units.filter((u) => u.dead).length
           return (
             <section key={side} className={'panel force team' + side}>
               <div className="panelTitle">
@@ -1365,8 +1381,8 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                 <h3>{teamName[side]} team</h3>
                 <span className="spacer" />
                 <small>
-                  {units.filter((u) => !u.down && !u.reserve).length} active ·{' '}
-                  {units.filter((u) => u.dead).length} killed
+                  {units.filter((u) => !u.down && !u.reserve).length} active
+                  {deaths > 0 && ' · ' + deaths + ' killed'}
                 </small>
               </div>
               <TeamRecap b={b} units={units} review={review} />

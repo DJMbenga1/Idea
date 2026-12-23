@@ -1514,11 +1514,12 @@ export function Debrief({
       : undefined
   const tiredCount = r.day === ui.c.day - 1 ? ui.c.team.filter(tired).length : 0
   const supplies = r.supplies
+  const used = (n: number | undefined, name: string) => n && n + ' ' + name + (n === 1 ? '' : 's')
   const spent = supplies
     ? [
-        supplies.spent && supplies.spent + ' rounds',
-        supplies.used && supplies.used + ' dressings',
-        supplies.chargesUsed && supplies.chargesUsed + ' charges',
+        used(supplies.spent, 'round'),
+        used(supplies.used, 'dressing'),
+        used(supplies.chargesUsed, 'charge'),
       ]
         .filter(Boolean)
         .join(' · ')
@@ -1635,7 +1636,7 @@ export function Debrief({
                   {(s.shots > 0 || s.kills > 0) && (
                     <small>
                       {[
-                        s.shots > 0 && s.hits + '/' + s.shots + ' hits',
+                        s.shots > 0 && s.hits + '/' + s.shots + (s.hits === 1 ? ' hit' : ' hits'),
                         s.kills > 0 && s.kills + (s.kills === 1 ? ' kill' : ' kills'),
                       ]
                         .filter(Boolean)
