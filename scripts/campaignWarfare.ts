@@ -75,10 +75,10 @@ for (const [map, row] of totals.entries()) {
   // winning formations under the rules in which they were recorded.
   if (map === 3) {
     const mill = { variant: 1, trigger: 'Casualty' as const, seed: 2289, rep: 0 }
-    for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules: campaignRules })
-    cases.push({ ...mill, spacing: 4, rules: campaignRules, conversation: true })
-    for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules: '0.20.0' })
-    cases.push({ ...mill, spacing: 4, rules: '0.20.0', conversation: true })
+    for (const rules of [campaignRules, '0.21.0', '0.20.0'] as const) {
+      for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules })
+      cases.push({ ...mill, spacing: 4, rules, conversation: true })
+    }
     cases.push({ ...mill, spacing: 5, rules: '0.19.0' })
     cases.push({ ...mill, spacing: 5, rules: '0.18.0' })
     cases.push({ ...mill, spacing: 3, rules: '0.17.0' })
@@ -142,11 +142,11 @@ for (const [map, row] of totals.entries()) {
       c = loadCompany(saved)
       const r = c.reports[0]
       if (returning && spacing) {
-        if (rules === campaignRules || rules === '0.20.0') {
+        if (rules === campaignRules || rules === '0.21.0' || rules === '0.20.0') {
           const hayes = b.allies.find((u) => u.s.id === 1)!
           assert(hayes.s.outlook?.traces.some((t) => t.kind === 'Grief' && t.peer === 0))
           assert(hayes.reflection?.events.some((e) => e.kind === 'War weariness'))
-          if (rules === campaignRules)
+          if (rules !== '0.20.0')
             assert(
               hayes.reflection?.events.some(
                 (e) => e.kind === 'Custom' && e.detail.startsWith('Second bearing'),
@@ -160,7 +160,7 @@ for (const [map, row] of totals.entries()) {
             )
           }
         }
-        if (spacing === 6 || (spacing === 3 && rules === campaignRules)) {
+        if (spacing === 6 || (spacing === 3 && rules === '0.21.0')) {
           assert.equal(r.outcome, 'Defeated')
           assert(!r.aftermath?.bonus)
         } else {

@@ -560,6 +560,23 @@ a visible threat or incoming fire can interrupt the action without spending a ch
 Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
 Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
 
+# Ducking back
+
+Reset Playground, choose Original layout on Karsk Valley and start the battle. Press Space,
+choose duck back in the next-event menu and click Next duck back. Step forward with 0.25s.
+Watch Costa duck below one opponent’s line of sight and spot another from his crouch.
+Intent shows why he got low and when he plans to look again.
+
+After a burst, a soldier can crouch behind a high wall or lie down behind a low one. He loses
+sight of anyone the wall hides. A Cautious soldier stays down longer. A Methodical one uses
+the pause to prepare another look. Watchful soldiers keep observing a quiet sector. Assertive
+soldiers hold close angles. Protective soldiers stay up for a busy teammate. A covering fire
+assignment takes priority over these voluntary pauses.
+
+If a soldier can see over cover but the barrel is blocked, he can look for another sheltered
+position. When a teammate or obstacle has blocked a shot for a while, the shooter takes a
+moment to check the lane again. A second crossing interrupts that check.
+
 # Moving together
 
 Reset Playground, choose Original layout on Karsk Valley and start the battle. Press Space

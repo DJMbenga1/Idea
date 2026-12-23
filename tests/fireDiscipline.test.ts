@@ -192,23 +192,31 @@ test('a soldier can accept an adjacent protected spot without moving the occupie
 test('a held shot is reviewable from the tick before it and remains deterministic on replay', () => {
   const s = defaults(daylight)
   s.map = 0
-  const b = new Battle(toPlan(s, true), campaignRules)
-  while (b.time < 21 && !b.outcome && !heldShot(b)) b.step()
-  const actor = heldShot(b)
-  assert(actor)
-  const copy = resume(
-    JSON.parse(JSON.stringify({ plan: b.plan, commands: b.orders, tick: b.tick - 1, rules: b.rules })),
-    false,
-  )
-  assert(!heldShot(copy))
-  copy.step()
-  assert.equal(heldShot(copy)?.s.id, actor.s.id)
-  for (let i = 0; i < hz * 3; i++) {
+  // After Costa ducks back, the first open running shot falls to Nasser.
+  // Retain the earlier Hayes crossing in recordings made before that change.
+  for (const [rules, soldier, deadline] of [
+    ['0.21.0', 'Evan Hayes', 21],
+    [campaignRules, 'Karim Nasser', 41],
+  ] as const) {
+    const b = new Battle(toPlan(s, true), rules)
+    while (b.time < deadline && !b.outcome && !heldShot(b)) b.step()
+    const actor = heldShot(b)
+    assert(actor)
+    assert.equal(actor.s.name, soldier)
+    const copy = resume(
+      JSON.parse(JSON.stringify({ plan: b.plan, commands: b.orders, tick: b.tick - 1, rules: b.rules })),
+      false,
+    )
+    assert(!heldShot(copy))
     copy.step()
-    b.step()
+    assert.equal(heldShot(copy)?.s.id, actor.s.id)
+    for (let i = 0; i < hz * 3; i++) {
+      copy.step()
+      b.step()
+    }
+    const state = (sim: Battle) =>
+      sim.units.map((v) => [v.x, v.y, v.mind.passing, v.mind.firePause, v.state, v.mag, v.shots])
+    assert.deepEqual(state(copy), state(b))
+    assert.deepEqual(copy.events, b.events)
   }
-  const state = (sim: Battle) =>
-    sim.units.map((v) => [v.x, v.y, v.mind.passing, v.mind.firePause, v.state, v.mag, v.shots])
-  assert.deepEqual(state(copy), state(b))
-  assert.deepEqual(copy.events, b.events)
 })

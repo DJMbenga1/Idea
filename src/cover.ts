@@ -1,3 +1,4 @@
+import { stuckBarrel } from './posture'
 import { breachAvailable } from './demolition'
 import { crossingPace, observationTime } from './temperament'
 import { integrityAt } from './destruction'
@@ -256,7 +257,8 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     }
   }
   // A wall can still stop rounds after it has become a dead end for observation.
-  // Change angle only towards a last *seen* contact when a standing peek fails.
+  // A visible contact can also be impossible to shoot at full height.
+  const obstructed = threat?.visible && stuckBarrel(b, u)
   if (
     b.revision >= 35 &&
     u.cover &&
@@ -278,12 +280,13 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     mode !== 'Hold' &&
     u.trait !== 'Cautious' &&
     threat?.source === 'Sight' &&
-    !threat.visible &&
-    threat.lastLost != null &&
-    now - threat.lastLost < 3.2 &&
     distance(u, threat) > 10 &&
-    now - m.settledAt >= (u.trait === 'Assertive' ? 0.35 : 0.8) &&
-    !sight(b.boxes, b.terrain, u, threat, 1.66, 1.4)
+    (obstructed ||
+      (!threat.visible &&
+        threat.lastLost != null &&
+        now - threat.lastLost < 3.2 &&
+        now - m.settledAt >= (u.trait === 'Assertive' ? 0.35 : 0.8) &&
+        !sight(b.boxes, b.terrain, u, threat, 1.66, 1.4)))
   ) {
     u.nextCover = now + 1.2
     candidate = shelter(b, u, false, threat, true)
@@ -380,7 +383,7 @@ export function shelter(
       if (length > maxRoute) continue
       const hidden = !sight(b.boxes, b.terrain, p, primary, 1.66, 1.4)
       const firingPosition = tactical && !hidden && sight(b.boxes, b.terrain, p, primary, 1.43, 1.05)
-      if (changeAngle && !firingPosition) continue
+      if (changeAngle && (!firingPosition || (primary.visible && length < 0.8))) continue
       const weakness =
         (box.kind === 'wood' ? 1.4 : box.kind === 'tree' ? 1.1 : 0) +
         ((integrityAt(box, p) ?? Infinity) < 1 ? 2 : 0)

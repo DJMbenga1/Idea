@@ -698,7 +698,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     if (candidate && u.cover) {
       add(
         'Seek cover',
-        'The view is blocked. Move to the ' +
+        (contact.visible ? 'The barrel is blocked. Move to the ' : 'The view is blocked. Move to the ') +
           kind +
           ' for another angle on the last sighting of ' +
           tag(contact) +
@@ -1000,6 +1000,8 @@ export function intention(b: Battle, u: Unit) {
   const pace = adjustedPace(b, u)
   if (pace && (u.state === 'Moving' || u.state === 'Moving to cover'))
     return { title: pace.crossing ? 'Let teammate cross' : 'Match pace', reason: pace.reason }
+  if (u.state === 'Ducking back' && u.mind.duckBack)
+    return { title: 'Duck back', reason: u.mind.duckBack.reason }
   if (u.state === 'Raising weapon')
     return {
       title: 'Clear the obstacle',
@@ -1012,6 +1014,8 @@ export function intention(b: Battle, u: Unit) {
       title: 'Look over cover',
       reason: 'Rise briefly to check the last estimate. Wait for visual confirmation.',
     }
+  if (u.state === 'Rechecking aim')
+    return { title: 'Recheck aim', reason: 'The lane just cleared. Confirm the shot before firing.' }
   if (u.state === 'Checking fire')
     return { title: 'Hold fire', reason: 'A teammate is crossing the line of fire.' }
   if (hesitating(u, b.time))

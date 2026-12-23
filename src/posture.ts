@@ -1,7 +1,7 @@
 import type { Suppression } from './combatRoles'
 import { altitude, elevation, distance, sight, type Point } from './arena'
 import { weapons } from './model'
-import { aimHeight, eyeHeight, pose } from './body'
+import { aimHeight, eyeHeight, pose, stanceProgress } from './body'
 import { currentContact, note, tag } from './perception'
 import type { Battle, Unit } from './sim'
 
@@ -32,6 +32,22 @@ export function shotHeight(b: Battle, u: Unit, v: Unit | Suppression, z?: number
   const exposed = center + (eyeHeight(v, b.time) - center) * 0.78
   if (sight(b.boxes, b.terrain, origin, v, z, exposed)) return exposed
   return undefined
+}
+
+// Give a stance transition time to raise the weapon. Only treat a
+// persistent obstruction at full height as a failed firing position.
+export function stuckBarrel(b: Battle, u: Unit) {
+  return (
+    b.revision >= 47 &&
+    u.state === 'Raising weapon' &&
+    u.stance === 'Standing' &&
+    !u.moving &&
+    stanceProgress(u, b.time) === 1 &&
+    u.mind.laneSince >= 0 &&
+    b.time - u.mind.laneSince >= 0.28 &&
+    !!u.target &&
+    shotHeight(b, u, u.target) == null
+  )
 }
 
 export function checkCover(b: Battle, u: Unit, behind: boolean, avoid: boolean) {

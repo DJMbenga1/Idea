@@ -20,6 +20,7 @@ import { originCall, activeCall } from './cooperation'
 import {
   medicalStops,
   heldShot,
+  duckBackEvent,
   paceChange,
   perimeterEvent,
   careEvent,
@@ -885,6 +886,16 @@ export function Live({
           38 / (Math.abs(screenY(b, mover) - screenY(b, target)) + 12),
         ),
       }
+      reportMiss(undefined)
+      requestReview((previous) => ({ tab: 'Intent', sequence: (previous?.sequence ?? 0) + 1 }))
+      return
+    }
+    if (found && stop === 'duck back') {
+      const soldier = duckBackEvent(b)!
+      showMap()
+      inspect(soldier.side)
+      selectUnit(soldier.s.id)
+      camera.current = { x: soldier.x, y: screenY(b, soldier), zoom: 3.7 }
       reportMiss(undefined)
       requestReview((previous) => ({ tab: 'Intent', sequence: (previous?.sequence ?? 0) + 1 }))
       return

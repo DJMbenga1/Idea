@@ -24,6 +24,7 @@ export const stops = [
   'glance',
   'held shot',
   'pace change',
+  'duck back',
   'repeat',
   'sighting',
   'sound',
@@ -95,10 +96,15 @@ export function paceChange(b: Battle) {
   return b.units.find((u) => adjustedPace(b, u)?.startTick === b.tick - paceTicks)
 }
 
+export function duckBackEvent(b: Battle) {
+  return b.units.find((u) => !u.down && u.state === 'Ducking back' && u.mind.duckBack?.since === b.time)
+}
+
 export function fieldEvent(stop: Stop) {
   return (
     stop === 'held shot' ||
     stop === 'pace change' ||
+    stop === 'duck back' ||
     stop === 'perimeter' ||
     stop === 'weather change' ||
     stop === 'flare' ||
@@ -138,6 +144,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       )
     case 'held shot':
       return !!heldShot(b)
+    case 'duck back':
+      return !!duckBackEvent(b)
     case 'pace change':
       return !!paceChange(b)
     case 'glance':

@@ -4,6 +4,7 @@ import { nearbySupport } from './social'
 import { alarm as startle, checkNerve, takingRefuge } from './human'
 import { shareMagazine } from './feed'
 import { inCommand, updateSquad } from './squad'
+import { duckBack } from './duckBack'
 import { checkCover, shotHeight } from './posture'
 import { clear, distance, sight, type Point } from './arena'
 import { weaponFamily, clamp, last } from './model'
@@ -109,7 +110,8 @@ export function think(b: Battle, u: Unit) {
     breakSight ||
     u.mind.options[0]?.title === 'Get low' ||
     (behind && (u.reload > 0 || u.stress > 32))
-  checkCover(b, u, behind, shouldDuck || hurt)
+  const pause = b.revision >= 47 ? duckBack(b, u, shouldDuck || hurt) : undefined
+  checkCover(b, u, behind, shouldDuck || hurt || !!pause)
   const brace = (!u.advancing && !!best && !u.cover) || behind
   const treating = u.aid?.started
   let next: Unit['stance'] =
@@ -119,7 +121,7 @@ export function think(b: Battle, u: Unit) {
         ? 'Crouching'
         : 'Standing'
   // A calm gunner stays high enough to see over the obstacle while bracing.
-  if (!shouldDuck && !takingRefuge(u) && best && next !== 'Standing') {
+  if (!pause && !shouldDuck && !takingRefuge(u) && best && next !== 'Standing') {
     const height = eyeHeight(best, now)
     if (
       next === 'Prone' &&
@@ -145,7 +147,7 @@ export function think(b: Battle, u: Unit) {
     !hurt &&
     u.mind.peekUntil <= now &&
     u.mind.raisedUntil <= now
-  if (!treating && !settle) changeStance(u, next, now, b.terrain)
+  if (!treating && (!settle || pause)) changeStance(u, pause?.stance ?? next, now, b.terrain)
   if (u.pinned && !previousPin) b.log(b.name(u) + ' · Pinned down', u.side ? 'neutral' : 'bad', u)
 }
 export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: number) {

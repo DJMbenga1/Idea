@@ -90,7 +90,7 @@ import { arena, objective, Paths, distance, clear, altitude, sight, type Box, ty
 import { advanceRounds, fly, vitals, type Impact } from './physics'
 import { checkingFlank } from './attention'
 import { waitForFooting } from './fireDiscipline'
-import { createMind, maintain, note, type Message, type Source } from './perception'
+import { createMind, maintain, note, reaction, type Message, type Source } from './perception'
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
 import { assess, impairment, treat, type Aid, type Wound } from './care'
@@ -1144,6 +1144,10 @@ export class Battle {
       u.state = 'Checking flank'
       return
     }
+    if (u.mind.duckBack && !u.moving && this.time < u.mind.duckBack.until) {
+      u.state = 'Ducking back'
+      return
+    }
     if (!v) {
       if (u.suppression) {
         const point = u.suppression
@@ -1239,11 +1243,22 @@ export class Battle {
       u.state = obstruction ? 'Raising weapon' : 'Checking fire'
       const m = u.mind
       if (m.laneSince < 0) m.laneSince = this.time
+      m.laneReadyAt = 0
       if (obstruction) m.raisedUntil = this.time + 0.6
       // Give a crossing teammate or an ongoing stance change time to clear.
-      if (mode !== 'Hold' && this.time - m.laneSince > (obstruction ? 0.5 : 0.22) && !u.moving)
-        sidestep(this, u, v)
+      // Let the next scan try a protected angle before stepping into the open.
+      const wait = obstruction ? (this.revision >= 47 && m.shelter ? 0.85 : 0.5) : 0.22
+      if (mode !== 'Hold' && this.time - m.laneSince > wait && !u.moving) sidestep(this, u, v)
       return
+    }
+    // A clear frame after a sustained obstruction is a cue to recheck
+    // the shot. A teammate stepping back across restarts the check.
+    if (this.revision >= 47 && u.mind.laneSince >= 0 && this.time - u.mind.laneSince >= 0.2) {
+      u.mind.laneReadyAt ||= this.time + Math.min(0.35, reaction(u) * 0.55)
+      if (this.time < u.mind.laneReadyAt) {
+        u.state = 'Rechecking aim'
+        return
+      }
     }
     u.mind.laneSince = -1
     if (this.revision >= 43 && waitForFooting(this, u, v)) return
@@ -1361,6 +1376,7 @@ export class Battle {
     cycle(u)
     kick(u)
     u.lastShot = this.time
+    if (this.revision >= 47) u.mind.lastFireFocus = v ? u.mind.primary : 0
     hear(this, u)
     if (v || (height != null && this.revision < 34)) offerCover(this, u)
     if (this.revision >= 36) recordFire(this, u, shot, !v)

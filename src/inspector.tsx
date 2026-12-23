@@ -137,6 +137,11 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         </div>
         <h2>{action.title}</h2>
         <p>{action.reason}</p>
+        {m.duckBack && u.state === 'Ducking back' && (
+          <small>
+            {m.duckBack.stance} · Recheck in {Math.max(0, m.duckBack.until - b.time).toFixed(1)} s
+          </small>
+        )}
         {!u.down && seen > 1 && target?.visible && target.personalReason && (
           <small>
             Focus {tag(target)} · {target.personalReason} (+
@@ -1098,6 +1103,7 @@ export function StudyControls({
               .filter((s) => s !== 'glance' || b.revision >= 42)
               .filter((s) => s !== 'held shot' || b.revision >= 43)
               .filter((s) => s !== 'pace change' || b.revision >= 44)
+              .filter((s) => s !== 'duck back' || b.revision >= 47)
               .filter((s) => s !== 'perimeter' || (b.revision >= 41 && !!b.war && !b.plan.elimination))
               .filter((s) => s !== 'reminder' || !!u.reflection)
               .filter((s) => s !== 'lesson' || !!u.study)
