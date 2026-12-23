@@ -7,7 +7,8 @@ import { takingRefuge } from './human'
 import { last } from './model'
 import { senses, blockedPoint } from './perception'
 import { shotHeight } from './posture'
-import { acted, relation } from './resolve'
+import { acted, reasonToIntervene, relation } from './resolve'
+import { confidenceIn } from './social'
 import type { Battle, Unit } from './sim'
 
 export type Decision = {
@@ -16,6 +17,7 @@ export type Decision = {
   aim: number
   tick: number
   outcome?: 'Stopped' | 'Fired'
+  intervention?: { by: number; accepted: boolean; reason: string }
   witnesses?: number[]
   hit?: boolean
 }
@@ -125,10 +127,88 @@ export function feudTarget(b: Battle, u: Unit, scanning: boolean) {
   return target
 }
 
+// Calling out takes attention away from the fight. The first person willing
+// and able to speak gets one chance. Being close to the target gives someone
+// a reason to try, but says nothing about the shooter's willingness to listen.
+function callOut(b: Battle, u: Unit, v: Unit) {
+  const volunteers = b.allies.flatMap((w) => {
+    if (
+      w === u ||
+      w === v ||
+      !w.social ||
+      w.drag ||
+      w.aid ||
+      w.pinned ||
+      w.human.rally ||
+      w.human.surrendered ||
+      w.stunnedUntil > b.time ||
+      w.panickedUntil > b.time ||
+      w.duckUntil > b.time ||
+      (w.feud && !w.feud.outcome) ||
+      w.cool > 0 ||
+      w.burst ||
+      distance(w, u) > 10 ||
+      !sees(b, w, u) ||
+      !sees(b, w, v)
+    )
+      return []
+    const friend = reasonToIntervene(w.reflection?.ties, u.s.id, v.s.id)
+    if (!friend) return []
+    const score =
+      friend.loyalty * 5 +
+      w.s.stats.Composure +
+      w.s.stats.Leadership +
+      w.social.values.Initiative * 0.2 +
+      w.social.values.Empathy * 0.15 -
+      w.stress * 0.45 -
+      distance(w, u)
+    if (score < 35) return []
+    return [{ w, score, reason: friend.name + ' · “' + friend.reason + '.”' }]
+  })
+  const first = volunteers.sort((a, z) => z.score - a.score || a.w.s.id - z.w.s.id)[0]
+  if (!first) return false
+  const { w, reason } = first
+  const tie = relation(u, w.s.id)
+  const influence =
+    confidenceIn(u, w.s.id) +
+    (tie?.loyalty ?? 0) * 4 +
+    w.s.stats.Leadership -
+    (tie?.heat ?? 0) * 0.6 +
+    u.s.stats.Composure
+  const resistance =
+    52 + u.stress * 0.65 + relation(u, v.s.id)!.heat! * 0.23 + (u.friendlyHits.includes(v.s.id) ? 20 : 0)
+  const accepted = influence >= resistance
+  u.feud!.intervention = { by: w.s.id, accepted, reason }
+  w.aimed = w.mind.carryAim = 0
+  w.cool = 0.65
+  const line = '“' + last(u.s) + '! Look at me. Put it down.”'
+  acted(b, w, u.s.id, 'Called out', reason + ' ' + line)
+  b.log(
+    b.name(w) + ' · ' + line + (accepted ? ' Rifle lowered.' : ' No response.'),
+    accepted ? 'good' : 'bad',
+    w,
+  )
+  if (!accepted) {
+    acted(
+      b,
+      u,
+      w.s.id,
+      'Ignored warning',
+      '“I heard ' + last(w.s) + '. I knew exactly what he was asking.”',
+    )
+    return false
+  }
+  standDown(b, u, '“It was ' + last(w.s) + ' saying my name. I could hear how scared he was.”')
+  u.state = 'Lowered weapon'
+  u.cool = 0.65
+  return true
+}
+
 export function aimedAtAlly(b: Battle, u: Unit, v: Unit, aligned: boolean, dt: number) {
   const choice = u.feud!
   u.state = 'Aiming at ' + last(v.s)
   choice.aim = aligned ? choice.aim + dt : 0
+  if (b.revision >= 55 && choice.aim >= 0.25 && !choice.intervention && callOut(b, u, v)) return false
   const needed =
     0.85 + u.stress * 0.005 + u.pain * 0.006 + (u.moving ? 0.22 : 0) - u.s.stats.Marksmanship * 0.018
   if (choice.aim < needed) return false

@@ -317,6 +317,11 @@ button.fileLink.feudWarning {
   text-align: left;
   line-height: 1.25;
 }
+.feudFriends {
+  display: block;
+  margin-top: 4px;
+  color: #dbc9b0;
+}
 button.fileLink.feudWarning:hover {
   background: #4b2f1e;
 }

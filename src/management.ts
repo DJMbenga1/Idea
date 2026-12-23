@@ -1,3 +1,4 @@
+import { ruleOnFire, rulings, type Inquiry } from './inquiry'
 import { wronged } from './mutiny'
 import {
   arsenalThresholds,
@@ -102,6 +103,7 @@ export type Management = {
   fuelSold?: number
 }
 export type Kind =
+  | 'inquiry'
   | 'blackout'
   | 'weather'
   | 'customs'
@@ -123,6 +125,7 @@ export type Kind =
 export type Dispatch = {
   serial: number
   kind: Kind
+  inquiry?: Inquiry
   manifest?: string
   due: number
   person?: number
@@ -467,7 +470,7 @@ interface Option {
 }
 const spareSet = (c: Company) =>
   c.stores.items.find((i) => i.slot === 'Radio' && i.holder == null && i.condition > 0)
-export function options(c: Company, m: Mail) {
+export function options(c: Company, m: Mail): Option[] {
   const d = m.dispatch
   const list: Option[] = []
   if (!d || d.answer) return list
@@ -476,6 +479,8 @@ export function options(c: Company, m: Mail) {
   const s = c.team.find((v) => v.id === d.person)
   if (d.person != null && !s) return list
   switch (d.kind) {
+    case 'inquiry':
+      return s && d.inquiry ? rulings(c, s, d.inquiry, d.due) : []
     case 'blackout':
       if (m.day === c.day) return generatorOptions(c)
       return []
@@ -722,6 +727,11 @@ export function reply(c: Company, serial: number, key: string, amount?: number) 
   const t = s && signArticles(c, s),
     f = s && c.files[s.id]
   if (d.person != null && !s) return
+  if (d.kind === 'inquiry' && d.inquiry) {
+    d.choice = key
+    finish(m, ruleOnFire(c, s, d.inquiry, d.due, key))
+    return
+  }
   if (d.kind === 'customs' && d.manifest) {
     const answer = resolveFreight(c, d.manifest, key)
     if (answer) finish(m, answer)
@@ -1067,6 +1077,7 @@ export function morning(c: Company) {
     }
     if (c.day >= d.due) {
       const fallback: Partial<Record<Kind, string>> = {
+        inquiry: 'reinstate',
         weather: 'pass',
         customs: 'return',
         pay: 'refuse',

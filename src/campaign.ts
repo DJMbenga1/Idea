@@ -1116,7 +1116,7 @@ export function settle(c: Company, b: Battle) {
   if (b.revision >= 23) archiveDepartures(c)
   if (b.revision >= 46) livedThrough(c, field, results)
   if (b.revision >= 48) reckon(c, field, results, b.revision >= 53)
-  if (b.revision >= 53) settleFire(c, field, results)
+  if (b.revision >= 53) settleFire(c, field, results, b.revision)
   // Keep the one-time rescue available after it ages out of the recent reports.
   if (m.rescue && !m.task) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)

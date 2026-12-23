@@ -76,7 +76,7 @@ for (const [map, row] of totals.entries()) {
   // Hayes's grief and the talk with Cole belong to the recorded rosters.
   if (map === 3) {
     const mill = { variant: 1, trigger: 'Casualty' as const, seed: 2289, rep: 0 }
-    for (const rules of [campaignRules, '0.28.0', '0.27.0', '0.26.0', '0.25.0'] as const)
+    for (const rules of [campaignRules, '0.29.0', '0.28.0', '0.27.0', '0.26.0', '0.25.0'] as const)
       for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules })
     // The original wider map left the road open and Voss alive.
     cases.push({ ...mill, spacing: 3, rules: '0.24.0' })
@@ -165,6 +165,7 @@ for (const [map, row] of totals.entries()) {
       } else if (returning && spacing) {
         if (
           rules === campaignRules ||
+          rules === '0.29.0' ||
           rules === '0.28.0' ||
           rules === '0.27.0' ||
           rules === '0.26.0' ||
@@ -198,6 +199,7 @@ for (const [map, row] of totals.entries()) {
         }
         if (
           rules === campaignRules ||
+          rules === '0.29.0' ||
           rules === '0.28.0' ||
           rules === '0.27.0' ||
           rules === '0.26.0' ||

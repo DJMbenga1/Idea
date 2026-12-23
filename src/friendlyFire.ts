@@ -252,7 +252,7 @@ function remember(
   if (help) makePeace(c, s, id, c.day, 26, 'He came to my aid')
 }
 
-export function settleFire(c: Company, field: Unit[], results: Result[]) {
+export function settleFire(c: Company, field: Unit[], results: Result[], revision: number) {
   const place = c.reports[0].record.plan.mission.name
   function record(s: Soldier, title: string, detail: string, peer: number) {
     const row = results.find((r) => r.id === s.id)!
@@ -264,6 +264,39 @@ export function settleFire(c: Company, field: Unit[], results: Result[]) {
     if (shooter.reserve) continue
     const action = shooter.feud
     const s = memberById(c, shooter.s.id)!
+    if (action?.intervention) {
+      const { by, accepted, reason } = action.intervention
+      const w = memberById(c, by)!
+      const v = memberById(c, action.peer)!
+      const detail =
+        place + ' · ' + last(w) + ' called to ' + last(s) + ' as he aimed at ' + last(v) + '. '
+      if (accepted) {
+        record(w, 'Talked down ' + last(s), detail + 'He lowered the rifle. ' + reason, s.id)
+        record(
+          s,
+          'Heard ' + last(w),
+          detail + '“He kept talking till I took my finger off the trigger.”',
+          by,
+        )
+        record(v, 'Spoke up for me · ' + last(w), detail + 'The rifle came down.', by)
+        if (c.team.includes(v)) {
+          dislike(v, by, -12, -16)
+          makePeace(c, v, by, c.day, 18, 'Spoke up for me')
+        }
+        if (c.team.includes(s)) {
+          dislike(s, by, -6, -8)
+          makePeace(c, s, v.id, c.day, 12, 'Lowered my weapon')
+        }
+      } else {
+        record(
+          w,
+          'Couldn’t reach ' + last(s),
+          detail + '“I used the voice I use when I need him to come running. He never even looked up.”',
+          s.id,
+        )
+        if (c.team.includes(w)) dislike(w, s.id, 8, 10)
+      }
+    }
     for (const victim of field) {
       if (victim === shooter || victim.reserve) continue
       const deliberate = action?.outcome === 'Fired' && action.peer === victim.s.id
@@ -350,9 +383,29 @@ export function settleFire(c: Company, field: Unit[], results: Result[]) {
         record(
           w,
           'Witnessed attack',
-          detail + ' “I saw him turn. I thought he was going to shout a warning.”',
+          detail +
+            (action.intervention?.by === id
+              ? ' “I was still shouting when the rifle went off.”'
+              : ' “I saw him turn. I thought he was going to shout a warning.”'),
           s.id,
         )
+      }
+      if (revision >= 55 && c.team.includes(s)) {
+        mail(
+          c,
+          'Deliberate fire · ' + last(s),
+          detail +
+            ' Four days off duty pending inquiry. Without a ruling he returns quietly. Those affected may refuse to serve with him.',
+          'Personnel',
+          {
+            serial: c.management.nextSerial++,
+            kind: 'inquiry',
+            person: s.id,
+            due: c.day + 5,
+            inquiry: { target: v.id, witnesses: seen.slice(), fatal: !!fatal },
+          },
+        )
+        continue
       }
       mail(
         c,

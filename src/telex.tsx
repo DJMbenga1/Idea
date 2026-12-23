@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import type { Company, Mail } from './campaign'
 import { cash, date, last, role } from './model'
-import { asking } from './career'
+import { asking, memberById } from './career'
 import { active, options, peers, reply } from './management'
 import { Avatar, type UI } from './ui'
 
@@ -73,6 +73,18 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
           ? 'Offer ' + cash(s.pay) + ' to ' + cash(request + 25) + ' in $5 steps.'
           : ''))
   const ties = s ? peers(c, s) : []
+  const incident = d?.inquiry
+  const involved = (id: number) => {
+    const v = memberById(c, id)
+    if (!v) return <span key={id}>No. {id + 1}</span>
+    return c.team.includes(v) ? (
+      <button key={id} onClick={() => ui.profile(id, 'Relationships', s?.id)}>
+        {last(v)} ↗
+      </button>
+    ) : (
+      <span key={id}>{last(v)} </span>
+    )
+  }
   return (
     <article className="telexPaper">
       <div className="telexHead">
@@ -112,7 +124,27 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
         </div>
       </div>
       <p>{m.body}</p>
-      {s && terms && active(m) && (
+      {incident && s && active(m) && (
+        <div className="telexFacts">
+          <div>
+            <label>Target</label>
+            {involved(incident.target)}
+          </div>
+          <div>
+            <label>Witnesses</label>
+            {incident.witnesses.length ? incident.witnesses.map(involved) : 'None'}
+          </div>
+          <div>
+            <label>Off duty</label>
+            {s.stoodDown} d
+          </div>
+          <div>
+            <label>Close to {last(s)}</label>
+            {ties.length ? ties.map((p) => involved(p.id)) : '—'}
+          </div>
+        </div>
+      )}
+      {!incident && s && terms && active(m) && (
         <div className="telexFacts">
           <div>
             <label>Day rate</label>

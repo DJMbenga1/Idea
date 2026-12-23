@@ -23,6 +23,8 @@ export const motives = [
   'Turned on teammate',
   'Lowered weapon',
   'Witnessed attack',
+  'Called out',
+  'Ignored warning',
   'Insubordination',
   'Mutiny',
   'Refused order',
@@ -34,6 +36,15 @@ export const motives = [
 ] as const
 export type Motive = (typeof motives)[number]
 export const relation = (u: Unit, id: number) => u.reflection?.ties?.peers[id]
+
+// A bystander can care about either man, including the one holding the
+// rifle. Share this check with the briefing. Sight and nerve come later.
+export function reasonToIntervene(ties: Allegiance | undefined, a: number, b: number) {
+  if (!ties) return
+  const friend = [ties.peers[a], ties.peers[b]].sort((x, y) => (y?.loyalty ?? 0) - (x?.loyalty ?? 0))[0]
+  if (friend?.loyalty && friend.reason)
+    return { name: friend.name, loyalty: friend.loyalty, reason: friend.reason }
+}
 
 export function acted(b: Battle, u: Unit, id: number, kind: Motive, detail: string) {
   const state = u.reflection

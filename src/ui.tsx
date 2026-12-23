@@ -1,6 +1,7 @@
 import { DeadlineNotice, Muster, Deserters, MusterFlag } from './muster'
 import { CampaignGoal, Epilogue, WarBoard, WarReturn, Stakes } from './warBoard'
 import { reputationGain, territorial } from './war'
+import { reasonToIntervene } from './resolve'
 import { radioFix } from './deployment'
 import { clients, factions, groups } from './factions'
 import { sites } from './sites'
@@ -787,7 +788,14 @@ export function Planning({
     plan.team
       .slice(i + 1)
       .filter((b) => a.ties?.peers[b.id]?.feud)
-      .map((b) => ({ a, b })),
+      .map((b) => ({
+        a,
+        b,
+        friends: plan.team
+          .slice(0, active.length)
+          .filter((w) => w !== a && w !== b && reasonToIntervene(w.ties, a.id, b.id))
+          .map(last),
+      })),
   )
   const dissent = leader
     ? plan.team.slice(1, active.length).filter((s) => (s.ties?.peers[leader.id]?.heat ?? 0) >= 25)
@@ -1031,13 +1039,19 @@ export function Planning({
               </small>
             )
           })}
-          {feuds.map(({ a, b }) => (
+          {feuds.map(({ a, b, friends }) => (
             <button
               className="fileLink feudWarning"
               key={'feud' + a.id + '-' + b.id}
               onClick={() => ui.offDuty(a.id, b.id)}
             >
               {last(a)} &amp; {last(b)} may fire on each other · Separate or mediate ↗
+              {friends.length > 0 && (
+                <span className="feudFriends">
+                  {' '}
+                  {friends.join(', ')} may call out if close enough to see both men.
+                </span>
+              )}
             </button>
           ))}
           {dissent.map((s) => (

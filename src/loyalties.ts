@@ -72,7 +72,7 @@ export function together(c: Company, s: Soldier, id: number) {
 const hurts: Record<Cause, [string, string]> = {
   'Witnessed attack': [
     'I could see both men. Nobody needs to tell me what I saw.',
-    'I keep thinking I could have said his name. One word might have stopped him.',
+    'Every time I close my eyes I’m back there, just as he starts to turn.',
   ],
   'Deliberate fire': [
     'There was time for him to recognise me. He took that time and fired.',

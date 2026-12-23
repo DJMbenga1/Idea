@@ -386,9 +386,15 @@ One meeting may calm the immediate danger while a grudge lasts. Check the briefi
 before putting them on the same detail, including the reserves.
 
 If each man has a serious grievance against the other, one may turn his rifle on the
-other under pressure. He may relent or lose the chance to fire. A shot can miss,
-wound or kill. Open Journal and Field to watch the decision. A surviving attacker
-at base is stood down for four days. Check the report for witnesses and consequences.
+other under pressure. A friend of either man within ten metres who sees both may
+call out. The shooter may listen to someone he trusts. Check Journal and Field to
+watch the decision. A shot can miss, wound or kill.
+
+Even a miss can lead to an inquiry. A shooter who returns to base is stood down.
+Press 2 for Inbox and open Deliberate fire. You have four days to publish a finding,
+add six days or lift the suspension. Extra days can anger the shooter’s friends.
+An early return or silence at the deadline can lead to a joint refusal to serve with
+him. Injured soldiers can object when they return. Press 4 to hear the protest.
 
 BREAKING RANKS
 

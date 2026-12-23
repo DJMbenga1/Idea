@@ -5,15 +5,28 @@ import type { Unit } from './sim'
 import { clamp, date, last, type Soldier } from './model'
 import { asking, entry } from './career'
 import { unpair } from './growth'
-import { finish, mail, signArticles } from './management'
+import { finish, mail, openCase, signArticles } from './management'
 import { keep, who, write } from './lives'
 import { grudge, makePeace, regroup, ties, together } from './loyalties'
 import { affinity, reputation } from './social'
 import { endMentorships } from './school'
 
-type Complaint = 'Hearing denied' | 'Pay dispute' | 'Broken promise' | 'Left behind'
+type Complaint =
+  | 'Attacker reinstated'
+  | 'Punished a friend'
+  | 'Hearing denied'
+  | 'Pay dispute'
+  | 'Broken promise'
+  | 'Left behind'
 export type Dissent = {
-  hurt?: { kind: Complaint; day: number; weight: number; reason: string }
+  hurt?: {
+    awaitingReturn?: boolean
+    against?: number
+    kind: Complaint
+    day: number
+    weight: number
+    reason: string
+  }
   refused?: { against: number; day: number; count: number }
   cooled?: number
   departure?: { day: number; reason: string; with: number[] }
@@ -37,12 +50,25 @@ const names = (c: Company, ids: number[]) => ids.map((id) => who(c, id)).join(',
 const notice = (c: Company, s: Soldier, title: string, detail: string, peer?: number) =>
   write(c, s, c.day, title, detail, peer, true)
 
-export function wronged(c: Company, s: Soldier, kind: Complaint, weight: number, reason: string) {
+export function wronged(
+  c: Company,
+  s: Soldier,
+  kind: Complaint,
+  weight: number,
+  reason: string,
+  against?: number,
+) {
   const r = record(c, s)
   const old = r.hurt
   const carried = old && c.day - old.day <= 10 ? Math.round(old.weight * 0.55) : 0
-  r.hurt = { day: c.day, kind, weight: clamp(weight + carried), reason }
-  notice(c, s, kind, reason)
+  r.hurt = {
+    day: c.day,
+    kind,
+    weight: clamp(weight + carried),
+    reason,
+    ...(against != null && { against, ...(s.days && { awaitingReturn: true }) }),
+  }
+  notice(c, s, kind, reason, against)
 }
 
 // Morale alone cannot start a strike. Unresolved actions give it a cause.
@@ -280,6 +306,7 @@ function concede(c: Company, p: Challenge, reason: string) {
     const r = record(c, s)
     if (m.id === p.origin && p.against == null) delete r.hurt
     if (p.against != null) {
+      if (r.hurt?.against === p.against) delete r.hurt
       delete r.refused
       makePeace(c, s, p.against, c.day, 18, 'Command heard the complaint')
     }
@@ -312,7 +339,7 @@ export function walkers(c: Company, p: Challenge) {
     .filter((m) => {
       if (m.id === p.origin || m.field) return true
       const s = member(c, m.id)!
-      const loyalty = Math.max(strength(c, s, m.via!), strength(c, s, p.origin))
+      const loyalty = Math.max(m.via == null ? 0 : strength(c, s, m.via), strength(c, s, p.origin))
       const peerPressure = p.members.filter((v) => v.id !== s.id && close(c, s, v.id)).length
       return (
         loyalty +
@@ -352,13 +379,22 @@ export function mediators(c: Company, p: Challenge) {
             return respect >= (grudge(c, v, p.against)?.heat ?? 0) + 5
           }
           return (
-            respect + s.character!.Empathy * 0.26 >= strength(c, v, m.via!) + grievanceLoad(c, v) * 0.5
+            respect + s.character!.Empathy * 0.26 >=
+            (m.via == null ? (grudge(c, v, p.against!)?.heat ?? 0) * 0.5 : strength(c, v, m.via)) +
+              grievanceLoad(c, v) * 0.5
           )
         })
         .map((m) => m.id)
       return returns.length ? [{ s, returns }] : []
     })
     .sort((a, b) => b.returns.length - a.returns.length || order(a.s, b.s))
+}
+// Settling a second complaint cannot shorten a suspension. Remember the
+// independent term if an inquiry could still be closed early.
+function suspend(c: Company, s: Soldier, days: number) {
+  const pending = openCase(c, 'inquiry', s.id)?.dispatch?.inquiry
+  if (pending) pending.otherSuspensionUntil = Math.max(pending.otherSuspensionUntil ?? 0, c.day + days)
+  s.stoodDown = Math.max(s.stoodDown ?? 0, days)
 }
 export function resolveChallenge(c: Company, origin: number, choice: 'Accept' | 'Mediate', id?: number) {
   const p = c.challenges?.find((a) => a.origin === origin)
@@ -406,10 +442,11 @@ export function resolveChallenge(c: Company, origin: number, choice: 'Accept' | 
   const leader = p.against != null ? member(c, p.against) : undefined
   const s = member(c, origin)!
   if (leader) {
-    leader.stoodDown = 4
+    suspend(c, leader, 4)
     leader.morale = clamp(leader.morale - 12)
     const terms = signArticles(c, leader)
     terms.confidence = clamp(terms.confidence - 12)
+    const inCommand = c.leader === leader.id || p.members.some((m) => m.field)
     if (c.leader === leader.id)
       c.leader =
         c.team.find((v) => v !== leader && !v.stoodDown && (v.strike == null || v.strike === origin))
@@ -417,7 +454,7 @@ export function resolveChallenge(c: Company, origin: number, choice: 'Accept' | 
     notice(
       c,
       leader,
-      'Relieved of command',
+      inCommand ? 'Relieved of command' : 'Stood down by petition',
       '“They took my name off the board in front of everybody. Four days. They could have told me first.”',
       origin,
     )
@@ -433,7 +470,7 @@ export function resolveChallenge(c: Company, origin: number, choice: 'Accept' | 
     entry(c.files[s.id], c.day, 'Contract', 'Pay settlement', terms.message)
     const articles = signArticles(c, s)
     articles.loyalty = clamp(articles.loyalty + 12)
-  } else for (const m of p.members) member(c, m.id)!.stoodDown = 2
+  } else for (const m of p.members) suspend(c, member(c, m.id)!, 2)
   concede(c, p, demands(c, p) + '.')
   return true
 }
@@ -535,7 +572,7 @@ export function rollCall(c: Company, action?: { field: Unit[]; results: Result[]
   const before = new Map(c.challenges?.map((p) => [p.origin, p.members.length]))
   for (const p of [...(c.challenges ?? [])]) {
     if (p.against != null && !member(c, p.against))
-      concede(c, p, who(c, p.against) + ' is no longer in command.')
+      concede(c, p, who(c, p.against) + ' has left the detail.')
   }
   if (action) fieldBreak(c, action.field, action.results)
   const due = (c.challenges ?? []).filter((p) => c.day >= p.due)
@@ -543,18 +580,43 @@ export function rollCall(c: Company, action?: { field: Unit[]; results: Result[]
   const roster = c.team.slice().sort(order)
   for (const s of roster) {
     const r = c.files[s.id].dissent
-    if (s.strike != null || s.stoodDown || s.days || !r?.hurt || (r.cooled ?? 0) > c.day) continue
+    if (!r?.hurt) continue
+    const accused = r.hurt.against
+    if (accused != null && (!member(c, accused) || member(c, accused)?.stoodDown)) {
+      delete r.hurt
+      continue
+    }
+    if (s.strike != null || s.stoodDown || s.days || (r.cooled ?? 0) > c.day) continue
+    // The first chance to object to serving with the shooter may come
+    // weeks after the ruling. Leave the original date in the service file.
+    if (r.hurt.awaitingReturn && accused != null) {
+      r.hurt.day = c.day
+      delete r.hurt.awaitingReturn
+      notice(
+        c,
+        s,
+        'Back on the roster · ' + who(c, accused),
+        '“The doctor asked if I could carry a rifle again. I asked who else would be carrying one.”',
+        accused,
+      )
+    }
     if (c.day - r.hurt.day > 8) {
       delete r.hurt
       continue
     }
     if (grievanceLoad(c, s) < 50) continue
+    if (accused != null) {
+      const protest = c.challenges?.find((p) => p.against === accused)
+      if (protest) join(c, protest, s, r.hurt.reason)
+      else open(c, s, r.hurt.reason, accused)
+      continue
+    }
     const pay = r.hurt.kind === 'Hearing denied' || r.hurt.kind === 'Pay dispute'
     open(c, s, r.hurt.reason, undefined, pay)
   }
   for (const p of [...(c.challenges ?? [])]) {
     if (p.against != null && (!member(c, p.against) || member(c, p.against)?.stoodDown))
-      concede(c, p, who(c, p.against) + ' is no longer leading the detail.')
+      concede(c, p, who(c, p.against) + ' is no longer on the detail.')
   }
   const strikes = c.challenges ?? []
   canvass(c, strikes, roster)

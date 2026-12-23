@@ -71,7 +71,9 @@ function Case({ ui, p }: { ui: UI; p: Challenge }) {
                     ? 'Organizer'
                     : m.field
                       ? 'In the field'
-                      : 'Backs ' + who(c, m.via!)}
+                      : m.via == null
+                        ? 'Own complaint'
+                        : 'Backs ' + who(c, m.via)}
                 </span>
                 <strong>{risk.includes(m.id) ? 'Ready to leave' : 'Undecided'}</strong>
               </button>

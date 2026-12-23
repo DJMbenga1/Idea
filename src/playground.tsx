@@ -1752,7 +1752,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Wait for fire</option>
+                  <option value={campaignRules}>v{campaignRules} — Speaking up</option>
+                  <option value="0.29.0">v0.29.0 — Wait for fire</option>
                   <option value="0.28.0">v0.28.0 — Friendly fire</option>
                   <option value="0.27.0">v0.27.0 — Fire from cover</option>
                   <option value="0.26.0">v0.26.0 — Breaking ranks</option>
