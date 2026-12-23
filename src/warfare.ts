@@ -96,6 +96,7 @@ export class Warfare {
       }
       u.path = []
       u.post = u.cover = undefined
+      u.mind.perimeter = undefined
       u.nextThink = b.time
     }
     this.mark(b, 'Withdrawal', sideName(b, side) + ' withdrawing · ' + reason, b.commander(side))
@@ -304,6 +305,7 @@ export class Warfare {
       u.goal = clear(b.boxes, p, p, 0, 0.45) && b.paths.find(u, p).length ? p : { ...next }
       u.path = []
       u.post = undefined
+      u.mind.perimeter = undefined
       u.squad.pending = u.squad.order = u.squad.repeat = undefined
       u.squad.nextCall = u.nextThink = 0
     }

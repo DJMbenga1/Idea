@@ -135,6 +135,19 @@ export function triageDrill(): Plan {
   plan.mission.name = 'Triage drill'
   return plan
 }
+export function perimeterDrill(): Plan {
+  const setup = defaults({ light: 'Day', weather: 'Clear' })
+  setup.map = 0
+  setup.objective = 1
+  const squad = setup.teams[0].roster
+  squad.push(slot(4, 0))
+  const traits: Temperament[] = ['Methodical', 'Watchful', 'Assertive', 'Cautious', 'Protective']
+  squad.forEach((s, i) => (s.trait = traits[i]))
+  const plan = toPlan(setup, true)
+  plan.mission.name = 'Perimeter drill'
+  plan.perimeterDrill = true
+  return plan
+}
 export function rescueDrill(): Plan {
   const setup = defaults({ light: 'Day', weather: 'Clear' })
   setup.map = 0

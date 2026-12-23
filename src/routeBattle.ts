@@ -25,7 +25,7 @@ function approaches(b: Battle) {
 
 const cachedApproaches = new WeakMap<Battle, ReturnType<typeof approaches>>()
 
-export function inObjective(b: Battle, u: Unit) {
+export function inObjective(b: Battle, u: Point) {
   if (u.lift || distance(u, b.center) > radius) return false
   if (b.plan.operation?.revision !== 3 || clear(b.boxes, u, b.center, 0.1, 0.38)) return true
   // A tree or a crate may block the straight line without cutting off access.
@@ -202,6 +202,7 @@ function redirect(b: Battle, message: string) {
     u.goal = !b.droppedFilm && open && b.paths.find(u, p).length ? p : { ...b.center }
     u.path = []
     u.post = u.cover = u.mind.team.leg = undefined
+    u.mind.perimeter = undefined
     u.squad.pending = u.squad.order = u.squad.repeat = undefined
     u.squad.nextCall = u.nextThink = 0
   }

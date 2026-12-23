@@ -36,6 +36,7 @@
   font: 13px monospace;
 }
 .labTitle {
+  flex-wrap: wrap;
   padding: clamp(12px, calc(5vh - 24px), 20px) 0;
 }
 .labTitle > div {
@@ -45,7 +46,7 @@
   white-space: nowrap;
 }
 .labTitle .secondary {
-  padding-inline: clamp(8px, 1vw, 15px);
+  padding-inline: clamp(7px, calc(2vw - 18px), 11px);
 }
 .scenario {
   display: grid;

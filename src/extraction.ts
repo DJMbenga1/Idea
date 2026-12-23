@@ -180,6 +180,7 @@ export function beginRescue(b: Battle, u: Unit, drag: Drag) {
     u.nextAid = b.time + 1
     return
   }
+  u.mind.perimeter = undefined
   u.drag = drag
   drag.patient.draggedBy = u
   u.mind.weapon = chooseWeapon(b, u)

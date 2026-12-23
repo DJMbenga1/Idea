@@ -95,6 +95,7 @@ export function collect(b: Battle, u: Unit) {
             .map((dy) => ({ x, y: clamp(p.y + dy, b.bounds.top + 2, b.bounds.bottom - 2) }))
             .find((q) => clear(b.boxes, q, q, 0, 0.42) && b.paths.find(pickup, q).length)
     if (!exit) continue
+    u.mind.perimeter = undefined
     u.drag = { patient: p, pickup, exit, linked: false, lastMove: b.time }
     p.draggedBy = u
     u.path = []

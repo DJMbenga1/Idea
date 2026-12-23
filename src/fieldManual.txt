@@ -392,6 +392,18 @@ impact to follow a major injury at half speed. Press J again for the next one. T
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
 
+# Perimeter defense · v0.16.0
+
+Choose Playground → Perimeter drill. Click Next perimeter to see which approaches the squad
+watches. Click again to follow a change. The selected guard's sector is cyan. Gold shows other
+guards on the same team. A dashed line leads to a planned position. These sectors show where
+guards intend to look. Switch to Perception to see what one guard can actually detect.
+
+Balanced lets a guard move up to five metres at a time to find cover inside the objective.
+Hold keeps the guard in place. Advance takes the soldier to the assigned destination first.
+If a guard reloads, panics or goes down, a teammate who knows about it can take over that
+approach. Close friends give it extra priority. Check Inspector → Intent for the reason.
+
 # Rescue under fire · v0.15.0
 
 Choose Playground → Rescue drill. Click Next rescue to see Voss pull Hayes toward + COVER

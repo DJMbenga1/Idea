@@ -297,7 +297,7 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
 
 // Require the selected obstacle itself to obstruct the low sight line.
 // Earlier recordings tested the whole scene, including unrelated obstacles.
-function protects(b: Battle, box: Box, p: Point, from: Point) {
+export function protects(b: Battle, box: Box, p: Point, from: Point) {
   return (
     !clear([box], p, { x: from.x, y: from.y, lift: p.lift }, 0.59) &&
     !sight(b.revision >= 34 ? [box] : b.boxes, b.terrain, p, from, 0.73, 1.45)

@@ -887,6 +887,7 @@ export class Battle {
       u.mind.shelter = undefined
       u.mind.coverKind = ''
       u.mind.bias = undefined
+      u.mind.perimeter = undefined
       u.mind.options = []
       u.nextThink = 0
     }
@@ -956,11 +957,13 @@ export class Battle {
       }
     } else maintain(this, u)
     if (u.charges && breach(this, u, scanning)) {
+      u.mind.perimeter = undefined
       if (u.human.rally) u.human.rally = undefined
       if (this.revision >= 38 && scanning) u.mind.weapon = chooseWeapon(this, u)
       return
     }
     if (this.revision >= 39 && (u.human.rally || (scanning && u === leader))) rally(this, u, scanning)
+    if (u.human.rally || u.stunnedUntil > this.time || u.aid) u.mind.perimeter = undefined
     if (u.stunnedUntil > this.time) {
       u.moving = false
       u.velocity.x = u.velocity.y = 0
@@ -991,13 +994,22 @@ export class Battle {
     // then rejoins the squad. Aid, danger and explicit orders take priority.
     const post = mode === 'Balanced' ? u.post : undefined
     const retreating = this.war?.retreat?.side === u.side
+    const watch =
+      u.mind.perimeter?.center === this.center && !u.human.rally && !retreating
+        ? u.mind.perimeter
+        : undefined
     const destination =
       u.aid?.stop ??
       (retreating
         ? u.goal
-        : (u.cover ?? post ?? u.mind.team.leg?.point ?? formationPoint(this, u) ?? u.goal))
+        : (u.cover ??
+          watch?.stop ??
+          post ??
+          u.mind.team.leg?.point ??
+          formationPoint(this, u) ??
+          u.goal))
     const approach = distance(u, destination) > 0.14 || !!u.lift !== !!destination.lift
-    const push = retreating || !!u.aid || u.advancing || !!u.cover
+    const push = retreating || !!u.aid || u.advancing || !!u.cover || !!watch
     const move =
       approach &&
       (u.aid || u.cover || !hesitating(u, this.time)) &&
@@ -1009,7 +1021,8 @@ export class Battle {
         u.path = this.paths.find(u, destination)
         if (!u.path.length) {
           u.cover = undefined
-          if (!retreating) u.goal = { x: this.center.x, y: this.center.y - 1 + this.rng() * 2 }
+          if (watch) u.mind.perimeter = undefined
+          else if (!retreating) u.goal = { x: this.center.x, y: this.center.y - 1 + this.rng() * 2 }
         }
       }
     }
@@ -1042,6 +1055,7 @@ export class Battle {
       u.suppression = undefined
     const aligned = (!v || this.time >= u.mind.readyAt) && turn(u, u.suppression ?? lookAt(this, u), dt)
     u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : u.cover ? 'In cover' : 'Holding'
+    if (watch && !v && !u.pinned) u.state = u.moving ? 'Taking position' : 'Watching perimeter'
     if (u.moving && retreating) u.state = 'Withdrawing'
     else if (u.moving && u.cover) u.state = u.injury ? 'Seeking shelter' : 'Moving to cover'
     if (u.panickedUntil > this.time) {

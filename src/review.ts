@@ -19,6 +19,7 @@ export const stops = [
   'formation',
   'command',
   'rally',
+  'perimeter',
   'repeat',
   'sighting',
   'sound',
@@ -70,8 +71,21 @@ export function careEvent(b: Battle, stop: Stop) {
             : (!v.drag?.rescue && v.drag?.linkedAt === b.time) || v.evacuatedAt === b.time,
   )
 }
+// A new assignment only counts as a perimeter if a second guard is
+// responsible for a different approach to this same objective.
+export function perimeterEvent(b: Battle, side: number) {
+  const guards = b.units.filter(
+    (v) => v.side === side && !v.down && !v.reserve && v.mind.perimeter?.center === b.center,
+  )
+  return guards.find(
+    (v) =>
+      v.mind.perimeter?.since === b.time &&
+      guards.some((other) => other.mind.perimeter!.lane !== v.mind.perimeter!.lane),
+  )
+}
 export function fieldEvent(stop: Stop) {
   return (
+    stop === 'perimeter' ||
     stop === 'weather change' ||
     stop === 'flare' ||
     terrainStop(stop) ||
@@ -108,6 +122,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       return b.handovers.some(
         (h) => h.side === u.side && (h.at === b.time || h.candidates.some((c) => c.received === b.time)),
       )
+    case 'perimeter':
+      return !!perimeterEvent(b, u.side)
     case 'rally':
       return (
         u.squad.lastRally === b.time || u.human.rally?.at === b.time || u.human.steadied?.at === b.time

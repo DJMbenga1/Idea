@@ -1,3 +1,4 @@
+import { planPerimeter } from './perimeter'
 import { aggression, chooseWeapon, seekSafety } from './readiness'
 import { confidenceBonus } from './human'
 import { chooseWatch } from './temperament'
@@ -56,6 +57,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const m = u.mind,
     now = b.time,
     mode = b.mode(u)
+  const previousPost = m.perimeter
+  m.perimeter = undefined
   const contact = currentContact(u),
     seen = m.contacts.filter((c) => c.visible).length
   const incoming = now - u.lastThreat < 2.3,
@@ -74,6 +77,20 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const mates = b.units.filter(
     (v) => v !== u && v.side === u.side && !v.down && !v.reserve && distance(u, v) < 18,
   )
+  // On contact an occupied parapet becomes ordinary fighting cover.
+  if (
+    previousPost?.box &&
+    previousPost.center === b.center &&
+    distance(u, previousPost.stop) < 0.2 &&
+    b.boxes.includes(previousPost.box) &&
+    (contact || danger)
+  ) {
+    u.cover = previousPost.stop
+    m.shelter = previousPost.box
+    m.coverKind = 'perimeter'
+    m.coverGoal = u.goal
+    u.leaveAt = now + 4
+  }
   const support = considerSupport(b, u, contact)
   const covering = m.team.covering != null && !injured && !u.reload && !u.jam && !u.pinned
   const partner = support ? b.units.find((v) => v.side === u.side && v.s.id === support.from) : undefined
@@ -297,6 +314,14 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !duty &&
     !lowAmmo &&
     b.war?.retreat?.side !== u.side
+  const post = b.revision >= 41 && free && !support ? planPerimeter(b, u, previousPost) : undefined
+  if (post)
+    add('Guard objective', post.reason, {
+      'Secure the perimeter': 85,
+      'Take over an open sector': post.relief != null ? 15 : 0,
+      'Protected position': post.box ? 6 : 0,
+      [u.trait]: watch ? 7 : protective ? 4 : 0,
+    })
   const rifle =
     rifleman(b, u) && free && mode === 'Balanced' && !u.post && !u.stair
       ? rifleDuty(b, u, mates)
@@ -321,7 +346,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !t.requests.length &&
     t.requesting == null
   ) {
-    if (rifle.guard) {
+    if (rifle.guard && !post) {
       add('Guard objective', 'Stay inside zone ' + zone + ' and watch the flank.', {
         'Secure the perimeter': 94,
       })
@@ -391,7 +416,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       'Trust in cover': rapport(u, partner!.s.id),
       'Route exposure': -move.risk,
     })
-  } else if (mode !== 'Hold' && !arrived && !waitForAmmo && !guard) {
+  } else if (!post && mode !== 'Hold' && !arrived && !waitForAmmo && !guard) {
     const go = advance ? 83 : 61
     const advanceReason = b.plan.elimination
       ? 'Sweep the assigned lane.'
@@ -757,7 +782,14 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     m.watch = choice === 'Watch teammate' || choice === 'Use cover' ? watchPlan : undefined
     if (m.watch?.ally != null) m.nextGuard = m.watch.until + 3
   }
-  if (choice === 'Watch teammate') {
+  if (choice === 'Guard objective' && post) {
+    m.perimeter = post
+    if (post.stop !== previousPost?.stop) u.path = []
+    if (post.relief != null && post.relief !== previousPost?.relief)
+      note(b, u, 'Action', 'Sector covered', post.reason)
+    u.cover = m.shelter = undefined
+    m.coverKind = ''
+  } else if (choice === 'Watch teammate') {
     // Keep an occupied stop. A proposed diversion has not been accepted.
     u.path = []
   } else if (choice === 'Seek cover' || choice === 'Use cover' || choice === 'Clear firing lane') {
@@ -806,6 +838,20 @@ export function lookAt(b: Battle, u: Unit) {
   }
   const c = currentContact(u)
   if (c && c.source !== 'Sight' && b.time < u.mind.orientAt) return
+  const post = u.mind.perimeter
+  if (!c && post && post.center === b.center && !u.aid && !u.drag) {
+    // Stagger over-the-shoulder checks so guards can still notice a quiet
+    // approach from behind without the whole line looking away at once.
+    const phase = (u.mind.scanStep + u.slot) % 12
+    const offset =
+      !u.moving && phase % 6 === 4
+        ? phase === 4
+          ? 2.55
+          : -2.55
+        : u.mind.sweep * (u.trait === 'Watchful' ? 0.55 : 0.3)
+    const angle = Math.atan2(post.point.y - u.y, post.point.x - u.x) + offset
+    return { x: u.x + Math.cos(angle) * 10, y: u.y + Math.sin(angle) * 10 }
+  }
   if (!c && u.mind.watch && b.time < u.mind.watch.until) return u.mind.watch.point
   const ahead = u.moving ? u.heading : u.side ? Math.PI : 0
   let angle = ahead,

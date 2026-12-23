@@ -89,6 +89,7 @@ import {
   medicDrill,
   rallyDrill,
   rescueDrill,
+  perimeterDrill,
   sixRoles,
   breachDrill,
   triageDrill,
@@ -1510,7 +1511,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
     }
   }
   const rescue = !!result?.plan.mission.rescue
-  const drill = rescue || !!result?.plan.triageDrill
+  const drill =
+    rescue || !!result?.plan.triageDrill || !!result?.plan.perimeterDrill || !!result?.plan.rescueDrill
   return (
     <div className="playground">
       {draftPlan && (
@@ -1632,6 +1634,15 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               >
                 Rescue drill
               </button>
+              <button
+                className="secondary"
+                onClick={() => {
+                  setVersion(campaignRules)
+                  run(perimeterDrill())
+                }}
+              >
+                Perimeter drill
+              </button>
               <button className="secondary" onClick={() => preset(sixRoles())}>
                 Six roles
               </button>
@@ -1655,7 +1666,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     update({ conditions: setup.conditions ?? daylight, placements: [] })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Rescue under fire</option>
+                  <option value={campaignRules}>v{campaignRules} — Perimeter defense</option>
+                  <option value="0.15.0">v0.15.0 — Rescue under fire</option>
                   <option value="0.14.0">v0.14.0 — Rally and friendship</option>
                   <option value="0.13.0">v0.13.0 — Equipment and morale</option>
                   <option value="0.12.2">v0.12.2 — Mixed patrols</option>

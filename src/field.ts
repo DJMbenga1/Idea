@@ -5,7 +5,8 @@ import { relevance } from './memory'
 import { visibleFraction } from './environment'
 import { elevation, sight, inside, intersect, distance, type Point } from './arena'
 import { eyeHeight } from './body'
-import { certainty, senses, spread, tag } from './perception'
+import { last } from './model'
+import { bearing, certainty, senses, spread, tag } from './perception'
 import type { Battle, Unit } from './sim'
 
 export function observable(u: Unit, observer?: Unit) {
@@ -184,6 +185,63 @@ export function hearingField(g: Ctx, b: Battle, u: Unit, scale: number, sy: (p: 
   g.restore()
 }
 
+// Show intended sectors, not a detection cone. Personal views reveal only
+// the selected guard's own plan, never another soldier's private decisions.
+function perimeterMap(
+  g: Ctx,
+  b: Battle,
+  selected: Unit,
+  scale: number,
+  sy: (p: Point) => number,
+  personal: boolean,
+) {
+  for (const v of personal ? [selected] : b.units) {
+    const post = v.mind.perimeter
+    if (!post || post.center !== b.center || v.side !== selected.side || v.down || v.reserve) continue
+    const tint = v === selected ? cyan : gold
+    const { point, stop } = post
+    const angle = Math.atan2(point.y - stop.y, point.x - stop.x)
+    const reach = Math.min(8, distance(stop, point))
+    const end = { x: stop.x + reach * Math.cos(angle), y: stop.y + reach * Math.sin(angle) }
+    g.save()
+    g.lineWidth = (v === selected ? 2 : 1.4) / scale
+    g.strokeStyle = tint
+    if (distance(v, stop) > 0.25) {
+      g.beginPath()
+      g.moveTo(v.x, sy(v))
+      g.lineTo(stop.x, sy(stop))
+      g.setLineDash([4 / scale, 4 / scale])
+      g.stroke()
+      g.setLineDash([])
+    }
+    g.beginPath()
+    g.moveTo(stop.x, sy(stop))
+    for (const offset of [-0.23, 0, 0.23]) {
+      const p = {
+        x: stop.x + reach * Math.cos(angle + offset),
+        y: stop.y + reach * Math.sin(angle + offset),
+      }
+      g.lineTo(p.x, sy(p))
+    }
+    g.closePath()
+    g.fillStyle = tint + (v === selected ? '42' : '27')
+    g.fill()
+    g.stroke()
+    if (scale > 13 || v === selected) {
+      g.translate(end.x, sy(end))
+      g.scale(1 / scale, 1 / scale)
+      const label = last(v.s).toUpperCase() + ' · ' + bearing(b.center, point)
+      g.font = '600 11px Terminal, monospace'
+      g.textAlign = 'center'
+      const w = g.measureText(label).width + 12
+      g.fillStyle = '#07130efa'
+      g.fillRect(-w / 2, -9, w, 18)
+      g.fillStyle = tint
+      g.fillText(label, 0, 4)
+    }
+    g.restore()
+  }
+}
 export function annotate(
   g: Ctx,
   b: Battle,
@@ -192,6 +250,7 @@ export function annotate(
   sy: (p: Point) => number,
   perception: boolean,
 ) {
+  if (u.mind.perimeter && !u.down) perimeterMap(g, b, u, scale, sy, perception)
   const y = sy(u)
   g.save()
   const r = Math.max(1.92, 11 / scale)

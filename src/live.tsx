@@ -19,6 +19,7 @@ import type { FlightReview, MapShot } from './ballistics'
 import { originCall, activeCall } from './cooperation'
 import {
   medicalStops,
+  perimeterEvent,
   careEvent,
   fieldEvent,
   occurred,
@@ -199,7 +200,7 @@ export function Live({
     [stopped, pause] = useState(
       !!startPaused ||
         !!moment?.decision ||
-        (!replay && (exercise || b.plan.rescueDrill || record.tick > 0)),
+        (!replay && (exercise || b.plan.rescueDrill || b.plan.perimeterDrill || record.tick > 0)),
     )
   const [aiming, aim] = useState(false)
   const paused = stopped || aiming
@@ -451,19 +452,27 @@ export function Live({
   const { canvas: actors, figures, software } = useFigures()
   const tail = useRef(0)
   const opening = useRef(
-    !b.plan.field && !tape && !exercise && !b.plan.rescueDrill && !moment && b.tick === 0,
+    !b.plan.field &&
+      !tape &&
+      !exercise &&
+      !b.plan.rescueDrill &&
+      !b.plan.perimeterDrill &&
+      !moment &&
+      b.tick === 0,
   )
   const particles = useRef<HTMLCanvasElement>(null)
   const hud = useRef<HTMLCanvasElement>(null)
   const [, refresh] = useState(0)
   const overview = () =>
-    b.plan.rescueDrill
-      ? { x: 28, y: 16, zoom: 3.25 }
-      : rescue && !b.plan.field
-        ? { x: 21, y: 25, zoom: 2.35 }
-        : drill
-          ? { x: 16, y: 24.5, zoom: 4.5 }
-          : { x: 50, y: 25, zoom: b.bounds.zoom }
+    b.plan.perimeterDrill
+      ? { x: 22, y: 25, zoom: 2.8 }
+      : b.plan.rescueDrill
+        ? { x: 28, y: 16, zoom: 3.25 }
+        : rescue && !b.plan.field
+          ? { x: 21, y: 25, zoom: 2.35 }
+          : drill
+            ? { x: 16, y: 24.5, zoom: 4.5 }
+            : { x: 50, y: 25, zoom: b.bounds.zoom }
   const canvas = useRef<HTMLCanvasElement>(null),
     camera = useRef<Camera>(focus ? { x: 50, y: 25, zoom: 10.5 } : overview())
   const initial = useRef(record)
@@ -851,6 +860,17 @@ export function Live({
     ) {
       mark(undefined)
       requestReview((previous) => ({ tab: 'People', sequence: (previous?.sequence ?? 0) + 1 }))
+    }
+    if (found && stop === 'perimeter') {
+      const guard = perimeterEvent(b, subject.side)!
+      reset()
+      setPerception(false)
+      selectUnit(guard.s.id)
+      inspect(guard.side)
+      camera.current = { x: b.center.x, y: screenY(b, b.center), zoom: 2.55 }
+      reportMiss(undefined)
+      requestReview((previous) => ({ tab: 'Intent', sequence: (previous?.sequence ?? 0) + 1 }))
+      return
     }
     if (found && stop === 'flare') {
       reset()

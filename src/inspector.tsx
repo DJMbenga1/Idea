@@ -138,6 +138,16 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             <b>{m.weapon.mode}</b> · {m.weapon.reason}
           </small>
         )}
+        {m.perimeter && !u.down && (
+          <small>
+            <b>{m.perimeter.relief != null ? 'Taking over' : 'Perimeter'}</b> ·{' '}
+            {distance(u, m.perimeter.stop) > 0.2
+              ? Math.ceil(distance(u, m.perimeter.stop)) + ' m to position'
+              : m.perimeter.box
+                ? 'Behind cover'
+                : 'In position'}
+          </small>
+        )}
         {u.human.concern && !u.down && (
           <p className="fieldReaction">
             <b>{u.human.concern.event === 'Panic' ? 'Panic nearby' : 'Squadmate killed'}</b> ·{' '}
@@ -619,7 +629,8 @@ export function Inspector({
   const other = b.units.find((v) => v.s.id === partner && v !== u)
   const at = b.units.indexOf(u)
   const units = b.units
-  function shift(n: number) {
+  function shift(e: React.MouseEvent<HTMLButtonElement>, n: number) {
+    if (e.detail > 0) e.currentTarget.blur()
     choose(units[(at + n + units.length) % units.length])
   }
   return (
@@ -665,10 +676,10 @@ export function Inspector({
             ))}
           </select>
         </div>
-        <button aria-label="Previous soldier" onClick={() => shift(-1)}>
+        <button aria-label="Previous soldier" onClick={(e) => shift(e, -1)}>
           <ChevronLeft size={16} />
         </button>
-        <button aria-label="Next soldier" onClick={() => shift(1)}>
+        <button aria-label="Next soldier" onClick={(e) => shift(e, 1)}>
           <ChevronRight size={16} />
         </button>
       </div>
@@ -978,7 +989,13 @@ export function StudyControls({
   hasFlare: boolean
 }) {
   const [stop, setStop] = useState<Stop>(
-    medical ? 'pressure' : b.plan.rescueDrill ? 'rescue' : 'decision',
+    medical
+      ? 'pressure'
+      : b.plan.rescueDrill
+        ? 'rescue'
+        : b.plan.perimeterDrill
+          ? 'perimeter'
+          : 'decision',
   )
   return (
     <div className="studyControls">
@@ -1037,6 +1054,7 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter((s) => s !== 'perimeter' || (b.revision >= 41 && !!b.war && !b.plan.elimination))
               .filter((s) => s !== 'reminder' || !!u.reflection)
               .filter((s) => s !== 'lesson' || !!u.study)
               .filter((s) => s !== 'bond' || !!u.social?.links)

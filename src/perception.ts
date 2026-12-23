@@ -1,3 +1,4 @@
+import type { Post, WatchReport } from './perimeter'
 import { observeAllies, personalPriority, type Ally, type Watch } from './temperament'
 import { combatRole, targetFactors, type Suppression } from './combatRoles'
 import { confirmReport } from './social'
@@ -80,6 +81,8 @@ export function createMind() {
     weapon: undefined as import('./readiness').WeaponPlan | undefined,
     contacts: [] as Contact[],
     allies: [] as Ally[],
+    posts: new Map<number, WatchReport>(),
+    perimeter: undefined as Post | undefined,
     watch: undefined as Watch | undefined,
     nextGuard: 0,
     team: station(),

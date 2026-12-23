@@ -1,3 +1,4 @@
+import { observePost } from './perimeter'
 import { bond, takingRefuge } from './human'
 import { distance, sight, type Point } from './arena'
 import { eyeHeight } from './body'
@@ -77,6 +78,7 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
                       : undefined,
       guarding: v.mind.watch?.ally,
     })
+    if (b.revision >= 41) observePost(b, u, v, nearby[nearby.length - 1])
   }
 }
 
