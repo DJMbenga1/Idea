@@ -182,6 +182,7 @@
 }
 .operatorFix.chosen,
 .operatorFix:hover {
+  z-index: 1;
   color: #211e15;
   background: #ffd77a;
   outline: 1px solid #ffe7a2;
@@ -199,6 +200,7 @@
   border-style: solid;
 }
 .patrolFix {
+  z-index: 1;
   transform: translate(-50%, -50%) rotate(45deg);
   width: 13px;
   height: 13px;
@@ -367,6 +369,27 @@
 }
 .surveyGoal.future {
   border-style: dashed;
+}
+.surveyGoal.eastLabel {
+  margin-left: 36px;
+}
+.surveyGoal.westLabel {
+  margin-left: -36px;
+}
+.surveyGoal.eastLabel::before,
+.surveyGoal.westLabel::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 25px;
+  border-top: 2px solid currentColor;
+  box-shadow: 0 1px 1px #08180a;
+}
+.surveyGoal.eastLabel::before {
+  right: 100%;
+}
+.surveyGoal.westLabel::before {
+  left: 100%;
 }
 .routeBrief .conditional strong,
 .surveyGoal.conditional {

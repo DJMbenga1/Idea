@@ -398,6 +398,9 @@ export class Battle {
   get time() {
     return this.tick / hz
   }
+  get remainingTicks() {
+    return Math.max(0, Math.ceil(this.duration * hz) - this.tick)
+  }
   cut?: Cut
   war?: Warfare
   environment?: Environment

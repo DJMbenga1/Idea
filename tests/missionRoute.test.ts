@@ -10,7 +10,7 @@ import { orders, updateObjective } from '../src/operations'
 import { currentStop, routeHint } from '../src/routeBattle'
 import { defaults, fieldExercise, toPlan } from '../src/scenario'
 import { saveSector } from '../src/sector'
-import { Battle, hz, resume, type Unit } from '../src/sim'
+import { Battle, hz, limit, resume, tick, type Unit } from '../src/sim'
 import { onRoute } from '../src/siteTerrain'
 import { terrainFor } from '../src/terrain'
 import { fieldImpact } from '../src/world'
@@ -269,6 +269,19 @@ test('roadblocks follow the main road in all districts, including a blocked west
   }
 })
 
+test('a blocked mill road moves the intercept along the road before using open ground', () => {
+  const base = toPlan({ ...defaults(), map: 3, seed: 64786 })
+  const p = fieldExercise(base, 1, 0, 'Road interception')
+  const [lookout, east, west] = p.operation!.stops
+  assert.equal(east.y, 35)
+  assert.equal(west.y, 35)
+  assert.ok(east.x - west.x >= 28)
+  assert.ok(west.x - radius > deploymentStrip(new Battle(p)).right)
+  assert.ok(distance(lookout, east) >= 28 && distance(lookout, west) >= 28)
+  const { boxes } = terrainFor(p)
+  for (const roadblock of [east, west]) assert.ok(clear(boxes, roadblock, roadblock, 0, 1.4))
+})
+
 test('dispatch and signal contracts start in week two and earn local intelligence only on success', () => {
   const c = createCompany(1)
   while (c.day < 8) {
@@ -351,6 +364,67 @@ test('a contested signal can be recorded only on air, and the last burst is a ha
     occupy(b, 4, u)
     assert.equal(b.outcome, late ? 'Timed out' : 'Secured')
   }
+})
+
+test('Playground surveys still reach every stop when a tree covers the first grid point', () => {
+  for (const [map, site, tier, seed] of [
+    [2, 2, 6, 29],
+    [3, 1, 6, 100],
+    [1, 3, 4, 125],
+  ] as const) {
+    const base = toPlan({ ...defaults(), map, seed })
+    const p = fieldExercise(base, tier, site, 'Road interception')
+    const b = new Battle(p)
+    const stops = p.operation!.stops
+    assert.equal(stops.length, 3)
+    assert.ok(stops[0].x - radius - deploymentStrip(b).right >= 20)
+    assert.ok(b.units.every((u) => b.paths.find(u, stops[0]).length))
+    for (const [i, stop] of stops.entries()) {
+      assert.ok(clear(b.boxes, stop, stop, 0, 0.55))
+      if (i > 0) assert.ok(b.paths.find(stops[i - 1], stop).length)
+    }
+    assert.deepEqual(planOperation(JSON.parse(JSON.stringify(p))), p.operation)
+  }
+})
+
+test('the Playground finds gaps between custom barricades that fall between survey rows', () => {
+  const setup = defaults()
+  setup.map = 3
+  setup.seed = 7
+  setup.placements = [2, 11, 20, 29, 38, 47, 56, 65].map((y) => ({ x: 5, y, shape: 'vertical' }))
+  setup.placements.push({ x: 8, y: 68, shape: 'vertical' })
+  const base = toPlan(setup)
+  const p = fieldExercise(base, 1, 0, 'Road interception')
+  const b = new Battle(p)
+  assert.equal(terrainFor(p).boxes.length, terrainFor({ ...p, placements: [] }).boxes.length + 9)
+  assert.ok(b.paths.find({ x: 0, y: 35 }, b.center).length)
+  assert.equal(p.operation!.stops.length, 3)
+  assert.ok(p.operation!.stops.slice(1).every((stop) => stop.landmark === 'Road'))
+})
+
+test('resolving a long standoff reaches the signed deadline from deployment or a paused save', () => {
+  const setup = defaults()
+  for (const squad of setup.teams) {
+    squad.roster.length = 1
+    squad.order = 'Hold'
+  }
+  const plan = fieldExercise(toPlan(setup, true), 6, 0, 'Road interception')
+  const record = { plan, commands: [], tick: 0, rules: campaignRules }
+  const b = new Battle(plan)
+  assert.ok(b.duration > limit)
+  const resolve = (battle: Battle) => {
+    const frames = battle.remainingTicks
+    for (let i = 0; i < frames && !battle.outcome; i++) tick(battle, record)
+    assert.equal(battle.outcome, 'Timed out')
+    assert.equal(battle.time, battle.duration)
+    assert.equal(battle.remainingTicks, 0)
+  }
+  resolve(b)
+  const resumed = resume({ ...record, tick: limit * hz }, false)
+  assert.equal(resumed.outcome, undefined)
+  assert.equal(resumed.remainingTicks, (b.duration - limit) * hz)
+  resolve(resumed)
+  assert.deepEqual(resumed.events, b.events)
 })
 
 test('Playground exercises use campaign routes and win conditions without altering classic scenarios', () => {

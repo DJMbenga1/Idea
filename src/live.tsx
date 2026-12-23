@@ -51,7 +51,7 @@ import {
   Brain,
 } from 'lucide-react'
 import { draw, collapseCamera, coverCamera, flightCamera, pick, screenY, type Camera } from './view'
-import { Battle, captureTime, hz, limit, type Unit, type Event, tick, resume } from './sim'
+import { Battle, captureTime, hz, type Unit, type Event, tick, resume } from './sim'
 import { tunnelVision } from './human'
 import { cash, currentRules, weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
 import { Avatar, Modal, modes, explanation } from './ui'
@@ -937,7 +937,7 @@ export function Live({
   function skip() {
     scan(undefined)
     if (flight || collapse != null || plotted != null || signal != null) reset()
-    advance(limit * hz)
+    advance(b.remainingTicks)
     checkpoint()
     update()
   }

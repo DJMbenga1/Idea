@@ -125,28 +125,42 @@ function survey(plan: Plan) {
   // Roadblocks belong to the main through road, never to a parallel railway.
   const main = land && { roads: land.roads.slice(0, 1), rails: [], plots: [] }
   const homes = boxes.filter((o) => o.shell)
-  // Edited cover can surround the crossing. Survey Playground missions
-  // from the open western strip so every stop shares the squad’s approach.
+  // The western five metres are kept clear for deployment. Rounding the
+  // crossing back to a grid point can put it inside a tree at metre five.
   const origin = objective(false)
-  if (plan.adversary) origin.x -= 3 * Math.floor((origin.x - bounds.left - 3) / 3)
-  const pending = [origin]
-  const cell = (p: Point) => p.y * bounds.width + p.x
-  const visited = new Set([cell(pending[0])])
-  const points = []
-  for (let i = 0; i < pending.length; i++) {
-    const p = pending[i]
-    const { x, y } = p
-    for (const q of [
-      { x: x + 3, y },
-      { x: x - 3, y },
-      { x, y: y + 3 },
-      { x, y: y - 3 },
-    ]) {
-      const id = cell(q)
-      if (visited.has(id) || !bounds.contains(q, 3) || !clear(boxes, p, q, 0, 0.55)) continue
-      visited.add(id)
-      pending.push(q)
+  if (plan.adversary) {
+    origin.x -= 3 * Math.floor((origin.x - bounds.left - 3) / 3)
+    // Keep established Playground seeds on their original grid when possible.
+    if (!clear(boxes, origin, origin, 0, 0.55)) origin.x = bounds.left + 3
+  }
+  function flood(step: number) {
+    const pending = [origin]
+    const cell = (p: Point) => p.y * bounds.width + p.x
+    const visited = new Set([cell(origin)])
+    for (let i = 0; i < pending.length; i++) {
+      const p = pending[i]
+      const { x, y } = p
+      for (const q of [
+        { x: x + step, y },
+        { x: x - step, y },
+        { x, y: y + step },
+        { x, y: y - step },
+      ]) {
+        const id = cell(q)
+        if (visited.has(id) || !bounds.contains(q, 3) || !clear(boxes, p, q, 0, 0.55)) continue
+        visited.add(id)
+        pending.push(q)
+      }
     }
+    return pending
+  }
+  // Custom barricades can leave walkable openings between coarse grid rows.
+  // Refine the survey only when the first pass misses the far deployment lane.
+  let reached = flood(3)
+  if (plan.adversary && !reached.some((p) => p.x >= bounds.right - 5)) reached = flood(1)
+  const points = []
+  for (const p of reached) {
+    const { x, y } = p
     if (x < 20 || !bounds.contains(p, 10) || !clear(boxes, p, p, 0, 1.4)) continue
     const road = land ? onRoute(land, { x, y, w: 0, d: 0 }) : Math.abs(y - 35) < 3
     const rail = land?.rails.some((v) => Math.abs(v - y) <= 2)
@@ -220,6 +234,16 @@ export function planOperation(plan: Plan): Operation | undefined {
         best = score
         pick = p
       }
+    }
+    // A stack of crates can block every road sample in the preferred
+    // stretch. Follow the through road before accepting an off-road stop.
+    if (ground === 'highway' && !pick?.value.highway) {
+      const road = points.filter((p) => p.value.highway && p.x >= 29)
+      const west = Math.min(...road.map((p) => p.x))
+      const alternate = road
+        .filter((p) => (previous ? p.x <= previous.x - 28 : p.x >= west + 28))
+        .sort((a, b) => distance(a, target) - distance(b, target))[0]
+      if (alternate) pick = alternate
     }
     // A narrow lane can be fully occupied by a settlement. Widen the search
     // while keeping the starting distance and the gap between stops intact.

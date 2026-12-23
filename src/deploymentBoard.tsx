@@ -102,6 +102,7 @@ export function DeploymentBoard({
   )
   const [error, report] = useState('')
   const [cursor, point] = useState<Point>()
+  const [mapSize, measure] = useState({ width: 0, height: 0 })
   const [lens, zoom] = useState({ factor: 1, left: 0, top: 0 })
   const count = placed.filter(Boolean).length
   const ready = count === squad.length
@@ -111,6 +112,19 @@ export function DeploymentBoard({
     left: ((p.x - bounds.left) / bounds.width) * 100 + '%',
     top: ((screenY(b, p) * 1.4 - bounds.top) / bounds.height) * 100 + '%',
   })
+  // Leave the diamond at the actual spawn. Only confirmed reports may
+  // displace a label, or a shifted checkpoint could reveal a hidden patrol.
+  function labelSide(p: Point) {
+    if (intel !== 2 || !mapSize.width) return ''
+    const nearby = reports
+      .filter(
+        (q) => (Math.abs(screenY(b, q) - screenY(b, p)) * 1.4 * mapSize.height) / bounds.height < 24,
+      )
+      .map((q) => ((q.x - p.x) * mapSize.width) / bounds.width)
+    if (!nearby.some((x) => Math.abs(x) < 24)) return ''
+    const gap = (offset: number) => Math.min(...nearby.map((x) => Math.abs(x - offset)))
+    return gap(-36) > gap(36) ? ' westLabel' : ' eastLabel'
+  }
   const others = placed.filter((p, i): p is Point => !!p && i !== selected)
   const issue = cursor && placementError(b, cursor, others)
   const current = squad[selected]
@@ -120,8 +134,21 @@ export function DeploymentBoard({
   useEffect(() => {
     const el = dialog.current!
     el.showModal()
-    return () => el.close()
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      measure({ width, height })
+    })
+    observer.observe(map.current!)
+    return () => {
+      observer.disconnect()
+      el.close()
+    }
   }, [])
+  useEffect(() => {
+    dialog.current
+      ?.querySelector('.deploymentRoster [aria-pressed="true"]')
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
   function magnify(multiplier: number, x = 0.15, y = 0.5) {
     zoom((old) => {
       const factor = clamp(old.factor * multiplier, 1, 4)
@@ -323,7 +350,7 @@ export function DeploymentBoard({
                 ))}
               {!b.crew.length && !plan.elimination && (
                 <span
-                  className={plan.operation ? 'surveyGoal active' : 'surveyGoal'}
+                  className={'surveyGoal' + (plan.operation ? ' active' : '') + labelSide(b.center)}
                   style={project(b.center)}
                 >
                   {b.war?.current.zone ?? 'A'}
@@ -335,7 +362,9 @@ export function DeploymentBoard({
                     <span
                       key={i}
                       className={
-                        'surveyGoal future' + (conditionalStop(plan.operation!, i) ? ' conditional' : '')
+                        'surveyGoal future' +
+                        labelSide(p) +
+                        (conditionalStop(plan.operation!, i) ? ' conditional' : '')
                       }
                       style={project(p)}
                       title={p.name}
@@ -401,6 +430,7 @@ export function DeploymentBoard({
             onClick={() => {
               place(fillPositions(b, placed))
               choose(selected)
+              map.current?.focus({ preventScroll: true })
             }}
             disabled={ready}
           >
@@ -410,6 +440,7 @@ export function DeploymentBoard({
             onClick={() => {
               place(squad.map(() => undefined))
               choose(0)
+              map.current?.focus({ preventScroll: true })
             }}
             disabled={!count}
           >
