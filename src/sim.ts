@@ -87,6 +87,7 @@ import {
 } from './model'
 import { arena, objective, Paths, distance, clear, altitude, sight, type Box, type Point } from './arena'
 import { advanceRounds, fly, vitals, type Impact } from './physics'
+import { checkingFlank } from './attention'
 import { createMind, maintain, note, type Message, type Source } from './perception'
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
@@ -711,6 +712,7 @@ export class Battle {
     if (this.revision >= 30 && !mission.rescue && !plan.triageDrill) this.war = new Warfare(this)
     if (plan.field) deployField(this)
     for (const u of this.units) {
+      if (this.revision >= 42) u.mind.headTurn = 0
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s, this.revision >= 24)
         if (this.revision >= 26) u.reflection = fieldOutlook()
@@ -1078,7 +1080,21 @@ export class Battle {
         u.duckUntil > this.time)
     )
       u.suppression = undefined
-    const aligned = (!v || this.time >= u.mind.readyAt) && turn(u, u.suppression ?? lookAt(this, u), dt)
+    const check = checkingFlank(this, u)
+    const previousLook = u.mind.headTurn
+    const scanningAhead = !v && !u.suppression && u.mind.team.covering == null
+    const aligned =
+      (!v || !!check || this.time >= u.mind.readyAt) &&
+      turn(u, check ?? u.suppression ?? lookAt(this, u), dt, scanningAhead || !!check)
+    if (
+      previousLook != null &&
+      u.moving &&
+      scanningAhead &&
+      Math.abs(previousLook) < 0.58 &&
+      Math.abs(u.mind.headTurn!) >= 0.58 &&
+      this.time - u.mind.glanceAt > 0.7
+    )
+      u.mind.glanceAt = this.time
     u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : u.cover ? 'In cover' : 'Holding'
     if (watch && !v && !u.pinned) u.state = u.moving ? 'Taking position' : 'Watching perimeter'
     if (u.moving && retreating) u.state = 'Withdrawing'
@@ -1119,6 +1135,10 @@ export class Battle {
       return
     }
     if (u.pinned || (u.mind.refuge?.purpose === 'Reload' && u.mind.refuge.moving)) return
+    if (check) {
+      u.state = 'Checking flank'
+      return
+    }
     if (!v) {
       if (u.suppression) {
         const point = u.suppression

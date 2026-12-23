@@ -3,6 +3,7 @@ import { secondThoughts } from './outlook'
 import { orient } from './drills'
 import { edge } from './attributes'
 import { clamp } from './model'
+import { gaze } from './body'
 import type { Battle, Unit } from './sim'
 import type { Contact, Option } from './perception'
 
@@ -171,7 +172,7 @@ export function beginResponse(b: Battle, u: Unit, c: Contact, choices: number) {
   finishResponse(b, u, 'Switched')
   const switching = !!u.target
   const familiar = c.lastLost != null && b.time - c.lastLost < 2.4
-  const peripheral = Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - u.face) < 0.54
+  const peripheral = Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - gaze(u)) < 0.54
   const anticipated = familiar || c.cued
   const reason = familiar
     ? 'Reacquired'

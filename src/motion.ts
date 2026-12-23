@@ -58,7 +58,14 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
     (0.65 + 0.35 * u.balance) *
     (1 - impairment(u, 'leg') * 0.4)
   const d = p ? distance(u, p) : 0
-  const speed = p && d > 0.001 ? Math.min(stride(b, u, p, d, load), Math.sqrt(2 * acceleration * d)) : 0
+  let speed = p && d > 0.001 ? Math.min(stride(b, u, p, d, load), Math.sqrt(2 * acceleration * d)) : 0
+  if (b.revision >= 42 && p && speed) {
+    // Backpedal to keep a threat in sight. Looking aside with the head alone
+    // costs no speed. Braking still uses the normal acceleration budget.
+    const forward = ((p.x - u.x) * Math.cos(u.face) + (p.y - u.y) * Math.sin(u.face)) / d
+    const back = 1.05 + u.s.stats.Fitness * 0.025
+    speed = Math.min(speed, back + Math.max(0, forward + 0.65) * 1.8)
+  }
   const next = speed && p ? spacedStep(b, u, p, d, Math.min(d, speed * dt)) : undefined
   if (p && !next && u.path[0] === p && d > 0.001) {
     if (u.mind.yieldSince < 0) u.mind.yieldSince = b.time

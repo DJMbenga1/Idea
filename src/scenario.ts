@@ -184,7 +184,7 @@ export function breachDrill(): Setup {
 }
 export function rallyDrill() {
   const setup = defaults({ light: 'Day', weather: 'Clear' })
-  setup.seed = 42823
+  setup.seed = 42842
   setup.teams[0].roster[1].morale = 15
   return setup
 }

@@ -43,7 +43,8 @@ import { type Battle, type Unit, hz } from './sim'
 import { Analysis, timecode } from './analysis'
 import { last, weapons } from './model'
 import { condition, injuryName, bloodLossRate } from './care'
-import { bearing, senses, tag, currentContact, reaction } from './perception'
+import { gaze } from './body'
+import { bearing, compass, senses, tag, currentContact, reaction } from './perception'
 import { tendencies } from './temperament'
 import { intention, personalities } from './judgment'
 import './inspector.css'
@@ -407,6 +408,12 @@ function Contacts({
             <b>{reaction(u).toFixed(2)}s</b>Base delay
           </div>
         </div>
+        {b.revision >= 42 && !u.down && (
+          <div className="mindLine">
+            <span style={{ color: '#7ce3d9' }}>Looking {compass(gaze(u))}</span>
+            <span className="gold">Facing {compass(u.face)}</span>
+          </div>
+        )}
         {b.environment && !u.down && (
           <>
             <div className="mindLine">
@@ -1073,6 +1080,7 @@ export function StudyControls({
             onChange={(e) => setStop(e.target.value as Stop)}
           >
             {(medical ? medicalStops : stops)
+              .filter((s) => s !== 'glance' || b.revision >= 42)
               .filter((s) => s !== 'perimeter' || (b.revision >= 41 && !!b.war && !b.plan.elimination))
               .filter((s) => s !== 'reminder' || !!u.reflection)
               .filter((s) => s !== 'lesson' || !!u.study)

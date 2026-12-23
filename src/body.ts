@@ -42,10 +42,20 @@ export const aimHeight = (u: Unit, time: number) => height(u, time, center)
 // The detailed figure and the collision rig use identical angles and scale.
 export const faceIndex = (id: number) =>
   [0, 4, 5, 10, 12].includes(id) ? 0 : [3, 14].includes(id) ? 1 : id === 9 ? 3 : 2
+// In older recordings the head motion is cosmetic. New observers actually
+// look along the head angle. The barrel and body still follow u.face.
+export function gaze(u: Unit) {
+  return u.face + (u.down || u.aid?.started ? 0 : (u.mind.headTurn ?? 0))
+}
 export function headPose(u: Unit, time: number) {
   const treating = u.aid?.started
   const alert = u.human.response?.kind !== 'Frozen' && !u.target && !u.down && !treating && u.travel > 0
-  const scan = alert ? Math.sin(time * 1.9 + u.s.id) * 0.26 + Math.sin(time * 3) * 0.065 : 0
+  const scan =
+    u.mind.headTurn != null
+      ? gaze(u) - u.face
+      : alert
+        ? Math.sin(time * 1.9 + u.s.id) * 0.26 + Math.sin(time * 3) * 0.065
+        : 0
   const tilt = treating
     ? -0.48 + Math.sin(time * 5) * 0.055
     : u.stunnedUntil > time

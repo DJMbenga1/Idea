@@ -2,7 +2,7 @@ import { original } from './bounds'
 import { visibleFraction } from './environment'
 import { sameLevel } from './evidence'
 import { clear, distance, inside, sight, type Point } from './arena'
-import { eyeHeight } from './body'
+import { eyeHeight, gaze } from './body'
 import { clamp } from './model'
 import { experience, note } from './psychology'
 import type { Contact } from './perception'
@@ -80,7 +80,7 @@ export function updateAreas(b: Battle, u: Unit, range: number) {
       dy = Math.cos(angle) * 4
     const checked =
       distance(u, s) < range * 0.72 * visibleFraction(b, u, s, eyeHeight(u, b.time), 0.6) &&
-      Math.cos(angle - u.face) > 0.86 &&
+      Math.cos(angle - gaze(u)) > 0.86 &&
       [-1, 0, 1].every((i) =>
         sight(
           b.boxes,
@@ -107,7 +107,7 @@ export function updateAreas(b: Battle, u: Unit, range: number) {
     (s) =>
       relevance(s, b.time) > 0.1 &&
       distance(u, s) < range &&
-      Math.cos(Math.atan2(s.y - u.y, s.x - u.x) - u.face) > -0.38,
+      Math.cos(Math.atan2(s.y - u.y, s.x - u.x) - gaze(u)) > -0.38,
   )
   if (!point) return
   m.recheck = point
