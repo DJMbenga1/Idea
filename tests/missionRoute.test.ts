@@ -229,6 +229,23 @@ test('a soldier in a sealed room cannot collect film, load buses or arm charges 
   }
 })
 
+test('operators taking refuge cannot secure a checkpoint until they regroup', () => {
+  for (const kind of ['Broken', 'Fleeing'] as const) {
+    const b = routed('Evacuation')
+    const u = b.allies[0]
+    for (const other of b.units) if (other !== u) other.down = true
+    Object.assign(u, b.center)
+    u.human.response = { kind, at: 0, until: 2 / hz, detail: 'Under fire' }
+    b.step()
+    assert.ok(inObjective(b, u))
+    assert.equal(b.progress[0], 0)
+    assert.equal(b.war!.current.alone[0], 0)
+    b.step()
+    assert.ok(b.progress[0] > 0)
+    assert.equal(b.war!.current.alone[0], 1 / hz)
+  }
+})
+
 test('only an accessible patrol contests a checkpoint and only an accessible operator can clear a road', () => {
   const b = new Battle(
     draft('Evacuation', {
@@ -782,8 +799,14 @@ test('Playground exercises use campaign routes and win conditions without alteri
   assert.equal(classic.playgroundResult, 'Draw')
 })
 
-// Keep the original four victories as replay fixtures. Squad AI changes who
-// reaches a checkpoint first, so also exercise live wins under current rules.
+// Keep the original victories and mixed patrol recordings as replay fixtures.
+// Squad AI changes who arrives first, so also test live wins under current rules.
+const patrolWins = [
+  [1, 4, 'Demolition raid'],
+  [1, 6, 'Supply drop'],
+  [3, 12, 'Signal hunt'],
+  [3, 11, 'Road interception'],
+] as const
 for (const [rules, cases] of [
   [
     '0.10.0',
@@ -794,15 +817,8 @@ for (const [rules, cases] of [
       [1, 13, 'Road interception'],
     ],
   ],
-  [
-    campaignRules,
-    [
-      [1, 4, 'Demolition raid'],
-      [1, 6, 'Supply drop'],
-      [3, 12, 'Signal hunt'],
-      [3, 11, 'Road interception'],
-    ],
-  ],
+  ['0.12.2', patrolWins],
+  [campaignRules, patrolWins],
 ] as const) {
   test(`v${rules} opening squads win timed contracts and replay through the final checkpoint`, () => {
     for (const [seed, day, task] of cases) {

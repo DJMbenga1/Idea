@@ -52,6 +52,7 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
     if (u.attacker && u.attacker.side !== u.side) u.attacker.kills++
   }
   u.human.response = undefined
+  if (b.revision >= 39) u.human.rally = undefined
   if (first) {
     cancelAid(b, u)
     u.fell = b.time

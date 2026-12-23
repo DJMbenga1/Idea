@@ -1,3 +1,4 @@
+import { bond, takingRefuge } from './human'
 import { distance, sight, type Point } from './arena'
 import { eyeHeight } from './body'
 import { visibleFraction } from './environment'
@@ -11,6 +12,7 @@ export type Ally = Point & {
   face: number
   busy?: keyof typeof tasks
   guarding?: number
+  bond?: number
 }
 const tasks = {
   drag: 'moving a casualty',
@@ -18,6 +20,8 @@ const tasks = {
   jam: 'clearing a jam',
   reload: 'reloading',
   pinned: 'pinned down',
+  panic: 'trying to regain composure',
+  wounded: 'bleeding',
 }
 export type Watch = {
   point: Point
@@ -54,17 +58,23 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
       y: v.y,
       lift: v.lift,
       face: v.face,
-      busy: v.drag
-        ? 'drag'
-        : v.aid?.started
-          ? 'aid'
-          : v.jam
-            ? 'jam'
-            : v.reload
-              ? 'reload'
-              : v.pinned
-                ? 'pinned'
-                : undefined,
+      bond: b.revision >= 39 ? bond(b, u, v) : undefined,
+      busy:
+        b.revision >= 39 && (v.panickedUntil > b.time || takingRefuge(v))
+          ? 'panic'
+          : b.revision >= 39 && v.bleeding > 0.05
+            ? 'wounded'
+            : v.drag
+              ? 'drag'
+              : v.aid?.started
+                ? 'aid'
+                : v.jam
+                  ? 'jam'
+                  : v.reload
+                    ? 'reload'
+                    : v.pinned
+                      ? 'pinned'
+                      : undefined,
       guarding: v.mind.watch?.ally,
     })
   }
@@ -98,15 +108,27 @@ export function personalPriority(
 ): Record<string, number> {
   if (obstructed) return {}
   const empathy = u.social?.values.Empathy ?? 50
-  if (firing && (u.trait === 'Protective' || empathy >= 70)) {
+  if (firing) {
+    let best: Ally | undefined,
+      score = 0
     for (const mate of u.mind.allies) {
+      const close = (mate.bond ?? 0) >= 60
+      if (!close && u.trait !== 'Protective' && empathy < 70) continue
       const angle = Math.atan2(mate.y - v.y, mate.x - v.x)
       if (Math.cos(v.face - angle) < 0.978 || !sight(b.boxes, b.terrain, v, mate, 1.4, 1.1)) continue
-      return {
-        ['Fire toward ' + mate.name]:
-          (u.trait === 'Protective' ? 14 : 5) + (mate.busy ? 6 : 0) + empathy * 0.08,
+      const loyalty = close ? (mate.bond! - 40) * (u.trait === 'Cautious' ? 0.12 : 0.32) : 0
+      const urgency =
+        (u.trait === 'Protective' ? 14 : 5) +
+        (mate.busy ? (b.revision >= 38 && u.trait === 'Protective' ? 14 : 6) : 0) +
+        empathy * 0.08 +
+        loyalty
+      if (urgency > score) {
+        best = mate
+        score = urgency
       }
+      if (b.revision < 39) break
     }
+    if (best) return { ['Fire toward ' + best.name]: score }
   }
   switch (u.trait) {
     case 'Watchful': {
@@ -191,14 +213,24 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
     if (!seen || seen.busy) return prev
   }
   const { Empathy = 50, Cooperation = 50 } = u.social?.values ?? {}
-  const helpful = u.trait === 'Protective' || Empathy * 0.65 + Cooperation * 0.35 >= 68
-  if (helpful && b.time >= m.nextGuard) {
+  const willingness = Empathy * 0.65 + Cooperation * 0.35
+  const helpful = u.trait === 'Protective' || willingness >= 68
+  if (b.time >= m.nextGuard) {
     let best: Ally | undefined
     let top = -Infinity
     for (const a of m.allies) {
       const d = distance(u, a)
-      if (!a.busy || d > 6 + Empathy * 0.1 || m.allies.some((v) => v.guarding === a.id)) continue
-      const score = (a.id === u.s.partner ? 5 : 0) + (a.busy === 'aid' || a.busy === 'drag' ? 6 : 0) - d
+      const distress = a.busy === 'panic' || a.busy === 'wounded'
+      const loyalty = (a.bond ?? 0) >= 60 ? a.bond! * 0.45 : 0
+      if (!helpful && (!loyalty || willingness + loyalty + (distress ? 14 : 0) < 68)) continue
+      if (!a.busy || d > 6 + Empathy * 0.1 + loyalty * 0.08 || m.allies.some((v) => v.guarding === a.id))
+        continue
+      const score =
+        (a.id === u.s.partner ? 5 : 0) +
+        (a.busy === 'aid' || a.busy === 'drag' ? 6 : 0) +
+        (distress ? 9 : 0) +
+        loyalty * 0.35 -
+        d
       if (score > top) {
         best = a
         top = score
@@ -212,7 +244,13 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
           point,
           ally: best.id,
           until,
-          reason: best.name + ' is ' + tasks[best.busy] + '. Watch the approach',
+          reason:
+            best.name +
+            ' is ' +
+            tasks[best.busy] +
+            '. ' +
+            ((best.bond ?? 0) >= 60 ? 'Close friend · bond ' + Math.round(best.bond!) + '%. ' : '') +
+            'Watch the approach',
         }
       }
     }

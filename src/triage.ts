@@ -42,8 +42,57 @@ export function waiting(b: Battle, u: Unit) {
         distance(u, p) <= 2.5 ||
         u.mind.witnessed.has(p.s.id) ||
         b.time - (u.squad.casualties.get(p.s.id) ?? -Infinity) < 10) &&
+      !p.draggedBy &&
       !b.units.some((v) => v.aid?.patient === p),
   )
+}
+
+function initialCasualty(p: Unit, bleeding: number, blood: number, fell: number) {
+  Object.assign(p, {
+    down: true,
+    fell,
+    trauma: 1.08,
+    bleeding,
+    blood,
+    pain: 60,
+    conscious: 8,
+    injury: 'leg',
+    state: 'Bleeding out',
+  })
+  p.wounds.push({
+    part: 'leg',
+    limb: 'left leg',
+    time: 0,
+    severity: 0.7,
+    bleed: bleeding,
+    blunt: false,
+    dressed: false,
+    angle: 0,
+  })
+}
+
+// Start beside a wounded squadmate in the open. Contact, requests, choice
+// of cover and the response to the injury all run through ordinary decisions.
+export function beginRescueDrill(b: Battle) {
+  const [medic, patient, guard, marksman, rifleman] = b.units
+  for (const [u, x, y] of [
+    [medic, 22.2, 24.5],
+    [patient, 22, 23.4],
+    [guard, 19, 19],
+    [marksman, 39, 23],
+    [rifleman, 51, 40],
+  ] as const) {
+    Object.assign(u, {
+      x,
+      y,
+      goal: { x, y },
+      face: u.side ? Math.PI : 0,
+      post: undefined,
+      lift: undefined,
+    })
+  }
+  initialCasualty(patient, 1, 78, 0)
+  b.log('Rescue drill · ' + last(patient.s) + ' is wounded in the open.', 'neutral', patient)
 }
 
 export function beginDrill(b: Battle) {
@@ -53,29 +102,8 @@ export function beginDrill(b: Battle) {
   for (const p of [near, far]) {
     const urgent = p === far
     const bleeding = urgent ? 2 : 1
-    Object.assign(p, {
-      x: urgent ? 21 : 16,
-      y: urgent ? 37 : 33,
-      down: true,
-      fell: -2,
-      trauma: 1.08,
-      bleeding,
-      blood: urgent ? 49 : 65,
-      pain: 60,
-      conscious: 8,
-      injury: 'leg',
-      state: 'Bleeding out',
-    })
-    p.wounds.push({
-      part: 'leg',
-      limb: 'left leg',
-      time: 0,
-      severity: 0.7,
-      bleed: bleeding,
-      blunt: false,
-      dressed: false,
-      angle: 0,
-    })
+    Object.assign(p, { x: urgent ? 21 : 16, y: urgent ? 37 : 33 })
+    initialCasualty(p, bleeding, urgent ? 49 : 65, -2)
     medic.mind.witnessed.add(p.s.id)
   }
   b.log('Triage drill · Stabilize and evacuate both casualties in 60 seconds.', 'neutral', medic)
@@ -89,6 +117,9 @@ export function drillResult(b: Battle) {
 export function careHistory(p: Unit, team: Unit[]) {
   const entries: string[] = []
   const actor = (id: number | undefined) => team.find((v) => v.side === p.side && v.s.id === id)
+  const carrier = actor(p.shelteredBy)
+  if (carrier && p.shelteredAt != null)
+    entries.push(timecode(p.shelteredAt) + ' · Pulled to cover by ' + last(carrier.s))
   const helper = actor(p.treatedBy)
   const rescuer = actor(p.evacuatedBy)
   if (helper && p.treatedAt != null)

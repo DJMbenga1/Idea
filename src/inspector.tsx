@@ -133,9 +133,33 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             {fieldKit(b, u)} · Dressings {Number(u.kit) + u.sparesMedical} · Evacuations {u.evacuations}
           </small>
         )}
+        {m.weapon && !u.down && (
+          <small>
+            <b>{m.weapon.mode}</b> · {m.weapon.reason}
+          </small>
+        )}
+        {u.human.concern && !u.down && (
+          <p className="fieldReaction">
+            <b>{u.human.concern.event === 'Panic' ? 'Panic nearby' : 'Squadmate killed'}</b> ·{' '}
+            {u.human.concern.detail}
+          </p>
+        )}
+        {u.human.steadied && !u.down && (
+          <p className="fieldReaction">
+            <b>Steadied by {u.human.steadied.by}</b> · Recovery {u.human.steadied.saved.toFixed(1)} s
+            sooner.
+          </p>
+        )}
+        {u.human.momentum && !u.down && (
+          <p className="fieldReaction">
+            <b>{u.human.momentum.reckless ? 'Overconfident' : 'Confident'}</b> ·{' '}
+            {u.human.momentum.detail}
+          </p>
+        )}
         {u.drag && (
           <small>
-            Evacuation · {last(u.drag.patient.s)} · {Math.ceil(distance(u, u.drag.exit))} m to collection
+            {u.drag.rescue ? 'Rescue' : 'Evacuation'} · {last(u.drag.patient.s)} ·{' '}
+            {Math.ceil(distance(u, u.drag.exit))} m to {u.drag.rescue ? 'cover' : 'collection'}
           </small>
         )}
         {delayed && <small>Ready in {(m.readyAt - b.time).toFixed(2)}s</small>}
@@ -215,6 +239,19 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         {u.compression && <p className="injuryDetail">Pressure applied · Blood loss reduced 65%</p>}
         {aid?.started && (
           <Meter name="First aid" value={(100 * aid.elapsed) / aid.duration} color="var(--green)" />
+        )}
+        {b.revision >= 38 && (
+          <>
+            <Meter
+              name="Morale"
+              value={u.s.morale}
+              color={u.s.morale < 45 ? 'var(--red)' : 'var(--gold)'}
+            />
+            <div className="mindLine">
+              <span>{u.s.kills} career kills</span>
+              <span>{u.human.confirmed ?? 0} confirmed here</span>
+            </div>
+          </>
         )}
         <Meter name="Confidence" value={u.down ? 0 : m.confidence} color="var(--aqua)" />
         <Meter name="Stress" value={u.stress} color="var(--red)" />
@@ -940,7 +977,9 @@ export function StudyControls({
   furthest: number
   hasFlare: boolean
 }) {
-  const [stop, setStop] = useState<Stop>(medical ? 'pressure' : 'decision')
+  const [stop, setStop] = useState<Stop>(
+    medical ? 'pressure' : b.plan.rescueDrill ? 'rescue' : 'decision',
+  )
   return (
     <div className="studyControls">
       <span className="fineTime">
@@ -975,7 +1014,11 @@ export function StudyControls({
               b.time >= (b.environment?.conditions.front?.start ?? 0) + crossing) ||
             (u.down && stop !== 'command' && !fieldEvent(stop))
           }
-          onClick={() => next(stop)}
+          onClick={(e) => {
+            // Restore the battlefield Space shortcut after a mouse click.
+            if (e.detail > 0) e.currentTarget.blur()
+            next(stop)
+          }}
           title={
             fieldEvent(stop)
               ? 'Find the next ' + stop + ' anywhere on the field'
@@ -1011,7 +1054,11 @@ export function StudyControls({
               .filter(
                 (s) =>
                   !medicalStops.includes(s) ||
-                  (s === 'evacuation' ? b.revision >= 13 : b.revision >= 14),
+                  (s === 'rescue'
+                    ? b.revision >= 40
+                    : s === 'evacuation'
+                      ? b.revision >= 13
+                      : b.revision >= 14),
               )
               .map((s) => (
                 <option key={s} value={s}>

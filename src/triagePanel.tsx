@@ -154,9 +154,13 @@ export function TriagePanel({
                         : aid.started
                           ? 'Treating'
                           : 'On the way'
-                      : helper.drag?.linked
-                        ? 'Evacuating'
-                        : 'Collecting'}
+                      : helper.drag?.rescue
+                        ? helper.drag.linked
+                          ? 'Pulling to cover'
+                          : helper.state
+                        : helper.drag?.linked
+                          ? 'Evacuating'
+                          : 'Collecting'}
                     {aid?.started && <b>{(aid.duration - aid.elapsed).toFixed(1)}s</b>}
                   </div>
                   {aid?.started && (

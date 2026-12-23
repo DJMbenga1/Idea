@@ -1,6 +1,8 @@
+import { aggression, chooseWeapon, seekSafety } from './readiness'
+import { confidenceBonus } from './human'
+import { chooseWatch } from './temperament'
 import { flankSweep, rifleDuty, rifleman } from './rifleman'
 import { combatRole, watchFromRear, suppressing } from './combatRoles'
-import { chooseWatch } from './temperament'
 import { recallDrill, applied, aftereffect, witnessed } from './drills'
 import { memoryOf, strength, preference } from './impressions'
 import { beginReload } from './feed'
@@ -59,6 +61,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const incoming = now - u.lastThreat < 2.3,
     injured = now - u.woundTime < 4.8 || u.bleeding > 0.28
   const fighting = u.human.response?.kind === 'Fighting back'
+  const modern = b.revision >= 38
+  const grief = u.human.response?.kind === 'Grieving'
+  const risk = modern ? aggression(b, u) : 0
   const retreat = u.human.fear > 45 || u.human.shock > 25 || u.human.exhaustion > 60
   const danger = retreat || injured || incoming || u.stress > 38 || !!u.reload || u.mag === 0
   const veteran = experience(u),
@@ -97,6 +102,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     clamp(
       18 +
         u.s.morale * 0.23 +
+        (modern ? confidenceBonus(u) - (grief ? 10 : 0) : 0) +
         u.s.stats.Composure * 1.6 +
         veteran * 11 +
         (supported ? 5 : 0) +
@@ -109,7 +115,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         (u.mag + u.ammo === 0 ? 34 : u.mag <= gun.burst ? 9 : 0),
     ),
   )
-  if (
+  const topOff =
     !u.target &&
     !covering &&
     u.mag > 0 &&
@@ -120,9 +126,11 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !incoming &&
     now - u.lastShot > 2.4 &&
     u.mag / (u.inserted?.capacity ?? gun.mag) <
-      (prepare ? 0.5 : bold ? 0.15 : watch || protective ? 0.24 : 0.31) &&
-    beginReload(b, u, 3.45 - u.s.stats.Fieldcraft * 0.06)
-  ) {
+      (prepare ? 0.5 : bold ? 0.15 : watch || protective ? 0.24 : 0.31)
+  if (modern) {
+    m.weapon = chooseWeapon(b, u)
+    if (seekSafety(b, u, topOff)) return
+  } else if (topOff && beginReload(b, u, 3.45 - u.s.stats.Fieldcraft * 0.06)) {
     note(b, u, 'Action', 'Early reload', u.mag + ' rounds left and no visible threat.')
   }
   const fresh =
@@ -178,6 +186,45 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     if (!interrupted && !m.bias && now - m.chosenAt < 1.8) {
       if (previous === title) factors['Continue current plan'] = settling ? 10 : 5
       else if (m.previousPlan === title && settling) factors['Just left this plan'] = -7
+    }
+    const concern = u.human.concern
+    if (
+      concern &&
+      !grief &&
+      !risk &&
+      !urgent &&
+      !covering &&
+      !committed &&
+      !u.post &&
+      !u.aid &&
+      b.war?.retreat?.side !== u.side
+    ) {
+      const cue = concern.event === 'Loss' ? 'Squadmate killed' : 'Panic nearby'
+      if (title === 'Advance' && !bold) factors[cue] = cautious ? -18 : -9
+      if (title === 'Seek cover' || title === 'Use cover') factors[cue] = cautious ? 19 : bold ? 0 : 8
+      if (title === 'Watch teammate' && protective) factors[cue] = 14
+      if (title === 'Hold position' && u.trait === 'Methodical') factors[cue] = 16
+      if (title === 'Check contact' || title === 'Recheck sector') factors[cue] = watch ? 19 : 5
+      if (title.startsWith('Engage') && !danger && !u.pinned && !u.jam)
+        factors[cue] = bold ? 18 : protective ? 12 : cautious ? 0 : 7
+    }
+    if (grief) {
+      if (title === 'Advance') factors['Lost a friend'] = -12
+      if (title === 'Seek cover' || title === 'Use cover') factors['Lost a friend'] = 12
+    }
+    if (
+      risk &&
+      !danger &&
+      !covering &&
+      !support &&
+      !u.post &&
+      mode !== 'Hold' &&
+      contact?.visible &&
+      distance(u, contact) > 9
+    ) {
+      const reason = risk === 2 ? 'Reckless attack' : 'Overconfidence'
+      if (title === 'Advance') factors[reason] = risk === 2 ? 70 : 43
+      if (title === 'Seek cover' || title === 'Use cover') factors[reason] = risk === 2 ? -48 : -25
     }
     if (retreat && contact) {
       if (title === 'Advance') factors['Self-preservation'] = -24
@@ -454,7 +501,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     })
   }
   if (u.target && contact && !lowAmmo) {
-    const suppress = suppressing(b, u, u.target)
+    const suppress = modern ? m.weapon?.mode === 'Suppress contact' : suppressing(b, u, u.target)
     const reason = coverPush
       ? 'Keep firing while a teammate moves.'
       : suppress
@@ -471,11 +518,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     add(
       'Engage ' + tag(contact),
       (covering
-        ? coveringCall?.task === 'Aid'
-          ? 'Watch the approach during treatment.'
-          : coveringCall?.task === 'Reload'
-            ? 'Cover a teammate during a reload.'
-            : 'Cover a teammate while they move.'
+        ? coveringCall?.task === 'Rescue'
+          ? 'Cover the rescue while a teammate pulls a casualty to shelter.'
+          : coveringCall?.task === 'Aid'
+            ? 'Watch the approach during treatment.'
+            : coveringCall?.task === 'Reload'
+              ? 'Cover a teammate during a reload.'
+              : 'Cover a teammate while they move.'
         : reason) +
         ' ' +
         Math.round(distance(u, contact)) +
@@ -802,14 +851,21 @@ export function intention(b: Battle, u: Unit) {
   if (u.drag)
     return {
       title: u.state,
-      reason: u.drag.linked
-        ? 'Pull the casualty to the collection line. Both hands are occupied.'
-        : 'Reach the casualty for evacuation.',
+      reason: u.drag.rescue
+        ? u.drag.rescue.detail
+        : u.drag.linked
+          ? 'Pull the casualty to the collection line. Both hands are occupied.'
+          : 'Reach the casualty for evacuation.',
     }
   if (u.stunnedUntil > b.time)
     return {
       title: 'Recover from impact',
       reason: 'The hit interrupted movement and aim. Regain control before acting.',
+    }
+  if (u.human.rally)
+    return {
+      title: 'Rally ' + u.human.rally.name,
+      reason: 'Hold fire briefly to steady a squadmate within calling distance.',
     }
   if (u.human.response?.kind === 'Frozen') return { title: 'Frozen', reason: u.human.response.detail }
   if (u.panickedUntil > b.time)
@@ -832,6 +888,7 @@ export function intention(b: Battle, u: Unit) {
       reason: 'Open a route through the obstacle. Stop if a teammate enters the area.',
     }
   if (u.stair) return { title: u.state, reason: 'Changing floors through the stairwell.' }
+  if (u.mind.refuge) return { title: u.mind.refuge.title, reason: u.mind.refuge.reason }
   if (u.pinned)
     return { title: 'Stay low', reason: 'Pressure is too high to move or fire safely. Wait for a lull.' }
   if (b.time < u.duckUntil)
@@ -848,6 +905,14 @@ export function intention(b: Battle, u: Unit) {
       reason: u.mag
         ? 'A lull gives time to replace a low magazine.'
         : 'Magazine empty. Load from reserves.',
+    }
+  if (b.revision >= 38 && aggression(b, u) && u.advancing && !u.cover && !u.mind.team.leg)
+    return {
+      title: u.human.response?.kind === 'Reckless attack' ? 'Reckless attack' : 'Pushing too far',
+      reason:
+        u.human.response?.kind === 'Reckless attack'
+          ? u.human.response.detail
+          : u.human.momentum!.detail,
     }
   if (u.state === 'Raising weapon')
     return {

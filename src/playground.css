@@ -38,6 +38,9 @@
 .labTitle {
   padding: clamp(12px, calc(5vh - 24px), 20px) 0;
 }
+.labTitle.exercises {
+  flex-wrap: wrap;
+}
 .labTitle > div {
   margin-right: auto;
 }
@@ -575,4 +578,31 @@
 .editSettings:has(.historyEditor) .pairEditor {
   padding: 9px;
   gap: 6px;
+}
+
+/* Keep the soldier, both settings columns and Done visible on short laptops. */
+@media (max-height: 910px) {
+  .editSettings:has(#morale) {
+    row-gap: 4px;
+  }
+  .editSettings:has(#morale) .field select {
+    min-height: 29px;
+  }
+  .historyEditor:has(#morale) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 12px;
+    padding: 5px 0;
+  }
+  .historyEditor:has(#morale) .field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .historyEditor:has(#morale) select {
+    width: 100%;
+    padding-inline: 6px;
+  }
+  .historyEditor:has(#morale) small {
+    grid-column: 1 / -1;
+  }
 }

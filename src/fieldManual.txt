@@ -392,6 +392,54 @@ impact to follow a major injury at half speed. Press J again for the next one. T
 specific hit, resolve the fight and choose a Battlefield trauma entry under Events. Press Play for a
 quarter-speed orbit.
 
+# Rescue under fire · v0.15.0
+
+Choose Playground → Rescue drill. Click Next rescue to see Voss pull Hayes toward + COVER
+while Cole covers the approach. Press Space to watch or use Next pressure to follow treatment.
+Inspector → Intent shows what the rescuer considered. Team shows the covering request and reply.
+
+A soldier needs a clear pull to shelter for both people. Close friends can take greater risks.
+Cautious soldiers are more likely to wait for covering fire. A guard must see the threat and
+fire down that lane before confirming. A hit, panic or the loss of cover can break the grip.
+
+The casualty keeps bleeding during the pull. If time runs short, soldiers may give first aid
+where the casualty fell. Evacuation to the collection line comes after stabilization.
+
+# Rally and friendship · v0.14.0
+
+Choose Playground → Rally drill → Deploy squad → Auto-fill → Start battle. Pause with Space.
+Select Voss and choose Next rally. He holds fire to steady Hayes. Select Hayes and use Next
+rally again to see how much sooner he can return to duty.
+
+Leaders can reach one shaken teammate at a time. They need a clear path on the same floor,
+within nine metres by voice or fifteen with visual contact. A close threat or an urgent duty
+can interrupt them. Leadership, empathy and the listener’s trust affect how much the call helps.
+
+Use Next reaction and Inspector → Intent to see who noticed a panic or a death. One soldier
+might seek shelter while another returns fire or checks a recent contact. Soldiers may guard
+a struggling friend’s approach or give priority to a visible enemy firing at that friend.
+
+# Equipment and morale · v0.13.0
+
+Select a soldier and open Inspector → Intent. Look under the current decision to see how the
+soldier is using their equipment. A fitted optic helps at range. Movement, heat, recoil and
+low supplies can all shorten a burst. The same rules apply to both sides.
+
+A soldier running low looks for nearby cover before changing magazines. They can keep the last
+rounds ready against a close threat. If pinned or cut off, they get low and reload in place.
+Watch the radio for a request for cover. Each side can deploy one smoke screen.
+
+Low morale and pressure can make soldiers break and hide. A warning appears over the map.
+They stop firing, directing the squad and claiming ground until they regroup. The event log
+records the break and recovery. Seeing a close friend die usually makes a soldier more cautious.
+On rare occasions they flee or rush a visible enemy and fire wildly.
+
+Career kills add confidence. Soldiers who see two or more of their own kills in a battle can
+get overconfident. Look for rushed shots and risky advances. Injury or pressure can end a streak.
+
+In Playground, edit any soldier to set morale, career kills, ammunition and weapon fittings.
+Use the same seed to compare their choices. Company stores are unaffected.
+
 # Campaign patrols · v0.12.2
 
 Both armies field assault troops, riflemen, gunners, marksmen, medics and demolition specialists.
@@ -647,7 +695,7 @@ playground to compare the same setup without squad coordination.
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
 selects a successor. Next command follows the team through succession, the first order and each
-soldier’s receipt. Open Why in Team to see the selection. Next rally follows a nearby veteran
+soldier’s receipt. Open Why in Team to see the selection. Next rally also follows a nearby veteran
 helping a scattered teammate keep pace.
 
 # Team radio

@@ -33,6 +33,8 @@ function snapshot(b: Battle) {
     b.center,
     b.events,
     b.signals,
+    b.weaponEvents,
+    b.units.map((u) => [u.human, u.mind.weapon, u.mind.refuge, u.charges, u.traumaBag]),
     b.units.map((u) => u.shotLog.map((s) => [s.tick, s.coverCall, s.target, s.aim])),
     fieldReport(b),
     b.cut && [b.cut.at, b.cut.subject.s.id, b.cut.label, composition(b, b.cut)],

@@ -9,6 +9,7 @@ import { memories, type MemoryKind, type Habit } from './impressions'
 import {
   last,
   currentRules,
+  weapons,
   type Rules,
   temperaments,
   attributes,
@@ -46,6 +47,10 @@ export const routes: Route[] = ['North', 'Center', 'South']
 export const traits = temperaments
 export const levels = ['Recruit', 'Regular', 'Veteran', 'Elite']
 export type Slot = {
+  morale?: number
+  careerKills?: number
+  supply?: 'Standard' | 'Short' | 'Last'
+  fitting?: 'Standard' | 'Optic' | 'Brake'
   debt?: number
   watch?: boolean
   outlook?: Pattern
@@ -130,6 +135,23 @@ export function triageDrill(): Plan {
   plan.mission.name = 'Triage drill'
   return plan
 }
+export function rescueDrill(): Plan {
+  const setup = defaults({ light: 'Day', weather: 'Clear' })
+  setup.map = 0
+  setup.objective = 2
+  setup.seed = 42825
+  setup.placements = []
+  const [gold, red] = setup.teams
+  gold.roster.length = 3
+  red.roster.length = 2
+  gold.order = red.order = 'Hold'
+  Object.assign(gold.roster[0], { trait: 'Protective', attachment: 90, medic: true })
+  Object.assign(red.roster[0], { level: 0, gun: 2 })
+  const plan = toPlan(setup, true)
+  plan.rescueDrill = true
+  plan.mission.name = 'Rescue drill'
+  return plan
+}
 export function sixRoles(): Setup {
   const setup = defaults({ light: 'Day', weather: 'Clear' })
   setup.fieldTier = 0
@@ -145,6 +167,12 @@ export function breachDrill(): Setup {
   for (const team of setup.teams) team.roster.length = 1
   setup.teams[0].roster[0].demolition = true
   setup.placements = [{ x: 14, y: 35, shape: 'vertical' }]
+  return setup
+}
+export function rallyDrill() {
+  const setup = defaults({ light: 'Day', weather: 'Clear' })
+  setup.seed = 42823
+  setup.teams[0].roster[1].morale = 15
   return setup
 }
 export function medicDrill() {
@@ -240,6 +268,40 @@ function detail(
       }
     })
   return group
+}
+// Apply to Playground v0.13.0 and later. The snapshot travels with
+// its replay. Earlier rules and company inventory keep their own equipment.
+export function applyReadiness(settings: Setup, plan: Plan) {
+  for (const [side, squad] of settings.teams.entries()) {
+    const team = side ? plan.adversary!.team : plan.team
+    for (const [i, slot] of squad.roster.entries()) {
+      const s = team[i]
+      s.morale = slot.morale ?? s.morale
+      s.kills = slot.careerKills ?? s.kills
+      const optic = slot.fitting === 'Optic',
+        brake = slot.fitting === 'Brake'
+      if (!optic && !brake && (!slot.supply || slot.supply === 'Standard')) continue
+      const capacity = weapons[s.gun].mag
+      const count = slot.supply === 'Last' ? 1 : slot.supply === 'Short' ? 2 : 5
+      s.equipment = {
+        condition: 100,
+        helmet: 0,
+        radio: true,
+        pack: false,
+        optic,
+        brake,
+        traumaBag: !!s.medic,
+        charges: s.demolition ? 2 : 0,
+        extraKg: optic ? 0.45 : brake ? 0.2 : 0,
+        dressings: s.medic ? 3 : 1,
+        magazines: Array.from({ length: count }, (_, n) => ({
+          id: (side ? 'R' : 'G') + String(i + 1).padStart(2, '0') + '-' + String.fromCharCode(65 + n),
+          rounds: n === 0 && slot.supply === 'Short' ? Math.min(9, capacity) : capacity,
+          capacity,
+        })),
+      }
+    }
+  }
 }
 export function toPlan(
   settings: Setup,

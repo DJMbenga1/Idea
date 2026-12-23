@@ -1,3 +1,4 @@
+import { takingRefuge } from './human'
 import { eject } from './spent'
 import { recallDrill, applied, witnessed } from './drills'
 import { acceptsMagazine, weapons } from './model'
@@ -52,18 +53,19 @@ export function cycle(u: Unit) {
   u.chamber = u.inserted && take(u.inserted, weapons[u.s.gun].mag)
 }
 
-function fullest(u: Unit) {
+export function fullest(u: Unit) {
   let pick: Magazine | undefined
   for (const m of u.spares) if (m.rounds > (pick?.rounds ?? 0)) pick = m
   return pick
 }
 
 export function shareMagazine(b: Battle, u: Unit) {
-  if (u.mag || u.ammo || u.down || u.reserve || u.reload || u.jam) return
+  if (takingRefuge(u) || u.mag || u.ammo || u.down || u.reserve || u.reload || u.jam) return
   for (const donor of b.units) {
     if (
       donor === u ||
       donor.down ||
+      takingRefuge(donor) ||
       donor.reserve ||
       donor.side !== u.side ||
       (b.revision >= 29 ? !acceptsMagazine(u.s.gun, donor.s.gun) : donor.s.gun !== u.s.gun) ||
@@ -93,16 +95,21 @@ export function shareMagazine(b: Battle, u: Unit) {
 }
 
 export function beginReload(b: Battle, u: Unit, duration: number) {
-  if (u.reload || u.jam || u.down || u.reserve || !u.inserted) return false
+  if (u.reload || u.jam || u.down || u.reserve || (!u.inserted && b.revision < 38)) return false
   const next = fullest(u)
-  if (!next || next.rounds <= u.inserted.rounds) return false
+  if (!next || next.rounds <= (u.inserted?.rounds ?? 0)) return false
   const use = recallDrill(b, u, 'Magazine change')
   if (use) {
     const saved = duration * (0.065 + use.level * 0.045)
     duration -= saved
     applied(b, u, use, 'Swap time reduced by ' + saved.toFixed(2) + ' s.')
   }
-  u.swap = { next: next.id, stow: u.inserted.rounds > 0, duration, phase: 'Removing' }
+  u.swap = {
+    next: next.id,
+    stow: !!u.inserted?.rounds,
+    duration,
+    phase: u.inserted ? 'Removing' : 'Inserting',
+  }
   u.reload = duration
   u.burst = 0
   b.weaponEvents.push({

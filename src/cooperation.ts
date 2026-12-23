@@ -10,7 +10,9 @@ import type { Battle, Unit } from './sim'
 import type { Contact } from './perception'
 import type { TeamCall } from './team'
 
-export type Task = 'Move' | 'Aid' | 'Reload'
+// A rescue reply waits for a shot on the requested lane, including time to turn and aim.
+export const rescueReplyTime = 3.5
+export type Task = 'Move' | 'Aid' | 'Reload' | 'Rescue'
 export type Partner = {
   last?: Point & { time: number }
   busyUntil: number
@@ -310,7 +312,13 @@ export function matching(u: Unit, point: Point, now: number, age = 2.6) {
   return best
 }
 export function taskName(task?: Task) {
-  return task === 'Aid' ? 'First aid' : task === 'Reload' ? 'Reload' : 'Movement'
+  return task === 'Rescue'
+    ? 'Rescue'
+    : task === 'Aid'
+      ? 'First aid'
+      : task === 'Reload'
+        ? 'Reload'
+        : 'Movement'
 }
 export function partnerName(b: Battle, id: number) {
   const v = b.units.find((v) => v.s.id === id)

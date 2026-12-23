@@ -11,8 +11,10 @@ import {
 import { combatRole } from './combatRoles'
 import { planManeuver, roleFit, squadPlay, type Announcement } from './maneuver'
 import { edge } from './attributes'
+import { takingRefuge } from './human'
 import {
   recall,
+  rescueReplyTime,
   knownDown,
   participant,
   learn,
@@ -156,9 +158,11 @@ export function transmit(
     until:
       b.time +
       (kind === 'Request'
-        ? 2.65
+        ? task === 'Rescue'
+          ? rescueReplyTime
+          : 2.65
         : kind === 'Cover'
-          ? (task === 'Aid' ? 5.8 : task === 'Reload' ? 3.5 : 3.6) +
+          ? (task === 'Rescue' ? 8 : task === 'Aid' ? 5.8 : task === 'Reload' ? 3.5 : 3.6) +
             experience(u) * 0.65 +
             (u.trait === 'Protective' ? 0.4 : 0)
           : 0),
@@ -242,6 +246,7 @@ export function offerCover(b: Battle, u: Unit) {
     now = b.time
   if (
     radioMode(b, u) !== 'Full' ||
+    takingRefuge(u) ||
     u.moving ||
     u.pinned ||
     u.mag < 2 ||
@@ -467,8 +472,10 @@ function sendNotice(
 }
 function reasonToStay(b: Battle, u: Unit, call: TeamCall, contact?: Contact) {
   const now = b.time
+  if (takingRefuge(u) || u.mind.refuge) return 'Seeking shelter'
   if (call.fire && b.war?.retreat?.side === u.side) return 'Withdrawing'
-  if (call.fire && (u.post || u.drag || u.stair || u.lift || u.breach)) return 'Assigned elsewhere'
+  if (u.drag?.rescue || (call.fire && (u.post || u.drag || u.stair || u.lift || u.breach)))
+    return 'Assigned elsewhere'
   if (now >= call.until) return 'Time elapsed'
   if (now >= call.until - 0.25 && u.mind.team.support == null) return 'Offer expired'
   if (u.mind.team.duty != null) return 'Already being covered'
@@ -549,8 +556,13 @@ export function considerSupport(b: Battle, u: Unit, contact?: Contact) {
   // Use time left and relevant ground to break ties rather than arrival order.
   offered.sort((a, d) => Number(d.request != null) - Number(a.request != null) || d.until - a.until)
   for (const call of offered) {
-    if (call.task === 'Aid' || call.task === 'Reload') {
-      const needed = call.task === 'Aid' ? !!u.aid : !!u.reload
+    if (call.task === 'Aid' || call.task === 'Reload' || call.task === 'Rescue') {
+      const needed =
+        call.task === 'Rescue'
+          ? call.request != null && call.request === u.drag?.rescue?.request
+          : call.task === 'Aid'
+            ? !!u.aid
+            : !!u.reload
       if (
         !needed ||
         t.covering != null ||
@@ -686,6 +698,11 @@ function release(b: Battle, u: Unit, reason: string, notify = true) {
     u.nextThink = Math.min(u.nextThink, b.time + 0.1)
   }
 }
+export function interruptSupport(b: Battle, u: Unit, reason: string) {
+  if (u.mind.team.covering != null) release(b, u, reason)
+  if (u.mind.team.support != null) stopMoving(b, u, reason)
+  if (u.mind.team.duty != null) endDuty(b, u, reason)
+}
 function currentlyOpen(b: Battle, u: Unit, call: TeamCall) {
   return sight(b.boxes, b.terrain, u, call.point, 1.43, 1.45)
 }
@@ -721,15 +738,17 @@ export function updateTeam(b: Battle, u: Unit) {
       ? 'Down'
       : knownDown(u, call.from)
         ? 'Covering teammate down'
-        : call.task === 'Aid' && !u.aid
-          ? !u.kit || u.lastTreatment === now
-            ? 'Treatment finished'
-            : 'Treatment interrupted'
-          : call.task === 'Reload' && !u.reload
-            ? 'Reload finished'
-            : now >= call.until
-              ? 'Time elapsed'
-              : undefined
+        : call.task === 'Rescue' && !u.drag?.rescue
+          ? 'Rescue interrupted'
+          : call.task === 'Aid' && !u.aid
+            ? !u.kit || u.lastTreatment === now
+              ? 'Treatment finished'
+              : 'Treatment interrupted'
+            : call.task === 'Reload' && !u.reload
+              ? 'Reload finished'
+              : now >= call.until
+                ? 'Time elapsed'
+                : undefined
     if (reason) endDuty(b, u, reason)
   }
   if (t.covering != null) {
@@ -813,7 +832,7 @@ export function updateTeam(b: Battle, u: Unit) {
 
 // A request describes a task and an estimate. It contains no opponent ID.
 // The recipient can only agree after checking their own sector and readiness.
-export function requestCover(b: Battle, u: Unit, contact?: Contact) {
+export function requestCover(b: Battle, u: Unit, contact?: Contact, rescue?: 'Rescue') {
   const t = u.mind.team,
     now = b.time
   if (
@@ -832,7 +851,7 @@ export function requestCover(b: Battle, u: Unit, contact?: Contact) {
   )
     return
   if (squadPlay(b, u) && (b.war?.retreat?.side === u.side || u.drag || u.stair)) return
-  const task: Task = u.aid ? 'Aid' : u.reload > 1.25 ? 'Reload' : 'Move'
+  const task: Task = rescue ?? (u.aid ? 'Aid' : u.reload > 1.25 ? 'Reload' : 'Move')
   if (task === 'Move') {
     if (
       squadPlay(b, u) &&
@@ -872,10 +891,13 @@ export function requestCover(b: Battle, u: Unit, contact?: Contact) {
   q.reason =
     task === 'Move'
       ? 'Looking for a safer way forward'
-      : task === 'Aid'
-        ? 'Hands occupied by treatment'
-        : 'Changing magazine'
+      : task === 'Rescue'
+        ? 'Pulling a casualty to cover'
+        : task === 'Aid'
+          ? 'Hands occupied by treatment'
+          : 'Changing magazine'
   note(b, u, 'Radio', 'Asked ' + last(partner.s) + ' for cover', q.reason + '.')
+  return q.id
 }
 // Two people can call each other before hearing either request. Resolve
 // crossed calls using shared roles, then the order of the two transmissions.
@@ -898,12 +920,14 @@ function refusal(b: Battle, u: Unit, mate: Unit, q: TeamCall, local?: Contact, f
     (b.war?.retreat?.side === u.side || (q.task === 'Move' && (u.moving || u.mag < 4)))
   )
     return 'Cannot hold lane'
+  if (q.task === 'Rescue' && (u.moving || u.mag < 4)) return 'Cannot hold lane'
+  if (takingRefuge(u) || u.mind.refuge) return 'Seeking shelter'
   if (b.time >= q.until - 0.4) return 'Too late'
   if (knownDown(u, q.from)) return 'Teammate down'
   if (t.covering != null || t.support != null || t.duty != null || u.aid || u.drag)
     return 'Already committed'
   if (u.reload || u.jam || u.mag < 2) return 'Weapon unavailable'
-  const base = u.trait === 'Protective' && q.task === 'Aid' ? 49 : 37
+  const base = u.trait === 'Protective' && (q.task === 'Aid' || q.task === 'Rescue') ? 49 : 37
   const limit = base + supportBias(u, mate.s.id)
   if (
     u.stress > limit ||
@@ -925,7 +949,7 @@ function refusal(b: Battle, u: Unit, mate: Unit, q: TeamCall, local?: Contact, f
 function answerRequests(b: Battle, u: Unit, focus?: Contact) {
   const t = u.mind.team,
     now = b.time
-  const priority = { Aid: 3, Reload: 2, Move: 1 }
+  const priority = { Rescue: 4, Aid: 3, Reload: 2, Move: 1 }
   const queue = t.requests
     .splice(0)
     .map((id) => b.signals[id])
@@ -938,7 +962,7 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
         ? focus
         : matching(u, q.point, now)
     const why = refusal(b, u, mate, q, local, focus)
-    const base = u.trait === 'Protective' && q.task === 'Aid' ? 49 : 37
+    const base = u.trait === 'Protective' && (q.task === 'Aid' || q.task === 'Rescue') ? 49 : 37
     const bias = supportBias(u, mate.s.id)
     if (
       u.social &&
@@ -987,13 +1011,15 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
       t.requests.push(q.id)
       continue
     }
-    // A movement offer promises actual fire. Wait for the first shot on
-    // the requested lane instead of sending the mover out during acquisition.
+    // Hold a movement or rescue reply until the guard has fired down the lane.
+    // A rescue needs a shot since the request, even for a radio pair.
     if (
       !why &&
-      q.task === 'Move' &&
-      squadPlay(b, u) &&
-      (now - u.lastShot > 0.9 || !u.shotLog.length || distance(u.shotLog.at(-1)!.aim, q.point) > 6.5)
+      ((q.task === 'Move' && squadPlay(b, u)) || q.task === 'Rescue') &&
+      ((q.task === 'Rescue' && u.lastShot < q.sent) ||
+        now - u.lastShot > 0.9 ||
+        !u.shotLog.length ||
+        distance(u.shotLog.at(-1)!.aim, q.point) > 6.5)
     ) {
       r.checking ??= now
       t.requests.push(q.id)
@@ -1020,7 +1046,7 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
     note(b, u, 'Radio', 'Covering ' + last(mate.s), taskName(q.task) + ' request. Hold this sector.')
   }
 }
-function endDuty(b: Battle, u: Unit, reason: string) {
+export function endDuty(b: Battle, u: Unit, reason: string) {
   const t = u.mind.team,
     call = b.signals[t.duty!],
     r = call.recipients[0]
