@@ -385,8 +385,12 @@ function App({
             Blackridge{example && <span> / Veteran</span>}
           </button>
           <span className="spacer" />
-          <Alignment work={c.management.work} open={() => go('Contracts')} />
-          <span className="spacer" />
+          {(c.management.work.USA > 0 || c.management.work.USSR > 0) && (
+            <>
+              <Alignment work={c.management.work} open={() => go('Contracts')} />
+              <span className="spacer" />
+            </>
+          )}
           {!end && (
             <button
               className="tuneIn"
@@ -621,7 +625,7 @@ function App({
               Day {c.day} · Rank {rank(c.rep)} · {c.victories} victories
               <br />
               {saved
-                ? 'Autosave is on. Save or Ctrl+S also writes a separate manual save. Use Load game from the main menu to restore it.'
+                ? 'Autosave on · Ctrl+S saves a separate copy.'
                 : 'Progress is kept only in this tab.'}
             </p>
             <button className="secondary wide" onClick={() => show('manual')}>
@@ -662,7 +666,7 @@ function App({
           'Advance to ' + date(c.day + 1) + '?',
           <>
             <p>
-              Rest the company for one day. The front will move and daily offers expire.
+              Rest one day. The front moves and daily offers expire.
               {c.world.commitment && (
                 <strong className="red">
                   {' '}
@@ -670,8 +674,7 @@ function App({
                   {c.world.commitment.client} standing.
                 </strong>
               )}
-              {!c.lifeline && ' Operation Lifeline will remain available.'} Wounded operators recover a
-              day and healthy trainees progress toward their next improvement.
+              {!c.lifeline && ' Lifeline stays available.'}
             </p>
             <Deadline c={c} />
             {c.funds - projection(c).at(-1)!.balance > c.management.budget && (

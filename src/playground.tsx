@@ -185,28 +185,6 @@ function Team({
           <Plus />
         </button>
       </div>
-      <div className="radioSetting appearanceSetting">
-        <Users size={15} />
-        <span>Appearance</span>
-        <select
-          aria-label={teamName[side] + ' appearance'}
-          value={force}
-          onChange={(e) => change({ ...squad, force: e.target.value as Squad['force'] })}
-        >
-          {Object.entries(forceNames).map(([key, name]) => (
-            <option key={key} value={key}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <button
-          className="secondary"
-          aria-label={'Generate ' + teamName[side] + ' appearances'}
-          onClick={() => change({ ...squad, appearanceSeed: randomSeed() })}
-        >
-          <Shuffle size={14} /> Generate
-        </button>
-      </div>
       <div className="forceSettings">
         <label>
           Training
@@ -246,44 +224,6 @@ function Team({
           </select>
         </label>
       </div>
-      <div className="radioSetting">
-        <Users size={15} />
-        <span>Coordination</span>
-        <select
-          aria-label={teamName[side] + ' coordination'}
-          value={squad.coordination ?? 'Squad'}
-          onChange={(e) => change({ ...squad, coordination: e.target.value as Squad['coordination'] })}
-        >
-          <option value="Squad">Adaptive squad</option>
-          <option value="Pairs">Pairs only</option>
-        </select>
-      </div>
-      {squad.coordination !== 'Pairs' && roster.length > 1 && (
-        <div className="radioSetting">
-          <UserCheck size={15} />
-          <span>Deputy</span>
-          <select
-            aria-label={teamName[side] + ' deputy'}
-            value={roster.findIndex((v, i) => i > 0 && v.deputy)}
-            onChange={(e) =>
-              change({
-                ...squad,
-                roster: roster.map((v, i) => ({ ...v, deputy: i === +e.target.value })),
-              })
-            }
-          >
-            <option value={-1}>Automatic</option>
-            {roster.map(
-              (v, i) =>
-                i > 0 && (
-                  <option key={i} value={i}>
-                    {member(v, side).name}
-                  </option>
-                ),
-            )}
-          </select>
-        </div>
-      )}
       {medical && (
         <div className="radioSetting">
           <UserCheck size={15} />
@@ -338,24 +278,88 @@ function Team({
           </select>
         </div>
       )}
-      <div className="radioSetting">
-        <Radio size={15} />
-        <span>Team radio</span>
-        <select
-          aria-label={teamName[side] + ' radio'}
-          value={squad.radio ?? 'Full'}
-          onChange={(e) => change({ ...squad, radio: e.target.value as Squad['radio'] })}
-        >
-          <option value="Full">Reports + cover</option>
-          <option value="Reports">Reports only</option>
-          <option value="Silent">Radio silence</option>
-        </select>
-      </div>
+      <details className="fieldNotes teamOptions">
+        <summary>Command, radio &amp; appearance</summary>
+        <div className="radioSetting">
+          <Users size={15} />
+          <span>Coordination</span>
+          <select
+            aria-label={teamName[side] + ' coordination'}
+            value={squad.coordination ?? 'Squad'}
+            onChange={(e) => change({ ...squad, coordination: e.target.value as Squad['coordination'] })}
+          >
+            <option value="Squad">Adaptive squad</option>
+            <option value="Pairs">Pairs only</option>
+          </select>
+        </div>
+        {squad.coordination !== 'Pairs' && roster.length > 1 && (
+          <div className="radioSetting">
+            <UserCheck size={15} />
+            <span>Deputy</span>
+            <select
+              aria-label={teamName[side] + ' deputy'}
+              value={roster.findIndex((v, i) => i > 0 && v.deputy)}
+              onChange={(e) =>
+                change({
+                  ...squad,
+                  roster: roster.map((v, i) => ({ ...v, deputy: i === +e.target.value })),
+                })
+              }
+            >
+              <option value={-1}>Automatic</option>
+              {roster.map(
+                (v, i) =>
+                  i > 0 && (
+                    <option key={i} value={i}>
+                      {member(v, side).name}
+                    </option>
+                  ),
+              )}
+            </select>
+          </div>
+        )}
+        <div className="radioSetting">
+          <Radio size={15} />
+          <span>Team radio</span>
+          <select
+            aria-label={teamName[side] + ' radio'}
+            value={squad.radio ?? 'Full'}
+            onChange={(e) => change({ ...squad, radio: e.target.value as Squad['radio'] })}
+          >
+            <option value="Full">Reports + cover</option>
+            <option value="Reports">Reports only</option>
+            <option value="Silent">Radio silence</option>
+          </select>
+        </div>
+        <div className="radioSetting appearanceSetting">
+          <Users size={15} />
+          <span>Appearance</span>
+          <select
+            aria-label={teamName[side] + ' appearance'}
+            value={force}
+            onChange={(e) => change({ ...squad, force: e.target.value as Squad['force'] })}
+          >
+            {Object.entries(forceNames).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <button
+            className="secondary"
+            aria-label={'Generate ' + teamName[side] + ' appearances'}
+            title="Randomize faces and field gear"
+            onClick={() => change({ ...squad, appearanceSeed: randomSeed() })}
+          >
+            <Shuffle size={14} /> Generate
+          </button>
+        </div>
+      </details>
       {roster.map((p, i) => {
         const s = people[i]
         return (
           <div key={i} className="row">
-            <button className="member" onClick={() => edit(i)}>
+            <button className="member" title="Edit soldier" onClick={() => edit(i)}>
               <Avatar s={s} />
               <div className="name">
                 <b>{s.name}</b>
@@ -956,12 +960,8 @@ function Terrain({ plan, change }: { plan: Plan; change: (placements: Placement[
                   ? ' placed · Changing seed, size or site resets cover'
                   : ' placed · Changing terrain resets cover')
               : plan.conditions
-                ? 'Wind ' +
-                  winds[windTo(plan.conditions, plan.mission.seed)].label +
-                  (map === 2
-                    ? '  ·  Thick brush slows movement and conceals low stances'
-                    : '  ·  Striped stairs lead to upper windows')
-                : 'Place crates and barricades on the map'}
+                ? 'Wind ' + winds[windTo(plan.conditions, plan.mission.seed)].label
+                : null}
           </small>
         )}
       </div>
@@ -1468,7 +1468,9 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
         <span className="spacer" />
         {!drill && (
           <div className="seed">
-            <label htmlFor="seed">Seed</label>
+            <label htmlFor="seed" title="Reuse a seed to compare setups">
+              Seed
+            </label>
             <input
               id="seed"
               value={draft}
@@ -1518,8 +1520,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           <>
             <div className="labTitle">
               <div>
-                <h2>Battlefield playground</h2>
-                <p>Keep the seed and squads fixed to compare terrain, weather and light.</p>
+                <h2>Playground</h2>
               </div>
               <button
                 className="secondary"
@@ -1583,7 +1584,10 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               </button>
             </div>
             <section className="panel scenario">
-              <Terrain key={setup.map} plan={plan} change={(placements) => update({ placements })} />
+              <div className="mapSetup">
+                {plan.field && <FieldBrief plan={plan} />}
+                <Terrain key={setup.map} plan={plan} change={(placements) => update({ placements })} />
+              </div>
               <div className="scenarioControls">
                 <label htmlFor="simulation">Simulation</label>
                 <select
@@ -1668,7 +1672,6 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                       <option value={6}>Major operation</option>
                       <option value={0}>Original layout</option>
                     </select>
-                    {plan.field && <FieldBrief plan={plan} />}
                   </>
                 )}
                 {plan.field && (
@@ -1689,10 +1692,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   </>
                 )}
                 {plan.operation ? (
-                  <p>
-                    Gold must complete the route before time runs out. {routeRisk(plan.operation)} Red
-                    can take a checkpoint in 12s.
-                  </p>
+                  <p>{routeRisk(plan.operation)} Red wins after 12s alone.</p>
                 ) : (
                   <>
                     <label>Objective</label>
@@ -1709,7 +1709,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     </div>
                     <p>
                       {rules[setup.objective]}{' '}
-                      {warfareRules(version) && !setup.objective && 'A stalemate moves the fight to B.'}
+                      {warfareRules(version) && !setup.objective && 'Stalemate shifts A to B.'}
                     </p>
                   </>
                 )}
@@ -1762,103 +1762,109 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     </div>
                   </>
                 )}
-                {(warfareRules(version) ||
-                  (version.startsWith('0.9.') && version !== '0.9.0') ||
-                  version === currentRules ||
-                  version === '0.8.3') &&
-                  plan.conditions && (
-                    <div className="weatherSetup">
-                      <label>
-                        Wind to
-                        <select
-                          aria-label="Wind to"
-                          value={plan.conditions.wind ?? ''}
-                          onChange={(e) =>
-                            update({
-                              conditions: {
-                                ...plan.conditions!,
-                                wind: (e.target.value || undefined) as Wind | undefined,
-                              },
-                            })
-                          }
-                        >
-                          <option value="">Seed · {setup.seed % 2 ? 'East' : 'West'}</option>
-                          {windNames.map((w) => (
-                            <option key={w} value={w}>
-                              {w}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Changes to
-                        <select
-                          aria-label="Changes to"
-                          value={plan.conditions.front?.weather ?? ''}
-                          onChange={(e) =>
-                            update({
-                              conditions: {
-                                ...plan.conditions!,
-                                front: e.target.value
-                                  ? {
-                                      weather: e.target.value as Weather,
-                                      start: plan.conditions?.front?.start ?? 5,
-                                    }
-                                  : undefined,
-                              },
-                            })
-                          }
-                        >
-                          <option value="">Steady</option>
-                          {weathers
-                            .filter((w) => w !== plan.conditions!.weather)
-                            .map((w) => (
-                              <option key={w}>{w}</option>
-                            ))}
-                        </select>
-                      </label>
-                      <label>
-                        Starts
-                        <select
-                          aria-label="Weather change starts"
-                          disabled={!plan.conditions.front}
-                          value={plan.conditions.front?.start ?? ''}
-                          onChange={(e) =>
-                            update({
-                              conditions: {
-                                ...plan.conditions!,
-                                front: { ...plan.conditions!.front!, start: +e.target.value },
-                              },
-                            })
-                          }
-                        >
-                          {!plan.conditions.front && <option value="">—</option>}
-                          {[5, 10, 20, 40].map((t) => (
-                            <option key={t} value={t}>
-                              {t} s
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                  )}
                 {warfareRules(version) && (
-                  <label>
+                  <label className="reliefSetting">
                     <input
                       type="checkbox"
                       checked={!!setup.relief}
                       onChange={(e) => update({ relief: e.target.checked })}
                     />{' '}
-                    Stage reserves · 1 per 4 soldiers
+                    Reserves · 1 in 4
                   </label>
                 )}
+                {(warfareRules(version) ||
+                  (version.startsWith('0.9.') && version !== '0.9.0') ||
+                  version === currentRules ||
+                  version === '0.8.3') &&
+                  plan.conditions && (
+                    <details className="fieldNotes">
+                      <summary>
+                        Wind &amp; weather changes
+                        {plan.conditions.front &&
+                          ' · ' +
+                            plan.conditions.front.weather +
+                            ' at ' +
+                            plan.conditions.front.start +
+                            's'}
+                      </summary>
+                      <div className="weatherSetup">
+                        <label>
+                          Wind to
+                          <select
+                            aria-label="Wind to"
+                            value={plan.conditions.wind ?? ''}
+                            onChange={(e) =>
+                              update({
+                                conditions: {
+                                  ...plan.conditions!,
+                                  wind: (e.target.value || undefined) as Wind | undefined,
+                                },
+                              })
+                            }
+                          >
+                            <option value="">Seed · {setup.seed % 2 ? 'East' : 'West'}</option>
+                            {windNames.map((w) => (
+                              <option key={w} value={w}>
+                                {w}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Changes to
+                          <select
+                            aria-label="Changes to"
+                            value={plan.conditions.front?.weather ?? ''}
+                            onChange={(e) =>
+                              update({
+                                conditions: {
+                                  ...plan.conditions!,
+                                  front: e.target.value
+                                    ? {
+                                        weather: e.target.value as Weather,
+                                        start: plan.conditions?.front?.start ?? 5,
+                                      }
+                                    : undefined,
+                                },
+                              })
+                            }
+                          >
+                            <option value="">Steady</option>
+                            {weathers
+                              .filter((w) => w !== plan.conditions!.weather)
+                              .map((w) => (
+                                <option key={w}>{w}</option>
+                              ))}
+                          </select>
+                        </label>
+                        <label>
+                          Starts
+                          <select
+                            aria-label="Weather change starts"
+                            disabled={!plan.conditions.front}
+                            value={plan.conditions.front?.start ?? ''}
+                            onChange={(e) =>
+                              update({
+                                conditions: {
+                                  ...plan.conditions!,
+                                  front: { ...plan.conditions!.front!, start: +e.target.value },
+                                },
+                              })
+                            }
+                          >
+                            {!plan.conditions.front && <option value="">—</option>}
+                            {[5, 10, 20, 40].map((t) => (
+                              <option key={t} value={t}>
+                                {t} s
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                    </details>
+                  )}
               </div>
             </section>
-            <div className="labHelp">
-              <Users size={15} />
-              Generate changes faces and field gear only. Select a soldier to inspect or edit him.
-              <Shield size={14} /> Toggle body armor.
-            </div>
             <div className="grid">
               {setup.teams.map((s, i) => (
                 <Team

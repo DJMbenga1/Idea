@@ -225,11 +225,6 @@
   flex: 1;
   font-size: 12px;
 }
-.followLabel {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .focusCard {
   position: absolute;
   background: #101316de;

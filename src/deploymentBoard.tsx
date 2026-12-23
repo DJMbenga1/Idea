@@ -140,9 +140,7 @@ export function DeploymentBoard({
   const others = placed.filter((p, i): p is Point => !!p && i !== selected)
   const issue = cursor && placementError(b, cursor, others)
   const current = squad[selected]
-  const advice = ready
-    ? 'All positions set. Select an operator to move them.'
-    : 'Place ' + last(current.s) + ' on open ground in the gold strip.'
+  const advice = ready ? 'Squad ready' : 'Place ' + last(current.s) + ' in the gold strip.'
   useEffect(() => {
     const el = dialog.current!
     el.showModal()
@@ -464,19 +462,12 @@ export function DeploymentBoard({
           <b>
             <Radio size={16} /> {['No patrol fixes', 'Reported areas', 'Confirmed positions'][intel]}
           </b>
-          <p>
-            {plan.adversary
-              ? 'Playground survey'
-              : (local ? 'Local sources' : 'No local source') +
-                ' · ' +
-                (watch ? 'Watch matched' : 'No matching watch')}
-          </p>
           <small>
             {
               [
-                'Recruit a local source or match the shortwave watch to locate patrol areas.',
-                'Red squares show 20 m patrol areas. Combine both sources for exact positions.',
-                'Red diamonds mark enemy starts. Reserves are excluded.',
+                'Requires a local source or a Shortwave watch.',
+                'Red squares · 20 m patrol areas',
+                'Red diamonds · Starting positions, excluding reserves',
               ][intel]
             }
           </small>

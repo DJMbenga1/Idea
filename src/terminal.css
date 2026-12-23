@@ -87,22 +87,133 @@
   color: var(--gold);
   text-transform: uppercase;
 }
-.job,
-.job > .padding {
-  display: flex;
-  flex-direction: column;
+.contractBoard {
+  gap: 14px;
 }
-.job > .padding,
-.job p {
+.contractTools,
+.contractClient {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.contractTools .rates {
   flex: 1;
 }
-.job .secondary {
-  color: var(--gold);
-  border-color: var(--line);
+.contractTools .rates > div {
+  padding: 9px 16px;
 }
-.job .secondary:hover {
-  color: #1e1404;
-  background: var(--gold);
+.contractList {
+  border-collapse: collapse;
+  background: var(--panel);
+  width: 100%;
+  border: 1px solid var(--line);
+}
+.contractList caption {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.contractList th,
+.contractList td {
+  padding: 11px 13px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.contractList th {
+  color: var(--muted);
+  font: 18px/1 var(--crt);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  background: #10241a;
+}
+.contractList td {
+  font: 21px/1.05 var(--crt);
+}
+.contractList td small {
+  display: block;
+  font:
+    12px/1.4 Terminal,
+    monospace;
+  margin-top: 3px;
+}
+.contractList :is(th, td):nth-last-child(2) {
+  text-align: right;
+  color: var(--bright);
+}
+.contractList tbody tr {
+  position: relative;
+}
+.contractList tbody tr:is(:hover, :focus-within) {
+  background: #193425;
+  box-shadow: inset 3px 0 var(--bright);
+}
+.contractList button {
+  color: var(--bright);
+  text-transform: uppercase;
+  font: 23px/1 var(--crt);
+  letter-spacing: 0.5px;
+}
+.contractList button:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.fieldNotes > summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font: 19px/1.1 var(--crt);
+  color: var(--screen);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.fieldNotes > summary:is(:hover, :focus-visible) {
+  color: var(--gold);
+}
+.reportNotes > summary {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.fieldNotes[open] > summary {
+  margin-bottom: 6px;
+}
+.planning .padding.flow,
+.planning .fieldNotes .flow {
+  gap: 12px;
+}
+.planning .receptionNote {
+  display: flex;
+  gap: 6px 18px;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.briefOrders {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+}
+.briefOrders .field {
+  display: grid;
+  gap: 7px;
+}
+.briefOrders .segments button {
+  flex: 1;
+  padding-inline: 6px;
+}
+.briefOrders p {
+  font-size: 12px;
+  color: var(--light);
+  grid-column: 1 / -1;
+}
+@media (max-height: 800px) {
+  .contractList :is(th, td) {
+    padding-block: 8px;
+  }
+  .planning .padding.flow {
+    padding: 15px 18px;
+    gap: 10px;
+  }
 }
 .planning .rates {
   font-size: 12px;
@@ -181,9 +292,6 @@
   align-items: center;
   background: #000b;
   color: #e5ede8;
-}
-.renderMode i {
-  color: var(--red);
 }
 .zoom button,
 .focusCard,
@@ -662,12 +770,10 @@ body::after {
 .playground h2 {
   font-weight: 400;
 }
-.body .job p,
 .body .rates span,
 .debrief .location {
   font: 21px/1.14 var(--crt);
 }
-.body .job label,
 .debrief .metric label,
 .body .eyebrow {
   font: 18px/1 var(--crt);

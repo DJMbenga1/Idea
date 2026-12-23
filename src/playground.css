@@ -19,8 +19,7 @@
 }
 .seed,
 .labTitle,
-.member,
-.labHelp {
+.member {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -37,41 +36,64 @@
   font: 13px monospace;
 }
 .labTitle {
-  justify-content: space-between;
-  padding: 28px 0 20px;
+  padding: 20px 0;
 }
-.labTitle p {
-  font-size: 13px;
-  margin-top: 5px;
+.labTitle > div {
+  margin-right: auto;
+}
+.labTitle button {
+  white-space: nowrap;
+}
+.labTitle .secondary {
+  padding-inline: clamp(8px, 1vw, 15px);
 }
 .scenario {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: 1.2fr minmax(440px, 1fr);
   align-items: center;
+  margin-bottom: 20px;
 }
 .testMap {
   position: relative;
   aspect-ratio: 2;
   display: flex;
 }
+.mapSetup {
+  min-width: 0;
+}
+.mapSetup > .fieldBrief {
+  padding: 10px 18px;
+}
 .scenarioControls {
-  padding: 18px 28px;
+  padding: 18px 22px;
+  border-left: 1px solid var(--line);
   display: grid;
-  gap: 8px;
+  align-items: center;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 15px;
 }
 .scenarioControls select {
   width: 100%;
-  margin-bottom: 8px;
+  min-height: 34px;
+}
+.scenarioControls p,
+.scenarioControls .reliefSetting,
+.scenarioControls details {
+  grid-column: 1 / -1;
 }
 .scenarioControls p {
   font-size: 12px;
-  min-height: 22px;
 }
-.labHelp {
-  margin: 19px 0;
-  color: var(--light);
-  font-size: 12px;
-  line-height: 1.6;
+.scenarioControls .segments button {
+  padding-inline: 6px;
+}
+.teamOptions {
+  padding: 5px 20px;
+  border-block: 1px solid var(--line);
+}
+.teamOptions .radioSetting {
+  padding: 6px 0;
+  background: none;
 }
 .force .flag {
   background: var(--gold);
@@ -385,9 +407,6 @@
 .radioSetting select {
   margin-left: auto;
   max-width: 60%;
-}
-.appearanceSetting {
-  padding: 14px 20px 0;
 }
 .appearanceSetting select {
   min-width: 145px;

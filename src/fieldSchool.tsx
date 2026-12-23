@@ -368,11 +368,7 @@ function CoursePlan({ ui, s, drill }: Props) {
                 </small>
               </div>
             </div>
-          ) : (
-            <small>
-              Choose an instructor or someone at grade 14+ with a two-grade lead. One pupil per mentor.
-            </small>
-          )}
+          ) : null}
           <div className="schoolPace">
             {(Object.keys(workloads) as Pace[]).map((key) => (
               <button key={key} aria-pressed={pace === key} onClick={() => setPace(key)}>
@@ -444,9 +440,7 @@ function CoursePlan({ ui, s, drill }: Props) {
           )}
           <small>
             {same ? 'Enrolled. Advance the day to train. ' : ''}
-            {v
-              ? 'Both stay at base to practise. Together in combat he may offer a reminder.'
-              : 'Classes run at base. Deployment pauses the course.'}
+            {v ? 'Both must stay at base for class.' : 'Deployment pauses training.'}
           </small>
         </>
       )}
@@ -487,18 +481,13 @@ function LearningLog({ ui, s }: { ui: UI; s: Soldier }) {
       })),
     ),
   ].sort((a, b) => b.day - a.day)
+  if (!rows.length && !school?.taught) return null
   return (
     <div className="schoolBelow">
       <section className="panel">
         <h3>
           Learning record <span>{rows.length} entries</span>
         </h3>
-        {!rows.length && (
-          <p>
-            Classes, setbacks and decisions under pressure will appear here. Field experience builds
-            progress even without a course.
-          </p>
-        )}
         {rows.slice(0, all ? undefined : 5).map((e, i) => {
           const lesson = e.lesson
           const r = lesson && lessonReport(ui, e.day)
@@ -536,10 +525,7 @@ function LearningLog({ ui, s }: { ui: UI; s: Soldier }) {
         <p>
           <b>{teachingStyle(s)} tutor</b> · Leadership {s.stats.Leadership}/20
         </p>
-        <small>
-          Trust, teaching experience and the pupil’s temperament affect progress. Teaching reduces the
-          instructor’s fitness recovery.
-        </small>
+        <small>Teaching slows fitness recovery.</small>
         {Object.entries(school?.students ?? {}).map(([id, count]) => {
           const v = memberById(ui.c, +id)!
           const studies = drillNames.filter((d) => recordOf(ui.c.files[v.id], d)?.teacher === s.id)

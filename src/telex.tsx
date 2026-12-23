@@ -39,8 +39,7 @@ export function Deadline({ c }: { c: Company }) {
   const n = c.inbox.filter((m) => active(m) && m.dispatch!.due <= c.day + 1).length
   return n ? (
     <p className="red">
-      End of day · {n} unanswered {n === 1 ? 'dispatch expires' : 'dispatches expire'}. Check Inbox [2]
-      before proceeding.
+      [2] Inbox · {n} {n === 1 ? 'reply due' : 'replies due'} before day’s end
     </p>
   ) : null
 }

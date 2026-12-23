@@ -140,7 +140,7 @@ export function morning(c: Company) {
     )
   }
   if (c.day === 1)
-    return 'Soviet armour crossed the Orna overnight. U.S. forces report contact east of Karsk. Both liaison officers want Blackridge on the ground today.'
+    return 'Soviet armour crossed the Orna overnight. U.S. troops report contact east of Karsk.'
   const changes = changed(c)
   if (changes.length) {
     const map = changes[0]

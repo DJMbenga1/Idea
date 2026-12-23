@@ -594,9 +594,6 @@ h1 {
 select {
   padding: 0 11px;
 }
-.job h2 {
-  margin-top: 5px;
-}
 .planning {
   grid-template-columns: 1.27fr 1fr;
 }
@@ -672,7 +669,7 @@ select {
   display: flex;
   gap: 18px;
   align-items: center;
-  padding: 18px 21px;
+  padding: 12px 18px;
   background: linear-gradient(95deg, #1a3028, #141d1b);
   border-left: 3px solid #88d8cc;
 }
@@ -682,6 +679,6 @@ select {
 .rescueOffer button {
   margin-left: auto;
 }
-.rescueOffer p {
-  margin: 3px 0 0;
+.rescueOffer span {
+  color: var(--light);
 }

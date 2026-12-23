@@ -246,21 +246,19 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
             Staff assessment<span>{f.track}</span>
           </h3>
           <p>{recommend(ui.c, s)}</p>
-          <button className="fileLink" onClick={() => open('Outlook')}>
-            Outlook · Strain {s.outlook?.strain ?? 0} · {s.outlook?.traces.length ?? 0} active memories ↗
-          </button>
-          <button className="fileLink" onClick={() => open('Personality')}>
-            Personality ·{' '}
-            {f.request
-              ? f.request.promised
-                ? 'Promise due'
-                : 'Wants a word'
-              : (ambition(s, f)?.name ?? 'All lessons learned')}{' '}
-            ↗
-          </button>
-          {active && (
+          {!!s.outlook?.strain && (
+            <button className="fileLink" onClick={() => open('Outlook')}>
+              Strain {s.outlook.strain} ↗
+            </button>
+          )}
+          {f.request && (
+            <button className="fileLink" onClick={() => open('Personality')}>
+              {f.request.promised ? 'Promise due' : 'Wants a word'} ↗
+            </button>
+          )}
+          {active && canReview(s, f) && (
             <button className="fileLink" onClick={() => open('Debrief')}>
-              Debrief · {canReview(s, f) ? 'Feedback available' : (s.habit ?? 'Field habits')} ↗
+              Feedback available ↗
             </button>
           )}
           <div className="ribbonRow">

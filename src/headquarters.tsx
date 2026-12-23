@@ -117,11 +117,7 @@ function Ward({ ui }: { ui: UI }) {
     <section className="panel">
       <PanelTitle title="Orna field hospital" link="Insurance" click={() => ui.go('Finances')} />
       <div className="padding flow">
-        <p>
-          {insured(c) ? '70% war risk cover active.' : 'No war risk cover.'} Referrals cut time off duty.
-          Supervised rehabilitation speeds recovery of injured limbs. Permanent damage lowers the
-          training ceiling and remains in the medical file.
-        </p>
+        <p>{insured(c) ? 'War risk cover · 70%' : 'No war risk cover'}</p>
         {patients.map((s) => {
           const i = c.inbox.findIndex(
             (m) => active(m) && m.dispatch!.person === s.id && m.dispatch?.kind === 'treatment',
@@ -190,9 +186,8 @@ export function Headquarters({ ui }: Desk) {
         <section className="panel">
           <PanelTitle title="Company register" link="Recruitment" click={() => go('Recruitment')} />
           <p className="hqIntro">
-            Replace papers for $5 per day of validity, paid up front. Only deployed operators earn
-            allowances. High-risk pay applies even on failure. Expired papers switch to casual rates
-            (+$10/day, −10 loyalty). Confidence or loyalty below 40 erodes morale.
+            $5 per day up front · Expired contracts cost +$10/day and −10 loyalty. High-risk pay applies
+            even on failure.
           </p>
           {c.team.map((s) => (
             <RecordCard key={s.id} ui={ui} s={s} />

@@ -1413,9 +1413,13 @@ export function Live({
           <h3>
             {b.plan.mission.name}
             {!lab && (
-              <span className="sponsor" style={{ color: stations[b.plan.mission.client].color }}>
+              <span
+                className="sponsor"
+                title={cable(b.plan.mission)}
+                style={{ color: stations[b.plan.mission.client].color }}
+              >
                 {' '}
-                / {b.plan.mission.client} · {cable(b.plan.mission)}
+                / {b.plan.mission.client}
               </span>
             )}
           </h3>
@@ -1613,10 +1617,7 @@ export function Live({
                     : b.environment.conditions.weather) +
                 ' · ' +
                 winds[b.environment.wind].label
-              : b.rules !== currentRules && 'Legacy rules · '}
-            <i />
-            {replay ? 'TAPE' : paused ? 'STILL' : done ? 'END' : 'REC'} · CAM{' '}
-            {cinema ? (style === 'Orbit' ? '05' : '04') : focus ? '02' : director ? '03' : '01'}
+              : b.rules !== currentRules && 'Legacy rules'}
           </small>
           {cinema && focus && !paired && !personal && reviewable && patient.current === focus.s.id && (
             <RescueMonitor b={b} end={furthest.current} u={focus} seek={seek} />
@@ -2120,14 +2121,14 @@ export function Live({
                     </button>
                   )}
                 </div>
-                <label className="followLabel">
-                  <Eye size={12} /> Select to follow
-                </label>
                 {b.units
                   .filter((u) => u.side === side)
                   .map((u) => (
                     <button
                       disabled={u.reserve}
+                      title={
+                        u.reserve ? 'In reserve' : focus === u ? 'Stop following' : 'Follow ' + last(u.s)
+                      }
                       key={u.s.id}
                       onClick={() => {
                         if (focus === u) reset()
@@ -2158,7 +2159,7 @@ export function Live({
                       {!u.down && (
                         <div className="ammo">
                           {u.mag} / {u.ammo}
-                          <small>Stress {Math.round(u.stress)}%</small>
+                          {Math.round(u.stress) > 0 && <small>Stress {Math.round(u.stress)}%</small>}
                         </div>
                       )}
                     </button>
@@ -2277,6 +2278,7 @@ export function Live({
           <>
             {[...modes, 'Reinforce', 'Withdraw'].map((o) => {
               const order = o as Order
+              if (order === 'Reinforce' && !b.allies.some((u) => u.reserve)) return null
               return (
                 <button
                   key={order}
@@ -2288,12 +2290,7 @@ export function Live({
                   className={
                     'secondary ' + (order === b.order ? 'current' : order === 'Withdraw' ? 'red' : '')
                   }
-                  disabled={
-                    !!b.war?.retreat ||
-                    !!b.pending ||
-                    b.order === order ||
-                    (order === 'Reinforce' && !b.allies.some((u) => u.reserve))
-                  }
+                  disabled={!!b.war?.retreat || !!b.pending || b.order === order}
                   onClick={(e) => {
                     e.currentTarget.blur()
                     command(order)

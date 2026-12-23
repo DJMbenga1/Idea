@@ -273,9 +273,7 @@ function DutyWatch({
                     local.location +
                     ', plus wind and front forecasts across the district.'
                   : files.length
-                    ? 'Check enemy numbers, weapons, specialists and approach for ' +
-                      target +
-                      ' assignments.'
+                    ? 'Patrol reports for ' + target + ' assignments.'
                     : 'No contracts from this office during your current commitment.'}
               </p>
             )}
@@ -290,7 +288,7 @@ function DutyWatch({
                 <ArrowUpRight size={17} />
               </button>
             ))}
-            {watch === 'Orna' && <p>District forecast received. See reports in Contracts [3].</p>}
+            {watch === 'Orna' && <p>[3] District forecasts available.</p>}
             {watch && watch !== station && (
               <button className="returnWatch" onClick={() => retune(stations[watch].frequency)}>
                 Retune to {stations[watch].name} ↗
@@ -308,7 +306,7 @@ function DutyWatch({
             )}
           </>
         ) : (
-          <p>Tune to a marked frequency to assign the watch.</p>
+          <p>Tune to a station to assign the watch.</p>
         )}
       </div>
     </section>
@@ -383,16 +381,16 @@ export function ReceptionNote({ ui, m }: { ui: UI; m: Mission }) {
   const source = sourceFor(c, m)
   return (
     <div className="receptionNote">
-      <small>Field conditions · {outlook(c, m)}</small>
+      <small>{outlook(c, m)}</small>
       {m.patrol &&
         (source ? (
           <b>
             {source} watch · {fieldNote(m)}
           </b>
         ) : onAir(c) ? (
-          <small>Patrol approach unknown · Watch assigned elsewhere</small>
+          <small>Patrol unknown · Watch assigned elsewhere</small>
         ) : (
-          <button onClick={() => ui.go('Shortwave')}>[T] Shortwave · Check patrol reports ↗</button>
+          <button onClick={() => ui.go('Shortwave')}>[T] Patrol reports ↗</button>
         ))}
     </div>
   )

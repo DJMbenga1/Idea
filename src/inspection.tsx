@@ -92,7 +92,7 @@ export function Inspection({
           {close ? <ZoomOut /> : <ZoomIn />}
         </button>
       </div>
-      <small>Drag to rotate · {software ? 'Software 3D' : 'WebGL 3D'}</small>
+      <small title={software ? 'Software 3D' : 'WebGL 3D'}>Drag to rotate</small>
     </div>
   )
 }
