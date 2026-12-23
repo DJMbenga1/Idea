@@ -134,7 +134,9 @@ up to rank 5. The briefing gives the minimum influence and gear progress for a f
 The field report records actual changes before the front moves overnight.
 
 Recruit with 5. At rank 2 the more expensive candidates will sign. At HQ, open Facilities to
-expand Quarters from 6 bunks to 10, then 12. Captives still occupy beds. Watch the daily bill.
+expand Quarters from 6 bunks to 10, then 12. Captives still occupy beds. On Contracts, click
+payroll to check the seven-day forecast. A shortfall warns you that today's cash cannot cover
+a rest day at current rates.
 At rank 3, install a radio direction finder for $2,400. Issue radios to two starting operators.
 
 Each client grants permanent access to four pieces of equipment. On Contracts, select a client's

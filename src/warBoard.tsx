@@ -1,4 +1,4 @@
-import { strength, maxTeam, type Report } from './campaign'
+import { strength, maxTeam, payroll, type Report } from './campaign'
 import { eliteRequirement, memberById } from './career'
 import { factions } from './factions'
 import { stations } from './liaison'
@@ -48,6 +48,7 @@ export function WarBoard({ ui }: { ui: UI }) {
   const final = finalMission(c)
   const beds = bunks(c)
   const members = strength(c)
+  const cost = payroll(c)
   const trainees = c.team.filter((s) => !c.files[s.id].elite).sort((a, b) => b.ops - a.ops)
   const candidate = trainees.find((s) => !eliteRequirement(s, c.files[s.id])) ?? trainees[0]
   return (
@@ -114,6 +115,14 @@ export function WarBoard({ ui }: { ui: UI }) {
             Expand to {Math.min(beds + 4, maxTeam)} · {cash(buildingCost(c, 'Quarters'))} ↗
           </button>
         )}
+        <button onClick={() => ui.go('Finances')} title="See the seven-day forecast without deployments">
+          {c.funds < cost ? (
+            <span className="red">Rest day · Short {cash(cost - c.funds)}</span>
+          ) : (
+            'Payroll ' + cash(cost) + '/day'
+          )}{' '}
+          ↗
+        </button>
         <button
           onClick={() => (candidate ? ui.profile(candidate.id, 'Development') : ui.go('Personnel'))}
         >

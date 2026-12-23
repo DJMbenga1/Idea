@@ -185,3 +185,9 @@
   color: var(--terminalAmber);
   font-size: 17px;
 }
+
+@media (max-width: 1400px) {
+  .warCompany button {
+    font-size: 17px;
+  }
+}
