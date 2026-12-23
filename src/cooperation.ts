@@ -1,5 +1,5 @@
-import { roleFit, squadPlay } from './maneuver'
 import { combatRole } from './combatRoles'
+import { roleFit, squadPlay } from './maneuver'
 import { coverMemory, strength } from './impressions'
 import { favour, rememberDuring, rapport, exchange, signed } from './social'
 import { sameLevel } from './evidence'
@@ -97,7 +97,9 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
             ? 'Out of contact'
             : nearby && (v.down || v.drag || v.aid?.started || v.reload || v.pinned)
               ? 'Unavailable nearby'
-              : undefined
+              : squad && nearby && v.breach
+                ? 'Breaching'
+                : undefined
     if (skip) {
       ranking.push({ id, reason: skip })
       continue
@@ -110,7 +112,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       : 0
     const role = v.s.role === 'Guard' ? 1 : v.s.role === 'Mover' ? -1 : 0
     const specialty = nearby && !role ? combatRole(b, v) : undefined
-    const preference = specialty === 'Assault' ? -4 : specialty === 'Marksman' ? 3 : 0
+    const preference = squad ? 0 : specialty === 'Assault' ? -4 : specialty === 'Marksman' ? 3 : 0
     const coverPush =
       b.roleRevision >= 3 &&
       (asking
@@ -121,7 +123,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
     const memory = coverMemory(u, id, asking)
     const history = strength(memory)
     const owed = asking ? 0 : favour(u, id, squad)
-    const fit = squad ? (asking ? -1 : 1) * roleFit(v) : 0
+    const fit = squad ? (asking ? -1 : 1) * roleFit(v, specialty) : 0
     const score =
       fit +
       (v === pair ? 5 : 0) +
@@ -142,7 +144,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       memory && memory.kind + ' ' + signed(history),
       owed > 0 && 'Returning a favour ' + signed(owed),
       role !== 0 && v.s.role,
-      preference !== 0 && specialty,
+      (specialty === 'Marksman' || specialty === 'Assault') && specialty,
       coverPush && 'Rifleman covering assault',
       shared && 'Reported this area',
       nearby && (v.moving ? 'Moving' : 'Stationary'),

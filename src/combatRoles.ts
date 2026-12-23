@@ -85,7 +85,8 @@ export function targetFactors(
   )
     return { 'Protect the flank': 14 }
   if (role === 'Gunner') return { 'Suppress active fire': firing ? 12 : 0 }
-  if (role === 'Assault') return { 'Clear the approach': range < 14 ? 12 : 0 }
+  if (role === 'Assault' && (b.revision < 37 || (b.mode(u) !== 'Hold' && u.s.role !== 'Guard')))
+    return { 'Clear the approach': range < 14 ? 12 : 0 }
 }
 
 export function suppressing(b: Battle, u: Unit, v: Unit) {

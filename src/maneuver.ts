@@ -1,3 +1,4 @@
+import type { combatRole } from './combatRoles'
 import { clear, distance, radius, sight, type Point } from './arena'
 import { stops } from './cover'
 import { crossingPace } from './temperament'
@@ -7,7 +8,7 @@ import type { Battle, Unit } from './sim'
 
 export function squadPlay(b: Battle, u: Unit) {
   return (
-    b.revision >= 33 &&
+    b.revision >= 36 &&
     b.plan.coordination?.[u.side] !== 'Pairs' &&
     (b.plan.radio?.[u.side] ?? 'Full') === 'Full' &&
     u.s.equipment?.radio !== false &&
@@ -27,19 +28,24 @@ export type Announcement = {
   flank?: Leg['flank']
 }
 
-export function roleFit(u: Unit) {
+// A crossed offer and partner selection should agree on which soldier
+// takes the moving role. Explicit player preferences take priority.
+export function roleFit(u: Unit, specialty?: ReturnType<typeof combatRole>) {
   if (u.s.role === 'Mover') return 8
   if (u.s.role === 'Guard') return -8
   if (u.s.gun === 3) return -6
-  return u.trait === 'Assertive'
-    ? 5
-    : u.trait === 'Watchful'
-      ? 2
-      : u.trait === 'Protective'
-        ? -4
-        : u.trait === 'Cautious'
-          ? -3
-          : -1
+  const role = specialty === 'Assault' ? 4 : specialty === 'Marksman' ? -3 : 0
+  const trait =
+    u.trait === 'Assertive'
+      ? 5
+      : u.trait === 'Watchful'
+        ? 2
+        : u.trait === 'Protective'
+          ? -4
+          : u.trait === 'Cautious'
+            ? -3
+            : -1
+  return Math.max(-7, Math.min(7, trait + role))
 }
 
 // Check the entire segment in the guard's frame, including its endpoints.

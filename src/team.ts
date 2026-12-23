@@ -8,6 +8,7 @@ import {
   supportResult,
   weighReport,
 } from './social'
+import { combatRole } from './combatRoles'
 import { planManeuver, roleFit, squadPlay, type Announcement } from './maneuver'
 import { edge } from './attributes'
 import { takingRefuge } from './human'
@@ -470,7 +471,7 @@ function reasonToStay(b: Battle, u: Unit, call: TeamCall, contact?: Contact) {
   const now = b.time
   if (takingRefuge(u) || u.mind.refuge) return 'Seeking shelter'
   if (call.fire && b.war?.retreat?.side === u.side) return 'Withdrawing'
-  if (call.fire && (u.post || u.drag || u.stair || u.lift)) return 'Assigned elsewhere'
+  if (call.fire && (u.post || u.drag || u.stair || u.lift || u.breach)) return 'Assigned elsewhere'
   if (now >= call.until) return 'Time elapsed'
   if (now >= call.until - 0.25 && u.mind.team.support == null) return 'Offer expired'
   if (u.mind.team.duty != null) return 'Already being covered'
@@ -580,7 +581,7 @@ export function considerSupport(b: Battle, u: Unit, contact?: Contact) {
       const mine = b.signals[t.covering]
       if (mine.task === 'Move' && mine.recipients[0].to === call.from) {
         const mate = b.units.find((v) => v.side === u.side && v.s.id === call.from)!
-        const fit = roleFit(u) - roleFit(mate)
+        const fit = roleFit(u, combatRole(b, u)) - roleFit(mate, combatRole(b, mate))
         if (
           fit > 0 ||
           (fit === 0 && (call.sent < mine.sent || (call.sent === mine.sent && mate.slot < u.slot)))

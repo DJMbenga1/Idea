@@ -1376,7 +1376,7 @@ export function Live({
     b.events.findLast((e) => e.terrain && e.time === b.time && e.subject === focus.s.id)
   // Only the subject's own state belongs in a personal view.
   const moraleAlert =
-    b.revision >= 34 &&
+    b.revision >= 38 &&
     !done &&
     !cinema &&
     !terrainMoment &&

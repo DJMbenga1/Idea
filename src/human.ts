@@ -210,7 +210,7 @@ function breakAway(b: Battle, u: Unit, detail: string, mate?: Unit) {
 // A witnessed death is distinct from seeing a friend fall unconscious.
 // Handle delayed blood loss once, even if the initial fall was already seen.
 export function recognizeLoss(b: Battle, u: Unit, mate: Unit) {
-  if (b.revision < 34 || !mate.dead || u.down || u.reserve || u.side !== mate.side || u === mate) return
+  if (b.revision < 38 || !mate.dead || u.down || u.reserve || u.side !== mate.side || u === mate) return
   const lost = (u.human.losses ??= [])
   if (lost.includes(mate.s.id)) return
   lost.push(mate.s.id)
@@ -250,7 +250,7 @@ export function recognizeLoss(b: Battle, u: Unit, mate: Unit) {
 // Count only personally observed lethal hits. Scoreboard credit for an
 // unseen death must never tell a soldier that a threat has disappeared.
 export function confirmKill(b: Battle, u: Unit, v: Unit) {
-  if (b.revision < 34 || !v.dead || v.attacker !== u || u.side === v.side || u.down) return
+  if (b.revision < 38 || !v.dead || v.attacker !== u || u.side === v.side || u.down) return
   const h = u.human
   h.confirmed = (h.confirmed ?? 0) + 1
   if (
@@ -304,7 +304,7 @@ export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
     u.human.fear = clamp(u.human.fear + fear)
     rememberDuring(b, u, loss, 'Seeing ' + last(mate.s) + ' fall brought it back. Fear +' + fear + '.')
   }
-  if (b.revision >= 34 && mate.dead) {
+  if (b.revision >= 38 && mate.dead) {
     if (seen) recognizeLoss(b, u, mate)
     return
   }
@@ -353,7 +353,7 @@ export function checkNerve(b: Battle, u: Unit) {
     u.mind.contacts.filter((c) => c.visible && distance(u, c) < 12).length >= 2 &&
     ((!u.ammo && !u.mag) || (margin >= -10 && (u.human.fear >= 55 || u.blood < 75)))
   const low =
-    b.revision >= 34 &&
+    b.revision >= 38 &&
     u.s.morale < 45 &&
     !u.drag &&
     !u.stair &&

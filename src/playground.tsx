@@ -42,6 +42,7 @@ import {
   campaignRules,
   soldierRole,
   warfareRules,
+  warfareVersions,
   livingRules,
   type Rules,
   armies,
@@ -1651,6 +1652,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   }}
                 >
                   <option value={campaignRules}>v{campaignRules} — Equipment and morale</option>
+                  <option value="0.12.1">v0.12.1 — Squad AI and combat roles</option>
                   <option value="0.12.0">v0.12.0 — Fire and movement</option>
                   <option value="0.11.1">v0.11.1 — Combat personalities</option>
                   <option value="0.11.0">v0.11.0 — Cover and movement</option>
@@ -1897,9 +1899,9 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   school={school}
                   relations={school || version === '0.9.3'}
                   readiness={version === campaignRules}
-                  newTactics={version === '0.11.1' || version === '0.12.0' || version === campaignRules}
                   personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
-                  specialists={version === campaignRules || version === '0.10.3' || version === '0.10.2'}
+                  specialists={warfareRules(version) && warfareVersions[version].roles >= 2}
+                  newTactics={warfareRules(version) && warfareVersions[version].revision >= 35}
                   medical={
                     livingRules(version) ||
                     version === '0.7.3' ||

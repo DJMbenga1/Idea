@@ -227,7 +227,7 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         {aid?.started && (
           <Meter name="First aid" value={(100 * aid.elapsed) / aid.duration} color="var(--green)" />
         )}
-        {b.revision >= 34 && (
+        {b.revision >= 38 && (
           <>
             <Meter
               name="Morale"
@@ -309,7 +309,7 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             {u.s.ops} deployments · {b.mode(u)}
           </span>
         </div>
-        <p>{b.revision >= 32 ? tendencies[u.trait] : personalities[u.trait]}</p>
+        <p>{b.revision >= 35 ? tendencies[u.trait] : personalities[u.trait]}</p>
         <div className="vitals">
           <span>
             Awareness <b>{u.s.stats.Awareness}</b>

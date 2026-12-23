@@ -67,6 +67,7 @@ import {
   type RecordBattle,
   campaignRules,
   warfareRules,
+  warfareVersions,
   patrolKit,
   currentRules,
   livingRules,
@@ -516,19 +517,9 @@ export class Battle {
     // The two sets of rules first run together in v0.7.3.
     const patch = Number(rules.split('.')[2])
     const humanCost = rules.startsWith('0.7.')
-    // The role patches and the cover branch evolved separately from v0.10.0.
-    // Preserve both replay lines. New battles run the two systems together.
-    this.roleRevision = rules.startsWith('0.10.') ? patch : rules === campaignRules ? 3 : 0
+    this.roleRevision = warfareRules(rules) ? warfareVersions[rules].roles : 0
     this.revision = warfareRules(rules)
-      ? rules.startsWith('0.10.')
-        ? 30
-        : rules === '0.11.0'
-          ? 31
-          : rules === '0.11.1'
-            ? 32
-            : rules === '0.12.0'
-              ? 33
-              : 34
+      ? warfareVersions[rules].revision
       : rules === '0.9.9'
         ? 29
         : rules === '0.9.8' || rules === '0.9.7'
@@ -928,7 +919,7 @@ export class Battle {
       if (u.drag && advanceDrag(this, u, dt)) return
     } else maintain(this, u)
     if (u.charges && breach(this, u, scanning)) {
-      if (this.revision >= 34 && scanning) u.mind.weapon = chooseWeapon(this, u)
+      if (this.revision >= 38 && scanning) u.mind.weapon = chooseWeapon(this, u)
       return
     }
     if (u.stunnedUntil > this.time) {
@@ -948,7 +939,7 @@ export class Battle {
       return
     }
     if (u.aid) {
-      if (this.revision >= 34 && scanning) u.mind.weapon = chooseWeapon(this, u)
+      if (this.revision >= 38 && scanning) u.mind.weapon = chooseWeapon(this, u)
       if (u.aid.patient !== u) turn(u, u.aid.patient, dt)
       if (treat(this, u, dt)) return
     }
@@ -1004,6 +995,7 @@ export class Battle {
         u.reload ||
         !u.mag ||
         u.panickedUntil > this.time ||
+        (u.mind.team.covering != null && !!this.signals[u.mind.team.covering].fire) ||
         u.mind.refuge ||
         takingRefuge(u) ||
         u.duckUntil > this.time)
@@ -1029,12 +1021,12 @@ export class Battle {
     u.cool -= dt
     if (u.reload > 0) {
       advanceReload(this, u, dt)
-      if (this.revision >= 34 && !u.reload) u.nextThink = this.time
+      if (this.revision >= 38 && !u.reload) u.nextThink = this.time
       u.state = 'Reloading'
       return
     }
     if (!u.mag) {
-      if (this.revision >= 34 && u.ammo && !retreating && u.convoyIndex == null) {
+      if (this.revision >= 38 && u.ammo && !retreating && u.convoyIndex == null) {
         if (!u.mind.refuge) u.nextThink = Math.min(u.nextThink, this.time + dt)
         u.state = u.moving ? 'Cover before reload' : 'Empty magazine'
         return
@@ -1064,7 +1056,7 @@ export class Battle {
         u.cool = u.suppression ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
         return
       }
-      if (this.revision >= 33 && aligned && u.mind.team.covering != null) {
+      if (this.revision >= 36 && aligned && u.mind.team.covering != null) {
         const point = lastSighting(this, u)
         if (point && !malfunction(this, u)) {
           this.launch(u, point, 1.25)
@@ -1097,7 +1089,7 @@ export class Battle {
       u.mind.carryAim = 0
     }
     const plan =
-      this.revision >= 34 && !u.burst && !u.aimed
+      this.revision >= 38 && !u.burst && !u.aimed
         ? (u.mind.weapon = chooseWeapon(this, u))
         : u.mind.weapon
     u.aimed += dt
@@ -1125,7 +1117,7 @@ export class Battle {
       3.1,
     ))
     if (!u.moving) u.state = u.aimed < needed ? 'Aiming' : u.cover ? 'In cover' : 'Engaging'
-    if (u.aimed < needed || (u.cool > 0 && (this.revision < 33 || !followUp(this, u)))) return
+    if (u.aimed < needed || (u.cool > 0 && (this.revision < 36 || !followUp(this, u)))) return
     if (!sight(this.boxes, this.terrain, u, v, eyeHeight(u, this.time), eyeHeight(v, this.time))) {
       u.target = undefined
       u.burst = 0
@@ -1160,7 +1152,7 @@ export class Battle {
     this.fire(u, v, shotFactor(this, u, steady) * (1 + haste * 0.27))
     u.burst--
     u.cool = u.burst ? 0.14 : (0.44 + gun.interval + this.rng() * 0.65) * (1 - haste * 0.21)
-    if (this.revision >= 34 && !u.mag) u.nextThink = this.time
+    if (this.revision >= 38 && !u.mag) u.nextThink = this.time
   }
   fire(u: Unit, v: Unit, discipline = 1) {
     if (
@@ -1183,7 +1175,7 @@ export class Battle {
       discipline *
       (0.04 - u.s.stats.Marksmanship * 0.00145) *
       gun.spread *
-      ((this.revision >= 34 ? u.mind.weapon?.optic : u.s.equipment?.optic) ? 0.86 : 1) *
+      ((this.revision >= 38 ? u.mind.weapon?.optic : u.s.equipment?.optic) ? 0.86 : 1) *
       (1 - edge(u.s, u.s.gun === 3 ? 'Machine guns' : 'Rifle proficiency') * 0.022) *
       (u.stance === 'Prone' ? 0.69 : u.stance === 'Crouching' ? 0.83 : 1) *
       (1 - Math.min(u.s.ops, 20) * 0.005) *
@@ -1253,8 +1245,8 @@ export class Battle {
     kick(u)
     u.lastShot = this.time
     hear(this, u)
-    if (v || (height != null && this.revision === 30)) offerCover(this, u)
-    if (this.revision >= 33) recordFire(this, u, shot, !v)
+    if (v || (height != null && this.revision < 34)) offerCover(this, u)
+    if (this.revision >= 36) recordFire(this, u, shot, !v)
   }
   fly(r: Round) {
     return fly(this, r, 1 / hz)

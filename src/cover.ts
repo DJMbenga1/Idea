@@ -1,4 +1,4 @@
-import { obstruction } from './demolition'
+import { breachAvailable } from './demolition'
 import { crossingPace, observationTime } from './temperament'
 import { integrityAt } from './destruction'
 import { clear, distance, radius, sight, inside, type Box, type Point } from './arena'
@@ -65,7 +65,7 @@ export function stops(u: Unit, box: Box, primary: Point, reach: number): Point[]
 // of the objective is a terrain test only. It never enters sensory memory.
 function approachCover(b: Battle, u: Unit, lane: Point) {
   const axis = { x: b.center.x + (u.side ? -18 : 18), y: b.center.y }
-  const pace = b.revision >= 32 ? crossingPace(u) : 0
+  const pace = b.revision >= 35 ? crossingPace(u) : 0
   const reach = (b.mode(u) === 'Advance' ? 14 : 11) + Math.max(0, pace) * 2
   const remaining = distance(u, u.goal)
   const mates = b.units.filter((v) => v !== u && v.side === u.side && !v.down && !v.reserve && !v.lift)
@@ -93,7 +93,7 @@ function approachCover(b: Battle, u: Unit, lane: Point) {
       const weak = box.kind === 'wood' || box.kind === 'tree' || (integrityAt(box, p) ?? Infinity) < 1
       const view = sight(b.boxes, b.terrain, p, axis, 1.64, 1.3)
       const factors = {
-        ...(b.revision >= 32
+        ...(b.revision >= 35
           ? {
               'Preferred crossing length': -pace * length * 0.85,
               'Sturdy shelter': weak && u.trait === 'Cautious' ? 2.5 : 0,
@@ -159,7 +159,7 @@ type Approach = { fresh: boolean; danger: boolean; urgent: boolean; lane: Point 
 // A near miss gives a bearing, never an identity or permission to fire.
 function coverThreat(b: Battle, u: Unit) {
   const focus = currentContact(u)
-  if (b.revision < 31 || !focus || b.time - u.lastThreat >= 2.3) return focus
+  if (b.revision < 34 || !focus || b.time - u.lastThreat >= 2.3) return focus
   let threat = focus
   for (const c of u.mind.contacts) {
     if (c.cue !== 'Incoming fire' || b.time - c.at >= 2.3) continue
@@ -173,7 +173,7 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     t = m.team,
     now = b.time
   const threat = coverThreat(b, u)
-  const tactical = b.revision >= 31
+  const tactical = b.revision >= 34
   const mode = b.mode(u)
   const retiring = b.war?.retreat?.side === u.side
   if (tactical) {
@@ -199,12 +199,11 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     !t.requests.length &&
     !b.plan.triageDrill &&
     !b.plan.mission.rescue &&
-    // Do not claim the obstacle the soldier is about to remove as shelter.
-    !(u.charges && u.s.demolition && !danger && !u.jam && !u.pinned && (u.breach || obstruction(b, u)))
+    !breachAvailable(b, u)
   if (u.cover) {
     const normal = (mode === 'Advance' ? 0.55 : 1.15) + (u.slot % 3) * 0.18
-    const pause = b.revision >= 32 ? observationTime(u, normal) : normal
-    const busy = b.revision >= 32 && (u.reload > 0 || (m.watch?.ally != null && m.watch.until > now))
+    const pause = b.revision >= 35 ? observationTime(u, normal) : normal
+    const busy = b.revision >= 35 && (u.reload > 0 || (m.watch?.ally != null && m.watch.until > now))
     const checked = !busy && m.settledAt >= 0 && now - m.settledAt >= pause
     const changed = tactical && (retiring || (m.coverGoal && m.coverGoal !== u.goal))
     const invalid =
@@ -230,7 +229,7 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
   }
   let candidate: Shelter | undefined
   const committed =
-    b.revision >= 33 &&
+    b.revision >= 36 &&
     !danger &&
     ((t.covering != null && b.signals[t.covering].fire) ||
       (t.support != null && b.signals[t.support].fire))
@@ -250,7 +249,7 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
   // A wall can still stop rounds after it has become a dead end for observation.
   // Change angle only towards a last *seen* contact when a standing peek fails.
   if (
-    b.revision >= 32 &&
+    b.revision >= 35 &&
     u.cover &&
     m.shelter &&
     m.settledAt >= 0 &&
@@ -292,7 +291,7 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
 function protects(b: Battle, box: Box, p: Point, from: Point) {
   return (
     !clear([box], p, { x: from.x, y: from.y, lift: p.lift }, 0.59) &&
-    !sight(b.revision >= 31 ? [box] : b.boxes, b.terrain, p, from, 0.73, 1.45)
+    !sight(b.revision >= 34 ? [box] : b.boxes, b.terrain, p, from, 0.73, 1.45)
   )
 }
 
@@ -310,7 +309,7 @@ export function shelter(
   const field = u.s.stats.Fieldcraft,
     mode = b.mode(u),
     cautious = u.trait === 'Cautious'
-  const tactical = b.revision >= 31
+  const tactical = b.revision >= 34
   const here = distance(u, b.center)
   const reach = changeAngle
     ? u.trait === 'Assertive'
@@ -422,7 +421,7 @@ export function shelter(
               'Unstable protection': changing ? 2.5 : 0,
             }
           : {}),
-        ...(b.revision >= 32 && !hurt
+        ...(b.revision >= 35 && !hurt
           ? {
               'Keep a clear shot': firingPosition && u.trait === 'Methodical' ? -3 : 0,
               'Avoid a long crossing': u.trait === 'Cautious' ? exposure * length * 0.6 : 0,

@@ -105,7 +105,7 @@ export function personalPriority(
       return {
         ['Fire toward ' + mate.name]:
           (u.trait === 'Protective' ? 14 : 5) +
-          (mate.busy ? (b.revision >= 34 && u.trait === 'Protective' ? 14 : 6) : 0) +
+          (mate.busy ? (b.revision >= 38 && u.trait === 'Protective' ? 14 : 6) : 0) +
           empathy * 0.08,
       }
     }

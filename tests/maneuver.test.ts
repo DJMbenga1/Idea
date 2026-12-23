@@ -409,3 +409,50 @@ test('the guard ends a mission on learning the mover went down', () => {
   updateTeam(b, guard)
   assert.equal(call.endReason, 'Teammate down')
 })
+
+test('gunner burst completion cannot bypass a squad crossing confirmation or spend two fire budgets', () => {
+  const { b, guard, enemy, offer } = fixture()
+  guard.s.gun = 3
+  const call = offer()
+  assert.equal(call.fire?.rounds, 1)
+  // A real RPK burst has rounds remaining when the target disappears.
+  guard.burst = 6
+  assert.ok(guard.burstHeight)
+  enemy.x = 95
+  b.tick++
+  perceive(b, guard)
+  assert.equal(guard.target, undefined)
+  assert.equal(guard.suppression, undefined)
+  guard.nextThink = Infinity
+  const rounds = guard.mag
+  for (let i = 0; i < hz / 2; i++) {
+    b.tick++
+    b.update(guard)
+  }
+  assert.equal(guard.mag, rounds)
+  assert.equal(call.fire?.area, 0)
+  assert.equal(guard.shots, 1)
+})
+
+test('an assault mover and marksman guard resolve crossed offers even when their temperaments match', () => {
+  const { b, guard, mover, watch, offer, enemy } = fixture()
+  watch.reserve = true
+  guard.s.gun = 2
+  mover.s.gun = 1
+  guard.trait = mover.trait = 'Methodical'
+  guard.s.role = mover.s.role = 'Flexible'
+  // The assault soldier sends first. Weapon duties should break the tie
+  // before the radios resort to their deterministic dispatch ordering.
+  b.fire(mover, enemy)
+  const first = b.signals.at(-1)!
+  const second = offer()
+  b.tick += hz
+  for (const u of [guard, mover]) {
+    perceive(b, u)
+    decide(b, u, true)
+  }
+  assert.equal(first.endReason, 'Taking the moving role')
+  assert.equal(guard.mind.team.covering, second.id)
+  assert.equal(mover.mind.team.support, second.id)
+  assert.equal(mover.mind.options[0].title, 'Advance')
+})

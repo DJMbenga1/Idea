@@ -397,7 +397,7 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
     u.reserve ||
     u.side !== mate.side ||
     (u.mind.witnessed.has(mate.s.id) &&
-      (b.revision < 34 || !mate.dead || u.human.losses?.includes(mate.s.id)))
+      (b.revision < 38 || !mate.dead || u.human.losses?.includes(mate.s.id)))
   )
     return
   const d = distance(u, mate)
@@ -506,7 +506,7 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
 }
 function lose(b: Battle, u: Unit, c: Contact) {
   c.visible = false
-  if (b.revision >= 32) c.personalReason = undefined
+  if (b.revision >= 35) c.personalReason = undefined
   c.lastLost = b.time
   c.cued = false
   c.lastAim = u.target?.s.id === c.id ? Math.min(0.75, u.aimed) : 0
@@ -522,8 +522,9 @@ function lose(b: Battle, u: Unit, c: Contact) {
   if (u.target?.s.id === c.id) {
     if (
       combatRole(b, u) === 'Gunner' &&
-      (b.revision < 34 ||
-        (u.mind.team.covering == null && u.trait !== 'Cautious' && u.heat < 0.8 && u.mag > 2)) &&
+      // An agreed fire mission owns all follow-up rounds and its own budget.
+      (u.mind.team.covering == null || !b.signals[u.mind.team.covering].fire) &&
+      (b.revision < 38 || (u.trait !== 'Cautious' && u.heat < 0.8 && u.mag > 2)) &&
       u.burst > 0 &&
       u.burstHeight != null &&
       !u.moving &&
@@ -570,7 +571,7 @@ export function observeFall(b: Battle, u: Unit, v: Unit) {
   m.observedFalls++
   confirmKill(b, u, v)
   closeTrack(b, u, c, 'Saw fall')
-  const confirmed = b.revision >= 34 && v.attacker === u && v.dead
+  const confirmed = b.revision >= 38 && v.attacker === u && v.dead
   note(
     b,
     u,
@@ -621,12 +622,12 @@ function track(b: Battle, u: Unit, v: Unit, c: Contact) {
   c.cue = firing ? (facingMe ? 'Firing this way' : 'Firing') : v.moving ? 'Moving' : v.stance
   const obstructed = blocked(b, u, v)
   const preference =
-    b.revision >= 32 ? personalPriority(b, u, v, firing, facingMe, obstructed) : undefined
+    b.revision >= 35 ? personalPriority(b, u, v, firing, facingMe, obstructed) : undefined
   if (preference) c.personalReason = Object.keys(preference)[0]
   const guard = u.mind.team.covering == null ? undefined : b.signals[u.mind.team.covering]
   c.reasons = {
     ...preference,
-    ...(b.revision >= 33 &&
+    ...(b.revision >= 36 &&
     u.mind.team.routes.some(
       (r) => r.until > b.time && r.flank && distance(v, r.stop) < 16 && distance(v, r.sector) > 6.5,
     )
@@ -678,7 +679,7 @@ function prune(b: Battle, u: Unit) {
 }
 export function perceive(b: Battle, u: Unit) {
   listen(b, u)
-  if (b.revision >= 32) observeAllies(b, u, senses(u))
+  if (b.revision >= 35) observeAllies(b, u, senses(u))
   const m = u.mind,
     now = b.time
   let best: Unit | undefined, primary: Contact | undefined

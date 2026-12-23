@@ -323,7 +323,7 @@ needs to see a target before firing.
 # Command by radio
 
 Gold markers are yours. Red markers are hostiles. The observer sees both sides, but soldiers need
-line of sight to open fire. On a junction contract, hold the zone alone for 12 seconds or neutralize the
+line of sight to start firing. On a junction contract, hold the zone alone for 12 seconds or neutralize the
 enemy. During depot defense, deny the enemy a capture for one minute.
 
 Issue squad orders from the radio bar. Stress and low leadership delay responses. A withdrawal gives
@@ -357,6 +357,17 @@ get overconfident. Look for rushed shots and risky advances. Injury or pressure 
 
 In Playground, edit any soldier to set morale, career kills, ammunition and weapon fittings.
 Use the same seed to compare their choices. Company stores are unaffected.
+
+# Squad AI and combat roles · v0.12.1
+
+Choose Playground → Six roles. Keep Adaptive squad and Reports + cover. Open Inspector → Intent
+to see how the soldier weighs cover, personal judgment and duty. Team → Cover shows who agreed
+to move and who provided fire. A gunner covering an agreed move waits for confirmation before
+firing at a lost sighting and can spend up to two rounds there.
+
+Assault soldiers can close on one quiet contact in the open. A rifleman who learns that an assault
+soldier fell can take the lead. A demolition specialist with a charge can open a route through an
+obstacle that other soldiers would use as cover.
 
 # Fire and movement · v0.12.0
 

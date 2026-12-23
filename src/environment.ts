@@ -424,17 +424,17 @@ export class Environment {
     // magazine or breaking contact first use, without moving the squad list.
     const urgent = (u: Unit) => !!u.mind.refuge && !u.mind.refuge.protected
     const candidates =
-      b.revision >= 34 && this.deployed.includes(false)
+      b.revision >= 38 && this.deployed.includes(false)
         ? [...b.units].sort((a, d) => Number(urgent(d)) - Number(urgent(a)))
         : b.units
     for (const u of candidates) {
-      const screen = b.revision >= 34 && urgent(u)
+      const screen = b.revision >= 38 && urgent(u)
       if (
         this.deployed[u.side] ||
         u.reserve ||
         u.down ||
         u.stair ||
-        (b.revision >= 34 &&
+        (b.revision >= 38 &&
           (u.mind.refuge?.protected ||
             u.aid?.started ||
             u.stunnedUntil > b.time ||

@@ -65,7 +65,7 @@ export function think(b: Battle, u: Unit) {
   decide(b, u, supported)
   const behind = !!u.cover && distance(u, u.cover) < 0.2
   const breakSight =
-    b.revision >= 31 &&
+    b.revision >= 34 &&
     behind &&
     !!u.mind.shelter &&
     (u.jam > 0 || !u.mag || now < u.duckUntil || now - u.lastThreat < 0.72 || now - u.woundTime < 1.25)

@@ -20,7 +20,7 @@ function clearArea(b: Battle, u: Unit, point: Point) {
 
 // Consider only the first obstruction along this soldier's own approach.
 // Buildings, trees and cover already claimed by another specialist stay intact.
-export function obstruction(b: Battle, u: Unit): Breach | undefined {
+function obstruction(b: Battle, u: Unit): Breach | undefined {
   const dx = u.goal.x - u.x,
     dy = u.goal.y - u.y
   let first = 1
@@ -41,12 +41,13 @@ export function obstruction(b: Battle, u: Unit): Breach | undefined {
   return { box, point, ready: b.time + 1.5 }
 }
 
-export function breach(b: Battle, u: Unit, scanning: boolean) {
-  if (!u.charges || !u.s.demolition || u.medic || b.roleRevision < 2) return false
-  if (
-    !u.advancing ||
-    u.mind.refuge ||
-    u.cover ||
+function readyToBreach(b: Battle, u: Unit) {
+  return !(
+    !!u.mind.refuge ||
+    !u.charges ||
+    !u.s.demolition ||
+    u.medic ||
+    b.roleRevision < 2 ||
     u.post ||
     u.lift ||
     u.stair ||
@@ -65,7 +66,17 @@ export function breach(b: Battle, u: Unit, scanning: boolean) {
     u.mind.team.support != null ||
     b.mode(u) === 'Hold' ||
     b.war?.retreat?.side === u.side
-  ) {
+  )
+}
+
+// A quiet approach must not claim a breachable obstruction as a cover stop.
+// This check cannot start a timer or spend a charge.
+export function breachAvailable(b: Battle, u: Unit) {
+  return readyToBreach(b, u) && !!(u.breach || obstruction(b, u))
+}
+
+export function breach(b: Battle, u: Unit, scanning: boolean) {
+  if (!u.advancing || u.cover || !readyToBreach(b, u)) {
     u.breach = undefined
     return false
   }
