@@ -1539,6 +1539,12 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
           {result ? 'Edit setup' : fromMenu ? 'Main menu' : 'Back to command'}
         </button>
         <span className="spacer" />
+        {!result && (
+          <button className="text" onClick={() => preset(fieldSetup())}>
+            <RefreshCw size={14} />
+            Reset setup
+          </button>
+        )}
         {!drill && (
           <div className="seed">
             <label htmlFor="seed" title="Reuse a seed to compare setups">
@@ -1648,10 +1654,6 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
               </button>
               <button className="secondary" onClick={() => preset(breachDrill())}>
                 Breach drill
-              </button>
-              <button className="text" onClick={() => preset(fieldSetup())}>
-                <RefreshCw size={14} />
-                Reset setup
               </button>
             </div>
             <section className="panel scenario">
