@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { wornKit } from '../src/wardrobe'
 import { animatedPose } from '../src/animation'
 import { advance, createCompany, equip, loadCompany, offers, type Company } from '../src/campaign'
 import { combatRole } from '../src/combatRoles'
@@ -182,8 +183,13 @@ test('specialist kit changes carried load, protection, sighted dispersion and re
       assert.equal(gear.holder, 0)
     }
     const items = issued(c, 0)
-    const b = new Battle(planFor(c), campaignRules)
+    const plan = planFor(c)
+    const b = resume(
+      JSON.parse(JSON.stringify({ plan, commands: [], rules: campaignRules, tick: 0 })),
+      false,
+    )
     const u = b.allies[0]
+    assert.deepEqual(u.s.equipment?.variants, plan.team[0].equipment?.variants)
     assert.ok(Math.abs(loadKg(u) - weight(items)) < 1e-6)
     assert.equal(capacity(items), side === 'Drevnik' ? 26 : 22)
     return b
@@ -194,6 +200,9 @@ test('specialist kit changes carried load, protection, sighted dispersion and re
   assert.equal(local.allies[0].s.equipment?.vestGrade, 1)
   assert.equal(soviet.allies[0].s.equipment?.vestGrade, 3)
   assert.equal(usa.allies[0].s.equipment?.helmetGrade, 3)
+  assert.equal(wornKit(usa.allies[0].s, 0).cover, 'covered')
+  assert.equal(wornKit(local.allies[0].s, 0).pack, 'side')
+  assert.notEqual(wornKit(local.allies[0].s, 0).vest, wornKit(soviet.allies[0].s, 0).vest)
   for (const b of [usa, local]) {
     const u = b.allies[0]
     b.rng = () => 0.7

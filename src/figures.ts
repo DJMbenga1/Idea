@@ -1046,7 +1046,11 @@ export class Figures {
         this.oval(offset(barrel(0.409, 0.009), 0, j * 0.034, 0), 0.014, 0.007, 0.014, dim)
       }
     }
-    if (equipment?.brake) this.strap(barrel(length - 0.03), barrel(length + 0.07), 0.038, steel)
+    if (equipment?.variants?.Brake) {
+      this.strap(barrel(length - 0.03), barrel(length + 0.09), 0.042, dim)
+      for (const offset of [0.025, 0.062])
+        this.strap(barrel(length + offset), barrel(length + offset + 0.012), 0.044, steel)
+    } else if (equipment?.brake) this.strap(barrel(length - 0.03), barrel(length + 0.07), 0.038, steel)
     if (gun === 1) {
       // Fixed carry handle and front sight on the carbine.
       component(0.267, 0.085, 0.029, 0.039, 0.062, dim)
@@ -1060,6 +1064,10 @@ export class Figures {
       this.strap(barrel(0.227, 0.112), barrel(0.526, 0.112), 0.036, dim)
       this.strap(barrel(0.224, 0.112), barrel(0.261, 0.112), 0.041, black)
       this.strap(barrel(0.448, 0.112), barrel(0.53, 0.112), 0.049, black)
+      if (equipment?.variants?.Optic) {
+        this.strap(barrel(0.493, 0.112), barrel(0.509, 0.112), 0.051, 0xc2a062)
+        component(0.34, 0.157, 0.041, 0.042, 0.032, dim)
+      }
     }
     if (gun === 3 && !treating)
       for (const j of [-1, 1])

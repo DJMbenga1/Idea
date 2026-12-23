@@ -66,7 +66,7 @@ export interface Equipment {
   vestKg?: number
   vestGrade?: number
   helmetGrade?: number
-  helmetName?: string
+  variants?: Partial<Record<Slot, number>>
   condition: number
   magazines: { id: string; rounds: number; capacity?: number }[]
   dressings: number
@@ -340,6 +340,7 @@ export function outfitted(c: Company, s: Soldier): Soldier {
   const vest = get('Vest')
   const helmet = get('Helmet')
   const armor = vest?.armor
+  const variants = items.filter(kit).map((i) => [i.slot, i.model])
   const plates = kit(vest)
   const optic = get('Optic')
   const brake = get('Brake')
@@ -355,7 +356,7 @@ export function outfitted(c: Company, s: Soldier): Soldier {
       ...(gun?.issue && { weaponTuning: tuning(gun.issue) }),
       ...(vestGrade && { vestGrade }),
       ...(helmetGrade && { helmetGrade }),
-      ...(helmet?.model && { helmetName: kit(helmet)?.name }),
+      ...(variants.length && { variants: Object.fromEntries(variants) }),
       ...(plates && { vestKg: plates.kg }),
       magazines: items
         .filter((i) => i.slot === 'Magazine')

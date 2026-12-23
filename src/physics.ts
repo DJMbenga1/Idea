@@ -1,4 +1,4 @@
-import { helmetBlock, plateBonus } from './logistics'
+import { helmetBlock, plateBonus, spec } from './logistics'
 import { recordInjury, injuryEffect } from './trauma'
 import { recordFlyby } from './experience'
 import { changingAction, beginFall } from './animation'
@@ -115,9 +115,16 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   if (part === 'head' && u.helmet > 0) {
     const residual = r.energy * (1 - ((helmetBlock(u.s.equipment?.helmetGrade) / 100) * u.helmet) / 100)
     u.helmet = Math.max(0, u.helmet - 35)
-    record(b, r, owner + ' · ' + (u.s.equipment?.helmetName ?? 'Steel helmet'), 'Penetrated', residual, {
-      remaining: u.helmet / 100,
-    })
+    record(
+      b,
+      r,
+      owner + ' · ' + spec({ slot: 'Helmet', model: u.s.equipment?.variants?.Helmet ?? 0 }).name,
+      'Penetrated',
+      residual,
+      {
+        remaining: u.helmet / 100,
+      },
+    )
     loseEnergy(r, residual)
   }
   const incident = r.energy
