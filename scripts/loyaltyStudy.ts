@@ -22,6 +22,31 @@ const decisions = (b: Battle) =>
   )
 for (const name of ['Nightjar', 'Static Line', 'Crosswind', 'Black Water']) {
   const team = c.team.filter((s) => ready(s) && !kitProblem(issued(c, s.id))).slice(0, 4)
+  if (name === 'Black Water') {
+    // Branch at the briefing. Change the route with Petric in charge, then
+    // return to the same company for Voss's original deployment.
+    const petric = team.find((s) => s.id === 3)!
+    const squad = [petric, ...team.filter((s) => s !== petric)]
+    for (const route of ['North', 'South'] as const) {
+      const draft = structuredClone(
+        campaignPlan(c, offers(c)[0], squad, { start: 'Advance', route, reserve: 0 }),
+      )
+      const alt = new Battle(draft, rules)
+      while (!alt.outcome && alt.time < 19.5) alt.step()
+      const hayes = alt.allies.find((u) => u.s.id === 1)!
+      const refusal = decisions(alt).find((e) => e.kind === 'Refused order' && e.soldier === 'Hayes')
+      console.log('Petric', route, refusal?.detail ?? 'No refusal')
+      if (route === 'North') assert(!refusal)
+      else {
+        assert.equal(refusal?.peer, 3)
+        assert.equal(refusal.time, 18.7)
+        assert.equal(alt.mode(hayes), 'Hold')
+        const record = { plan: draft, rules, commands: [], tick: alt.tick }
+        const replay = resume(JSON.parse(JSON.stringify(record)), false)
+        assert.deepEqual(decisions(replay), decisions(alt))
+      }
+    }
+  }
   const plan = structuredClone(
     campaignPlan(c, offers(c)[0], team, { start: 'Advance', route: 'Center', reserve: 0 }),
   )

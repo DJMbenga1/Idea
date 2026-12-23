@@ -349,3 +349,21 @@ test('a dropped promise of cover can become a grudge and change how much weight 
   assert(u.reflection!.events.some((e) => e.kind === 'Grudge'))
   assert.equal(u.mind.contacts.length, 0)
 })
+
+test('incoming fire recalls a broken promise of cover by the same leader', () => {
+  const c = company()
+  const b = start(c, [3, 1])
+  const u = b.allies[1]
+  const leader = { name: 'Petric', day: 1, heat: 34, incident: 'Broken cover' as const }
+  u.reflection!.ties = { discipline: 18, peers: { 3: leader } }
+  u.social!.trust[3] = 52
+  b.tick = 20 * hz
+  u.stress = 17
+  assert(!refuse(b, u, 3, false))
+  u.lastThreat = b.time - 0.1
+  u.reflection!.ties.peers[3] = { ...leader, incident: 'Friction' }
+  assert(!refuse(b, u, 3, false))
+  u.reflection!.ties.peers[3] = leader
+  assert(refuse(b, u, 3, false))
+  assert.match(u.reflection!.events.at(-1)!.detail, /gun went quiet/)
+})

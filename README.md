@@ -151,6 +151,8 @@ Press **J → Company** at base. Pick a name on the map to read both sides of a 
 
 **Black Water, seed 1987.** Run `node --import tsx scripts/loyaltyStudy.ts` for four contracts with a funded company. Leave the first fourteen evenings free. Cole and Petric start eating together. On Crosswind, Petric lets Hayes down on cover. On Black Water, Cole gives Petric’s call four extra points of search priority. Hayes takes four off. At 21.925 seconds Hayes sees Voss out in front and gives advancing thirteen extra points. Check the replay against the original decisions. The study sets the starting funds, hires and deployments. The soldiers make the rest of the choices.
 
+Try the same briefing with Petric in command. Take the northern route and Hayes follows the move. Take the southern route and incoming fire reminds Hayes of the crossing on Crosswind. At 18.7 seconds he tells Petric, “Hear that? That’s when your gun went quiet last time. I’m staying here.” He holds for four seconds. The study checks both routes with the same people and history.
+
 Existing companies carry forward specific surviving records of rescues, injuries, broken cover and shared meals. Older battle plans and replays keep their original rules.
 
 ## Combat v0.22.0 · Ducking back

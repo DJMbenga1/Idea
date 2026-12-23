@@ -75,8 +75,12 @@ export function refuse(b: Battle, u: Unit, from: number, hold: boolean) {
   const trust =
     u.social.trust[from] ?? u.s.trust?.[from] ?? (u.s.id < 2 && from === 1 - u.s.id ? 65 : 50)
   if (heat < 25 && !(friend && trust < 50 && pressure)) return false
+  // A close round while the same officer orders another crossing brings
+  // back the particular failure. Seeing a contact alone is not a repeat.
+  const exposedAgain = leader?.incident === 'Broken cover' && b.time - u.lastThreat < 2.3
   const cost =
     heat +
+    (exposedAgain ? Math.min(16, heat * 0.35) : 0) +
     (50 - trust) * 0.65 +
     u.stress * 0.38 +
     (pressure ? 18 : 0) +
@@ -121,11 +125,13 @@ export function refuse(b: Battle, u: Unit, from: number, hold: boolean) {
   }
   const line = friend
     ? '“I can see ' + friend.name + ' waving me down. I’m staying with him.”'
-    : '“' +
-      (leader?.incident
-        ? lines[leader.incident][Number(u.social.values.Initiative >= 50)]
-        : 'I heard you, ' + name + '. You go first.') +
-      '”'
+    : exposedAgain
+      ? '“Hear that? That’s when your gun went quiet last time. I’m staying here.”'
+      : '“' +
+        (leader?.incident
+          ? lines[leader.incident][Number(u.social.values.Initiative >= 50)]
+          : 'I heard you, ' + name + '. You go first.') +
+        '”'
   const detail =
     (leader?.cause ? leader.cause + '. ' : '') +
     line +
