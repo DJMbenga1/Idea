@@ -4,7 +4,7 @@ import { offers } from './campaign'
 import { requisition, warning } from './civilDefence'
 import { options, reply } from './management'
 import { cash, clock, date, type Mission } from './model'
-import { warningTone } from './siren'
+import { decodeClip } from './samples'
 import type { UI } from './ui'
 import './civilDesk.css'
 
@@ -28,12 +28,14 @@ function SirenTest() {
     },
     [audio],
   )
-  function test() {
+  async function test() {
     if (audio) return play(undefined)
     try {
       const ctx = new AudioContext()
       play(ctx)
-      const tone = warningTone(ctx)
+      const tone = ctx.createBufferSource()
+      tone.buffer = await decodeClip(ctx, 'siren')
+      if (ctx.state === 'closed') return
       tone.connect(ctx.destination)
       tone.onended = () => play((current) => (current === ctx ? undefined : current))
       tone.start()

@@ -49,6 +49,22 @@ export function receive(
   gain.gain.exponentialRampToValueAtTime(0.013, t + 0.23)
   noise.start()
   const voice = ctx.createBufferSource()
+  const high = ctx.createBiquadFilter()
+  high.type = 'highpass'
+  high.frequency.value = 380
+  const low = ctx.createBiquadFilter()
+  low.frequency.value = 2900
+  const drive = ctx.createWaveShaper()
+  drive.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.4))
+  function click(at: number) {
+    const tick = ctx.createBufferSource()
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.004), ctx.sampleRate)
+    const samples = buffer.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) samples[i] = 0.45 * (1 - (2 * i) / samples.length)
+    tick.buffer = buffer
+    tick.connect(out)
+    tick.start(at)
+  }
   let started = false
   function stop() {
     if (stopped) return
@@ -70,7 +86,7 @@ export function receive(
       const buffer = await ctx.decodeAudioData(Uint8Array.from(binary, (c) => c.charCodeAt(0)).buffer)
       if (stopped) return
       voice.buffer = buffer
-      voice.connect(out)
+      voice.connect(high).connect(low).connect(drive).connect(out)
       const start = Math.max(ctx.currentTime, t + 0.23)
       const end = start + buffer.duration
       gain.gain.setValueAtTime(0.013, end)
@@ -83,6 +99,8 @@ export function receive(
         }
       }
       noise.stop(end + 0.2)
+      click(t)
+      click(end + 0.19)
       voice.start(start)
       started = true
     } catch {

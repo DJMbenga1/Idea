@@ -1454,7 +1454,7 @@ export function Live({
   useEffect(() => {
     if (audio) {
       // Let the closing call through after the battlefield falls silent.
-      audio.bus.gain.setTargetAtTime(b.outcome ? 0 : 0.57, audio.ctx.currentTime, 0.045)
+      audio.bus.gain.setTargetAtTime(b.outcome ? 0 : audio.level, audio.ctx.currentTime, 0.045)
       if ((paused || confirm || b.outcome) && !(b.outcome && call)) audio.ctx.suspend()
       else audio.ctx.resume()
     }
