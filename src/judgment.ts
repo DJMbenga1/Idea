@@ -17,6 +17,7 @@ import { caution, familiarity } from './cooperation'
 import { considerSupport, commitSupport, requestCover } from './team'
 import { reconsider, hesitating, reaction } from './psychology'
 import { underFire } from './firePressure'
+import { cancelPeek, updatePeek } from './firingPeek'
 import { planCover } from './cover'
 import { searchPoint } from './memory'
 import { clear, distance, radius, sight } from './arena'
@@ -153,7 +154,10 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       (prepare ? 0.5 : bold ? 0.15 : watch || protective ? 0.24 : 0.31)
   if (modern) {
     m.weapon = chooseWeapon(b, u)
-    if (seekSafety(b, u, topOff)) return
+    if (seekSafety(b, u, topOff)) {
+      cancelPeek(u)
+      return
+    }
   } else if (topOff && beginReload(b, u, 3.45 - u.s.stats.Fieldcraft * 0.06)) {
     note(b, u, 'Action', 'Early reload', u.mag + ' rounds left and no visible threat.')
   }
@@ -186,12 +190,15 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const zone = b.war?.current.zone ?? 'A'
   const far = !b.plan.elimination && distance(u, b.center) > radius
   const lostShelter = u.cover && m.shelter && !b.boxes.includes(m.shelter)
-  const { point, candidate, exposed, scout, threat } = planCover(b, u, {
-    fresh: !!fresh,
-    danger,
-    urgent,
-    lane: formation ?? u.goal,
-  })
+  const peek = b.revision >= 52 ? updatePeek(b, u) : undefined
+  const { point, candidate, exposed, scout, threat } = peek
+    ? { point: peek.home, candidate: undefined, exposed: 0, scout: false, threat: contact }
+    : planCover(b, u, {
+        fresh: !!fresh,
+        danger,
+        urgent,
+        lane: formation ?? u.goal,
+      })
   const behind = !!u.cover && distance(u, u.cover) < 0.2
   const watchPlan =
     personal && !contact && !urgent && !danger && b.war?.retreat?.side !== u.side
@@ -687,7 +694,14 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       { 'Sheltered approach': 90, 'Position chosen': u.cover ? 10 : 0 },
     )
   }
-  if (point && fire) {
+  if (peek) {
+    weights.unshift({
+      title: 'Use cover',
+      reason: peek.reason,
+      score: 100,
+      factors: { [peek.back != null ? 'Break sight' : 'Fire from cover']: 100 },
+    })
+  } else if (point && fire) {
     const kind = candidate?.kind ?? m.coverKind
     const cause =
       fire.source === 'Cover hit'
@@ -816,7 +830,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     b,
     u,
     weights,
-    injured ||
+    !!peek ||
+      injured ||
       incoming ||
       !!u.aid ||
       u.pinned ||
@@ -1050,6 +1065,23 @@ export function intention(b: Battle, u: Unit) {
         ? 'A lull gives time to replace a low magazine.'
         : 'Magazine empty. Load from reserves.',
     }
+  const peek = u.mind.firingPeek
+  if (peek && u.cover === peek.home) {
+    if (peek.back != null) return { title: 'Duck into cover', reason: peek.reason }
+    const id = u.mind.team.covering
+    if (id != null && b.signals[id].task === 'Move') {
+      const mate = b.units.find((v) => v.side === u.side && v.s.id === b.signals[id].recipients[0].to)
+      if (mate)
+        return {
+          title: 'Cover ' + last(mate.s),
+          reason:
+            'Hold the angle for short bursts while ' +
+            last(mate.s) +
+            ' moves. Check the firing lane before every shot.',
+        }
+    }
+    return { title: peek.edge ? 'Peek around cover' : 'Peek over cover', reason: peek.reason }
+  }
   const fire = underFire(b, u)
   const plan = u.mind.options[0]
   if (

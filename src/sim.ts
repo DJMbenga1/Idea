@@ -1,6 +1,7 @@
+import { cancelPeek } from './firingPeek'
 import { resisting } from './resolve'
 import { chooseWeapon } from './readiness'
-import { followUp, lastSighting, recordFire } from './suppression'
+import { followUp, lastSighting, recordFire, spaceBurst } from './suppression'
 import { breach, type Breach } from './demolition'
 import { combatRole, suppressing, type Suppression } from './combatRoles'
 import { deployField } from './deployment'
@@ -1008,6 +1009,7 @@ export class Battle {
       think(this, u)
       if (u.down) return
       assess(this, u)
+      if (u.aid || u.drag || u.down) cancelPeek(u)
       if (u.drag && advanceDrag(this, u, dt)) {
         if (u.human.rally) u.human.rally = undefined
         return
@@ -1020,7 +1022,10 @@ export class Battle {
       return
     }
     if (this.revision >= 39 && (u.human.rally || (scanning && u === leader))) rally(this, u, scanning)
-    if (u.human.rally || u.stunnedUntil > this.time || u.aid) u.mind.perimeter = undefined
+    if (u.human.rally || u.stunnedUntil > this.time || u.aid) {
+      u.mind.perimeter = undefined
+      cancelPeek(u)
+    }
     if (u.stunnedUntil > this.time) {
       u.moving = false
       u.velocity.x = u.velocity.y = 0
@@ -1057,7 +1062,21 @@ export class Battle {
       u.mind.perimeter?.center === this.center && !u.human.rally && !retreating
         ? u.mind.perimeter
         : undefined
+    const peek = u.mind.firingPeek
+    const edge =
+      peek &&
+      peek.back == null &&
+      peek.home === u.cover &&
+      !u.pinned &&
+      !u.aid &&
+      !retreating &&
+      !u.reload &&
+      !u.jam &&
+      u.lastThreat < peek.since
+        ? peek.edge
+        : undefined
     const destination =
+      edge ??
       u.aid?.stop ??
       (retreating
         ? u.goal
@@ -1139,6 +1158,7 @@ export class Battle {
     u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : u.cover ? 'In cover' : 'Holding'
     if (watch && !v && !u.pinned) u.state = u.moving ? 'Taking position' : 'Watching perimeter'
     if (u.moving && retreating) u.state = 'Withdrawing'
+    else if (u.moving && edge) u.state = 'Peeking around cover'
     else if (u.moving && u.cover) u.state = u.injury ? 'Seeking shelter' : 'Moving to cover'
     if (u.panickedUntil > this.time) {
       u.state = this.revision >= 12 ? 'Panicking' : 'Shaken'
@@ -1176,6 +1196,14 @@ export class Battle {
       return
     }
     if (u.pinned || (u.mind.refuge?.purpose === 'Reload' && u.mind.refuge.moving)) return
+    if (
+      peek &&
+      peek.home === u.cover &&
+      (peek.back != null || u.lastThreat >= peek.since || (edge && (u.moving || approach)))
+    ) {
+      if (!u.moving) u.state = 'Ducking back'
+      return
+    }
     if (check) {
       u.state = 'Checking flank'
       return
@@ -1321,6 +1349,8 @@ export class Battle {
     const spread = fire === 'Deliberate' ? 0.85 : fire === 'Snap' ? 1.2 : 1
     this.fire(u, v, shotFactor(this, u, steady) * (1 + haste * 0.27) * spread)
     u.burst--
+    if (this.revision >= 52) spaceBurst(this, u)
+    if (peek && !u.burst) u.nextThink = this.time
     u.cool = u.burst ? 0.14 : (0.44 + gun.interval + this.rng() * 0.65) * (1 - haste * 0.21)
     if (this.revision >= 38 && !u.mag) u.nextThink = this.time
   }

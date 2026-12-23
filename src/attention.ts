@@ -36,6 +36,7 @@ function available(b: Battle, u: Unit) {
     u.reload ||
     u.jam ||
     m.refuge ||
+    m.firingPeek ||
     u.suppression ||
     u.burst ||
     m.team.covering != null ||

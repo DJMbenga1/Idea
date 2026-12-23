@@ -88,14 +88,16 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       sameLevel(c, known.last) &&
       distance(c, known.last) < 6.5
     const nearby = d < 12 + u.s.stats.Leadership * 0.48 && clear(b.boxes, u, v, 1.55)
-    // A request can also go to the last reporting teammate behind a wall.
+    // Both ends of a radio exchange can stay behind their respective walls.
+    // An offer across an obstructed lane needs a recent matching report.
+    const radioReach = asking ? 24 : b.revision >= 52 && squad ? 17 : 0
     // Do not consult that teammate's private tracks or weapon readiness.
     const skip =
       squad && !asking && nearby && (v.post || v.stair || v.lift)
         ? 'Holding upper position'
         : known && known.busyUntil > b.time
           ? 'Waiting after missed support'
-          : !nearby && !(asking && shared && d < 24)
+          : !nearby && !(shared && d < radioReach)
             ? 'Out of contact'
             : nearby && (v.down || v.drag || v.aid?.started || v.reload || v.pinned)
               ? 'Unavailable nearby'

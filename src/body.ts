@@ -65,6 +65,19 @@ export function headPose(u: Unit, time: number) {
   return { scan, tilt, face, size: face === 1 || face === 3 ? 0.955 : 1 }
 }
 
+// A guard covering a crossing keeps the rifle shouldered for a short
+// follow-up. The pose and the muzzle solver must agree on the barrel height.
+export function weaponReady(u: Unit, time: number) {
+  return (
+    (u.target && !u.target.down) ||
+    (u.mind.team.bracedUntil > time &&
+      !u.moving &&
+      !u.pinned &&
+      u.duckUntil <= time &&
+      u.mind.firingPeek?.back == null)
+  )
+}
+
 // Collision, muzzle location, shadows and rendering use the same interpolated skeleton.
 // The display can ease the pitch during reloads without changing hit volumes.
 type Movement = { drive: number; ready: number; duck: number; speed: number }
@@ -183,11 +196,7 @@ function rig(u: Unit, time: number, stance: Stance, actionWeight: number, moveme
   )
   const handsDown = frozen || u.reload > 0 || u.jam > 0
   const actionPitch = prone ? 0.07 : -0.42
-  const readyPitch = movement
-    ? -0.205 + 0.223 * movement.ready
-    : u.target?.down || !u.target
-      ? -0.205
-      : 0.018
+  const readyPitch = movement ? -0.205 + 0.223 * movement.ready : weaponReady(u, time) ? 0.018 : -0.205
   const pitch =
     (u.down
       ? 0

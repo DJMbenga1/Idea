@@ -281,9 +281,9 @@ test('Belov Mill decisions and shot timing change in play and replay exactly', (
     while (!b.outcome && b.tick < tick) b.step()
     return b
   }
-  const weary = run(42822, 356, 'War weariness')
+  const weary = run(42822, 356, 'War weariness', '0.26.0')
   assert.equal(weary.allies[0].mind.options[0].title, 'Seek cover')
-  assert.equal(run(42822, 356).allies[0].mind.options[0].title, 'Advance')
+  assert.equal(run(42822, 356, undefined, '0.26.0').allies[0].mind.options[0].title, 'Advance')
   const weapon = run(42824, 444, 'Weapon doubt', '0.23.0')
   assert.equal(weapon.allies[0].shots, 0)
   assert.equal(run(42824, 444, undefined, '0.23.0').allies[0].shots, 1)

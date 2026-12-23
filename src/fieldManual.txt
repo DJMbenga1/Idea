@@ -605,6 +605,20 @@ a visible threat or incoming fire can interrupt the action without spending a ch
 Try Playground → Breach drill → Start battle. Follow the Gold operator through the barricade.
 Inspector → Intent shows his remaining charges. Choose Triage drill to try the medic’s bag.
 
+# Peeking to return fire
+
+Reset Playground, choose Original layout on Karsk Valley and start the battle. Press Space,
+choose firing peek in the event menu and click Next firing peek. The camera follows the
+soldier taking a look. Step forward with 0.25s and watch Intent for the shot count.
+
+Soldiers can rise over low cover or step just past a nearby corner. They keep a way back.
+A Cautious soldier takes a shorter look. A Protective guard can stay up longer when a
+teammate calls for help. Incoming fire can send either soldier back behind cover.
+
+With Reports + cover, look in Team → Cover to see the mover’s route and the guard’s fire.
+Movers favour a protected stop where they can take over. They check the shelter again on
+arrival because a round might have destroyed it during the crossing.
+
 # Staying in cover under fire
 
 In Playground, reset the setup and choose Original layout on Karsk Valley. Start the battle
@@ -785,8 +799,8 @@ keep the firing lane clear and watch the flank. At the next stop the mover can r
 Hold orders, incoming fire or a radio recall can break off the move.
 
 Guards fire in bursts. After hearing that a teammate is moving, they may spend up to two rounds
-on their own last sighting for about a second. Cautious soldiers and marksmen wait for another
-clear look. A radio report or a sound alone can never start firing.
+on their own last sighting. A delayed reply can extend that window to just under two seconds.
+Cautious soldiers and marksmen wait for another clear look. A radio report or a sound alone can never start firing.
 
 # Cover and movement
 

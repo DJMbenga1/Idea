@@ -97,6 +97,7 @@ export function createMind() {
     responses: [] as Response[],
     aimTime: 0,
     carryAim: 0,
+    firingPeek: undefined as import('./firingPeek').FiringPeek | undefined,
     peekUntil: 0,
     nextPeek: 0,
     settledAt: -1,

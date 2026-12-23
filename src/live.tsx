@@ -22,6 +22,7 @@ import {
   heldShot,
   duckBackEvent,
   underFireEvent,
+  firingPeekEvent,
   paceChange,
   perimeterEvent,
   careEvent,
@@ -904,8 +905,14 @@ export function Live({
       requestReview((previous) => ({ tab: 'Intent', sequence: (previous?.sequence ?? 0) + 1 }))
       return
     }
-    if (found && (stop === 'duck back' || stop === 'under fire')) {
-      const soldier = (stop === 'duck back' ? duckBackEvent(b) : underFireEvent(b))!
+    if (found && (stop === 'duck back' || stop === 'under fire' || stop === 'firing peek')) {
+      const soldier = (
+        stop === 'duck back'
+          ? duckBackEvent(b)
+          : stop === 'under fire'
+            ? underFireEvent(b)
+            : firingPeekEvent(b)
+      )!
       showMap()
       inspect(soldier.side)
       selectUnit(soldier.s.id)

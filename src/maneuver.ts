@@ -1,7 +1,7 @@
 import { weaponFamily } from './model'
 import type { combatRole } from './combatRoles'
 import { clear, distance, radius, sight, type Point } from './arena'
-import { stops } from './cover'
+import { coverAt, stops } from './cover'
 import { crossingPace } from './temperament'
 import type { Leg } from './cooperation'
 import type { TeamCall } from './team'
@@ -120,6 +120,7 @@ export function planManeuver(b: Battle, u: Unit, call: TeamCall): Leg | undefine
   const here = distance(u, b.center),
     goal = distance(u, u.goal),
     range = distance(u, contact)
+  const fromCover = b.revision >= 52 && !!coverAt(b, u, contact)
   const start = Math.abs(axis.across(u))
   const startAngle = Math.atan2(start, Math.sqrt(Math.max(0, range * range - start * start)))
   const proposals: Point[] = []
@@ -165,6 +166,8 @@ export function planManeuver(b: Battle, u: Unit, call: TeamCall): Leg | undefine
       offset = Math.abs(side)
     const separation = Math.atan2(offset, Math.sqrt(Math.max(0, d * d - offset * offset))) - startAngle
     const sheltered = !sight(b.boxes, b.terrain, p, contact, 0.73, 1.45)
+    const protectedStop = b.revision >= 52 && sheltered && !!coverAt(b, p, contact)
+    if (fromCover && !protectedStop && (u.trait === 'Cautious' || u.s.ops < 4)) continue
     const view = sight(b.boxes, b.terrain, p, contact, 1.43, 1.05)
     const flank =
       !urgent && view && offset - start >= 1.9 && separation >= 0.115
@@ -192,6 +195,7 @@ export function planManeuver(b: Battle, u: Unit, call: TeamCall): Leg | undefine
     const score =
       gain * (urgent ? 2 : 0.82) +
       (flank ? 4.2 + separation * 11 + pace * 1.8 : 0) +
+      (protectedStop ? (fromCover ? 14 : 9) + (view ? 3 : 0) : 0) +
       (sheltered ? 5 - pace * 2 : 0) +
       (view ? 1.5 : 0) -
       risk

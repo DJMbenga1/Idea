@@ -26,6 +26,7 @@ export const stops = [
   'pace change',
   'duck back',
   'under fire',
+  'firing peek',
   'repeat',
   'sighting',
   'sound',
@@ -101,6 +102,13 @@ export function duckBackEvent(b: Battle) {
   return b.units.find((u) => !u.down && u.state === 'Ducking back' && u.mind.duckBack?.since === b.time)
 }
 
+export function firingPeekEvent(b: Battle) {
+  return b.units.find(
+    (u) =>
+      !u.down && !u.aid && u.mind.firingPeek?.since === b.time && u.cover === u.mind.firingPeek.home,
+  )
+}
+
 export function underFireEvent(b: Battle) {
   return b.units.find((u) => !u.down && u.mind.firePressure?.decided === b.time)
 }
@@ -111,6 +119,7 @@ export function fieldEvent(stop: Stop) {
     stop === 'pace change' ||
     stop === 'duck back' ||
     stop === 'under fire' ||
+    stop === 'firing peek' ||
     stop === 'perimeter' ||
     stop === 'weather change' ||
     stop === 'flare' ||
@@ -150,6 +159,8 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
       )
     case 'held shot':
       return !!heldShot(b)
+    case 'firing peek':
+      return !!firingPeekEvent(b)
     case 'under fire':
       return !!underFireEvent(b)
     case 'duck back':
@@ -202,7 +213,10 @@ export function occurred(b: Battle, u: Unit, stop: Stop) {
     case 'sighting':
       return m.contacts.some((c) => c.recognizedAt === b.time)
     case 'peek':
-      return m.journal.some((e) => e.time === b.time && e.title === 'Looking over cover')
+      return m.journal.some(
+        (e) =>
+          e.time === b.time && (e.title === 'Looking over cover' || e.title === 'Looking around cover'),
+      )
     case 'report':
       return m.contacts.some((c) => c.trail.some((e) => e.time === b.time && e.source !== 'Sight'))
     case 'memory':

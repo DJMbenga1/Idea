@@ -836,6 +836,7 @@ for (const [rules, cases] of [
     ],
   ],
   ['0.12.2', patrolWins],
+  ['0.26.0', patrolWins],
   [campaignRules, patrolWins],
 ] as const) {
   test(`v${rules} opening squads win timed contracts and replay through the final checkpoint`, () => {
@@ -846,9 +847,10 @@ for (const [rules, cases] of [
       const p = campaignPlan(c, m, c.team, standing, rules)
       if (rules === '0.10.0') delete p.operation!.revision
       const a = p.operation!.stops[0]
+      const offset = rules === campaignRules && task === 'Signal hunt' ? 5 : 2
       p.field.positions = [
-        { x: 15, y: a.y - 2 },
-        { x: 15, y: a.y + 2 },
+        { x: 15, y: a.y - offset },
+        { x: 15, y: a.y + offset },
       ]
       const b = new Battle(p, rules)
       for (const [i, point] of p.field.positions.entries()) {

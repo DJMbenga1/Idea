@@ -111,15 +111,18 @@ export function think(b: Battle, u: Unit) {
       now - u.lastThreat < 0.72 ||
       now - u.woundTime < 1.25 ||
       (!!fire && now < fire.lowUntil))
+  const peek = u.mind.firingPeek
   const shouldDuck =
+    (peek?.back != null && behind) ||
     (!!u.mind.refuge && !u.mind.refuge.moving) ||
     u.pinned ||
     u.panickedUntil > now ||
     breakSight ||
     u.mind.options[0]?.title === 'Get low' ||
     (behind && (u.reload > 0 || u.stress > 32))
-  const pause = b.revision >= 47 ? duckBack(b, u, shouldDuck || hurt) : undefined
-  checkCover(b, u, behind, shouldDuck || hurt || !!pause)
+  const pause = b.revision >= 47 && !peek ? duckBack(b, u, shouldDuck || hurt) : undefined
+  if (!peek) checkCover(b, u, behind, shouldDuck || hurt || !!pause)
+  else u.mind.duckBack = undefined
   const brace = (!u.advancing && !!best && !u.cover) || behind
   const treating = u.aid?.started
   let next: Unit['stance'] =
@@ -192,7 +195,7 @@ export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: nu
 }
 
 export function sidestep(b: Battle, u: Unit, v: Unit) {
-  if (underFire(b, u)) return
+  if (underFire(b, u) || u.mind.firingPeek) return
   if ((u.cover && distance(u.cover, u) > 0.15) || u.nextShift > b.time) return
   u.nextShift = b.time + 1.1
   const left = u.slot % 2 ? -1 : 1

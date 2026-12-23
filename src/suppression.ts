@@ -6,6 +6,8 @@ import { blockedPoint, currentContact } from './perception'
 import type { Battle, Unit } from './sim'
 import type { Shot } from './ballistics'
 
+const supportWindow = (u: Unit) => (u.trait === 'Methodical' ? 1.55 : 1.85)
+
 // Only the guard's own observations and incoming messages can sustain fire.
 // The mover, the radio and the spectator's shot report cannot supply an aim.
 export function fireMission(b: Battle, u: Unit) {
@@ -52,7 +54,22 @@ export function followUp(b: Battle, u: Unit) {
     (weaponFamily(u.s.gun) === 2 ? 1.4 : weaponFamily(u.s.gun) === 3 ? 0.8 : 0.96) +
     (u.trait === 'Methodical' || u.trait === 'Cautious' ? 0.18 : 0) +
     u.heat * 0.26
-  return b.time - u.lastShot >= pause
+  const coveringMove = b.revision >= 52 && call.task === 'Move' && call.recipients[0].replyAt != null
+  return b.time - u.lastShot >= (coveringMove && weaponFamily(u.s.gun) !== 2 ? pause * 0.76 : pause)
+}
+
+// The first shot itself can open the call. Split the remaining rounds
+// across the crossing instead of spending the whole budget on the offer.
+export function spaceBurst(b: Battle, u: Unit) {
+  const id = u.mind.team.covering
+  if (id == null || !u.burst) return
+  const call = b.signals[id],
+    fire = call.fire
+  if (!fire || call.task !== 'Move' || fire.last !== b.time) return
+  const length =
+    weaponFamily(u.s.gun) === 3 ? 4 : u.trait === 'Methodical' || u.trait === 'Cautious' ? 2 : 3
+  if ((fire.inBurst ?? 0) >= length || fire.rounds >= fire.budget || u.mag <= 2 || u.heat > 0.87)
+    u.burst = 0
 }
 
 export function recordFire(b: Battle, u: Unit, shot: Shot, area: boolean) {
@@ -62,13 +79,16 @@ export function recordFire(b: Battle, u: Unit, shot: Shot, area: boolean) {
   const fire = call.fire
   if (
     !fire ||
+    (b.revision >= 52 && fire.rounds >= fire.budget) ||
     fire.focus !== u.mind.primary ||
     b.time >= call.until ||
     distance(shot.aim, call.point) > 6.5
   )
     return
+  if (b.revision >= 52) fire.inBurst = b.time - fire.last <= 0.2 ? (fire.inBurst ?? 0) + 1 : 1
   fire.rounds++
   if (area) fire.area++
+  else if (b.revision >= 52 && call.task === 'Move') u.mind.team.bracedUntil = b.time + supportWindow(u)
   fire.last = b.time
   fire.lastTrack = fire.focus
   shot.coverCall = call.id
@@ -95,6 +115,11 @@ export function lastSighting(b: Battle, u: Unit): Point | undefined {
     return
   const fire = call.fire!
   const c = currentContact(u)!
+  // A reply can take longer than the first burst. For the first half-second
+  // after hearing it, finish a pair on the lip where the shooter ducked.
+  // Nothing refreshes the sighting, even if the mover sends another report.
+  const responding = b.revision >= 52 && b.time - call.recipients[0].replyAt < 0.5
+  const age = responding ? supportWindow(u) : 1.05
   if (
     fire.lastTrack !== c.number ||
     fire.area >= 2 ||
@@ -102,10 +127,10 @@ export function lastSighting(b: Battle, u: Unit): Point | undefined {
     c.source !== 'Sight' ||
     c.lastLost == null ||
     c.lastLost < call.sent ||
-    b.time - c.lastLost > 1.05 ||
-    b.time - c.at > 1.2 ||
+    b.time - c.lastLost > age ||
+    b.time - c.at > (responding ? age : 1.2) ||
     b.time - fire.last < (fire.area ? 0.2 : 0.48) ||
-    b.time - fire.last > 1.5 ||
+    b.time - fire.last > (responding ? age : 1.5) ||
     Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - u.face) < 0.998
   )
     return

@@ -535,7 +535,8 @@ export type Rules =
   | '0.24.0'
   | '0.25.0'
   | '0.26.0'
-export const campaignRules: Rules = '0.26.0'
+  | '0.27.0'
+export const campaignRules: Rules = '0.27.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -566,6 +567,7 @@ export const warfareVersions = {
   '0.24.0': { revision: 49, roles: 4 },
   '0.25.0': { revision: 50, roles: 4 },
   '0.26.0': { revision: 51, roles: 4 },
+  '0.27.0': { revision: 52, roles: 4 },
 } as const
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)

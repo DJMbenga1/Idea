@@ -121,6 +121,7 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
   const m = u.mind,
     action = intention(b, u)
   const fire = !u.down && underFire(b, u)
+  const peek = !u.down && !u.aid && u.cover === m.firingPeek?.home && m.firingPeek
   const pace = adjustedPace(b, u)
   const [expanded, expand] = useState('')
   const seen = m.contacts.filter((c) => c.visible).length
@@ -139,6 +140,14 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         </div>
         <h2>{action.title}</h2>
         <p>{action.reason}</p>
+        {peek && (
+          <small>
+            {peek.edge ? 'Corner' : 'Over cover'} · {u.shots - peek.shots} shots ·{' '}
+            {peek.back != null
+              ? 'Returning to safety'
+              : 'Recheck in ' + Math.max(0, peek.until - b.time).toFixed(1) + ' s'}
+          </small>
+        )}
         {fire && !m.refuge && (
           <small>
             {fire.source} ·{' '}
@@ -1118,6 +1127,7 @@ export function StudyControls({
               .filter((s) => s !== 'pace change' || b.revision >= 44)
               .filter((s) => s !== 'duck back' || b.revision >= 47)
               .filter((s) => s !== 'under fire' || b.revision >= 50)
+              .filter((s) => s !== 'firing peek' || b.revision >= 52)
               .filter((s) => s !== 'perimeter' || (b.revision >= 41 && !!b.war && !b.plan.elimination))
               .filter((s) => s !== 'reminder' || !!u.reflection)
               .filter((s) => s !== 'lesson' || !!u.study)

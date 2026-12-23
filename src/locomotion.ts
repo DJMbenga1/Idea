@@ -1,6 +1,6 @@
 import { clamp } from './model'
 import type { Unit } from './sim'
-import type { Stance, Vec } from './body'
+import { weaponReady, type Stance, type Vec } from './body'
 
 export const risers = 10
 export function gait(u: Unit, stance = u.stance) {
@@ -23,7 +23,7 @@ type Motion = {
 // frame, a second lens and a replay reconstruct the same stance foot.
 const tracks = new WeakMap<Unit, Motion>()
 const pace = (u: Unit) => (u.stair ? 1 : u.moving ? Math.hypot(u.velocity.x, u.velocity.y) : 0)
-const ready = (u: Unit) => (u.target && !u.target.down ? 1 : 0)
+const ready = (u: Unit, time: number) => (weaponReady(u, time) ? 1 : 0)
 export function locomotion(u: Unit, time: number): Motion {
   const speed = pace(u)
   return (
@@ -31,7 +31,7 @@ export function locomotion(u: Unit, time: number): Motion {
       drive: clamp(speed * 1.8, 0, 1),
       speed,
       heading: u.heading,
-      ready: ready(u),
+      ready: ready(u, time),
       duck: clamp((u.duckUntil - time) * 4, 0, 1),
       feet: [],
     }
@@ -54,8 +54,8 @@ export function recordStride(u: Unit, time: number, dt: number) {
   m.drive += (drive - m.drive) * (1 - Math.exp(-dt * (drive > m.drive ? 18 : 13)))
   if (m.drive < 0.003 && !drive) m.drive = 0
   m.speed += (speed - m.speed) * (1 - Math.exp(-dt * 13))
-  m.ready += (ready(u) - m.ready) * (1 - Math.exp(-dt * 16))
-  if (time - u.lastShot < dt / 2) m.ready = ready(u)
+  m.ready += (ready(u, time) - m.ready) * (1 - Math.exp(-dt * 16))
+  if (time - u.lastShot < dt / 2) m.ready = ready(u, time)
   m.duck += (clamp((u.duckUntil - time) * 4, 0, 1) - m.duck) * (1 - Math.exp(-dt * 20))
   if (u.stair || u.stance === 'Prone' || !m.drive) {
     m.feet.length = 0

@@ -8,7 +8,7 @@ import { certainty, currentContact, experience } from './perception'
 import { projected, relevance } from './memory'
 import type { Battle, Unit } from './sim'
 
-const names = {
+export const coverNames = {
   house: 'building',
   masonry: 'brick wall',
   wood: 'crate',
@@ -127,7 +127,7 @@ function approachCover(b: Battle, u: Unit, lane: Point) {
         box,
         point: p,
         length,
-        kind: names[box.kind],
+        kind: coverNames[box.kind],
         cost,
         factors,
         exposure: 0,
@@ -181,7 +181,7 @@ function coverThreat(b: Battle, u: Unit) {
 
 // A soldier can already be behind a wall without a cover waypoint, e.g.
 // while engaging, passing a corner, or after an injury cleared the route.
-function occupied(b: Battle, u: Unit, fire: FirePressure) {
+export function coverAt(b: Battle, u: Point, from: Point) {
   return b.boxes.find(
     (box) =>
       !!u.lift === !!box.upper &&
@@ -192,7 +192,7 @@ function occupied(b: Battle, u: Unit, fire: FirePressure) {
         Math.max(box.x - u.x, 0, u.x - box.x - box.w),
         Math.max(box.y - u.y, 0, u.y - box.y - box.d),
       ) <= 1.25 &&
-      protects(b, box, u, fire.bearing),
+      protects(b, box, u, from),
   )
 }
 
@@ -213,12 +213,12 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     if (u.cover && m.shelter && distance(u, u.cover) < 0.2) m.lastStop = { ...u.cover, at: now }
   }
   if (fire) {
-    const safe = occupied(b, u, fire)
+    const safe = coverAt(b, u, fire.bearing)
     if (safe) {
       if (!u.cover || m.shelter !== safe || distance(u, u.cover) >= 0.2) {
         u.cover = { x: u.x, y: u.y, lift: u.lift }
         m.shelter = safe
-        m.coverKind = names[safe.kind]
+        m.coverKind = coverNames[safe.kind]
         m.settledAt = now
         u.path = []
       }
@@ -521,7 +521,7 @@ export function shelter(
         point: p,
         via,
         length,
-        kind: names[box.kind],
+        kind: coverNames[box.kind],
         cost,
         factors,
         exposure,
