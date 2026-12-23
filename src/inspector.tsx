@@ -1,4 +1,5 @@
 import { fieldKit, roleSuffix } from './combatRoles'
+import { adjustedPace } from './spacing'
 import { linkLabel, linkText } from './links'
 import { habits, memories, origin } from './impressions'
 import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
@@ -118,6 +119,7 @@ function HumanCost({ b, u }: Props) {
 function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
   const m = u.mind,
     action = intention(b, u)
+  const pace = adjustedPace(b, u)
   const [expanded, expand] = useState('')
   const seen = m.contacts.filter((c) => c.visible).length
   const target = currentContact(u)
@@ -152,6 +154,12 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             <b>{Math.hypot(u.velocity.x, u.velocity.y).toFixed(1)} m/s</b>
             {u.cover && m.shelter && ' · ' + distance(u, u.cover).toFixed(1) + ' m to cover'}
             {' · Shot held ' + (b.time - m.firePause.since).toFixed(2) + 's'}
+          </small>
+        )}
+        {pace && (
+          <small>
+            <b>{Math.hypot(u.velocity.x, u.velocity.y).toFixed(1)} m/s</b>
+            {' · ' + (action.reason === pace.reason ? 'Adjusting stride' : pace.reason)}
           </small>
         )}
         {m.weapon && !u.down && (
@@ -1089,6 +1097,7 @@ export function StudyControls({
             {(medical ? medicalStops : stops)
               .filter((s) => s !== 'glance' || b.revision >= 42)
               .filter((s) => s !== 'held shot' || b.revision >= 43)
+              .filter((s) => s !== 'pace change' || b.revision >= 44)
               .filter((s) => s !== 'perimeter' || (b.revision >= 41 && !!b.war && !b.plan.elimination))
               .filter((s) => s !== 'reminder' || !!u.reflection)
               .filter((s) => s !== 'lesson' || !!u.study)

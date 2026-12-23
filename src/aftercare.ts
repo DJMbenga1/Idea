@@ -288,7 +288,7 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[], revi
         change('Initiative', 1, 'Confidence earned under pressure')
       }
     }
-    if (revision >= 44) {
+    if (revision >= 45) {
       if (u.jams) {
         const fault = raw.fault ?? (u.duds ? 'Misfire' : 'Feed jam')
         const repeated = !!weaponMemory(u.s) || u.jams > 1

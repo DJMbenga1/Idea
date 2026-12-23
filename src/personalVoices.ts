@@ -7,11 +7,14 @@ type Voice = {
   fire: string
   wound: string
   purpose: string
+  rested: string
 }
 
 const originals: Voice[] = [
   {
     // Voss
+    rested:
+      'Dreamt I was lost. I sat down on my pack and waited for daylight. Woke up quite pleased with myself.',
     war: 'My first section bought me this map case. The brass corners have worn right through two sets of maps. I wonder who’ll be drawing the borders on the third.',
     fire: 'I used to make the lads find north in the dark. Down there with my nose in the dirt I couldn’t have told you which way we’d come.',
     wound:
@@ -21,6 +24,8 @@ const originals: Voice[] = [
   },
   {
     // Hayes
+    rested:
+      'Woke up with a tune in my head. My brother used to whistle it while I was trying to get a station.',
     war: 'My kid brother thinks I fix sets for a living. I do, sometimes. Anyway the money gets there on Fridays.',
     fire: 'Funny what cuts through. All that racket and I could hear my own teeth knock together like a loose plug.',
     wound:
@@ -30,6 +35,8 @@ const originals: Voice[] = [
   },
   {
     // Cole
+    rested:
+      'First morning in a while I’ve felt equal to opening the post. Let’s see what the old crew want.',
     war: 'The boys from my first crew still write to me. Half of them reckon I’m a fool to be here. The other half want the address.',
     fire: 'I used to walk behind the recruits bawling at them to keep their heads up. Owe a few of those boys an apology.',
     wound:
@@ -39,6 +46,8 @@ const originals: Voice[] = [
   },
   {
     // Petric
+    rested:
+      'Heard a belt squealing in my sleep. Found the bad pulley, too. Best night’s work I’ve done in months.',
     war: 'Everybody’s got a name for this war. Back at the workshop we just called it the week the orders stopped coming in.',
     fire: 'For a second it was the mill starting up. That first hard clatter before the belts catch. God, I wanted it to be the mill.',
     wound:
@@ -48,6 +57,8 @@ const originals: Voice[] = [
   },
   {
     // Orlov
+    rested:
+      'In my sleep I took the train all the way to the sea. Even had time for breakfast in the dining car.',
     war: 'I used to put a tick by a town when the first train got through. I’m rubbing out more ticks than I make lately.',
     fire: 'You can feel a bad rail joint through your boots. I could feel the shooting that way. Even with my ears ringing I knew it hadn’t stopped.',
     wound:
@@ -57,6 +68,8 @@ const originals: Voice[] = [
   },
   {
     // Aubert
+    rested:
+      'Took the little green boat out last night. Steers a bit to port in a dream, if that’s anything to go by.',
     war: 'Three intakes of young men I trained. Every time a new lot arrives here I find myself looking for familiar faces and hoping like hell.',
     fire: 'I went through the names of every boat for sale in the harbour. Even the ugly little green one. Anything to keep my head where it was.',
     wound:
@@ -66,6 +79,8 @@ const originals: Voice[] = [
   },
   {
     // Park
+    rested:
+      'I thought my watch had stopped. Took me a minute to believe I’d slept the whole way round the dial.',
     war: 'At a match I knew the name of the man either side of me. We’d have tea after. I miss knowing who else is on the range.',
     fire: 'My hands used to stop shaking the minute I picked up a pair of tweezers. I’ve had the back off this watch an hour.',
     wound:
@@ -75,6 +90,7 @@ const originals: Voice[] = [
   },
   {
     // Berg
+    rested: 'Dreamt of the quiet up above the tree line. It lasted a little while after I woke up.',
     war: 'We brought people off the mountain for free. I’ve never quite worked out how I came to charge by the day down here.',
     fire: 'The lid on my compass kept tapping. I put my thumb on it so they wouldn’t hear. Imagine, with all that going on.',
     wound:
@@ -84,6 +100,8 @@ const originals: Voice[] = [
   },
   {
     // Costa
+    rested:
+      'Did a whole run with the cousins in my sleep. For once I got to ride in the passenger seat.',
     war: 'My cousins say there’ll be good money hauling brick when this is over. I wish they’d stop sounding so pleased about it.',
     fire: 'You know when the back wheels go and there’s a second before you know if they’ll grip? It was that second for a very long time.',
     wound:
@@ -93,6 +111,7 @@ const originals: Voice[] = [
   },
   {
     // Traoré
+    rested: 'For years I’ve woken just before the ward lights come on. Slept clean past them today.',
     war: 'The nurse who trained me wants to know what to send. I can fill a whole page and still have to write “more” at the bottom.',
     fire: 'I found my fingers on my own wrist. The count was so fast I thought I’d picked up somebody else’s pulse as well.',
     wound:
@@ -102,6 +121,7 @@ const originals: Voice[] = [
   },
   {
     // Novak
+    rested: 'I can see how to do the feathers on that swallow now. Must have worked it out in my sleep.',
     war: 'A bridge takes a hundred men most of a year. You can pay two men to drop it before breakfast. Guess which job pays better.',
     fire: 'I was digging my thumbnail into the stock. Made a little crescent. I keep running my thumb over it to see if it’s really there.',
     wound:
@@ -111,6 +131,7 @@ const originals: Voice[] = [
   },
   {
     // Nasser
+    rested: 'Woke up halfway through a lovely lecture. I was the one giving it, for a change.',
     war: 'I asked the bookseller to keep the price in pencil. At this rate I’ll have enough for the clinic before I can afford the books.',
     fire: 'I could picture the handles of a stretcher so clearly I had to open my hands to see what I was holding.',
     wound:
@@ -120,6 +141,8 @@ const originals: Voice[] = [
   },
   {
     // Reid
+    rested:
+      'The kids were playing in the garden in my dream. Woke up before I found out whose window it was.',
     war: 'Kids put the cricket scores in the post. By the time I get them I know who won. Read every blessed run just the same.',
     fire: 'Tried to name the whole side in batting order. Got stuck on the openers. My youngest would have been disgusted.',
     wound:
@@ -129,6 +152,8 @@ const originals: Voice[] = [
   },
   {
     // Reed
+    rested:
+      'I was back on the docks, sitting in the sun on a coil of rope. Nobody asked me to lift a thing.',
     war: 'On the docks if I didn’t like the look of a load I could walk away. My roommate keeps asking why I don’t do that here.',
     fire: 'I wanted a steel door between me and that noise. Kept thinking of those big sliding ones down at the docks.',
     wound:
@@ -138,6 +163,7 @@ const originals: Voice[] = [
   },
   {
     // Ryan
+    rested: 'Good light this morning. First time I’ve felt like taking a picture in days.',
     war: 'I’ve got a roll of film in here from before the fighting. I’m saving the last frame for the day the road opens both ways.',
     fire: 'Every time I shut an eye to look down the sights the other one filled with water. Try explaining that to a shooting coach.',
     wound:
@@ -147,6 +173,7 @@ const originals: Voice[] = [
   },
   {
     // Kral
+    rested: 'Went over a pass in my sleep and down the far side. Always used to wake up at the top.',
     war: 'I surveyed roads through country like this. These days a good road is the first thing the locals learn to stay off.',
     fire: 'Kept seeing the little red survey flags we used to plant. One every ten metres. I’d have given a lot to gain one flag.',
     wound:
@@ -158,6 +185,7 @@ const originals: Voice[] = [
 
 const later: Voice[] = [
   {
+    rested: 'Could smell the hay when I woke up. For a moment I thought I’d slept late on the farm.',
     war: 'My uncle says he can hold my place till harvest. He said that last harvest too.',
     fire: 'I kept wishing I could roll under a lorry and look up at something I knew how to fix.',
     wound:
@@ -166,6 +194,7 @@ const later: Voice[] = [
       'Uncle used to say you could tell a good crew by the way they packed up together. He’d like this bunch.',
   },
   {
+    rested: 'Dreamt I got a postcard from the old section. Just a picture of the lot of them asleep.',
     war: 'I send the old section postcards of places I’ve been. Getting harder to find one that looks anything like the place now.',
     fire: 'There’s a postcard in my pocket with the ink rubbed off one corner. I had it in my fist the whole time.',
     wound:
@@ -174,6 +203,8 @@ const later: Voice[] = [
       'I’ve got something worth putting on the back of a card for once. Going to need very small writing.',
   },
   {
+    rested:
+      'The night shift was ending down at the yard. I could hear the men laughing as they went home.',
     war: 'On nights at the freight yard you could tell what a town needed by what came off the wagons. Here it’s wire and more wire.',
     fire: 'Sounded like a whole rake of wagons shunting loose. I could almost see the sparks off the wheels.',
     wound: 'There’s a bench at the yard for men on light duties. I used to think they had it easy.',
@@ -181,6 +212,7 @@ const later: Voice[] = [
       'Maybe I’ll get that depot one day. If I do, I know the sort of men I want on the night shift.',
   },
   {
+    rested: 'We went up for a picnic in my dream. All that lovely weather and nobody to go looking for.',
     war: 'Look at this rescue party photograph. We’re all grinning because nobody needed us that day. Haven’t had many days like that here.',
     fire: 'I went flat on my pay book. There’s a crease right across the faces in the photograph now.',
     wound:
@@ -189,6 +221,7 @@ const later: Voice[] = [
       'I’m going to need a second photograph for the pay book. Get us all together before the light goes.',
   },
   {
+    rested: 'Dreamt I was minding the shop. My family had let me sleep in till opening time.',
     war: 'My family have kept a stool for me behind the counter. I’ve a feeling I’ll be serving their grandchildren by the time I sit on it.',
     fire: 'I could hear the little bell over the shop door. I knew it was my ears ringing. I still wanted to look up.',
     wound:

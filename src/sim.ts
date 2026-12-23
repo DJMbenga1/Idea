@@ -1246,7 +1246,7 @@ export class Battle {
     }
     u.mind.laneSince = -1
     if (this.revision >= 43 && waitForFooting(this, u, v)) return
-    if (this.revision >= 44 && checkWeapon(this, u, v)) {
+    if (this.revision >= 45 && checkWeapon(this, u, v)) {
       u.state = 'Checking weapon'
       return
     }

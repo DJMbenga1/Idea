@@ -12,6 +12,7 @@ export type Ally = Point & {
   id: number
   name: string
   face: number
+  stride?: { x: number; y: number; at: number }
   busy?: keyof typeof tasks
   guarding?: number
   bond?: number
@@ -65,6 +66,7 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
       y: v.y,
       lift: v.lift,
       face: gaze(v),
+      ...(b.revision >= 44 && v.moving && { stride: { ...v.velocity, at: b.time } }),
       bond: b.revision >= 39 ? bond(b, u, v) : undefined,
       busy:
         b.revision >= 39 && (v.panickedUntil > b.time || takingRefuge(v))
@@ -223,7 +225,7 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
   }
   const { Empathy = 50, Cooperation = 50 } = u.social?.values ?? {}
   const willingness = Empathy * 0.65 + Cooperation * 0.35
-  const purpose = b.revision >= 44 && strongest(u.s, 'Purpose')
+  const purpose = b.revision >= 45 && strongest(u.s, 'Purpose')
   const helpful = u.trait === 'Protective' || willingness >= 68
   if (b.time >= m.nextGuard) {
     let best: Ally | undefined

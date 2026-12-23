@@ -149,7 +149,10 @@ test('a running glance moves sight before the barrel and firing waits for alignm
 test('soldiers backpedal more slowly and brake instead of changing speed instantly', () => {
   for (const side of [0, 1]) {
     const walk = (back: boolean) => {
-      const { b, u, step } = patrol(side)
+      const { b, u, rear, step } = patrol(side)
+      // Measure braking on clear ground. The patrol normally has an
+      // opponent two metres behind, close enough to stop a backpedal.
+      rear.y += 4
       const dest = { x: u.x + step * (back ? -10 : 10), y: u.y }
       for (let i = 0; i < hz; i++) moveUnit(b, u, dest, 1 / hz)
       const speed = Math.hypot(u.velocity.x, u.velocity.y)

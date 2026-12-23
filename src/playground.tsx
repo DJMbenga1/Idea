@@ -1513,7 +1513,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
   const outlook = nights || version === '0.9.5'
   const school = outlook || version === '0.9.4' || version === '0.9.6-visual'
   const readiness = warfareRules(version) && warfareVersions[version].revision >= 38
-  const newMemories = warfareRules(version) && warfareVersions[version].revision >= 44
+  const newMemories = warfareRules(version) && warfareVersions[version].revision >= 45
   const tier = setup.fieldTier ?? 4
   function setupPlan(settings: Setup) {
     const base = toPlan(
@@ -1719,6 +1719,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   }}
                 >
                   <option value={campaignRules}>v{campaignRules} — Character and memory</option>
+                  <option value="0.19.0">v0.19.0 — Moving together</option>
                   <option value="0.18.0">v0.18.0 — Fire and movement</option>
                   <option value="0.17.0">v0.17.0 — Movement and attention</option>
                   <option value="0.16.0">v0.16.0 — Perimeter defense</option>

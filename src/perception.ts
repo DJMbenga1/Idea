@@ -105,6 +105,7 @@ export function createMind() {
     laneSince: -1,
     firePause: undefined as import('./fireDiscipline').FirePause | undefined,
     passing: undefined as { mate: number; until: number } | undefined,
+    pace: undefined as import('./spacing').Pace | undefined,
     previousPlan: '',
     lastFocus: 0,
 

@@ -1,4 +1,5 @@
 import { checkingFlank, travelDirection } from './attention'
+import { adjustedPace } from './spacing'
 import { planPerimeter } from './perimeter'
 import { aggression, chooseWeapon, seekSafety } from './readiness'
 import { confidenceBonus } from './human'
@@ -202,7 +203,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const settling = now - m.chosenAt < 0.78 + veteran * 0.3
 
   const weighMemories =
-    b.revision >= 44 &&
+    b.revision >= 45 &&
     !urgent &&
     !risk &&
     !committed &&
@@ -989,6 +990,9 @@ export function intention(b: Battle, u: Unit) {
       title: 'Steady weapon',
       reason: 'Settle the sights after moving. Check the firing lane again.',
     }
+  const pace = adjustedPace(b, u)
+  if (pace && (u.state === 'Moving' || u.state === 'Moving to cover'))
+    return { title: pace.crossing ? 'Let teammate cross' : 'Match pace', reason: pace.reason }
   if (u.state === 'Raising weapon')
     return {
       title: 'Clear the obstacle',

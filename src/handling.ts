@@ -72,7 +72,7 @@ export function malfunction(b: Battle, u: Unit) {
     edge(u.s, 'Weapon handling') * 0.065 -
     u.s.stats.Fieldcraft * 0.1 +
     impairment(u, 'arm') * 1.5
-  if (b.revision >= 44) reactToFault(b, u)
+  if (b.revision >= 45) reactToFault(b, u)
   b.weaponEvents.push({
     tick: b.tick,
     soldier: u.s.id,

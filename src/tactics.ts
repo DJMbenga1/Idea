@@ -160,7 +160,7 @@ export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: nu
     startle(u, 16)
     u.duckUntil = Math.max(u.duckUntil, b.time + 0.85)
     u.aimed = u.burst = 0
-    if (b.revision >= 44) traumaReminder(b, u)
+    if (b.revision >= 45) traumaReminder(b, u)
     else
       note(
         b,

@@ -59,6 +59,8 @@ test('the same loss costs two people different amounts of sleep and can return o
   const second = c.files[0].nights![1]
   assert.match(second.cause, /Second night/)
   assert.equal(second.origin, 1)
+  assert.match(second.quote, /Kovac/)
+  assert.notEqual(second.quote, c.files[0].nights![0].quote)
   assert.ok(debt(a) <= 8)
   assert.equal(c.files[0].tours.length, 0)
 })
@@ -72,6 +74,7 @@ test('protected rest breaks a disturbed night and clears up to seven hours witho
   assert.equal(debt(a), 1)
   assert.equal(a.outlook!.traces[0].kind, 'Grief')
   assert.equal(c.files[0].nights![0].lost, 0)
+  assert.match(c.files[0].nights![0].quote, /my pack/)
   assert.equal(ready(a), true)
   assert.equal(sleepDelay(a), 0)
 })

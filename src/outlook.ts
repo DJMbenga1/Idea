@@ -162,7 +162,7 @@ const inContact: Partial<Record<Pattern, string[]>> = {
 }
 
 function recall(b: Battle, u: Unit, t: Trace, line: string) {
-  const words = b.revision >= 44 && inContact[t.kind]
+  const words = b.revision >= 45 && inContact[t.kind]
   const thought = words ? '“' + words[Math.abs(u.s.id + u.s.ops) % words.length] + '” ' : ''
   const detail = source(t) + '. ' + thought + line
   u.reflection!.events.push({
@@ -234,7 +234,7 @@ export function incomingRecall(b: Battle, u: Unit, jump: boolean) {
   if (hurt) {
     const here = hurt.map === b.plan.mission.map
     const base = 0.15 + hurt.strength * 0.003 + (here ? 0.18 : 0)
-    const response = b.revision >= 44 ? reactions[u.trait] : undefined
+    const response = b.revision >= 45 ? reactions[u.trait] : undefined
     const friend = response && confidant(u, hurt)
     // Judge the protection issued at deployment, not the unobserved
     // condition of individual plate zones after a shot.
@@ -279,7 +279,7 @@ export function casualtyRecall(b: Battle, u: Unit, mate: Unit, seen: boolean) {
   u.reflection.saw.add(mate.s.id)
   const t = available(u, 'Grief')
   if (u.panickedUntil > b.time) return
-  if (!t && b.revision >= 44 && !mate.dead && mate.bleeding > 0.05 && u.kit) {
+  if (!t && b.revision >= 45 && !mate.dead && mate.bleeding > 0.05 && u.kit) {
     const purpose = available(u, 'Purpose')
     if (purpose) {
       u.reflection.protectUntil = b.time + 9

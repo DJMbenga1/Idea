@@ -130,7 +130,7 @@ test('real faults affect clearance without changing the cartridge or spending an
       events: u.reflection!.events,
     }
   }
-  const old = run('Methodical', '0.18.0', false)
+  const old = run('Methodical', '0.19.0', false)
   assert.equal(old.memory, undefined)
   assert.equal(old.events.length, 0)
   const fast = run('Methodical', campaignRules, false)
@@ -223,7 +223,7 @@ test('helping someone changes which nearby jobs a detached soldier volunteers fo
   const a = deploy(c)
   a.allies[0].helped = 1
   finish(c, a)
-  for (const rules of ['0.18.0', campaignRules] as const) {
+  for (const rules of ['0.19.0', campaignRules] as const) {
     const b = deploy(c, {}, rules)
     const [u, v] = b.allies
     u.trait = 'Methodical'
@@ -273,27 +273,28 @@ test('a trauma trigger changes short-term priorities, expires, and creates no ne
 })
 
 test('Belov Mill decisions and shot timing change in play and replay exactly', () => {
-  function run(tick: number, kind?: Pattern) {
+  function run(seed: number, tick: number, kind?: Pattern) {
     const setup = defaults(daylight)
+    setup.seed = seed
     for (const s of setup.teams[0].roster) s.outlook = kind
     const b = new Battle(toPlan(setup, true), campaignRules)
     while (!b.outcome && b.tick < tick) b.step()
     return b
   }
-  const weary = run(659, 'War weariness')
-  assert.equal(weary.allies[1].mind.options[0].title, 'Seek cover')
-  assert.match(run(659).allies[1].mind.options[0].title, /^Engage/)
-  const weapon = run(356, 'Weapon doubt')
-  assert.equal(weapon.allies[2].shots, 0)
-  assert.equal(run(356).allies[2].shots, 1)
+  const weary = run(42822, 356, 'War weariness')
+  assert.equal(weary.allies[0].mind.options[0].title, 'Seek cover')
+  assert.equal(run(42822, 356).allies[0].mind.options[0].title, 'Advance')
+  const weapon = run(42824, 444, 'Weapon doubt')
+  assert.equal(weapon.allies[0].shots, 0)
+  assert.equal(run(42824, 444).allies[0].shots, 1)
   const resumed = resume(
     JSON.parse(
       JSON.stringify({ plan: weapon.plan, rules: weapon.rules, commands: [], tick: weapon.tick }),
     ),
     false,
   )
-  assert.deepEqual(resumed.allies[2].reflection, weapon.allies[2].reflection)
-  assert.equal(resumed.allies[2].state, 'Checking weapon')
+  assert.deepEqual(resumed.allies[0].reflection, weapon.allies[0].reflection)
+  assert.equal(resumed.allies[0].state, 'Checking weapon')
 })
 
 test('a talk helps in the field only when the trusted listener is seen free nearby', () => {
@@ -366,7 +367,7 @@ test('loading refreshes only stock active accounts and preserves checkpoints and
   const old = 'Pinned for 4 seconds. “I keep waiting for the next burst.”'
   t.detail = old
   c.files[0].tours[0].reflection!.notes = [old]
-  deploy(c, {}, '0.18.0')
+  deploy(c, {}, '0.19.0')
   const saved = loadCompany(JSON.stringify(c))
   const fresh = strongest(saved.team[0], 'Under fire')!
   assert.equal(fresh.strength, t.strength)

@@ -1,4 +1,5 @@
-import { temperaments, type Soldier, type Temperament } from './model'
+import type { Soldier, Temperament } from './model'
+import { personality } from './career'
 import type { Trace } from './outlook'
 import { personalVoice } from './personalVoices'
 
@@ -356,7 +357,7 @@ export function restoreAccount(s: Soldier) {
     : old[1].startsWith('Pinned')
       ? 'pinned'
       : 'fire'
-  t.quote = account(s, s.temperament ?? temperaments[s.face % temperaments.length], t, incident)
+  t.quote = account(s, personality(s), t, incident)
   t.incident = incident
   t.detail = old[1] + '. “' + t.quote + '”'
 }
@@ -428,7 +429,6 @@ const replies = {
 }
 
 export function supportLines(s: Soldier, v: Soldier, ready: boolean, concern?: Trace): [string, string] {
-  const trait = (p: Soldier) => p.temperament ?? temperaments[p.face % temperaments.length]
   if (!ready)
     return [
       voices(
@@ -437,14 +437,14 @@ export function supportLines(s: Soldier, v: Soldier, ready: boolean, concern?: T
         'There are too many ears in here tonight.',
         'I’m not sure I can talk about it yet.',
         'You’ve got enough on your plate without this.',
-      )[trait(s)],
+      )[personality(s)],
       voices(
         'All right. Another day then.',
         'Fair enough. You know where I am.',
         'I’ll keep it to myself.',
         'Take your time.',
         'I’ll save you a seat at supper.',
-      )[trait(v)],
+      )[personality(v)],
     ]
   const topic = concern?.kind
   const answer =
@@ -457,6 +457,64 @@ export function supportLines(s: Soldier, v: Soldier, ready: boolean, concern?: T
     concern?.quote ??
       concern?.detail.match(/“(.+)”/u)?.[1] ??
       'I’m bringing the whole day back to the bunk with me.',
-    answer[trait(v)].replaceAll('{name}', () => concern?.name ?? 'him'),
+    answer[personality(v)].replaceAll('{name}', () => concern?.name ?? 'him'),
   ]
+}
+
+// The next morning can bring a different part of the same incident back.
+// A second night is possible even for someone who stayed behind at base.
+const secondNight = {
+  Grief: voices(
+    'Counted the days I knew {name}. I wish I’d spent a few more of them talking to him.',
+    'I was having a splendid row with {name} in my sleep. I’d give anything to finish it.',
+    'Last night I could remember {name}’s laugh. This morning all I can get is the sound of his boots.',
+    'I lay there trying to think what I’d say if someone from {name}’s family wrote to me.',
+    'Had a dream we were all at supper. I kept passing things down the table to {name}.',
+  ),
+  'Under fire': voices(
+    'I made a list of what I could have done differently. Read it over about four in the morning. Short list.',
+    'In my sleep I was shouting at them to get on with it. Woke with my jaw aching.',
+    'Somebody turned over in the next bunk and I knew the exact direction and distance.',
+    'I put my mattress down on the floor. I know it’s silly. It helped a bit.',
+    'Lay listening to the others breathe. Took me until morning to stop counting them.',
+  ),
+  Isolation: voices(
+    'I went over every turn on the way out. In the dark I can always find the others.',
+    'Went looking for somebody to play cards with. Would’ve settled for somebody to lose to.',
+    'I could hear voices all night. Every time I got close enough to make out the words I woke up.',
+    'Slept with the light on till I could see the window getting pale.',
+    'I dreamt somebody was looking for me. The worst bit was how tired he sounded.',
+  ),
+  Doubt: voices(
+    'I was still rehearsing what I wanted to say to {name} when the sun came up.',
+    'Had it out with {name} about three times last night. All in my head, unfortunately.',
+    'I kept putting myself where {name} was. Things do look different from there.',
+    'I’d get to sleep and then I’d hear {name} calling for me to move.',
+    'I wonder if {name} has slept any better than I have.',
+  ),
+  'Second thoughts': voices(
+    'Spent half the night going through it backwards. Still get stuck at the same second.',
+    'I was hoping to be angry about it again. I can sleep when I’m angry.',
+    'I thought if I left the light on I’d stop seeing it. All I got was a better look at the ceiling.',
+    'I let myself get nearly to sleep, then I’d sit up again. I knew what was coming.',
+    'I wrote a letter to somebody whose address I don’t know. Folded it up at dawn.',
+  ),
+  'Weapon doubt': voices(
+    'I took it apart in my head. When I got to the last piece I started over.',
+    'Dreamt the bloody thing worked perfectly. Woke up cross enough to throw it out the window.',
+    'A spring came loose in my dream. Spent the rest of the night looking for it in the grass.',
+    'I kept reaching down to make sure the spare magazine was there. In my nightshirt.',
+    'I was supposed to be covering somebody in my dream. All I could do was shout.',
+  ),
+  'War weariness': voices(
+    'I tried to work out how many more paydays I need. Depends what I mean by enough.',
+    'I left the war behind last night. Walked straight out of it. Waking up here was a blow.',
+    'Dreamt they’d changed all the place names. Even the one where I live.',
+    'I went home in a dream and couldn’t think of a thing to say about where I’d been.',
+    'I kept trying to picture all of us doing ordinary jobs. I got quite fond of the idea.',
+  ),
+}
+export function overnight(s: Soldier, t: Trace) {
+  if (t.kind === 'Self-belief' || t.kind === 'Safe hands' || t.kind === 'Purpose') return
+  return secondNight[t.kind][personality(s)].replaceAll('{name}', () => t.name ?? 'him')
 }

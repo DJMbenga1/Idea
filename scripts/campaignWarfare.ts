@@ -71,12 +71,13 @@ for (const [map, row] of totals.entries()) {
   // Keep the squad AI mill scenario with its default deployment.
   if (map === 3)
     cases.push({ variant: 1, trigger: 'Casualty', seed: 2001, rep: 0, spacing: 0, rules: campaignRules })
-  // Compare four intervals after the loss of Voss. Keep both earlier
+  // Compare four intervals after the loss of Voss. Keep the earlier
   // winning formations under the rules in which they were recorded.
   if (map === 3) {
     const mill = { variant: 1, trigger: 'Casualty' as const, seed: 2289, rep: 0 }
     for (const spacing of [3, 4, 5, 6]) cases.push({ ...mill, spacing, rules: campaignRules })
     cases.push({ ...mill, spacing: 4, rules: campaignRules, conversation: true })
+    cases.push({ ...mill, spacing: 5, rules: '0.19.0' })
     cases.push({ ...mill, spacing: 5, rules: '0.18.0' })
     cases.push({ ...mill, spacing: 3, rules: '0.17.0' })
   }
@@ -139,16 +140,19 @@ for (const [map, row] of totals.entries()) {
       c = loadCompany(saved)
       const r = c.reports[0]
       if (returning && spacing) {
-        if (rules === campaignRules && (spacing === 4 || spacing === 5)) {
+        if (rules === campaignRules) {
           const hayes = b.allies.find((u) => u.s.id === 1)!
           assert(hayes.s.outlook?.traces.some((t) => t.kind === 'Grief' && t.peer === 0))
           assert(hayes.reflection?.events.some((e) => e.kind === 'War weariness'))
-          if (!conversation) {
-            assert.equal(r.outcome, 'Defeated')
-            assert(!r.aftermath?.bonus)
+          if (spacing === 4) {
+            assert.equal(hayes.s.outlook?.strain, conversation ? 54 : 60)
+            assert.equal(r.aftermath?.clearedBy, conversation ? 'Noah Cole' : 'Evan Hayes')
           }
         }
-        if (conversation || spacing === 6 || rules === '0.18.0' || rules === '0.17.0') {
+        if (spacing === 6) {
+          assert.equal(r.outcome, 'Defeated')
+          assert(!r.aftermath?.bonus)
+        } else {
           assert.equal(r.outcome, 'Secured')
           assert.ok(r.aftermath?.bonus && r.aftermath.clearedBy)
         }

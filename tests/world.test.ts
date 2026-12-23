@@ -226,7 +226,8 @@ test('checkpoint moves, convoy and recovery run in opposite directions and repla
   // Exercise both endings and preserve the original successful convoy recording.
   for (const [task, route, rules, outcome] of [
     ['Convoy escort', 'Center', '0.17.0', 'Secured'],
-    ['Convoy escort', 'Center', campaignRules, 'Defeated'],
+    ['Convoy escort', 'Center', '0.18.0', 'Defeated'],
+    ['Convoy escort', 'Center', campaignRules, 'Secured'],
     ['Convoy escort', 'North', campaignRules, 'Secured'],
     ['Recovery', 'Center', campaignRules, 'Secured'],
   ] as const) {

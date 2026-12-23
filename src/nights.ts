@@ -7,6 +7,8 @@ import { meet, options } from './companyLife'
 import { affinity, reputation } from './social'
 import { nameOf, sameReminder, positive, type Trace } from './outlook'
 import { strain } from './links'
+import { personalVoice } from './personalVoices'
+import { overnight } from './reflections'
 
 export type Sleep = { day: number; debt: number; cover?: number }
 export type Night = {
@@ -114,7 +116,10 @@ export function recordNight(s: Soldier, f: File, day: number, deployed: boolean,
   if (source) {
     ;[pattern, quote] = waking(source, (s.character?.Initiative ?? 50) >= 55)
     cause = nameOf(source) + ' · ' + source.operation
-    if (source === echo) cause = 'Second night · ' + cause
+    if (source === echo) {
+      cause = 'Second night · ' + cause
+      quote = overnight(s, source) ?? quote
+    }
   } else if (lost) {
     pattern = readiness > 0 ? 'Broken' : 'Early'
     cause = tour?.name ?? 'Accumulated strain'
@@ -122,6 +127,8 @@ export function recordNight(s: Soldier, f: File, day: number, deployed: boolean,
       readiness > 0
         ? 'Kept coming awake. I could hear the clock from my bunk.'
         : 'Up before the cook. No point lying there.'
+  } else if (before >= 2 && after < 2) {
+    quote = personalVoice(s).rested
   }
   const night: Night = {
     day,

@@ -135,7 +135,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     if (zones[contact.zone] > 0) {
       const residual = strikePlate(zones, contact, incident, platePower(r, u))
       armor = residual === 0
-      if (b.revision >= 44 && u.reflection && !armor) u.reflection.breached = true
+      if (b.revision >= 45 && u.reflection && !armor) u.reflection.breached = true
       record(b, r, owner + ' · ' + plate + ' plate', armor ? 'Stopped' : 'Penetrated', residual, {
         remaining: zones[contact.zone],
       })
