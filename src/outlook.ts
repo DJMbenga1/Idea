@@ -50,6 +50,7 @@ export type Outlook = { strain: number; traces: Trace[] }
 export type Recall = {
   kind:
     | Pattern
+    | import('./resolve').Motive
     | 'Preoccupation'
     | 'Custom'
     | 'Word of mouth'
@@ -91,6 +92,7 @@ export function strongest(s: Soldier, kind: Pattern, peer?: number) {
 export function fieldOutlook() {
   return {
     events: [] as Recall[],
+    ties: undefined as Soldier['ties'],
     intentions: undefined as Soldier['intentions'],
     peak: 0,
     pinned: 0,

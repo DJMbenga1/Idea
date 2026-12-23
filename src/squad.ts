@@ -1,3 +1,4 @@
+import { refuse, acted, resisting } from './resolve'
 import { takingRefuge } from './human'
 import { recordSignal } from './signals'
 import { confidenceIn } from './social'
@@ -22,8 +23,8 @@ type Direction = {
   repeated?: boolean
   misheard: boolean
 }
-type Reply = { from: number; sent: number; due: number; repeat: boolean }
-type Listener = { id: number; point?: Point; reply?: 'Confirmed' | 'Repeated'; at?: number }
+type Reply = { from: number; sent: number; due: number; repeat: boolean; declined?: boolean }
+type Listener = { id: number; point?: Point; reply?: 'Confirmed' | 'Repeated' | 'Declined'; at?: number }
 type Distress = { patient: number; from: string; sent: number; due: number }
 export interface SquadState {
   commander: number
@@ -31,7 +32,9 @@ export interface SquadState {
   nextCall: number
   lastChange: number
   cohesion: number
-  status: 'Assembling' | 'Linked' | 'Unclear' | 'Scattered' | 'Initiative' | 'Taking command'
+  refusal?: { from: number; until: number }
+  status:
+    'Refusing' | 'Assembling' | 'Linked' | 'Unclear' | 'Scattered' | 'Initiative' | 'Taking command'
   listeners: Listener[]
   replies: Reply[]
   history: { at: number; title: string; detail: string }[]
@@ -224,7 +227,7 @@ function dispatch(b: Battle, leader: Unit) {
 
 // A reply belongs to one broadcast. Neither the request nor the leader's
 // clarification changes the other soldier's knowledge until delivery.
-function answer(b: Battle, u: Unit, order: Direction) {
+function answer(b: Battle, u: Unit, order: Direction, declined = false) {
   if (
     u.s.equipment?.radio === false ||
     order.from === u.s.id ||
@@ -245,6 +248,7 @@ function answer(b: Battle, u: Unit, order: Direction) {
     from: u.s.id,
     sent: order.sent,
     repeat: order.misheard,
+    ...(declined ? { declined: true } : {}),
     due: b.time + 0.2 + distance(u, leader) * 0.018 + u.stress * 0.005,
   })
   return true
@@ -259,6 +263,15 @@ function handleReplies(b: Battle, leader: Unit) {
     if (!listener) continue
     const v = b.units.find((v) => v.side === leader.side && v.s.id === r.from)!
     const d = distance(v, leader)
+    if (r.declined) {
+      listener.reply = 'Declined'
+      listener.at = b.time
+      if (acted(b, leader, r.from, 'Refusal heard', last(v.s) + ' declined the move. Cohesion −12.')) {
+        s.cohesion = clamp(s.cohesion - 12)
+        record(b, leader, last(v.s) + ' refused', 'Do not count on him for this move.')
+      }
+      continue
+    }
     if (!r.repeat) {
       listener.reply = 'Confirmed'
       listener.at = b.time
@@ -291,7 +304,21 @@ function receive(b: Battle, u: Unit, order: Direction) {
   s.commander = order.from
   if (order.from !== u.s.id)
     recordSignal(u, b.time, order, (b.plan.radio?.[u.side] ?? 'Full') !== 'Full')
-  const replied = answer(b, u, order)
+  if (s.refusal && (s.refusal.from !== order.from || order.formation === 'Hold')) delete s.refusal
+  const declined = !order.misheard && refuse(b, u, order.from, order.formation === 'Hold')
+  const replied = answer(b, u, order, declined)
+  if (declined) {
+    recordDirection(b, u, order.from)
+    if (s.status !== 'Refusing')
+      change(
+        b,
+        u,
+        'Refusing',
+        'Refused order',
+        replied ? 'Told the leader he will not move.' : 'Holding back. No reply sent.',
+      )
+    return
+  }
   if (order.misheard) {
     if (replied) s.lastRepeat = b.time
     s.errors++
@@ -377,6 +404,11 @@ function followVeteran(b: Battle, u: Unit, nearby: Unit[]) {
 export function updateSquad(b: Battle, u: Unit) {
   if (!coordinated(b, u)) return
   const s = u.squad
+  if (s.refusal && (!resisting(b, u) || knownDown(u, s.refusal.from))) {
+    delete s.refusal
+    if (s.status === 'Refusing')
+      change(b, u, 'Assembling', 'Rejoining the squad', 'Listening for the next direction.')
+  }
   for (const r of s.reports) {
     if (r.due > b.time || knownDown(u, r.patient)) continue
     s.casualties.set(r.patient, r.sent)

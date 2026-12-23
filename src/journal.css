@@ -167,3 +167,146 @@
 .lifeSheet .lifeChain {
   color: var(--amber);
 }
+.lifeSheet nav button {
+  padding: 4px 10px;
+}
+.lifeSummary {
+  justify-content: stretch;
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--amber);
+  padding: 10px 12px;
+  background: #122b1d;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  color: var(--dim);
+  font: inherit;
+}
+.lifeSummary b {
+  color: var(--amber);
+  text-transform: uppercase;
+}
+.lifeSummary:hover,
+.lifeSummary:focus-visible {
+  background: #21472d;
+}
+.loyaltyRows article {
+  margin: 6px 0 10px;
+  background: #102719;
+  padding: 9px 12px;
+}
+.loyaltyRows article b span {
+  display: inline-block;
+  margin-right: 14px;
+}
+.loyaltyRows article[data-grudge] {
+  background: #29251a;
+  border-color: var(--amber);
+}
+.loyaltyRows article[data-grudge] meter {
+  width: 30%;
+  height: 12px;
+}
+.loyaltyRows article[data-grudge] meter::-webkit-meter-optimum-value {
+  background: var(--amber);
+}
+.loyaltyRows article[data-grudge] > div .lifeName {
+  margin-left: 0;
+  margin-right: auto;
+}
+.loyaltyRows article[data-grudge] > div b {
+  color: var(--amber);
+}
+.lifeSheet nav button {
+  padding: 4px 8px;
+  flex: 1;
+}
+.companyMap .mapKey {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  justify-content: space-between;
+}
+.mapKey span:before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 16px;
+  border-top: 2px solid var(--edge);
+  margin-right: 5px;
+}
+.companyMap [data-link='Clique'] {
+  --edge: #7cec9a;
+}
+.companyMap [data-link='Rescue'] {
+  --edge: #84c7ff;
+  stroke-dasharray: 2 3;
+}
+.companyMap [data-link='Grudge'] {
+  --edge: #f5ad56;
+  stroke-dasharray: 8 4;
+}
+.companyMap [data-link='Rivalry'] {
+  --edge: #dcacf9;
+  stroke-dasharray: 8 3 2 3;
+}
+.mapKey span[data-link='Rescue']:before {
+  border-top-style: dotted;
+}
+.mapKey span[data-link='Grudge']:before,
+.mapKey span[data-link='Rivalry']:before {
+  border-top-style: dashed;
+}
+.mapCanvas {
+  position: relative;
+  width: 100%;
+  margin: 6px 0;
+  background: #06150e;
+  border: 1px solid var(--rule);
+}
+.mapCanvas svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mapCanvas line {
+  stroke: var(--edge);
+  stroke-width: 2;
+}
+.mapCanvas button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 18.5%;
+  height: 26px;
+  background: #102c1c;
+  border: 1px solid #518761;
+  color: var(--ink);
+  font: 13px var(--mono, monospace);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  display: block;
+}
+.mapCanvas button:disabled {
+  opacity: 1;
+  color: #07190d;
+  background: var(--lit);
+  cursor: default;
+}
+.mapCanvas button[aria-pressed='true'],
+.mapCanvas button:hover:enabled {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+.companyMap article > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.companyMap article span {
+  font-size: 12px;
+}
+.companyMap article p {
+  margin: 0;
+}

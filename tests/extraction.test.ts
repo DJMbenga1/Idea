@@ -292,3 +292,36 @@ test('the rescue drill replays through lift, pressure, treatment and separate ev
     b.allies.map((v) => [v.x, v.y, v.shots, v.blood]),
   )
 })
+test('a former patient crosses without a guard for his rescuer, but a broken route still stops him', () => {
+  const { b, u, p, observe, wall } = lane()
+  observe()
+  u.trait = 'Cautious'
+  u.social!.values.Empathy = 50
+  u.stress = 25
+  u.s.bonds = { [p.s.id]: 10 }
+  b.plan.radio = ['Silent', 'Silent']
+  const prior = planRescue(b, u, p)
+  assert(prior?.rescue?.needsGuard)
+  u.reflection!.ties = {
+    discipline: 12,
+    peers: { [p.s.id]: { name: p.s.name, day: 2, loyalty: 7, reason: 'He saved me at the mill' } },
+  }
+  const next = planRescue(b, u, p)
+  assert(next?.rescue && !next.rescue.needsGuard)
+  assert(!u.reflection!.events.some((e) => e.kind === 'Risked rescue'))
+  u.pinned = true
+  assert(!planRescue(b, u, p))
+  u.pinned = false
+  wall(false)
+  assert(!planRescue(b, u, p))
+  wall(true)
+  assess(b, u)
+  assert.equal(p.draggedBy, u)
+  assert(!u.reflection!.events.some((e) => e.kind === 'Risked rescue'))
+  advanceDrag(b, u, 1 / hz)
+  assert(u.reflection!.events.some((e) => e.kind === 'Risked rescue' && e.peer === p.s.id))
+  wall(false)
+  u.nextThink = 0
+  advanceDrag(b, u, 1 / hz)
+  assert(!u.drag && !p.draggedBy)
+})

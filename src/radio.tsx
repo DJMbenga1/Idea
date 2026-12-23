@@ -240,19 +240,21 @@ function SquadReadout({ b, u, seek }: Props) {
             ? (order.from === u.s.id ? 'Issued' : 'Received from ' + partnerName(b, order.from)) +
               ' at ' +
               timecode(s.lastHeard)
-            : s.status === 'Taking command'
-              ? 'Reorganizing · ' + Math.max(0, s.ready - b.time).toFixed(1) + 's'
-              : s.status === 'Initiative'
-                ? followers.length
-                  ? 'Guiding ' + followers.map((v) => last(v.s)).join(', ')
-                  : 'Steadying nearby teammates'
-                : s.status === 'Unclear'
-                  ? 'Misheard the call · Slowing down'
-                  : s.status === 'Scattered'
-                    ? s.guide?.active
-                      ? 'Keeping pace with ' + partnerName(b, s.guide.id)
-                      : 'Lost contact · Slowing down'
-                    : 'Waiting for direction'}
+            : s.refusal
+              ? 'Refused move · holding ' + Math.max(0, s.refusal.until - b.time).toFixed(1) + 's'
+              : s.status === 'Taking command'
+                ? 'Reorganizing · ' + Math.max(0, s.ready - b.time).toFixed(1) + 's'
+                : s.status === 'Initiative'
+                  ? followers.length
+                    ? 'Guiding ' + followers.map((v) => last(v.s)).join(', ')
+                    : 'Steadying nearby teammates'
+                  : s.status === 'Unclear'
+                    ? 'Misheard the call · Slowing down'
+                    : s.status === 'Scattered'
+                      ? s.guide?.active
+                        ? 'Keeping pace with ' + partnerName(b, s.guide.id)
+                        : 'Lost contact · Slowing down'
+                      : 'Waiting for direction'}
         {s.errors > 0 &&
           s.status !== 'Unclear' &&
           ' · ' + s.errors + (s.errors === 1 ? ' unclear call' : ' unclear calls')}

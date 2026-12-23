@@ -1,3 +1,4 @@
+import { loyalty } from './resolve'
 import { clear, distance, sight, type Point } from './arena'
 import { rescueReplyTime } from './cooperation'
 import { stops } from './cover'
@@ -18,6 +19,7 @@ export interface Rescue {
   detail: string
   limit: number
   needsGuard: boolean
+  personal?: { reason: string; unguarded: boolean }
   waitUntil: number
 }
 
@@ -125,7 +127,9 @@ export function planRescue(b: Battle, u: Unit, p: Unit): Drag | undefined {
     (empathy - 50) * 0.07 +
     (u.medic ? 3 : 0) +
     (close ? attachment * 0.085 : 0)
-  const reach = Math.min(18, 9 + resolve * 0.75)
+  const extra = loyalty(u, p.s.id)
+  const ordinaryReach = Math.min(18, 9 + resolve * 0.75)
+  const reach = Math.min(18, ordinaryReach + extra * 0.55)
   if (distance(u, p) > reach) return
   const route = pullRoute(b, u, p, c, reach)
   if (!route || untreatedSeconds(p) < route.seconds + 2) return
@@ -136,8 +140,19 @@ export function planRescue(b: Battle, u: Unit, p: Unit): Drag | undefined {
     (b.time - u.lastThreat < 1.2 ? 5 : 0) +
     (c.cue.startsWith('Firing') ? 3 : 0)
   const budget = 10 + resolve
-  if (risk > budget + 6 || u.stress > 43 + resolve) return
-  const needsGuard = risk > budget
+  const limit = Math.min(55, 43 + resolve + extra)
+  if (risk > budget + extra + 6 || u.stress > limit) return
+  const needsGuard = risk > budget + extra
+  // Only attribute a decision to loyalty if it actually changed a limit.
+  let personal: Rescue['personal']
+  if (extra) {
+    if (u.stress > 46 || u.stress > 43 + resolve)
+      personal = { reason: 'Went out under pressure that would usually stop him.', unguarded: false }
+    else if (distance(u, p) > ordinaryReach || risk > budget + 6)
+      personal = { reason: 'Accepted an exposed route outside his usual limits.', unguarded: false }
+    else if (risk > budget && !needsGuard)
+      personal = { reason: 'Crossed without confirmed cover.', unguarded: true }
+  }
   const detail =
     (close ? 'Close friend · bond ' + Math.round(attachment) + '%. ' : '') +
     u.trait +
@@ -157,7 +172,8 @@ export function planRescue(b: Battle, u: Unit, p: Unit): Drag | undefined {
       track: c.number,
       threat: { x: c.x, y: c.y, lift: c.lift },
       detail,
-      limit: Math.min(55, 43 + resolve),
+      limit,
+      ...(personal ? { personal } : {}),
       needsGuard,
       waitUntil:
         b.time + Math.min(needsGuard ? rescueReplyTime : 1.65, untreatedSeconds(p) - route.seconds - 1),

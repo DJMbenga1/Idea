@@ -1,3 +1,4 @@
+import { loyalty } from './resolve'
 import { timecode, last } from './model'
 import { distance } from './arena'
 import type { Battle, Unit } from './sim'
@@ -29,7 +30,8 @@ export function triageScore(b: Battle, u: Unit, p: Unit, d: number, friend?: num
     (tier === 'Immediate' ? 300 : tier === 'Urgent' ? 200 : 100) -
     Math.min(50, untreatedSeconds(p)) -
     d * 0.5 +
-    (p.s.id === friend ? 2 : 0)
+    (p.s.id === friend ? 2 : 0) +
+    loyalty(u, p.s.id)
   )
 }
 export function waiting(b: Battle, u: Unit) {

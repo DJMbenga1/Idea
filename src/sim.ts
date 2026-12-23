@@ -1,3 +1,4 @@
+import { resisting } from './resolve'
 import { chooseWeapon } from './readiness'
 import { followUp, lastSighting, recordFire } from './suppression'
 import { breach, type Breach } from './demolition'
@@ -534,7 +535,7 @@ export class Battle {
   center: Point
   duration: number
   mode(u: Unit): Order {
-    if (!u.side) return this.order
+    if (!u.side) return this.revision >= 48 && resisting(this, u) ? 'Hold' : this.order
     if (this.plan.adversary) return this.plan.adversary.start
     const front = this.war && this.plan.mission.front
     if (front?.posture === 'Regrouping' && this.time < 8) return 'Balanced'
@@ -719,6 +720,7 @@ export class Battle {
         u.social = socialState(u.s, this.revision >= 24)
         if (this.revision >= 26) u.reflection = fieldOutlook()
         if (this.revision >= 46 && u.reflection) u.reflection.intentions = u.s.intentions
+        if (this.revision >= 48 && u.reflection) u.reflection.ties = u.s.ties
         if (this.revision >= 25) u.study = fieldStudy()
         if (this.revision >= 23) u.impressions = impressions(u.s)
         // Convert permanent service numbers to the slots in this particular detail.
@@ -912,6 +914,10 @@ export class Battle {
         u.squad.listeners = []
         u.squad.replies = []
         u.squad.nextCall = 0
+        if (u.squad.refusal && o !== 'Reinforce') {
+          delete u.squad.refusal
+          u.squad.status = 'Assembling'
+        }
         if (u.squad.status === 'Linked') u.squad.status = 'Assembling'
       }
       u.path = []

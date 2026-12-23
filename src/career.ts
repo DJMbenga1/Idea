@@ -100,6 +100,7 @@ type Nature = {
   coping: number
 }
 export interface File {
+  loyalties?: import('./loyalties').Loyalties
   life?: import('./lives').Life
   elite?: Specialty
   nights?: import('./nights').Night[]

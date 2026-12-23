@@ -1,3 +1,4 @@
+import { hazard } from './resolve'
 import { recordRescue } from './rescue'
 import { changingAction, transferPose } from './animation'
 import { clear, distance, type Point } from './arena'
@@ -204,6 +205,10 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
         releasePatient(b, u)
         return false
       }
+    }
+    if (rescue.personal && !drag.linked) {
+      if (!rescue.personal.unguarded || u.mind.team.duty == null) hazard(b, u, p, rescue.personal.reason)
+      delete rescue.personal
     }
     if (!drag.linked) u.state = 'Reaching ' + last(p.s)
   }

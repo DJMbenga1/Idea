@@ -1,3 +1,4 @@
+import { loyalties, reckon, recoverTies } from './loyalties'
 import { evenings, livedThrough, leaveBase, newLife } from './lives'
 import {
   finalOrders,
@@ -277,7 +278,10 @@ export function loadCompany(raw: string | null): Company {
   if (!raw) return createCompany()
   const c = restoreCareers(readCompany(raw) ?? createCompany())
   for (const s of [...c.team, ...(c.captives ?? []).map((v) => v.soldier)]) {
-    if (c.files[s.id]) recoverMemories(c, s, c.files[s.id])
+    if (c.files[s.id]) {
+      recoverMemories(c, s, c.files[s.id])
+      recoverTies(c, s)
+    }
     restoreAccount(s)
   }
   c.companyName = normalizeCompanyName(c.companyName ?? '') || defaultCompany
@@ -491,6 +495,7 @@ export function advance(
   social = true,
   nights = true,
   personal = true,
+  groups = true,
 ) {
   const resting = new Set(c.team.filter((s) => s.restDay).map((s) => s.id))
   const ward = new Set(c.team.filter((s) => s.days).map((s) => s.id))
@@ -613,7 +618,7 @@ export function advance(
     s.morale = clamp(s.morale + 3)
   }
   if (personal && social && nights)
-    evenings(c, deployed, resting, new Set([...classroom.keys(), ...scheduledTraining]), ward)
+    evenings(c, deployed, resting, new Set([...classroom.keys(), ...scheduledTraining]), ward, groups)
   for (const entry of c.captives ?? []) if (c.day >= entry.returnDay) repatriate(c, entry)
   for (const prisoner of c.prisoners ?? [])
     if (c.day - prisoner.since >= 7) releasePrisoner(c, prisoner.id)
@@ -687,7 +692,11 @@ export function campaignPlan(
     conditions: forecast(mission),
     ruins: c.ruins?.[key],
     sector: c.sectors?.[key],
-    team: team.map((s) => leaveBase(c, outfitted(c, s), team)),
+    team: team.map((s) => {
+      const draft = leaveBase(c, outfitted(c, s), team)
+      const ties = loyalties(c, s, team)
+      return ties ? { ...draft, ties } : draft
+    }),
     ...(settings.reserve && !mission.rescue && reserveTrigger ? { reserveTrigger } : {}),
     ...(mission.front?.closedThrough
       ? {
@@ -1074,13 +1083,14 @@ export function settle(c: Company, b: Battle) {
   if (b.revision >= 24) settleLinks(c, field, results)
   if (b.revision >= 23) archiveDepartures(c)
   if (b.revision >= 46) livedThrough(c, field, results)
+  if (b.revision >= 48) reckon(c, field, results)
   // Keep the one-time rescue available after it ages out of the recent reports.
   if (m.rescue && !m.task) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)
   const decided = win && m.finale && c.battle.plan.mission.finale && previousFinalist === m.client
   if (decided) c.verdict = verdict(c, m)
   delete c.battle
-  advance(c, deployed, b.revision >= 24, b.revision >= 27, b.revision >= 46)
+  advance(c, deployed, b.revision >= 24, b.revision >= 27, b.revision >= 46, b.revision >= 48)
   if (b.revision >= 22) {
     const caller = invite(c)
     if (caller)

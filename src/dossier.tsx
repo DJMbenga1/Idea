@@ -1,3 +1,4 @@
+import { ties, together as inClique } from './loyalties'
 import { Journal } from './journal'
 import { personalVoice } from './personalVoices'
 import { fieldLetter } from './fieldLetters'
@@ -1076,6 +1077,23 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                 </div>
               ))}
             </div>
+            {inClique(c, s, v.id) && (
+              <p className="gold">Share a clique · More likely to back each other in the field.</p>
+            )}
+            {[
+              [s, v],
+              [v, s],
+            ].map(([a, b]) => {
+              const r = ties(c, a),
+                g = r?.ties[b.id]?.grudge,
+                rival = r?.contest?.peer === b.id
+              return g || rival ? (
+                <button className="fileLink" key={a.id} onClick={() => ui.profile(a.id, 'Journal')}>
+                  {last(a)} → {last(b)} · {rival ? 'Rivalry ' : ''}
+                  {g ? 'Grudge ' + g.heat + ' · ' + g.cause : ''} ↗
+                </button>
+              ) : null
+            })}
             {((active && c.team.includes(v)) || !!visits.length) && (
               <button className="fileLink messArchive" onClick={() => ui.offDuty(s.id, v.id)}>
                 Off duty · {perspective(s, v)} ↗

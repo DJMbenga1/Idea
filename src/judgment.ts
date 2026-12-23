@@ -1,3 +1,4 @@
+import { relation, acted, rivalry } from './resolve'
 import { personalWeights, actingOn, practice, stoodBy } from './convictions'
 import { checkingFlank, travelDirection } from './attention'
 import { adjustedPace } from './spacing'
@@ -218,11 +219,20 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     b.war?.retreat?.side !== u.side &&
     (!contact || distance(u, contact) >= 10)
 
+  const rival = weighMemories && !danger && !support && mode !== 'Hold' ? rivalry(u) : undefined
   function add(title: string, reason: string, factors: Record<string, number>) {
     if (!interrupted && !m.bias && now - m.chosenAt < 1.8) {
       if (previous === title) factors['Continue current plan'] = settling ? 10 : 5
       else if (m.previousPlan === title && settling) factors['Just left this plan'] = -7
     }
+    if (rival && title === 'Advance') factors.Rivalry = relation(u, rival.id)!.chasing!
+    if (
+      weighMemories &&
+      title === 'Watch teammate' &&
+      watchPlan?.ally != null &&
+      relation(u, watchPlan.ally)?.circle
+    )
+      factors.Clique = 9
     if (weighMemories) personalWeights(u, title, factors, watchPlan?.ally)
     if (weighMemories)
       memoryPriorities(b, u, title, factors, !!contact && !support && !danger && mode !== 'Hold')
@@ -776,6 +786,22 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const choice = weights[0].title
   const factors = weights[0].factors
   actingOn(b, u, choice, factors)
+  if (rival && factors.Rivalry)
+    acted(
+      b,
+      u,
+      rival.id,
+      'Rivalry',
+      rival.name + ' is getting ahead. Advance priority +' + factors.Rivalry + '.',
+    )
+  if (factors.Clique && watchPlan?.ally != null)
+    acted(
+      b,
+      u,
+      watchPlan.ally,
+      'Clique',
+      'Watching ' + relation(u, watchPlan.ally)!.name + ' from his circle. Guard priority +9.',
+    )
   if (scan && factors['Contact check'])
     applied(
       b,

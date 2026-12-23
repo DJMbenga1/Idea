@@ -771,6 +771,10 @@ export function Planning({
   const winPay = active.reduce((n, s) => n + supplements(c, s, m, true), 0)
   const lossPay = active.reduce((n, s) => n + supplements(c, s, m, false), 0)
   const region = c.world.regions[m.map]
+  const leader = active[0]
+  const dissent = leader
+    ? plan.team.slice(1, active.length).filter((s) => (s.ties?.peers[leader.id]?.heat ?? 0) >= 25)
+    : []
   const routines = active.flatMap((a, i) =>
     active.slice(i + 1).flatMap((b) => {
       const av = a.links?.[b.id]?.plan,
@@ -1008,6 +1012,15 @@ export function Planning({
               </small>
             )
           })}
+          {dissent.map((s) => (
+            <button
+              className="fileLink"
+              key={'dissent' + s.id}
+              onClick={() => ui.profile(s.id, 'Journal')}
+            >
+              {last(s)} may refuse {last(leader)}’s move · {s.ties!.peers[leader.id].cause} ↗
+            </button>
+          ))}
           {!!routines.length && <div className="briefLinks">{routines}</div>}
           {c.team.map((v) => {
             const r = c.files[v.id]?.request

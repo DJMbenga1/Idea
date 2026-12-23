@@ -1,3 +1,4 @@
+import { resisting, relation } from './resolve'
 import { strongest } from './outlook'
 import { observePost } from './perimeter'
 import { bond, takingRefuge } from './human'
@@ -12,6 +13,7 @@ export type Ally = Point & {
   id: number
   name: string
   face: number
+  stopping?: boolean
   stride?: { x: number; y: number; at: number }
   busy?: keyof typeof tasks
   guarding?: number
@@ -66,6 +68,7 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
       y: v.y,
       lift: v.lift,
       face: gaze(v),
+      ...(b.revision >= 48 && resisting(b, v) && { stopping: true }),
       ...(b.revision >= 44 && v.moving && { stride: { ...v.velocity, at: b.time } }),
       bond: b.revision >= 39 ? bond(b, u, v) : undefined,
       busy:
@@ -236,8 +239,10 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
       const d = distance(u, a)
       const distress = a.busy === 'panic' || a.busy === 'wounded'
       const loyalty = (a.bond ?? 0) >= 60 ? a.bond! * 0.45 : 0
+      const circle = relation(u, a.id)?.circle
       const pledged = personal?.vow?.peer === a.id
       if (
+        !circle &&
         !pledged &&
         !taps &&
         !purpose &&
@@ -252,6 +257,7 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
       )
         continue
       const score =
+        (circle ? 6 : 0) +
         (pledged ? 9 : 0) +
         (a.id === u.s.partner ? 5 : 0) +
         (a.busy === 'aid' || a.busy === 'drag' ? 6 : 0) +

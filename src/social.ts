@@ -1,3 +1,4 @@
+import { responseBias, weighVoice } from './resolve'
 import { weighStory } from './convictions'
 import { bond, takingRefuge, reactToSquad } from './human'
 import { cautionWith, reassurance, familiarHelp } from './outlook'
@@ -191,7 +192,7 @@ export function weighReport(b: Battle, u: Unit, id: number, track: number, at: n
     -16,
     16,
   )
-  const weight = weighStory(b, u, id, cautionWith(b, u, id, baseWeight))
+  const weight = weighVoice(b, u, id, weighStory(b, u, id, cautionWith(b, u, id, baseWeight)))
   state.reports.set(track, { from: id, at, weight })
   const sender = ally(b, u, id)
   if (
@@ -318,6 +319,7 @@ export function supportBias(u: Unit, id: number) {
   if (!u.social) return 0
   const loyal = u.reflection?.intentions?.vow?.peer === id
   return (
+    responseBias(u, id) +
     (loyal ? 5 : 0) +
     clamp(Math.round((u.social.values.Cooperation - 50) * 0.14 + rapport(u, id) * 0.65), -7, 9)
   )

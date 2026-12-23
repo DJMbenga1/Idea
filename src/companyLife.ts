@@ -1,3 +1,4 @@
+import { grudge, makePeace } from './loyalties'
 import { shareTable } from './lives'
 import { bondChange, relationship } from './career'
 import { affinity, reputation, signed } from './social'
@@ -192,7 +193,8 @@ export function options(c: Company, a: Soldier, b: Soldier) {
         ? 'This pair can meet again on ' + date(recent.day + 3) + '.'
         : ''
   const conflict = tense(a, b)
-  const issue = conflict || strain(a, b) > 0 || strain(b, a) > 0
+  const issue =
+    !!grudge(c, a, b.id) || !!grudge(c, b, a.id) || conflict || strain(a, b) > 0 || strain(b, a) > 0
   const cautious = Math.min(reputation(a, b.id), reputation(b, a.id)) < 35
   const limit = conflict
     ? 'Settle their disagreement first.'
@@ -249,7 +251,13 @@ export function arrange(c: Company, id: number, peer: number, choice: Activity, 
   let scene: Scene
   if (choice === 'Clear the air') {
     const [x, y] = strain(a, b) >= strain(b, a) ? [a, b] : [b, a]
-    return meet(c, x, y, reconcile(x, y, 'Command brought them together.'), true)
+    const encounter = meet(c, x, y, reconcile(x, y, 'Command brought them together.'), true)
+    for (const [s, v] of [
+      [x, y],
+      [y, x],
+    ])
+      makePeace(c, s, v.id, day, Math.round(16 + v.character!.Empathy * 0.16), 'Talked it out')
+    return encounter
   } else if (choice === 'Share a meal') scene = meal(a, b, c.day)
   else if (choice === 'Watch each other')
     scene = {

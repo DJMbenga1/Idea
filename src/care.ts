@@ -1,3 +1,4 @@
+import { hazard, loyalty } from './resolve'
 import { stoodBy } from './convictions'
 import { takingRefuge } from './human'
 import { rifleman, lostRole } from './rifleman'
@@ -123,7 +124,7 @@ export function assess(b: Battle, u: Unit) {
         (u.mind.team.covering != null &&
           b.signals[u.mind.team.covering].task === 'Rescue' &&
           u.bleeding <= 0.15))) ||
-    u.stress > 46
+    (u.stress > 46 && (!u.reflection?.ties || u.stress > 55 || u.bleeding > 0.15))
   )
     return
   u.nextAid = now + 0.48
@@ -172,6 +173,8 @@ export function assess(b: Battle, u: Unit) {
         now - mate.fell < 0.5
       )
         continue
+      const personal = crew ? 0 : loyalty(u, mate.s.id)
+      if (u.stress > 46 + personal) continue
       const d = distance(u, mate)
       if (b.units.some((v) => !v.down && v.aid?.patient === mate)) continue
       const pull = canPull && !crew ? planRescue(b, u, mate) : undefined
@@ -231,6 +234,8 @@ export function assess(b: Battle, u: Unit) {
   if (drag) return beginRescue(b, u, drag)
   if (unsafe) return
   if (!patient || !stop) return collect(b, u)
+  if (u.stress > 46 && patient !== u)
+    hazard(b, u, patient, 'Moved to give aid above his normal stress limit.')
   startAid(b, u, patient, stop)
 }
 

@@ -1,3 +1,4 @@
+import { atTable, exclusion, nightfall, socialPull, thirdChair } from './loyalties'
 // The journal belongs to the service file. Only present intentions, practices
 // and the opinions relevant to this squad go into a replay (see convictions).
 import type { Company, Result } from './campaign'
@@ -111,7 +112,7 @@ export function newLife(c: Company, s: Soldier): Life {
 export function lifeOf(c: Company, s: Soldier) {
   return c.files[s.id].life ?? newLife(c, s)
 }
-function keep(c: Company, s: Soldier) {
+export function keep(c: Company, s: Soldier) {
   return (c.files[s.id].life ??= newLife(c, s))
 }
 export const who = (c: Company, id: number) => {
@@ -119,7 +120,7 @@ export const who = (c: Company, id: number) => {
   return s ? last(s) : 'No. ' + (id + 1)
 }
 export const lineage = (c: Company, ids: number[]) => ids.map((id) => who(c, id)).join(' → ')
-function write(
+export function write(
   c: Company,
   s: Soldier,
   day: number,
@@ -341,7 +342,14 @@ function saveSeat(c: Company, s: Soldier, v: Soldier, day: number) {
     true,
   )
 }
-function leftOut(c: Company, s: Soldier, neighbour: Soldier, other: Soldier, day: number) {
+function leftOut(
+  c: Company,
+  s: Soldier,
+  neighbour: Soldier,
+  other: Soldier,
+  day: number,
+  groups: boolean,
+) {
   const l = keep(c, s),
     regular = l.regular
   if (regular?.peer !== neighbour.id || l.wants.Company < 50 || regular.last >= day - 1) return
@@ -352,6 +360,7 @@ function leftOut(c: Company, s: Soldier, neighbour: Soldier, other: Soldier, day
   const next = clamp(before + Math.round(jealousy * 0.085))
   h.resentment[neighbour.id] = next
   regular.missed++
+  if (groups) exclusion(c, s, neighbour.id, day, regular.missed)
   const line =
     regular.missed === 1
       ? 'I went to sit down. ' + last(other) + ' was in my chair. Didn’t know it was my chair till then.'
@@ -418,7 +427,8 @@ function unfinishedWork(c: Company, s: Soldier, field: Unit[]) {
   }
 }
 
-export function shareTable(c: Company, a: Soldier, b: Soldier, day: number) {
+export function shareTable(c: Company, a: Soldier, b: Soldier, day: number, groups = true) {
+  if (groups) atTable(c, a, b, day)
   const ab = story(c, a, b, day),
     ba = story(c, b, a, day)
   if (ab) passStory(c, a, b, ab, day)
@@ -848,6 +858,7 @@ export function evenings(
   resting: Set<number>,
   busy: Set<number>,
   ward: Set<number>,
+  groups = true,
 ) {
   const day = c.day - 1
   const roster = c.team.filter((s) => c.files[s.id]?.life?.lastDay !== day).sort((a, b) => a.id - b.id)
@@ -916,6 +927,7 @@ export function evenings(
         )
         return (
           wanting +
+          (groups ? socialPull(c, s, v) : 0) +
           friends +
           (reputation(s, v.id) - 50) * 0.24 -
           (recent ? 25 : 0) -
@@ -934,7 +946,7 @@ export function evenings(
       tables.set(a.id, b)
       tables.set(b.id, a)
     }
-    shareTable(c, a, b, day)
+    shareTable(c, a, b, day, groups)
     for (const [s, v] of [
       [a, b],
       [b, a],
@@ -957,14 +969,31 @@ export function evenings(
       }
     }
   }
+  if (groups)
+    for (const [id, b] of tables) {
+      if (id > b.id) continue
+      const a = tables.get(b.id)!
+      const guest = thirdChair(
+        c,
+        a,
+        b,
+        free.filter((v) => !taken.has(v.id) && !ward.has(v.id) && !v.days),
+        day,
+      )
+      if (!guest) continue
+      taken.add(guest.id)
+      habit(c, guest, 'Company', day)
+      fulfil(c, guest, day, 'Company', 28, 'Joined ' + last(a) + ' and ' + last(b) + ' at supper.')
+    }
   for (const s of roster) {
     if (!taken.has(s.id) && !ward.has(s.id) && !s.days) {
       const r = keep(c, s).regular
       const other = r && tables.get(r.peer)
-      if (other) leftOut(c, s, tables.get(other.id)!, other, day)
+      if (other) leftOut(c, s, tables.get(other.id)!, other, day, groups)
       pursue(c, s, day, helped)
     }
   }
+  if (groups && roster.length) nightfall(c, day)
   for (const s of roster) pressure(c, s, day)
 }
 

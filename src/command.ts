@@ -65,6 +65,7 @@ export function succession(b: Battle, fallen: Unit) {
   const s = next.squad
   s.repeat = s.pending = s.order = undefined
   s.guide = undefined
+  delete s.refusal
   s.commander = winner.id
   s.ready = s.nextCall = b.time + pause
   b.handovers.push({
