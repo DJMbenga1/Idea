@@ -1,3 +1,4 @@
+import { creditJob, groups, type Opponent } from './factions'
 import { planOperation, letters } from './missionRoute'
 import { forecast } from './environment'
 import { aftermath, roadReport, type Aftermath } from './frontline'
@@ -69,7 +70,6 @@ import {
   type Plan,
   type Standing,
   type Faction,
-  armies,
   clamp,
   last,
   soldier,
@@ -147,7 +147,7 @@ export type Report = {
 export type Captive = {
   operation?: string
   soldier: Soldier
-  by: Faction
+  by: Opponent
   since: number
   returnDay: number
 }
@@ -156,7 +156,7 @@ export type Prisoner = {
   guard?: string
   id: string
   name: string
-  army: Faction
+  army: Opponent
   since: number
 }
 export interface Company {
@@ -235,6 +235,9 @@ export function loadCompany(raw: string | null): Company {
     provision(c)
   }
   if (!c.battle) reconcileMagazines(c)
+  c.standing.Vardania ??= 0
+  for (const report of c.reports) report.standing.Vardania ??= 0
+  if (c.lifeline) c.lifeline.standing.Vardania ??= 0
   restoreManagement(c)
   civilCall(c)
   return c
@@ -276,7 +279,7 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
     funds: 8000,
     control: {},
     world: startWorld({}, 1),
-    standing: { USA: 0, USSR: 0 },
+    standing: { USA: 0, USSR: 0, Vardania: 0 },
     rep: 0,
     leader: 0,
     team: founders,
@@ -290,8 +293,8 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296)): Co
     inbox: [
       {
         day: 1,
-        title: 'Field telex · CEDAR and VOLNA request Blackridge teams',
-        body: '14 MAR 86 / ORNA DISTRICT. Maj. Harlan (CEDAR, U.S. Army) wants the Karsk crossroads. Maj. Sokolov (VOLNA, Soviet Army) wants Belov Mill. Each offers $2,400 against a two-man patrol. Blackridge answers to neither headquarters until you sign. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
+        title: 'Field telex · Three offers of sponsorship',
+        body: '14 MAR 86 / ORNA DISTRICT. Washington (CEDAR) and Moscow (VOLNA) are funding rival groups along the Orna. The Vardanian government (LINDEN) wants them off its roads. Each office will hire Blackridge. Check the target before you sign. The more work you do for one office, the harder its rivals will fight. Regular offers lapse at the end of the day. Operation Lifeline stays available until you take it.',
         link: 'Contracts',
         read: false,
       },
@@ -404,7 +407,7 @@ export function releasePrisoner(c: Company, id: string) {
   const p = c.prisoners?.find((v) => v.id === id)
   if (!p) return
   c.prisoners = c.prisoners!.filter((v) => v !== p)
-  mail(c, 'Prisoner repatriated', p.name + ' returned to the ' + armies[p.army] + '.', 'Personnel')
+  mail(c, 'Prisoner repatriated', p.name + ' returned to ' + p.army + '.', 'Personnel')
 }
 
 export function secureReturn(c: Company, id: number, exchange?: string) {
@@ -628,11 +631,11 @@ export function campaignPlan(
 }
 
 export function afterContract(standing: Standing, m: Mission, win: boolean): Standing {
-  return {
-    ...standing,
-    [m.client]: clamp(standing[m.client] + (win ? 2 : -1), -4, 4),
-    [m.enemy]: clamp(standing[m.enemy] - (win ? 1 : 0), -4, 4),
-  }
+  const next = { ...standing }
+  next[m.client] = clamp(standing[m.client] + (win ? 2 : -1), -4, 4)
+  const backer = groups[m.enemy].backer
+  if (win && backer) next[backer] = clamp(standing[backer] - 1, -4, 4)
+  return next
 }
 export function bulletin(m: Mission, outcome: Outcome) {
   if (m.rescue)
@@ -645,8 +648,10 @@ export function bulletin(m: Mission, outcome: Outcome) {
     )
   if (m.task && !orders[m.task].territorial) return 'Sector control unchanged.'
   if (outcome === 'Timed out') return m.location + ' is contested.'
-  const victor = outcome === 'Secured' ? m.client : m.enemy
-  return 'The ' + armies[victor] + ' controls ' + m.location + '.'
+  const victor = outcome === 'Secured' ? m.client : groups[m.enemy].backer
+  if (!victor) return m.location + ' is contested.'
+  const holder = victor === 'Vardania' ? 'The Vardanian government' : victor + '-backed forces'
+  return holder + (victor === 'Vardania' ? ' controls ' : ' control ') + m.location + '.'
 }
 function updateBonds(c: Company, deployed: Unit[]) {
   for (const s of [...c.team, ...(c.captives ?? []).map((v) => v.soldier)]) {
@@ -883,7 +888,7 @@ export function settle(c: Company, b: Battle) {
         mail(
           c,
           last(s) + ' taken prisoner',
-          armies[m.enemy] + ' holds ' + s.name + '. Arrange release or an exchange under Personnel.',
+          m.enemy + ' holds ' + s.name + '. Arrange release or an exchange under Personnel.',
           'Personnel',
         )
       }
@@ -898,7 +903,7 @@ export function settle(c: Company, b: Battle) {
       shots: u.shots,
       hits: u.hits,
       kills: u.kills,
-      status: captured ? 'POW · ' + armies[m.enemy] : status(u, s),
+      status: captured ? 'POW · ' + m.enemy : status(u, s),
       ...(notes.length ? { notes } : {}),
       rating: u.reserve
         ? 0
@@ -942,6 +947,12 @@ export function settle(c: Company, b: Battle) {
   if (income) post(c, m.name + ' · ' + m.client, income)
   cost += medical
   if (cost) post(c, m.name + (supplies ? ' · treatment' : ' · medical & ammunition'), -cost)
+  creditJob(
+    c.management.influence,
+    m,
+    income,
+    results.reduce((sum, row) => sum + row.kills, 0),
+  )
   cost += afterField(
     c,
     field.map((u) => participants.get(u.s.id)!),

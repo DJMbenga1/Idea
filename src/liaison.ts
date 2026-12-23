@@ -2,6 +2,7 @@ import type { Faction, Mission } from './model'
 
 export const stations = {
   USA: { call: 'CEDAR', officer: 'Maj. Harlan', color: '#90d4eb' },
+  Vardania: { call: 'LINDEN', officer: 'Capt. Ilic', color: '#f2ca78' },
   USSR: { call: 'VOLNA', officer: 'Maj. Sokolov', color: '#ffa184' },
 } satisfies Record<Faction, { call: string; officer: string; color: string }>
 

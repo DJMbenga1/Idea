@@ -36,8 +36,13 @@ Press 3 to compare contracts. Choose an operation for orders, patrol reports and
 Open Background & pay for the dispatch, sector conditions and rates after victory. You can take
 one contract per day.
 
-After your first paid operation, the top bar tracks work for each side. A partial Lifeline rescue
-counts. Select the bar to view contracts. Standing affects prices separately.
+The top bar shows who has influence over Blackridge. Blue is the USA, gold is the Vardanian
+government and red is the USSR. Select it to compare contracts. Each paid job grows the client’s
+share. Higher risk, more kills by your operators and larger contract payments shift it further.
+A partial rescue earns less influence. Unpaid missions, rest and replay leave the bar alone.
+
+The further a rival falls behind, the better it trains its patrols. At a large gap it sends extra
+fighters. Check Hostiles for warnings. Taking jobs from a rival can ease the pressure.
 
 Press 2 for priority cables. Reply before the date shown. Reading or filing a cable does not settle
 a grievance. A day passes on deployment or rest. Close colleagues share the cost of a delayed
@@ -53,18 +58,21 @@ training.
 
 # Vardania, March 1986
 
-War broke out when the Soviet Army crossed the Orna. U.S. troops are fighting back. Blackridge is an
-independent private military company. Each army normally offers two jobs, including one small
-patrol. A two-day agreement reserves tomorrow if you win the first stage. Refit and deploy again for
+Washington backs Northstar and the Home Guard. Moscow backs Vympel and the Workers’ Front.
+The Vardanian government hires you to fight these proxies, Red Hand terrorists and Free Orna
+insurgents. Foreign clients may send you against the government’s Civil Guard militia.
+
+All three offices offer work each morning unless you owe a second deployment.
+A two-day agreement reserves tomorrow if you win the first stage. Refit and deploy again for
 a completion premium, or rest to break the agreement at a cost of one point of standing.
 
-A win adds two points of standing with your client and costs one with the enemy. Failure or
-withdrawal costs one with the client. Each point changes that army’s offers by 5%, up to 20% in
+A win adds two standing points with your client and costs one with the patrol’s sponsor, if any. Failure or
+withdrawal costs one with the client. Each point changes that client’s offers by 5%, up to 20% in
 either direction. Rest leaves standing unchanged unless you abandon a second stage.
 
 Capture, convoy, recovery, village and facility jobs decide control. Victory gives the sector to
-your client. Defeat or withdrawal gives it to the other army. Timeouts leave contested ground. Other
-jobs affect local conditions while leaving the flag in place.
+your client. Defeat or withdrawal gives it to the enemy sponsor. A timeout or defeat by an
+independent group leaves contested ground. Other jobs affect local conditions while leaving the flag in place.
 
 # Keyboard
 
@@ -78,19 +86,19 @@ opens the next-day confirmation.
 # Campaign map · 0
 
 Click a sector or use the arrow keys. Turn the wheel to zoom. On the Front sheet, crossed rectangles
-mark garrisons and diamonds mark contested ground. Blue arrows show American pressure and red arrows
-show Soviet pressure. Longer arrows mean a stronger push. The hollow mark on the pressure bar shows
-yesterday’s position. Signed figures in the sector file include both the last deployment and the
+mark garrisons and diamonds mark contested ground. Blue and red arrows show pressure from
+US-backed and Soviet-backed forces. Gold marks government control. Longer arrows mean a stronger
+push. The hollow mark on the pressure bar shows yesterday’s position. Signed figures in the sector file include both the last deployment and the
 night that followed.
 
 Press F for the Contracts sheet. Each envelope shows who is paying and the fee on offer. CEDAR is
-Major Harlan of the U.S. Army. VOLNA is Major Sokolov of the Soviet Army. Either can hire you behind
+Major Harlan, VOLNA is Major Sokolov and LINDEN is Captain Ilic. All three can hire you behind
 enemy lines. Match the number on a telex to the campaign day and four-digit grid square. Radio
 Vardania reports changes of control on the district wire.
 
 Rival companies, neighbouring garrisons and Parliament shift the pressure bar every night, even when
 Blackridge rests. A push into either coloured end takes the sector. A garrison losing most of its
-advantage withdraws. Newly visited sectors get two nights of respite.
+advantage withdraws. Government checkpoints hold until a foreign proxy takes over. Newly visited sectors get two nights of respite.
 
 Shortages and displacement raise larger contracts’ fees. Supply and trust cut dealer freight costs.
 Shelter civilians to earn trust and contacts. Structural damage drives families out and harms trust.
@@ -121,8 +129,8 @@ Switch on audio for the station calls and morning news. Each service has its own
 yesterday’s fighting. The company log records what your men reported.
 
 You can listen to all three stations but only follow up one set of leads per day. Forces Radio
-covers both U.S. contracts. Moscow covers both Soviet contracts. Radio Orna covers one local road
-and supplies wind and front forecasts for every sector. Check the Inbox for a chance to arrange a
+covers U.S. contracts. Moscow covers Soviet contracts. Radio Orna covers the government job or
+the sole second stage, and supplies forecasts for every sector. Check the Inbox for a chance to arrange a
 separate weather line.
 
 A question mark on the map means the patrol’s approach is unknown. A confirmed report marks its
@@ -137,7 +145,7 @@ locally. Orders are prepaid and reserve depot space. Check Freight for arrival d
 hold in the Inbox.
 
 The liaison office checks the route on arrival. Enemy control, standing at −2 or below, an opposing
-retainer or an opposing lead of two paid jobs can stop a load. Getting paid by the other side in
+retainer or an opposing lead of two paid jobs can stop a load. Getting paid by the rival foreign office in
 transit also triggers a hold. Request an escort, pay a neutral carrier or recover 80% of the
 invoice.
 
@@ -371,7 +379,7 @@ different layout. Changing the seed, site, district or field size clears cover y
 
 # Campaign patrols
 
-Both armies field assault troops, riflemen, gunners, marksmen, medics and demolition specialists.
+Local groups field assault troops, riflemen, gunners, marksmen, medics and demolition specialists.
 On Moderate and High risk assignments, a patrol of six or more covers all six roles. Count reserves
 as part of the patrol. A medic carries a trauma bag and three dressings. A demolition specialist
 can spend two charges opening routes through obstacles.
@@ -608,7 +616,7 @@ At base, press R or click Field radio to switch on the receiver. Tune with the w
 right arrows. Use the up and down arrows to step through the calls on a channel. Space replays a
 call. M mutes the receiver and keeps the transcript. Escape switches it off.
 
-Preset 1 carries Radio Vardania. Presets 2 and 3 carry CEDAR and VOLNA orders. Review a contract
+Preset 1 carries Radio Vardania. Presets 2, 3 and 5 carry CEDAR, VOLNA and LINDEN orders. Review a contract
 directly from its call. Preset 4 connects the district offices. When a source is active, you hear
 its patrol report instead. Opening the radio in a briefing tunes to the client. Opening it on the
 map tunes to the selected sector.
@@ -764,7 +772,7 @@ remains. Missed calls and friendly fire breed resentment. Helping each other can
 A guard within five metres for two uncontested seconds can hold a prisoner even on withdrawal.
 Losing contact breaks custody. The side that secures the field takes any remaining prisoners. On a
 timeout only guarded prisoners are held. Personnel shows return dates and lets you release
-prisoners, pay for a return or exchange prisoners with the same army.
+prisoners, pay for a return or exchange prisoners with the same group.
 
 ## Replay & analysis
 

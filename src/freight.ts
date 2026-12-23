@@ -1,9 +1,10 @@
+import type { Foreign } from './factions'
 // The 14 March emergency stocks are already in Orna. Later imports travel
 // on scheduled services. No draw from the battle or daily market RNG.
 import type { Company } from './campaign'
 import { addAsset, caliber, spec, type Product } from './logistics'
 import { roadClosure } from './frontline'
-import { cash, clamp, date, places, weapons, type Faction } from './model'
+import { cash, clamp, date, places, weapons } from './model'
 import { post } from './ledger'
 
 export const routes = {
@@ -28,7 +29,7 @@ export const sponsors = ['USA', 'USSR'] as const
 export type Cargo = Product & { condition: number; price: number }
 export interface Manifest {
   id: string
-  client: Faction
+  client: Foreign
   ordered: number
   arrival: number
   foreignJobs: number
@@ -55,14 +56,14 @@ export function contents(f: Manifest) {
   return [...grouped].map(([name, n]) => (n > 1 ? n + ' × ' + name : name)).join(', ')
 }
 
-export function arrival(day: number, client: Faction) {
+export function arrival(day: number, client: Foreign) {
   // Friday is day one. Each departure reaches the local depot next morning.
   const runs: readonly number[] = routes[client].departures
   while (!runs.includes((day - 1) % 7)) day++
   return day + 1
 }
 
-function customs(c: Company, client: Faction, foreignJobs?: number) {
+function customs(c: Company, client: Foreign, foreignJobs?: number) {
   const { gate, opposite } = routes[client]
   const { retainer, work } = c.management
   if (c.control[gate] === opposite) return places[gate] + ' is under ' + opposite + ' control.'
@@ -76,7 +77,7 @@ function customs(c: Company, client: Faction, foreignJobs?: number) {
   return ''
 }
 
-export function clearance(c: Company, client: Faction, foreignJobs?: number) {
+export function clearance(c: Company, client: Foreign, foreignJobs?: number) {
   const gate = routes[client].gate
   const end = roadClosure(c, gate)
   return (
@@ -96,7 +97,7 @@ export function reopen(c: Company, id: string) {
   return true
 }
 
-export function book(c: Company, client: Faction, item: Cargo) {
+export function book(c: Company, client: Foreign, item: Cargo) {
   const id = (client === 'USA' ? 'AL' : 'VE') + '-' + String(c.day).padStart(3, '0')
   const freight = (c.freight ??= [])
   let f = freight.find((f) => f.id === id)

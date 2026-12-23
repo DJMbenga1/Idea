@@ -1,39 +1,44 @@
 /* 1986 command terminal */
 .systemLine .alignment {
-  font-size: 19px;
-  background: #081710;
-  color: var(--screen);
-  padding: 3px 12px;
-  gap: 10px;
-  white-space: nowrap;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3px;
+  width: clamp(230px, 24vw, 380px);
+  min-width: 180px;
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: 1px;
 }
 .systemLine .alignment:hover {
-  color: #fff;
   text-decoration: none;
+  filter: brightness(1.2);
 }
-.alignment span:first-child {
-  color: #90caff;
+.influenceLabels {
+  display: flex;
+  justify-content: space-between;
 }
-.alignment span:last-child {
-  color: #ff9a85;
-}
-.alignment i {
-  width: clamp(116px, 14vw, 212px);
-  height: 9px;
+.influenceTrack {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  background: #07130e;
   position: relative;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 5px, #091610 5px 7px),
-    linear-gradient(90deg, #6292bf 0 49%, #b4c9b8 49% 51%, #c57265 51%);
 }
-.alignment b {
+.influenceTrack > span {
+  flex-basis: 0;
+  min-width: 2px;
+  transition: flex-grow 600ms ease-out;
+}
+.influenceTrack::after {
+  content: '';
   position: absolute;
-  top: -4px;
-  height: 17px;
-  width: 4px;
-  background: white;
-  transform: translateX(-50%);
-  box-shadow: 0 0 0 1px #06150a;
-  transition: left 0.35s;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 6px, #06150a66 6px 7px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .influenceTrack > span {
+    transition: none;
+  }
 }
 .programs button {
   padding-inline: 6px;
@@ -52,9 +57,6 @@
   }
   .systemLine .alignment {
     font-size: 17px;
-  }
-  .alignment i {
-    width: 110px;
   }
   .programs button {
     padding-inline: 2px;

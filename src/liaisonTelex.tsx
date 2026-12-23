@@ -1,4 +1,5 @@
-import { armies, type Faction, type Mission } from './model'
+import { clients } from './factions'
+import { type Faction, type Mission } from './model'
 import { cable, gridRef, stations } from './liaison'
 
 // These symbols identify the sender, independent of the colours used for
@@ -12,6 +13,13 @@ export function Insignia({ side }: { side: Faction }) {
           <path d="M-17 0H17" stroke="var(--inset, #102129)" strokeWidth="2" />
           <circle r="11" fill="var(--inset, #102129)" stroke="currentColor" />
         </>
+      ) : side === 'Vardania' ? (
+        <path
+          d="M-12 -11H12V0Q12 8 0 12Q-12 8 -12 0Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        />
       ) : (
         <path
           d="M-14 -6Q-17 8 0 12Q17 8 14 -6"
@@ -35,7 +43,7 @@ export function Telex({ m, filing = false }: { m: Mission; filing?: boolean }) {
       <Insignia side={m.client} />
       <div>
         <b>
-          {filing ? 'To' : 'From'} {desk.officer} · {armies[m.client]}
+          {filing ? 'To' : 'From'} {desk.officer} · {clients[m.client]}
         </b>
         <span>
           {filing ? 'Blackridge field return' : 'To Blackridge'} / {m.location} · Grid {gridRef(m.map)}

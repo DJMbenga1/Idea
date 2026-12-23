@@ -1,3 +1,4 @@
+import { clients, factions, groups } from './factions'
 import { sites } from './sites'
 import { routeRisk } from './missionRoute'
 import { DeploymentBoard, FieldBrief, RouteBrief } from './deploymentBoard'
@@ -65,7 +66,6 @@ import {
   role,
   soldierRole,
   type Standing,
-  armies,
   rate,
   places,
   rank,
@@ -292,11 +292,11 @@ function SoldierRow({ s, ui, full = false }: { s: Soldier; ui: UI; full?: boolea
 function Rates({ standing }: { standing: Standing }) {
   return (
     <div className="rates">
-      {(['USA', 'USSR'] as const).map((country) => {
+      {factions.map((country) => {
         const pct = rate(standing[country])
         return (
           <div key={country}>
-            <span>{armies[country]}</span>
+            <span>{country}</span>
             <strong style={{ color: stations[country].color }}>{stations[country].call}</strong>
             <b className={pct > 0 ? 'green' : pct < 0 ? 'red' : ''}>
               {pct === 0 ? 'Neutral' : (pct > 0 ? '+' : '') + pct + '% pay'}
@@ -314,8 +314,14 @@ function Location({ c, m }: { c: Company; m: Mission }) {
   const army = c.control[m.map]
   return (
     <label className="gold">
-      {assignment(m)} · {army ? army + ' control' : 'Contested'} · {armies[m.enemy]} patrol
+      {assignment(m)} · {army ? army + ' control' : 'Contested'} · {groups[m.enemy].label}
       {m.stage && ' · Day ' + m.stage + '/2'}
+      {m.resistance && (
+        <small className="red">
+          {' '}
+          · {m.resistance >= 0.3 ? 'Reinforced patrol' : 'Heightened resistance'}
+        </small>
+      )}
     </label>
   )
 }
@@ -369,7 +375,7 @@ function Register({
           onFocus={() => select(j)}
           onClick={() => ui.brief(m)}
           aria-label={
-            armies[m.client] +
+            clients[m.client] +
             ', ' +
             m.location +
             ', ' +
@@ -417,7 +423,9 @@ function Register({
         {!ui.c.lifeline && !ui.c.world.commitment && (
           <button
             className="gold"
-            onClick={() => ui.brief(lifeline(ui.c.day, ui.c.seed, ui.c.standing.USA))}
+            onClick={() =>
+              ui.brief(lifeline(ui.c.day, ui.c.seed, ui.c.standing.USA, ui.c.management.influence))
+            }
           >
             + Lifeline
           </button>
@@ -572,7 +580,7 @@ function FrontNote({ m, plan }: { m: Mission; plan?: Plan }) {
 export function Board({ ui }: { ui: UI }) {
   const { c } = ui
   const archive = c.lifeline
-  const rescue = lifeline(c.day, c.seed, c.standing.USA)
+  const rescue = lifeline(c.day, c.seed, c.standing.USA, c.management.influence)
   const watch = onAir(c)
   const retainer = c.management.retainer
   return (
@@ -638,7 +646,12 @@ export function Board({ ui }: { ui: UI }) {
                   {m.front && !m.front.closedThrough && <small>{m.front.posture}</small>}
                 </td>
                 <td>
-                  {strengthLabel(m, source)}
+                  {strengthLabel(m, source)} · {m.enemy}
+                  {m.resistance && (
+                    <small className="red">
+                      {m.resistance >= 0.3 ? 'Reinforced' : 'Heightened resistance'}
+                    </small>
+                  )}
                   {source && <small>{source} watch</small>}
                 </td>
                 <td className={'level' + m.level}>{risk[m.level]}</td>
@@ -811,7 +824,7 @@ export function Planning({
             {conditions.light !== 'Day' && <small>[L] Illumination flare × 1</small>}
             <Deadline c={c} />
             {openFreight(c)
-              .filter((f) => f.state === 'Booked' && f.client !== m.client)
+              .filter((f) => f.state === 'Booked' && routes[f.client].opposite === m.client)
               .map((f) => (
                 <p className="red" key={f.id}>
                   Payment from {m.client} will hold {f.client} shipment {f.id} for review on{' '}
@@ -821,9 +834,9 @@ export function Planning({
             {openFreight(c)
               .filter((f) => f.state === 'Held' && f.roadHold && routes[f.client].gate === m.map)
               .map((f) => (
-                <small key={f.id} className={f.client === m.client ? 'gold' : 'red'}>
+                <small key={f.id} className={routes[f.client].opposite === m.client ? 'red' : 'gold'}>
                   {f.id} ·{' '}
-                  {f.client === m.client
+                  {routes[f.client].opposite !== m.client
                     ? 'Reopen this road to send the shipment back through customs.'
                     : 'Payment from ' +
                       m.client +
@@ -1183,7 +1196,7 @@ export function Personnel({ ui }: { ui: UI }) {
                 <div className="name">
                   <button onClick={() => ui.profile(s.id)}>{s.name} ›</button>
                   <small>
-                    {operation && 'Operation ' + operation + ' · '}Held by the {armies[by]} · Returns{' '}
+                    {operation && 'Operation ' + operation + ' · '}Held by {by} · Returns{' '}
                     {date(returnDay)}
                   </small>
                 </div>
@@ -1210,7 +1223,7 @@ export function Personnel({ ui }: { ui: UI }) {
             <div className="row" key={p.id}>
               <div className="name">
                 <b>
-                  {p.name} · {armies[p.army]}
+                  {p.name} · {groups[p.army].label}
                 </b>
                 {p.operation && (
                   <small>

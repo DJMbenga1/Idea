@@ -206,7 +206,8 @@ body:has(.fieldReceiver[open]) {
   gap: 10px;
 }
 .fieldPresets button {
-  flex: 1;
+  flex: 1 0 auto;
+  white-space: nowrap;
   border: 1px solid #12190f;
   border-radius: 3px;
   height: 40px;

@@ -129,7 +129,7 @@ test('shelter power takes effect at dawn after a deployment, independent of paid
   settle(c, b)
   assert.equal(c.rep, 3)
   assert.equal(c.day, 2)
-  assert.deepEqual(c.management.work, { USA: 0, USSR: 0 })
+  assert.deepEqual(c.management.work, { USA: 0, USSR: 0, Vardania: 0 })
   assert.equal(broadcast(reload(c), 'Orna').notice, 'thanks')
   assert.ok(c.inbox.some((m) => m.title.startsWith('All clear') && m.body.includes('+3')))
   advance(c)
@@ -167,7 +167,7 @@ test('a silent or explicit refusal saves fuel and closes the request without aff
     assert.ok(!active(m))
     assert.equal(c.funds, 8000 - cost)
     assert.equal(c.rep, 0)
-    assert.deepEqual(c.standing, { USA: 0, USSR: 0 })
+    assert.deepEqual(c.standing, { USA: 0, USSR: 0, Vardania: 0 })
   }
 })
 

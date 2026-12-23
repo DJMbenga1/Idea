@@ -1,3 +1,4 @@
+import { factions } from '../src/factions'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -39,11 +40,8 @@ test('rest alone moves the front, rivals, politics, population and economy deter
     const jobs = offers(c)
     assert.equal(new Set(jobs.map((m) => m.map)).size, 4)
     assert.equal(new Set(jobs.map((m) => m.task ?? m.name)).size, 4)
-    for (const side of ['USA', 'USSR']) {
-      const sideJobs = jobs.filter((m) => m.client === side)
-      assert.equal(sideJobs.length, 2)
-      assert.ok(sideJobs.some((m) => m.level === 0 && m.count === 2))
-    }
+    assert.deepEqual(new Set(jobs.map((m) => m.client)), new Set(factions))
+    assert.equal(jobs.filter((m) => !m.level && m.count === 2).length, 2)
     for (const m of jobs) if (m.task) tasks.add(m.task)
     advance(c)
     advance(other)
@@ -63,14 +61,14 @@ test('rest alone moves the front, rivals, politics, population and economy deter
       (r, i) => r.displaced !== start.regions[i].displaced && r.supply !== start.regions[i].supply,
     ),
   )
-  assert.deepEqual(c.standing, { USA: 0, USSR: 0 })
+  assert.deepEqual(c.standing, { USA: 0, USSR: 0, Vardania: 0 })
 })
 
-test('both liaison offices issue distinct orders with stable map references', () => {
+test('all three liaison offices issue distinct orders with stable map references', () => {
   const c = createCompany(1337)
   assert.deepEqual([0, 1, 2, 3].map(gridRef), ['3477', '4377', '4373', '3473'])
   const seen = new Set<string>()
-  for (let day = 1; day <= 50; day++) {
+  for (let day = 1; day <= 500; day++) {
     const jobs = offers(c)
     const ids = [...jobs, lifeline(day, c.seed)].map(cable)
     assert.equal(new Set(ids).size, ids.length)
@@ -87,7 +85,7 @@ test('both liaison offices issue distinct orders with stable map references', ()
     }
     advance(c)
   }
-  assert.equal(seen.size, 2 * Object.keys(orders).length)
+  assert.equal(seen.size, 3 * Object.keys(orders).length)
   const senders = new Set(c.world.dispatches.map((entry) => entry.from))
   for (const name of ['CEDAR', 'VOLNA', 'Radio Vardania']) assert.ok(senders.has(name))
 })

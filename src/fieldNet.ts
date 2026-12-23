@@ -6,6 +6,7 @@ import { stations } from './liaison'
 // Captions and the optional English voice bank share this script.
 export const fieldLines = {
   Cedar: ['Radio check', 'Blackridge, this is Cedar. You are clear to move.'],
+  Linden: ['Radio check', 'Blackridge, this is Linden. District office has cleared your team.'],
   Volna: ['Radio check', 'Blackridge, Volna here. Begin the operation.'],
   Contact: ['First contact', 'Contact. Patrol in sight.'],
   Hold: ['Hold order', 'Copy. Holding here.'],
@@ -35,6 +36,7 @@ export const fieldLines = {
   School: ['Halfway', 'Families still coming out. Hold the road.'],
   Evacuated: ['Handoff', 'One aboard the ambulance.'],
   SuccessUS: ['Secured', 'Cedar copies. Objective secure. Bring your people home.'],
+  SuccessVA: ['Secured', 'Linden copies. District patrols will take it from here.'],
   SuccessSU: ['Secured', 'Volna acknowledges. Your assignment is complete.'],
   Defeated: ['Defeated', 'The operation has failed. All stations stand down.'],
   Withdrawn: ['Withdrawn', 'Understood. Break contact and return to base.'],
@@ -53,7 +55,13 @@ export type FieldCall = {
   flank?: [number, number]
 }
 export const fieldClip = (cue: Cue) => 'field-' + cue.toLowerCase()
-export const liaisonCall = (cue: Cue) => ['Cedar', 'Volna', 'SuccessUS', 'SuccessSU'].includes(cue)
+export const liaisonCues = {
+  USA: { opening: 'Cedar', success: 'SuccessUS' },
+  USSR: { opening: 'Volna', success: 'SuccessSU' },
+  Vardania: { opening: 'Linden', success: 'SuccessVA' },
+} as const
+const deskCalls = new Set<Cue>(Object.values(liaisonCues).flatMap((c) => [c.opening, c.success]))
+export const liaisonCall = (cue: Cue) => deskCalls.has(cue)
 export function sender(m: Mission, call: FieldCall, team: Soldier[]) {
   if (liaisonCall(call.cue)) return stations[m.client].call
   const operator = team.find((s) => s.id === call.subject)

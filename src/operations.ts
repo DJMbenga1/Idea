@@ -9,7 +9,9 @@ export const orders = {
     territorial: true,
     story: {
       USA: 'Our M35 trucks are carrying field telephone cable to the Orna line. Meet the drivers at the west checkpoint and get the column through.',
-      USSR: 'The railhead has released a column of Ural trucks with fuel for the motor rifle regiment. Escort them from the west checkpoint to the crossing.',
+      USSR: 'The railhead has released a column of Ural trucks with fuel for the Workers’ Front. Escort them from the west checkpoint to the crossing.',
+      Vardania:
+        'The last trucks carrying flour to the district kitchens are pinned at the checkpoint. Get the drivers across the Orna.',
     },
     goal: 'Hold A alone for 6s at each of two stops, west to east. Order Advance to follow the column. Losing contact pauses the escort.',
   },
@@ -18,7 +20,9 @@ export const orders = {
     territorial: true,
     story: {
       USA: 'The district telephone exchange still has a line to the U.S. field hospital. Hold the switchboard while the linemen put it back in service.',
-      USSR: 'Our signals battalion has requisitioned the district exchange. Guard the building until the operators restore the trunk line to army headquarters.',
+      USSR: 'Our signals battalion has requisitioned the district exchange. Guard the building until the operators restore the trunk line to our rail office.',
+      Vardania:
+        'The emergency lines to three towns run through this exchange. Hold the switchboard while our technicians reconnect the shelters.',
     },
     goal: 'Deny the patrol 12 consecutive seconds alone at A. Last 60s or eliminate the patrol.',
   },
@@ -26,8 +30,10 @@ export const orders = {
     defend: true,
     territorial: true,
     story: {
-      USA: 'The Home Guard has moved families into the school cellar. Soviet troops are approaching the village. Hold the road until the last family is clear.',
-      USSR: 'The Workers’ Front has turned the school into a shelter. An American patrol is moving up the road. Keep it outside the village.',
+      USA: 'The Home Guard has moved families into the school cellar. Armed scouts are approaching the village. Hold the road until the last family is clear.',
+      USSR: 'The Workers’ Front has turned the school into a shelter. A rival patrol is moving up the road. Keep it outside the village.',
+      Vardania:
+        'The school is the only shelter for miles. Keep the raiders out until our wardens can move the families.',
     },
     goal: 'Deny the patrol 12 seconds alone at A in total. Incursions add up. Last 75s or eliminate the patrol.',
   },
@@ -37,6 +43,8 @@ export const orders = {
     story: {
       USA: 'An OV-1 Mohawk came down carrying a reel of radar film. Retrieve the film canister and bring it west to our intelligence officer.',
       USSR: 'A reconnaissance jet went down before the observer could destroy the camera magazine. Recover the film and deliver it to the liaison car west of the wreck.',
+      Vardania:
+        'A survey plane photographed a weapons dump before it went down. Recover the film and deliver it to the district magistrate.',
     },
     goal: 'Hold A alone for 6s to recover the film, then 6s at the western handoff. Order Advance to return. Progress pauses outside the zone.',
   },
@@ -46,6 +54,8 @@ export const orders = {
     story: {
       USA: 'A Home Guard deputy has the swing vote on access to the Orna bridges. Your field leader must escort her to the council meeting.',
       USSR: 'The Workers’ Front delegate carries the original rail agreement. Escort him to the council meeting before Parliament votes on military traffic.',
+      Vardania:
+        'The Interior Minister is meeting both parties to negotiate a ceasefire. Your leader must get the minister to the council alive.',
     },
     goal: 'Keep the original leader alive and on their feet. Escort the envoy inside A for 12 uninterrupted seconds with that leader.',
   },
@@ -53,8 +63,10 @@ export const orders = {
     defend: false,
     territorial: false,
     story: {
-      USA: 'Our listening post picked up a new Soviet call sign. Get close enough to log the next transmission for the signals section.',
-      USSR: 'An American command net has gone back on the air. Our radio section needs a recording to identify the unit at the crossing.',
+      USA: 'Our listening post picked up a new call sign. Get close enough to log the next transmission for the signals section.',
+      USSR: 'A militia command net has gone back on the air. Our radio section needs a recording to identify the unit at the crossing.',
+      Vardania:
+        'Someone is passing police routes to gunmen. Record their radio traffic for the district investigators.',
     },
     goal: 'Record 12s inside the marked zone with an unpinned operator. Contested time counts. Success establishes a seven-day intelligence network.',
   },
@@ -62,8 +74,10 @@ export const orders = {
     defend: true,
     territorial: false,
     story: {
-      USA: 'The district hospital has three buses but no drivers willing to cross the Soviet line alone. Cover all three boarding points until the last bus leaves.',
-      USSR: 'The district motor pool has released three buses for the shelters. Keep the boarding points clear of American patrols until all three depart.',
+      USA: 'The district hospital has three buses but no drivers willing to cross the militia roadblocks alone. Cover all three boarding points until the last bus leaves.',
+      USSR: 'The district motor pool has released three buses for the shelters. Keep the boarding points clear of raiding parties until all three depart.',
+      Vardania:
+        'Gunmen have cut the road to the shelters. Hold the boarding points until all three evacuation buses leave.',
     },
     goal: 'Hold A alone for 8s per bus. Interruptions reset the current bus. Each bus shelters families. All three must leave for payment.',
   },
@@ -72,7 +86,9 @@ export const orders = {
     territorial: false,
     story: {
       USA: 'Our trucks cannot reach the garrison. Signal the C-130 from the ground, then keep the drop zone clear until the crew can unload the pallets.',
-      USSR: 'The motor rifle battalion has run short of medical stores. Guide the Antonov in and recover the crates before the American patrol arrives.',
+      USSR: 'The field hospital has run short of medical stores. Guide the Antonov in and recover the crates before the rival patrol arrives.',
+      Vardania:
+        'The pass is closed. Mark a drop zone for the relief flight and secure the medicine for our clinics.',
     },
     goal: 'Mark the approach, cover the drop zone and secure the cargo.',
   },
@@ -80,8 +96,10 @@ export const orders = {
     defend: false,
     territorial: false,
     story: {
-      USA: 'Soviet engineers are using the district relay to coordinate fuel deliveries. Disable the relay and get your people out to the west.',
-      USSR: 'American supply columns depend on a forward dispatch post. Destroy the post and reach the western rendezvous before our transport leaves.',
+      USA: 'Hostile scouts are using the district relay to coordinate fuel deliveries. Disable the relay and get your people out to the west.',
+      USSR: 'Rival supply columns depend on a forward dispatch post. Destroy the post and reach the western rendezvous before our transport leaves.',
+      Vardania:
+        'The raiders use a stolen relay to coordinate attacks on council offices. Destroy it and withdraw west.',
     },
     goal: 'Arm the charges and reach the western rendezvous before transport leaves.',
   },
@@ -89,8 +107,10 @@ export const orders = {
     defend: false,
     territorial: false,
     story: {
-      USA: 'A Soviet courier is carrying the new recognition codes west. Find the lookout and block the road as the dispatch car passes.',
-      USSR: 'An American dispatch car is headed west with the latest flight schedules. Get its route from our observer and intercept it.',
+      USA: 'A courier is carrying the new recognition codes west. Find the lookout and block the road as the dispatch car passes.',
+      USSR: 'A dispatch car is headed west with the latest flight schedules. Get its route from our observer and intercept it.',
+      Vardania:
+        'A courier is carrying the names of our informants. Meet the lookout and stop the car before it reaches the border.',
     },
     goal: 'Find the lookout and control the road when the courier arrives.',
   },
@@ -98,8 +118,10 @@ export const orders = {
     defend: false,
     territorial: false,
     story: {
-      USA: 'The Soviet radio van is moving between farms. Calibrate the receiver, then record the short calls it makes before it goes silent.',
-      USSR: 'An American forward observer transmits in brief bursts. Get a bearing and copy the signal before the station shuts down.',
+      USA: 'A clandestine radio van is moving between farms. Calibrate the receiver, then record the short calls it makes before it goes silent.',
+      USSR: 'A lookout transmits in brief bursts. Get a bearing and copy the signal before the station shuts down.',
+      Vardania:
+        'A mobile transmitter is directing attacks on the district posts. Get a bearing and record the bursts for our investigators.',
     },
     goal: 'Record twelve seconds across three short transmissions.',
   },
@@ -108,7 +130,9 @@ export const orders = {
     territorial: false,
     story: {
       USA: 'A Huey crew put out a Mayday and disappeared from the net. Two survival beacons are still transmitting. Get both men to the ambulance.',
-      USSR: 'A Mi-8 made a forced landing behind the American line. Two wounded airmen are calling on their emergency sets. Bring them to the ambulance.',
+      USSR: 'A Mi-8 made a forced landing behind a roadblock. Two wounded airmen are calling on their emergency sets. Bring them to the ambulance.',
+      Vardania:
+        'A police helicopter went down while mapping illegal checkpoints. Two beacons are active. Get the crew to the ambulance.',
     },
     goal: 'Evacuate both casualties within 75s.',
   },

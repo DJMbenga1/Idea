@@ -1,3 +1,4 @@
+import { clients } from './factions'
 import { openCase, reply, bunks } from './management'
 import { OutlookFile } from './outlookFile'
 import { hasBurden } from './aftercare'
@@ -27,7 +28,7 @@ import { ChevronLeft, ChevronRight, X, Star, ChevronUp, Search, ArrowUpRight } f
 import { Inspection } from './inspection'
 import { Avatar, Focus, type UI } from './ui'
 import { available, bankrupt, counsel, counsellingCost, hire, payroll, strength } from './campaign'
-import { armies, cash, clock, date, last, places, role, weapons, type Soldier } from './model'
+import { cash, clock, date, last, places, role, weapons, type Soldier } from './model'
 import {
   biography,
   disciplines,
@@ -358,7 +359,7 @@ function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) =>
       </div>
       <h2>Operation {t.name}</h2>
       <p>
-        {places[t.map]} · {armies[t.client]} · {t.outcome}
+        {places[t.map]} · {clients[t.client]} · {t.outcome}
       </p>
       <div className="fileNumbers">
         <Stat name="Rating" value={t.grade.toFixed(1)} />

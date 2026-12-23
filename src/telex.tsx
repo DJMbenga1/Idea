@@ -1,3 +1,5 @@
+import { factions, type Balance } from './factions'
+import { stations } from './liaison'
 import { useState, useEffect } from 'react'
 import {
   Archive,
@@ -10,28 +12,36 @@ import {
   ArrowUpRight,
 } from 'lucide-react'
 import type { Company, Mail } from './campaign'
-import { cash, date, role, type Standing } from './model'
+import { cash, date, role } from './model'
 import { asking } from './career'
 import { active, options, peers, reply } from './management'
 import { Avatar, type UI } from './ui'
 
-export function Alignment({ work, open }: { work: Standing; open: () => void }) {
-  const { USA, USSR } = work
-  const difference = USA - USSR
+export function Alignment({ influence, open }: { influence: Balance; open: () => void }) {
+  const [first, next] = [...factions].sort((a, b) => influence[b] - influence[a])
+  const gap = influence[first] - influence[next]
+  const state = gap < 0.025 ? 'Contested' : first + (gap > 0.45 ? ' dominates' : ' leads')
   const title =
-    'Paid operations · USA ' +
-    USA +
-    ' / USSR ' +
-    USSR +
-    ' · ' +
-    (!difference ? 'Balanced' : (difference > 0 ? 'USA' : 'USSR') + ' leads by ' + Math.abs(difference))
+    'Influence · USA, Vardania, USSR · ' +
+    state +
+    ' · Paid jobs, risk, kills and fees shift the balance. Rival sponsors reinforce their patrols. Open contracts.'
   return (
-    <button className="alignment" title={title + ' · Open contracts'} aria-label={title} onClick={open}>
-      <span>USA {USA}</span>
-      <i>
-        <b style={{ left: 50 - (47 * difference) / (USA + USSR + 2) + '%' }} />
-      </i>
-      <span>{USSR} USSR</span>
+    <button className="alignment" title={title} aria-label={title} onClick={open}>
+      <span className="influenceLabels">
+        {factions.map((side) => (
+          <span key={side} style={{ color: stations[side].color }}>
+            {side}
+          </span>
+        ))}
+      </span>
+      <span className="influenceTrack" aria-hidden="true">
+        {factions.map((side) => (
+          <span
+            key={side}
+            style={{ flexGrow: influence[side], backgroundColor: stations[side].color }}
+          />
+        ))}
+      </span>
     </button>
   )
 }

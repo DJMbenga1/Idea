@@ -13,7 +13,6 @@ import {
   patrolKit,
   soldier,
   soldierRole,
-  type Faction,
   type Mission,
   type Plan,
   type Rules,
@@ -24,7 +23,7 @@ import { Battle, hz, resume } from '../src/sim'
 const factions = ['USA', 'USSR'] as const
 const allRoles = ['Assault', 'Demolition', 'Gunner', 'Marksman', 'Medic', 'Rifleman']
 const orders = { route: 'Center', start: 'Balanced', reserve: 0 } as const
-function mission(enemy: Faction, changes: Partial<Mission> = {}): Mission {
+function mission(enemy: (typeof factions)[number], changes: Partial<Mission> = {}): Mission {
   return {
     ...missions(1, 0, 771)[2],
     client: enemy === 'USA' ? 'USSR' : 'USA',

@@ -1,3 +1,4 @@
+import { resistance, type Balance } from './factions'
 import { type Mission, type Route, rate, places, soldier } from './model'
 import type { Battle, Unit } from './sim'
 import { careHistory } from './triage'
@@ -8,15 +9,15 @@ export const convoy = [
   { name: 'Daniel Park', x: 20, y: 43, blood: 69, bleeding: 1, limb: 'right leg' },
 ] as const
 
-export function lifeline(day: number, seed: number, standing = 0): Mission {
+export function lifeline(day: number, seed: number, standing = 0, influence?: Balance): Mission {
   const adjustment = 36 * rate(standing)
-  return {
+  const mission: Mission = {
     rescue: true,
     map: 3,
     location: places[3],
     name: 'Lifeline',
     client: 'USA',
-    enemy: 'USSR',
+    enemy: 'Vympel',
     defend: false,
     count: 2,
     day,
@@ -25,8 +26,9 @@ export function lifeline(day: number, seed: number, standing = 0): Mission {
     pay: 3600 + adjustment,
     adjustment,
     story:
-      'A convoy was hit west of Belov Mill. You have one attempt to evacuate Ortega and Park before the ambulance leaves in 75 seconds.',
+      'Vympel hit a convoy west of Belov Mill. You have one attempt to evacuate Ortega and Park before the ambulance leaves in 75 seconds.',
   }
+  return influence ? resistance(mission, influence) : mission
 }
 // The beacon fixes are shared by the briefing and the live recovery team.
 // Leave the two original Lifeline casualties in their recorded positions.

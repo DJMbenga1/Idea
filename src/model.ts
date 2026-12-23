@@ -1,3 +1,5 @@
+import { groups, opposition, type Balance, type Faction, type Foreign, type Opponent } from './factions'
+export type { Faction } from './factions'
 import type { Box, Placement } from './arena'
 export const attributes = [
   'Marksmanship',
@@ -98,7 +100,7 @@ export interface ServiceHistory {
   shift?: { from: Temperament; day: number; reason: string }
   resentment: Record<number, number>
 }
-export type Force = 'PMC' | Faction
+export type Force = 'PMC' | Foreign
 export type Appearance = { force: Force; seed: number; portrait: number }
 export interface Soldier {
   appearance?: Appearance
@@ -281,7 +283,8 @@ export interface Mission {
   name: string
   location: string
   client: Faction
-  enemy: Faction
+  enemy: Opponent
+  resistance?: number
   adjustment: number
   story: string
   count: number
@@ -308,7 +311,7 @@ export function patrolKit(
   index: number,
   rules: Rules = campaignRules,
 ): Pick<Soldier, 'gun' | 'plates' | 'medic' | 'demolition'> {
-  const american = m.enemy === 'USA'
+  const american = groups[m.enemy].backer === 'USA'
   const line = american ? 1 : 0
   const support = american ? 2 : 3
   const plates = m.level === 2 && index % 3 === 1
@@ -460,8 +463,7 @@ export interface RecordBattle {
   commands: Command[]
   tick: number
 }
-export type Faction = 'USA' | 'USSR'
-export type Standing = Record<Faction, number>
+export type Standing = Balance
 export const armies = { USA: 'U.S. Army', USSR: 'Soviet Army' }
 export const places = ['Karsk Valley', 'Lesna Depot', 'Drava Pass', 'Belov Mill']
 const jobs = [
@@ -525,13 +527,15 @@ export function missions(
   day: number,
   rep: number,
   seed: number,
-  standing: Standing = { USA: 0, USSR: 0 },
+  standing: Standing = { USA: 0, USSR: 0, Vardania: 0 },
 ): Mission[] {
-  // A small contract on each side keeps switching viable even after casualties.
+  // Rotate the government desk independently of the four districts. Keep
+  // one job per map, both routine slots and at least one offer per client.
+  const localSlot = [1, 2, 3, 0, 1, 3, 0][(day - 1) % 7]
   return [0, 1, 2, 0].map<Mission>((level, slot) => {
     const map = (day - 1 + slot) % places.length
     const [name, story] = jobs[map][(day - 1) % jobs[map].length]
-    const client = (Math.ceil(day / 2) + slot) % 2 ? 'USA' : 'USSR'
+    const client = slot === localSlot ? 'Vardania' : (Math.ceil(day / 2) + slot) % 2 ? 'USA' : 'USSR'
     const count = [2, 3 + rank(rep), 4 + 2 * rank(rep)][level]
     const base = 600 + 900 * count + level * 400
     const adjustment = Math.round((base * rate(standing[client])) / 100)
@@ -540,7 +544,7 @@ export function missions(
       name,
       location: places[map],
       client,
-      enemy: client === 'USA' ? 'USSR' : 'USA',
+      enemy: opposition(client, day, level),
       story,
       count,
       adjustment,

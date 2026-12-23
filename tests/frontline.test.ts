@@ -77,7 +77,14 @@ test('patrol withdrawal changes the next opening orders and arrival deadline, ne
   settle(c, b)
   assert.match(previous(c), /withdrew/)
   assert.equal(c.reports[0].record.plan.mission.front, undefined)
-  const m = mission(c, 1)
+  const other = mission(c, 1)
+  // Vardania now targets the checkpoint's new occupants. Only Vympel withdrew.
+  assert.equal(c.control[1], 'USA')
+  assert.equal(other.client, 'Vardania')
+  assert.equal(other.enemy, 'Northstar')
+  assert.equal(other.front?.posture, 'Entrenched')
+  assert.equal(briefFront(c, { ...other, enemy: 'Free Orna' }).front?.posture, 'Patrolling')
+  const m = briefFront(c, { ...other, enemy: b.plan.mission.enemy })
   assert.equal(m.front?.posture, 'Regrouping')
   assert.match(fieldNote({ ...m, count: 5 }), /Reserves by 20s/)
   for (const delay of [8, 14, 20]) {

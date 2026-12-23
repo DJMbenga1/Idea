@@ -1,3 +1,4 @@
+import { groups } from '../src/factions'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
@@ -67,10 +68,13 @@ test('one watch per day survives save and reload and never counts as a paid job'
     assign(d, 'Orna')
     assert.equal(onAir(d), station)
     assert.deepEqual(offers(d), before)
-    assert.deepEqual(d.management.work, { USA: 0, USSR: 0 })
+    assert.deepEqual(d.management.work, { USA: 0, USSR: 0, Vardania: 0 })
     assert.deepEqual(d.standing, c.standing)
     assert.equal(d.funds, c.funds)
-    assert.equal(offers(d).filter((m) => sourceFor(d, m)).length, 2)
+    assert.equal(
+      offers(d).filter((m) => sourceFor(d, m)).length,
+      before.filter((m) => m.client === station).length,
+    )
     for (const m of before) assert.equal(sourceFor(d, m), m.client === station ? station : undefined)
     advance(d)
     assert.equal(onAir(d), undefined)
@@ -97,7 +101,7 @@ test('reported lanes, manpower, equipment and initial positions agree with the a
       assert.equal(y, m.patrol === 'North' ? 24 : m.patrol === 'South' ? 46 : 35)
       const note = fieldNote(m)
       assert.match(note, new RegExp(m.patrol!))
-      if (m.level) assert.ok(note.includes(m.client === 'USA' ? 'RPK' : 'M14'))
+      if (m.level) assert.ok(note.includes(groups[m.enemy].backer === 'USA' ? 'M14' : 'RPK'))
       for (const u of enemy) assert.ok(note.includes(['AKM', 'CAR-15', 'M14', 'RPK'][u.s.gun]))
       if (m.level === 2)
         assert.ok(note.includes(enemy.filter((u) => u.s.plates).length + ' in body armour'))

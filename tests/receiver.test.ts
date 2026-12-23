@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { advance, createCompany, loadCompany, offers } from '../src/campaign'
-import { transmissions, morning, transcripts, clipId } from '../src/broadcast'
+import { transmissions, morning, transcripts, clipId, liaisonPreset } from '../src/broadcast'
 import { fieldImpact, recruitSource } from '../src/world'
 import { places } from '../src/model'
 
@@ -20,13 +20,13 @@ test('every station transcript has its own offline MP3', () => {
     }
   }
 })
-test('tuning is read-only, and radio jobs match the signed offers on both sides', () => {
+test('tuning is read-only, and radio jobs match the signed offers on all three desks', () => {
   const c = createCompany(29)
   for (let i = 0; i < 25; i++) {
     const before = JSON.stringify(c)
-    for (const preset of [1, 2] as const) {
+    for (const preset of [1, 2, 4] as const) {
       const messages = transmissions(c, preset)
-      const client = preset === 1 ? 'USA' : 'USSR'
+      const client = preset === 1 ? 'USA' : preset === 2 ? 'USSR' : 'Vardania'
       const orders = messages.map((m) => m.order!).filter((m) => m.name !== 'Lifeline')
       assert.deepEqual(
         orders,
@@ -76,20 +76,20 @@ test('a two-day agreement keeps the other liaison and Lifeline off the air', () 
   const job = offers(c).find((m) => m.stage === 1)!
   fieldImpact(c, job, 'Secured', 0)
   advance(c)
-  const calls = [...transmissions(c, 1), ...transmissions(c, 2)]
-  assert.equal(calls.length, 2)
+  const calls = [...transmissions(c, 1), ...transmissions(c, 2), ...transmissions(c, 4)]
+  assert.equal(calls.length, 3)
   assert.deepEqual(
     calls.filter((v) => v.order).map((v) => v.order),
     offers(c),
   )
-  assert.equal(calls.filter((v) => v.clip.endsWith('-waiting')).length, 1)
+  assert.equal(calls.filter((v) => v.clip.endsWith('-waiting')).length, 2)
   assert.ok(morning(c).includes(job.name))
 })
 
 test('a district source and a listening watch report the same guided patrol on both radios', () => {
   const c = createCompany(86)
   const offer = offers(c).find((m) => m.stage === 1)!
-  const desk = offer.client === 'USA' ? 1 : 2
+  const desk = liaisonPreset(offer.client)
   const message = () => transmissions(c, desk).find((v) => v.order?.map === offer.map)!
   recruitSource(c, offer.map)
   const guided = offers(c).find((m) => m.map === offer.map)!
@@ -98,8 +98,9 @@ test('a district source and a listening watch report the same guided patrol on b
   assert.equal(guided.pay, offer.pay)
   assert.ok(message().detail.includes(strengthLabel(guided) + ' hostiles'))
   assert.ok(strengthLabel(guided).includes('–'))
-  listen(c, stations[offer.client].frequency, offers(c))
-  assert.equal(sourceFor(c, guided), offer.client)
+  const station = offer.client === 'Vardania' ? 'Orna' : offer.client
+  listen(c, stations[station].frequency, offers(c))
+  assert.equal(sourceFor(c, guided), station)
   assert.deepEqual(message().order, guided)
   assert.ok(message().detail.includes(guided.count + ' hostiles'))
 })
@@ -111,7 +112,7 @@ test('Orna can cover a single follow-up and the absent client cannot consume the
   const list = offers(c)
   assert.equal(list.length, 1)
   assert.equal(localSpot(c, list), list[0])
-  listen(c, stations[job.enemy].frequency, list)
+  listen(c, stations[job.client === 'USA' ? 'USSR' : 'USA'].frequency, list)
   assert.equal(onAir(c), undefined)
   listen(c, stations.Orna.frequency, list)
   assert.equal(sourceFor(c, list[0]), 'Orna')

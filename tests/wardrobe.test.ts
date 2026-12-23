@@ -29,10 +29,7 @@ test('PMC kit stays with the individual, independently of client or armor', () =
     })
     const covers = b.units.map((u) => fieldKit(u.s, u.side).cover)
     assert.deepEqual(covers.slice(0, 2), ['patrol', 'bush'])
-    assert.deepEqual(
-      covers.slice(2),
-      Array(mission.count).fill(mission.enemy === 'USA' ? 'covered' : 'steel'),
-    )
+    assert.ok(covers.slice(2).every((cover) => ['patrol', 'bush', 'knit'].includes(cover)))
   }
 })
 

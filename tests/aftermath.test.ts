@@ -184,7 +184,7 @@ function capture() {
   assert.equal(c.leader, v.s.id)
   return loadCompany(JSON.stringify(c))
 }
-test('a surrendered operator can be exchanged only with the holding army', () => {
+test('a surrendered operator can be exchanged only with the holding group', () => {
   const c = capture()
   const b = mission(c)
   const enemy = b.units.find((v) => v.side)!
@@ -259,7 +259,7 @@ test('ordinary campaign contracts produce captives on either side without script
     while (!b.outcome) b.step()
     settle(c, b)
     if (slot === 2) assert.equal(c.captives?.[0].soldier.name, 'Marek Voss')
-    else assert.equal(c.prisoners?.[0].name, 'Pvt. Davis')
+    else assert.equal(c.prisoners?.[0].name, 'Ivo Petric')
     const previous = new Battle(b.plan, '0.7.0')
     while (!previous.outcome) previous.step()
     assert.ok(previous.units.every((u) => !u.human.surrendered))

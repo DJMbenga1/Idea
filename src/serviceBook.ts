@@ -1,6 +1,7 @@
+import { clients } from './factions'
 import { portraitPosition } from './wardrobe'
 import { dimensions, dispositionText, type ExchangeKind } from './social'
-import { armies, timecode, clock, date, places, weapons, last, type Soldier } from './model'
+import { timecode, clock, date, places, weapons, last, type Soldier } from './model'
 import { biography, disciplines, labelOf, rating } from './attributes'
 import { everyone, historyText, personality, ranks, type File, type Tour } from './career'
 import type { Company } from './campaign'
@@ -423,7 +424,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
           tour.grade.toFixed(1) +
           '</b></h2>' +
           '<p>' +
-          escapeText([places[tour.map], armies[tour.client], tour.outcome, tour.status].join(' · ')) +
+          escapeText([places[tour.map], clients[tour.client], tour.outcome, tour.status].join(' · ')) +
           '</p>' +
           '<p>' +
           (tour.led ? 'Led the detail' : 'Deployed') +

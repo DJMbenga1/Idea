@@ -111,7 +111,7 @@ test('a full rescue pays once and archives the crew separately from the company'
   settle(c, b)
   assert.equal(c.victories, 1)
   assert.deepEqual(c.control, { 3: 'USSR' })
-  assert.deepEqual(c.standing, { USA: 2, USSR: -1 })
+  assert.deepEqual(c.standing, { USA: 2, USSR: -1, Vardania: 0 })
   const r = c.reports[0]
   assert.equal(r.income, 3600)
   assert.equal(c.funds, 8000 + r.income - r.cost - wages)
@@ -149,9 +149,16 @@ test('a handoff during the withdrawal delay still pays half and leaves standing 
     ['Stabilized · left behind', 'Evacuated'],
   )
   assert.equal(r.income, 1800)
+  const partial = c.management.influence.USA
+  assert.ok(partial > 1 / 3)
+  const full = campaign(7)
+  for (const crew of full.b.crew) crew.evacuatedAt = 20
+  full.b.finish('Secured')
+  settle(full.c, full.b)
+  assert.ok(full.c.management.influence.USA > partial)
   assert.equal(r.rep, 0)
   assert.equal(c.victories, 0)
-  assert.deepEqual(c.standing, { USA: 0, USSR: 0 })
+  assert.deepEqual(c.standing, { USA: 0, USSR: 0, Vardania: 0 })
   assert.deepEqual(c.control, { 3: 'USSR' })
   assert.deepEqual(resume(r.record, false).events, b.events)
 })
