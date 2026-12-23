@@ -1,4 +1,4 @@
-import { grudge, makePeace } from './loyalties'
+import { grudge, makePeace, ties } from './loyalties'
 import { shareTable } from './lives'
 import { bondChange, relationship } from './career'
 import { affinity, reputation, signed } from './social'
@@ -219,7 +219,40 @@ export function options(c: Company, a: Soldier, b: Soldier) {
   })
   return { blocked, actions }
 }
-function reconcile(a: Soldier, b: Soldier, context: string): Scene {
+function reconcile(c: Company, a: Soldier, b: Soldier, context: string): Scene {
+  const fire = ties(c, a)?.ties[b.id]?.fire
+  if (fire && !fire.forgiven) {
+    const intentional = fire.last !== 'Accidental hit'
+    const again = fire.accidents > 1
+    const apology = b.character!.Empathy + b.character!.Cooperation >= 95
+    return {
+      title: 'A difficult truce',
+      context: context + ' ' + fire.place + ' · ' + fire.last + '.',
+      resolve: true,
+      lines: intentional
+        ? [
+            'I need to hear you say what you meant to do. No talk about bad light.',
+            'I knew it was you. I’ve told the same thing to command.',
+          ]
+        : again
+          ? [
+              'You said it would never happen again. I told everyone I believed you.',
+              apology
+                ? 'I’ll take a different watch until you ask for me back.'
+                : 'I can tell you what went wrong. I can’t promise you’ll like hearing it.',
+            ]
+          : [
+              a.character!.Sensitivity >= 50
+                ? 'I was awake all night trying to decide if you saw me.'
+                : 'Walk me through it. Start where you last saw me.',
+              apology
+                ? 'I lost track of you. I should have waited. You deserved to hear that from me.'
+                : 'I was scared too. That’s the part I left out of the report.',
+            ],
+      one: { tension: intentional ? -8 : apology ? -20 : -12, trust: apology ? 5 : 2 },
+      two: { tension: -12, trust: 2, guilt: -4 },
+    }
+  }
   const relief = (s: Soldier, v: Soldier) =>
     Math.round(8 + v.character!.Empathy * 0.12 + s.character!.Cooperation * 0.06)
   const wary = Math.max(strain(a, b), strain(b, a)) >= 45
@@ -250,13 +283,19 @@ export function arrange(c: Company, id: number, peer: number, choice: Activity, 
   const ready = b.character!.Cooperation >= 50
   let scene: Scene
   if (choice === 'Clear the air') {
-    const [x, y] = strain(a, b) >= strain(b, a) ? [a, b] : [b, a]
-    const encounter = meet(c, x, y, reconcile(x, y, 'Command brought them together.'), true)
+    const point = (s: Soldier, v: Soldier) => {
+      const f = ties(c, s)?.ties[v.id]?.fire
+      return strain(s, v) + (f && !f.forgiven ? 110 : 0)
+    }
+    const [x, y] = point(a, b) >= point(b, a) ? [a, b] : [b, a]
+    const encounter = meet(c, x, y, reconcile(c, x, y, 'Command brought them together.'), true)
     for (const [s, v] of [
       [x, y],
       [y, x],
     ])
       makePeace(c, s, v.id, day, Math.round(16 + v.character!.Empathy * 0.16), 'Talked it out')
+    if (grudge(c, x, y.id) || grudge(c, y, x.id))
+      encounter.result = 'Still at odds. Give them time before trying again.'
     return encounter
   } else if (choice === 'Share a meal') scene = meal(a, b, c.day)
   else if (choice === 'Watch each other')
@@ -437,8 +476,10 @@ function approach(
     ]
   if (b.days) return
   if (fresh && !fresh.discussed && (fresh.kind === 'Friendly fire' || fresh.kind === 'Lost cover')) {
+    const fire = ties(c, a)?.ties[b.id]?.fire
+    if (fire && !fire.forgiven && fire.last !== 'Accidental hit') return
     if (bv.Empathy + bv.Cooperation >= 115)
-      return [94, reconcile(a, b, context + ' ' + last(b) + ' came to apologise.')]
+      return [94, reconcile(c, a, b, context + ' ' + last(b) + ' came to apologise.')]
     return [
       96,
       {
@@ -460,7 +501,7 @@ function approach(
   }
   if (conflict) {
     if (strain(a, b) >= strain(b, a) && roll < 0.52 && av.Cooperation + bv.Empathy > 85)
-      return [78, reconcile(a, b, 'They decided to talk without command present.')]
+      return [78, reconcile(c, a, b, 'They decided to talk without command present.')]
     return
   }
   const tour = c.files[a.id].tours.findLast((t) => t.peers.includes(b.id))

@@ -73,6 +73,20 @@ const incidents = {
     'I keep thinking there must have been another second to make sure. Was there?',
     'How long do you suppose his people go on setting a place for him?',
   ),
+  retaliation: voices(
+    'I remember making the decision. I could give you the time to the second.',
+    'They asked me if I knew it was {name}. That was the whole point.',
+    'I can tell you who was there. I can tell you which ones saw me do it.',
+    'Part of me kept hoping the rifle would jam.',
+    'I used to count heads twice to make sure I’d got everyone home. Now look at me.',
+  ),
+  betrayal: voices(
+    'I keep finding reasons to check the roster. Is {name} going too?',
+    'They want me in the same truck with {name}. Give me the keys. I’ll walk.',
+    'I saw him turn before I heard the report. Nobody else had moved.',
+    'I’ve moved my bed. I can see the door now.',
+    'I used to worry about getting him back alive. Now I have to worry about getting past him.',
+  ),
   mistake: voices(
     'I’ve drawn it six ways and the same thing comes out every time. I should have checked that lane.',
     'I was quick. Ask {name} how much good that did us.',
@@ -325,19 +339,21 @@ export function account(s: Soldier, trait: Temperament, t: Trace, incident: Inci
   const personal = pressure || incident === 'purpose' || incident === 'wound'
   const changed = t.incident != null && t.incident !== incident
   const pool =
-    incident === 'mistake' ||
-    incident === 'captive' ||
-    incident === 'trauma' ||
-    incident === 'breach' ||
-    incident === 'stopped'
-      ? later[incident]
-      : t.kind === 'Grief'
-        ? undefined
-        : t.kind === 'Under fire'
-          ? incident === 'wound'
-            ? later.wound
-            : later.fire
-          : later[t.kind]
+    incident === 'retaliation' || incident === 'betrayal'
+      ? undefined
+      : incident === 'mistake' ||
+          incident === 'captive' ||
+          incident === 'trauma' ||
+          incident === 'breach' ||
+          incident === 'stopped'
+        ? later[incident]
+        : t.kind === 'Grief'
+          ? undefined
+          : t.kind === 'Under fire'
+            ? incident === 'wound'
+              ? later.wound
+              : later.fire
+            : later[t.kind]
   const followUp = !changed && n > (personal || incident === 'repeatFault' ? 2 : 1)
   const line = followUp && pool ? pool[(s.id + n - 2) % pool.length] : incidents[incident][trait]
   return line.replaceAll('{name}', () => peer ?? t.name ?? 'a teammate')

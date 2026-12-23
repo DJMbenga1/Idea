@@ -1,5 +1,6 @@
 import { cancelPeek } from './firingPeek'
 import { resisting } from './resolve'
+import { aimedAtAlly, feudTarget, standDown, turnedOn } from './feud'
 import { chooseWeapon } from './readiness'
 import { followUp, lastSighting, recordFire, spaceBurst } from './suppression'
 import { breach, type Breach } from './demolition'
@@ -264,6 +265,8 @@ export interface Unit extends Point, Feed {
   evacuations: number
   spokeAt: number
   friendlyHits: number[]
+  feud?: import('./feud').Decision
+  deliberateWound?: boolean
   breakdowns: number
   nextTrigger: number
   aid?: Aid
@@ -1140,12 +1143,13 @@ export class Battle {
         u.duckUntil > this.time)
     )
       u.suppression = undefined
-    const check = checkingFlank(this, u)
+    const against = this.revision >= 53 ? feudTarget(this, u, scanning) : undefined
+    const check = against ? undefined : checkingFlank(this, u)
     const previousLook = u.mind.headTurn
-    const scanningAhead = !v && !u.suppression && u.mind.team.covering == null
+    const scanningAhead = !against && !v && !u.suppression && u.mind.team.covering == null
     const aligned =
-      (!v || !!check || this.time >= u.mind.readyAt) &&
-      turn(u, check ?? u.suppression ?? lookAt(this, u), dt, scanningAhead || !!check)
+      (!!against || !v || !!check || this.time >= u.mind.readyAt) &&
+      turn(u, against ?? check ?? u.suppression ?? lookAt(this, u), dt, scanningAhead || !!check)
     if (
       previousLook != null &&
       u.moving &&
@@ -1210,6 +1214,17 @@ export class Battle {
     }
     if (u.mind.duckBack && !u.moving && this.time < u.mind.duckBack.until) {
       u.state = 'Ducking back'
+      return
+    }
+    if (against) {
+      if (aimedAtAlly(this, u, against, aligned, dt)) {
+        if (malfunction(this, u)) standDown(this, u, 'The weapon failed. He did not try again.')
+        else {
+          this.launch(u, against, 1, against, undefined, true)
+          turnedOn(this, u, against)
+          u.cool = 0.44 + gun.interval
+        }
+      }
       return
     }
     if (!v) {
@@ -1365,7 +1380,14 @@ export class Battle {
       return
     this.launch(u, v, discipline, v)
   }
-  private launch(u: Unit, point: Point, discipline: number, v?: Unit, height?: number) {
+  private launch(
+    u: Unit,
+    point: Point,
+    discipline: number,
+    v?: Unit,
+    height?: number,
+    deliberate = false,
+  ) {
     if (!u.chamber || !u.inserted || u.jam || u.reload || u.down || u.reserve) return
     const gun = weapons[u.s.gun]
     const muzzle = launchPoint(this, u, point)
@@ -1402,6 +1424,7 @@ export class Battle {
       Math.atan2(dz, Math.max(range, 0.01)) + (4.905 * range) / (gun.speed * gun.speed) + vertical
     const speed = gun.speed * Math.cos(pitch)
     const shot: Shot = {
+      ...(deliberate && v ? { deliberate: v.s.id } : {}),
       feed: {
         round: u.chamber,
         inserted: u.inserted.id,
@@ -1410,7 +1433,11 @@ export class Battle {
         load: loadKg(u),
       },
       tick: this.tick,
-      target: v ? this.name(v) : height != null ? 'Suppression · last sighting' : 'Last sighting',
+      target: v
+        ? (deliberate ? 'Deliberate fire · ' : '') + this.name(v)
+        : height != null
+          ? 'Suppression · last sighting'
+          : 'Last sighting',
       aim: { x: point.x, y: point.y, z: altitude(this.terrain, point) + aim },
       closePasses: [],
       stance: u.stance,
@@ -1449,6 +1476,7 @@ export class Battle {
     u.lastShot = this.time
     if (this.revision >= 47) u.mind.lastFireFocus = v ? u.mind.primary : 0
     hear(this, u)
+    if (deliberate) return
     if (v || (height != null && this.revision < 34)) offerCover(this, u)
     if (this.revision >= 36) recordFire(this, u, shot, !v)
   }

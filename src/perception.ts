@@ -823,7 +823,14 @@ export function maintain(b: Battle, u: Unit) {
 export function blocked(b: Battle, u: Unit, v: Unit | Suppression, origin: Point = u) {
   return blockedPoint(b, u, v, 'height' in v ? v.height : aimHeight(v, b.time), origin)
 }
-export function blockedPoint(b: Battle, u: Unit, v: Point, height: number, origin: Point = u) {
+export function blockedPoint(
+  b: Battle,
+  u: Unit,
+  v: Point,
+  height: number,
+  origin: Point = u,
+  intendedAlly?: Unit,
+) {
   const range = distance(origin, v)
   if (range < 0.1) return false
   const c = (v.x - origin.x) / range,
@@ -835,6 +842,7 @@ export function blockedPoint(b: Battle, u: Unit, v: Point, height: number, origi
   for (const mate of b.units) {
     if (
       mate === u ||
+      mate === intendedAlly ||
       mate.side !== u.side ||
       (mate.down && !mate.draggedBy?.drag?.rescue) ||
       mate.reserve

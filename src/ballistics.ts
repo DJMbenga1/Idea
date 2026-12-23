@@ -49,6 +49,7 @@ export interface ImpactReview {
 }
 
 export interface Shot {
+  deliberate?: number
   coverCall?: number
   feed: LaunchFeed
   impact?: ImpactReview

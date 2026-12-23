@@ -1,3 +1,4 @@
+import { makePeace } from './loyalties'
 import { entry, memberById, relationship, type File, type Tour } from './career'
 import type { Company, Result } from './campaign'
 import type { Unit } from './sim'
@@ -62,7 +63,15 @@ function remember(c: Company, s: Soldier, t: Tour, field?: Unit[], u?: Unit) {
     for (const id of u.friendlyHits) {
       add('Friendly fire', id)
       const mate = memberById(c, id)
-      if (mate) t.notes.push('Hit by friendly fire from ' + mate.name + '.')
+      const attack = field?.find((v) => v.s.id === id)?.feud
+      if (mate)
+        t.notes.push(
+          (attack?.peer === s.id && attack.hit
+            ? 'Deliberately shot by '
+            : 'Hit by friendly fire from ') +
+            mate.name +
+            '.',
+        )
     }
     if (u.evacuatedBy != null) add('Lifesaver', u.evacuatedBy)
     for (const mate of field ?? []) {
@@ -193,6 +202,8 @@ export function review(c: Company, id: number, day: number, choice: Habit | Reco
     const issue = concerns(s, t).find((m) => m.kind === choice.kind && m.peer === choice.peer)
     if (!issue) return
     issue.discussed = true
+    if (issue.kind === 'Friendly fire')
+      makePeace(c, s, issue.peer, c.day, 14, 'Heard after the operation')
     const strain = s.history?.resentment
     const tension = strain?.[issue.peer] ?? 0
     if (tension && strain) {

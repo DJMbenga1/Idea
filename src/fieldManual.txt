@@ -374,6 +374,22 @@ A friend may take sides after hearing about a quarrel. Try Clear the air or give
 chance to keep faith under fire. A rescue can end a rivalry. A rival in sight can tempt a
 soldier to push ahead. A man who owes his life to a friend may risk going out without cover.
 
+FRIENDLY FIRE
+
+Open J and choose Loyalties to read both sides of a shooting. The file keeps the first
+and latest incidents even after the soldier stops bringing them up in the field. The
+same mistake might be forgiven on the way home or start an argument days later.
+Helping the wounded soldier, keeping cover and time apart can all help rebuild trust.
+
+Bring up the incident in Debrief or press O, choose the pair and select Clear the air.
+One meeting may calm the immediate danger while a grudge lasts. Check the briefing
+before putting them on the same detail, including the reserves.
+
+If each man has a serious grievance against the other, one may turn his rifle on the
+other under pressure. He may relent or lose the chance to fire. A shot can miss,
+wound or kill. Open Journal and Field to watch the decision. A surviving attacker
+at base is stood down for four days. Check the report for witnesses and consequences.
+
 BREAKING RANKS
 
 Watch for Declined on the radio. A brief refusal lasts three to eight seconds. Insubordination

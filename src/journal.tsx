@@ -64,6 +64,15 @@ export function Journal({
   const contest = social?.contest
   const rivals = peers.filter((v) => ties(c, v)?.contest?.peer === s.id)
   const holds = peers.filter((v) => social?.ties[v.id]?.grudge)
+  const fire = [
+    ...Object.entries(social?.ties ?? {}).flatMap(([id, t]) =>
+      t.fire ? [{ id: Number(id), m: t.fire, outgoing: false }] : [],
+    ),
+    ...Object.entries(c.files).flatMap(([id, f]) => {
+      const m = f.loyalties?.ties[s.id]?.fire
+      return m ? [{ id: Number(id), m, outgoing: true }] : []
+    }),
+  ].sort((a, b) => b.m.day - a.m.day)
   const behind = peers.filter((v) => ties(c, v)?.ties[s.id]?.grudge)
   const future = active ? loyalties(c, s, c.team) : undefined
   const risks = peers.filter((v) => future?.peers[v.id]?.loyalty)
@@ -180,6 +189,37 @@ export function Journal({
           <CompanyMap key={s.id} ui={ui} s={s} />
         ) : filter === 'Loyalties' ? (
           <div className="lifeRows loyaltyRows">
+            {!!fire.length && (
+              <h3>
+                Friendly fire <span>Personal accounts</span>
+              </h3>
+            )}
+            {fire.map(({ id, m, outgoing }) => (
+              <article key={'fire' + id + outgoing}>
+                <b>
+                  {outgoing ? 'My shot → ' : 'From '}
+                  {friend(id)} · {m.last}
+                </b>
+                <p>
+                  {date(m.day)} · {m.place} ·{' '}
+                  {m.forgiven
+                    ? 'Forgiven ' + date(m.forgiven)
+                    : m.amends
+                      ? 'Making amends'
+                      : m.brooded
+                        ? outgoing
+                          ? 'Still blames me'
+                          : 'Still blaming him'
+                        : 'Unresolved'}
+                </p>
+                {m.attacks + m.accidents > 1 && (
+                  <p>
+                    First incident at {m.origin} · {date(m.first)}. Accidents {m.accidents} · Deliberate
+                    attacks {m.attacks}.
+                  </p>
+                )}
+              </article>
+            ))}
             <h3>
               Cliques <span>{cliques.length || 'None'}</span>
             </h3>
@@ -232,6 +272,12 @@ export function Journal({
                       ? 'May refuse his move under pressure.'
                       : 'Weighs his calls less readily.'}
                   </p>
+                  {future?.peers[v.id]?.feud && (
+                    <p className="feudWarning">
+                      Both men are bitter enough to turn on each other under fire. Keep them apart or
+                      intervene.
+                    </p>
+                  )}
                   {active && (
                     <button className="lifeName" onClick={() => ui.offDuty(s.id, v.id)}>
                       Clear the air ↗

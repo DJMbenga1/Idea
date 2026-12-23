@@ -562,7 +562,11 @@ function firstHand(c: Company, s: Soldier, u: Unit, field: Unit[], place: string
     }
   }
   const harmed = field.find(
-    (v) => v !== u && v.friendlyHits.includes(s.id) && c.team.some((x) => x.id === v.s.id),
+    (v) =>
+      v !== u &&
+      !(u.feud?.outcome === 'Fired' && u.feud.peer === v.s.id) &&
+      v.friendlyHits.includes(s.id) &&
+      c.team.some((x) => x.id === v.s.id),
   )
   const benefactor = [...acts].find(
     ([id, act]) => (act === 'Received aid' || act === 'Carried out') && c.team.some((x) => x.id === id),

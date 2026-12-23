@@ -109,6 +109,11 @@ export function CompanyMap({ ui, s }: { ui: UI; s: Soldier }) {
                 Trust {reputation(a, b.id)} · Bond {affinity(a, b.id)}
               </span>
             </div>
+            {t?.fire && (
+              <p>
+                {t.fire.last} · {t.fire.place} · {t.fire.forgiven ? 'Forgiven' : 'Unresolved'}
+              </p>
+            )}
             {g && (
               <p className="lifeChain">
                 {g.cause} · {g.place} · Grudge {g.heat}/100
@@ -123,7 +128,7 @@ export function CompanyMap({ ui, s }: { ui: UI; s: Soldier }) {
             {together(c, a, b.id) && (
               <p>Same clique · {t?.days} days spent helping each other or meeting off duty.</p>
             )}
-            {!g && !saved && !rival(a, b) && !together(c, a, b.id) && (
+            {!t?.fire && !g && !saved && !rival(a, b) && !together(c, a, b.id) && (
               <p>
                 {t?.days
                   ? 'Shared time on ' + t.days + (t.days === 1 ? ' day.' : ' days.')

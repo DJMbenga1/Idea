@@ -1,6 +1,7 @@
 // Campaign relationships are directional. A believes he owes B, or resents
 // him. B can have a very different account. Only the briefing copies below
 // are available to a soldier in combat.
+import { dangerous, forgive, reconsider, type FireHistory } from './friendlyFire'
 import type { Company, Result } from './campaign'
 import type { Unit } from './sim'
 import { clamp, last, type Soldier } from './model'
@@ -10,7 +11,16 @@ import { keep, write, who } from './lives'
 import type { FieldTie } from './resolve'
 
 type Cause =
-  'Friendly fire' | 'Broken cover' | 'Left out' | 'Walked away' | 'Took sides' | 'Friction' | 'Upstaged'
+  | 'Witnessed attack'
+  | 'Deliberate fire'
+  | 'Recriminations'
+  | 'Friendly fire'
+  | 'Broken cover'
+  | 'Left out'
+  | 'Walked away'
+  | 'Took sides'
+  | 'Friction'
+  | 'Upstaged'
 export type Grudge = {
   cause: Cause
   day: number
@@ -25,6 +35,7 @@ type Tie = {
   recent?: number
   rescued?: { day: number; place: string }
   grudge?: Grudge
+  fire?: FireHistory
   sided?: number
   rebuffed?: number
 }
@@ -44,7 +55,7 @@ export function ties(c: Company, s: Soldier) {
 function relations(c: Company, s: Soldier): Loyalties {
   return (c.files[s.id].loyalties ??= { ties: {}, groups: [] })
 }
-function tie(c: Company, s: Soldier, id: number): Tie {
+export function tie(c: Company, s: Soldier, id: number): Tie {
   return (relations(c, s).ties[id] ??= { days: 0, strength: 0 })
 }
 export function grudge(c: Company, s: Soldier, id: number) {
@@ -59,6 +70,18 @@ export function together(c: Company, s: Soldier, id: number) {
 }
 
 const hurts: Record<Cause, [string, string]> = {
+  'Witnessed attack': [
+    'I could see both men. Nobody needs to tell me what I saw.',
+    'I keep thinking I could have said his name. One word might have stopped him.',
+  ],
+  'Deliberate fire': [
+    'There was time for him to recognise me. He took that time and fired.',
+    'I keep coming back to how still he was when he turned toward me.',
+  ],
+  Recriminations: [
+    'He told the whole room I meant to do it. I’ve said sorry till I’m sick of the sound of it.',
+    'Every time I sit down someone gets up. I know who’s been talking.',
+  ],
   'Friendly fire': [
     'They asked me which way I’d been facing. Nobody asked him which way he’d been pointing.',
     'I get to hear him call it an accident every time I change the dressing.',
@@ -88,7 +111,7 @@ const hurts: Record<Cause, [string, string]> = {
     'He can have the praise. I’d like my name left on the work.',
   ],
 }
-function slight(
+export function slight(
   c: Company,
   s: Soldier,
   id: number,
@@ -138,6 +161,13 @@ export function makePeace(c: Company, s: Soldier, id: number, day: number, amoun
   g.cooled = day
   const over = g.heat < 12
   if (over) delete t.grudge
+  if (t.fire && !t.fire.forgiven) {
+    if (over) {
+      forgive(c, s, id, t.fire, day, how)
+      return
+    }
+    if (how !== 'Time apart') t.fire.amends = day
+  }
   const line = over
     ? how === 'Time apart'
       ? 'I had to think to remember what we fell out over.'
@@ -421,6 +451,10 @@ export function nightfall(c: Company, day: number) {
     }
     for (const [id, t] of Object.entries(ties(c, s)?.ties ?? {})) {
       if (t.recent != null && day - t.recent >= 14) t.strength = Math.max(0, t.strength - 1)
+      if (t.fire && !t.fire.forgiven && c.team.some((v) => v.id === Number(id))) {
+        reconsider(c, s, Number(id), t.fire, day)
+        continue
+      }
       const g = t.grudge
       if (g && day - (g.cooled ?? g.day) >= 5) makePeace(c, s, Number(id), day, 6, 'Time apart')
     }
@@ -542,7 +576,7 @@ function compare(c: Company, s: Soldier, roster: Soldier[], rescues: Set<number>
   }
 }
 
-export function reckon(c: Company, field: Unit[], rows: Result[]) {
+export function reckon(c: Company, field: Unit[], rows: Result[], personalFire = false) {
   const survivors = c.team
     .filter((s) => field.some((u) => u.s.id === s.id && !u.reserve))
     .sort((a, b) => a.id - b.id)
@@ -598,7 +632,10 @@ export function reckon(c: Company, field: Unit[], rows: Result[]) {
       const lost = encounters.some((e) => e.kind === 'Cover lost')
       const calm = encounters.some((e) => e.kind === 'Reassured' || e.kind === 'Steadied teammate')
       const hit = u.friendlyHits.includes(id)
-      const hurt = hit || lost || events.some((e) => e.kind === 'Refusal heard' && e.peer === id)
+      const attack = mate.feud?.outcome === 'Fired' && mate.feud.peer === s.id
+      const hurt =
+        hit || attack || lost || events.some((e) => e.kind === 'Refusal heard' && e.peer === id)
+      if (personalFire && (hit || attack)) continue
       if (hit)
         slight(
           c,
@@ -717,6 +754,7 @@ export function loyalties(c: Company, s: Soldier, team: Soldier[]) {
       name: last(v),
       day: g?.day ?? rescue?.day ?? rival?.since ?? l?.regular?.since ?? l?.vow?.day ?? t?.recent ?? 0,
       ...(loyalty ? { loyalty, reason } : {}),
+      ...(g && dangerous(c, s, v) ? { feud: true } : {}),
       ...(circle ? { circle: true } : {}),
       ...(g && refusal?.against === id && c.day - refusal.day <= 12 ? { previous: true } : {}),
       ...(g ? { heat: g.heat, incident: g.cause, cause: g.cause + ' · ' + g.place } : {}),

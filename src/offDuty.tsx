@@ -1,3 +1,5 @@
+import { dangerous } from './friendlyFire'
+import { ties } from './loyalties'
 import { useState, useRef, useEffect } from 'react'
 import { X, ArrowLeftRight } from 'lucide-react'
 import { Avatar, type UI } from './ui'
@@ -231,11 +233,13 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
                       {affinity(v, s.id)}
                     </small>
                     <span>
-                      {Math.max(strain(s, v), strain(v, s)) > 0
-                        ? 'Tension ' + strain(s, v) + ' / ' + strain(v, s)
-                        : (linkLabel(s.links?.[v.id]) ??
-                          linkLabel(v.links?.[s.id]) ??
-                          perspective(s, v))}
+                      {dangerous(c, s, v)
+                        ? 'Risk of deliberate fire'
+                        : Math.max(strain(s, v), strain(v, s)) > 0
+                          ? 'Tension ' + strain(s, v) + ' / ' + strain(v, s)
+                          : (linkLabel(s.links?.[v.id]) ??
+                            linkLabel(v.links?.[s.id]) ??
+                            perspective(s, v))}
                     </span>
                   </button>
                 ))
@@ -253,9 +257,39 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
             <h3>
               Shared history
               <span>
-                {shared.length} ops · {history.length} talks
+                {shared.length} {shared.length === 1 ? 'op' : 'ops'} · {history.length}{' '}
+                {history.length === 1 ? 'talk' : 'talks'}
               </span>
             </h3>
+            {serving && dangerous(c, a, b) && (
+              <p className="feudWarning">
+                Mutual hatred · Either may shoot at the other under pressure. Keep them off the same
+                detail until tensions ease.
+              </p>
+            )}
+            {[
+              [a, b],
+              [b, a],
+            ].map(([s, v]) => {
+              const t = ties(c, s)?.ties[v.id],
+                m = t?.fire
+              return (
+                m && (
+                  <div className="messTalk" key={s.id}>
+                    <b>
+                      {m.last} · {last(v)} {m.last === 'Accidental hit' ? 'hit' : 'fired at'} {last(s)}
+                    </b>
+                    <small>
+                      {m.place} · {date(m.day)} ·{' '}
+                      {m.forgiven
+                        ? 'Forgiven ' + date(m.forgiven)
+                        : 'Grudge ' + (t.grudge?.heat ?? 0) + '/100'}
+                      {!m.forgiven && m.amends ? ' · Making amends' : ''}
+                    </small>
+                  </div>
+                )
+              )
+            })}
             {history.length !== visits.length && (
               <button className="fileLink" onClick={() => show(undefined)}>
                 Return to latest talk ↑

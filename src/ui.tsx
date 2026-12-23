@@ -783,6 +783,12 @@ export function Planning({
   const lossPay = active.reduce((n, s) => n + supplements(c, s, m, false), 0)
   const region = c.world.regions[m.map]
   const leader = active[0]
+  const feuds = plan.team.flatMap((a, i) =>
+    plan.team
+      .slice(i + 1)
+      .filter((b) => a.ties?.peers[b.id]?.feud)
+      .map((b) => ({ a, b })),
+  )
   const dissent = leader
     ? plan.team.slice(1, active.length).filter((s) => (s.ties?.peers[leader.id]?.heat ?? 0) >= 25)
     : []
@@ -1025,6 +1031,15 @@ export function Planning({
               </small>
             )
           })}
+          {feuds.map(({ a, b }) => (
+            <button
+              className="fileLink feudWarning"
+              key={'feud' + a.id + '-' + b.id}
+              onClick={() => ui.offDuty(a.id, b.id)}
+            >
+              {last(a)} &amp; {last(b)} may fire on each other · Separate or mediate ↗
+            </button>
+          ))}
           {dissent.map((s) => (
             <button
               className="fileLink"

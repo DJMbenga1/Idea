@@ -126,7 +126,11 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[], revi
         u.trait,
         trace,
         incident,
-        incident === 'mistake' && harmed ? last(harmed.s) : undefined,
+        incident === 'retaliation' && intended
+          ? last(intended.s)
+          : incident === 'mistake' && harmed
+            ? last(harmed.s)
+            : undefined,
       )
       trace.incident = incident
       trace.detail = detail + ' “' + trace.quote + '”'
@@ -156,12 +160,16 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[], revi
     // This is a post-operation reckoning. Kill credit is never available
     // to the observer during the engagement.
     if (u.shots) burden += 2
-    const harmed = field.find((v) => v !== u && v.friendlyHits.includes(s.id))
+    const intended = u.feud?.outcome === 'Fired' ? field.find((v) => v.s.id === u.feud!.peer) : undefined
+    const harmed = field.find((v) => v !== u && v !== intended && v.friendlyHits.includes(s.id))
     const first = u.kills > 0 && u.s.kills === 0
     const conflicted =
       u.kills > 0 && sensitive + empathy > 120 && (raw.peak >= 25 || u.kills > 1 || raw.saw.size > 0)
     if (u.kills) burden += Math.min(8, Math.ceil(u.kills * (empathy >= 60 ? 4 : 2)))
-    if (harmed || first || conflicted) {
+    if (intended) {
+      burden += 24
+      mark('Second thoughts', 80, 'Fired deliberately at ' + last(intended.s) + '.', 'retaliation')
+    } else if (harmed || first || conflicted) {
       burden += harmed ? 20 : first ? 10 : 7
       const reason = harmed
         ? 'Hit ' + last(harmed.s) + ' by mistake.'
@@ -246,7 +254,9 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[], revi
       if (u.social.values.Cooperation >= 50) change('Cooperation', 1, 'Wants to stay closer to the team')
       else change('Initiative', -1, 'Reluctant to move alone')
     }
+    const assailants = field.filter((v) => v.feud?.outcome === 'Fired' && v.feud.peer === s.id)
     const breaks = new Set([
+      ...assailants.map((v) => v.s.id),
       ...u.friendlyHits,
       ...fieldEvents.filter((e) => e.kind === 'Cover lost').map((e) => e.peer),
     ])
@@ -254,12 +264,17 @@ export function settleOutlook(c: Company, field: Unit[], results: Result[], revi
       const v = memberById(c, id)
       if (!v || v === s || !c.team.includes(v)) continue
       const hit = u.friendlyHits.includes(id)
-      burden += hit ? 14 : 5
+      const attacked = assailants.some((v) => v.s.id === id)
+      burden += attacked ? 24 : hit ? 14 : 5
       const x = mark(
         'Doubt',
-        hit ? 66 : 38,
-        hit ? 'Hit by friendly fire.' : 'Agreed cover was withdrawn.',
-        hit ? 'friendlyFire' : 'cover',
+        attacked ? 90 : hit ? 66 : 38,
+        attacked
+          ? 'Targeted by a teammate.'
+          : hit
+            ? 'Hit by friendly fire.'
+            : 'Agreed cover was withdrawn.',
+        attacked ? 'betrayal' : hit ? 'friendlyFire' : 'cover',
         v,
       )
       if (x.count % 2 === 0) change('Cooperation', -1, 'Repeated letdowns by ' + last(v))

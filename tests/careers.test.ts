@@ -119,7 +119,8 @@ test('campaign ratings influence soldiers and replay identically from a saved pl
   assert.equal(new Battle(b.plan, '0.24.0').revision, 49)
   assert.equal(new Battle(b.plan, '0.25.0').revision, 50)
   assert.equal(new Battle(b.plan, '0.26.0').revision, 51)
-  assert.equal(b.revision, 52)
+  assert.equal(new Battle(b.plan, '0.27.0').revision, 52)
+  assert.equal(b.revision, 53)
   const skills = u.s.skills!
   skills.Reflexes = skills.Courage = 4
   const slow = reaction(u),

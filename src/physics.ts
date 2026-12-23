@@ -109,6 +109,10 @@ function loseEnergy(r: Round, after: number) {
 function platePower(r: Round, wearer: Unit) {
   return weapons[r.from.s.gun].penetration / (1 + plateBonus(wearer.s.equipment?.vestGrade) / 100)
 }
+function friendlyLabel(u: Unit, r: Round) {
+  if (u.side !== r.from.side) return ''
+  return r.intended === u && r.shot.deliberate === u.s.id ? ' · Deliberate fire' : ' · Friendly fire'
+}
 export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const { part, limb } = hit
   const plate = u.s.plates && part === 'torso' ? hit.plate : undefined
@@ -188,6 +192,10 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     !u.friendlyHits.includes(r.from.s.id)
   )
     u.friendlyHits.push(r.from.s.id)
+  if (b.revision >= 53) {
+    u.deliberateWound = r.intended === u && r.shot.deliberate === u.s.id
+    if (u.deliberateWound && r.from.feud?.peer === u.s.id) r.from.feud.hit = true
+  }
   u.attacker = r.from
   u.trauma += amount
   u.injury = part
@@ -274,7 +282,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   })
   const detail =
     (burn ? 'Plate flash burn' : armor ? 'Vest hit' : sever ? 'Lost ' + limb : (limb ?? part) + ' hit') +
-    (u.side === r.from.side ? ' · Friendly fire' : '')
+    friendlyLabel(u, r)
   if (u.dead) return
   const killed = amount >= 1.3 || u.trauma >= 1.65 || (amount >= 0.92 && b.rng() < 0.19)
   if (
@@ -618,7 +626,7 @@ function resolve(b: Battle, s: Segment) {
     impact.outcome =
       b.revision >= 10 && !strike.response
         ? 'Open channel · No new injury'
-        : target.state + (target.side === r.from.side ? ' · Friendly fire' : '')
+        : target.state + friendlyLabel(target, r)
     if (impact.result === 'Through') {
       if (!s.transit) {
         r.passages ??= new Map()

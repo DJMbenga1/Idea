@@ -10,6 +10,7 @@ export type FieldTie = {
   circle?: boolean
   heat?: number
   previous?: boolean
+  feud?: boolean
   cause?: string
   incident?: import('./loyalties').Grudge['cause']
   chasing?: number
@@ -18,6 +19,10 @@ export type FieldTie = {
 }
 export type Allegiance = { peers: Record<number, FieldTie>; discipline: number }
 export const motives = [
+  'Aimed at teammate',
+  'Turned on teammate',
+  'Lowered weapon',
+  'Witnessed attack',
   'Insubordination',
   'Mutiny',
   'Refused order',
@@ -135,6 +140,12 @@ export function refuse(b: Battle, u: Unit, from: number, hold: boolean) {
   u.nextThink = 0
   const name = leader?.name ?? last(b.units.find((v) => !v.side && v.s.id === from)!.s)
   const lines = {
+    'Witnessed attack': [
+      'I saw what you did to him. I’m staying here.',
+      'I’m not turning my back on you.',
+    ],
+    'Deliberate fire': ['Keep that rifle where I can see it.', 'You took aim. I saw you.'],
+    Recriminations: ['We settled this in the yard.', 'I’ve had enough of taking the blame.'],
     'Friendly fire': [
       'You want me to walk in front of your gun again?',
       'I’ll go when I can see where your barrel is pointing.',
