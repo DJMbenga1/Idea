@@ -630,6 +630,14 @@ function supperLine(l: Life, s: Soldier, v: Soldier, day: number, seed = 0) {
           'We made plans for a Sunday neither of us is likely to get.',
           'I got as far as “Do you remember” and he was already laughing.',
           'It’s a relief to get halfway through a story and have somebody else finish it.',
+          'He saved me the chair by the stove without making a thing of it.',
+          'We talked about nothing useful and I slept better for it.',
+          'He asked after the letter I never finished. I told him the true bit.',
+          'I could have gone to my bunk. I stayed until the lamps went down.',
+          'He told me the part of the day he had not told the others.',
+          'We sat with the bad news until it was small enough to carry.',
+          'He asked if I wanted the truth or the easy version. I asked for the truth.',
+          'I said his name the way the others do. He noticed.',
         ]
       : [
           'I showed him where my old place was on the map. He’d been looking on the wrong sheet.',
@@ -639,6 +647,15 @@ function supperLine(l: Life, s: Soldier, v: Soldier, day: number, seed = 0) {
           'We had an argument about the proper way to cook an onion. Just what I needed.',
           'We drew the streets where we grew up in spilled salt. The cook made us sweep it up.',
           'He asked what I was like before I came here. I had to think a bit.',
+          'He told me the name of the street he grew up on. I told him mine.',
+          'We compared the worst meal either of us had eaten in uniform.',
+          'He asked if I slept. I said yes. He let the lie stand.',
+          'We sat through the weather report as if it were news from home.',
+          'He lent me a pencil and never asked for it back.',
+          'We found one thing we both disliked and left the rest alone.',
+          'He asked where I was from. I gave him the short answer.',
+          'The talk stayed on the weather. That was enough for a first evening.',
+          'He passed the salt before I asked. We left it at that.',
         ]),
   ]
   return '“' + freshLine(l, lines, day + s.id * 7 + v.id * 3) + '”'
@@ -785,6 +802,8 @@ export function livedThrough(c: Company, field: Unit[], rows: Result[]) {
     inherit(c, s)
     if (!u || !u.social || !u.reflection) continue
     const raw = u.reflection
+    if (raw.peak >= 55 || u.breakdowns || raw.pinned >= 3 || raw.alone)
+      write(c, s, c.day, 'After the fight', '“' + afterFight(s, c.seed, raw.peak, !!u.breakdowns) + '”')
     change(l, 'Quiet', Math.min(37, Math.round(raw.peak * 0.25 + raw.pinned + u.breakdowns * 11)))
     if (u.jams) change(l, 'Mastery', 25)
     if (raw.alone) change(l, 'Company', 15)
@@ -863,6 +882,14 @@ const privateTime: Record<Need, string[]> = {
     'I caught myself laughing at my own joke before I got to the end. Could use an audience.',
     'Stayed near the door a while in case anyone came by.',
     'I was going to ask someone to deal. I put the cards back.',
+    'Walked the yard twice hoping somebody would call me over.',
+    'Sat where I could see the door. Nobody I wanted came through it.',
+    'Started a letter and stopped when I realised I had nobody to read it to.',
+    'I offered to help with the washing up. The cook said the others had already done it.',
+    'I rehearsed a sentence I never got to say.',
+    'Left the lamp on in case somebody came looking. Nobody did.',
+    'I stood in the doorway of the mess until the talk moved on without me.',
+    'Counted the empty chairs and told myself it was only the hour.',
   ],
   Quiet: [
     'I shut the door and listened to the rain in the gutter until I could hear each drop.',
@@ -871,6 +898,14 @@ const privateTime: Record<Need, string[]> = {
     'I sat on the end of my bed and did absolutely nothing. It took some practice.',
     'Went through my pockets. Found an old ticket and spent the evening remembering the trip.',
     'There’s half an hour before the lamps go on when the whole yard is the colour of a photograph.',
+    'I counted the nails in the beam above my bunk until the talk in the next room died down.',
+    'Took my boots off and left them by the door so I would hear nobody coming.',
+    'Watched the stove settle. The last coal made a small sound and then the room was mine.',
+    'I walked to the fence and back without meeting anyone. That was the whole of the evening.',
+    'I folded the same shirt twice so my hands would have a job.',
+    'Sat with the door shut and listened until my own breathing slowed.',
+    'Wrote one true sentence and put the paper away.',
+    'I let the rain finish before I went back in.',
   ],
   Mastery: [
     'Put everything away in the dark. Then I found it all again by touch.',
@@ -879,6 +914,14 @@ const privateTime: Record<Need, string[]> = {
     'Took the loose stitch out of my sling and did it again. It sits flat now.',
     'Copied out the instructions in my own words. They’re a lot shorter now.',
     'Worked through the checks backwards. That’s how I found the one I’d been skipping.',
+    'Stripped the action on a cloth and named every part before I put it back.',
+    'Timed myself on a magazine change until the motion stopped feeling borrowed.',
+    'Drew the stoppage on a scrap of paper so I would see it sooner next time.',
+    'Sharpened the knife until the edge caught the lamp. Then I put it away.',
+    'Laid the kit out in the order I would need it if the lights went.',
+    'Practised the stoppage until the click stopped sounding like a verdict.',
+    'Rewound a dressing the way they taught us, then did it again slower.',
+    'I checked the sights against a nail in the wall until the picture sat still.',
   ],
   Purpose: [
     'I’ve made a list of jobs that would be worth coming here for. Keeping it folded up in my pocket.',
@@ -886,13 +929,66 @@ const privateTime: Record<Need, string[]> = {
     'I tried to think of something that’ll still be here after we leave.',
     'I used to know what to say when people asked me why I signed on.',
     'I’m keeping a tally of the days when we leave something standing.',
+    'Mended a strap for a man who had not asked. Left it on his bunk.',
+    'Wrote down the names of the places we held, so the day would not vanish.',
+    'Walked the stores and put back what somebody had left in the wrong bin.',
+    'I asked myself who would notice if I did the job properly. Then I did it anyway.',
+    'Copied the duty roster so the next man would not have to guess.',
+    'Sat with a man on the ward until he fell asleep. That was the job.',
+    'I put the map back where the others would find it in the dark.',
+    'Wrote the names of the living first. Then the rest.',
   ],
 }
-const breaking: Record<Need, string> = {
-  Company: 'I spent all day trying to get someone to notice I wasn’t speaking.',
-  Quiet: 'If one more man asks whether I’m all right I’ll give him the whole answer.',
-  Mastery: 'I’m going to do the checks again. I don’t trust myself to have done them.',
-  Purpose: 'I used to be able to look at the pay book and tell you why I was here.',
+const breaking: Record<Need, string[]> = {
+  Company: [
+    'I spent all day trying to get someone to notice I wasn’t speaking.',
+    'I kept a seat free and nobody took it.',
+    'If I go another night like this I will start talking to the stove.',
+    'I can hear them laughing through the wall. I am not in it.',
+    'Somebody has to notice. I am tired of being the one who waits.',
+  ],
+  Quiet: [
+    'If one more man asks whether I’m all right I’ll give him the whole answer.',
+    'There is nowhere left in this hut where a man can hear himself think.',
+    'I need one hour with the door shut or I will say something I cannot take back.',
+    'Every kindness today has felt like another question.',
+    'I am holding the day in my teeth. Do not ask me to smile.',
+  ],
+  Mastery: [
+    'I’m going to do the checks again. I don’t trust myself to have done them.',
+    'My hands know the drill. My head keeps asking if I skipped a step.',
+    'I would rather strip the rifle again than admit I am no longer sure of it.',
+    'If the kit fails me I have nothing left to trust.',
+    'I keep finding a fault that was not there yesterday.',
+  ],
+  Purpose: [
+    'I used to be able to look at the pay book and tell you why I was here.',
+    'The work still gets done. I cannot tell you what it is for.',
+    'If this is all the day amounts to, I want somebody to say so plainly.',
+    'I signed on for a reason. I cannot find it in this room.',
+    'Tell me the work mattered. I need to hear it from somebody else.',
+  ],
+}
+function afterFight(s: Soldier, seed: number, peak: number, broke: boolean) {
+  const id = identityOf(s, seed)
+  if (broke) return 'I came apart out there. I would rather the others heard it from me.'
+  if (id.values.includes('Privacy')) return 'I kept the worst of it to myself. It is still here.'
+  if (id.facets.Warmth >= 64) return 'I wanted someone to ask how it went. Nobody did, so I sat with it.'
+  if (id.values.includes('Courage') && peak >= 70)
+    return 'I went forward. I am still asking myself whether that was enough.'
+  if (id.values.includes('Fairness')) return 'I keep going over who was left exposed and who was not.'
+  if (id.values.includes('Craft')) return 'I went back over the kit. The kit was not the trouble.'
+  if (id.values.includes('Loyalty')) return 'I counted heads on the way back and kept counting after.'
+  if (id.likes.includes('quiet evenings') || id.likes.includes('rain'))
+    return 'I need the room quiet before I can put the day down.'
+  if (id.habits?.includes('pipe smoke') || id.habits?.includes('woodsmoke'))
+    return 'I went outside until the smoke gave me something else to watch.'
+  if (id.habits?.includes('fishing') || id.habits?.includes('birds'))
+    return 'I kept looking for still water. There was none, so I sat with the noise.'
+  if (id.facets.Candor >= 64) return 'It went badly. I would rather say that than dress it up.'
+  if (id.facets.Pride >= 64) return 'I keep asking whether they saw me hesitate.'
+  if (peak >= 80) return 'I can still hear it. The yard is too ordinary for what just happened.'
+  return 'The fight is over. My hands have not been told yet.'
 }
 function strongestWant(c: Company, s: Soldier, l: Life) {
   const score = (k: Need) => l.wants[k] + needBias(s, k, c.seed) * 3
@@ -1030,7 +1126,13 @@ function pressure(c: Company, s: Soldier, day: number) {
         s,
         day,
         'At the limit · ' + want,
-        '“' + breaking[want] + '” Strain ' + before + ' → ' + state.strain + '.',
+        '“' +
+          breaking[want][(s.id + day) % breaking[want].length] +
+          '” Strain ' +
+          before +
+          ' → ' +
+          state.strain +
+          '.',
         undefined,
         true,
       )

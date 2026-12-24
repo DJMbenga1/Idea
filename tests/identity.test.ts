@@ -3,11 +3,14 @@ import { test } from 'node:test'
 import { createCompany, hire, loadCompany, offers, settle, type Company } from '../src/campaign'
 import {
   compatibility,
+  distressManner,
   identityOf,
+  innerLife,
   makeIdentity,
   needBias,
   sharedTaste,
   shiftFacet,
+  tastes,
 } from '../src/identity'
 import { evenings, keep, shareTable } from '../src/lives'
 import { exchange } from '../src/social'
@@ -227,6 +230,27 @@ test('a man who holds courage keeps a field judgment of cover', () => {
   settle(c, b)
   assert.ok(c.files[0].life!.log.some((e) => e.title.startsWith('Judged by courage')))
   assert.ok(c.files[0].life!.keepsakes?.some((row) => row.peer === 1 && row.kind === 'Field act'))
+})
+
+test('personality notes describe manner, tastes and how he carries a hard day', () => {
+  const c = company(44)
+  const s = c.team[0]
+  s.identity = {
+    facets: { Warmth: 28, Candor: 70, Pride: 40, Steadfastness: 72, Curiosity: 36 },
+    values: ['Privacy', 'Craft'],
+    likes: ['fishing', 'puzzles'],
+    dislike: 'football',
+  }
+  assert.ok(tastes.includes('fishing'))
+  assert.ok(tastes.includes('harmonica'))
+  assert.match(innerLife(s, c.seed), /fishing/)
+  assert.match(distressManner(s, c.seed), /himself/)
+  assert.ok(needBias(s, 'Quiet', c.seed) > 0)
+  assert.ok(needBias(s, 'Mastery', c.seed) > 0)
+  const made = makeIdentity(s, c.seed)
+  assert.equal(made.habits?.length, 2)
+  assert.ok(made.habits!.every((taste) => tastes.includes(taste)))
+  assert.ok(!made.likes.includes(made.habits![0]))
 })
 
 test('a settled battle records identity on the briefing copy', () => {

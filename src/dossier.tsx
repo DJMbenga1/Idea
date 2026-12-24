@@ -30,8 +30,10 @@ import {
   describeImpression,
   facetLabels,
   facets,
+  distressManner,
   identityOf,
   identityText,
+  innerLife,
   needNote,
   sharedTaste,
   sharedValue,
@@ -932,13 +934,18 @@ function Temperament({ s, f, open, ui, active }: Props) {
         }) && <small>Gold marks the manner he arrived with.</small>}
         <p className="identityTastes">
           Holds {identityOf(s, ui.c.seed).values.join(' and ').toLowerCase()}. Likes{' '}
-          {identityOf(s, ui.c.seed).likes.join(' and ')}. Little patience for{' '}
-          {identityOf(s, ui.c.seed).dislike}.
+          {identityOf(s, ui.c.seed).likes.join(' and ')}.
+          {identityOf(s, ui.c.seed).habits
+            ? ' Keeps ' + identityOf(s, ui.c.seed).habits!.join(' and ') + '.'
+            : ''}{' '}
+          Little patience for {identityOf(s, ui.c.seed).dislike}.
         </p>
         <p className="identityTastes">
           {valueText[identityOf(s, ui.c.seed).values[0]]} {valueText[identityOf(s, ui.c.seed).values[1]]}
         </p>
         {needNote(s, ui.c.seed) && <p className="identityTastes">{needNote(s, ui.c.seed)}</p>}
+        <p className="identityTastes">{innerLife(s, ui.c.seed)}</p>
+        <p className="identityTastes">{distressManner(s, ui.c.seed)}</p>
         <button className="fileLink" onClick={() => open('Relationships')}>
           {partner ? 'Partner · ' + partner.name : 'View relationships'} ↗
         </button>

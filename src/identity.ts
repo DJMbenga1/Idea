@@ -1,5 +1,6 @@
-// Each soldier keeps a private identity: social facets, two held values and
-// personal tastes. Generation is stable for a service number and company seed.
+// Each soldier keeps a private identity: social facets, two held values,
+// personal tastes and quieter habits. Generation is stable for a service
+// number and company seed.
 // Battle code reads only the copy frozen at briefing.
 import { clamp, last, random, temperaments, type Soldier } from './model'
 
@@ -38,6 +39,18 @@ export const tastes = [
   'letters from home',
   'target practice',
   'the workshop',
+  'fishing',
+  'birds',
+  'sketches',
+  'harmonica',
+  'football',
+  'pipe smoke',
+  'river swimming',
+  'puzzles',
+  'boot care',
+  'woodsmoke',
+  'old newspapers',
+  'pocket knives',
 ] as const
 export type Taste = (typeof tastes)[number]
 export type Identity = {
@@ -45,6 +58,7 @@ export type Identity = {
   values: [Value, Value]
   likes: [Taste, Taste]
   dislike: Taste
+  habits?: [Taste, Taste]
   initial?: Facets
 }
 export type Impression = {
@@ -108,10 +122,16 @@ export function makeIdentity(s: Soldier, seed = 0): Identity {
     })
     .sort((a, b) => b.score - a.score || a.value.localeCompare(b.value))
   const held: [Value, Value] = [ranked[0].value, ranked[1].value]
-  const pool = tastes.slice()
+  // The first fourteen tastes keep the same likes a company already generated.
+  // Later tastes are private habits, drawn after those picks.
+  const pool = tastes.slice(0, 14)
   const pick = () => pool.splice(Math.floor(rand() * pool.length), 1)[0]
   const likes: [Taste, Taste] = [pick(), pick()]
-  return { facets, values: held, likes, dislike: pick(), initial: { ...facets } }
+  const dislike = pick()
+  const habitsPool = tastes.slice(14)
+  const habit = () => habitsPool.splice(Math.floor(rand() * habitsPool.length), 1)[0]
+  const habits: [Taste, Taste] = [habit(), habit()]
+  return { facets, values: held, likes, dislike, habits, initial: { ...facets } }
 }
 
 export function identityOf(s: Soldier, seed = 0): Identity {
@@ -159,7 +179,50 @@ export function supperTalk(s: Soldier, v: Soldier, seed = 0) {
   if (a.facets.Warmth <= 36) lines.push('I stayed for the food. The talk was extra.')
   if (a.facets.Curiosity >= 64)
     lines.push('I asked where he learned his trade. He told me more than I expected.')
+  if (a.facets.Pride >= 66) lines.push('I waited to see whether he would ask after my work first.')
+  if (a.facets.Steadfastness >= 66)
+    lines.push('I kept my word about sitting with him, even when the talk ran thin.')
+  if (b.facets.Warmth >= 66) lines.push('He made room on the bench before I had to ask.')
+  if (b.facets.Warmth <= 34) lines.push('He ate quickly and left the rest of the table to itself.')
+  for (const taste of a.likes) lines.push(tasteLine(taste))
+  for (const taste of a.habits ?? []) lines.push(tasteLine(taste))
+  if (a.habits && b.habits?.some((taste) => a.habits!.includes(taste)))
+    lines.push('We both keep the same small habit. Neither of us had to explain it.')
+  if (a.facets.Pride <= 36) lines.push('I let him finish the story even when I knew the ending.')
+  if (a.facets.Candor <= 36)
+    lines.push('I left the hard part unsaid and asked after his people instead.')
+  if (b.facets.Curiosity >= 64) lines.push('He asked one more question after I thought we were done.')
+  if (b.facets.Steadfastness >= 66) lines.push('He remembered a promise I had already put out of mind.')
   return lines
+}
+
+const tasteLines: Record<Taste, string> = {
+  'black coffee': 'I nursed the coffee and let the talk go round me.',
+  cards: 'We played a hand with the bent deck. I remembered who cheated last time.',
+  maps: 'I traced a road with a thumbnail and he named the villages I had missed.',
+  'radio repair': 'We argued about a loose aerial until the set finally answered.',
+  'quiet evenings': 'We let the mess empty before either of us said much.',
+  rain: 'We listened to the rain on the tin and called it a conversation.',
+  cooking: 'I asked how the cook had ruined the onions. He had a theory.',
+  chess: 'We set the pieces up and then talked over the board instead.',
+  'old songs': 'He hummed something from home. I knew the second verse.',
+  'night watches': 'We compared the hours we hate most. Mine is just before dawn.',
+  carving: 'I showed him the half-finished bird in my pocket.',
+  'letters from home': 'I read him one line from a letter and kept the rest.',
+  'target practice': 'We talked about groups on paper as if paper could shoot back.',
+  'the workshop': 'He asked what I would mend first if the bench were free.',
+  fishing: 'We talked about still water as if the war were on the far bank.',
+  birds: 'He named a bird I had only heard. I kept the name.',
+  sketches: 'I showed him a sketch of the yard. He said the chimney was wrong.',
+  harmonica: 'Somebody down the hut started a tune. We both stopped to hear the end.',
+  football: 'We argued about a match neither of us had seen.',
+  'pipe smoke': 'He offered the tin. I took a fill and we watched the smoke.',
+  'river swimming': 'We talked about cold water and the summer before this one.',
+  puzzles: 'He had a folded puzzle from a paper. We finished it between us.',
+  'boot care': 'I worked dubbin into a seam while he told me about his old pair.',
+  woodsmoke: 'The stove caught properly. For a minute the room smelled like a kitchen.',
+  'old newspapers': 'He passed me a paper three weeks late. We read the scores anyway.',
+  'pocket knives': 'We compared blades. His was older. Mine held a better edge.',
 }
 
 export function strongestFacet(id: Identity): Facet {
@@ -183,6 +246,7 @@ export function identityText(id: Identity) {
     id.likes[0] +
     ' and ' +
     id.likes[1] +
+    (id.habits ? '. Keeps ' + id.habits[0] + ' and ' + id.habits[1] : '') +
     '. Has little patience for ' +
     id.dislike +
     '.'
@@ -278,6 +342,74 @@ export function needBias(s: Soldier, need: 'Company' | 'Quiet' | 'Mastery' | 'Pu
     id.values.includes('Fellowship')
     ? 1
     : 0
+}
+
+export function tasteLine(taste: Taste) {
+  return tasteLines[taste]
+}
+
+export function innerLife(s: Soldier, seed = 0) {
+  const id = identityOf(s, seed)
+  const notes: string[] = []
+  if (id.facets.Warmth >= 62) notes.push('He notices who is eating alone and will cross a room for it.')
+  else if (id.facets.Warmth <= 38) notes.push('He keeps a little distance, even from men he trusts.')
+  if (id.facets.Candor >= 62) notes.push('He says the awkward thing and then waits to see who flinches.')
+  else if (id.facets.Candor <= 38) notes.push('He softens bad news until it is almost a kindness.')
+  if (id.facets.Pride >= 62)
+    notes.push('He keeps a private score of credit, slights and who was asked first.')
+  else if (id.facets.Pride <= 38) notes.push('He lets another man take the credit if the work got done.')
+  if (id.facets.Steadfastness >= 62)
+    notes.push('A promise stays in view long after the others have moved on.')
+  else if (id.facets.Steadfastness <= 38)
+    notes.push('He can put a slight down if the next day asks something useful of him.')
+  if (id.facets.Curiosity >= 62)
+    notes.push('He asks after other people’s work, homes and unfinished stories.')
+  else if (id.facets.Curiosity <= 38) notes.push('He does not press a man for more than he offers.')
+  notes.push('When the day is hard, he reaches first for ' + id.likes[0] + '.')
+  if (id.habits) notes.push('In quieter hours he keeps to ' + id.habits[0] + ' and ' + id.habits[1] + '.')
+  if (id.facets.Warmth >= 50 && id.facets.Warmth < 62)
+    notes.push('He will sit with a man he knows, and wait to be asked by a stranger.')
+  if (id.facets.Pride >= 50 && id.facets.Pride < 62)
+    notes.push('He notices credit, then usually lets the matter drop.')
+  return notes.join(' ')
+}
+
+export function distressManner(s: Soldier, seed = 0) {
+  const id = identityOf(s, seed)
+  const held =
+    id.values.includes('Privacy') || id.facets.Warmth <= 36
+      ? 'He keeps the worst of a hard day to himself until someone he trusts asks twice.'
+      : id.values.includes('Fellowship') || id.facets.Warmth >= 64
+        ? 'A hard day sits worse when he has to carry it alone. Company steadies him.'
+        : id.values.includes('Courage')
+          ? 'He judges himself by whether he went forward, and a hesitation stays with him.'
+          : id.values.includes('Fairness')
+            ? 'He turns a hard day over until he knows who was treated squarely.'
+            : id.values.includes('Craft')
+              ? 'He goes back to the kit and the checks when the day will not leave him alone.'
+              : id.values.includes('Loyalty')
+                ? 'He measures a hard day by who stood with him and who was left behind.'
+                : id.facets.Candor >= 64
+                  ? 'He will say the day went badly, then go quiet until someone answers him straight.'
+                  : id.facets.Steadfastness >= 64
+                    ? 'A hard day stays with him. He does not put it down just because the others have.'
+                    : 'He carries a hard day quietly and looks for ordinary work to put his hands to.'
+  const habit = id.habits?.[0]
+  if (habit === 'pipe smoke' || habit === 'woodsmoke')
+    return held + ' Afterwards he takes it outside, where the smoke gives him something to watch.'
+  if (habit === 'fishing' || habit === 'birds' || habit === 'river swimming')
+    return held + ' He looks for still water or a birdcall before he will talk about it.'
+  if (habit === 'harmonica' || habit === 'old newspapers' || habit === 'sketches')
+    return held + ' He puts his hands to ' + habit + ' until the day loosens.'
+  if (habit === 'puzzles' || habit === 'boot care' || habit === 'pocket knives')
+    return held + ' He goes back to ' + habit + ' when talk will not help.'
+  if (habit === 'football')
+    return held + ' He would rather kick a ball about than sit with the day.'
+  if (id.values.includes('Fairness') && !held.includes('squarely'))
+    return held + ' He still wants to know who was treated squarely.'
+  if (id.values.includes('Loyalty') && !held.includes('stood with him'))
+    return held + ' He keeps count of who stood with him.'
+  return held
 }
 
 export function needNote(s: Soldier, seed = 0) {
