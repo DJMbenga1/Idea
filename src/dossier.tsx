@@ -27,6 +27,7 @@ import {
 } from './social'
 import {
   compatibility,
+  describeImpression,
   facetLabels,
   facets,
   identityOf,
@@ -902,7 +903,9 @@ function Temperament({ s, f, open, ui, active }: Props) {
         )}
         <h3>Manner, values and tastes</h3>
         {facets.map((k) => {
-          const n = identityOf(s, ui.c.seed).facets[k]
+          const id = identityOf(s, ui.c.seed)
+          const n = id.facets[k]
+          const initial = id.initial?.[k] ?? n
           const [low, high, explanation] = facetLabels[k]
           return (
             <div className="characterScale" key={k} title={explanation}>
@@ -911,13 +914,19 @@ function Temperament({ s, f, open, ui, active }: Props) {
                 <span>{low}</span>
                 <i>
                   <i style={{ left: n + '%' }} />
+                  {initial !== n && <em style={{ left: initial + '%' }} />}
                 </i>
                 <span>{high}</span>
                 <strong>{n}</strong>
               </div>
+              {initial !== n && <small>Change {signed(n - initial)}</small>}
             </div>
           )
         })}
+        {facets.some((k) => {
+          const id = identityOf(s, ui.c.seed)
+          return (id.initial?.[k] ?? id.facets[k]) !== id.facets[k]
+        }) && <small>Gold marks the manner he arrived with.</small>}
         <p className="identityTastes">
           Holds {identityOf(s, ui.c.seed).values.join(' and ').toLowerCase()}. Likes{' '}
           {identityOf(s, ui.c.seed).likes.join(' and ')}. Little patience for{' '}
@@ -1134,6 +1143,16 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                       : 'They can work in the same room'}
                   {taste ? ' · both like ' + taste : ''}
                   {value ? ' · both hold ' + value.toLowerCase() : ''}.
+                </p>
+              )
+            })()}
+            {(() => {
+              const heard = c.files[s.id]?.life?.impressions?.find((row) => row.peer === v.id)
+              if (!heard) return null
+              return (
+                <p className="identityFit">
+                  {heard.via.length > 1 ? 'Heard' : 'Noticed'} ·{' '}
+                  {describeImpression(() => last(v), heard)}.
                 </p>
               )
             })()}

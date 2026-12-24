@@ -47,7 +47,9 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 **Who they are.** Each operator now keeps a stable identity beside the four combat traits. Five manner facets — Warmth, Candor, Pride, Steadfastness and Curiosity — plus two held values and personal tastes. Open **Personnel → Profile → Personality** to read them. The same notes appear on the printed service record.
 
-**Evenings and gossip.** Compatibility from shared values, shared tastes and clashing manners changes who sits together, who pulls up a third chair and who can join a clique. After supper a man notices the other person’s strongest manner and may pass that impression on. A reserved listener can refuse the story. Second-hand impressions travel into the next briefing.
+**Evenings and gossip.** Compatibility from shared values, shared tastes and clashing manners changes who sits together, who pulls up a third chair and who can join a clique. After supper a man notices the other person’s strongest manner and may pass that impression on. A reserved listener can refuse the story. Second-hand impressions travel into the next briefing. Shared tastes and values colour the supper talk. Held values also colour how a man takes a field story: Courage, Fairness and Loyalty each weigh the acts they care about.
+
+**Manner can change.** Sitting with someone who shares a taste or a value can leave a man a little more open. A proud man who keeps meeting a disliked taste can grow more protective of his standing. Curiosity rises when he keeps asking after people. Each facet stays within twelve points of the manner he arrived with. Gold marks on **Personality** show that starting manner. **Relationships** records what he has noticed or heard about the other person.
 
 **In the field.** New battles use v0.32.0. Warmth makes a willing soldier look a little farther for a busy teammate. Curiosity can add a short extra look at uncertain ground. Saved battles keep the rules they were recorded with. Older companies receive a stable identity on load without rewriting a mission already in progress.
 

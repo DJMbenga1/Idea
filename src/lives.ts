@@ -13,7 +13,12 @@ import {
   describeImpression,
   hearsayPull,
   identityOf,
+  sharedTaste,
+  sharedValue,
+  shiftFacet,
   strongestFacet,
+  supperTalk,
+  tasteFriction,
   type Impression,
 } from './identity'
 import type { Unit } from './sim'
@@ -287,8 +292,20 @@ function passStory(c: Company, a: Soldier, b: Soldier, t: Tale, day: number) {
   const trust = reputation(b, a.id)
   const loyalty = affinity(b, t.subject)
   const bias = (positive(t.act) ? 1 : -1) * Math.floor(loyalty / 12)
+  const held = identityOf(b, c.seed).values
+  const creed =
+    (held.includes('Courage') &&
+    (t.act === 'Cover held' || t.act === 'Carried out' || t.act === 'Cover lost')
+      ? positive(t.act)
+        ? 1
+        : -1
+      : 0) +
+    (held.includes('Fairness') && (t.act === 'Friendly fire' || t.act === 'Cover lost') ? -1 : 0) +
+    (held.includes('Loyalty') && affinity(b, t.subject) >= 40 ? (positive(t.act) ? 1 : -1) : 0)
   const force =
-    Math.round((trust - 25) / 8 + (b.character!.Cooperation - 50) / 20 + bias) - (t.via.length - 1) * 2
+    Math.round((trust - 25) / 8 + (b.character!.Cooperation - 50) / 20 + bias) -
+    (t.via.length - 1) * 2 +
+    creed
   const claim = describeTale(c, t)
   if (force < 2 || trust < 40) {
     write(
@@ -487,6 +504,8 @@ export function shareTable(c: Company, a: Soldier, b: Soldier, day: number, grou
   if (heardB) passImpression(c, b, a, heardB, day)
   notice(c, a, b, day)
   notice(c, b, a, day)
+  season(c, a, b, day)
+  season(c, b, a, day)
   if (!teach(c, a, b, day)) teach(c, b, a, day)
   for (const [s, v] of [
     [a, b],
@@ -494,7 +513,7 @@ export function shareTable(c: Company, a: Soldier, b: Soldier, day: number, grou
   ]) {
     confide(c, s, v, day)
     fulfil(c, s, day, 'Company', 38, 'Shared a table with ' + last(v) + '.')
-    write(c, s, day, 'After supper · ' + last(v), supperLine(keep(c, s), s, v, day), v.id)
+    write(c, s, day, 'After supper · ' + last(v), supperLine(keep(c, s), s, v, day, c.seed), v.id)
     saveSeat(c, s, v, day)
   }
 }
@@ -513,9 +532,26 @@ function freshLine(l: Life, lines: string[], offset: number) {
   }
   return best
 }
-function supperLine(l: Life, s: Soldier, v: Soldier, day: number) {
-  const lines =
-    affinity(s, v.id) > 40
+function season(c: Company, s: Soldier, v: Soldier, day: number) {
+  if ((day + s.id + v.id) % 3) return
+  const self = identityOf(s, c.seed),
+    other = identityOf(v, c.seed)
+  const move = (k: Parameters<typeof shiftFacet>[2], amount: number, line: string) => {
+    if (!shiftFacet(s, c.seed, k, amount)) return
+    write(c, s, day, 'Manner · ' + k, line, v.id)
+  }
+  if (sharedTaste(self, other) || sharedValue(self, other))
+    move('Warmth', 1, 'Sitting with ' + last(v) + ' left him a little more open.')
+  else if (tasteFriction(self, other) && self.facets.Pride >= 55)
+    move('Pride', 1, last(v) + ' rubbed him the wrong way. He kept score of it.')
+  if (self.facets.Curiosity >= 50)
+    move('Curiosity', 1, 'He asked after ' + last(v) + ' and kept the answer.')
+}
+function supperLine(l: Life, s: Soldier, v: Soldier, day: number, seed = 0) {
+  const personal = supperTalk(s, v, seed)
+  const lines = [
+    ...personal,
+    ...(affinity(s, v.id) > 40
       ? [
           'Halfway through I realised we’d been sitting in silence for ten minutes. I didn’t mind.',
           'He gave me the crisp bit off the bottom of the pan. He knows.',
@@ -531,7 +567,8 @@ function supperLine(l: Life, s: Soldier, v: Soldier, day: number) {
           'We had an argument about the proper way to cook an onion. Just what I needed.',
           'We drew the streets where we grew up in spilled salt. The cook made us sweep it up.',
           'He asked what I was like before I came here. I had to think a bit.',
-        ]
+        ]),
+  ]
   return '“' + freshLine(l, lines, day + s.id * 7 + v.id * 3) + '”'
 }
 

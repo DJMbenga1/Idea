@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createCompany, hire, loadCompany, offers, settle, type Company } from '../src/campaign'
-import { compatibility, identityOf, makeIdentity, sharedTaste } from '../src/identity'
+import { compatibility, identityOf, makeIdentity, sharedTaste, shiftFacet } from '../src/identity'
 import { evenings, keep, shareTable } from '../src/lives'
 import { campaignRules, type Plan } from '../src/model'
 import { daylight } from '../src/environment'
@@ -116,6 +116,46 @@ test('warmth can send a detached soldier to watch a busy teammate under v0.32.0 
     if (b.revision >= 57) assert.equal(chooseWatch(b, u, false)?.ally, v.s.id)
     else assert.equal(chooseWatch(b, u, false), undefined)
   }
+})
+
+test('shared tastes colour supper talk', () => {
+  const c = company(44)
+  const [a, b, d] = c.team
+  a.identity = {
+    facets: { Warmth: 70, Candor: 40, Pride: 30, Steadfastness: 55, Curiosity: 80 },
+    values: ['Fellowship', 'Craft'],
+    likes: ['maps', 'black coffee'],
+    dislike: 'cards',
+    initial: { Warmth: 70, Candor: 40, Pride: 30, Steadfastness: 55, Curiosity: 80 },
+  }
+  b.identity = {
+    facets: { Warmth: 66, Candor: 42, Pride: 28, Steadfastness: 50, Curiosity: 74 },
+    values: ['Fellowship', 'Loyalty'],
+    likes: ['maps', 'rain'],
+    dislike: 'chess',
+    initial: { Warmth: 66, Candor: 42, Pride: 28, Steadfastness: 50, Curiosity: 74 },
+  }
+  d.identity = {
+    facets: { Warmth: 22, Candor: 80, Pride: 84, Steadfastness: 40, Curiosity: 48 },
+    values: ['Courage', 'Privacy'],
+    likes: ['cards', 'target practice'],
+    dislike: 'maps',
+    initial: { Warmth: 22, Candor: 80, Pride: 84, Steadfastness: 40, Curiosity: 48 },
+  }
+  for (const day of [1, 2, 3, 4, 5, 6]) shareTable(c, a, b, day)
+  assert.ok(c.files[a.id].life!.log.some((e) => e.detail.includes('maps')))
+  assert.ok(compatibility(a, b, c.seed) > compatibility(a, d, c.seed))
+})
+
+test('manner drifts within a narrow band and older identities receive an initial mark', () => {
+  const c = company(19)
+  const s = c.team[0]
+  const start = identityOf(s, c.seed).facets.Warmth
+  for (let i = 0; i < 20; i++) shiftFacet(s, c.seed, 'Warmth', 1)
+  assert.equal(s.identity!.facets.Warmth, Math.min(92, start + 12))
+  delete s.identity!.initial
+  const loaded = loadCompany(JSON.stringify(c))
+  assert.deepEqual(loaded.team[0].identity!.initial, loaded.team[0].identity!.facets)
 })
 
 test('a settled battle records identity on the briefing copy', () => {

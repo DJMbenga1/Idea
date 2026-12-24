@@ -45,6 +45,7 @@ export type Identity = {
   values: [Value, Value]
   likes: [Taste, Taste]
   dislike: Taste
+  initial?: Facets
 }
 export type Impression = {
   peer: number
@@ -101,7 +102,7 @@ export function makeIdentity(s: Soldier, seed = 0): Identity {
   const pool = tastes.slice()
   const pick = () => pool.splice(Math.floor(rand() * pool.length), 1)[0]
   const likes: [Taste, Taste] = [pick(), pick()]
-  return { facets, values: held, likes, dislike: pick() }
+  return { facets, values: held, likes, dislike: pick(), initial: { ...facets } }
 }
 
 export function identityOf(s: Soldier, seed = 0): Identity {
@@ -109,7 +110,47 @@ export function identityOf(s: Soldier, seed = 0): Identity {
 }
 
 export function ensureIdentity(s: Soldier, seed = 0) {
-  return (s.identity ??= makeIdentity(s, seed))
+  const id = (s.identity ??= makeIdentity(s, seed))
+  id.initial ??= { ...id.facets }
+  return id
+}
+
+export function shiftFacet(s: Soldier, seed: number, k: Facet, amount: number) {
+  const id = ensureIdentity(s, seed)
+  const from = id.facets[k]
+  const origin = id.initial![k]
+  const to = clamp(from + amount, Math.max(8, origin - 12), Math.min(92, origin + 12))
+  id.facets[k] = to
+  return to - from
+}
+
+export function supperTalk(s: Soldier, v: Soldier, seed = 0) {
+  const a = identityOf(s, seed),
+    b = identityOf(v, seed)
+  const lines: string[] = []
+  const taste = sharedTaste(a, b)
+  if (taste) lines.push('We got onto ' + taste + '. The mess felt smaller for a while.')
+  if (a.likes.includes(b.dislike))
+    lines.push('I mentioned ' + b.dislike + '. He let me finish, then changed the subject.')
+  if (b.likes.includes(a.dislike))
+    lines.push('He started on ' + a.dislike + '. I stayed for the rest of the plate.')
+  const value = sharedValue(a, b)
+  if (value)
+    lines.push('We agreed, without saying it, that ' + value.toLowerCase() + ' still counts here.')
+  const clash = valueClash(a, b)
+  if (clash)
+    lines.push(
+      'He holds ' +
+        clash[a.values.includes(clash[0]) ? 1 : 0].toLowerCase() +
+        '. I hold ' +
+        clash[a.values.includes(clash[0]) ? 0 : 1].toLowerCase() +
+        '. We left it there.',
+    )
+  if (b.facets.Candor >= 66) lines.push('He said the thing the rest of the table was thinking.')
+  if (a.facets.Warmth <= 36) lines.push('I stayed for the food. The talk was extra.')
+  if (a.facets.Curiosity >= 64)
+    lines.push('I asked where he learned his trade. He told me more than I expected.')
+  return lines
 }
 
 export function strongestFacet(id: Identity): Facet {
