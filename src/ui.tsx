@@ -6,7 +6,7 @@ import { radioFix } from './deployment'
 import { clients, factions, groups } from './factions'
 import { sites } from './sites'
 import { PreparationPanel } from './preparation'
-import { routeRisk } from './missionRoute'
+import { circleBrief, routeRisk } from './missionRoute'
 import { DeploymentBoard, FieldBrief, RouteBrief } from './deploymentBoard'
 import { clearancePay, roadReport } from './frontline'
 import { FieldReview } from './fieldReview'
@@ -852,7 +852,7 @@ export function Planning({
                     : plan.operation.signal
                       ? 'Clear the first stop. Use an unpinned operator.'
                       : 'Clear each stop with an unpinned operator.'}{' '}
-                  Enemy wins after 12s alone.
+                  {circleBrief(plan)}
                 </>
               ) : m.task ? (
                 <>
@@ -861,11 +861,13 @@ export function Planning({
                 </>
               ) : m.defend ? (
                 <b>
-                  Hold for 60s or defeat the patrol. They win after {captureTime}s alone in the zone.
+                  Hold the western circle for 60s or defeat the patrol. They win after {captureTime}s
+                  alone.
                 </b>
               ) : (
                 <b>
-                  Hold the zone alone for {extendedCaptureTime}s or defeat the patrol. No time limit.
+                  Hold the middle circle alone for {extendedCaptureTime}s or defeat the patrol. No
+                  time limit.
                 </b>
               )}
             </p>

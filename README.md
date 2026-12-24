@@ -43,6 +43,10 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 [Campaign progression audit and balance notes](PROGRESSION.md)
 
+## Campaign v0.11.12 · Fair circles
+
+Circle objectives now follow one of three roles. Opening capture keeps the circle in the middle. Defence contracts keep every circle on ground the squad can hold, and the patrol still wins by taking a circle for 12 seconds. Assault contracts place the circles toward the patrol. The patrol has to defend those circles, and holding one no longer ends the mission. Signed routes and battles already in progress keep their original checkpoints and capture rules.
+
 ## Combat v0.37.0 · Lasting wounds
 
 **In the field.** New battles use v0.37.0. Manner in the field from v0.36.0 and wound control from v0.35.0 stay in place. A soldier does not always feel a wound at once: a graze can go unnoticed for a few seconds, and the pain and flinch wait with it, while a severe hit or a lost limb is felt almost immediately. Self-aid waits until the wound is felt. Nearby teammates can see bleeding, a limp or a guarded arm even before the wounded man notices, and they can treat a walking wounded man. A hit to the face or skull can damage one or both eyes. Lost sight on one side cuts that half of the field of view. Blindness shortens recognition to close range, slows movement, sharpens hearing and keeps the soldier near a teammate. A soldier who loses an arm can stay in the fight one-handed, with a slower reload, a shorter throw and no drag. A soldier who loses a leg falls, then crawls and fires prone once bleeding is controlled, and cannot climb stairs. Missing limbs stay visible on the figure, a lost leg no longer plants a boot while crawling, and a blinded soldier reaches a hand forward while moving. Inspector **Condition** shows whether a wound is still unfelt, and **Sight** records eye damage.
@@ -274,9 +278,11 @@ Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Ch
 
 The two opening patrols teach capture. Aircrew jobs use beacons and the ambulance. Other campaign contracts now use two or three checkpoints. Review the ground and the work time at each stop before deployment. The first zone starts at least 20 metres beyond the gold strip. The generator keeps checkpoint centres at least 28 metres apart and checks for connected ground around the site's roads, tracks, buildings, cover and slopes.
 
+**Circle roles.** Capture puts the circle in the middle so both sides can fight for it. A defence keeps every circle on ground the squad can hold, and only the patrol can take those circles. An assault puts the circles toward the patrol, which must defend them. Holding an assault circle does not award the patrol the mission.
+
 **Read the survey.** Green dashes give the order of work. A gold line from A to C means a shortcut is available. Finish A by the listed time to bypass B. Miss the window and the squad has to complete B as well. High-risk routes and second-day deployments require all three stops.
 
-**Protect the operator.** At least one operator must be in the circle, unpinned and free to work. For either side to count, the ground-floor walk to the marker must be nine metres or less. Closed doors and walls block access. Clear the patrol from the circle except when recording a signal. The enemy wins after 12 seconds alone. Only village incursions carry across stops. On fresh ground a patrol with reserves can counterattack as you finish A. A returning patrol retains its own relief schedule. Check the roster for the active task and the clock. Hold remains in effect until you change orders. Clearing the patrol still leaves the work to do.
+**Protect the operator.** At least one operator must be in the circle, unpinned and free to work. For either side to count, the ground-floor walk to the marker must be nine metres or less. Closed doors and walls block access. Clear the patrol from the circle except when recording a signal. On capture and defence, the enemy wins after 12 seconds alone. On an assault, the patrol can delay the work by holding the circle, and the squad still has to finish the stops. Only village incursions carry across stops. On fresh ground a patrol with reserves can counterattack as you finish A. A returning patrol retains its own relief schedule. Check the roster for the active task and the clock. Hold remains in effect until you change orders. Clearing the patrol still leaves the work to do.
 
 | Assignment | Field objective |
 | --- | --- |
@@ -295,7 +301,7 @@ The two opening patrols teach capture. Aircrew jobs use beacons and the ambulanc
 
 Demolition raids and supply drops enter the contract pool on day four. Road interception and Signal hunt join on day eight. Vehicles, cargo and charges are represented by map objectives, radio calls and timers. The carrier, protective detail and wounded aircrew are individual soldiers. Past recordings and battles already in progress keep their original orders.
 
-**Practice a route.** In **Playground**, choose a district, site and battlefield size, then select one of 11 assignments under **Mission**. Local patrol gives you the shorter variants. Major operation requires every checkpoint. Both squads follow the orders you set. Gold must finish all required stops. Red wins by stopping Gold or overrunning a checkpoint. Use **Rematch** to keep the map, stops and deployment or **New seed** to generate a new exercise. Choose **Standard objectives** to return to Capture, Defense and Elimination.
+**Practice a route.** In **Playground**, choose a district, site and battlefield size, then select one of 11 assignments under **Mission**. Local patrol gives you the shorter variants. Major operation requires every checkpoint. Both squads follow the orders you set. Gold must finish all required stops. Red wins by stopping Gold. On defence routes Red can also overrun a checkpoint. Use **Rematch** to keep the map, stops and deployment or **New seed** to generate a new exercise. Choose **Standard objectives** to return to Capture, Defense and Elimination.
 
 ## Campaign v0.11.4 · Returning to the front
 

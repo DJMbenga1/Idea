@@ -487,8 +487,11 @@ Send an unpinned operator who is free to work. Use Advance to move on if you ord
 On a quiet approach, Advance lets operators continue even after their last round.
 Both sides need a ground-floor path of nine metres or less to the marker. A wall or closed
 door can block access inside the circle. Move through the doorway or around the wall.
-Keep enemies outside the circle. The patrol wins after 12 seconds alone. Clearing the patrol
-still leaves the work to do. On fresh ground, expect patrol reserves to respond after A.
+Keep enemies outside the circle. Capture keeps the circle in the middle. Defence keeps
+every circle on ground you can hold, and the patrol wins after 12 seconds alone. On an
+assault the patrol defends the circles, and holding one does not award them the mission.
+Clearing the patrol still leaves the work to do. On fresh ground, expect patrol reserves
+to respond after A.
 
 Convoy escort moves east. Keep the crossing clear without interruption. Village defense starts at
 the school and ends on the escape road. Enemy incursions add up across the entire route.
@@ -520,8 +523,9 @@ time counts if the operator can still work. Success grants six days of local int
 
 To practice, open Playground and choose a Mission. Local patrol gives shorter routes.
 Major operation requires all three stops. Set orders for both squads before deploying Gold.
-Red wins by overrunning a checkpoint or stopping Gold. Rematch keeps your deployment. New seed changes the
-terrain and route. To return to Capture, Defense or Elimination, choose Standard objectives.
+Red wins by stopping Gold. On defence routes Red can also overrun a checkpoint.
+Rematch keeps your deployment. New seed changes the terrain and route. To return to
+Capture, Defense or Elimination, choose Standard objectives.
 
 # Regional battlefields
 

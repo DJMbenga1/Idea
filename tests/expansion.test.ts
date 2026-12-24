@@ -210,7 +210,11 @@ test('legacy plans and original layout keep their dimensions while new objective
     assert.equal(bounds.area, 220 * 168)
     const stops = plan.operation!.stops
     const destination = stops.at(-1)!
-    assert.ok(destination.x >= bounds.right - 32)
+    if (task === 'Reconnaissance') assert.ok(destination.x >= bounds.right - 42)
+    else {
+      assert.ok(destination.x <= (bounds.left + bounds.right) / 2 + 8)
+      assert.ok(bounds.right - destination.x >= 36)
+    }
     const b = new Battle(plan, campaignRules)
     assert.ok(b.paths.find(stops.at(-2)!, destination).length)
     assert.equal(b.timed, false)
