@@ -781,7 +781,7 @@ function approach(
     ]
   if (
     !recently('A sleepless night') &&
-    (b.history?.trauma ?? 0) > 20 &&
+    ((b.history?.trauma ?? 0) > 20 || (b.outlook?.strain ?? 0) >= 28) &&
     av.Empathy + bond > 98 &&
     roll < 0.68
   )

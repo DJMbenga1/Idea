@@ -7,7 +7,7 @@ import { distance } from './arena'
 import { speak } from './voice'
 import type { Battle, Unit } from './sim'
 
-export const lastingRevision = 61
+export const lastingRevision = 62
 
 export type Sight = { left: number; right: number }
 export type Limits = { limp?: boolean; grip?: boolean }

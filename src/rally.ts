@@ -1,4 +1,5 @@
 import { distance } from './arena'
+import { fieldRally } from './identity'
 import { bond, takingRefuge } from './human'
 import { clamp, last } from './model'
 import { confidenceIn, exchange, withinCall } from './social'
@@ -68,7 +69,11 @@ export function rally(b: Battle, u: Unit, scanning: boolean) {
       const r = episode(b, u, v)
       if (!r || r.until - b.time < delay + 0.7) continue
       const priority =
-        (r.until - b.time) * 3 + v.human.fear * 0.08 + bond(b, u, v) * 0.05 - distance(u, v) * 0.55
+        (r.until - b.time) * 3 +
+        v.human.fear * 0.08 +
+        bond(b, u, v) * 0.05 -
+        distance(u, v) * 0.55 +
+        fieldRally(b.revision, u.s, bond(b, u, v))
       if (priority <= best) continue
       best = priority
       h.rally = { mate: v.s.id, name: last(v.s), episode: r.at, at: b.time, due: b.time + delay }

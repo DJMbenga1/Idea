@@ -1,6 +1,7 @@
+import { fieldAid } from './identity'
+import { bond, takingRefuge } from './human'
 import { hazard, loyalty } from './resolve'
 import { stoodBy } from './convictions'
-import { takingRefuge } from './human'
 import { rifleman, lostRole } from './rifleman'
 import { recordRescue } from './rescue'
 import { changingAction, changingStance } from './animation'
@@ -242,6 +243,7 @@ export function assess(b: Battle, u: Unit) {
         (d -
           (u.reflection?.patient === mate.s.id && u.reflection.protectUntil > now ? 3 : 0) -
           aidReach(u, mate) -
+          fieldAid(b.revision, u.s, mate.s, bond(b, u, mate)) -
           (mate.s.id === rescue ? 5 : 0) -
           (equipped ? 10 : u.medic ? 6 : rifleman(b, u) && lostRole(b, u, 'Medic') ? 3 : 0) >
           (u.target

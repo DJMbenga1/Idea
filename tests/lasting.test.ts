@@ -41,7 +41,7 @@ function graze(): Wound {
   }
 }
 
-test('v0.36.0 delays notice of a graze and then lets the soldier feel it', () => {
+test('v0.37.0 delays notice of a graze and then lets the soldier feel it', () => {
   const b = new Battle(toPlan(defaults()), campaignRules)
   const u = b.allies[0]
   assert.equal(b.revision, lastingRevision)
@@ -65,6 +65,16 @@ test('v0.35.0 still feels a wound at once', () => {
   u.wounds = [graze()]
   delete u.wounds[0].noticed
   noticeWounds(b, u)
+  assert.equal(u.wounds[0].noticed, undefined)
+})
+
+test('v0.36.0 still feels a wound at once', () => {
+  const b = new Battle(toPlan(defaults()), '0.36.0')
+  const u = b.allies[0]
+  u.wounds = [graze()]
+  delete u.wounds[0].noticed
+  noticeWounds(b, u)
+  assert.equal(b.revision, 61)
   assert.equal(u.wounds[0].noticed, undefined)
 })
 

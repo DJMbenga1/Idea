@@ -12,6 +12,7 @@ import {
   type Stair,
 } from './arena'
 import { hearDoor } from './perception'
+import { lastingRevision } from './lasting'
 import type { Battle, Unit } from './sim'
 
 // The map editor reserves the entire footprint. In play the walls, sills,
@@ -211,7 +212,7 @@ export function climb(b: Battle, u: Unit, p: Point | undefined, dt: number) {
       u.lost?.includes('leg') || u.wounds.some((w) => w.severed && w.limb?.includes('leg'))
     const blind =
       (u.eyes?.left ?? u.s.sight?.left ?? 0) >= 0.72 && (u.eyes?.right ?? u.s.sight?.right ?? 0) >= 0.72
-    if (b.revision >= 61 && (lostLeg || blind)) {
+    if (b.revision >= lastingRevision && (lostLeg || blind)) {
       u.path = []
       return false
     }
