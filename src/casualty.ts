@@ -14,7 +14,7 @@ export type CasualtyCue = {
   vocal: boolean
 }
 
-export const takes = { agony: 7, scream: 9, yelp: 7, moan: 4, flesh: 3, bone: 2, sever: 2, fall: 2 }
+export const takes = { agony: 8, scream: 9, yelp: 7, moan: 4, flesh: 3, bone: 2, sever: 2, fall: 2 }
 const agonyVoices = 2 // long screams at once
 const voices = 4 // cries of any kind at once
 
@@ -87,12 +87,12 @@ export class Casualties {
         if (bad && this.active(b, 'agony') < agonyVoices) {
           v.kind = 'agony'
           v.until = b.time + 6
-          add(this.clip('agony', u, v.count), 0.45, 0.12, true)
+          add(this.clip('agony', u, v.count), 0.75, 0.12, true)
         } else {
           const light = !bad && hits.every((w) => w.blunt || w.severity < 0.3)
           v.kind = 'minor'
           v.until = b.time + 2
-          add(this.clip(light ? 'yelp' : 'scream', u, v.count), light ? 0.35 : 0.3, 0.08, true)
+          add(this.clip(light ? 'yelp' : 'scream', u, v.count), light ? 0.5 : 0.55, 0.08, true)
         }
         continue
       }
@@ -106,7 +106,7 @@ export class Casualties {
       v.next = b.time + 9 + ((u.s.id + v.count) % 6)
       const chest = u.wounds.some((w) => !w.blunt && w.part === 'torso')
       if (chest && v.count % 3 === 0) add('choke', 0.3, 0, true)
-      else add(this.clip('moan', u, v.count), 0.28, 0, true)
+      else add(this.clip('moan', u, v.count), 0.4, 0, true)
     }
     return out
   }

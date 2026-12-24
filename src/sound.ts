@@ -23,14 +23,22 @@ const clips = import.meta.glob<string>('./voices/*.mp3', {
   import: 'default',
 })
 
-// Shots per weapon family: AKM, CAR-15, M14 and RPK. The RPK replays the AKM slightly lower.
-const rifles = [
-  { close: ['akm-1', 'akm-2', 'akm-3'], far: 'akm-far', rate: 1 },
-  { close: ['car-1', 'car-2'], far: 'car-far', rate: 1 },
-  { close: ['m14-1', 'm14-2'], far: 'm14-far', rate: 1 },
-  { close: ['akm-1', 'akm-2', 'akm-3'], far: 'akm-far', rate: 0.92 },
+// Recorded takes per gun at four microphone positions. `own` is behind the shooter,
+// for the selected soldier's weapon. The CAR-15 covers both AR rifles and the RPK
+// replays the AKM slightly lower.
+type Gun = { id: string; own: number; near: number; mid: number; far: number; rate: number }
+const rifles: Gun[] = [
+  { id: 'akm', own: 3, near: 3, mid: 2, far: 2, rate: 1 },
+  { id: 'car', own: 3, near: 3, mid: 2, far: 2, rate: 1 },
+  { id: 'm14', own: 2, near: 3, mid: 2, far: 2, rate: 1 },
+  { id: 'akm', own: 3, near: 3, mid: 2, far: 2, rate: 0.92 },
 ]
-const distant = 40 // metres at which the far recording takes over
+const pistols: Record<string, Gun> = {
+  PM: { id: 'pm', own: 2, near: 2, mid: 1, far: 1, rate: 1 },
+  M1911A1: { id: 'm1911', own: 2, near: 2, mid: 1, far: 1, rate: 1 },
+}
+const nearby = 20 // metres at which the middle-distance takes take over
+const distant = 60 // and then the far ones
 // Set by measurement so that voices stay as loud as they were before the recorded effects.
 const LEVEL = 1.2
 const VOICE = 0.5
@@ -38,7 +46,14 @@ const SIREN = 0.45
 const WIND = 0.085
 const RAIN = 0.17
 type Ground = 'grass' | 'concrete' | 'wood' | 'mud'
-type Play = { gain?: number; delay?: number; cutoff?: number; rate?: number }
+type Play = {
+  gain?: number
+  delay?: number
+  cutoff?: number
+  rate?: number
+  // Gunfire and blasts skip the compressor so their first crack stays whole.
+  loud?: boolean
+}
 
 // Playback effects never consume the simulation's seeded RNG.
 export class BattleAudio {
@@ -46,6 +61,9 @@ export class BattleAudio {
   readonly level = LEVEL
   ctx = new AudioContext()
   bus = this.ctx.createGain()
+  // Everything quieter than gunfire passes through a compressor on the way to the bus.
+  private soft = this.ctx.createGain()
+  private fires = new Map<Point, AudioBufferSourceNode>()
   rain = this.ctx.createGain()
   voices = new Map<string, AudioBuffer>()
   playing = new Set<AudioBufferSourceNode>()
@@ -61,14 +79,24 @@ export class BattleAudio {
   constructor() {
     const c = this.ctx
     const compressor = c.createDynamicsCompressor()
-    // Leave the attack of a rifle shot intact and only hold back dense fire.
-    compressor.threshold.value = -10
+    compressor.threshold.value = -14
     compressor.knee.value = 8
-    compressor.ratio.value = 6
+    compressor.ratio.value = 4
+    // Peaks above 0.7 are rounded off instead of squashing the whole mix.
+    const trim = c.createGain(),
+      clip = c.createWaveShaper()
+    trim.gain.value = 0.5
+    clip.curve = Float32Array.from({ length: 2049 }, (_, n) => {
+      const v = (n - 1024) / 512,
+        over = Math.abs(v) - 0.7
+      return over <= 0 ? v : Math.sign(v) * (0.7 + 0.26 * Math.tanh(over / 0.3))
+    })
+    clip.oversample = '2x'
     this.bus.gain.value = this.level
-    this.bus.connect(compressor).connect(c.destination)
+    this.bus.connect(trim).connect(clip).connect(c.destination)
+    this.soft.connect(compressor).connect(this.bus)
     this.rain.gain.value = 0
-    this.rain.connect(this.bus)
+    this.rain.connect(this.soft)
     for (const [path, src] of Object.entries(clips)) {
       void this.loadVoice(path, src)
     }
@@ -90,7 +118,7 @@ export class BattleAudio {
     src.buffer = buffer
     src.loop = true
     gain.gain.value = id === 'wind' ? WIND : 1
-    src.connect(gain).connect(id === 'wind' ? this.bus : this.rain)
+    src.connect(gain).connect(id === 'wind' ? this.soft : this.rain)
     src.start()
   }
   private async loadVoice(path: string, src: string) {
@@ -127,9 +155,10 @@ export class BattleAudio {
       listener.forwardZ.value = -sy
     } else listener.setOrientation(-sx, 0, -sy, 0, 1, 0)
   }
-  private source(p: Point, z: number) {
+  private source(p: Point, z: number, sharp = false) {
     const pan = this.ctx.createPanner()
-    pan.panningModel = 'HRTF'
+    // Head filtering blurs a transient, so gunfire is panned plainly.
+    pan.panningModel = sharp ? 'equalpower' : 'HRTF'
     pan.distanceModel = 'inverse'
     pan.refDistance = 5
     pan.rolloffFactor = 0.27
@@ -143,7 +172,12 @@ export class BattleAudio {
   private pick(ids: string[]) {
     return ids[this.taken++ % ids.length]
   }
-  private sample(id: string, p: Point, z: number, { gain = 1, delay = 0, cutoff, rate = 1 }: Play = {}) {
+  private sample(
+    id: string,
+    p: Point,
+    z: number,
+    { gain = 1, delay = 0, cutoff, rate = 1, loud = false }: Play = {},
+  ) {
     const buffer = this.samples.get(id)
     if (!buffer) return
     // Heavy fire replaces the oldest tail instead of dropping the newest shot.
@@ -155,7 +189,7 @@ export class BattleAudio {
     const src = this.ctx.createBufferSource(),
       level = this.ctx.createGain()
     src.buffer = buffer
-    src.playbackRate.value = rate * (0.97 + Math.random() * 0.06)
+    src.playbackRate.value = rate * (0.98 + Math.random() * 0.04)
     level.gain.value = gain
     let out: AudioNode = src.connect(level)
     if (cutoff) {
@@ -163,7 +197,7 @@ export class BattleAudio {
       low.frequency.value = cutoff
       out = out.connect(low)
     }
-    out.connect(this.source(p, z)).connect(this.bus)
+    out.connect(this.source(p, z, loud)).connect(loud ? this.bus : this.soft)
     this.effects.add(src)
     src.onended = () => this.effects.delete(src)
     src.start(this.ctx.currentTime + delay)
@@ -193,6 +227,59 @@ export class BattleAudio {
     for (const src of this.wounded.keys()) src.stop()
     this.wounded.clear()
     this.casualties.clear()
+    for (const src of this.fires.values()) src.stop()
+    this.fires.clear()
+    this.soft.gain.cancelScheduledValues(this.ctx.currentTime)
+    this.soft.gain.value = 1
+  }
+  private shot(gun: Gun, position: 'own' | 'near' | 'mid' | 'far') {
+    return this.pick(
+      Array.from({ length: gun[position] }, (_, n) => gun.id + '-' + position + '-' + (n + 1)),
+    )
+  }
+  private ordnance(b: Battle, since: number) {
+    if (!b.ordnance) return
+    for (const blast of b.ordnance.blasts) {
+      if (blast.time <= since) continue
+      const z = altitude(b.terrain, blast) + 0.3
+      const range = Math.hypot(blast.x - this.ear.x, blast.y - this.ear.y)
+      const delay = range / 343
+      this.sample(range > distant ? 'frag-far' : this.pick(['frag-1', 'frag-2', 'frag-3']), blast, z, {
+        gain: 1.4,
+        delay,
+        loud: true,
+      })
+      // A close blast deadens everything quieter for a moment.
+      if (range < 25) {
+        const at = this.ctx.currentTime + delay
+        this.soft.gain.setTargetAtTime(0.25, at, 0.02)
+        this.soft.gain.setTargetAtTime(1, at + 0.5, 0.8)
+      }
+    }
+    for (const cloud of b.ordnance.smoke)
+      if (cloud.until - 18 > since)
+        this.sample('smoke', cloud, altitude(b.terrain, cloud) + 0.2, { gain: 0.5 })
+    for (const [fire, src] of this.fires)
+      if (!b.ordnance.fires.some((f) => f === fire)) {
+        src.stop()
+        this.fires.delete(fire)
+      }
+    const buffer = this.samples.get('fire')
+    if (!buffer) return
+    for (const fire of b.ordnance.fires) {
+      if (this.fires.has(fire)) continue
+      const src = this.ctx.createBufferSource(),
+        level = this.ctx.createGain()
+      src.buffer = buffer
+      src.loop = true
+      level.gain.value = 0.5
+      src
+        .connect(level)
+        .connect(this.source(fire, altitude(b.terrain, fire) + 0.5))
+        .connect(this.soft)
+      src.start()
+      this.fires.set(fire, src)
+    }
   }
   private casualty(b: Battle, cue: CasualtyCue, muffled: boolean) {
     const buffer = this.samples.get(cue.clip)
@@ -204,7 +291,7 @@ export class BattleAudio {
       level = this.ctx.createGain()
     src.buffer = buffer
     // Each man keeps his own pitch.
-    src.playbackRate.value = cue.vocal ? 0.95 + ((u.s.id * 7) % 9) * 0.0125 : 0.97 + Math.random() * 0.06
+    src.playbackRate.value = cue.vocal ? 0.96 + ((u.s.id * 7) % 9) * 0.01 : 0.97 + Math.random() * 0.06
     level.gain.value = cue.gain * (muffled ? 0.5 : 1)
     let out: AudioNode = src.connect(level)
     if (muffled) {
@@ -212,7 +299,7 @@ export class BattleAudio {
       low.frequency.value = 900
       out = out.connect(low)
     }
-    out.connect(this.source(u, altitude(b.terrain, u) + (u.down ? 0.3 : 1.4))).connect(this.bus)
+    out.connect(this.source(u, altitude(b.terrain, u) + (u.down ? 0.3 : 1.4))).connect(this.soft)
     this.wounded.set(src, cue)
     src.onended = () => this.wounded.delete(src)
     src.start(this.ctx.currentTime + cue.delay)
@@ -232,7 +319,7 @@ export class BattleAudio {
     src.playbackRate.value = 0.93 + ((e.id * 7) % 9) * 0.018
     const level = this.ctx.createGain()
     level.gain.value = VOICE
-    src.connect(level).connect(this.source(e, z)).connect(this.bus)
+    src.connect(level).connect(this.source(e, z)).connect(this.soft)
     this.playing.add(src)
     src.onended = () => this.playing.delete(src)
     src.start()
@@ -246,7 +333,7 @@ export class BattleAudio {
       src.buffer = this.samples.get('siren') ?? null
       const level = this.ctx.createGain()
       level.gain.value = SIREN
-      src.connect(level).connect(this.bus)
+      src.connect(level).connect(this.soft)
       this.effects.add(src)
       src.onended = () => this.effects.delete(src)
       src.start()
@@ -286,7 +373,7 @@ export class BattleAudio {
           for (const delay of [0, 0.34]) this.step(ground, cue, z, { gain: volume * 0.6, delay, cutoff })
         } else {
           // One distant report for every unseen weapon, so the sound cannot identify it.
-          this.sample('akm-far', cue, z, { gain: volume, cutoff })
+          this.sample('akm-far-1', cue, z, { gain: volume, cutoff, loud: true })
         }
       }
     }
@@ -311,6 +398,7 @@ export class BattleAudio {
       if (u && (!observer || observer.side === u.side))
         this.sample('door-open', u, altitude(b.terrain, u) + 1, { gain: muffled(u) ? 0.3 : 0.9 })
     }
+    this.ordnance(b, since)
     this.hush((c) => c.unit.dead || c.unit.conscious < 1)
     const cues = this.casualties.cues(b, since, observer, gore)
     for (const cue of cues) this.casualty(b, cue, !!muffled(cue.unit))
@@ -345,7 +433,7 @@ export class BattleAudio {
               delay: 0.04,
               rate: 0.8,
             })
-          const stance = u.stance === 'Crouching' ? 0.45 : 0.8
+          const stance = u.stance === 'Crouching' ? 0.22 : 0.4
           this.step(this.ground(b, u), u, z, {
             gain: stance * weight,
             cutoff: muffled(u) ? 900 : undefined,
@@ -358,20 +446,28 @@ export class BattleAudio {
         const blocked = muffled(u)
         const range = Math.hypot(p.x - this.ear.x, p.y - this.ear.y, p.z - this.ear.z)
         const delay = range / 343
-        const rifle = rifles[weaponFamily(u.s.gun)]
-        this.sample(range > distant ? rifle.far : this.pick(rifle.close), p, p.z, {
-          gain: blocked ? 0.6 : 1,
+        const shot = u.shotLog[i]
+        const gun =
+          shot.feed?.inserted === 'sidearm'
+            ? (pistols[shot.feed.round.source] ?? pistols.PM)
+            : rifles[weaponFamily(u.s.gun)]
+        const position =
+          u === listener ? 'own' : range < nearby ? 'near' : range < distant ? 'mid' : 'far'
+        this.sample(this.shot(gun, position), p, p.z, {
+          gain: blocked ? 0.6 : 1.1,
           cutoff: blocked ? 750 : undefined,
-          rate: rifle.rate,
+          rate: gun.rate,
           delay,
+          loud: true,
         })
         if (env && listener && !blocked)
           for (const echo of reflections(env, p, listener, this.ear.z))
-            this.sample(rifle.far, echo, echo.z, {
+            this.sample(this.shot(gun, 'far'), echo, echo.z, {
               gain: echo.gain * 1.6,
               cutoff: echo.bounces === 1 ? 2400 : 1200,
-              rate: rifle.rate,
+              rate: gun.rate,
               delay: delay + echo.delay,
+              loud: true,
             })
       }
     }
@@ -435,7 +531,7 @@ export class BattleAudio {
       if (e.time <= since) break
       const id =
         e.type === 'spark'
-          ? this.pick(['ricochet-1', 'ricochet-2'])
+          ? this.pick(['ricochet-1', 'ricochet-2', 'ricochet-3'])
           : e.type === 'armor'
             ? 'hit-helmet'
             : e.type === 'blood'
