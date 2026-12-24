@@ -42,6 +42,8 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
     (1 - impairment(u, 'leg') * 0.77) *
     (1 - u.pain * 0.0026) *
     (1 - impairment(u, 'abdomen') * 0.18) *
+    (u.lost?.includes('leg') ? 0.42 : 1) *
+    (u.eyes && u.eyes.left >= 0.72 && u.eyes.right >= 0.72 ? 0.55 : 1) *
     (u.stance === 'Prone' ? 0.2 : u.stance === 'Crouching' ? 0.62 : 1) *
     (1 - clamp(grade, 0, 0.4)) *
     (mode === 'Advance' || pressing ? 1.23 : 1) *

@@ -141,7 +141,7 @@ function rig(u: Unit, time: number, stance: Stance, actionWeight: number, moveme
   const phase = u.travel * (prone ? 10.5 : low ? 6.4 : 4.33) + u.slot * 1.57
   const step = movement ? 0 : u.moving ? Math.sin(phase) : 0
   const weak = leg ? (leg === 'right leg' ? 1 : -1) : 0
-  const limp = Math.max(0, step * weak)
+  const limp = Math.max(0, step * weak) * (u.s.limits?.limp || u.lost?.includes('leg') ? 1.35 : 1)
   const recoil = clamp(1 - (time - u.lastShot) * 7, 0, 1)
   const flinch = movement?.duck ?? clamp((u.duckUntil - time) * 4, 0, 1)
   const reflex = Math.sin(Math.min(1, age / 0.46) * Math.PI)
@@ -290,6 +290,10 @@ function rig(u: Unit, time: number, stance: Stance, actionWeight: number, moveme
           : offset(hip, 0.19, 0, 0.15)
         : [0.58, 0, 0.288 + shift]
       hand = offset(point, 0, j * 0.068, shift)
+    } else if (u.eyes && Math.max(u.eyes.left, u.eyes.right) >= 0.35 && !u.target && j === (u.eyes.left >= u.eyes.right ? -1 : 1)) {
+      hand = mix(hand, offset(head, 0.05, j * 0.08, 0.02), 0.72)
+    } else if (u.lost?.includes('arm') && ((u.lost === 'left arm' && j < 0) || (u.lost === 'right arm' && j > 0))) {
+      hand = offset(shoulder, 0.04, j * 0.08, -0.12)
     } else if (guard) {
       if (u.injury === 'arm') {
         hand = mix(

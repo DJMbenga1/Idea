@@ -11,6 +11,7 @@ import {
   woundControlRevision,
   woundDepthRevision,
 } from './wounds'
+import { lastingRevision, markUnnoticed } from './lasting'
 import type { Battle, Round, Unit } from './sim'
 
 export const sidearms = [
@@ -268,6 +269,7 @@ function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number
   u.wounds.push(wound)
   if (b.revision >= woundCareRevision)
     markWound(wound, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
+  if (b.revision >= lastingRevision) markUnnoticed(wound)
   if (b.revision >= woundDepthRevision) reopenDressed(u, part)
   u.trauma += severity
   u.injury = part

@@ -35,6 +35,13 @@ import {
   woundControlRevision,
   woundDepthRevision,
 } from './wounds'
+import {
+  applyEyeHit,
+  keepsArmFight,
+  lastingRevision,
+  markUnnoticed,
+  recoverCrawler,
+} from './lasting'
 import type { Battle, Unit, Round } from './sim'
 
 export type Impact = Point & {
@@ -107,6 +114,7 @@ export function vitals(b: Battle, u: Unit, dt: number) {
   )
     casualty(b, u, false, 'Traumatic shock')
   else if (!u.down && (u.conscious <= 12 || u.blood < 60)) casualty(b, u, false, 'Lost consciousness')
+  if (b.revision >= lastingRevision) recoverCrawler(b, u)
 }
 function loseEnergy(r: Round, after: number) {
   const scale = Math.sqrt(after / r.energy)
@@ -278,6 +286,9 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   if (b.revision >= woundCareRevision)
     markWound(u.wounds.at(-1)!, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
   const injury = u.wounds.at(-1)!
+  if (b.revision >= lastingRevision) markUnnoticed(injury)
+  if (b.revision >= lastingRevision)
+    applyEyeHit(u, part, hit.region, amount, armor, u.threatAngle)
   if (b.revision >= woundDepthRevision) reopenDressed(u, part)
   recordInjury(b, u, injury, r)
   u.bleeding = b.revision >= woundDepthRevision ? remainingBleed(u) : u.bleeding + bleed
@@ -299,7 +310,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const killed = amount >= 1.3 || u.trauma >= 1.65 || (amount >= 0.92 && b.rng() < 0.19)
   if (
     killed ||
-    sever ||
+    (sever && !(b.revision >= lastingRevision && keepsArmFight(limb, u.conscious, u.trauma))) ||
     (b.battlefieldTrauma && injuryEffect(injury) === 'Open skull') ||
     u.conscious <= 12 ||
     u.trauma >= 1.05

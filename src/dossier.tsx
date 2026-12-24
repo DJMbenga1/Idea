@@ -56,6 +56,7 @@ import {
 } from './campaign'
 import { cash, clock, date, last, places, role, weapons, type Soldier } from './model'
 import { campaignHealth, fieldCareLabel, recoveryCareLabel } from './wounds'
+import { lastingNote } from './lasting'
 import {
   biography,
   disciplines,
@@ -1267,6 +1268,7 @@ function Medical({ s, f, ui, active }: Props) {
                 : s.injury || group(ui, s)}
         </p>
         <p className="fileNote">Health {Math.round(campaignHealth(s))}%</p>
+        {lastingNote(s) && <p className="fileNote">{lastingNote(s)}</p>}
         {s.recovery?.map((w, i) => (
           <p className="fileNote" key={i}>
             {w.name}

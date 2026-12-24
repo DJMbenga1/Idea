@@ -21,6 +21,7 @@ import { displayPose } from './playbackPose'
 import { localFloor } from './animation'
 import { boltTravel, carriedMagazine, charging } from './weaponMotion'
 import { missing, limb, mix, offset, headPose, type Vec } from './body'
+import { shownMissing } from './lasting'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './camera'
 import { weaponFamily, weaponStock, clamp, weapons } from './model'
@@ -424,7 +425,7 @@ export class Figures {
   }
   private unit(
     u: Unit,
-    b: Pick<Battle, 'map' | 'commander' | 'environment'> & Partial<Pick<Battle, 'plan'>>,
+    b: Pick<Battle, 'map' | 'commander' | 'environment'> & Partial<Pick<Battle, 'plan' | 'revision'>>,
     gore: boolean,
     time: number,
     orbit = false,
@@ -528,11 +529,11 @@ export class Figures {
         this.strap(body(1.055, 0, l.j * 0.124), body(0.18, front, l.j * 0.089), 0.033, harness)
         this.fitted(pants, l.thigh, l.knee, 0.105 * build, 0.099 * build, trousers)
         this.fitted(jacket, l.shoulder, l.elbow, 0.091 * build, 0.087 * build, shirt)
-        if (!gore || !missing(u, limb(l.j, 'leg'))) {
+        if (!shownMissing(gore, b.revision, missing(u, limb(l.j, 'leg')))) {
           this.fitted(pants, l.knee, l.boot, 0.082, 0.082, trousers)
           this.oval(offset(l.boot, 0.05, 0, -0.016), 0.142, 0.082, 0.081, leather)
         }
-        if (!gore || !missing(u, limb(l.j, 'arm')))
+        if (!shownMissing(gore, b.revision, missing(u, limb(l.j, 'arm'))))
           this.strap(l.elbow, l.hand, 0.066, rolled ? skin : printed(shirt) ? 0x52523a : shirt)
       }
       if (equipment && !equipment.serial) return
@@ -712,8 +713,8 @@ export class Figures {
         this.strap.bind(this),
       )
     for (const { j, thigh, knee, boot, shoulder, elbow, hand } of limbs) {
-      const skinLeg = this.detail && !(gore && missing(u, limb(j, 'leg')))
-      const skinArm = this.detail && !rolled && !(gore && missing(u, limb(j, 'arm')))
+      const skinLeg = this.detail && !shownMissing(gore, b.revision, missing(u, limb(j, 'leg')))
+      const skinArm = this.detail && !rolled && !shownMissing(gore, b.revision, missing(u, limb(j, 'arm')))
       if (skinLeg) this.skin(true, thigh, knee, boot, trousers)
       else this.fitted(pants, thigh, knee, 0.105 * build, 0.099 * build, trousers)
       const outer = (t: number) => offset(mix(thigh, knee, t), 0, j * 0.089 * build, 0)
@@ -728,7 +729,7 @@ export class Figures {
       if (!skinLeg) this.joint(knee, 0.089, 0.087, 0.092, trousers)
       const lower = (kind: 'arm' | 'leg', start: Vec, end: Vec) => {
         const name = limb(j, kind)
-        if (gore && missing(u, name)) {
+        if (shownMissing(gore, b.revision, missing(u, name))) {
           const bandage = u.wounds.some((w) => w.limb === name && w.severed && w.dressed)
           stump(
             start,

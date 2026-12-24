@@ -7,6 +7,7 @@ import { soundPath, stepRange, type Heard } from './acoustics'
 import { visibleFraction } from './environment'
 import { smokeBetween } from './ordnance'
 import { tunnelVision, witness, recognizeLoss, confirmKill } from './human'
+import { blinded, sightLoss } from './lasting'
 import { callForAid } from './squad'
 import { station, contactCall, receive, type ReportResult } from './team'
 import {
@@ -185,9 +186,13 @@ export function senses(u: Unit) {
     0.65,
     1.93,
   )
+  const sight = sightLoss(u)
+  const dark = blinded(u)
   return {
-    half: half * (1 - tunnelVision(u) * 0.58),
-    range: Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22),
+    half: half * (1 - tunnelVision(u) * 0.58) * (dark ? 0.42 : 1 - sight * 0.38),
+    range: dark
+      ? 5
+      : Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22) * (1 - sight * 0.46),
   }
 }
 function facing(u: Unit, p: Point, d: number, angle = gaze(u)) {

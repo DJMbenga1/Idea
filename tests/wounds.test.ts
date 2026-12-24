@@ -45,7 +45,7 @@ test('v0.35.0 treats one wound per dressing and leaves the other wound open', ()
   u.medic = false
   u.traumaBag = false
   u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
-  assert.equal(b.rules, '0.35.0')
+  assert.equal(b.rules, '0.36.0')
   treat(b, u, 0.05)
   assert.equal(u.wounds.filter((w) => w.dressed).length, 1)
   assert.equal(u.wounds.filter((w) => !w.dressed).length, 1)

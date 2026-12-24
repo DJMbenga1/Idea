@@ -1013,9 +1013,13 @@ interrupt treatment. Each wound needs its own dressing or splint. A dressed frac
 medic with a trauma bag to splint it. A catastrophic limb bleed or amputation needs a pressure
 dressing, then a medic with a trauma bag to apply a tourniquet. A casualty with several open wounds
 keeps bleeding until each one is cared for. A dressing can slip after a long stretch of movement, and
-a later hit to the same part can reopen it. A stabilized casualty stays out of action. Select a name
-in playground results to review wounds and replay treatment. Select a name before deployment in the
-playground to rotate the figure and inspect its gear.
+a later hit to the same part can reopen it. A soldier may not feel a graze at once. Self-aid waits
+until the wound is felt. Nearby teammates can see a limp, a guarded arm or bleeding and treat a
+walking wounded man. A face or skull hit can damage one or both eyes. Lost sight narrows vision and
+spoils aim. A lost arm leaves a soldier fighting one-handed. A lost leg leaves him crawling and
+firing prone once bleeding is controlled. Blindness or a lost limb ends field service after the
+fight. Select a name in playground results to review wounds and replay treatment. Select a name
+before deployment in the playground to rotate the figure and inspect its gear.
 
 # Triage
 
@@ -1042,7 +1046,8 @@ light duty holds that recovery. The infirmary shortens wound care for soldiers o
 left open in the field, or dressed late, take longer and can infect. A pressure dressing without a
 tourniquet also takes longer. Infection holds that wound until the ward or a referral treats it,
 and an untreated infection can worsen overnight. The injury chart keeps the course of each wound,
-including a field tourniquet. Healed wounds stay on the chart.
+including a field tourniquet. Healed wounds stay on the chart. Partial eye damage, a lasting limp
+or a weak grip can remain after the wound closes and still affect the next deployment.
 
 Shared operations and first aid strengthen bonds. A bond of 50% marks a close friend. Playground
 partners start close. Seeing or hearing a friend fall can make a soldier freeze, try to help or
