@@ -54,6 +54,15 @@ export type Impression = {
   day: number
   via: number[]
 }
+export type MemoryKind =
+  'Shared taste' | 'Soured taste' | 'Shared value' | 'Crossed values' | 'Field act'
+export type Keepsake = {
+  peer: number
+  kind: MemoryKind
+  detail: string
+  day: number
+  weight: number
+}
 
 const clashes: [Value, Value][] = [
   ['Privacy', 'Fellowship'],
@@ -239,4 +248,50 @@ export function facetLine(s: Soldier, k: Facet, seed = 0) {
   const n = identityOf(s, seed).facets[k]
   const [low, high, explanation] = facetLabels[k]
   return { n, low, high, explanation, name: last(s) }
+}
+
+export function keepsakePull(rows: Keepsake[] | undefined, peer: number) {
+  return (rows ?? []).filter((row) => row.peer === peer).reduce((n, row) => n + row.weight, 0)
+}
+
+export function needBias(s: Soldier, need: 'Company' | 'Quiet' | 'Mastery' | 'Purpose', seed = 0) {
+  const id = identityOf(s, seed)
+  if (need === 'Company') {
+    let n = 0
+    if (id.values.includes('Fellowship')) n += 1
+    if (id.facets.Warmth >= 64) n += 1
+    if (id.values.includes('Privacy')) n -= 1
+    if (id.facets.Warmth <= 36) n -= 1
+    return n
+  }
+  if (need === 'Quiet')
+    return id.values.includes('Privacy') || id.likes.includes('quiet evenings') ? 1 : 0
+  if (need === 'Mastery')
+    return id.values.includes('Craft') ||
+      id.likes.includes('the workshop') ||
+      id.likes.includes('target practice') ||
+      id.likes.includes('radio repair')
+      ? 1
+      : 0
+  return id.values.includes('Loyalty') ||
+    id.values.includes('Courage') ||
+    id.values.includes('Fellowship')
+    ? 1
+    : 0
+}
+
+export function needNote(s: Soldier, seed = 0) {
+  const bits = (['Company', 'Quiet', 'Mastery', 'Purpose'] as const)
+    .map((need) => {
+      const n = needBias(s, need, seed)
+      return n > 0
+        ? need.toLowerCase() + ' pulls harder'
+        : n < 0
+          ? need.toLowerCase() + ' pulls less'
+          : ''
+    })
+    .filter(Boolean)
+  if (!bits.length) return ''
+  const text = bits[0][0].toUpperCase() + bits[0].slice(1)
+  return text + (bits.length > 1 ? '; ' + bits.slice(1).join('; ') : '') + '.'
 }
