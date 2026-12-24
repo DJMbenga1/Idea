@@ -93,7 +93,15 @@ function patrolPositions(b: Battle, count: number) {
   function assess(p: Point, cover: number) {
     if (p.x < west || p.x > right - 5 || !b.bounds.contains(p, 3) || !clear(b.boxes, p, p, 0, 0.55))
       return
-    if (b.plan.operation && distance(p, b.center) < 26) return
+    if (b.plan.operation) {
+      if (distance(p, b.center) < 26) return
+      if (
+        (b.plan.operation.revision ?? 0) >= 4 &&
+        b.plan.mission.defend &&
+        b.plan.operation.stops.some((s) => distance(p, s) < 26)
+      )
+        return
+    }
     const high = elevation(b.terrain, p.x, p.y)
     const watches = sight(b.boxes, b.terrain, p, b.center, 1.55, 1.3)
     candidates.push({ p, score: cover + Math.min(high, 3) * 1.2 + Number(watches) * 3 + rand() * 5 })

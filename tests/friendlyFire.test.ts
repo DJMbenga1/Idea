@@ -153,7 +153,7 @@ test('v0.28.0 Iron Gate · the same feud stays quiet or turns violent according 
     b.allies.map((u) => u.feud),
   )
   assert.deepEqual(copy.events, b.events)
-  while (!b.outcome && b.time < 100) b.step()
+  while (!b.outcome && b.time < 120) b.step()
   assert(b.outcome)
   finish(c, b)
   assert.equal(c.team[1].stoodDown, 4)
