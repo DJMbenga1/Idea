@@ -76,8 +76,10 @@ export class Casualties {
         }
       if (fell) add(this.clip('fall', u, n), 0.45, 0.45)
       if (!awake(u)) continue
-      if (hits.length) {
-        const bad = hits.some(major)
+      // A wound he has not noticed yet draws no cry until it starts to hurt.
+      const felt = u.wounds.filter((w) => w.noticed !== false && fresh(w.feltAt ?? w.time))
+      if (felt.length) {
+        const bad = felt.some(major)
         const busy = v.until > b.time
         // A worse wound interrupts a smaller cry. Otherwise let the man finish.
         if (busy && (v.kind === 'agony' || (v.kind === 'minor' && !bad))) continue
@@ -89,7 +91,7 @@ export class Casualties {
           v.until = b.time + 6
           add(this.clip('agony', u, v.count), 0.75, 0.12, true)
         } else {
-          const light = !bad && hits.every((w) => w.blunt || w.severity < 0.3)
+          const light = !bad && felt.every((w) => w.blunt || w.severity < 0.3)
           v.kind = 'minor'
           v.until = b.time + 2
           add(this.clip(light ? 'yelp' : 'scream', u, v.count), light ? 0.5 : 0.55, 0.08, true)
