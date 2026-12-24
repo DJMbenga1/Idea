@@ -32,8 +32,10 @@ import {
   facets,
   identityOf,
   identityText,
+  needNote,
   sharedTaste,
   sharedValue,
+  valueText,
 } from './identity'
 import { ambition, assignPair, coaching, lessons } from './growth'
 import { chapters, downloadBook } from './serviceBook'
@@ -933,6 +935,10 @@ function Temperament({ s, f, open, ui, active }: Props) {
           {identityOf(s, ui.c.seed).likes.join(' and ')}. Little patience for{' '}
           {identityOf(s, ui.c.seed).dislike}.
         </p>
+        <p className="identityTastes">
+          {valueText[identityOf(s, ui.c.seed).values[0]]} {valueText[identityOf(s, ui.c.seed).values[1]]}
+        </p>
+        {needNote(s, ui.c.seed) && <p className="identityTastes">{needNote(s, ui.c.seed)}</p>}
         <button className="fileLink" onClick={() => open('Relationships')}>
           {partner ? 'Partner · ' + partner.name : 'View relationships'} ↗
         </button>
@@ -1157,6 +1163,13 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                 </p>
               )
             })()}
+            {(c.files[s.id]?.life?.keepsakes ?? [])
+              .filter((row) => row.peer === v.id)
+              .map((row) => (
+                <p className="identityFit" key={row.kind}>
+                  Kept · {row.detail}
+                </p>
+              ))}
             {[
               [s, v],
               [v, s],

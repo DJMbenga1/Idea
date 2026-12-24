@@ -13,13 +13,18 @@ import {
   describeImpression,
   hearsayPull,
   identityOf,
+  keepsakePull,
+  needBias,
   sharedTaste,
   sharedValue,
   shiftFacet,
   strongestFacet,
   supperTalk,
   tasteFriction,
+  valueClash,
   type Impression,
+  type Keepsake,
+  type MemoryKind,
 } from './identity'
 import type { Unit } from './sim'
 
@@ -89,6 +94,7 @@ export type Life = {
   heirlooms?: string[]
   tales: Tale[]
   impressions?: Impression[]
+  keepsakes?: Keepsake[]
   log: JournalRow[]
   habit?: Need
   runs: number
@@ -506,6 +512,8 @@ export function shareTable(c: Company, a: Soldier, b: Soldier, day: number, grou
   notice(c, b, a, day)
   season(c, a, b, day)
   season(c, b, a, day)
+  keepTable(c, a, b, day)
+  keepTable(c, b, a, day)
   if (!teach(c, a, b, day)) teach(c, b, a, day)
   for (const [s, v] of [
     [a, b],
@@ -547,9 +555,73 @@ function season(c: Company, s: Soldier, v: Soldier, day: number) {
   if (self.facets.Curiosity >= 50)
     move('Curiosity', 1, 'He asked after ' + last(v) + ' and kept the answer.')
 }
+function keepMemory(
+  c: Company,
+  s: Soldier,
+  peer: number,
+  day: number,
+  kind: MemoryKind,
+  detail: string,
+  weight: number,
+) {
+  const l = keep(c, s)
+  const old = l.keepsakes?.find((row) => row.peer === peer && row.kind === kind)
+  const row: Keepsake = { peer, kind, detail, day, weight }
+  l.keepsakes = [row, ...(l.keepsakes ?? []).filter((v) => !(v.peer === peer && v.kind === kind))].slice(
+    0,
+    12,
+  )
+  if (!old) write(c, s, day, 'Kept · ' + who(c, peer), '“' + detail + '”', peer)
+}
+function keepTable(c: Company, s: Soldier, v: Soldier, day: number) {
+  const self = identityOf(s, c.seed),
+    other = identityOf(v, c.seed)
+  const taste = sharedTaste(self, other)
+  if (taste) keepMemory(c, s, v.id, day, 'Shared taste', 'We keep coming back to ' + taste + '.', 2)
+  if (self.likes.includes(other.dislike))
+    keepMemory(
+      c,
+      s,
+      v.id,
+      day,
+      'Soured taste',
+      'He has little patience for ' + other.dislike + ', and I still like it.',
+      -2,
+    )
+  else if (other.likes.includes(self.dislike))
+    keepMemory(
+      c,
+      s,
+      v.id,
+      day,
+      'Soured taste',
+      'He started on ' + self.dislike + '. I stayed, and I remembered it.',
+      -2,
+    )
+  const value = sharedValue(self, other)
+  if (value) keepMemory(c, s, v.id, day, 'Shared value', 'We both hold ' + value.toLowerCase() + '.', 2)
+  const clash = valueClash(self, other)
+  if (clash) {
+    const mine = self.values.includes(clash[0]) ? clash[0] : clash[1]
+    const theirs = mine === clash[0] ? clash[1] : clash[0]
+    keepMemory(
+      c,
+      s,
+      v.id,
+      day,
+      'Crossed values',
+      'I hold ' + mine.toLowerCase() + '. He holds ' + theirs.toLowerCase() + '.',
+      -2,
+    )
+  }
+}
 function supperLine(l: Life, s: Soldier, v: Soldier, day: number, seed = 0) {
   const personal = supperTalk(s, v, seed)
+  const kept = l.keepsakes?.find(
+    (row) => row.peer === v.id && (row.kind === 'Shared taste' || row.kind === 'Shared value'),
+  )
   const lines = [
+    ...(kept ? [kept.detail] : []),
     ...personal,
     ...(affinity(s, v.id) > 40
       ? [
@@ -625,8 +697,10 @@ function firstHand(c: Company, s: Soldier, u: Unit, field: Unit[], place: string
     if (Object.hasOwn(accounts, e.kind) && active(e.peer)) acts.set(e.peer, e.kind as Act)
   if (u.evacuatedBy != null && active(u.evacuatedBy)) acts.set(u.evacuatedBy, 'Carried out')
   for (const id of u.friendlyHits) if (active(id)) acts.set(id, 'Friendly fire')
-  for (const [subject, act] of acts)
+  for (const [subject, act] of acts) {
     remember(c, s, { act, day: c.day, via: [s.id], subject, place, weight: 0 })
+    judgeAct(c, s, subject, act, place)
+  }
   const owed = l.vow
   if (owed && owed.day < c.day && active(owed.peer)) {
     const mate = field.find((v) => v.s.id === owed.peer)!
@@ -665,6 +739,24 @@ function firstHand(c: Company, s: Soldier, u: Unit, field: Unit[], place: string
   if (harmed && l.vow?.peer !== harmed.s.id) obligation(c, s, 'Make amends', harmed.s.id)
   else if (!l.vow && benefactor && benefactor[0] !== owed?.peer)
     obligation(c, s, 'Return the favour', benefactor[0])
+}
+function judgeAct(c: Company, s: Soldier, subject: number, act: Act, place: string) {
+  const held = identityOf(s, c.seed).values
+  const name = who(c, subject)
+  const note = (title: string, line: string, weight: number) => {
+    write(c, s, c.day, title + ' · ' + name, place + ' · “' + line + '”', subject)
+    keepMemory(c, s, subject, c.day, 'Field act', line, weight)
+  }
+  if (held.includes('Courage') && (act === 'Cover held' || act === 'Carried out'))
+    note('Judged by courage', 'He went forward. That still counts with me.', 3)
+  if (held.includes('Courage') && act === 'Cover lost')
+    note('Judged by courage', 'He left his cover. I will not forget that.', -3)
+  if (held.includes('Fairness') && (act === 'Friendly fire' || act === 'Cover lost'))
+    note('Judged by fairness', 'That was not a square thing to do.', -3)
+  if (held.includes('Loyalty') && positive(act) && affinity(s, subject) >= 40)
+    note('Judged by loyalty', 'He stood by the people who stood by him.', 2)
+  if (held.includes('Craft') && act === 'Report confirmed')
+    note('Judged by craft', 'The call was careful, and it proved right.', 2)
 }
 
 // Settle only from the participant's own observations, once the roster and
@@ -802,8 +894,9 @@ const breaking: Record<Need, string> = {
   Mastery: 'I’m going to do the checks again. I don’t trust myself to have done them.',
   Purpose: 'I used to be able to look at the pay book and tell you why I was here.',
 }
-function strongestWant(l: Life) {
-  return needs.reduce((a, b) => (l.wants[b] > l.wants[a] ? b : a))
+function strongestWant(c: Company, s: Soldier, l: Life) {
+  const score = (k: Need) => l.wants[k] + needBias(s, k, c.seed) * 3
+  return needs.reduce((a, b) => (score(b) > score(a) ? b : a))
 }
 function desire(s: Soldier, l: Life, k: Need) {
   const interest = l.unfinished?.[0]?.need === k ? 20 : project(s).steps[l.step] === k ? 15 : 0
@@ -898,7 +991,8 @@ function kindness(c: Company, s: Soldier, day: number, helped: Set<number>) {
 }
 function pursue(c: Company, s: Soldier, day: number, helped: Set<number>) {
   const l = keep(c, s)
-  const choices = needs.slice().sort((a, b) => desire(s, l, b) - desire(s, l, a))
+  const pull = (k: Need) => desire(s, l, k) + needBias(s, k, c.seed) * 4
+  const choices = needs.slice().sort((a, b) => pull(b) - pull(a))
   if (choices[0] === 'Company') {
     const pool = privateTime.Company
     write(c, s, day, 'Nobody free', '“' + freshLine(l, pool, day + s.id) + '”')
@@ -919,7 +1013,7 @@ function pursue(c: Company, s: Soldier, day: number, helped: Set<number>) {
 }
 function pressure(c: Company, s: Soldier, day: number) {
   const l = keep(c, s),
-    want = strongestWant(l)
+    want = strongestWant(c, s, l)
   const previous = l.focus
   if (l.wants[want] >= 60) {
     l.streak = previous === want ? l.streak + 1 : 1
@@ -1028,6 +1122,7 @@ export function evenings(
           friends +
           compatibility(s, v, c.seed) * 0.18 +
           hearsayPull(l.impressions, v.id, self) * 0.35 +
+          keepsakePull(l.keepsakes, v.id) * 0.35 +
           (self.facets.Warmth - 50) * 0.04 +
           (reputation(s, v.id) - 50) * 0.24 -
           (recent ? 25 : 0) -

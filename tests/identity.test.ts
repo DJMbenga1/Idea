@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createCompany, hire, loadCompany, offers, settle, type Company } from '../src/campaign'
-import { compatibility, identityOf, makeIdentity, sharedTaste, shiftFacet } from '../src/identity'
+import {
+  compatibility,
+  identityOf,
+  makeIdentity,
+  needBias,
+  sharedTaste,
+  shiftFacet,
+} from '../src/identity'
 import { evenings, keep, shareTable } from '../src/lives'
+import { exchange } from '../src/social'
 import { campaignRules, type Plan } from '../src/model'
 import { daylight } from '../src/environment'
 import { Battle, hz, resume } from '../src/sim'
@@ -156,6 +164,69 @@ test('manner drifts within a narrow band and older identities receive an initial
   delete s.identity!.initial
   const loaded = loadCompany(JSON.stringify(c))
   assert.deepEqual(loaded.team[0].identity!.initial, loaded.team[0].identity!.facets)
+})
+
+test('a shared table leaves a lasting memory that survives a save', () => {
+  const c = company(44)
+  const [a, b] = c.team
+  a.identity = {
+    facets: { Warmth: 70, Candor: 40, Pride: 30, Steadfastness: 55, Curiosity: 80 },
+    values: ['Fellowship', 'Craft'],
+    likes: ['maps', 'black coffee'],
+    dislike: 'cards',
+    initial: { Warmth: 70, Candor: 40, Pride: 30, Steadfastness: 55, Curiosity: 80 },
+  }
+  b.identity = {
+    facets: { Warmth: 66, Candor: 42, Pride: 28, Steadfastness: 50, Curiosity: 74 },
+    values: ['Fellowship', 'Loyalty'],
+    likes: ['maps', 'rain'],
+    dislike: 'chess',
+    initial: { Warmth: 66, Candor: 42, Pride: 28, Steadfastness: 50, Curiosity: 74 },
+  }
+  shareTable(c, a, b, 1)
+  const kept = keep(c, a).keepsakes?.find((row) => row.peer === b.id && row.kind === 'Shared taste')
+  assert.ok(kept)
+  assert.ok(kept!.detail.includes('maps'))
+  assert.ok(c.files[a.id].life!.log.some((e) => e.title.startsWith('Kept ·')))
+  const loaded = loadCompany(JSON.stringify(c))
+  assert.deepEqual(loaded.files[a.id].life!.keepsakes, c.files[a.id].life!.keepsakes)
+})
+
+test('held values colour which needs pull harder', () => {
+  const c = company(31)
+  const [warm, quiet] = c.team
+  warm.identity = {
+    facets: { Warmth: 78, Candor: 40, Pride: 30, Steadfastness: 50, Curiosity: 50 },
+    values: ['Fellowship', 'Craft'],
+    likes: ['maps', 'the workshop'],
+    dislike: 'cards',
+  }
+  quiet.identity = {
+    facets: { Warmth: 22, Candor: 40, Pride: 30, Steadfastness: 50, Curiosity: 50 },
+    values: ['Privacy', 'Fairness'],
+    likes: ['quiet evenings', 'rain'],
+    dislike: 'cards',
+  }
+  assert.ok(needBias(warm, 'Company', c.seed) > needBias(quiet, 'Company', c.seed))
+  assert.ok(needBias(quiet, 'Quiet', c.seed) > needBias(warm, 'Quiet', c.seed))
+  assert.ok(needBias(warm, 'Mastery', c.seed) > 0)
+})
+
+test('a man who holds courage keeps a field judgment of cover', () => {
+  const c = company(12)
+  c.team[0].identity = {
+    facets: { Warmth: 50, Candor: 50, Pride: 50, Steadfastness: 60, Curiosity: 50 },
+    values: ['Courage', 'Craft'],
+    likes: ['maps', 'rain'],
+    dislike: 'cards',
+  }
+  const b = deploy(c)
+  b.tick = 5 * hz
+  exchange(b, b.allies[0], 1, 'Cover held', 'Stayed.')
+  b.finish('Secured')
+  settle(c, b)
+  assert.ok(c.files[0].life!.log.some((e) => e.title.startsWith('Judged by courage')))
+  assert.ok(c.files[0].life!.keepsakes?.some((row) => row.peer === 1 && row.kind === 'Field act'))
 })
 
 test('a settled battle records identity on the briefing copy', () => {
