@@ -1935,7 +1935,7 @@ export function Live({
                   <span>
                     {focus.lost
                       ? 'Lost ' + focus.lost
-                      : b.revision >= 57
+                      : b.revision >= 58
                         ? focus.wounds.map(woundSummary).join(' · ')
                         : [...new Set(focus.wounds.map(injuryName))].join(' · ')}
                   </span>

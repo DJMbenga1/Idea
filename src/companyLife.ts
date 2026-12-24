@@ -2,6 +2,7 @@ import { grudge, makePeace, ties } from './loyalties'
 import { shareTable } from './lives'
 import { bondChange, relationship } from './career'
 import { affinity, reputation, signed } from './social'
+import { identityOf, sharedTaste } from './identity'
 import { clamp, date, last, random, type Soldier } from './model'
 import { service } from './history'
 import { routine, strain, type Routine } from './links'
@@ -337,6 +338,7 @@ export function arrange(c: Company, id: number, peer: number, choice: Activity, 
 }
 function meal(a: Soldier, b: Soldier, day: number): Scene {
   const close = affinity(a, b.id) >= 50
+  const taste = sharedTaste(identityOf(a), identityOf(b))
   const chats: [string, string][] = [
     [
       'What’s the first thing you’ll eat when you get home?',
@@ -361,7 +363,12 @@ function meal(a: Soldier, b: Soldier, day: number): Scene {
             ? 'Of course. Tell me about ' + a.origin + '.'
             : 'Go on. I was just about to put the kettle on.',
         ]
-      : chats[(day + a.id * 3 + b.id) % chats.length]
+      : taste && (day + a.id + b.id) % 2 === 0
+        ? [
+            'You still keep up with ' + taste + '?',
+            'When the day lets me. Sit down. I’ll tell you the bit I never finish.',
+          ]
+        : chats[(day + a.id * 3 + b.id) % chats.length]
   return {
     title: 'At the mess table',
     context: close

@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createCompany, hire, loadCompany, offers, settle, type Company } from '../src/campaign'
+import { compatibility, identityOf, makeIdentity, sharedTaste, shiftFacet } from '../src/identity'
+import { evenings, keep, shareTable } from '../src/lives'
+import { campaignRules, type Plan } from '../src/model'
+import { daylight } from '../src/environment'
+import { Battle, hz, resume } from '../src/sim'
+import { chooseWatch } from '../src/temperament'
+
+function company(seed = 1986) {
+  const c = createCompany(seed)
+  c.funds = 200000
+  for (const id of [2, 3, 4]) hire(c, id)
+  return c
+}
+function deploy(c: Company, rules = campaignRules) {
+  const plan: Plan = {
+    mission: offers(c)[0],
+    team: structuredClone(c.team),
+    route: 'Center',
+    start: 'Advance',
+    conditions: daylight,
+    reserve: 0,
+  }
+  c.battle = { plan, rules, tick: 0, commands: [] }
+  return new Battle(plan, rules)
+}
+
+test('each soldier keeps a stable identity that differs across the roster and survives a save', () => {
+  const c = company(77)
+  const ids = c.team.map((s) => identityOf(s, c.seed))
+  assert.equal(new Set(ids.map((id) => JSON.stringify(id))).size, ids.length)
+  assert.deepEqual(c.team[0].identity, makeIdentity(c.team[0], c.seed))
+  const loaded = loadCompany(JSON.stringify(c))
+  assert.deepEqual(loaded.team[0].identity, c.team[0].identity)
+  assert.deepEqual(loadCompany(JSON.stringify(loaded)).team[1].identity, loaded.team[1].identity)
+})
+
+test('loading an older company writes identity without rewriting a battle in progress', () => {
+  const c = company(91)
+  for (const s of [...c.pool, ...c.team]) delete s.identity
+  const b = deploy(c, '0.31.0')
+  c.battle!.rules = '0.31.0'
+  const old = JSON.stringify(c)
+  const loaded = loadCompany(old)
+  assert.ok(loaded.team[0].identity)
+  assert.deepEqual(loaded.battle, JSON.parse(old).battle)
+  assert.equal(resume(loaded.battle!, false).revision, 56)
+  assert.equal(b.revision, 56)
+})
+
+test('shared tastes raise compatibility and a supper can pass a manner impression', () => {
+  const c = company(44)
+  const [a, b, d] = c.team
+  a.identity = {
+    facets: { Warmth: 70, Candor: 40, Pride: 30, Steadfastness: 55, Curiosity: 80 },
+    values: ['Fellowship', 'Craft'],
+    likes: ['maps', 'black coffee'],
+    dislike: 'cards',
+  }
+  b.identity = {
+    facets: { Warmth: 66, Candor: 42, Pride: 28, Steadfastness: 50, Curiosity: 74 },
+    values: ['Fellowship', 'Loyalty'],
+    likes: ['maps', 'rain'],
+    dislike: 'chess',
+  }
+  d.identity = {
+    facets: { Warmth: 22, Candor: 80, Pride: 84, Steadfastness: 40, Curiosity: 48 },
+    values: ['Courage', 'Privacy'],
+    likes: ['cards', 'target practice'],
+    dislike: 'maps',
+  }
+  assert.ok(sharedTaste(a.identity, b.identity))
+  assert.ok(compatibility(a, b, c.seed) > compatibility(a, d, c.seed))
+  shareTable(c, a, b, 1)
+  assert.equal(keep(c, a).impressions?.[0].peer, b.id)
+  shareTable(c, a, d, 2)
+  const heard = keep(c, d).impressions?.find((row) => row.peer === b.id)
+  assert.ok(heard)
+  assert.ok(heard!.via.includes(a.id))
+})
+
+test('evenings stay reproducible after identity is taken into account', () => {
+  const c = company(1990)
+  const v = loadCompany(JSON.stringify(c))
+  v.team.reverse()
+  for (let day = 0; day < 8; day++) {
+    c.day++
+    v.day++
+    evenings(c, [], new Set(), new Set(), new Set())
+    evenings(v, [], new Set(), new Set(), new Set())
+  }
+  for (const s of c.team) assert.deepEqual(c.files[s.id].life, v.files[s.id].life)
+})
+
+test('warmth can send a detached soldier to watch a busy teammate under v0.32.0 only', () => {
+  const c = company(1988)
+  const current = deploy(c)
+  const old = new Battle(current.plan, '0.31.0')
+  for (const b of [current, old]) {
+    const [u, v] = b.allies
+    u.trait = 'Methodical'
+    u.social!.values.Empathy = 72
+    u.social!.values.Cooperation = 52
+    u.s.identity = {
+      facets: { Warmth: 90, Candor: 40, Pride: 30, Steadfastness: 50, Curiosity: 40 },
+      values: ['Fellowship', 'Loyalty'],
+      likes: ['maps', 'rain'],
+      dislike: 'cards',
+    }
+    u.kit = true
+    b.boxes = []
+    Object.assign(u, { x: 15, y: 35 })
+    u.mind.allies.push({ id: v.s.id, name: 'Hayes', x: 19, y: 35, face: 0, busy: 'jam' })
+    if (b.revision >= 57) assert.equal(chooseWatch(b, u, false)?.ally, v.s.id)
+    else assert.equal(chooseWatch(b, u, false), undefined)
+  }
+})
+
+test('shared tastes colour supper talk', () => {
+  const c = company(44)
+  const [a, b, d] = c.team
+  a.identity = {
+    facets: { Warmth: 70, Candor: 40, Pride: 30, Steadfastness: 55, Curiosity: 80 },
+    values: ['Fellowship', 'Craft'],
+    likes: ['maps', 'black coffee'],
+    dislike: 'cards',
+    initial: { Warmth: 70, Candor: 40, Pride: 30, Steadfastness: 55, Curiosity: 80 },
+  }
+  b.identity = {
+    facets: { Warmth: 66, Candor: 42, Pride: 28, Steadfastness: 50, Curiosity: 74 },
+    values: ['Fellowship', 'Loyalty'],
+    likes: ['maps', 'rain'],
+    dislike: 'chess',
+    initial: { Warmth: 66, Candor: 42, Pride: 28, Steadfastness: 50, Curiosity: 74 },
+  }
+  d.identity = {
+    facets: { Warmth: 22, Candor: 80, Pride: 84, Steadfastness: 40, Curiosity: 48 },
+    values: ['Courage', 'Privacy'],
+    likes: ['cards', 'target practice'],
+    dislike: 'maps',
+    initial: { Warmth: 22, Candor: 80, Pride: 84, Steadfastness: 40, Curiosity: 48 },
+  }
+  for (const day of [1, 2, 3, 4, 5, 6]) shareTable(c, a, b, day)
+  assert.ok(c.files[a.id].life!.log.some((e) => e.detail.includes('maps')))
+  assert.ok(compatibility(a, b, c.seed) > compatibility(a, d, c.seed))
+})
+
+test('manner drifts within a narrow band and older identities receive an initial mark', () => {
+  const c = company(19)
+  const s = c.team[0]
+  const start = identityOf(s, c.seed).facets.Warmth
+  for (let i = 0; i < 20; i++) shiftFacet(s, c.seed, 'Warmth', 1)
+  assert.equal(s.identity!.facets.Warmth, Math.min(92, start + 12))
+  delete s.identity!.initial
+  const loaded = loadCompany(JSON.stringify(c))
+  assert.deepEqual(loaded.team[0].identity!.initial, loaded.team[0].identity!.facets)
+})
+
+test('a settled battle records identity on the briefing copy', () => {
+  const c = company(12)
+  const b = deploy(c)
+  b.tick = 5 * hz
+  b.finish('Secured')
+  settle(c, b)
+  assert.ok(c.reports[0].record.plan.team[0].identity)
+})

@@ -124,7 +124,7 @@ export function TriagePanel({
                     <small>
                       {p.convoyIndex != null ? (b.plan.mission.task ? 'Aircrew · ' : 'Convoy · ') : ''}
                       {p.wounds.length
-                        ? b.revision >= 57
+                        ? b.revision >= 58
                           ? openWounds(p)[0]
                             ? woundSummary(openWounds(p)[0])
                             : woundSummary(p.wounds.at(-1)!)

@@ -13,7 +13,7 @@ type Casualty = {
   human: { shock: number }
 }
 
-export const woundCareRevision = 57
+export const woundCareRevision = 58
 
 export type WoundKind = 'graze' | 'penetrating' | 'organ' | 'fracture' | 'burn' | 'blunt' | 'amputation'
 

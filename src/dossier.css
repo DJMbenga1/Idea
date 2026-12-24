@@ -938,6 +938,13 @@ time.tapeBurn {
   height: 5px;
   background: var(--amber);
 }
+.identityTastes {
+  color: var(--dim);
+  margin-top: 8px;
+}
+.identityFit {
+  margin-top: 8px;
+}
 .fileGoal,
 .coachNote {
   padding: 10px 13px;

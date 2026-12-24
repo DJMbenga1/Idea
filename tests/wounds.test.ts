@@ -20,7 +20,7 @@ function wound(part: Wound['part'], extra: Partial<Wound> = {}): Wound {
   }
 }
 
-test('v0.32.0 treats one wound per dressing and leaves the other wound open', () => {
+test('v0.33.0 treats one wound per dressing and leaves the other wound open', () => {
   const b = new Battle(toPlan(defaults()), campaignRules)
   const u = b.allies[0]
   u.wounds = [
@@ -34,12 +34,26 @@ test('v0.32.0 treats one wound per dressing and leaves the other wound open', ()
   u.stress = 0
   u.lastThreat = -20
   u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
-  assert.equal(b.rules, '0.32.0')
+  assert.equal(b.rules, '0.33.0')
   treat(b, u, 0.05)
   assert.equal(u.wounds.filter((w) => w.dressed).length, 1)
   assert.equal(u.wounds.filter((w) => !w.dressed).length, 1)
   assert.ok(u.bleeding > 0.05)
   assert.ok(!u.kit)
+})
+
+test('v0.32.0 still closes every bleeding wound with one dressing', () => {
+  const b = new Battle(toPlan(defaults()), '0.32.0')
+  const u = b.allies[0]
+  u.wounds = [wound('arm', { limb: 'left arm' }), wound('leg', { limb: 'right leg' })]
+  u.bleeding = 1.6
+  u.kit = true
+  u.stress = 0
+  u.lastThreat = -20
+  u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
+  treat(b, u, 0.05)
+  assert.ok(u.wounds.every((w) => w.dressed))
+  assert.equal(u.bleeding, 0)
 })
 
 test('v0.31.0 still closes every bleeding wound with one dressing', () => {

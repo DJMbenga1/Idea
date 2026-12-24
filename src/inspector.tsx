@@ -4,6 +4,7 @@ import { adjustedPace } from './spacing'
 import { linkLabel, linkText } from './links'
 import { habits, memories, origin } from './impressions'
 import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
+import { identityOf } from './identity'
 import { flareAge, burnout, radius as flareRadius, flareAt } from './flare'
 import { crossing } from './weather'
 import { sameLevel, levelLabel } from './evidence'
@@ -290,7 +291,7 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             {Math.round(u.conscious) < 100 && (
               <Meter name="Consciousness" value={u.conscious} color="var(--aqua)" />
             )}
-            {b.revision >= 57 && <Meter name="Health" value={vitality(u)} color="var(--green)" />}
+            {b.revision >= 58 && <Meter name="Health" value={vitality(u)} color="var(--green)" />}
             {Math.round(u.infection ?? 0) > 0 && (
               <Meter name="Infection" value={u.infection ?? 0} color="var(--red)" />
             )}
@@ -298,12 +299,12 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
               <p className="injuryDetail" key={i}>
                 {w.limb ?? w.region ?? w.part} ·{' '}
                 {w.severity >= 0.7 ? 'Severe' : w.severity >= 0.25 ? 'Moderate' : 'Minor'}
-                {b.revision >= 57 ? ' · ' + (w.kind ?? woundKind(w)) : ''} ·{' '}
-                {w.blunt && b.revision < 57
+                {b.revision >= 58 ? ' · ' + (w.kind ?? woundKind(w)) : ''} ·{' '}
+                {w.blunt && b.revision < 58
                   ? 'Blunt'
                   : u.dead
                     ? 'Untreated'
-                    : b.revision >= 57
+                    : b.revision >= 58
                       ? careLabel(w)
                       : w.dressed
                         ? 'Dressed'
@@ -909,6 +910,11 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
           </p>
         ) : (
           <p>{dispositionText(state.values)}</p>
+        )}
+        {b.revision >= 57 && (
+          <p>
+            {identityOf(u.s).values.join(' · ')} · likes {identityOf(u.s).likes.join(' and ')}
+          </p>
         )}
         {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}
       </div>

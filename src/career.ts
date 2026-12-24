@@ -1,6 +1,7 @@
 import { fieldLetter } from './fieldLetters'
 import type { Habit } from './impressions'
 import { disposition, type Exchange } from './social'
+import { ensureIdentity } from './identity'
 import type { Growth } from './growth'
 import {
   cash,
@@ -168,6 +169,7 @@ export function hasRelationship(f: File, peer: Soldier) {
 function initCharacter(c: Company, s: Soldier, f: File) {
   s.character ??= disposition(s, c.seed)
   f.growth ??= { initial: { ...s.character }, practice: {}, sessions: {} }
+  ensureIdentity(s, c.seed)
 }
 export function register(c: Company, s: Soldier) {
   if (c.files[s.id]) return c.files[s.id]
@@ -243,6 +245,7 @@ export function restoreCareers(c: Company) {
     if (!f) missing.push(s)
     else {
       if (!f.growth) initCharacter(c, s, f)
+      else ensureIdentity(s, c.seed)
       f.injuries ??= []
     }
   }

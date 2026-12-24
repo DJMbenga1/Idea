@@ -748,7 +748,7 @@ export class Battle {
           this.revision < 29,
         )
         strand(p, i)
-        if (this.revision >= 57) for (const w of p.wounds) markWound(w)
+        if (this.revision >= 58) for (const w of p.wounds) markWound(w)
         if (mission.task) Object.assign(p, beacon(mission, i))
         this.crew.push(p)
         this.units.push(p)
@@ -1046,7 +1046,7 @@ export class Battle {
       gun = weapons[u.s.gun]
     if (u.reflection) observePressure(u, dt)
     if (this.revision >= 12) recover(this, u, dt)
-    if (this.revision >= 57) tendInfection(u, dt, this.time)
+    if (this.revision >= 58) tendInfection(u, dt, this.time)
     settleWeapon(u, dt)
     const mode = this.mode(u)
     const leader = this.commander(u.side)

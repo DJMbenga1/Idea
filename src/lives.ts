@@ -8,6 +8,19 @@ import { service } from './history'
 import { shiftCharacter } from './growth'
 import { clamp, date, last, random, type Soldier } from './model'
 import { affinity, reputation, signed } from './social'
+import {
+  compatibility,
+  describeImpression,
+  hearsayPull,
+  identityOf,
+  sharedTaste,
+  sharedValue,
+  shiftFacet,
+  strongestFacet,
+  supperTalk,
+  tasteFriction,
+  type Impression,
+} from './identity'
 import type { Unit } from './sim'
 
 export const customs = {
@@ -75,6 +88,7 @@ export type Life = {
   unfinished?: { owner: number; day: number; need: Need }[]
   heirlooms?: string[]
   tales: Tale[]
+  impressions?: Impression[]
   log: JournalRow[]
   habit?: Need
   runs: number
@@ -235,12 +249,63 @@ function story(c: Company, a: Soldier, b: Soldier, day: number) {
       !known.some((v) => v.subject === t.subject && (direct(b, v) || v.day >= t.day)),
   )
 }
+function notice(c: Company, observer: Soldier, subject: Soldier, day: number) {
+  const id = identityOf(subject, c.seed)
+  const facet = strongestFacet(id)
+  const high = id.facets[facet] >= 50
+  const life = keep(c, observer)
+  const row: Impression = { peer: subject.id, facet, high, day, via: [observer.id] }
+  life.impressions = [row, ...(life.impressions ?? []).filter((v) => v.peer !== subject.id)].slice(0, 8)
+}
+function heardOf(c: Company, a: Soldier, b: Soldier, day: number) {
+  const known = keep(c, b).impressions ?? []
+  return (keep(c, a).impressions ?? []).find(
+    (row) =>
+      row.peer !== b.id &&
+      row.via.length < 3 &&
+      !row.via.includes(b.id) &&
+      day - row.day <= 14 &&
+      c.team.some((v) => v.id === row.peer) &&
+      !known.some((v) => v.peer === row.peer && v.via.length === 1),
+  )
+}
+function passImpression(c: Company, a: Soldier, b: Soldier, row: Impression, day: number) {
+  const trust = reputation(b, a.id)
+  const claim = describeImpression((id) => who(c, id), row)
+  if (trust < 42 || identityOf(b, c.seed).facets.Curiosity < 38) {
+    write(
+      c,
+      b,
+      day,
+      'Kept his own counsel',
+      last(a) + ' said ' + claim + '. “I’ll make up my own mind when I’ve sat with him.”',
+      a.id,
+    )
+    return
+  }
+  const news = { ...row, via: [...row.via, b.id] }
+  const life = keep(c, b)
+  life.impressions = [news, ...(life.impressions ?? []).filter((v) => v.peer !== row.peer)].slice(0, 8)
+  write(c, b, day, 'Word about ' + who(c, row.peer), last(a) + ' said ' + claim + '.', a.id)
+}
 function passStory(c: Company, a: Soldier, b: Soldier, t: Tale, day: number) {
   const trust = reputation(b, a.id)
   const loyalty = affinity(b, t.subject)
   const bias = (positive(t.act) ? 1 : -1) * Math.floor(loyalty / 12)
+  const held = identityOf(b, c.seed).values
+  const creed =
+    (held.includes('Courage') &&
+    (t.act === 'Cover held' || t.act === 'Carried out' || t.act === 'Cover lost')
+      ? positive(t.act)
+        ? 1
+        : -1
+      : 0) +
+    (held.includes('Fairness') && (t.act === 'Friendly fire' || t.act === 'Cover lost') ? -1 : 0) +
+    (held.includes('Loyalty') && affinity(b, t.subject) >= 40 ? (positive(t.act) ? 1 : -1) : 0)
   const force =
-    Math.round((trust - 25) / 8 + (b.character!.Cooperation - 50) / 20 + bias) - (t.via.length - 1) * 2
+    Math.round((trust - 25) / 8 + (b.character!.Cooperation - 50) / 20 + bias) -
+    (t.via.length - 1) * 2 +
+    creed
   const claim = describeTale(c, t)
   if (force < 2 || trust < 40) {
     write(
@@ -433,6 +498,14 @@ export function shareTable(c: Company, a: Soldier, b: Soldier, day: number, grou
     ba = story(c, b, a, day)
   if (ab) passStory(c, a, b, ab, day)
   if (ba) passStory(c, b, a, ba, day)
+  const heardA = heardOf(c, a, b, day),
+    heardB = heardOf(c, b, a, day)
+  if (heardA) passImpression(c, a, b, heardA, day)
+  if (heardB) passImpression(c, b, a, heardB, day)
+  notice(c, a, b, day)
+  notice(c, b, a, day)
+  season(c, a, b, day)
+  season(c, b, a, day)
   if (!teach(c, a, b, day)) teach(c, b, a, day)
   for (const [s, v] of [
     [a, b],
@@ -440,7 +513,7 @@ export function shareTable(c: Company, a: Soldier, b: Soldier, day: number, grou
   ]) {
     confide(c, s, v, day)
     fulfil(c, s, day, 'Company', 38, 'Shared a table with ' + last(v) + '.')
-    write(c, s, day, 'After supper · ' + last(v), supperLine(keep(c, s), s, v, day), v.id)
+    write(c, s, day, 'After supper · ' + last(v), supperLine(keep(c, s), s, v, day, c.seed), v.id)
     saveSeat(c, s, v, day)
   }
 }
@@ -459,9 +532,26 @@ function freshLine(l: Life, lines: string[], offset: number) {
   }
   return best
 }
-function supperLine(l: Life, s: Soldier, v: Soldier, day: number) {
-  const lines =
-    affinity(s, v.id) > 40
+function season(c: Company, s: Soldier, v: Soldier, day: number) {
+  if ((day + s.id + v.id) % 3) return
+  const self = identityOf(s, c.seed),
+    other = identityOf(v, c.seed)
+  const move = (k: Parameters<typeof shiftFacet>[2], amount: number, line: string) => {
+    if (!shiftFacet(s, c.seed, k, amount)) return
+    write(c, s, day, 'Manner · ' + k, line, v.id)
+  }
+  if (sharedTaste(self, other) || sharedValue(self, other))
+    move('Warmth', 1, 'Sitting with ' + last(v) + ' left him a little more open.')
+  else if (tasteFriction(self, other) && self.facets.Pride >= 55)
+    move('Pride', 1, last(v) + ' rubbed him the wrong way. He kept score of it.')
+  if (self.facets.Curiosity >= 50)
+    move('Curiosity', 1, 'He asked after ' + last(v) + ' and kept the answer.')
+}
+function supperLine(l: Life, s: Soldier, v: Soldier, day: number, seed = 0) {
+  const personal = supperTalk(s, v, seed)
+  const lines = [
+    ...personal,
+    ...(affinity(s, v.id) > 40
       ? [
           'Halfway through I realised we’d been sitting in silence for ten minutes. I didn’t mind.',
           'He gave me the crisp bit off the bottom of the pan. He knows.',
@@ -477,7 +567,8 @@ function supperLine(l: Life, s: Soldier, v: Soldier, day: number) {
           'We had an argument about the proper way to cook an onion. Just what I needed.',
           'We drew the streets where we grew up in spilled salt. The cook made us sweep it up.',
           'He asked what I was like before I came here. I had to think a bit.',
-        ]
+        ]),
+  ]
   return '“' + freshLine(l, lines, day + s.id * 7 + v.id * 3) + '”'
 }
 
@@ -893,6 +984,7 @@ export function evenings(
       delete l.regular
     }
     l.tales = l.tales.filter((t) => day - t.day < 12)
+    if (l.impressions) l.impressions = l.impressions.filter((row) => day - row.day < 14)
     for (const k of needs) change(l, k, l.rates[k])
     if (taken.has(s.id)) change(l, 'Company', -14)
     if (resting.has(s.id)) {
@@ -929,10 +1021,14 @@ export function evenings(
           desire(s, l, 'Company'),
           patient(v) || (l.custom?.uses && !keep(c, v).custom) ? desire(s, l, 'Purpose') : 0,
         )
+        const self = identityOf(s, c.seed)
         return (
           wanting +
           (groups ? socialPull(c, s, v) : 0) +
           friends +
+          compatibility(s, v, c.seed) * 0.18 +
+          hearsayPull(l.impressions, v.id, self) * 0.35 +
+          (self.facets.Warmth - 50) * 0.04 +
           (reputation(s, v.id) - 50) * 0.24 -
           (recent ? 25 : 0) -
           Math.max(22, desire(s, l, 'Quiet') * 0.85, desire(s, l, 'Mastery') * 0.8)
@@ -1003,9 +1099,11 @@ export function evenings(
 
 // Never expose the company archive (or an absent colleague's current state)
 // to a field decision. The names and opinions are frozen at briefing time.
-export function leaveBase(c: Company, s: Soldier, team: Soldier[]) {
+export function leaveBase(c: Company, s: Soldier, team: Soldier[]): Soldier {
+  const identity = identityOf(s, c.seed)
+  const drafted = { ...s, identity }
   const l = c.files[s.id]?.life
-  if (!l) return s
+  if (!l) return drafted
   const present = (id: number) => team.some((v) => v.id === id)
   const stories = l.tales
     .filter((t) => !direct(s, t) && present(t.subject) && c.day - t.day <= 12)
@@ -1016,9 +1114,18 @@ export function leaveBase(c: Company, s: Soldier, team: Soldier[]) {
       via: lineage(c, t.via),
       name: who(c, t.subject),
     }))
+  const hearsay = (l.impressions ?? [])
+    .filter((row) => row.via.length > 1 && present(row.peer) && c.day - row.day <= 14)
+    .map((row) => ({
+      id: row.peer,
+      facet: row.facet,
+      high: row.high,
+      via: lineage(c, row.via),
+      name: who(c, row.peer),
+    }))
   const vow = l.vow && present(l.vow.peer) ? { ...l.vow, name: who(c, l.vow.peer) } : undefined
   const practice = l.custom
-  if (!practice && !stories.length && !vow && !l.focus) return s
+  if (!practice && !stories.length && !hearsay.length && !vow && !l.focus) return drafted
   const intentions: import('./convictions').Intentions = {
     ...(l.focus ? { need: l.focus, intensity: l.wants[l.focus] } : {}),
     ...(vow ? { vow } : {}),
@@ -1026,6 +1133,7 @@ export function leaveBase(c: Company, s: Soldier, team: Soldier[]) {
       ? { custom: { kind: practice.kind, day: practice.day, via: lineage(c, practice.line) } }
       : {}),
     ...(stories.length ? { stories } : {}),
+    ...(hearsay.length ? { hearsay } : {}),
   }
-  return { ...s, intentions }
+  return { ...drafted, intentions }
 }
