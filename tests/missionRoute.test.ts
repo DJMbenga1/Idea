@@ -931,7 +931,15 @@ for (const [rules, cases] of [
       [3, 11, 'Road interception'],
     ],
   ],
-  [campaignRules, patrolWins],
+  [
+    campaignRules,
+    [
+      [1, 4, 'Demolition raid'],
+      [6, 6, 'Supply drop'],
+      [2, 12, 'Signal hunt'],
+      [3, 11, 'Road interception'],
+    ],
+  ],
 ] as const) {
   test(`v${rules} opening squads win timed contracts and replay through the final checkpoint`, () => {
     for (const [seed, day, task] of cases) {
