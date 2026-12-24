@@ -319,7 +319,7 @@ function throwFrag(b: Battle, u: Unit) {
   const covered = 'cover' in mark && !!mark.cover
   const blocked = !sight(b.boxes, b.terrain, u, mark, 1.4, 1.1)
   const hardTarget = grouped >= 2 || covered || blocked
-  const ready = blocked || u.pinned || rifleDry(u) || u.shots >= 3
+  const ready = u.pinned || rifleDry(u) || u.shots >= 3
   if (!ready || (!hardTarget && !u.pinned && !rifleDry(u))) return false
   if (!friendsClear(b, u, mark, 12)) return false
   const why =

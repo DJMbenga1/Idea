@@ -173,6 +173,10 @@ test('v0.39.0 keeps the rifle on a lone open contact and throws once that lane i
   rifleman.target = lone
   rifleman.shots = 0
   rifleman.nextThrow = 0
+  assert.equal(considerKit(open, rifleman), false)
+  assert.equal(rifleman.frags, 1)
+  rifleman.shots = 3
+  rifleman.nextThrow = 0
   assert.equal(considerKit(open, rifleman), true)
   assert.equal(rifleman.frags, 0)
 })
