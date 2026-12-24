@@ -903,6 +903,10 @@ On contact the squad leader picks Bound, Base of fire, Flank, Hold or Break from
 and issues that intent with the formation. Hold and Advance orders still bind the choice. A man
 acts on the intent only after the order reaches him.
 
+A fragmentation throw uses the thrower’s own visible contacts to judge a group. A pinned man can
+throw if the friends he knows about are clear of the burst. An unseen teammate does not hold the
+throw.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
