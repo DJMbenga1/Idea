@@ -247,6 +247,15 @@ export function strongestFacet(id: Identity): Facet {
   return facets.reduce((best, k) => (id.facets[k] > id.facets[best] ? k : best), facets[0])
 }
 
+// Notice the manner furthest from the middle, so a reserved or humble man is
+// as visible as a warm or proud one.
+export function notableFacet(id: Identity): Facet {
+  return facets.reduce(
+    (best, k) => (Math.abs(id.facets[k] - 50) > Math.abs(id.facets[best] - 50) ? k : best),
+    facets[0],
+  )
+}
+
 export function identityText(id: Identity) {
   const line = (k: Facet) => {
     const n = id.facets[k]

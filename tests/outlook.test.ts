@@ -365,6 +365,37 @@ test('peer support consumes the shared off-duty slot, records both sides and can
   advance(c)
   assert.ok(listener(c, s, v).reason)
 })
+test('a warm listener eases more strain, and curiosity presses a private man', () => {
+  const c = createCompany(1988)
+  const [s, warm, curious] = [...c.team, ...c.pool]
+  hire(c, warm.id)
+  hire(c, curious.id)
+  remember(s, 'Under fire')
+  s.identity = {
+    facets: { Warmth: 30, Candor: 40, Pride: 40, Steadfastness: 50, Curiosity: 40 },
+    values: ['Privacy', 'Craft'],
+    likes: ['maps', 'rain'],
+    dislike: 'cards',
+  }
+  warm.identity = {
+    facets: { Warmth: 78, Candor: 40, Pride: 30, Steadfastness: 50, Curiosity: 40 },
+    values: ['Fellowship', 'Loyalty'],
+    likes: ['maps', 'cards'],
+    dislike: 'chess',
+  }
+  curious.identity = {
+    facets: { Warmth: 40, Candor: 50, Pride: 40, Steadfastness: 50, Curiosity: 80 },
+    values: ['Courage', 'Fairness'],
+    likes: ['chess', 'cooking'],
+    dislike: 'maps',
+  }
+  s.trust = { [warm.id]: 60, [curious.id]: 60 }
+  warm.character!.Empathy = 50
+  curious.character!.Empathy = 50
+  s.bonds = { [warm.id]: 40, [curious.id]: 40 }
+  assert.ok(listener(c, s, warm).relief > listener(c, s, curious).relief)
+})
+
 test('declining to talk gives no free trust or relief and a battle locks recovery choices', () => {
   const c = createCompany(1988),
     [s, v] = c.team

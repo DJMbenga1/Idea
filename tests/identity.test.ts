@@ -9,6 +9,7 @@ import {
   innerLife,
   makeIdentity,
   needBias,
+  notableFacet,
   sharedHabit,
   sharedTaste,
   shiftFacet,
@@ -305,6 +306,28 @@ test('an older identity receives habits without changing the likes he already ha
   const loaded = loadCompany(JSON.stringify(c))
   assert.deepEqual(loaded.team[0].identity!.likes, likes)
   assert.equal(loaded.team[0].identity!.habits?.length, 2)
+})
+
+test('a reserved manner is noticed as readily as a warm one', () => {
+  const reserved = {
+    facets: { Warmth: 18, Candor: 52, Pride: 48, Steadfastness: 55, Curiosity: 44 },
+    values: ['Privacy', 'Craft'] as ['Privacy', 'Craft'],
+    likes: ['maps', 'rain'] as ['maps', 'rain'],
+    dislike: 'cards' as const,
+  }
+  assert.equal(notableFacet(reserved), 'Warmth')
+  const c = company(44)
+  const [a, b] = c.team
+  a.identity = {
+    facets: { Warmth: 60, Candor: 50, Pride: 40, Steadfastness: 50, Curiosity: 70 },
+    values: ['Fellowship', 'Craft'],
+    likes: ['maps', 'black coffee'],
+    dislike: 'cards',
+  }
+  b.identity = reserved
+  shareTable(c, a, b, 1)
+  assert.equal(keep(c, a).impressions?.[0].facet, 'Warmth')
+  assert.equal(keep(c, a).impressions?.[0].high, false)
 })
 
 test('a settled battle records identity on the briefing copy', () => {

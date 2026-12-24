@@ -5,6 +5,7 @@ import { account, supportLines, type Incident } from './reflections'
 import { entry, memberById, personality, type File } from './career'
 import { meet, options } from './companyLife'
 import { shiftCharacter } from './growth'
+import { identityOf, sharedValue } from './identity'
 import { clamp, last, places, weapons, type Soldier } from './model'
 import {
   canSteady,
@@ -514,9 +515,19 @@ export function listener(c: Company, s: Soldier, v: Soldier, topic?: Trace) {
   const bond = affinity(s, v.id)
   const attended = s.outlook?.traces.some((t) => t.kind === 'Safe hands' && t.peer === v.id)
   const ready = trust >= 40 && (v.outlook?.strain ?? 0) < 65 && (s.history?.resentment[v.id] ?? 0) < 25
+  const self = identityOf(s, c.seed)
+  const other = identityOf(v, c.seed)
+  const manner =
+    (other.facets.Warmth >= 64 ? 2 : 0) +
+    (sharedValue(self, other) ? 1 : 0) -
+    (self.values.includes('Privacy') && other.facets.Curiosity >= 64 ? 2 : 0)
   const relief = ready
     ? Math.round(
-        clamp(2 + empathy * 0.07 + bond * 0.045 + (trust - 50) * 0.07 + (attended ? 4 : 0), 3, 16),
+        clamp(
+          2 + empathy * 0.07 + bond * 0.045 + (trust - 50) * 0.07 + (attended ? 4 : 0) + manner,
+          3,
+          16,
+        ),
       )
     : 0
   const choice =
