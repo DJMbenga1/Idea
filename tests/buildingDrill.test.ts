@@ -8,7 +8,7 @@ import { considerCorner, holdingDrill, openDoor } from '../src/buildings'
 import { intention, lookAt } from '../src/judgment'
 import { moveUnit } from '../src/motion'
 
-function village(rules: '0.33.0' | '0.34.0' = '0.34.0', count = 2) {
+function village(rules: '0.33.0' | '0.38.0' = '0.38.0', count = 2) {
   const setup = defaults(daylight)
   setup.map = 0
   setup.teams[0].roster.length = count
@@ -26,7 +26,7 @@ function westDoor(b: Battle) {
   return { home, door, mid: { x: door.x + door.w / 2, y: door.y + door.d / 2 } }
 }
 
-test('v0.34.0 pauses at a threatened house door before opening it', () => {
+test('v0.38.0 pauses at a threatened house door before opening it', () => {
   const b = village()
   const u = b.units[0]
   const { door, mid } = westDoor(b)
@@ -57,8 +57,8 @@ test('v0.33.0 still opens a threatened house door on contact', () => {
   assert.equal(b.boxes.includes(door), false)
 })
 
-test('v0.34.0 opens the door after the pie and then clears the room', () => {
-  const b = village('0.34.0', 1)
+test('v0.38.0 opens the door after the pie and then clears the room', () => {
+  const b = village('0.38.0', 1)
   const u = b.units[0]
   const { door, mid } = westDoor(b)
   Object.assign(u, {
@@ -75,7 +75,7 @@ test('v0.34.0 opens the door after the pie and then clears the room', () => {
   assert.equal(holdingDrill(b, u), true)
 })
 
-test('v0.34.0 holds a threatened door until a visible teammate stacks', () => {
+test('v0.38.0 holds a threatened door until a visible teammate stacks', () => {
   const b = village()
   const [u, mate] = [b.units[0], b.units[1]]
   const { mid } = westDoor(b)
@@ -92,8 +92,8 @@ test('v0.34.0 holds a threatened door until a visible teammate stacks', () => {
   assert.equal(u.mind.doorCheck?.reason, 'Hold the door until a teammate stacks on the opening.')
 })
 
-test('v0.34.0 pies a corner before leaving cover under threat', () => {
-  const b = village('0.34.0', 1)
+test('v0.38.0 pies a corner before leaving cover under threat', () => {
+  const b = village('0.38.0', 1)
   const u = b.units[0]
   const foe = b.units.find((v) => v.side === 1)!
   const wall = b.boxes.find((box) => box.kind === 'masonry' || box.kind === 'stone' || box.part === 'wall')!

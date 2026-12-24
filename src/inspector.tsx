@@ -48,6 +48,7 @@ import { last, weapons } from './model'
 import { sidearmOf } from './ordnance'
 import { condition, injuryName, bloodLossRate } from './care'
 import { careLabel, vitality, woundKind } from './wounds'
+import { lastingNote, lastingRevision, sightLabel } from './lasting'
 import { gaze } from './body'
 import { bearing, compass, senses, tag, currentContact, reaction } from './perception'
 import { tendencies } from './temperament'
@@ -71,7 +72,7 @@ function Meter({ name, value, color }: { name: string; value: number; color: str
 function HumanCost({ b, u }: Props) {
   const h = u.human
   const friends = b.units.filter((v) => bond(b, u, v) >= 50)
-  const limit = breakingPoint(u)
+  const limit = breakingPoint(u, b.revision)
   const load = pressure(u)
   const pressureVisible =
     [load, h.fear, h.adrenaline, h.exhaustion].some((n) => Math.round(n) > 0) || tunnelVision(u) > 0
@@ -289,6 +290,18 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             {condition(u)} · {u.down && !u.human.surrendered ? 'Down' : u.stance}
           </span>
         </div>
+        {b.revision >= lastingRevision && sightLabel(u) && (
+          <div className="mindLine">
+            <label>Sight</label>
+            <span>{sightLabel(u)}</span>
+          </div>
+        )}
+        {b.revision >= lastingRevision && lastingNote(u.s) && (
+          <div className="mindLine">
+            <label>Lasting</label>
+            <span>{lastingNote(u.s)}</span>
+          </div>
+        )}
         {b.revision >= 12 && (
           <>
             {Math.round(u.human.shock) > 0 && (
@@ -305,7 +318,8 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
               <p className="injuryDetail" key={i}>
                 {w.limb ?? w.region ?? w.part} ·{' '}
                 {w.severity >= 0.7 ? 'Severe' : w.severity >= 0.25 ? 'Moderate' : 'Minor'}
-                {b.revision >= 58 ? ' · ' + (w.kind ?? woundKind(w)) : ''} ·{' '}
+                {b.revision >= 58 ? ' · ' + (w.kind ?? woundKind(w)) : ''}
+                {b.revision >= lastingRevision && w.noticed === false ? ' · Not yet felt' : ''} ·{' '}
                 {w.blunt && b.revision < 58
                   ? 'Blunt'
                   : u.dead
@@ -323,6 +337,8 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
                 {w.kind ? ' · ' + w.kind : ''}
                 {w.infection ? ' · infected' : ''}
                 {w.aggravated ? ' · aggravated' : ''}
+                {w.tourniquet ? ' · tourniquet' : w.pressure ? ' · pressure dressing' : ''}
+                {w.splinted ? ' · splinted' : ''}
                 {' · '}
                 {w.days} days
                 {w.need ? ' · ' + w.need : ''}
@@ -920,6 +936,9 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
         {b.revision >= 57 && (
           <p>
             {identityOf(u.s).values.join(' · ')} · likes {identityOf(u.s).likes.join(' and ')}
+            {b.revision >= 61 && u.s.identity
+              ? '. In the field this manner changes who he watches, how far he will go to give aid, and whether strain keeps him in cover.'
+              : ''}
           </p>
         )}
         {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}

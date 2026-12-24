@@ -5,7 +5,7 @@ import { defaults, toPlan } from '../src/scenario'
 import { Battle } from '../src/sim'
 import { perceive } from '../src/perception'
 
-function pair(rules: '0.33.0' | '0.34.0' = '0.34.0') {
+function pair(rules: '0.33.0' | '0.38.0' = '0.38.0') {
   const setup = defaults(daylight)
   setup.teams[0].roster.length = 1
   setup.teams[1].roster.length = 1
@@ -45,7 +45,7 @@ test('v0.33.0 does not invent uncertain movement', () => {
   )
 })
 
-test('a trusted radio report stays current longer under v0.34.0', () => {
+test('a trusted radio report stays current longer under v0.38.0', () => {
   const b = pair()
   const u = b.units[0]
   const mate = b.units.find((v) => v.side === 1)!

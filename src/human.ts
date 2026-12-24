@@ -1,3 +1,4 @@
+import { fieldNerve } from './identity'
 import { nerveCost, casualtyRecall } from './outlook'
 import { strength } from './impressions'
 import { rememberDuring, affinity } from './social'
@@ -53,7 +54,7 @@ export function circulation(u: Unit, dt: number) {
   return h.shock * 0.052 + u.bleeding * 0.62
 }
 
-export function breakingPoint(u: Unit) {
+export function breakingPoint(u: Unit, revision = 0) {
   return clamp(
     45 -
       nerveCost(u) +
@@ -68,7 +69,8 @@ export function breakingPoint(u: Unit) {
       u.human.shock * 0.16 -
       (u.s.history?.trauma ?? 0) * 0.1 -
       (u.s.history?.guilt ?? 0) * 0.08 -
-      ((u.social?.values.Sensitivity ?? 50) - 50) * 0.09,
+      ((u.social?.values.Sensitivity ?? 50) - 50) * 0.09 +
+      fieldNerve(u.s, revision),
     38,
     98,
   )
@@ -359,7 +361,7 @@ export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
     veteran * 8 -
     u.human.exhaustion * 0.12 -
     ((u.social?.values.Sensitivity ?? 50) - 50) * 0.11
-  if (steady < (u.trait === 'Cautious' ? 18 : 10) || pressure(u) >= breakingPoint(u)) {
+  if (steady < (u.trait === 'Cautious' ? 18 : 10) || pressure(u) >= breakingPoint(u, b.revision)) {
     loseComposure(b, u, true, detail + 'Unable to move or fire.', mate)
   } else if (
     (u.trait !== 'Assertive' || (u.social?.values.Empathy ?? 0) >= 70) &&
@@ -388,7 +390,7 @@ export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
 // surrender has its own pose, journal and campaign outcome.
 export function checkNerve(b: Battle, u: Unit) {
   if (u.down || u.reserve || u.panickedUntil || takingRefuge(u) || b.time <= u.ralliedAt + 4) return
-  const margin = pressure(u) - breakingPoint(u)
+  const margin = pressure(u) - breakingPoint(u, b.revision)
   const outmatched =
     b.war &&
     u.mind.contacts.filter((c) => c.visible && distance(u, c) < 12).length >= 2 &&
@@ -458,7 +460,7 @@ export function checkNerve(b: Battle, u: Unit) {
     'Pressure reached ' +
       Math.round(pressure(u)) +
       '% against a breaking point of ' +
-      Math.round(breakingPoint(u)) +
+      Math.round(breakingPoint(u, b.revision)) +
       '%.',
   )
 }

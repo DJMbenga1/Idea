@@ -7,7 +7,7 @@ import { Battle } from '../src/sim'
 import { decide, intention } from '../src/judgment'
 import { perceive } from '../src/perception'
 
-function field(rules: '0.33.0' | '0.34.0' = '0.34.0', count = 2) {
+function field(rules: '0.33.0' | '0.38.0' = '0.38.0', count = 2) {
   const setup = defaults(daylight)
   setup.teams[0].roster.length = count
   setup.teams[1].roster.length = 1
@@ -21,8 +21,8 @@ function field(rules: '0.33.0' | '0.34.0' = '0.34.0', count = 2) {
   return { b, men, foe }
 }
 
-test('v0.34.0 keeps a spent soldier down after recent fire', () => {
-  const { b, men } = field('0.34.0', 1)
+test('v0.38.0 keeps a spent soldier down after recent fire', () => {
+  const { b, men } = field('0.38.0', 1)
   const u = men[0]
   u.fatigue = 80
   u.lastThreat = b.time - 1

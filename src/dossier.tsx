@@ -30,9 +30,12 @@ import {
   describeImpression,
   facetLabels,
   facets,
+  distressManner,
   identityOf,
   identityText,
+  innerLife,
   needNote,
+  sharedHabit,
   sharedTaste,
   sharedValue,
   valueText,
@@ -55,7 +58,8 @@ import {
   strength,
 } from './campaign'
 import { cash, clock, date, last, places, role, weapons, type Soldier } from './model'
-import { campaignHealth, fieldCareLabel } from './wounds'
+import { campaignHealth, fieldCareLabel, recoveryCareLabel } from './wounds'
+import { lastingNote } from './lasting'
 import {
   biography,
   disciplines,
@@ -932,13 +936,18 @@ function Temperament({ s, f, open, ui, active }: Props) {
         }) && <small>Gold marks the manner he arrived with.</small>}
         <p className="identityTastes">
           Holds {identityOf(s, ui.c.seed).values.join(' and ').toLowerCase()}. Likes{' '}
-          {identityOf(s, ui.c.seed).likes.join(' and ')}. Little patience for{' '}
-          {identityOf(s, ui.c.seed).dislike}.
+          {identityOf(s, ui.c.seed).likes.join(' and ')}.
+          {identityOf(s, ui.c.seed).habits
+            ? ' Keeps ' + identityOf(s, ui.c.seed).habits!.join(' and ') + '.'
+            : ''}{' '}
+          Little patience for {identityOf(s, ui.c.seed).dislike}.
         </p>
         <p className="identityTastes">
           {valueText[identityOf(s, ui.c.seed).values[0]]} {valueText[identityOf(s, ui.c.seed).values[1]]}
         </p>
         {needNote(s, ui.c.seed) && <p className="identityTastes">{needNote(s, ui.c.seed)}</p>}
+        <p className="identityTastes">{innerLife(s, ui.c.seed)}</p>
+        <p className="identityTastes">{distressManner(s, ui.c.seed)}</p>
         <button className="fileLink" onClick={() => open('Relationships')}>
           {partner ? 'Partner · ' + partner.name : 'View relationships'} ↗
         </button>
@@ -1138,6 +1147,7 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
             {(() => {
               const fit = compatibility(s, v, c.seed)
               const taste = sharedTaste(identityOf(s, c.seed), identityOf(v, c.seed))
+              const habit = sharedHabit(identityOf(s, c.seed), identityOf(v, c.seed))
               const value = sharedValue(identityOf(s, c.seed), identityOf(v, c.seed))
               return (
                 <p className="identityFit">
@@ -1149,6 +1159,7 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                       ? 'Their manners sit badly together'
                       : 'They can work in the same room'}
                   {taste ? ' · both like ' + taste : ''}
+                  {habit ? ' · both keep ' + habit : ''}
                   {value ? ' · both hold ' + value.toLowerCase() : ''}.
                 </p>
               )
@@ -1267,17 +1278,12 @@ function Medical({ s, f, ui, active }: Props) {
                 : s.injury || group(ui, s)}
         </p>
         <p className="fileNote">Health {Math.round(campaignHealth(s))}%</p>
+        {lastingNote(s) && <p className="fileNote">{lastingNote(s)}</p>}
         {s.recovery?.map((w, i) => (
           <p className="fileNote" key={i}>
             {w.name}
             {w.kind ? ' · ' + w.kind : ''}
-            {w.splinted
-              ? ' · splinted'
-              : w.fieldCare === 'untreated'
-                ? ' · left open in the field'
-                : w.fieldCare === 'dressed'
-                  ? ' · dressed'
-                  : ''}
+            {recoveryCareLabel(w) ? ' · ' + recoveryCareLabel(w) : ''}
             {w.infection ? ' · infected' : ''}
             {w.aggravated ? ' · aggravated' : ''}
             {' · '}
@@ -1295,12 +1301,19 @@ function Medical({ s, f, ui, active }: Props) {
                 {w.name} · {w.kind}
               </b>
               <small>
-                {w.operation} · {fieldCareLabel(w.fieldCare, w.splinted)}
+                {w.operation} · {fieldCareLabel(w.fieldCare, w.splinted, w.late, w.tourniquet)}
+                {w.pressure ? ' · pressure dressing' : ''}
+                {w.kind === 'fracture' && !w.splinted ? ' · unsplinted' : ''}
                 {' · '}
                 {w.care === 'healed' ? 'Healed' : w.need + ' · ' + w.days + ' days left'}
                 {w.infection ? ' · Infection recorded' : ''}
                 {w.aggravated ? ' · Aggravated later' : ''}
               </small>
+              {w.course?.map((step, n) => (
+                <small key={n}>
+                  {date(step.day)} · {step.text}
+                </small>
+              ))}
             </div>
           ))}
         {f.events

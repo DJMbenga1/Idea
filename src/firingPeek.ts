@@ -38,7 +38,7 @@ function edgeOfCover(b: Battle, u: Unit, box: Box, c: Contact, reach: number) {
     for (const x of [box.x - 0.56, box.x + box.w + 0.56]) ends.push({ x, y: u.y })
   const ordered = ends.sort((a, d) => distance(u, a) - distance(u, d))
   // After a near miss, try the other end of the same obstacle.
-  if (b.revision >= 59 && b.time - u.lastThreat < 3.2) ordered.reverse()
+  if (b.revision >= 63 && b.time - u.lastThreat < 3.2) ordered.reverse()
   return ordered.find(
     (p) =>
         distance(u, p) <= reach &&
@@ -191,7 +191,7 @@ export function updatePeek(b: Battle, u: Unit) {
         now +
         (cautious ? 1.5 : bold ? 0.64 : 1) +
         green * 0.4 +
-        (b.revision >= 59 ? peekRoll(b, u, 3) * 0.45 + (u.human.fear > 40 ? 0.25 : 0) : 0)
+        (b.revision >= 63 ? peekRoll(b, u, 3) * 0.45 + (u.human.fear > 40 ? 0.25 : 0) : 0)
       note(b, u, 'Action', 'Ducking back', old.reason)
     }
     if (old.back != null) {
@@ -225,7 +225,7 @@ export function updatePeek(b: Battle, u: Unit) {
   const delay =
     (cautious ? 0.42 : protective ? 0.08 : bold ? 0.12 : 0.24) + green * 0.24 + u.stress * 0.006
   if (now - m.settledAt < delay) return
-  if (b.revision >= 59 && u.human.fear > 46 && !helping && peekRoll(b, u, 4) < 0.14) {
+  if (b.revision >= 63 && u.human.fear > 46 && !helping && peekRoll(b, u, 4) < 0.14) {
     m.nextPeek = now + 0.45 + peekRoll(b, u, 5) * 0.4
     return
   }
@@ -258,7 +258,7 @@ export function updatePeek(b: Battle, u: Unit) {
     (protective ? 0.65 : helping ? 0.3 : 0) +
     (edge ? distance(u, edge) / 1.8 : 0)
   const duration =
-    b.revision >= 59
+    b.revision >= 63
       ? Math.max(
           0.9,
           base *

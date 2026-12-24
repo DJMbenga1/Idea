@@ -1,6 +1,7 @@
+import { fieldAid } from './identity'
+import { bond, takingRefuge } from './human'
 import { hazard, loyalty } from './resolve'
 import { stoodBy } from './convictions'
-import { takingRefuge } from './human'
 import { rifleman, lostRole } from './rifleman'
 import { recordRescue } from './rescue'
 import { changingAction, changingStance } from './animation'
@@ -20,13 +21,16 @@ import type { Unit, Battle } from './sim'
 import {
   careTime,
   dressWound,
+  helperNeedsCare,
+  needsTourniquet,
   openWounds,
-  priorityWound,
+  readyWound,
   remainingBleed,
   usesWoundCare,
   woundCareRevision,
   woundKind,
 } from './wounds'
+import { feltWounds, lastingRevision, lostArm, lostLeg, sightLabel, visibleWound } from './lasting'
 
 export interface Wound {
   region?: string
@@ -49,6 +53,15 @@ export interface Wound {
   splinted?: boolean
   treatedAt?: number
   treatedBy?: number
+  depth?: boolean
+  control?: boolean
+  slipped?: boolean
+  strain?: number
+  tourniquet?: boolean
+  tourniquetAt?: number
+  noticed?: boolean
+  heldPain?: number
+  feltAt?: number
 }
 export interface Aid {
   pressureDelay?: number
@@ -79,12 +92,15 @@ export function condition(u: Unit) {
       : u.wounds.some((w) => w.dressed)
         ? 'Stabilized'
         : 'Unconscious'
+  if (lostLeg(u) && !u.down) return 'Crawling'
+  if (sightLabel(u) === 'Blind') return 'Blind'
   if (u.bleeding > 0.05) return 'Bleeding'
   if (usesWoundCare(u) && openWounds(u).length) return 'Needs care'
   if (u.wounds.some((w) => w.dressed)) return 'Bandaged'
   return u.injury ? 'Bruised' : 'Fit'
 }
 export function changeStance(u: Unit, stance: Stance, now: number, terrain: Terrain = 0) {
+  if (lostLeg(u) && !u.down) stance = 'Prone'
   if (stance === u.stance) return
   changingStance(terrain, u, now)
   u.previousStance = u.stance
@@ -98,6 +114,10 @@ export function impairment(u: Unit, part: Part) {
   for (const w of u.s.recovery ?? []) if (w.part === part) n += w.severity
   for (const w of u.wounds)
     if (w.part === part) n += w.severity * (w.splinted ? 0.58 : w.dressed ? 0.74 : 1)
+  if (part === 'leg' && u.s.limits?.limp) n += 0.28
+  if (part === 'arm' && u.s.limits?.grip) n += 0.28
+  if (part === 'arm' && lostArm(u)) n += 0.85
+  if (part === 'leg' && lostLeg(u)) n += 0.9
   return Math.min(1, n)
 }
 export function stillNeedsCare(u: Unit) {
@@ -156,10 +176,14 @@ export function assess(b: Battle, u: Unit) {
   const equipped = u.medic && u.traumaBag
   const protective = u.medic || u.trait === 'Protective' || rescue != null
   const danger = now - u.lastThreat
-  const self =
-    hasDressing(u) &&
-    (b.revision >= woundCareRevision ? stillNeedsCare(u) : u.bleeding > 0.15) &&
-    now - u.woundTime > 1.65
+  const felt = feltWounds(u)
+  const selfCare =
+    b.revision >= lastingRevision
+      ? felt.length > 0 && helperNeedsCare({ ...u, wounds: felt }, u.medic, u.traumaBag)
+      : b.revision >= woundCareRevision
+        ? helperNeedsCare(u, u.medic, u.traumaBag)
+        : u.bleeding > 0.15
+  const self = hasDressing(u) && selfCare && now - u.woundTime > 1.65
   const unsafe =
     danger < (protective ? 1.1 : 1.45) ||
     (u.target && distance(u, u.target) < (self ? 12 : protective ? 15 : 19))
@@ -167,6 +191,7 @@ export function assess(b: Battle, u: Unit) {
     b.revision >= 40 &&
     !self &&
     !u.reserve &&
+    !(b.revision >= lastingRevision && (lostArm(u) || lostLeg(u))) &&
     b.war?.retreat?.side !== u.side &&
     !b.plan.mission.rescue &&
     !b.plan.triageDrill
@@ -191,12 +216,19 @@ export function assess(b: Battle, u: Unit) {
         mate.draggedBy ||
         mate.evacuatedAt != null ||
         mate.human.surrendered ||
-        !mate.down ||
+        (!mate.down &&
+          !(
+            b.revision >= lastingRevision &&
+            visibleWound(mate) &&
+            (reported || u.mind.witnessed.has(mate.s.id) || distance(u, mate) < 4.5)
+          )) ||
         (!reported &&
           !u.mind.witnessed.has(mate.s.id) &&
           (b.revision >= 42 || distance(u, mate) > 2.5)) ||
-        (b.revision >= woundCareRevision ? !stillNeedsCare(mate) : mate.bleeding <= 0.05) ||
-        now - mate.fell < 0.5
+        (b.revision >= woundCareRevision
+          ? !helperNeedsCare(mate, u.medic, u.traumaBag)
+          : mate.bleeding <= 0.05) ||
+        (mate.down && now - mate.fell < 0.5)
       )
         continue
       const personal = crew ? 0 : loyalty(u, mate.s.id)
@@ -211,6 +243,7 @@ export function assess(b: Battle, u: Unit) {
         (d -
           (u.reflection?.patient === mate.s.id && u.reflection.protectUntil > now ? 3 : 0) -
           aidReach(u, mate) -
+          fieldAid(b.revision, u.s, mate.s, bond(b, u, mate)) -
           (mate.s.id === rescue ? 5 : 0) -
           (equipped ? 10 : u.medic ? 6 : rifleman(b, u) && lostRole(b, u, 'Medic') ? 3 : 0) >
           (u.target
@@ -288,8 +321,8 @@ export function startAid(b: Battle, u: Unit, patient: Unit, stop: Point, afterPu
         u.s.stats.Fieldcraft * 0.1 +
         impairment(u, 'arm') * 2 +
         u.human.shock * 0.025 +
-        (b.revision >= woundCareRevision && priorityWound(patient)
-          ? careTime(priorityWound(patient)!)
+        (b.revision >= woundCareRevision && readyWound(patient, u.medic, u.traumaBag)
+          ? careTime(readyWound(patient, u.medic, u.traumaBag)!)
           : 0)) *
       (u.medic ? 0.65 : 1) *
       (equipped && patient !== u ? 0.75 : 1) *
@@ -307,8 +340,8 @@ export function startAid(b: Battle, u: Unit, patient: Unit, stop: Point, afterPu
       (!u.side && b.priority === patient.s.id ? 'Command priority. ' : '') +
         (equipped ? 'Trauma bag ready. ' : '') +
         (u.kit ? 'Using own dressing.' : 'Using casualty’s dressing.') +
-        (b.revision >= woundCareRevision && priorityWound(patient)
-          ? ' Treating ' + injuryName(priorityWound(patient)!) + '.'
+        (b.revision >= woundCareRevision && readyWound(patient, u.medic, u.traumaBag)
+          ? ' Treating ' + injuryName(readyWound(patient, u.medic, u.traumaBag)!) + '.'
           : ''),
     )
   }
@@ -322,7 +355,9 @@ export function treat(b: Battle, u: Unit, dt: number) {
   if (
     patient.dead ||
     (aid.usePatientKit && !hasDressing(patient)) ||
-    (b.revision >= woundCareRevision ? !stillNeedsCare(patient) : patient.bleeding <= 0.05) ||
+    (b.revision >= woundCareRevision
+      ? !helperNeedsCare(patient, u.medic, u.traumaBag)
+      : patient.bleeding <= 0.05) ||
     u.panickedUntil > b.time ||
     u.stress > 58 ||
     u.stunnedUntil > b.time ||
@@ -374,10 +409,12 @@ export function treat(b: Battle, u: Unit, dt: number) {
   }
   if (aid.elapsed >= aid.duration) {
     witnessed(u, 'First aid')
-    const focused = b.revision >= woundCareRevision ? priorityWound(patient) : undefined
+    const focused =
+      b.revision >= woundCareRevision ? readyWound(patient, u.medic, u.traumaBag) : undefined
     if (focused) {
       const splint = !!(u.medic && u.traumaBag && (focused.kind ?? woundKind(focused)) === 'fracture')
-      dressWound(focused, b.time, u.s.id, splint)
+      const tourniquet = !!(u.medic && u.traumaBag && needsTourniquet(focused))
+      dressWound(focused, b.time, u.s.id, splint, tourniquet)
       patient.bleeding = remainingBleed(patient)
     } else {
       for (const w of patient.wounds) if (w.bleed > 0) w.dressed = true
@@ -398,7 +435,9 @@ export function treat(b: Battle, u: Unit, dt: number) {
     b.log(
       b.name(patient) +
         (focused
-          ? ' · ' + injuryName(focused) + (focused.splinted ? ' splinted' : ' dressed')
+          ? ' · ' +
+            injuryName(focused) +
+            (focused.tourniquet ? ' tourniquet applied' : focused.splinted ? ' splinted' : ' dressed')
           : self
             ? ' · Bleeding controlled'
             : ' · Stabilized by ' + last(u.s)),

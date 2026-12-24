@@ -6,7 +6,7 @@ import { Battle } from '../src/sim'
 import { fireteamMate, updateFireteam } from '../src/fireteam'
 import { decide } from '../src/judgment'
 
-function pair(rules: '0.33.0' | '0.34.0' = '0.34.0') {
+function pair(rules: '0.33.0' | '0.38.0' = '0.38.0') {
   const setup = defaults(daylight)
   setup.teams[0].roster.length = 2
   setup.teams[1].roster.length = 2
@@ -20,7 +20,7 @@ function pair(rules: '0.33.0' | '0.34.0' = '0.34.0') {
   return { b, a, c }
 }
 
-test('v0.34.0 assigns a fireteam watch while the pair partner moves', () => {
+test('v0.38.0 assigns a fireteam watch while the pair partner moves', () => {
   const { b, a, c } = pair()
   updateFireteam(b, a)
   assert.equal(fireteamMate(b, a)?.s.id, c.s.id)

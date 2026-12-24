@@ -104,7 +104,7 @@ function enemyShout(b: Battle, u: Unit, cue: VoiceCue, heard: { length: number; 
 // Voices already on the tape become local hearing. A missed or muffled shout
 // can still turn a head without granting identity or a live position later.
 export function hearVoices(b: Battle, u: Unit) {
-  if (b.revision < 59 || u.down || u.reserve) return
+  if (b.revision < 63 || u.down || u.reserve) return
   const m = u.mind
   if (m.voiceHeard > b.voices.length) m.voiceHeard = 0
   for (let i = m.voiceHeard; i < b.voices.length; i++) {

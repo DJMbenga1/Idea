@@ -61,7 +61,10 @@ export const facilities = {
     'Up to four extra bunks (12 maximum). Rested operators recover 4 extra fitness per level.',
   ],
   Depot: [700, 'Sixteen more slots for unissued items. A rifle shipment takes four slots.'],
-  Infirmary: [1100, 'Shortens referral and rehabilitation times by a day.'],
+  Infirmary: [
+    1100,
+    'Shortens referral and rehabilitation times by a day, and takes a day off each recovering wound for patients on leave.',
+  ],
   Range: [1000, 'Adds 4 points to each scheduled training session.'],
 } as const
 export type Room = keyof typeof facilities
@@ -681,10 +684,10 @@ export function options(c: Company, m: Mail): Option[] {
 function morale(s: Soldier, n: number) {
   s.morale = clamp(s.morale + n)
 }
-function shorten(s: Soldier, n: number, injuries?: import('./wounds').InjuryRecord[]) {
+function shorten(s: Soldier, n: number, injuries?: import('./wounds').InjuryRecord[], day = 0) {
   if (s.recovery?.some((w) => w.kind)) {
-    clearInfections(s, injuries)
-    shortenWounds(s, n, injuries)
+    clearInfections(s, injuries, day)
+    shortenWounds(s, n, injuries, day)
   } else if (s.recovery) {
     s.recovery = s.recovery.filter((w) => (w.days -= n) > 0)
     if (!s.recovery.length) delete s.recovery
@@ -800,8 +803,8 @@ export function reply(c: Company, serial: number, key: string, amount?: number) 
     case 'refer': {
       const n = 2 + c.management.levels.Infirmary
       s.days = Math.max(0, s.days - n)
-      closeOpenWounds(s, c.files[s.id]?.injuries)
-      shorten(s, n, c.files[s.id]?.injuries)
+      closeOpenWounds(s, c.files[s.id]?.injuries, c.day)
+      shorten(s, n, c.files[s.id]?.injuries, c.day)
       if (!s.days) s.injury = ''
       t.confidence = clamp(t.confidence + 5)
       answer =
@@ -813,11 +816,12 @@ export function reply(c: Company, serial: number, key: string, amount?: number) 
       break
     }
     case 'rehab':
-      closeOpenWounds(s, c.files[s.id]?.injuries)
+      closeOpenWounds(s, c.files[s.id]?.injuries, c.day)
       shorten(
         s,
         1 + c.management.levels.Infirmary + Number(c.management.staff.includes('Doctor')),
         c.files[s.id]?.injuries,
+        c.day,
       )
       t.confidence = clamp(t.confidence + 10)
       t.rehab = c.day + s.days

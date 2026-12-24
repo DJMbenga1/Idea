@@ -111,11 +111,15 @@ import {
   battleWoundNotes,
   closeOpenWounds,
   healthNote,
+  holdRecovery,
   leaveFromWounds,
   medicalCost,
+  shortenWounds,
   tickRecovery,
+  worsenInfection,
   woundCareRevision,
 } from './wounds'
+import { blinded, easeSight, lastingNote, lastingRevision, persistSight } from './lasting'
 import { archiveNet, type FieldTape } from './fieldNet'
 import { Battle, hz, type Unit, type Outcome } from './sim'
 
@@ -595,11 +599,18 @@ export function advance(
     recoverHistory(s)
     if (s.history && s.history.trauma > 0 && file.traits.coping > 13)
       s.history.trauma = clamp(s.history.trauma - 1)
+    easeSight(s)
     if (s.recovery) {
       if (s.recovery.some((w) => w.kind)) {
-        tickRecovery(s, file.injuries)
-        closeOpenWounds(s, file.injuries)
-        if (s.recovery?.some((w) => w.infection)) s.fitness = clamp(s.fitness - 6)
+        if (!s.days && scheduledTraining.has(s.id)) holdRecovery(s, file.injuries, c.day)
+        else tickRecovery(s, file.injuries, c.day)
+        closeOpenWounds(s, file.injuries, c.day)
+        if (s.recovery?.some((w) => w.infection)) {
+          s.fitness = clamp(s.fitness - 6)
+          worsenInfection(s, file.injuries, c.day)
+        }
+        if (s.days && c.management.levels.Infirmary)
+          shortenWounds(s, c.management.levels.Infirmary, file.injuries, c.day)
       } else {
         s.recovery = s.recovery.filter((w) => --w.days > 0)
         if (!s.recovery.length) delete s.recovery
@@ -839,6 +850,7 @@ function status(u: Unit, s: Soldier) {
   if (u.reserve) return 'Reserve'
   if (u.dead) return 'Killed'
   if (u.lost) return 'Retired · ' + u.lost
+  if (blinded(u)) return 'Retired · Blind'
   const injury = s.days ? s.injury + ' · ' + s.days + 'd' : ''
   if (u.evacuatedAt != null) return 'Evacuated' + (injury ? ' · ' + injury : '')
   if (u.human.surrendered) return 'Surrendered' + (injury ? ' · ' + injury : '')
@@ -953,23 +965,32 @@ export function settle(c: Company, b: Battle) {
       s.ops++
       if (u.social && s.promiseEffect && --s.promiseEffect.deployments <= 0) delete s.promiseEffect
       rememberWound(s, u, file, c.day)
+      if (b.revision >= lastingRevision) persistSight(s, u)
       if (b.revision >= woundCareRevision && (u.wounds.length || s.recovery?.some((w) => w.kind))) {
-        const prior = !u.lost && !u.dead ? (s.recovery?.filter((w) => w.kind) ?? []) : []
+        const prior = !u.lost && !u.dead && !blinded(u) ? (s.recovery?.filter((w) => w.kind) ?? []) : []
         const written = u.wounds.length
           ? battleWoundNotes(
               u.wounds,
-              u.lost || u.dead
+              u.lost || u.dead || blinded(u)
                 ? 0
                 : leaveFromWounds(u.wounds, u.down, u.blood, u.bleeding, u.evacuatedAt != null),
               c.day,
               m.name,
+              b.time,
             )
           : []
-        if (!u.lost && !u.dead) {
+        if (!u.lost && !u.dead && !blinded(u)) {
           s.recovery ??= []
           for (const row of written) s.recovery.push(row.recovery)
           if (prior.length)
-            aggravateRecovery(s, prior, new Set(u.wounds.map((w) => w.part)), !!u.down, file.injuries)
+            aggravateRecovery(
+              s,
+              prior,
+              new Set(u.wounds.map((w) => w.part)),
+              !!u.down,
+              file.injuries,
+              c.day,
+            )
         }
         file.injuries ??= []
         for (const row of written) {
@@ -991,8 +1012,8 @@ export function settle(c: Company, b: Battle) {
       if (u.dead) {
         c.fallen.unshift(s)
         c.team = c.team.filter((p) => p.id !== s.id)
-      } else if (u.lost) {
-        s.injury = 'Lost ' + u.lost
+      } else if (u.lost || (b.revision >= lastingRevision && blinded(u))) {
+        s.injury = u.lost ? 'Lost ' + u.lost : 'Blinded'
         c.retired ??= []
         c.retired.unshift(s)
         c.team = c.team.filter((p) => p.id !== s.id)
@@ -1001,12 +1022,14 @@ export function settle(c: Company, b: Battle) {
           c,
           last(s) + ' medically retired',
           s.name +
-            ' survived the operation with the loss of their ' +
-            u.lost +
-            '. Their service record is filed under Personnel.',
+            (u.lost
+              ? ' survived the operation with the loss of their ' +
+                u.lost +
+                '. Their service record is filed under Personnel.'
+              : ' survived the operation without useful sight. Their service record is filed under Personnel.'),
           'Personnel',
         )
-      } else if (u.injury) {
+      } else if (u.injury || (b.revision >= lastingRevision && (u.eyes || lastingNote(s)))) {
         s.days =
           b.revision >= woundCareRevision
             ? leaveFromWounds(u.wounds, u.down, u.blood, u.bleeding, u.evacuatedAt != null)
@@ -1016,7 +1039,7 @@ export function settle(c: Company, b: Battle) {
           (a, w) => (!a || w.severity > a.severity ? w : a),
           undefined,
         )
-        s.injury = worst ? injuryName(worst) : u.injury
+        s.injury = worst ? injuryName(worst) : u.injury || lastingNote(s) || 'Wounded'
         if (b.revision >= 12 && b.revision < woundCareRevision) {
           for (const w of u.wounds) {
             if (w.severity < 0.18) continue
@@ -1041,7 +1064,7 @@ export function settle(c: Company, b: Battle) {
         }
       }
     }
-    if (b.revision >= 13 && !u.reserve && !u.dead && !u.lost) {
+    if (b.revision >= 13 && !u.reserve && !u.dead && !u.lost && !blinded(u)) {
       if (u.evacuations) notes.push('Medical evacuations · ' + u.evacuations)
       notes.push(...recordService(s, u, field, c.day, captured))
       if (s.history && s.history.trauma > 0 && u.breakdowns && file.traits.coping > 14)
@@ -1066,7 +1089,9 @@ export function settle(c: Company, b: Battle) {
       }
     }
     const improvement =
-      !captured && !u.dead && !u.lost && !u.reserve ? develop(s, win ? 50 : 30, file, c.day) : undefined
+      !captured && !u.dead && !u.lost && !blinded(u) && !u.reserve
+        ? develop(s, win ? 50 : 30, file, c.day)
+        : undefined
     results.push({
       id: s.id,
       name: s.name,
@@ -1155,7 +1180,8 @@ export function settle(c: Company, b: Battle) {
   for (const u of field) {
     const row = results.find((v) => v.id === u.s.id)!
     const s = participants.get(u.s.id)!
-    if (u.dead || u.lost) unpair(c, s, u.dead ? 'Killed in action.' : 'Medical retirement.')
+    if (u.dead || u.lost || blinded(u))
+      unpair(c, s, u.dead ? 'Killed in action.' : 'Medical retirement.')
     learnFromField(c, s, u, row)
     recordTour(c, s, u, b, c.reports[0], row)
     reflect(c, s, u, field, row)

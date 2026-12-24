@@ -8,7 +8,7 @@ import { updateSquad } from '../src/squad'
 import { perceive } from '../src/perception'
 import { decide } from '../src/judgment'
 
-function field(rules: '0.33.0' | '0.34.0' = '0.34.0') {
+function field(rules: '0.33.0' | '0.38.0' = '0.38.0') {
   const setup = defaults(daylight)
   setup.teams[0].roster.length = 3
   setup.teams[1].roster.length = 1

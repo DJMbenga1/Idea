@@ -13,6 +13,7 @@ import {
 } from './arena'
 import { currentContact, hearDoor } from './perception'
 import { protects } from './cover'
+import { lastingRevision } from './lasting'
 import type { Battle, Unit } from './sim'
 
 // The map editor reserves the entire footprint. In play the walls, sills,
@@ -231,7 +232,7 @@ function pauseFor(u: Unit, threatenedNow: boolean) {
 }
 
 export function holdingDrill(b: Battle, u: Unit) {
-  if (b.revision < 59) return false
+  if (b.revision < 63) return false
   const door = u.mind.doorCheck
   if (door && !door.opened && b.time < door.until) return true
   if (u.mind.cornerCheck && b.time < u.mind.cornerCheck.until) return true
@@ -240,7 +241,7 @@ export function holdingDrill(b: Battle, u: Unit) {
 }
 
 export function considerCorner(b: Battle, u: Unit, q: Point) {
-  if (b.revision < 59 || holdingDrill(b, u) || u.stair || u.lift) return false
+  if (b.revision < 63 || holdingDrill(b, u) || u.stair || u.lift) return false
   // A firing peek is already a controlled look around the same corner.
   if (u.mind.firingPeek || u.mind.team.covering != null) return false
   // Pie only when leaving an occupied stop. A man running to cover should
@@ -290,7 +291,7 @@ export function openDoor(b: Battle, u: Unit, q: Point) {
     )
       continue
     const point = { x: door.x + door.w / 2, y: door.y + door.d / 2 }
-    if (b.revision >= 59 && enteringHouse(b, u, q)) {
+    if (b.revision >= 63 && enteringHouse(b, u, q)) {
       const hot = threatened(b, u)
       const check = u.mind.doorCheck
       if (!check || Math.hypot(check.x - point.x, check.y - point.y) > 0.8) {
@@ -346,6 +347,14 @@ export function openDoor(b: Battle, u: Unit, q: Point) {
 // remainder of the route. No other movement can change a soldier's level.
 export function climb(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   if (!u.stair && p && !!p.lift !== !!u.lift) {
+    const lostLeg =
+      u.lost?.includes('leg') || u.wounds.some((w) => w.severed && w.limb?.includes('leg'))
+    const blind =
+      (u.eyes?.left ?? u.s.sight?.left ?? 0) >= 0.72 && (u.eyes?.right ?? u.s.sight?.right ?? 0) >= 0.72
+    if (b.revision >= lastingRevision && (lostLeg || blind)) {
+      u.path = []
+      return false
+    }
     const stair = b.paths.stairs.find((s) => inside(s.home, u) && (s.lower === p || s.upper === p))
     if (!stair) {
       u.path = []

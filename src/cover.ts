@@ -549,7 +549,7 @@ function review(b: Battle, u: Unit, options: Shelter[]) {
     choices,
     accepted: false,
   }
-  if (b.revision < 59 || options.length < 2) return options[0]
+  if (b.revision < 63 || options.length < 2) return options[0]
   const best = options[0]
   const green = experience(u) < 0.28
   const hurried = u.human.fear > 42 || u.stress > 48 || !!u.pinned || u.human.exhaustion > 55

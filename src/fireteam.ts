@@ -21,7 +21,7 @@ function knowsMate(b: Battle, u: Unit, mate: Unit) {
 // Formation slots still come from the squad leader. This only decides who
 // holds the lane while the other man works the contact.
 export function updateFireteam(b: Battle, u: Unit) {
-  if (b.revision < 59) return
+  if (b.revision < 63) return
   const mate = fireteamMate(b, u)
   if (!mate || !knowsMate(b, u, mate)) {
     u.mind.fireteam = undefined

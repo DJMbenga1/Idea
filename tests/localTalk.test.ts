@@ -15,7 +15,7 @@ function battle(radio: 'Full' | 'Silent' = 'Full') {
   setup.teams[0].radio = radio
   setup.teams[0].roster.length = 2
   setup.teams[1].roster.length = 1
-  return new Battle(toPlan(setup, true), '0.34.0')
+  return new Battle(toPlan(setup, true), '0.38.0')
 }
 
 test('silent soldiers shout Contact without sending a radio signal', () => {
@@ -101,7 +101,7 @@ test('silent covering is a shout and a held lane, with no radio signal', () => {
   setup.teams[0].radio = 'Silent'
   setup.teams[0].roster.length = 2
   setup.teams[1].roster.length = 1
-  const b = new Battle(toPlan(setup, true), '0.34.0')
+  const b = new Battle(toPlan(setup, true), '0.38.0')
   const [u, mate, foe] = [b.units[0], b.units[1], b.units.find((v) => v.side === 1)!]
   Object.assign(u, { x: 20, y: 35, lastShot: 1, nextThink: 0, nextCall: Infinity })
   Object.assign(mate, { x: 22, y: 38, nextThink: 0 })
@@ -142,7 +142,7 @@ test('an enemy covering shout turns the head toward the sound estimate', () => {
     const setup = defaults(daylight)
     setup.teams[0].roster.length = 2
     setup.teams[1].roster.length = 1
-    const battle = new Battle(toPlan(setup, true), '0.34.0')
+    const battle = new Battle(toPlan(setup, true), '0.38.0')
     return { b: battle, c: battle.units[0] }
   })()
   const foe = b.units.find((u) => u.side === 1)!

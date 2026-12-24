@@ -2,7 +2,7 @@ import { grudge, makePeace, ties } from './loyalties'
 import { shareTable } from './lives'
 import { bondChange, relationship } from './career'
 import { affinity, reputation, signed } from './social'
-import { identityOf, sharedTaste } from './identity'
+import { compatibility, identityOf, sharedHabit, sharedTaste } from './identity'
 import { clamp, date, last, random, type Soldier } from './model'
 import { service } from './history'
 import { routine, strain, type Routine } from './links'
@@ -354,6 +354,18 @@ function meal(a: Soldier, b: Soldier, day: number): Scene {
       'Only if you shuffle. I saw what happened last time.',
     ],
     ['Is that coffee fresh?', 'Fresh on Monday. Sit down anyway.'],
+    ['Did you sleep?', 'Enough to stand up. Sit down before I start telling the truth.'],
+    ['The stove’s finally drawing.', 'Then stay. The hut can spare us for one cup.'],
+    ['I keep hearing yesterday.', 'Then talk about something smaller. I’ll listen either way.'],
+    ['You look done in.', 'I am. Company helps more than I like to admit.'],
+    ['Save me the end of the loaf.', 'Already did. You always come in last.'],
+    ['Anyone written to you?', 'A short one. I’ll read you the part that isn’t weather.'],
+    ['You still up for a hand of cards?', 'If you deal. I want to watch your face this time.'],
+    ['The rain’s eased.', 'Then we can hear ourselves. Sit.'],
+    ['I brought the paper.', 'Leave it. Tell me the bit that isn’t in it.'],
+    ['You look like you slept.', 'I did. Don’t make a speech about it.'],
+    ['Mind if I take the end of the bench?', 'It’s yours. The stove’s better from there anyway.'],
+    ['Anyone seen my mug?', 'On the shelf. I washed it. Don’t ask why.'],
   ]
   const lines: [string, string] =
     !close && !affinity(a, b.id)
@@ -375,8 +387,11 @@ function meal(a: Soldier, b: Soldier, day: number): Scene {
       ? 'They stayed on after the others turned in.'
       : 'They found a quiet table in the mess.',
     lines,
-    one: { bond: 3, morale: 2 },
-    two: { bond: b.character!.Empathy >= 50 ? 5 : 2, morale: 2 },
+    one: { bond: sharedHabit(identityOf(a), identityOf(b)) ? 4 : 3, morale: 2 },
+    two: {
+      bond: (b.character!.Empathy >= 50 ? 5 : 2) + (sharedHabit(identityOf(a), identityOf(b)) ? 1 : 0),
+      morale: 2,
+    },
   }
 }
 
@@ -427,10 +442,20 @@ function approach(
                 last(loss) + ' and I came here with two rifles. I never thought I’d pack his things.',
                 'Leave the box here. I’ll help you finish it in the morning.',
               ]
-            : [
-                'I still put out a cup for ' + last(loss) + ' this morning.',
-                'I keep hearing his laugh when I come through the door. Stay a while.',
-              ],
+            : variant === 1
+              ? [
+                  'I still put out a cup for ' + last(loss) + ' this morning.',
+                  'I keep hearing his laugh when I come through the door. Stay a while.',
+                ]
+              : variant === 2
+                ? [
+                    'His bunk is still made. I cannot bring myself to strip it.',
+                    'Leave it till morning. I’ll help you then.',
+                  ]
+                : [
+                    'I keep turning to tell ' + last(loss) + ' something. Then I remember.',
+                    'Say it to me. I’ll hear it.',
+                  ],
         one: { bond: 6, guilt: -8, morale: 3 },
         two: { bond: 5, guilt: -6, morale: 3 },
       },
@@ -442,12 +467,25 @@ function approach(
         title: 'A debt of gratitude',
         context,
         plan: 'Buddy check',
-        lines: [
-          'I remember you getting to me on ' + fresh.operation + '. I’ll be watching out for you now.',
-          bv.Empathy >= 50
-            ? 'Just answer when I call you. That’s enough.'
-            : 'Save it. You can check on me next time.',
-        ],
+        lines:
+          variant === 1
+            ? [
+                'I remember you getting to me on ' +
+                  fresh.operation +
+                  '. I’ll be watching out for you now.',
+                bv.Empathy >= 50
+                  ? 'Just answer when I call you. That’s enough.'
+                  : 'Save it. You can check on me next time.',
+              ]
+            : variant === 2
+              ? [
+                  'You came back for me. I have not forgotten the ground.',
+                  'Then stay where I can see you next time. That is the thanks I want.',
+                ]
+              : [
+                  'I still hear you calling my name on ' + fresh.operation + '.',
+                  'Call mine if it happens again. I’ll come.',
+                ],
         one: { bond: 8, trust: 3 },
         two: { bond: 4, morale: 3 },
       },
@@ -493,14 +531,31 @@ function approach(
         title: 'An argument after ' + fresh.operation,
         context,
         plan: 'Friction',
-        lines: [
-          fresh.kind === 'Friendly fire'
-            ? 'That was your round that hit me. I need to hear you say it.'
-            : 'I was halfway across when your fire stopped.',
-          bv.Initiative > 50
-            ? 'You think I don’t know? I was there too.'
-            : 'I’ve gone over it all night. I can’t go through it again.',
-        ],
+        lines:
+          variant === 1
+            ? [
+                fresh.kind === 'Friendly fire'
+                  ? 'That was your round that hit me. I need to hear you say it.'
+                  : 'I was halfway across when your fire stopped.',
+                bv.Initiative > 50
+                  ? 'You think I don’t know? I was there too.'
+                  : 'I’ve gone over it all night. I can’t go through it again.',
+              ]
+            : variant === 2
+              ? [
+                  fresh.kind === 'Friendly fire'
+                    ? 'I felt it before I knew it was yours. Say that you saw me.'
+                    : 'You went quiet when I needed the noise. Tell me why.',
+                  'I know. I have not slept on it either.',
+                ]
+              : [
+                  fresh.kind === 'Friendly fire'
+                    ? 'Look at me and say it was your shot.'
+                    : 'I was in the open and your fire died. I need that said plainly.',
+                  bv.Empathy >= 50
+                    ? 'It was mine. I should have said so before you had to ask.'
+                    : 'I heard you. Give me until morning to answer properly.',
+                ],
         one: { tension: 9, trust: -4 },
         two: { tension: 5, morale: -1 },
       },
@@ -701,21 +756,32 @@ function approach(
       {
         title: 'A letter home',
         context: 'A quiet evening between contracts.',
-        lines: [
-          'I’ve been writing about ' +
-            a.origin +
-            ' like I’ve been gone for years. Do you ever get that?',
-          bv.Sensitivity > 48
-            ? 'I do. Some nights I can hear the street outside my old place.'
-            : 'I send one page a week. Even if all I do is talk about the food.',
-        ],
+        lines:
+          variant === 0
+            ? [
+                'I’ve been writing about ' +
+                  a.origin +
+                  ' like I’ve been gone for years. Do you ever get that?',
+                bv.Sensitivity > 48
+                  ? 'I do. Some nights I can hear the street outside my old place.'
+                  : 'I send one page a week. Even if all I do is talk about the food.',
+              ]
+            : variant === 1
+              ? [
+                  'I started a letter and stopped at the first true sentence.',
+                  'Leave it till morning. The true ones keep.',
+                ]
+              : [
+                  'What do you tell them when they ask if you are safe?',
+                  'I tell them the food is bad. The rest can wait.',
+                ],
         one: { morale: 4, bond: 3 },
         two: { morale: 3, bond: 4 },
       },
     ]
   if (
     !recently('A sleepless night') &&
-    (b.history?.trauma ?? 0) > 20 &&
+    ((b.history?.trauma ?? 0) > 20 || (b.outlook?.strain ?? 0) >= 28) &&
     av.Empathy + bond > 98 &&
     roll < 0.68
   )
@@ -725,10 +791,15 @@ function approach(
         title: 'A sleepless night',
         context: last(a) + ' stayed up with ' + last(b) + '.',
         plan: 'Buddy check',
-        lines: [
-          'You’re up again. I’ll sit with you.',
-          'Just keep talking. Anything at all. I’ll check on you tomorrow.',
-        ],
+        lines:
+          variant === 0
+            ? [
+                'You’re up again. I’ll sit with you.',
+                'Just keep talking. Anything at all. I’ll check on you tomorrow.',
+              ]
+            : variant === 1
+              ? ['The lamp is still on in your corner.', 'Leave it. If I sleep I’ll only wake worse.']
+              : ['Want the chair or the quiet?', 'Both. Stay until the watch changes.'],
         one: { bond: 4 },
         two: { guilt: -4, bond: 6, morale: 4 },
       },
@@ -762,18 +833,36 @@ function approach(
       {
         title: 'The first night',
         context: last(a) + ' found the new arrival eating alone.',
-        lines: [
-          'That seat’s usually mine. Move over, I’ll introduce you to the others.',
-          bv.Empathy >= 50
-            ? 'Glad you came over. I’ve forgotten every name they gave me.'
-            : 'Thanks. I was about to call it a night.',
-        ],
+        lines:
+          variant === 0
+            ? [
+                'That seat’s usually mine. Move over, I’ll introduce you to the others.',
+                bv.Empathy >= 50
+                  ? 'Glad you came over. I’ve forgotten every name they gave me.'
+                  : 'Thanks. I was about to call it a night.',
+              ]
+            : variant === 1
+              ? [
+                  'First night’s the worst. The stove’s free if you want it.',
+                  'I’ll take the stove. Names can wait till morning.',
+                ]
+              : [
+                  'You can put your kit under my bunk till you find a place.',
+                  'Thank you. I didn’t know who to ask.',
+                ],
         one: { bond: 4 },
         two: { bond: 7, morale: 3 },
       },
     ]
   if (roll < 0.28 && bond < 100 && previous?.title !== 'At the mess table')
-    return [10 + (a.partner === b.id ? 5 : 0) + Math.max(0, 1 - gap / 55) * 8, meal(a, b, c.day)]
+    return [
+      10 +
+        (a.partner === b.id ? 5 : 0) +
+        Math.max(0, 1 - gap / 55) * 8 +
+        Math.max(0, compatibility(a, b, c.seed)) * 0.2 +
+        ((b.outlook?.strain ?? 0) >= 20 && identityOf(a, c.seed).facets.Warmth >= 60 ? 4 : 0),
+      meal(a, b, c.day),
+    ]
 }
 export function offDuty(c: Company, deployed: number[], studying?: Set<number>) {
   if (c.funds < 0 || c.battle) return

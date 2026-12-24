@@ -226,7 +226,7 @@ export function radioMode(b: Battle, u: Unit) {
 export function contactCall(b: Battle, u: Unit, c: Contact) {
   if (u.nextCall > b.time) return
   if (radioMode(b, u) === 'Silent') {
-    if (b.revision >= 59) speak(b, u, 'contact')
+    if (b.revision >= 63) speak(b, u, 'contact')
     return
   }
   // Avoid repeating a recent report in the same area. A new burst of fire
@@ -267,7 +267,7 @@ function setAtEdge(u: Unit) {
 
 export function holdingCover(b: Battle, u: Unit) {
   const t = u.mind.team
-  return t.covering != null || (b.revision >= 59 && t.voiceUntil > b.time)
+  return t.covering != null || (b.revision >= 63 && t.voiceUntil > b.time)
 }
 
 // Without a working radio a man can still shout Covering and hold the lane.
@@ -276,7 +276,7 @@ function offerVoiceCover(b: Battle, u: Unit) {
   const t = u.mind.team,
     now = b.time
   if (
-    b.revision < 59 ||
+    b.revision < 63 ||
     takingRefuge(u) ||
     u.moving ||
     u.pinned ||
@@ -403,7 +403,7 @@ export function offerCover(b: Battle, u: Unit) {
       : 'Steady firing position'
   t.returnTo = undefined
   t.covering = call.id
-  if (b.revision >= 59) speak(b, u, 'covering')
+  if (b.revision >= 63) speak(b, u, 'covering')
   if (call.fire) u.advancing = false
   t.nextOffer =
     now -
@@ -1272,7 +1272,7 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
     call.request = q.id
     call.reason = 'Requested by ' + last(mate.s)
     t.covering = call.id
-    if (b.revision >= 59) speak(b, u, 'covering')
+    if (b.revision >= 63) speak(b, u, 'covering')
     if (call.fire) u.advancing = false
     t.nextOffer = now + 5.4 - experience(u)
     note(b, u, 'Radio', 'Covering ' + last(mate.s), taskName(q.task) + ' request. Hold this sector.')

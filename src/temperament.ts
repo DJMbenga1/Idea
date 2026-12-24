@@ -1,3 +1,4 @@
+import { fieldWatch, sharedHabit } from './identity'
 import { resisting, relation } from './resolve'
 import { strongest } from './outlook'
 import { observePost } from './perimeter'
@@ -63,7 +64,7 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
     const head = eyeHeight(v, b.time)
     if (!sight(b.boxes, b.terrain, u, v, eye, head) || d > range * visibleFraction(b, u, v, eye, head))
       continue
-    if (b.revision >= 59 && d > 6 && smokeBetween(b, u, v) < 0.7) {
+    if (b.revision >= 63 && d > 6 && smokeBetween(b, u, v) < 0.7) {
       const first = u.mind.allyDoubt.get(v.s.id)
       if (first == null) {
         u.mind.allyDoubt.set(v.s.id, b.time)
@@ -249,7 +250,8 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
   }
   const { Empathy = 50, Cooperation = 50 } = u.social?.values ?? {}
   const warmth = b.revision >= 57 && u.s.identity ? u.s.identity.facets.Warmth : 50
-  const willingness = Empathy * 0.65 + Cooperation * 0.35 + (warmth - 50) * 0.08
+  const willingness =
+    Empathy * 0.65 + Cooperation * 0.35 + (warmth - 50) * 0.08 + fieldWatch(b.revision, u.s)
   const purpose = b.revision >= 45 && strongest(u.s, 'Purpose')
   const personal = u.reflection?.intentions
   const taps = personal?.custom?.kind === 'Two taps'
@@ -283,13 +285,22 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
         m.allies.some((v) => v.guarding === a.id)
       )
         continue
+      const mate = b.units.find((v) => v.s.id === a.id)
+      const habit =
+        b.revision >= 61 &&
+        u.s.identity &&
+        mate?.s.identity &&
+        sharedHabit(u.s.identity, mate.s.identity)
+          ? 4
+          : 0
       const score =
         (circle ? 6 : 0) +
         (pledged ? 9 : 0) +
         (a.id === u.s.partner ? 5 : 0) +
         (a.busy === 'aid' || a.busy === 'drag' ? 6 : 0) +
         (distress ? 9 : 0) +
-        loyalty * 0.35 -
+        loyalty * 0.35 +
+        habit -
         d
       if (score > top) {
         best = a

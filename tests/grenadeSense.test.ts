@@ -7,7 +7,7 @@ import { Battle } from '../src/sim'
 import { considerKit } from '../src/ordnance'
 import { perceive } from '../src/perception'
 
-function lane(rules: '0.33.0' | '0.34.0', mates = 1, foes = 2) {
+function lane(rules: '0.33.0' | '0.38.0', mates = 1, foes = 2) {
   const setup = defaults(daylight)
   setup.teams[0].roster.length = mates
   setup.teams[1].roster.length = foes
@@ -41,8 +41,8 @@ function ready(b: Battle, thrower: (typeof b.units)[0], foe: (typeof b.units)[0]
   thrower.target = foe
 }
 
-test('v0.34.0 does not treat an unseen enemy as part of a grenade group', () => {
-  const { b, thrower, enemies } = lane('0.34.0')
+test('v0.38.0 does not treat an unseen enemy as part of a grenade group', () => {
+  const { b, thrower, enemies } = lane('0.38.0')
   const wall: Box = { kind: 'house', x: 34.5, y: 36.6, w: 3, d: 3, h: 4 }
   b.boxes = [wall]
   b.paths = new Paths([wall])
@@ -64,8 +64,8 @@ test('v0.33.0 still counts live enemy bodies when grouping a grenade', () => {
   assert.equal(thrower.frags, 0)
 })
 
-test('v0.34.0 lets a pinned soldier throw when known friends are clear', () => {
-  const { b, thrower, enemies } = lane('0.34.0', 1, 1)
+test('v0.38.0 lets a pinned soldier throw when known friends are clear', () => {
+  const { b, thrower, enemies } = lane('0.38.0', 1, 1)
   enemies[0].cover = { x: 36.4, y: 35 }
   thrower.pinned = true
   thrower.shots = 0
@@ -84,8 +84,8 @@ test('v0.33.0 still refuses a pinned fragmentation throw', () => {
   assert.equal(thrower.frags, 1)
 })
 
-test('v0.34.0 ignores a teammate the thrower cannot see near the burst', () => {
-  const { b, thrower, mate, enemies } = lane('0.34.0', 2, 1)
+test('v0.38.0 ignores a teammate the thrower cannot see near the burst', () => {
+  const { b, thrower, mate, enemies } = lane('0.38.0', 2, 1)
   enemies[0].cover = { x: 36.4, y: 35 }
   const wall: Box = { kind: 'house', x: 33, y: 37.6, w: 4, d: 4, h: 4 }
   b.boxes = [wall]
@@ -99,8 +99,8 @@ test('v0.34.0 ignores a teammate the thrower cannot see near the burst', () => {
   assert.equal(considerKit(b, thrower), true)
 })
 
-test('v0.34.0 still holds a grenade when a seen teammate is near the burst', () => {
-  const { b, thrower, mate, enemies } = lane('0.34.0', 2, 1)
+test('v0.38.0 still holds a grenade when a seen teammate is near the burst', () => {
+  const { b, thrower, mate, enemies } = lane('0.38.0', 2, 1)
   enemies[0].cover = { x: 36.4, y: 35 }
   Object.assign(mate!, { x: 34, y: 35, face: 0 })
   ready(b, thrower, enemies[0])

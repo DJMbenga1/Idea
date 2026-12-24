@@ -194,7 +194,7 @@ function dispatch(b: Battle, leader: Unit) {
   const threat = leader.mind.contacts.some((c) => b.time - c.at < 3) || b.time - leader.lastThreat < 3
   const formation: Formation =
     b.mode(leader) === 'Hold' ? 'Hold' : narrow ? 'Column' : threat ? 'Line' : 'Wedge'
-  const intent = b.revision >= 59 ? chooseIntent(b, leader, threat) : undefined
+  const intent = b.revision >= 63 ? chooseIntent(b, leader, threat) : undefined
   if (intent) leader.mind.intent = intent === 'Hold' ? undefined : intent
   const interval = formation === 'Column' ? 2 : formation === 'Hold' ? 0 : threat ? 4.6 : 3.4
   let addressed = false
@@ -369,7 +369,7 @@ function receive(b: Battle, u: Unit, order: Direction) {
     s.status !== 'Linked' || s.order?.formation !== order.formation || s.order?.from !== order.from
   if (order.point) order.adjusted = adjustSlot(b, u, order.point)
   s.order = order
-  if (b.revision >= 59) {
+  if (b.revision >= 63) {
     u.mind.intent =
       order.intent === 'Hold' || !order.intent
         ? undefined

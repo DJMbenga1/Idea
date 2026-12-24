@@ -67,8 +67,8 @@ export function think(b: Battle, u: Unit) {
     veteran = experience(u)
   u.nextThink = now + 0.102 + reaction(u) * 0.37 + b.rng() * 0.071
   perceive(b, u)
-  if (b.revision >= 59) hearVoices(b, u)
-  if (b.revision >= 59) updateFireteam(b, u)
+  if (b.revision >= 63) hearVoices(b, u)
+  if (b.revision >= 63) updateFireteam(b, u)
   if (b.revision >= 50) observeFire(b, u)
   if (u.social) nearbySupport(b, u)
   const best = u.target,

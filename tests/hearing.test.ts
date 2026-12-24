@@ -8,7 +8,7 @@ import { hearVoices } from '../src/hearing'
 import { think } from '../src/tactics'
 import { lookAt } from '../src/judgment'
 
-function pair(rules: '0.33.0' | '0.34.0' = '0.34.0') {
+function pair(rules: '0.33.0' | '0.38.0' = '0.38.0') {
   const setup = defaults(daylight)
   setup.teams[0].roster.length = 2
   setup.teams[1].roster.length = 1
@@ -19,7 +19,7 @@ function pair(rules: '0.33.0' | '0.34.0' = '0.34.0') {
   return { b, a, c }
 }
 
-test('v0.34.0 lets a nearby teammate hear a medic shout and look toward it', () => {
+test('v0.38.0 lets a nearby teammate hear a medic shout and look toward it', () => {
   const { b, a, c } = pair()
   speak(b, a, 'medic')
   for (let i = 0; i < 8; i++) b.step()

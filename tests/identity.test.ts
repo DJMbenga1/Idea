@@ -3,11 +3,20 @@ import { test } from 'node:test'
 import { createCompany, hire, loadCompany, offers, settle, type Company } from '../src/campaign'
 import {
   compatibility,
+  distressLean,
+  distressManner,
+  fieldAid,
+  fieldNerve,
+  fieldWeights,
   identityOf,
+  innerLife,
   makeIdentity,
   needBias,
+  notableFacet,
+  sharedHabit,
   sharedTaste,
   shiftFacet,
+  tastes,
 } from '../src/identity'
 import { evenings, keep, shareTable } from '../src/lives'
 import { exchange } from '../src/social'
@@ -15,6 +24,7 @@ import { campaignRules, type Plan } from '../src/model'
 import { daylight } from '../src/environment'
 import { Battle, hz, resume } from '../src/sim'
 import { chooseWatch } from '../src/temperament'
+import { breakingPoint } from '../src/human'
 
 function company(seed = 1986) {
   const c = createCompany(seed)
@@ -227,6 +237,159 @@ test('a man who holds courage keeps a field judgment of cover', () => {
   settle(c, b)
   assert.ok(c.files[0].life!.log.some((e) => e.title.startsWith('Judged by courage')))
   assert.ok(c.files[0].life!.keepsakes?.some((row) => row.peer === 1 && row.kind === 'Field act'))
+})
+
+test('personality notes describe manner, tastes and how he carries a hard day', () => {
+  const c = company(44)
+  const s = c.team[0]
+  s.identity = {
+    facets: { Warmth: 28, Candor: 70, Pride: 40, Steadfastness: 72, Curiosity: 36 },
+    values: ['Privacy', 'Craft'],
+    likes: ['fishing', 'puzzles'],
+    dislike: 'football',
+  }
+  assert.ok(tastes.includes('fishing'))
+  assert.ok(tastes.includes('harmonica'))
+  assert.match(innerLife(s, c.seed), /fishing/)
+  assert.match(distressManner(s, c.seed), /himself/)
+  assert.ok(needBias(s, 'Quiet', c.seed) > 0)
+  assert.ok(needBias(s, 'Mastery', c.seed) > 0)
+  const made = makeIdentity(s, c.seed)
+  assert.equal(made.habits?.length, 2)
+  assert.ok(made.habits!.every((taste) => tastes.includes(taste)))
+  assert.ok(!made.likes.includes(made.habits![0]))
+})
+
+test('habits change needs, compatibility and how a hard day is carried', () => {
+  const c = company(44)
+  const [quiet, warm] = c.team
+  quiet.identity = {
+    facets: { Warmth: 28, Candor: 50, Pride: 40, Steadfastness: 50, Curiosity: 40 },
+    values: ['Privacy', 'Fairness'],
+    likes: ['maps', 'rain'],
+    dislike: 'cards',
+    habits: ['fishing', 'birds'],
+  }
+  warm.identity = {
+    facets: { Warmth: 74, Candor: 50, Pride: 40, Steadfastness: 50, Curiosity: 40 },
+    values: ['Fellowship', 'Loyalty'],
+    likes: ['maps', 'cards'],
+    dislike: 'chess',
+    habits: ['fishing', 'football'],
+  }
+  const stranger = c.team[2]
+  stranger.identity = {
+    facets: { Warmth: 50, Candor: 50, Pride: 50, Steadfastness: 50, Curiosity: 40 },
+    values: ['Courage', 'Craft'],
+    likes: ['chess', 'cooking'],
+    dislike: 'maps',
+    habits: ['puzzles', 'boot care'],
+  }
+  assert.equal(sharedHabit(quiet.identity, warm.identity), 'fishing')
+  assert.ok(needBias(quiet, 'Quiet', c.seed) > 0)
+  assert.ok(needBias(warm, 'Company', c.seed) > needBias(quiet, 'Company', c.seed))
+  assert.ok(compatibility(quiet, warm, c.seed) > compatibility(quiet, stranger, c.seed))
+  assert.equal(distressLean(quiet, c.seed).company, -1)
+  assert.equal(distressLean(warm, c.seed).company, 1)
+  quiet.outlook = { strain: 30, traces: [] }
+  warm.outlook = { strain: 30, traces: [] }
+  shareTable(c, quiet, warm, 1)
+  assert.equal(quiet.outlook.strain, 29)
+  assert.equal(warm.outlook.strain, 26)
+  const kept = keep(c, quiet).keepsakes?.find(
+    (row) => row.peer === warm.id && row.kind === 'Shared habit',
+  )
+  assert.ok(kept?.detail.includes('fishing'))
+})
+
+test('an older identity receives habits without changing the likes he already had', () => {
+  const c = company(52)
+  const s = c.team[0]
+  const likes = [...s.identity!.likes]
+  delete s.identity!.habits
+  const loaded = loadCompany(JSON.stringify(c))
+  assert.deepEqual(loaded.team[0].identity!.likes, likes)
+  assert.equal(loaded.team[0].identity!.habits?.length, 2)
+})
+
+test('a reserved manner is noticed as readily as a warm one', () => {
+  const reserved = {
+    facets: { Warmth: 18, Candor: 52, Pride: 48, Steadfastness: 55, Curiosity: 44 },
+    values: ['Privacy', 'Craft'] as ['Privacy', 'Craft'],
+    likes: ['maps', 'rain'] as ['maps', 'rain'],
+    dislike: 'cards' as const,
+  }
+  assert.equal(notableFacet(reserved), 'Warmth')
+  const c = company(44)
+  const [a, b] = c.team
+  a.identity = {
+    facets: { Warmth: 60, Candor: 50, Pride: 40, Steadfastness: 50, Curiosity: 70 },
+    values: ['Fellowship', 'Craft'],
+    likes: ['maps', 'black coffee'],
+    dislike: 'cards',
+  }
+  b.identity = reserved
+  shareTable(c, a, b, 1)
+  assert.equal(keep(c, a).impressions?.[0].facet, 'Warmth')
+  assert.equal(keep(c, a).impressions?.[0].high, false)
+})
+
+test('manner, strain and a shared habit change field choices only under v0.36.0', () => {
+  const c = company(12)
+  const [s, mate] = c.team
+  s.identity = {
+    facets: { Warmth: 78, Candor: 70, Pride: 72, Steadfastness: 74, Curiosity: 76 },
+    values: ['Courage', 'Fellowship'],
+    likes: ['maps', 'rain'],
+    dislike: 'cards',
+    habits: ['pipe smoke', 'puzzles'],
+  }
+  mate.identity = {
+    facets: { Warmth: 40, Candor: 40, Pride: 40, Steadfastness: 40, Curiosity: 40 },
+    values: ['Craft', 'Privacy'],
+    likes: ['chess', 'quiet evenings'],
+    dislike: 'football',
+    habits: ['pipe smoke', 'birds'],
+  }
+  s.outlook = { strain: 42, traces: [] }
+  const advance: Record<string, number> = {}
+  const cover: Record<string, number> = {}
+  const watch: Record<string, number> = {}
+  fieldWeights(61, s, 'Advance', advance)
+  fieldWeights(61, s, 'Seek cover', cover)
+  fieldWeights(61, s, 'Watch teammate', watch, mate, 62)
+  assert.equal(advance['Holds courage'], 3)
+  assert.equal(advance.Proud, 2)
+  assert.equal(advance['Carried strain'], -3)
+  assert.equal(cover['Carried strain'], 3)
+  assert.equal(watch['Warm manner'], 3)
+  assert.equal(watch['Holds fellowship'], 2)
+  assert.equal(watch['Holds loyalty'], undefined)
+  assert.equal(watch['Shared habit'], 2)
+  const old: Record<string, number> = {}
+  fieldWeights(60, s, 'Advance', old)
+  assert.deepEqual(old, {})
+  const quiet = {
+    ...s,
+    identity: {
+      facets: { Warmth: 28, Candor: 40, Pride: 30, Steadfastness: 44, Curiosity: 36 },
+      values: ['Privacy', 'Craft'] as ['Privacy', 'Craft'],
+      likes: ['quiet evenings', 'rain'] as ['quiet evenings', 'rain'],
+      dislike: 'cards' as const,
+    },
+  }
+  const quietWatch: Record<string, number> = {}
+  fieldWeights(61, quiet, 'Watch teammate', quietWatch, mate, 40)
+  assert.ok((quietWatch['Holds privacy'] ?? 0) < 0)
+  assert.ok((quietWatch['Reserved manner'] ?? 0) < 0)
+  assert.ok(fieldAid(61, s, mate, 40) > fieldAid(61, quiet, mate, 40))
+  assert.equal(fieldAid(60, s, mate, 40), 0)
+  const steady = breakingPoint(deploy(c).allies[0], 61)
+  const plain = deploy(c, '0.35.0').allies[0]
+  plain.s.identity = s.identity
+  plain.s.outlook = s.outlook
+  assert.ok(steady > breakingPoint(plain, 60))
+  assert.equal(fieldNerve(s, 60), 0)
 })
 
 test('a settled battle records identity on the briefing copy', () => {

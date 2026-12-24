@@ -7,7 +7,7 @@ import { Battle } from '../src/sim'
 import { lookAt } from '../src/judgment'
 import { perceive } from '../src/perception'
 
-function pair(rules: '0.33.0' | '0.34.0' = '0.34.0') {
+function pair(rules: '0.33.0' | '0.38.0' = '0.38.0') {
   const setup = defaults(daylight)
   setup.teams[0].roster.length = 2
   setup.teams[1].roster.length = 1
@@ -24,7 +24,7 @@ function pair(rules: '0.33.0' | '0.34.0' = '0.34.0') {
   return { b, a, c }
 }
 
-test('v0.34.0 gives neighbouring soldiers different look sectors', () => {
+test('v0.38.0 gives neighbouring soldiers different look sectors', () => {
   const { b, a, c } = pair()
   perceive(b, a)
   perceive(b, c)

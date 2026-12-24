@@ -1,3 +1,4 @@
+import { fieldWeights } from './identity'
 import { relation, acted, rivalry } from './resolve'
 import { personalWeights, actingOn, practice, stoodBy } from './convictions'
 import { checkingFlank, travelDirection } from './attention'
@@ -58,7 +59,7 @@ function patrol(b: Battle, u: Unit) {
   const x = [67, 87, 51, 28, 49][m.patrol % 5]
   const sweep = { x: u.side ? 100 - x : x, y: 35 + lane * 12 }
   const p =
-    b.revision >= 59
+    b.revision >= 63
       ? humanSearch(b, u, clue, sweep)
       : clue && distance(u, clue) > 5
         ? { x: clue.x, y: clue.y }
@@ -308,6 +309,18 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     )
       factors.Clique = 9
     if (weighMemories) personalWeights(u, title, factors, watchPlan?.ally)
+    if (weighMemories) {
+      const peerId = title === 'Watch teammate' ? watchPlan?.ally : undefined
+      const peer = peerId == null ? undefined : b.units.find((v) => v.s.id === peerId)
+      fieldWeights(
+        b.revision,
+        u.s,
+        title,
+        factors,
+        peer?.s,
+        peerId == null ? 0 : (u.mind.allies.find((a) => a.id === peerId)?.bond ?? 0),
+      )
+    }
     if (weighMemories)
       memoryPriorities(b, u, title, factors, !!contact && !support && !danger && mode !== 'Hold')
     const concern = u.human.concern
@@ -373,7 +386,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       if (title === 'Check contact' && contact.source === 'Radio') {
         const report = u.social.reports.get(contact.number)
         factors['Trust in report'] = report?.weight ?? 0
-        if (b.revision >= 59 && (report?.weight ?? 0) > 4) factors['Held the report'] = 8
+        if (b.revision >= 63 && (report?.weight ?? 0) > 4) factors['Held the report'] = 8
         const memory = report && memoryOf(u, report.from, 'Radio')
         if (memory) {
           factors[memory.kind] = strength(memory)
@@ -623,9 +636,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : 0,
         'Moving shot': u.target ? (weaponFamily(u.s.gun) === 3 ? -21 : -7) : 0,
         Fatigue: -u.fatigue * 0.18,
-        'Fireteam watch': b.revision >= 59 && m.fireteam?.watch ? -22 : 0,
+        'Fireteam watch': b.revision >= 63 && m.fireteam?.watch ? -22 : 0,
         'Heard covering':
-          b.revision >= 59 && m.heardVoice?.line === 'covering' && b.time < (m.heardVoice.until ?? 0)
+          b.revision >= 63 && m.heardVoice?.line === 'covering' && b.time < (m.heardVoice.until ?? 0)
             ? 12
             : 0,
         'Leader intent': intentAdvance(b, u),
@@ -692,8 +705,19 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         'Brace weapon': weaponFamily(u.s.gun) === 3 ? 8 : 0,
         Methodical: u.trait === 'Methodical' ? 5 : 0,
         Reloading: u.reload > 0 ? -34 : 0,
+        // A visible man on the objective is worth stopping for. Rushing past
+        // him lets the capture finish before the squad arrives.
+        'Deny capture':
+          b.revision >= 63 &&
+          b.mode(u) === 'Advance' &&
+          !!b.war &&
+          b.progress[1 - u.side] >= 2 &&
+          contact.visible &&
+          distance(contact, b.center) <= radius
+            ? 22
+            : 0,
         'Leader intent':
-          b.revision >= 59 &&
+          b.revision >= 63 &&
           b.mode(u) === 'Balanced' &&
           m.intent === 'Base of fire' &&
           contact &&
@@ -753,7 +777,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       Unwilling: 82,
       Fatigue: u.fatigue * 0.2,
     })
-  } else if (b.revision >= 59) m.unwillingUntil = 0
+  } else if (b.revision >= 63) m.unwillingUntil = 0
   add(
     'Hold position',
     waitForAmmo
@@ -772,7 +796,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             ? 'In position'
             : 'Base priority']: waitForAmmo ? 69 : mode === 'Hold' || arrived ? 46 : 22,
       'Leader intent':
-        b.revision >= 59 &&
+        b.revision >= 63 &&
         b.mode(u) === 'Balanced' &&
         (m.intent === 'Base of fire' || m.intent === 'Break') &&
         contact &&
@@ -783,7 +807,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           : 0,
     },
   )
-  if (b.revision >= 59 && holdingDrill(b, u)) {
+  if (b.revision >= 63 && holdingDrill(b, u)) {
     const drill =
       m.doorCheck && b.time < m.doorCheck.until && !m.doorCheck.opened
         ? { title: 'Check doorway', reason: m.doorCheck.reason }
@@ -1060,7 +1084,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   }
   u.advancing = choice === 'Advance'
   if (
-    b.revision >= 59 &&
+    b.revision >= 63 &&
     u.advancing &&
     previous !== 'Advance' &&
     (radioMode(b, u) === 'Silent' || b.plan.coordination?.[u.side] === 'Pairs')
@@ -1085,7 +1109,7 @@ function ownedSector(b: Battle, u: Unit, ahead: number) {
 }
 
 export function watchSector(b: Battle, u: Unit) {
-  if (b.revision < 59 || currentContact(u) || u.down) return
+  if (b.revision < 63 || currentContact(u) || u.down) return
   const ahead = u.moving ? travelDirection(u) : u.side ? Math.PI : 0
   return ownedSector(b, u, ahead)
 }
@@ -1102,7 +1126,7 @@ function sectorOffset(b: Battle, u: Unit, half: number) {
 
 function unwilling(b: Battle, u: Unit) {
   return (
-    b.revision >= 59 &&
+    b.revision >= 63 &&
     b.mode(u) !== 'Hold' &&
     (u.fatigue > 72 || u.human.fear > 48 || u.human.exhaustion > 55)
   )
@@ -1116,7 +1140,7 @@ function urgeName(b: Battle, u: Unit) {
 }
 
 function namedUrge(b: Battle, u: Unit) {
-  if (b.revision < 59) return false
+  if (b.revision < 63) return false
   return b.units.some((v) => {
     if (v === u || v.side !== u.side || v.down || v.reserve || distance(u, v) > 8) return false
     const known = distance(u, v) < 5 || u.mind.allies.some((a) => a.id === v.s.id)
@@ -1128,7 +1152,7 @@ function namedUrge(b: Battle, u: Unit) {
 function intentAdvance(b: Battle, u: Unit) {
   const intent = u.mind.intent
   if (
-    b.revision < 59 ||
+    b.revision < 63 ||
     !intent ||
     b.mode(u) !== 'Balanced' ||
     !currentContact(u) ||
@@ -1148,34 +1172,35 @@ function intentAdvance(b: Battle, u: Unit) {
 export function lookAt(b: Battle, u: Unit) {
   if (u.target) return u.target
   if (
-    b.revision >= 59 &&
+    b.revision >= 63 &&
     u.mind.doorCheck &&
     !u.mind.doorCheck.opened &&
     b.time < u.mind.doorCheck.until
   )
     return { x: u.mind.doorCheck.x, y: u.mind.doorCheck.y }
-  if (b.revision >= 59 && u.mind.cornerCheck && b.time < u.mind.cornerCheck.until)
+  if (b.revision >= 63 && u.mind.cornerCheck && b.time < u.mind.cornerCheck.until)
     return { x: u.mind.cornerCheck.x, y: u.mind.cornerCheck.y }
-  if (b.revision >= 59 && u.mind.roomCheck && b.time < u.mind.roomCheck.until)
+  if (b.revision >= 63 && u.mind.roomCheck && b.time < u.mind.roomCheck.until)
     return { x: u.mind.roomCheck.x, y: u.mind.roomCheck.y }
-  const heard = b.revision >= 59 ? heardLook(u, b.time) : undefined
+  const heard = b.revision >= 63 ? heardLook(u, b.time) : undefined
   const t = u.mind.team
   const tactical =
     !!u.mind.heardVoice?.ally &&
     (u.mind.heardVoice.line === 'covering' ||
       u.mind.heardVoice.line === 'reloading' ||
       u.mind.heardVoice.line === 'moving')
-  // A teammate's tactical shout is information. Keep watching a live contact
-  // instead of staring at the speaker. An enemy shout still turns the head
-  // toward the sound estimate.
-  if (heard && !holdingCover(b, u) && !(tactical && currentContact(u))) return heard
+  // A fresh contact, even one just lost from sight, keeps the eyes. A shout
+  // still turns the head when there is no recent sighting to hold.
+  const fresh = currentContact(u)
+  const holdingSight = !!fresh && fresh.source === 'Sight' && b.time - fresh.at < 3.2
+  if (heard && !holdingCover(b, u) && !holdingSight && !(tactical && fresh)) return heard
   if (t.covering != null) {
     const call = b.signals[t.covering]
     const seen = currentContact(u)
     if (call.fire && seen?.number === call.fire.focus && seen.source === 'Sight') return seen
     return call.point
   }
-  if (b.revision >= 59 && t.voiceUntil > b.time) {
+  if (b.revision >= 63 && t.voiceUntil > b.time) {
     const seen = currentContact(u)
     if (seen?.source === 'Sight') return seen
     if (t.voicePoint) return t.voicePoint
@@ -1213,7 +1238,7 @@ export function lookAt(b: Battle, u: Unit) {
     const s = u.mind.recheck
     angle = Math.atan2(s.y - u.y, s.x - u.x)
     offset *= 0.24
-  } else if (b.revision >= 59 && !c) {
+  } else if (b.revision >= 63 && !c) {
     const sector = ownedSector(b, u, ahead)
     u.mind.sector = sector
     if (
@@ -1309,15 +1334,15 @@ export function intention(b: Battle, u: Unit) {
     }
   if (u.stair) return { title: u.state, reason: 'Changing floors through the stairwell.' }
   if (
-    b.revision >= 59 &&
+    b.revision >= 63 &&
     u.mind.doorCheck &&
     !u.mind.doorCheck.opened &&
     b.time < u.mind.doorCheck.until
   )
     return { title: 'Check doorway', reason: u.mind.doorCheck.reason }
-  if (b.revision >= 59 && u.mind.cornerCheck && b.time < u.mind.cornerCheck.until)
+  if (b.revision >= 63 && u.mind.cornerCheck && b.time < u.mind.cornerCheck.until)
     return { title: 'Pie corner', reason: u.mind.cornerCheck.reason }
-  if (b.revision >= 59 && u.mind.roomCheck && b.time < u.mind.roomCheck.until)
+  if (b.revision >= 63 && u.mind.roomCheck && b.time < u.mind.roomCheck.until)
     return { title: 'Clear room', reason: u.mind.roomCheck.reason }
   if (u.mind.refuge) return { title: u.mind.refuge.title, reason: u.mind.refuge.reason }
   if (u.pinned)
@@ -1421,7 +1446,7 @@ export function intention(b: Battle, u: Unit) {
           reason: 'Cover the squad from the upper window before rejoining it.',
         }
       : { title: 'Reach upper window', reason: 'Take the stairs to watch the approach from above.' }
-  if (b.revision >= 59 && u.mind.team.voiceUntil > b.time) {
+  if (b.revision >= 63 && u.mind.team.voiceUntil > b.time) {
     const mate = b.units.find((v) => v.side === u.side && v.s.id === u.mind.team.voiceMate)
     const task = mate
       ? 'Cover ' + last(mate.s) + ' while they move.'
@@ -1463,12 +1488,12 @@ export function intention(b: Battle, u: Unit) {
       title: 'Keep watch',
       reason: 'Lost sight briefly. Hold the sector and wait for visual confirmation.',
     }
-  if (b.revision >= 59 && u.mind.fireteam?.watch && !u.advancing)
+  if (b.revision >= 63 && u.mind.fireteam?.watch && !u.advancing)
     return {
       title: 'Fireteam watch',
       reason: 'Hold this lane while the pair partner works the contact.',
     }
-  if (b.revision >= 59 && b.time < u.mind.unwillingUntil && !u.moving)
+  if (b.revision >= 63 && b.time < u.mind.unwillingUntil && !u.moving)
     return {
       title: 'Stay down',
       reason:

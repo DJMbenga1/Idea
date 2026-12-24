@@ -112,7 +112,7 @@ export function beginReload(b: Battle, u: Unit, duration: number) {
     phase: u.inserted ? 'Removing' : 'Inserting',
   }
   u.reload = duration
-  if (b.revision >= 59) speak(b, u, 'reloading')
+  if (b.revision >= 63) speak(b, u, 'reloading')
   u.burst = 0
   b.weaponEvents.push({
     tick: b.tick,

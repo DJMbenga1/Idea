@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { Avatar, PanelTitle, type UI } from './ui'
 import { payroll, strength, projection } from './campaign'
 import { cash, date, last, rank, type Soldier } from './model'
-import { campaignHealth } from './wounds'
+import { campaignHealth, recoveryCareLabel } from './wounds'
+import { lastingNote } from './lasting'
 import { labelOf } from './attributes'
 import { ranks } from './career'
 import {
@@ -115,7 +116,9 @@ function RecordCard({ ui, s }: Desk & { s: Soldier }) {
 }
 function Ward({ ui }: { ui: UI }) {
   const { c } = ui
-  const patients = c.team.filter((s) => s.days || s.recovery || c.files[s.id].scars.length)
+  const patients = c.team.filter(
+    (s) => s.days || s.recovery || s.sight || s.limits || c.files[s.id].scars.length,
+  )
   return (
     <section className="panel">
       <PanelTitle title="Orna field hospital" link="Insurance" click={() => ui.go('Finances')} />
@@ -134,11 +137,12 @@ function Ward({ ui }: { ui: UI }) {
               <div>
                 <b>{s.days ? s.injury + ' · until ' + date(s.days + c.day) : 'Cleared for duty'}</b>
                 <small>Health {Math.round(campaignHealth(s))}%</small>
+                {lastingNote(s) && <small>{lastingNote(s)}</small>}
                 {s.recovery?.map((w, i) => (
                   <small key={i}>
                     {w.name}
                     {w.kind ? ' · ' + w.kind : ''}
-                    {w.splinted ? ' · splinted' : w.fieldCare === 'untreated' ? ' · open' : ''}
+                    {recoveryCareLabel(w) ? ' · ' + recoveryCareLabel(w) : ''}
                     {w.infection ? ' · infected' : ''}
                     {w.aggravated ? ' · aggravated' : ''}
                     {' · '}

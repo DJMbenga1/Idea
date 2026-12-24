@@ -6,7 +6,7 @@ import { defaults, toPlan } from '../src/scenario'
 import { Battle } from '../src/sim'
 import { think } from '../src/tactics'
 
-function fight(rules: '0.33.0' | '0.34.0') {
+function fight(rules: '0.33.0' | '0.38.0') {
   const setup = defaults(daylight)
   setup.teams[0].roster.length = 1
   setup.teams[1].roster.length = 1
@@ -22,8 +22,8 @@ function fight(rules: '0.33.0' | '0.34.0') {
   return { b, u }
 }
 
-test('v0.34.0 takes the nearer adequate hole when fear is high', () => {
-  const { b, u } = fight('0.34.0')
+test('v0.38.0 takes the nearer adequate hole when fear is high', () => {
+  const { b, u } = fight('0.38.0')
   u.human.fear = 50
   u.stress = 20
   think(b, u)

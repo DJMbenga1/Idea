@@ -6,7 +6,7 @@ import { Battle } from '../src/sim'
 import { decide } from '../src/judgment'
 import { perceive } from '../src/perception'
 
-function hunt(rules: '0.33.0' | '0.34.0' = '0.34.0') {
+function hunt(rules: '0.33.0' | '0.38.0' = '0.38.0') {
   const setup = defaults(daylight)
   setup.map = 0
   setup.objective = 2
@@ -22,7 +22,7 @@ function hunt(rules: '0.33.0' | '0.34.0' = '0.34.0') {
   return { b, u, foe }
 }
 
-test('v0.34.0 searches a house or window instead of a fixed lane', () => {
+test('v0.38.0 searches a house or window instead of a fixed lane', () => {
   const { b, u } = hunt()
   decide(b, u, false)
   const home = b.environment!.homes[0]
@@ -45,7 +45,7 @@ test('v0.33.0 still sweeps the fixed elimination lanes', () => {
   assert.equal(u.goal.x, 67)
 })
 
-test('v0.34.0 checks a witnessed fall before walking the next room', () => {
+test('v0.38.0 checks a witnessed fall before walking the next room', () => {
   const { b, u } = hunt()
   u.mind.archive.unshift({
     number: 4,
