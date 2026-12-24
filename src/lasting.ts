@@ -3,6 +3,8 @@
 import { clamp, type Recovery, type Soldier } from './model'
 import type { Wound } from './care'
 import type { Limb } from './body'
+import { distance } from './arena'
+import { speak } from './voice'
 import type { Battle, Unit } from './sim'
 
 export const lastingRevision = 61
@@ -12,29 +14,46 @@ export type Limits = { limp?: boolean; grip?: boolean }
 
 type Watcher = Pick<Unit, 'wounds' | 'eyes' | 's' | 'lost' | 'bleeding' | 'injury' | 'down'>
 
-export function markUnnoticed(w: Wound) {
-  w.noticed = false
+export function feltNow(w: Pick<Wound, 'severed' | 'severity' | 'bleed' | 'blunt'>) {
+  return !!w.severed || !!w.blunt || w.severity >= 0.55 || w.bleed >= 0.8
 }
 
-export function noticeDelay(w: Wound, adrenaline: number) {
-  if (w.severed || w.severity >= 0.55 || w.bleed >= 0.8) return 0.35
+export function markUnnoticed(w: Wound, pain = 0) {
+  w.noticed = false
+  if (pain > 0 && !feltNow(w)) w.heldPain = pain * 0.72
+}
+
+export function noticeDelay(w: Wound, adrenaline: number, awareness = 8) {
+  if (feltNow(w)) return 0.35
   const rush = adrenaline > 42 ? 1.45 : adrenaline > 22 ? 1.18 : 1
-  if (w.severity >= 0.28 || w.bleed >= 0.28) return 1.35 * rush
-  return 2.6 * rush
+  const trained = clamp(1.14 - awareness * 0.016, 0.84, 1.14)
+  if (w.severity >= 0.28 || w.bleed >= 0.28) return 1.35 * rush * trained
+  return 2.6 * rush * trained
+}
+
+function feelWound(b: Battle, u: Unit, w: Wound) {
+  w.noticed = true
+  if (w.heldPain) {
+    u.pain = clamp(u.pain + w.heldPain)
+    delete w.heldPain
+  }
+  if (u.down) return
+  speak(b, u, w.severity >= 0.5 ? 'cry' : w.bleed > 0.35 ? 'medic' : 'hurt')
+  u.state = w.part === 'leg' ? 'Buckling' : w.part === 'arm' ? 'Guarding arm' : 'Reeling'
+  b.log(
+    b.name(u) + ' · Felt the wound · ' + (w.limb ?? w.region ?? w.part),
+    u.side ? 'neutral' : 'bad',
+    u,
+  )
 }
 
 export function noticeWounds(b: Battle, u: Unit) {
   if (b.revision < lastingRevision || u.dead) return
   for (const w of u.wounds) {
     if (w.noticed !== false) continue
-    if (b.time - w.time < noticeDelay(w, u.human.adrenaline)) continue
-    w.noticed = true
-    if (!u.down)
-      b.log(
-        b.name(u) + ' · Felt the wound · ' + (w.limb ?? w.region ?? w.part),
-        u.side ? 'neutral' : 'bad',
-        u,
-      )
+    const seenBlood = w.bleed > 0.42 && b.time - w.time > 0.8
+    if (!seenBlood && b.time - w.time < noticeDelay(w, u.human.adrenaline, u.s.stats.Awareness)) continue
+    feelWound(b, u, w)
   }
 }
 
@@ -48,9 +67,9 @@ export function feltWounds(u: Pick<Unit, 'wounds'>) {
 
 export function visibleWound(u: Watcher) {
   if (u.down || u.lost) return true
-  if ((u.bleeding ?? 0) > 0.28) return true
+  if ((u.bleeding ?? 0) > 0.18) return true
   if (u.injury === 'leg' || u.injury === 'arm') return true
-  return u.wounds.some((w) => feltWound(w) && (w.bleed > 0.2 || w.severity >= 0.32 || !!w.severed))
+  return u.wounds.some((w) => w.bleed > 0.16 || w.severity >= 0.28 || !!w.severed)
 }
 
 export function sightOf(u: Pick<Unit, 'eyes' | 's'>): Sight {
@@ -120,6 +139,18 @@ export function keepsArmFight(limb: Limb | undefined, conscious: number, trauma:
   return !!limb?.includes('arm') && conscious > 12 && trauma < 1.05
 }
 
+export function canClimb(u: Pick<Unit, 'lost' | 'wounds' | 'eyes' | 's'>) {
+  return !lostLeg(u) && !blinded(u)
+}
+
+export function hearReach(u: Pick<Unit, 'eyes' | 's'>, reach: number) {
+  return blinded(u) ? reach * 1.28 : reach
+}
+
+export function throwReach(u: Pick<Unit, 'lost' | 'wounds'>, reach: number) {
+  return lostArm(u) ? Math.min(reach, 16) : reach
+}
+
 export function recoverCrawler(b: Battle, u: Unit) {
   if (b.revision < lastingRevision || u.dead || !u.down || u.human.surrendered) return
   if (!lostLeg(u) || u.conscious < 32 || u.blood < 62 || u.bleeding > 0.18) return
@@ -128,6 +159,24 @@ export function recoverCrawler(b: Battle, u: Unit) {
   u.previousStance = 'Prone'
   u.state = 'Crawling'
   b.log(b.name(u) + ' · Crawling · lost ' + (u.lost ?? 'leg'), u.side ? 'neutral' : 'bad', u)
+}
+
+export function keepGuide(b: Battle, u: Unit) {
+  if (b.revision < lastingRevision || u.dead || u.down || u.aid || u.drag || u.target) return
+  if (!blinded(u)) return
+  let guide: Unit | undefined
+  let gap = Infinity
+  for (const mate of b.units) {
+    if (mate === u || mate.side !== u.side || mate.dead || mate.down || mate.reserve) continue
+    const d = distance(u, mate)
+    if (d < gap) {
+      gap = d
+      guide = mate
+    }
+  }
+  if (!guide || gap <= 6.5) return
+  u.goal = { x: guide.x, y: guide.y, lift: guide.lift }
+  u.state = 'Following a teammate'
 }
 
 export function shownMissing(gore: boolean, revision: number | undefined, missing: boolean) {
@@ -168,4 +217,11 @@ export function persistSight(s: Soldier, u: Pick<Unit, 'eyes'>) {
 
 export function startSight(u: Unit) {
   if (u.s.sight) u.eyes = { left: u.s.sight.left, right: u.s.sight.right }
+}
+
+export function easeSight(s: Soldier) {
+  if (!s.sight) return
+  if (s.sight.left < 0.72) s.sight.left = Math.max(0, s.sight.left - 0.035)
+  if (s.sight.right < 0.72) s.sight.right = Math.max(0, s.sight.right - 0.035)
+  if (s.sight.left < 0.08 && s.sight.right < 0.08) delete s.sight
 }

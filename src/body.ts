@@ -50,19 +50,22 @@ export function gaze(u: Unit) {
 export function headPose(u: Unit, time: number) {
   const treating = u.aid?.started
   const alert = u.human.response?.kind !== 'Frozen' && !u.target && !u.down && !treating && u.travel > 0
+  const left = Math.max(u.eyes?.left ?? 0, u.s.sight?.left ?? 0)
+  const right = Math.max(u.eyes?.right ?? 0, u.s.sight?.right ?? 0)
   const scan =
     u.mind.headTurn != null
       ? gaze(u) - u.face
       : alert
         ? Math.sin(time * 1.9 + u.s.id) * 0.26 + Math.sin(time * 3) * 0.065
         : 0
+  const look = scan + (left >= 0.35 || right >= 0.35 ? (left - right) * 0.22 : 0)
   const tilt = treating
     ? -0.48 + Math.sin(time * 5) * 0.055
     : u.stunnedUntil > time
       ? -0.2
       : clamp(1 - (time - u.lastShot) * 5, 0, 1) * 0.071
   const face = faceIndex(u.s.face)
-  return { scan, tilt, face, size: face === 1 || face === 3 ? 0.955 : 1 }
+  return { scan: look, tilt, face, size: face === 1 || face === 3 ? 0.955 : 1 }
 }
 
 // A guard covering a crossing keeps the rifle shouldered for a short
@@ -141,7 +144,13 @@ function rig(u: Unit, time: number, stance: Stance, actionWeight: number, moveme
   const phase = u.travel * (prone ? 10.5 : low ? 6.4 : 4.33) + u.slot * 1.57
   const step = movement ? 0 : u.moving ? Math.sin(phase) : 0
   const weak = leg ? (leg === 'right leg' ? 1 : -1) : 0
-  const limp = Math.max(0, step * weak) * (u.s.limits?.limp || u.lost?.includes('leg') ? 1.35 : 1)
+  const limp =
+    Math.max(0, step * weak) *
+    (u.s.limits?.limp ||
+    u.lost?.includes('leg') ||
+    u.wounds.some((w) => w.severed && w.limb?.includes('leg'))
+      ? 1.35
+      : 1)
   const recoil = clamp(1 - (time - u.lastShot) * 7, 0, 1)
   const flinch = movement?.duck ?? clamp((u.duckUntil - time) * 4, 0, 1)
   const reflex = Math.sin(Math.min(1, age / 0.46) * Math.PI)
@@ -290,10 +299,27 @@ function rig(u: Unit, time: number, stance: Stance, actionWeight: number, moveme
           : offset(hip, 0.19, 0, 0.15)
         : [0.58, 0, 0.288 + shift]
       hand = offset(point, 0, j * 0.068, shift)
-    } else if (u.eyes && Math.max(u.eyes.left, u.eyes.right) >= 0.35 && !u.target && j === (u.eyes.left >= u.eyes.right ? -1 : 1)) {
+    } else if (
+      Math.max(u.eyes?.left ?? 0, u.eyes?.right ?? 0, u.s.sight?.left ?? 0, u.s.sight?.right ?? 0) >=
+        0.35 &&
+      !u.target &&
+      j ===
+        ((u.eyes?.left ?? u.s.sight?.left ?? 0) >= (u.eyes?.right ?? u.s.sight?.right ?? 0) ? -1 : 1)
+    ) {
       hand = mix(hand, offset(head, 0.05, j * 0.08, 0.02), 0.72)
-    } else if (u.lost?.includes('arm') && ((u.lost === 'left arm' && j < 0) || (u.lost === 'right arm' && j > 0))) {
+    } else if (
+      (u.lost?.includes('arm') || u.wounds.some((w) => w.severed && w.limb?.includes('arm'))) &&
+      ((missing(u, 'left arm') && j < 0) || (missing(u, 'right arm') && j > 0))
+    ) {
       hand = offset(shoulder, 0.04, j * 0.08, -0.12)
+    } else if (
+      (u.eyes?.left ?? u.s.sight?.left ?? 0) >= 0.72 &&
+      (u.eyes?.right ?? u.s.sight?.right ?? 0) >= 0.72 &&
+      u.moving &&
+      !u.target &&
+      j > 0
+    ) {
+      hand = mix(hand, offset(shoulders, 0.28, 0.08, 0.04), 0.64)
     } else if (guard) {
       if (u.injury === 'arm') {
         hand = mix(

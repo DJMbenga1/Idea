@@ -286,7 +286,10 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   if (b.revision >= woundCareRevision)
     markWound(u.wounds.at(-1)!, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
   const injury = u.wounds.at(-1)!
-  if (b.revision >= lastingRevision) markUnnoticed(injury)
+  if (b.revision >= lastingRevision) {
+    markUnnoticed(injury, armor ? 0 : amount * 95)
+    if (injury.heldPain) u.pain = clamp(u.pain - injury.heldPain)
+  }
   if (b.revision >= lastingRevision)
     applyEyeHit(u, part, hit.region, amount, armor, u.threatAngle)
   if (b.revision >= woundDepthRevision) reopenDressed(u, part)
@@ -317,25 +320,30 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   )
     casualty(b, u, killed, detail)
   else if (!u.down) {
-    speak(b, u, amount >= 0.5 ? 'cry' : bleed > 0.35 ? 'medic' : 'hurt')
-    u.state = armor
-      ? 'Winded'
-      : part === 'leg'
-        ? 'Buckling'
-        : part === 'arm'
-          ? 'Guarding arm'
-          : 'Reeling'
+    const felt = b.revision < lastingRevision || injury.noticed !== false
+    if (felt) {
+      speak(b, u, amount >= 0.5 ? 'cry' : bleed > 0.35 ? 'medic' : 'hurt')
+      u.state = armor
+        ? 'Winded'
+        : part === 'leg'
+          ? 'Buckling'
+          : part === 'arm'
+            ? 'Guarding arm'
+            : 'Reeling'
+    }
     b.log(
       b.name(u) +
         ' · ' +
         detail +
-        (armor
-          ? ' · Winded'
-          : part === 'leg'
-            ? ' · Stumbles'
-            : part === 'arm'
-              ? ' · Grip lost'
-              : ' · Staggers'),
+        (felt
+          ? armor
+            ? ' · Winded'
+            : part === 'leg'
+              ? ' · Stumbles'
+              : part === 'arm'
+                ? ' · Grip lost'
+                : ' · Staggers'
+          : ' · Not yet felt'),
       u.side ? 'neutral' : 'bad',
       u,
     )

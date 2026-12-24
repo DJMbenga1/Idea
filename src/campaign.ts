@@ -119,7 +119,7 @@ import {
   worsenInfection,
   woundCareRevision,
 } from './wounds'
-import { blinded, lastingNote, lastingRevision, persistSight } from './lasting'
+import { blinded, easeSight, lastingNote, lastingRevision, persistSight } from './lasting'
 import { archiveNet, type FieldTape } from './fieldNet'
 import { Battle, hz, type Unit, type Outcome } from './sim'
 
@@ -599,6 +599,7 @@ export function advance(
     recoverHistory(s)
     if (s.history && s.history.trauma > 0 && file.traits.coping > 13)
       s.history.trauma = clamp(s.history.trauma - 1)
+    easeSight(s)
     if (s.recovery) {
       if (s.recovery.some((w) => w.kind)) {
         if (!s.days && scheduledTraining.has(s.id)) holdRecovery(s, file.injuries, c.day)

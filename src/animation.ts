@@ -7,7 +7,7 @@ import { actionWeight, workingHand } from './weaponMotion'
 import { loadKg } from './handling'
 import { startlePose } from './experience'
 import { altitude, elevation, type Terrain } from './arena'
-import { blendPose, joint, mix, offset, pose, stanceProgress, type Vec } from './body'
+import { blendPose, joint, limb, missing, mix, offset, pose, stanceProgress, type Vec } from './body'
 import { weaponFamily, clamp, weapons } from './model'
 import { collapse } from './ragdoll'
 import { trackContacts } from './fallContacts'
@@ -138,9 +138,14 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
         : mix(stepTarget(u, motion, u.previousStance!, l.j, weak === l.j), target, progress)
     l.boot = mix(l.boot, foot, walking)
     if (crawl) {
-      const pull = l.j * wave(0) * crawl
-      l.boot = offset(l.boot, 0.14 * pull, l.j * 0.07 * Math.max(pull, 0), 0.037 * Math.max(pull, 0))
-      l.knee = offset(l.knee, 0.14 * pull, l.j * 0.114 * Math.max(pull, 0), 0)
+      if (missing(u, limb(l.j, 'leg'))) {
+        l.boot = offset(l.thigh, -0.16, l.j * 0.07, -0.03)
+        l.knee = offset(l.thigh, -0.07, l.j * 0.05, -0.02)
+      } else {
+        const pull = l.j * wave(0) * crawl
+        l.boot = offset(l.boot, 0.14 * pull, l.j * 0.07 * Math.max(pull, 0), 0.037 * Math.max(pull, 0))
+        l.knee = offset(l.knee, 0.14 * pull, l.j * 0.114 * Math.max(pull, 0), 0)
+      }
     }
     l.boot[2] += ground(l.boot)
     l.thigh = offset(l.thigh, l.j * (0.036 * rotate + 0.042 * wave(0) * crawl), 0, -0.009 * l.j * sway)

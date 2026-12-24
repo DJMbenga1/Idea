@@ -119,7 +119,7 @@ import {
   woundControlRevision,
   woundDepthRevision,
 } from './wounds'
-import { lastingRevision, noticeWounds, sightLoss, startSight } from './lasting'
+import { keepGuide, lastingRevision, noticeWounds, sightLoss, startSight } from './lasting'
 import { generateLooks } from './wardrobe'
 import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
@@ -1065,7 +1065,10 @@ export class Battle {
     if (this.revision >= 58) tendInfection(u, dt, this.time)
     if (this.revision >= woundDepthRevision && slipDressings(u, dt, this.time))
       this.log(this.name(u) + ' · Dressing slipped', 'bad', u)
-    if (this.revision >= lastingRevision) noticeWounds(this, u)
+    if (this.revision >= lastingRevision) {
+      noticeWounds(this, u)
+      keepGuide(this, u)
+    }
     settleWeapon(u, dt)
     const mode = this.mode(u)
     const leader = this.commander(u.side)

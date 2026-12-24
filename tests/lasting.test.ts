@@ -11,11 +11,17 @@ import type { Strike } from '../src/body'
 import {
   applyEyeHit,
   blinded,
+  canClimb,
+  easeSight,
+  hearReach,
   lastingRevision,
   noticeWounds,
   recoverCrawler,
   sightLoss,
+  throwReach,
+  visibleWound,
 } from '../src/lasting'
+import { climb } from '../src/buildings'
 import { createCompany, settle } from '../src/campaign'
 import { markWound, remainingBleed, tickRecovery } from '../src/wounds'
 
@@ -41,12 +47,16 @@ test('v0.36.0 delays notice of a graze and then lets the soldier feel it', () =>
   assert.equal(b.revision, lastingRevision)
   u.wounds = [graze()]
   u.wounds[0].time = b.time
+  u.wounds[0].heldPain = 12
+  u.pain = 4
   u.human.adrenaline = 0
   noticeWounds(b, u)
   assert.equal(u.wounds[0].noticed, false)
+  assert.equal(u.pain, 4)
   u.wounds[0].time = b.time - 3
   noticeWounds(b, u)
   assert.equal(u.wounds[0].noticed, true)
+  assert.ok(u.pain > 4)
 })
 
 test('v0.35.0 still feels a wound at once', () => {
@@ -166,6 +176,57 @@ test('lasting limp and weak grip stay after a severe wound heals', () => {
   tickRecovery(s)
   assert.equal(s.limits?.limp, true)
   assert.equal(s.limits?.grip, true)
+})
+
+test('teammates can see bleeding before the wounded man feels it', () => {
+  const b = new Battle(toPlan(defaults()), campaignRules)
+  const u = b.allies[0]
+  u.wounds = [{ ...graze(), bleed: 0.34, noticed: false }]
+  u.bleeding = 0.34
+  u.injury = 'leg'
+  assert.equal(u.wounds[0].noticed, false)
+  assert.equal(visibleWound(u), true)
+})
+
+test('a lost arm shortens a throw and a lost leg cannot climb', () => {
+  const b = new Battle(toPlan(defaults()), campaignRules)
+  const u = b.allies[0]
+  u.lost = 'left arm'
+  assert.equal(throwReach(u, 28), 16)
+  const v = b.allies[1]
+  v.lost = 'left leg'
+  v.wounds = [
+    {
+      part: 'leg',
+      limb: 'left leg',
+      time: 0,
+      severity: 0.9,
+      bleed: 0.1,
+      blunt: false,
+      dressed: true,
+      angle: 0,
+      severed: true,
+      noticed: true,
+    },
+  ]
+  assert.equal(canClimb(v), false)
+  v.lift = 0
+  assert.equal(climb(b, v, { x: v.x, y: v.y, lift: 1 }, 0.1), false)
+})
+
+test('blindness lengthens hearing and partial sight eases at base', () => {
+  const b = new Battle(toPlan(defaults()), campaignRules)
+  const u = b.allies[0]
+  u.eyes = { left: 0.9, right: 0.88 }
+  assert.ok(hearReach(u, 20) > 20)
+  const c = createCompany(77)
+  const s = c.team[0]
+  s.sight = { left: 0.46, right: 0.1 }
+  easeSight(s)
+  assert.ok((s.sight?.left ?? 0) < 0.46)
+  s.sight = { left: 0.9, right: 0.88 }
+  easeSight(s)
+  assert.equal(s.sight?.left, 0.9)
 })
 
 test('partial eye damage returns on the next deployment', () => {
