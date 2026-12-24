@@ -476,6 +476,107 @@ export function distressManner(s: Soldier, seed = 0) {
   return held
 }
 
+// Field manner only reads a stored identity, and only under the revision that
+// introduced these weights. A generated identity must not rewrite an old tape.
+export function fieldWeights(
+  revision: number,
+  s: Soldier,
+  title: string,
+  factors: Record<string, number>,
+  peer?: Soldier,
+  bond = 0,
+) {
+  const id = revision >= 61 ? s.identity : undefined
+  if (!id) return
+  const strain = s.outlook?.strain ?? 0
+  const add = (name: string, n: number) => {
+    if (n) factors[name] = (factors[name] ?? 0) + n
+  }
+  if (title === 'Advance') {
+    if (id.values.includes('Courage')) add('Holds courage', 3)
+    if (id.facets.Pride >= 64) add('Proud', 2)
+    if (strain >= 35) add('Carried strain', -3)
+  }
+  if (title === 'Seek cover' || title === 'Use cover' || title === 'Get low') {
+    if (strain >= 35) add('Carried strain', 3)
+    if (id.values.includes('Courage')) add('Holds courage', -2)
+  }
+  if (title === 'Watch teammate' || title === 'Cover advance' || title === 'Regroup') {
+    if (id.facets.Warmth >= 62) add('Warm manner', 3)
+    if (id.facets.Warmth <= 36) add('Reserved manner', -2)
+    if (id.values.includes('Fellowship')) add('Holds fellowship', 2)
+    if (id.values.includes('Loyalty') && bond >= 50) add('Holds loyalty', 2)
+    if (id.values.includes('Privacy') && title !== 'Cover advance') add('Holds privacy', -2)
+    if (strain >= 40 && (id.values.includes('Privacy') || id.facets.Warmth <= 36))
+      add('Worn and private', -2)
+    if (strain >= 35 && (id.values.includes('Fellowship') || id.facets.Warmth >= 64))
+      add('Worn and wants company', 2)
+    if (peer?.identity && sharedHabit(id, peer.identity)) add('Shared habit', 2)
+  }
+  if (title === 'Check contact' || title === 'Recheck sector') {
+    if (id.facets.Curiosity >= 64) add('Curious', 2)
+    if (id.values.includes('Craft')) add('Holds craft', 2)
+    if (id.facets.Candor >= 64) add('Plain speaking', 1)
+  }
+  if (title === 'Hold position' && id.facets.Steadfastness >= 64) add('Steady', 2)
+  if (title === 'Catch breath' && (id.values.includes('Privacy') || id.likes.includes('quiet evenings')))
+    add('Wants quiet', 2)
+}
+
+export function fieldAid(revision: number, s: Soldier, mate: Soldier, bond: number) {
+  const id = revision >= 61 ? s.identity : undefined
+  if (!id) return 0
+  let n = 0
+  if (id.facets.Warmth >= 64) n += 0.8
+  if (id.facets.Warmth <= 36 && bond < 55) n -= 0.5
+  if (
+    id.values.includes('Loyalty') ||
+    id.values.includes('Fellowship') ||
+    id.values.includes('Fairness')
+  )
+    n += 0.5
+  if (mate.identity && sharedHabit(id, mate.identity)) n += 0.6
+  if ((s.outlook?.strain ?? 0) >= 45 && id.values.includes('Privacy')) n -= 0.4
+  return n
+}
+
+export function fieldNerve(s: Soldier, revision: number) {
+  const id = revision >= 61 ? s.identity : undefined
+  if (!id) return 0
+  let n = 0
+  if (id.facets.Steadfastness >= 64) n += 3
+  if (id.values.includes('Courage')) n += 2
+  if (id.facets.Pride >= 70) n += 1
+  if ((s.outlook?.strain ?? 0) >= 40) n -= 2
+  if (id.values.includes('Privacy') && (s.outlook?.strain ?? 0) >= 35) n -= 1
+  return n
+}
+
+export function fieldWatch(revision: number, s: Soldier) {
+  const id = revision >= 61 ? s.identity : undefined
+  if (!id) return 0
+  const strain = s.outlook?.strain ?? 0
+  let n = 0
+  if (id.values.includes('Fellowship')) n += 4
+  if (id.values.includes('Loyalty')) n += 3
+  if (strain >= 40 && (id.values.includes('Privacy') || id.facets.Warmth <= 36)) n -= 6
+  return n
+}
+
+export function fieldRally(revision: number, s: Soldier, bond: number) {
+  const id = revision >= 61 ? s.identity : undefined
+  if (!id) return 0
+  if (id.facets.Warmth >= 64 || id.values.includes('Fellowship')) return 4
+  if (id.facets.Warmth <= 36 && bond < 60) return -3
+  return 0
+}
+
+export function fieldRoom(revision: number, s: Soldier) {
+  const id = revision >= 61 ? s.identity : undefined
+  if (!id) return 0
+  return id.facets.Warmth <= 36 || id.values.includes('Privacy') ? 0.14 : 0
+}
+
 export function needNote(s: Soldier, seed = 0) {
   const bits = (['Company', 'Quiet', 'Mastery', 'Purpose'] as const)
     .map((need) => {
