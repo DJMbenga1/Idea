@@ -3,6 +3,7 @@ import { note } from './psychology'
 import { distance, sight, type Point } from './arena'
 import { clamp, weapons } from './model'
 import type { Wound } from './care'
+import { markWound, woundCareRevision } from './wounds'
 import type { Battle, Round, Unit } from './sim'
 
 export const sidearms = [
@@ -100,12 +101,7 @@ export function sidearmReady(u: Unit) {
 }
 
 export function rifleDry(u: Unit) {
-  return (
-    !u.mag ||
-    u.reload > 0 ||
-    u.jam > 0 ||
-    (!!u.fault && u.fault !== 'Misfire' && !u.chamber)
-  )
+  return !u.mag || u.reload > 0 || u.jam > 0 || (!!u.fault && u.fault !== 'Misfire' && !u.chamber)
 }
 
 export function drawSidearm(b: Battle, u: Unit) {
@@ -114,7 +110,13 @@ export function drawSidearm(b: Battle, u: Unit) {
   u.reload = 0
   u.burst = 0
   if (u.sideMag <= 0) reloadSidearm(u)
-  note(b, u, 'Action', 'Sidearm drawn', sidearmOf(u.sidearm!.model).name + ' · ' + u.sideMag + ' rounds.')
+  note(
+    b,
+    u,
+    'Action',
+    'Sidearm drawn',
+    sidearmOf(u.sidearm!.model).name + ' · ' + u.sideMag + ' rounds.',
+  )
   b.log(b.name(u) + ' · Sidearm drawn · ' + sidearmOf(u.sidearm!.model).name, 'neutral', u)
   u.state = 'Drawing sidearm'
   return true
@@ -156,7 +158,8 @@ function friendsClear(b: Battle, u: Unit, point: Point, radius: number) {
 }
 
 function throwAt(b: Battle, u: Unit, target: Point, kind: 'frag' | 'smoke') {
-  const scatter = (b.rng() - 0.5) * (kind === 'frag' ? 2.4 : 1.6) * (1.15 - u.s.stats.Marksmanship * 0.02)
+  const scatter =
+    (b.rng() - 0.5) * (kind === 'frag' ? 2.4 : 1.6) * (1.15 - u.s.stats.Marksmanship * 0.02)
   const tx = target.x + scatter
   const ty = target.y + (b.rng() - 0.5) * 1.8
   const flight = 0.85 + distance(u, { x: tx, y: ty }) * 0.035
@@ -174,17 +177,15 @@ function throwAt(b: Battle, u: Unit, target: Point, kind: 'frag' | 'smoke') {
   u.lastThrow = b.time
   u.moving = false
   u.state = kind === 'frag' ? 'Throwing grenade' : 'Throwing smoke'
-  b.log(
-    b.name(u) + (kind === 'frag' ? ' threw a fragmentation grenade' : ' threw smoke'),
-    'neutral',
-    u,
-  )
+  b.log(b.name(u) + (kind === 'frag' ? ' threw a fragmentation grenade' : ' threw smoke'), 'neutral', u)
   note(
     b,
     u,
     'Action',
     kind === 'frag' ? 'Grenade away' : 'Smoke away',
-    kind === 'frag' ? 'Fragmentation grenade. Remaining ' + u.frags + '.' : 'Smoke. Remaining ' + u.smokes + '.',
+    kind === 'frag'
+      ? 'Fragmentation grenade. Remaining ' + u.frags + '.'
+      : 'Smoke. Remaining ' + u.smokes + '.',
   )
 }
 
@@ -258,6 +259,7 @@ function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number
     organs: severity > 1.05 ? ['Lung'] : undefined,
   }
   u.wounds.push(wound)
+  if (b.revision >= woundCareRevision) markWound(wound)
   u.trauma += severity
   u.injury = part
   u.woundTime = b.time
@@ -281,7 +283,11 @@ function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number
     u.deathAt = b.time
     u.state = 'Killed'
     if (from && from.side !== u.side) from.kills++
-    b.log(b.name(u) + ' killed · ' + (burn ? 'Blast and fire' : 'Fragmentation blast'), u.side ? 'bad' : 'good', u)
+    b.log(
+      b.name(u) + ' killed · ' + (burn ? 'Blast and fire' : 'Fragmentation blast'),
+      u.side ? 'bad' : 'good',
+      u,
+    )
   } else if (!u.down && (u.conscious < 18 || severity > 0.72)) {
     u.down = true
     u.state = 'Blast casualty'
@@ -294,7 +300,10 @@ function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number
     u,
     'Judgment',
     'Blast',
-    (burn ? 'Burn and blast. ' : 'Blast. ') + 'Shock and fear rose. Stress ' + Math.round(u.stress) + '.',
+    (burn ? 'Burn and blast. ' : 'Blast. ') +
+      'Shock and fear rose. Stress ' +
+      Math.round(u.stress) +
+      '.',
   )
 }
 

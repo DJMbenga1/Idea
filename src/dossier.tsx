@@ -53,6 +53,7 @@ import {
   strength,
 } from './campaign'
 import { cash, clock, date, last, places, role, weapons, type Soldier } from './model'
+import { campaignHealth, fieldCareLabel } from './wounds'
 import {
   biography,
   disciplines,
@@ -1252,11 +1253,43 @@ function Medical({ s, f, ui, active }: Props) {
                 ? 'No current medical restrictions.'
                 : s.injury || group(ui, s)}
         </p>
+        <p className="fileNote">Health {Math.round(campaignHealth(s))}%</p>
         {s.recovery?.map((w, i) => (
           <p className="fileNote" key={i}>
-            {w.name} · {w.days} rest days to full recovery
+            {w.name}
+            {w.kind ? ' · ' + w.kind : ''}
+            {w.splinted
+              ? ' · splinted'
+              : w.fieldCare === 'untreated'
+                ? ' · left open in the field'
+                : w.fieldCare === 'dressed'
+                  ? ' · dressed'
+                  : ''}
+            {w.infection ? ' · infected' : ''}
+            {w.aggravated ? ' · aggravated' : ''}
+            {' · '}
+            {w.need ?? 'Recovery'} · {w.days} days of care remaining
           </p>
         ))}
+        {!!f.injuries?.length && <h3>Injury chart</h3>}
+        {f.injuries
+          ?.slice()
+          .reverse()
+          .map((w, i) => (
+            <div className="fileItem" key={i}>
+              <time>{date(w.day)}</time>
+              <b>
+                {w.name} · {w.kind}
+              </b>
+              <small>
+                {w.operation} · {fieldCareLabel(w.fieldCare, w.splinted)}
+                {' · '}
+                {w.care === 'healed' ? 'Healed' : w.need + ' · ' + w.days + ' days left'}
+                {w.infection ? ' · Infection recorded' : ''}
+                {w.aggravated ? ' · Aggravated later' : ''}
+              </small>
+            </div>
+          ))}
         {f.events
           .filter((e) => e.kind === 'Medical')
           .reverse()

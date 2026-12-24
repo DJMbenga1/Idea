@@ -1758,7 +1758,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Personal identity</option>
+                  <option value={campaignRules}>v{campaignRules} — Individual wound care</option>
+                  <option value="0.32.0">v0.32.0 — Personal identity</option>
                   <option value="0.31.0">v0.31.0 — Sidearms and grenades</option>
                   <option value="0.30.0">v0.30.0 — Speaking up</option>
                   <option value="0.29.0">v0.29.0 — Wait for fire</option>

@@ -89,7 +89,11 @@ test('trauma bag improves treatment, still needs a dressing and survives repeate
   assert.equal(old.allies[0].traumaBag, false)
   assert.equal(medic.traumaBag, true)
   assert.equal(medic.aid?.patient, urgent)
-  assert.equal(medic.aid!.duration, old.allies[0].aid!.duration * 0.75)
+  const plain = new Battle(triageDrill(), campaignRules)
+  plain.allies[0].traumaBag = false
+  plain.step()
+  assert.equal(medic.aid!.duration, plain.allies[0].aid!.duration * 0.75)
+  assert.ok(medic.aid!.duration < old.allies[0].aid!.duration)
   play(b, 60 * hz)
   assert.equal(medic.helped, 2)
   assert.equal(medic.traumaBag, true)

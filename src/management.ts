@@ -37,6 +37,7 @@ import {
   type Standing,
 } from './model'
 import { entry, register, negotiate, asking, promote, promotion, ranks } from './career'
+import { clearInfections, closeOpenWounds, shortenWounds } from './wounds'
 import { post } from './ledger'
 import { affinity } from './social'
 import { dressApplicants } from './wardrobe'
@@ -595,16 +596,20 @@ export function options(c: Company, m: Mail): Option[] {
         'Send to Trieste',
         'Cut up to ' +
           (2 + c.management.levels.Infirmary) +
-          ' days of medical leave and residual recovery. Existing scars remain.',
+          ' days of care on every wound. Existing scars remain.',
         treatmentRate(c),
       )
       add(
         'rehab',
         'Supervised rehabilitation',
-        'Shorten residual injury and improve confidence. Keep the full medical stand-down.',
+        'Shorten each remaining wound and improve confidence. Keep the full medical stand-down.',
         100,
       )
-      add('ward', 'Use the field ward', 'Standard recovery. No extra charge.')
+      add(
+        'ward',
+        'Use the field ward',
+        'Dress any wound left open in the field and keep daily wound care. No extra charge.',
+      )
       break
     case 'renew':
       add('renew', 'Renew on current terms', '28 more days with existing bonuses.', 140)
@@ -676,8 +681,11 @@ export function options(c: Company, m: Mail): Option[] {
 function morale(s: Soldier, n: number) {
   s.morale = clamp(s.morale + n)
 }
-function shorten(s: Soldier, n: number) {
-  if (s.recovery) {
+function shorten(s: Soldier, n: number, injuries?: import('./wounds').InjuryRecord[]) {
+  if (s.recovery?.some((w) => w.kind)) {
+    clearInfections(s, injuries)
+    shortenWounds(s, n, injuries)
+  } else if (s.recovery) {
     s.recovery = s.recovery.filter((w) => (w.days -= n) > 0)
     if (!s.recovery.length) delete s.recovery
   }
@@ -792,7 +800,8 @@ export function reply(c: Company, serial: number, key: string, amount?: number) 
     case 'refer': {
       const n = 2 + c.management.levels.Infirmary
       s.days = Math.max(0, s.days - n)
-      shorten(s, n)
+      closeOpenWounds(s, c.files[s.id]?.injuries)
+      shorten(s, n, c.files[s.id]?.injuries)
       if (!s.days) s.injury = ''
       t.confidence = clamp(t.confidence + 5)
       answer =
@@ -804,7 +813,12 @@ export function reply(c: Company, serial: number, key: string, amount?: number) 
       break
     }
     case 'rehab':
-      shorten(s, 1 + c.management.levels.Infirmary + Number(c.management.staff.includes('Doctor')))
+      closeOpenWounds(s, c.files[s.id]?.injuries)
+      shorten(
+        s,
+        1 + c.management.levels.Infirmary + Number(c.management.staff.includes('Doctor')),
+        c.files[s.id]?.injuries,
+      )
       t.confidence = clamp(t.confidence + 10)
       t.rehab = c.day + s.days
       break
@@ -1148,7 +1162,11 @@ export function morning(c: Company) {
         s.injury +
           ' · ' +
           s.days +
-          ' days off duty. A surgical team is taking referrals by rail to Trieste. Standard ward care is already paid. Permanent impairments stay on file.',
+          ' days off duty. ' +
+          (s.recovery?.length
+            ? s.recovery.map((w) => w.name + ' needs ' + (w.need ?? 'continued care')).join(' ')
+            : 'A surgical team is taking referrals by rail to Trieste.') +
+          ' Standard ward care is already paid. Permanent impairments stay on file.',
         'HQ',
         s.days,
         s.id,

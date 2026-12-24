@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Avatar, PanelTitle, type UI } from './ui'
 import { payroll, strength, projection } from './campaign'
 import { cash, date, last, rank, type Soldier } from './model'
+import { campaignHealth } from './wounds'
 import { labelOf } from './attributes'
 import { ranks } from './career'
 import {
@@ -132,9 +133,16 @@ function Ward({ ui }: { ui: UI }) {
               </button>
               <div>
                 <b>{s.days ? s.injury + ' · until ' + date(s.days + c.day) : 'Cleared for duty'}</b>
+                <small>Health {Math.round(campaignHealth(s))}%</small>
                 {s.recovery?.map((w, i) => (
                   <small key={i}>
-                    {w.name} · {w.days} days residual
+                    {w.name}
+                    {w.kind ? ' · ' + w.kind : ''}
+                    {w.splinted ? ' · splinted' : w.fieldCare === 'untreated' ? ' · open' : ''}
+                    {w.infection ? ' · infected' : ''}
+                    {w.aggravated ? ' · aggravated' : ''}
+                    {' · '}
+                    {w.need ?? 'Residual'} · {w.days} days
                   </small>
                 ))}
                 {c.files[s.id].scars.map((w, i) => (

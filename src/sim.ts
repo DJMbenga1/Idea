@@ -111,6 +111,7 @@ import { createMind, maintain, note, reaction, type Message, type Source } from 
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
 import { assess, impairment, treat, type Aid, type Wound } from './care'
+import { markWound, tendInfection } from './wounds'
 import { generateLooks } from './wardrobe'
 import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
@@ -257,6 +258,7 @@ export interface Unit extends Point, Feed {
   source?: Source
   heading: number
   wounds: Wound[]
+  infection?: number
   stunnedUntil: number
   pain: number
   convoyIndex?: number
@@ -746,6 +748,7 @@ export class Battle {
           this.revision < 29,
         )
         strand(p, i)
+        if (this.revision >= 58) for (const w of p.wounds) markWound(w)
         if (mission.task) Object.assign(p, beacon(mission, i))
         this.crew.push(p)
         this.units.push(p)
@@ -801,11 +804,7 @@ export class Battle {
         if (this.revision >= 56 && u.convoyIndex == null) {
           if (u.s.equipment) issueCarriedKit(u)
           else if (u.side === 1 || plan.adversary)
-            issuePatrolKit(
-              u,
-              u.slot,
-              u.s.origin === 'United States' || [1, 2, 4, 5].includes(u.s.gun),
-            )
+            issuePatrolKit(u, u.slot, u.s.origin === 'United States' || [1, 2, 4, 5].includes(u.s.gun))
           if (plan.rescueDrill || plan.triageDrill) {
             u.frags = 0
             u.smokes = 0
@@ -1047,6 +1046,7 @@ export class Battle {
       gun = weapons[u.s.gun]
     if (u.reflection) observePressure(u, dt)
     if (this.revision >= 12) recover(this, u, dt)
+    if (this.revision >= 58) tendInfection(u, dt, this.time)
     settleWeapon(u, dt)
     const mode = this.mode(u)
     const leader = this.commander(u.side)
