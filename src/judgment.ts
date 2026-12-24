@@ -14,7 +14,7 @@ import { memoryOf, strength, preference } from './impressions'
 import { beginReload } from './feed'
 import { coordinated, formationPoint } from './squad'
 import { caution, familiarity } from './cooperation'
-import { considerSupport, commitSupport, requestCover } from './team'
+import { considerSupport, commitSupport, requestCover, radioMode, holdingCover } from './team'
 import { reconsider, hesitating, reaction } from './psychology'
 import { underFire } from './firePressure'
 import { cancelPeek, updatePeek } from './firingPeek'
@@ -29,6 +29,7 @@ import { rememberDuring, applyHabit, signed, rapport } from './social'
 import { bearing, certainty, currentContact, experience, note, tag, type Option } from './perception'
 import { heardLook } from './hearing'
 import { holdingDrill } from './buildings'
+import { speak } from './voice'
 import type { Battle, Unit } from './sim'
 
 export const personalities: Record<Temperament, string> = {
@@ -104,7 +105,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     u.leaveAt = now + 4
   }
   const support = considerSupport(b, u, contact)
-  const covering = m.team.covering != null && !injured && !u.reload && !u.jam && !u.pinned
+  const covering = holdingCover(b, u) && !injured && !u.reload && !u.jam && !u.pinned
   const partner = support ? b.units.find((v) => v.side === u.side && v.s.id === support.from) : undefined
   const t = m.team
   const duty = t.duty != null
@@ -576,6 +577,10 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         'Moving shot': u.target ? (weaponFamily(u.s.gun) === 3 ? -21 : -7) : 0,
         Fatigue: -u.fatigue * 0.18,
         'Fireteam watch': b.revision >= 59 && m.fireteam?.watch ? -22 : 0,
+        'Heard covering':
+          b.revision >= 59 && m.heardVoice?.line === 'covering' && b.time < (m.heardVoice.until ?? 0)
+            ? 12
+            : 0,
       },
     )
   }
@@ -977,6 +982,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     u.nextCover = now + (tactical ? 0.6 : 1.3)
   }
   u.advancing = choice === 'Advance'
+  if (
+    b.revision >= 59 &&
+    u.advancing &&
+    previous !== 'Advance' &&
+    (radioMode(b, u) === 'Silent' || b.plan.coordination?.[u.side] === 'Pairs')
+  )
+    speak(b, u, 'moving')
   if (role === 'Assault') u.assaulting = u.advancing && push && mode === 'Balanced'
   if (!coverPush && !(rifle && t.returnTo)) requestCover(b, u, contact)
   if (now >= m.nextSweep) {
@@ -995,13 +1007,26 @@ export function lookAt(b: Battle, u: Unit) {
   if (b.revision >= 59 && u.mind.roomCheck && b.time < u.mind.roomCheck.until)
     return { x: u.mind.roomCheck.x, y: u.mind.roomCheck.y }
   const heard = b.revision >= 59 ? heardLook(u, b.time) : undefined
-  if (heard && u.mind.team.covering == null) return heard
   const t = u.mind.team
+  const tactical =
+    !!u.mind.heardVoice?.ally &&
+    (u.mind.heardVoice.line === 'covering' ||
+      u.mind.heardVoice.line === 'reloading' ||
+      u.mind.heardVoice.line === 'moving')
+  // A teammate's tactical shout is information. Keep watching a live contact
+  // instead of staring at the speaker. An enemy shout still turns the head
+  // toward the sound estimate.
+  if (heard && !holdingCover(b, u) && !(tactical && currentContact(u))) return heard
   if (t.covering != null) {
     const call = b.signals[t.covering]
     const seen = currentContact(u)
     if (call.fire && seen?.number === call.fire.focus && seen.source === 'Sight') return seen
     return call.point
+  }
+  if (b.revision >= 59 && t.voiceUntil > b.time) {
+    const seen = currentContact(u)
+    if (seen?.source === 'Sight') return seen
+    if (t.voicePoint) return t.voicePoint
   }
   if (t.requests.length && u.mind.options[0]?.title === 'Check request') {
     const q = b.signals[t.requests[0]]
@@ -1213,6 +1238,12 @@ export function intention(b: Battle, u: Unit) {
           reason: 'Cover the squad from the upper window before rejoining it.',
         }
       : { title: 'Reach upper window', reason: 'Take the stairs to watch the approach from above.' }
+  if (b.revision >= 59 && u.mind.team.voiceUntil > b.time) {
+    const mate = b.units.find((v) => v.side === u.side && v.s.id === u.mind.team.voiceMate)
+    const task = mate ? 'Cover ' + last(mate.s) + ' while they move.' : 'Hold this angle after the shout.'
+    if (!u.target) return { title: 'Hold the lane', reason: task + ' Watch the last sighting for movement.' }
+    return { title: 'Cover teammate', reason: task + ' Hold this angle with short bursts.' }
+  }
   if (b.revision >= 36 && u.mind.team.covering != null) {
     const call = b.signals[u.mind.team.covering]
     if (call.fire && call.task === 'Move' && call.until > b.time) {

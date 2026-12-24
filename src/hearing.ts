@@ -152,5 +152,11 @@ export function hearVoices(b: Battle, u: Unit) {
 export function heardLook(u: Unit, now: number) {
   const heard = u.mind.heardVoice
   if (!heard || now >= heard.until) return
+  // An enemy shout only supplies the listener's own sound estimate.
+  if (!heard.ally) {
+    const sound = u.mind.heard[0]
+    if (sound && now - sound.time < 3.2) return { x: sound.x, y: sound.y }
+    return
+  }
   return { x: heard.x, y: heard.y }
 }

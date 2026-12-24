@@ -894,6 +894,11 @@ Firing peeks are no longer a fixed trait clock. Fear, a near miss and a low maga
 glance. After a near miss he may try the other end of the same wall. A frightened man can skip a
 peek and stay down. Incoming fire still aborts the exposure.
 
+Silent radios still allow a shouted Contact. Reloading and Covering carry at shout range. On Silent
+or Reports a man can shout Covering and hold the lane without a radio call. On Silent or Pairs a man
+starting a bound shouts Moving. Hearing Covering makes that bound more acceptable. A tactical shout
+does not pull the eyes off a live contact. These shouts do not create radio signals.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
