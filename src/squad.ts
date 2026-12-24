@@ -12,6 +12,7 @@ import { experience, note, reaction, strain } from './psychology'
 import type { Battle, Unit } from './sim'
 
 type Formation = 'Column' | 'Wedge' | 'Line' | 'Hold'
+export type SquadIntent = 'Bound' | 'Base of fire' | 'Flank' | 'Hold' | 'Break'
 type Direction = {
   sent: number
   due: number
@@ -22,6 +23,7 @@ type Direction = {
   adjusted?: Point
   repeated?: boolean
   misheard: boolean
+  intent?: SquadIntent
 }
 type Reply = { from: number; sent: number; due: number; repeat: boolean; declined?: boolean }
 type Listener = { id: number; point?: Point; reply?: 'Confirmed' | 'Repeated' | 'Declined'; at?: number }
@@ -149,6 +151,22 @@ export function callForAid(b: Battle, witness: Unit, patient: Unit) {
   }
 }
 
+// The leader picks a contact drill from his own sightings and the player's
+// posture. Hold and Advance still bind the choice.
+function chooseIntent(b: Battle, leader: Unit, threat: boolean): SquadIntent {
+  const mode = b.mode(leader)
+  if (mode === 'Hold') return 'Hold'
+  const contact = leader.mind.contacts.find((c) => b.time - c.at < 4)
+  if (!threat || !contact) return 'Bound'
+  const pressed = leader.pinned || leader.stress > 56 || leader.human.fear > 42
+  if (mode !== 'Advance' && pressed) return 'Break'
+  if (mode !== 'Advance' && leader.stress > 48 && !leader.cover) return 'Hold'
+  const lateral = Math.abs(contact.y - leader.y) > 6
+  if (lateral && (leader.cover || contact.visible)) return 'Flank'
+  if (mode === 'Advance') return 'Bound'
+  return 'Base of fire'
+}
+
 function dispatch(b: Battle, leader: Unit) {
   const s = leader.squad
   s.nextCall = b.time + 3.2 - leader.s.stats.Leadership * 0.04
@@ -176,6 +194,8 @@ function dispatch(b: Battle, leader: Unit) {
   const threat = leader.mind.contacts.some((c) => b.time - c.at < 3) || b.time - leader.lastThreat < 3
   const formation: Formation =
     b.mode(leader) === 'Hold' ? 'Hold' : narrow ? 'Column' : threat ? 'Line' : 'Wedge'
+  const intent = b.revision >= 59 ? chooseIntent(b, leader, threat) : undefined
+  if (intent) leader.mind.intent = intent === 'Hold' ? undefined : intent
   const interval = formation === 'Column' ? 2 : formation === 'Hold' ? 0 : threat ? 4.6 : 3.4
   let addressed = false
   for (const [i, v] of roster.entries()) {
@@ -220,6 +240,7 @@ function dispatch(b: Battle, leader: Unit) {
       interval,
       point: slot,
       misheard: v !== leader && formation !== 'Hold' && roll < risk,
+      intent,
     }
   }
   if (addressed && s.pending) recordSignal(leader, b.time, s.pending, visual || s.listeners.length === 0)
@@ -291,6 +312,7 @@ function handleReplies(b: Battle, leader: Unit) {
       point: listener.point,
       repeated: true,
       misheard: false,
+      intent: order.intent,
       due: b.time + 0.25 + d * 0.018 + leader.stress * 0.008 + reaction(v) * 0.5,
     }
   }
@@ -347,6 +369,22 @@ function receive(b: Battle, u: Unit, order: Direction) {
     s.status !== 'Linked' || s.order?.formation !== order.formation || s.order?.from !== order.from
   if (order.point) order.adjusted = adjustSlot(b, u, order.point)
   s.order = order
+  if (b.revision >= 59) {
+    u.mind.intent =
+      order.intent === 'Hold' || !order.intent
+        ? undefined
+        : order.intent === 'Break'
+          ? 'Break'
+          : order.intent
+    if (order.intent && order.from !== u.s.id)
+      note(
+        b,
+        u,
+        'Radio',
+        'Leader intent · ' + order.intent,
+        'The leader called ' + order.intent.toLowerCase() + ' from his own contact.',
+      )
+  }
   recordDirection(b, u, order.from)
   if (order.repeated) s.lastRepeat = b.time
   const detail =

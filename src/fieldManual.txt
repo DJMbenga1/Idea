@@ -899,6 +899,10 @@ or Reports a man can shout Covering and hold the lane without a radio call. On S
 starting a bound shouts Moving. Hearing Covering makes that bound more acceptable. A tactical shout
 does not pull the eyes off a live contact. These shouts do not create radio signals.
 
+On contact the squad leader picks Bound, Base of fire, Flank, Hold or Break from his own sighting
+and issues that intent with the formation. Hold and Advance orders still bind the choice. A man
+acts on the intent only after the order reaches him.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad

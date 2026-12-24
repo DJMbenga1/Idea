@@ -581,6 +581,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           b.revision >= 59 && m.heardVoice?.line === 'covering' && b.time < (m.heardVoice.until ?? 0)
             ? 12
             : 0,
+        'Leader intent': intentAdvance(b, u),
       },
     )
   }
@@ -643,6 +644,16 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         'Brace weapon': weaponFamily(u.s.gun) === 3 ? 8 : 0,
         Methodical: u.trait === 'Methodical' ? 5 : 0,
         Reloading: u.reload > 0 ? -34 : 0,
+        'Leader intent':
+          b.revision >= 59 &&
+          b.mode(u) === 'Balanced' &&
+          m.intent === 'Base of fire' &&
+          contact &&
+          !underFire(b, u) &&
+          b.time >= u.duckUntil &&
+          b.time - u.lastThreat >= 2.3
+            ? 6
+            : 0,
       },
     )
   }
@@ -704,6 +715,16 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           : arrived
             ? 'In position'
             : 'Base priority']: waitForAmmo ? 69 : mode === 'Hold' || arrived ? 46 : 22,
+      'Leader intent':
+        b.revision >= 59 &&
+        b.mode(u) === 'Balanced' &&
+        (m.intent === 'Base of fire' || m.intent === 'Break') &&
+        contact &&
+        !underFire(b, u) &&
+        b.time >= u.duckUntil &&
+        b.time - u.lastThreat >= 2.3
+          ? 6
+          : 0,
     },
   )
   if (b.revision >= 59 && holdingDrill(b, u)) {
@@ -998,9 +1019,34 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   }
 }
 
+function intentAdvance(b: Battle, u: Unit) {
+  const intent = u.mind.intent
+  if (
+    b.revision < 59 ||
+    !intent ||
+    b.mode(u) !== 'Balanced' ||
+    !currentContact(u) ||
+    b.time < u.duckUntil ||
+    underFire(b, u) ||
+    b.time - u.lastThreat < 2.3 ||
+    holdingCover(b, u) ||
+    u.mind.team.crossing
+  )
+    return 0
+  if (intent === 'Flank') return u.mind.team.leg?.flank ? 6 : 0
+  if (intent === 'Base of fire') return -8
+  if (intent === 'Break') return -12
+  return 0
+}
+
 export function lookAt(b: Battle, u: Unit) {
   if (u.target) return u.target
-  if (b.revision >= 59 && u.mind.doorCheck && !u.mind.doorCheck.opened && b.time < u.mind.doorCheck.until)
+  if (
+    b.revision >= 59 &&
+    u.mind.doorCheck &&
+    !u.mind.doorCheck.opened &&
+    b.time < u.mind.doorCheck.until
+  )
     return { x: u.mind.doorCheck.x, y: u.mind.doorCheck.y }
   if (b.revision >= 59 && u.mind.cornerCheck && b.time < u.mind.cornerCheck.until)
     return { x: u.mind.cornerCheck.x, y: u.mind.cornerCheck.y }
@@ -1130,7 +1176,12 @@ export function intention(b: Battle, u: Unit) {
       reason: 'Open a route through the obstacle. Stop if a teammate enters the area.',
     }
   if (u.stair) return { title: u.state, reason: 'Changing floors through the stairwell.' }
-  if (b.revision >= 59 && u.mind.doorCheck && !u.mind.doorCheck.opened && b.time < u.mind.doorCheck.until)
+  if (
+    b.revision >= 59 &&
+    u.mind.doorCheck &&
+    !u.mind.doorCheck.opened &&
+    b.time < u.mind.doorCheck.until
+  )
     return { title: 'Check doorway', reason: u.mind.doorCheck.reason }
   if (b.revision >= 59 && u.mind.cornerCheck && b.time < u.mind.cornerCheck.until)
     return { title: 'Pie corner', reason: u.mind.cornerCheck.reason }
@@ -1240,8 +1291,11 @@ export function intention(b: Battle, u: Unit) {
       : { title: 'Reach upper window', reason: 'Take the stairs to watch the approach from above.' }
   if (b.revision >= 59 && u.mind.team.voiceUntil > b.time) {
     const mate = b.units.find((v) => v.side === u.side && v.s.id === u.mind.team.voiceMate)
-    const task = mate ? 'Cover ' + last(mate.s) + ' while they move.' : 'Hold this angle after the shout.'
-    if (!u.target) return { title: 'Hold the lane', reason: task + ' Watch the last sighting for movement.' }
+    const task = mate
+      ? 'Cover ' + last(mate.s) + ' while they move.'
+      : 'Hold this angle after the shout.'
+    if (!u.target)
+      return { title: 'Hold the lane', reason: task + ' Watch the last sighting for movement.' }
     return { title: 'Cover teammate', reason: task + ' Hold this angle with short bursts.' }
   }
   if (b.revision >= 36 && u.mind.team.covering != null) {
