@@ -8,6 +8,7 @@ import { clamp, last, type Soldier } from './model'
 import { affinity, reputation } from './social'
 import { service } from './history'
 import { keep, write, who } from './lives'
+import { compatibility, identityOf } from './identity'
 import type { FieldTie } from './resolve'
 
 type Cause =
@@ -282,7 +283,11 @@ export function socialPull(c: Company, a: Soldier, b: Soldier) {
       (ties(c, b)?.ties[x]?.strength ?? 0) >= 4
     )
   })
-  return (mutual ? 10 : 0) - Math.round((grudge(c, a, b.id)?.heat ?? 0) * 0.35)
+  return (
+    (mutual ? 10 : 0) +
+    Math.round(compatibility(a, b, c.seed) * 0.15) -
+    Math.round((grudge(c, a, b.id)?.heat ?? 0) * 0.35)
+  )
 }
 // Leave private meetings and ward visits alone. Once two friends have
 // chosen one another, a familiar face can still pull up a third chair.
@@ -293,6 +298,7 @@ export function thirdChair(c: Company, a: Soldier, b: Soldier, free: Soldier[], 
     return (
       Math.min(10, ties(c, s)?.ties[v.id]?.strength ?? 0) +
       affinity(s, v.id) * 0.09 +
+      compatibility(s, v, c.seed) * 0.08 +
       (together(c, s, v.id) ? 6 : 0)
     )
   }
@@ -456,7 +462,8 @@ export function nightfall(c: Company, day: number) {
         continue
       }
       const g = t.grudge
-      if (g && day - (g.cooled ?? g.day) >= 5) makePeace(c, s, Number(id), day, 6, 'Time apart')
+      const hold = 4 + Math.round(identityOf(s, c.seed).facets.Steadfastness / 28)
+      if (g && day - (g.cooled ?? g.day) >= hold) makePeace(c, s, Number(id), day, 6, 'Time apart')
     }
     const contest = ties(c, s)?.contest
     if (

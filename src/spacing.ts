@@ -70,7 +70,7 @@ export function matchPace(b: Battle, u: Unit, p: Point, d: number, speed: number
       lateral = v.y * dx - v.x * dy
     const urgent = mate.busy === 'drag' || mate.busy === 'wounded'
     const careful = urgent || (mate.bond ?? 0) >= 60 || u.trait === 'Protective'
-    const room = interval(u) + 0.18 - crossingPace(u) * 0.24 + (careful ? 0.24 : 0)
+    const room = interval(u) + 0.18 - crossingPace(u, b.revision) * 0.24 + (careful ? 0.24 : 0)
     const crossing = Math.abs(lateral) > Math.abs(forward)
     let limit: number
     if (crossing) {

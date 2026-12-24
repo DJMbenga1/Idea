@@ -1,6 +1,7 @@
 import { clients } from './factions'
 import { portraitPosition } from './wardrobe'
 import { dimensions, dispositionText, type ExchangeKind } from './social'
+import { identityOf, identityText } from './identity'
 import { timecode, clock, date, places, weapons, last, type Soldier } from './model'
 import { biography, disciplines, labelOf, rating } from './attributes'
 import { everyone, historyText, personality, ranks, type File, type Tour } from './career'
@@ -541,6 +542,7 @@ export function serviceBook(c: Company, s: Soldier, portrait = '') {
  <p>${bg.posting} · ${f.serviceYears} years of prior service. ${bg.bio}</p>
  <p>${intro}</p>${miss}
  ${s.character ? '<h3>Personality</h3><p>' + escapeText(dispositionText(s.character)) + '</p><p>' + dimensions.map((k) => k + ' ' + s.character![k]).join(' · ') + '</p>' : ''}
+ ${'<p>' + escapeText(identityText(identityOf(s, c.seed))) + '</p>'}
  ${s.habit ? '<p><strong>Field habit</strong> · ' + escapeText(s.habit) + '</p>' : ''}
  ${f.mornings ? '<h3>Barracks</h3><p>' + f.mornings.tired + ' of ' + f.mornings.count + ' mornings tired · ' + f.mornings.lost + ' hours of sleep lost. ' + (s.sleep?.debt ?? 0) + ' h owed at last roll call.</p>' : ''}
  <main>${table}</main>

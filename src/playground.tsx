@@ -1129,7 +1129,9 @@ function SoldierReport({
           <h3>{u.s.name}</h3>
           <p>
             {teamName[u.side]} · {u.trait} ·{' '}
-            {u.drawn === 'sidearm' && u.sidearm ? sidearmOf(u.sidearm.model).name : weapons[u.s.gun].name}
+            {u.drawn === 'sidearm' && u.sidearm
+              ? sidearmOf(u.sidearm.model).name
+              : weapons[u.s.gun].name}
           </p>
         </div>
       </div>
@@ -1756,7 +1758,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Sidearms and grenades</option>
+                  <option value={campaignRules}>v{campaignRules} — Personal identity</option>
+                  <option value="0.31.0">v0.31.0 — Sidearms and grenades</option>
                   <option value="0.30.0">v0.30.0 — Speaking up</option>
                   <option value="0.29.0">v0.29.0 — Wait for fire</option>
                   <option value="0.28.0">v0.28.0 — Friendly fire</option>
