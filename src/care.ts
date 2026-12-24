@@ -21,6 +21,7 @@ import {
   careTime,
   dressWound,
   helperNeedsCare,
+  needsTourniquet,
   openWounds,
   readyWound,
   remainingBleed,
@@ -51,8 +52,11 @@ export interface Wound {
   treatedAt?: number
   treatedBy?: number
   depth?: boolean
+  control?: boolean
   slipped?: boolean
   strain?: number
+  tourniquet?: boolean
+  tourniquetAt?: number
 }
 export interface Aid {
   pressureDelay?: number
@@ -386,7 +390,8 @@ export function treat(b: Battle, u: Unit, dt: number) {
       b.revision >= woundCareRevision ? readyWound(patient, u.medic, u.traumaBag) : undefined
     if (focused) {
       const splint = !!(u.medic && u.traumaBag && (focused.kind ?? woundKind(focused)) === 'fracture')
-      dressWound(focused, b.time, u.s.id, splint)
+      const tourniquet = !!(u.medic && u.traumaBag && needsTourniquet(focused))
+      dressWound(focused, b.time, u.s.id, splint, tourniquet)
       patient.bleeding = remainingBleed(patient)
     } else {
       for (const w of patient.wounds) if (w.bleed > 0) w.dressed = true
@@ -407,7 +412,9 @@ export function treat(b: Battle, u: Unit, dt: number) {
     b.log(
       b.name(patient) +
         (focused
-          ? ' · ' + injuryName(focused) + (focused.splinted ? ' splinted' : ' dressed')
+          ? ' · ' +
+            injuryName(focused) +
+            (focused.tourniquet ? ' tourniquet applied' : focused.splinted ? ' splinted' : ' dressed')
           : self
             ? ' · Bleeding controlled'
             : ' · Stabilized by ' + last(u.s)),

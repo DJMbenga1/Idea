@@ -1289,7 +1289,8 @@ function Medical({ s, f, ui, active }: Props) {
                 {w.name} · {w.kind}
               </b>
               <small>
-                {w.operation} · {fieldCareLabel(w.fieldCare, w.splinted, w.late)}
+                {w.operation} · {fieldCareLabel(w.fieldCare, w.splinted, w.late, w.tourniquet)}
+                {w.pressure ? ' · pressure dressing' : ''}
                 {w.kind === 'fracture' && !w.splinted ? ' · unsplinted' : ''}
                 {' · '}
                 {w.care === 'healed' ? 'Healed' : w.need + ' · ' + w.days + ' days left'}

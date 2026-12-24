@@ -8,6 +8,7 @@ import {
   remainingBleed,
   reopenDressed,
   woundCareRevision,
+  woundControlRevision,
   woundDepthRevision,
 } from './wounds'
 import type { Battle, Round, Unit } from './sim'
@@ -265,7 +266,8 @@ function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number
     organs: severity > 1.05 ? ['Lung'] : undefined,
   }
   u.wounds.push(wound)
-  if (b.revision >= woundCareRevision) markWound(wound, b.revision >= woundDepthRevision)
+  if (b.revision >= woundCareRevision)
+    markWound(wound, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
   if (b.revision >= woundDepthRevision) reopenDressed(u, part)
   u.trauma += severity
   u.injury = part

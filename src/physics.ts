@@ -32,6 +32,7 @@ import {
   remainingBleed,
   reopenDressed,
   woundCareRevision,
+  woundControlRevision,
   woundDepthRevision,
 } from './wounds'
 import type { Battle, Unit, Round } from './sim'
@@ -274,7 +275,8 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     dressed: false,
     angle: u.threatAngle,
   })
-  if (b.revision >= woundCareRevision) markWound(u.wounds.at(-1)!, b.revision >= woundDepthRevision)
+  if (b.revision >= woundCareRevision)
+    markWound(u.wounds.at(-1)!, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
   const injury = u.wounds.at(-1)!
   if (b.revision >= woundDepthRevision) reopenDressed(u, part)
   recordInjury(b, u, injury, r)

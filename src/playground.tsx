@@ -1758,7 +1758,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Wound aftercare</option>
+                  <option value={campaignRules}>v{campaignRules} — Wound control</option>
+                  <option value="0.34.0">v0.34.0 — Wound aftercare</option>
                   <option value="0.33.0">v0.33.0 — Individual wound care</option>
                   <option value="0.32.0">v0.32.0 — Personal identity</option>
                   <option value="0.31.0">v0.31.0 — Sidearms and grenades</option>

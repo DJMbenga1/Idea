@@ -9,6 +9,7 @@ import {
   campaignHealth,
   markWound,
   needsSplint,
+  needsTourniquet,
   recoveryDays,
   remainingBleed,
   slipDressings,
@@ -28,8 +29,32 @@ function wound(part: Wound['part'], extra: Partial<Wound> = {}): Wound {
   }
 }
 
-test('v0.34.0 treats one wound per dressing and leaves the other wound open', () => {
+test('v0.35.0 treats one wound per dressing and leaves the other wound open', () => {
   const b = new Battle(toPlan(defaults()), campaignRules)
+  const u = b.allies[0]
+  u.wounds = [
+    wound('arm', { limb: 'left arm', bleed: 1.1 }),
+    wound('leg', { limb: 'left leg', bleed: 0.7 }),
+  ]
+  for (const w of u.wounds) markWound(w, true, true)
+  u.bleeding = remainingBleed(u)
+  u.kit = true
+  u.sparesMedical = 0
+  u.stress = 0
+  u.lastThreat = -20
+  u.medic = false
+  u.traumaBag = false
+  u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
+  assert.equal(b.rules, '0.35.0')
+  treat(b, u, 0.05)
+  assert.equal(u.wounds.filter((w) => w.dressed).length, 1)
+  assert.equal(u.wounds.filter((w) => !w.dressed).length, 1)
+  assert.ok(u.bleeding > 0.05)
+  assert.ok(!u.kit)
+})
+
+test('v0.34.0 treats one wound per dressing and leaves the other wound open', () => {
+  const b = new Battle(toPlan(defaults()), '0.34.0')
   const u = b.allies[0]
   u.wounds = [
     wound('arm', { limb: 'left arm', bleed: 1.1 }),
@@ -42,7 +67,6 @@ test('v0.34.0 treats one wound per dressing and leaves the other wound open', ()
   u.stress = 0
   u.lastThreat = -20
   u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
-  assert.equal(b.rules, '0.34.0')
   treat(b, u, 0.05)
   assert.equal(u.wounds.filter((w) => w.dressed).length, 1)
   assert.equal(u.wounds.filter((w) => !w.dressed).length, 1)
@@ -113,7 +137,7 @@ test('settlement keeps every wound on the injury chart and aftercare continues b
     wound('arm', { limb: 'right arm', severity: 0.12, bleed: 0.2 }),
     wound('abdomen', { severity: 0.48, bleed: 0.9 }),
   ]
-  for (const w of patient.wounds) if (!w.care) markWound(w, true)
+  for (const w of patient.wounds) if (!w.care) markWound(w, true, true)
   patient.bleeding = remainingBleed(patient)
   c.battle = { plan: b.plan, tick: 0, commands: [], rules: campaignRules }
   b.finish('Secured')
@@ -156,7 +180,7 @@ test('settlement keeps every wound on the injury chart and aftercare continues b
   returning.injury = 'leg'
   returning.down = true
   returning.wounds = [wound('leg', { limb: 'left leg', severity: 0.5, bleed: 0.8 })]
-  markWound(returning.wounds[0], true)
+  markWound(returning.wounds[0], true, true)
   returning.bleeding = remainingBleed(returning)
   c.battle = { plan: again.plan, tick: 0, commands: [], rules: campaignRules }
   again.finish('Secured')
@@ -228,7 +252,7 @@ test('a graze heals sooner than a fracture', () => {
 })
 
 test('v0.34.0 keeps a dressed fracture open until a medic splints it', () => {
-  const b = new Battle(toPlan(defaults()), campaignRules)
+  const b = new Battle(toPlan(defaults()), '0.34.0')
   const u = b.allies[0]
   const fracture = wound('leg', { limb: 'left leg', severity: 0.72, bleed: 1.1 })
   markWound(fracture, true)
@@ -270,7 +294,7 @@ test('a dressing can slip while a walking casualty keeps moving', () => {
     dressed: true,
     care: 'dressed',
   })
-  markWound(hit, true)
+  markWound(hit, true, true)
   hit.dressed = true
   hit.care = 'dressed'
   hit.treatedAt = 0
@@ -300,7 +324,7 @@ test('late field care still records infection after settlement', () => {
   const patient = b.allies[0]
   patient.injury = 'abdomen'
   const hit = wound('abdomen', { severity: 0.48, bleed: 0.9, time: 0, dressed: true, care: 'dressed' })
-  markWound(hit, true)
+  markWound(hit, true, true)
   hit.dressed = true
   hit.care = 'dressed'
   hit.treatedAt = 20
@@ -375,7 +399,7 @@ test('the infirmary shortens wound care for a soldier on leave', () => {
     dressed: true,
     care: 'dressed',
   })
-  markWound(hit, true)
+  markWound(hit, true, true)
   hit.dressed = true
   hit.care = 'dressed'
   patient.wounds = [hit]
@@ -389,4 +413,88 @@ test('the infirmary shortens wound care for a soldier on leave', () => {
   advance(c)
   const after = c.team.find((v) => v.id === s.id)!
   assert.ok((after.recovery?.[0].days ?? 0) < before - 1)
+})
+
+test('v0.35.0 leaves residual bleed after a pressure dressing until a medic applies a tourniquet', () => {
+  const b = new Battle(toPlan(defaults()), campaignRules)
+  const u = b.allies[0]
+  const hit = wound('leg', { limb: 'left leg', severity: 0.78, bleed: 1.2 })
+  markWound(hit, true, true)
+  u.wounds = [hit]
+  u.bleeding = remainingBleed(u)
+  u.kit = true
+  u.medic = false
+  u.traumaBag = false
+  u.stress = 0
+  u.lastThreat = -20
+  u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
+  treat(b, u, 0.05)
+  assert.ok(hit.dressed)
+  assert.ok(!hit.tourniquet)
+  assert.ok(needsTourniquet(hit))
+  assert.ok(u.bleeding > 0.05)
+  const dressedBleed = u.bleeding
+  u.medic = true
+  u.traumaBag = true
+  u.kit = true
+  u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
+  treat(b, u, 0.05)
+  assert.ok(hit.tourniquet)
+  assert.ok(!needsTourniquet(hit))
+  assert.equal(u.bleeding, 0)
+  assert.ok(dressedBleed < 1.2)
+})
+
+test('v0.34.0 still stops a severe limb bleed with a dressing', () => {
+  const b = new Battle(toPlan(defaults()), '0.34.0')
+  const u = b.allies[0]
+  const hit = wound('leg', { limb: 'left leg', severity: 0.78, bleed: 1.2 })
+  markWound(hit, true)
+  u.wounds = [hit]
+  u.bleeding = remainingBleed(u)
+  u.kit = true
+  u.medic = false
+  u.traumaBag = false
+  u.stress = 0
+  u.lastThreat = -20
+  u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
+  treat(b, u, 0.05)
+  assert.ok(hit.dressed)
+  assert.ok(!needsTourniquet(hit))
+  assert.equal(u.bleeding, 0)
+})
+
+test('a pressure dressing without a tourniquet lengthens aftercare', () => {
+  const c = createCompany(11)
+  const mission = offers(c)[0]
+  const b = new Battle(
+    {
+      team: structuredClone(c.team),
+      start: 'Balanced',
+      reserve: 0,
+      route: 'Center',
+      mission,
+    },
+    campaignRules,
+  )
+  const patient = b.allies[0]
+  patient.injury = 'leg'
+  const hit = wound('leg', {
+    limb: 'left leg',
+    severity: 0.7,
+    bleed: 1.15,
+    dressed: true,
+    care: 'dressed',
+  })
+  markWound(hit, true, true)
+  hit.dressed = true
+  hit.care = 'dressed'
+  patient.wounds = [hit]
+  patient.bleeding = remainingBleed(patient)
+  c.battle = { plan: b.plan, tick: 0, commands: [], rules: campaignRules }
+  b.finish('Secured')
+  settle(c, b)
+  const s = c.team.find((v) => v.id === patient.s.id)!
+  assert.ok(s.recovery?.some((w) => w.pressure && !w.tourniquet))
+  assert.ok(c.files[s.id].injuries?.[0].course?.some((step) => step.text.includes('Pressure dressing')))
 })

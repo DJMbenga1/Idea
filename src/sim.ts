@@ -111,7 +111,14 @@ import { createMind, maintain, note, reaction, type Message, type Source } from 
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
 import { assess, impairment, treat, type Aid, type Wound } from './care'
-import { markWound, slipDressings, startingBlood, tendInfection, woundDepthRevision } from './wounds'
+import {
+  markWound,
+  slipDressings,
+  startingBlood,
+  tendInfection,
+  woundControlRevision,
+  woundDepthRevision,
+} from './wounds'
 import { generateLooks } from './wardrobe'
 import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
@@ -749,7 +756,8 @@ export class Battle {
         )
         strand(p, i)
         if (this.revision >= 58)
-          for (const w of p.wounds) markWound(w, this.revision >= woundDepthRevision)
+          for (const w of p.wounds)
+            markWound(w, this.revision >= woundDepthRevision, this.revision >= woundControlRevision)
         if (mission.task) Object.assign(p, beacon(mission, i))
         this.crew.push(p)
         this.units.push(p)

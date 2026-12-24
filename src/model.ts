@@ -179,6 +179,8 @@ export interface Recovery {
   need?: string
   infection?: boolean
   splinted?: boolean
+  tourniquet?: boolean
+  pressure?: boolean
   aggravated?: boolean
   late?: boolean
   operation?: string
@@ -553,7 +555,8 @@ export type Rules =
   | '0.32.0'
   | '0.33.0'
   | '0.34.0'
-export const campaignRules: Rules = '0.34.0'
+  | '0.35.0'
+export const campaignRules: Rules = '0.35.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -592,6 +595,7 @@ export const warfareVersions = {
   '0.32.0': { revision: 57, roles: 4 },
   '0.33.0': { revision: 58, roles: 4 },
   '0.34.0': { revision: 59, roles: 4 },
+  '0.35.0': { revision: 60, roles: 4 },
 } as const
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)

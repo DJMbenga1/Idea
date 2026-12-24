@@ -972,6 +972,7 @@ export function settle(c: Company, b: Battle) {
                 : leaveFromWounds(u.wounds, u.down, u.blood, u.bleeding, u.evacuatedAt != null),
               c.day,
               m.name,
+              b.time,
             )
           : []
         if (!u.lost && !u.dead) {
