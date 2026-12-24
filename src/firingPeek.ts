@@ -36,10 +36,11 @@ function edgeOfCover(b: Battle, u: Unit, box: Box, c: Contact, reach: number) {
     for (const y of [box.y - 0.56, box.y + box.d + 0.56]) ends.push({ x: u.x, y })
   if (u.y < box.y || u.y > box.y + box.d)
     for (const x of [box.x - 0.56, box.x + box.w + 0.56]) ends.push({ x, y: u.y })
-  return ends
-    .sort((a, d) => distance(u, a) - distance(u, d))
-    .find(
-      (p) =>
+  const ordered = ends.sort((a, d) => distance(u, a) - distance(u, d))
+  // After a near miss, try the other end of the same obstacle.
+  if (b.revision >= 63 && b.time - u.lastThreat < 3.2) ordered.reverse()
+  return ordered.find(
+    (p) =>
         distance(u, p) <= reach &&
         b.bounds.contains(p) &&
         (!u.mind.holdPoint || distance(p, u.mind.holdPoint) <= 5) &&
@@ -60,6 +61,15 @@ function edgeOfCover(b: Battle, u: Unit, box: Box, c: Contact, reach: number) {
             sight(b.boxes, b.terrain, p, other, 1.45, 1.4),
         ),
     )
+}
+
+function peekRoll(b: Battle, u: Unit, salt: number) {
+  return (
+    ((Math.imul(b.plan.mission.seed ^ u.s.id, 0x9e3779b1) ^
+      Math.imul((u.mind.peeks + 1) * 17 + salt, 0x85ebca6b)) >>>
+      0) /
+    4294967296
+  )
 }
 
 export function cancelPeek(u: Unit) {
@@ -177,7 +187,11 @@ export function updatePeek(b: Battle, u: Unit) {
           : 'No clear shot. Break sight and reassess.'
       m.raisedUntil = u.burst = u.aimed = m.carryAim = 0
       u.suppression = undefined
-      m.nextPeek = now + (cautious ? 1.5 : bold ? 0.64 : 1) + green * 0.4
+      m.nextPeek =
+        now +
+        (cautious ? 1.5 : bold ? 0.64 : 1) +
+        green * 0.4 +
+        (b.revision >= 63 ? peekRoll(b, u, 3) * 0.45 + (u.human.fear > 40 ? 0.25 : 0) : 0)
       note(b, u, 'Action', 'Ducking back', old.reason)
     }
     if (old.back != null) {
@@ -211,6 +225,10 @@ export function updatePeek(b: Battle, u: Unit) {
   const delay =
     (cautious ? 0.42 : protective ? 0.08 : bold ? 0.12 : 0.24) + green * 0.24 + u.stress * 0.006
   if (now - m.settledAt < delay) return
+  if (b.revision >= 63 && u.human.fear > 46 && !helping && peekRoll(b, u, 4) < 0.14) {
+    m.nextPeek = now + 0.45 + peekRoll(b, u, 5) * 0.4
+    return
+  }
   const over = lane(b, u, u, c)
   // A clear shot from a crouch doesn't require rising to full height.
   if (over && sight(b.boxes, b.terrain, u, c, 0.97, 1.08)) return
@@ -227,7 +245,7 @@ export function updatePeek(b: Battle, u: Unit) {
     edge = edgeOfCover(b, u, box, c, (bold || protective ? 1.6 : cautious ? 0.96 : 1.3) - green * 0.18)
     if (!edge) return
   }
-  const duration =
+  const base =
     (cautious
       ? 1.9
       : bold
@@ -239,6 +257,17 @@ export function updatePeek(b: Battle, u: Unit) {
             : 2.2) +
     (protective ? 0.65 : helping ? 0.3 : 0) +
     (edge ? distance(u, edge) / 1.8 : 0)
+  const duration =
+    b.revision >= 63
+      ? Math.max(
+          0.9,
+          base *
+            (0.9 + peekRoll(b, u, 6) * 0.18) *
+            (u.human.fear > 40 ? 0.9 : 1) *
+            (b.time - u.lastThreat < 2.2 ? 0.88 : 1) *
+            (u.mag <= 4 ? 0.92 : 1),
+        )
+      : base
   const reason =
     (edge ? 'Check the near corner' : 'Rise above the ' + m.coverKind) +
     ' for ' +

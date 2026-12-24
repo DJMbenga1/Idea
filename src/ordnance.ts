@@ -1,6 +1,7 @@
 import { alarm } from './human'
 import { note } from './psychology'
 import { distance, sight, type Point } from './arena'
+import { eyeHeight, gaze } from './body'
 import { clamp, weapons } from './model'
 import type { Wound } from './care'
 import {
@@ -153,7 +154,25 @@ export function activeWeapon(u: Unit) {
   return undefined
 }
 
+function knownMate(b: Battle, u: Unit, v: Unit) {
+  if (u.mind.allies.some((a) => a.id === v.s.id)) return true
+  // Ally snapshots stop at 18 m. A farther teammate still counts if the thrower can see him.
+  if (distance(u, v) <= 18) return false
+  const eye = eyeHeight(u, b.time)
+  const head = eyeHeight(v, b.time)
+  if (!sight(b.boxes, b.terrain, u, v, eye, head)) return false
+  const bearing = Math.atan2(v.y - u.y, v.x - u.x)
+  return Math.cos(bearing - gaze(u)) > 0.2
+}
+
 function friendsClear(b: Battle, u: Unit, point: Point, radius: number) {
+  if (b.revision >= 63)
+    return !b.units.some((v) => {
+      if (v === u || v.side !== u.side || v.reserve || v.evacuatedAt != null || v.down) return false
+      const seen = u.mind.allies.find((a) => a.id === v.s.id)
+      if (seen) return distance(seen, point) < radius
+      return knownMate(b, u, v) && distance(v, point) < radius
+    })
   return !b.units.some(
     (v) =>
       v !== u &&
@@ -163,6 +182,10 @@ function friendsClear(b: Battle, u: Unit, point: Point, radius: number) {
       !v.down &&
       distance(v, point) < radius,
   )
+}
+
+function groupedContacts(u: Unit, target: Point) {
+  return u.mind.contacts.filter((c) => c.visible && distance(c, target) < 5).length
 }
 
 function throwAt(b: Battle, u: Unit, target: Point, kind: 'frag' | 'smoke') {
@@ -233,13 +256,15 @@ export function considerKit(b: Battle, u: Unit) {
     target &&
     range >= 11 &&
     range <= (b.revision >= lastingRevision ? throwReach(u, 28) : 28) &&
-    !u.pinned &&
+    (b.revision >= 63 || !u.pinned) &&
     friendsClear(b, u, target, 12) &&
     sight(b.boxes, b.terrain, u, target, 1.4, 1.1)
   ) {
-    const grouped = b.units.filter(
-      (v) => v.side !== u.side && !v.down && !v.reserve && distance(v, target) < 5,
-    ).length
+    const grouped =
+      b.revision >= 63
+        ? groupedContacts(u, target)
+        : b.units.filter((v) => v.side !== u.side && !v.down && !v.reserve && distance(v, target) < 5)
+            .length
     const covered = !!target.cover
     if (grouped >= 2 || covered) {
       if (!friendsClear(b, u, target, 12)) return false

@@ -44,7 +44,7 @@ function graze(): Wound {
 test('v0.37.0 delays notice of a graze and then lets the soldier feel it', () => {
   const b = new Battle(toPlan(defaults()), campaignRules)
   const u = b.allies[0]
-  assert.equal(b.revision, lastingRevision)
+  assert.ok(b.revision >= lastingRevision)
   u.wounds = [graze()]
   u.wounds[0].time = b.time
   u.wounds[0].heldPain = 12

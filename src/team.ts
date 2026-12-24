@@ -38,6 +38,7 @@ import { weaponFamily, last } from './model'
 import { experience, note, reaction } from './psychology'
 import type { Contact, Message } from './perception'
 import { hz, type Battle, type Unit } from './sim'
+import { speak } from './voice'
 
 export type ReportResult =
   | 'New estimate'
@@ -129,6 +130,9 @@ export function station() {
       (Point & { dx: number; dy: number; until: number; duration: number }) | undefined,
     settleUntil: 0,
     covering: undefined as number | undefined,
+    voiceUntil: 0,
+    voiceMate: undefined as number | undefined,
+    voicePoint: undefined as Point | undefined,
     bracedUntil: 0,
     support: undefined as number | undefined,
     pending: [] as number[],
@@ -220,7 +224,11 @@ export function radioMode(b: Battle, u: Unit) {
   return u.s.equipment?.radio === false ? 'Silent' : (b.plan.radio?.[u.side] ?? 'Full')
 }
 export function contactCall(b: Battle, u: Unit, c: Contact) {
-  if (u.nextCall > b.time || radioMode(b, u) === 'Silent') return
+  if (u.nextCall > b.time) return
+  if (radioMode(b, u) === 'Silent') {
+    if (b.revision >= 63) speak(b, u, 'contact')
+    return
+  }
   // Avoid repeating a recent report in the same area. A new burst of fire
   // warrants an update. This uses only reports sent or received locally.
   const t = u.mind.team
@@ -257,13 +265,73 @@ function setAtEdge(u: Unit) {
   return peek?.edge && peek.back == null && peek.home === u.cover && distance(u, peek.edge) < 0.2
 }
 
+export function holdingCover(b: Battle, u: Unit) {
+  const t = u.mind.team
+  return t.covering != null || (b.revision >= 63 && t.voiceUntil > b.time)
+}
+
+// Without a working radio a man can still shout Covering and hold the lane.
+// The shout stays local. It does not create a radio signal.
+function offerVoiceCover(b: Battle, u: Unit) {
+  const t = u.mind.team,
+    now = b.time
+  if (
+    b.revision < 63 ||
+    takingRefuge(u) ||
+    u.moving ||
+    u.pinned ||
+    u.mag < 2 ||
+    u.aid ||
+    u.stress > 43 ||
+    u.reload ||
+    u.jam ||
+    now < t.nextOffer ||
+    t.duty != null ||
+    holdingCover(b, u) ||
+    t.support != null ||
+    !u.target ||
+    now !== u.lastShot
+  )
+    return
+  if (
+    squadPlay(b, u) &&
+    (b.war?.retreat?.side === u.side ||
+      b.mode(u) === 'Hold' ||
+      u.mag < 4 ||
+      u.drag ||
+      (u.cover && distance(u, u.cover) > 0.2 && !setAtEdge(u)))
+  )
+    return
+  const c = u.mind.contacts.find((c) => c.visible && c.id === u.target!.s.id)
+  if (!c || distance(u, c) < 11) return
+  const pick = participant(b, u, c, false)
+  const mate = pick?.mate
+  if (!mate || distance(u, mate) > 22) return
+  t.voiceUntil = now + 3.4 + experience(u) * 0.5
+  t.voiceMate = mate.s.id
+  t.voicePoint = fix(b, c)
+  t.nextOffer = now + (u.s.role === 'Guard' ? 4.7 : u.s.role === 'Mover' ? 8.4 : 6.8) - experience(u)
+  u.advancing = false
+  speak(b, u, 'covering')
+  note(
+    b,
+    u,
+    'Sound',
+    'Covering ' + last(mate.s),
+    'Shouted Covering and held this angle. No radio call went out.',
+  )
+}
+
 // A stationary shooter can promise a short period of support to one nearby
 // teammate. Pick from observable positions and activity, never their thoughts.
 export function offerCover(b: Battle, u: Unit) {
   const t = u.mind.team,
     now = b.time
+  if (radioMode(b, u) !== 'Full') {
+    offerVoiceCover(b, u)
+    return
+  }
   if (
-    radioMode(b, u) !== 'Full' ||
     takingRefuge(u) ||
     u.moving ||
     u.pinned ||
@@ -275,7 +343,7 @@ export function offerCover(b: Battle, u: Unit) {
     (now < t.nextOffer && !t.returnTo) ||
     (t.requesting != null && (!squadPlay(b, u) || b.signals[t.requesting].task !== 'Move')) ||
     t.duty != null ||
-    t.covering != null ||
+    holdingCover(b, u) ||
     t.support != null ||
     !u.target ||
     now !== u.lastShot
@@ -335,6 +403,7 @@ export function offerCover(b: Battle, u: Unit) {
       : 'Steady firing position'
   t.returnTo = undefined
   t.covering = call.id
+  if (b.revision >= 63) speak(b, u, 'covering')
   if (call.fire) u.advancing = false
   t.nextOffer =
     now -
@@ -839,6 +908,12 @@ export function updateTeam(b: Battle, u: Unit) {
               : undefined
   if (t.routes.length) t.routes = t.routes.filter((r) => r.until > now)
   if (t.returnTo && t.returnTo.until <= now) t.returnTo = undefined
+  if (t.voiceUntil && (now >= t.voiceUntil || unable || !u.target || u.reload || u.jam)) {
+    t.voiceUntil = 0
+    t.voiceMate = undefined
+    t.voicePoint = undefined
+    if (!u.down) note(b, u, 'Action', 'End covering shout', 'The shouted cover window closed.')
+  }
   if (t.requesting != null && now >= b.signals[t.requesting].until) {
     const req = b.signals[t.requesting]
     req.recipients[0].timedOut = now
@@ -1197,6 +1272,7 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
     call.request = q.id
     call.reason = 'Requested by ' + last(mate.s)
     t.covering = call.id
+    if (b.revision >= 63) speak(b, u, 'covering')
     if (call.fire) u.advancing = false
     t.nextOffer = now + 5.4 - experience(u)
     note(b, u, 'Radio', 'Covering ' + last(mate.s), taskName(q.task) + ' request. Hold this sector.')

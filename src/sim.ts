@@ -1222,7 +1222,12 @@ export class Battle {
     const against = this.revision >= 53 ? feudTarget(this, u, scanning) : undefined
     const check = against ? undefined : checkingFlank(this, u)
     const previousLook = u.mind.headTurn
-    const scanningAhead = !against && !v && !u.suppression && u.mind.team.covering == null
+    const scanningAhead =
+      !against &&
+      !v &&
+      !u.suppression &&
+      u.mind.team.covering == null &&
+      !(this.revision >= 63 && u.mind.team.voiceUntil > this.time)
     const aligned =
       (!!against || !v || !!check || this.time >= u.mind.readyAt) &&
       turn(u, against ?? check ?? u.suppression ?? lookAt(this, u), dt, scanningAhead || !!check)
@@ -1350,7 +1355,11 @@ export class Battle {
         u.cool = u.suppression ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
         return
       }
-      if (this.revision >= 36 && aligned && u.mind.team.covering != null) {
+      if (
+        aligned &&
+        ((this.revision >= 36 && u.mind.team.covering != null) ||
+          (this.revision >= 63 && u.mind.team.voiceUntil > this.time))
+      ) {
         const point = lastSighting(this, u)
         if (point && !malfunction(this, u)) {
           this.launch(u, point, 1.25)

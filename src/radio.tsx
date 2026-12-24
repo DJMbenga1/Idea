@@ -241,6 +241,7 @@ function SquadReadout({ b, u, seek }: Props) {
             }[order.formation]
           }{' '}
           · {radioMode(b, u) === 'Full' ? 'Squad radio' : 'Visual signal'}
+          {b.revision >= 63 && order.intent ? ' · ' + order.intent : ''}
         </p>
       )}
       <p>
