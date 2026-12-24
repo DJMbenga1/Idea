@@ -161,6 +161,8 @@ export function createMind() {
     shelter: undefined as Box | undefined,
     nextPatrol: 0,
     patrol: 0,
+    checkedFalls: [] as number[],
+    clearedRooms: [] as number[],
     voiceHeard: 0,
     heardVoice: undefined as
       | {

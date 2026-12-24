@@ -22,7 +22,7 @@ import { squadPlay } from './maneuver'
 import { retainPosition, waitForFire } from './crossing'
 import { coverAt, planCover } from './cover'
 import { searchPoint } from './memory'
-import { clear, distance, radius, sight } from './arena'
+import { clear, distance, inside, radius, sight } from './arena'
 import { weaponFamily, clamp, last, weapons, type Temperament } from './model'
 import { condition } from './care'
 import { rememberDuring, applyHabit, signed, rapport } from './social'
@@ -56,13 +56,60 @@ function patrol(b: Battle, u: Unit) {
   const clue = contact ? searchPoint(b, u, contact) : m.recheck
   const lane = ((m.patrol + u.slot) % 3) - 1
   const x = [67, 87, 51, 28, 49][m.patrol % 5]
+  const sweep = { x: u.side ? 100 - x : x, y: 35 + lane * 12 }
   const p =
-    clue && distance(u, clue) > 5
-      ? { x: clue.x, y: clue.y }
-      : { x: u.side ? 100 - x : x, y: 35 + lane * 12 }
+    b.revision >= 59
+      ? humanSearch(b, u, clue, sweep)
+      : clue && distance(u, clue) > 5
+        ? { x: clue.x, y: clue.y }
+        : sweep
   m.patrol++
   m.nextPatrol = b.time + 2
-  if (clear(b.boxes, p, p, 0, 0.43) && b.bounds.contains(p)) u.goal = p
+  if (p && clear(b.boxes, p, p, 0, 0.43) && b.bounds.contains(p)) u.goal = p
+}
+
+function humanSearch(
+  b: Battle,
+  u: Unit,
+  clue: { x: number; y: number } | undefined,
+  sweep: { x: number; y: number },
+) {
+  const m = u.mind
+  if (clue && distance(u, clue) > 5) return { x: clue.x, y: clue.y }
+  const quiet = !currentContact(u) && b.time - u.lastThreat > 2.5
+  const fall = quiet
+    ? m.archive.find((a) => a.reason === 'Saw fall' && !m.checkedFalls.includes(a.number))
+    : undefined
+  if (fall) {
+    if (distance(u, fall.point) > 1.6) return { x: fall.point.x, y: fall.point.y }
+    m.checkedFalls.push(fall.number)
+  }
+  const homes = b.environment?.homes ?? []
+  homes.forEach((home, i) => {
+    if (inside(home, u, -0.2) && !m.clearedRooms.includes(i)) m.clearedRooms.push(i)
+  })
+  const anchor = fall?.point ?? m.archive[0]?.point ?? u
+  const room = homes
+    .map((home, i) => ({ home, i }))
+    .filter(({ i }) => !m.clearedRooms.includes(i))
+    .sort((a, c) => distance(anchor, a.home) - distance(anchor, c.home))[0]
+  if (room) {
+    const center = { x: room.home.x + room.home.w / 2, y: room.home.y + room.home.d / 2 }
+    const sill = b.boxes.find(
+      (box) =>
+        box.part === 'sill' && inside(room.home, { x: box.x + box.w / 2, y: box.y + box.d / 2 }, -0.4),
+    )
+    const window = sill
+      ? {
+          x: sill.x + (sill.x + sill.w / 2 < center.x ? -0.8 : sill.w + 0.8),
+          y: sill.y + sill.d / 2,
+        }
+      : center
+    const dest = clear(b.boxes, window, window, 0, 0.43) ? window : center
+    if (distance(u, dest) > 1.6) return dest
+    m.clearedRooms.push(room.i)
+  }
+  return sweep
 }
 
 export function decide(b: Battle, u: Unit, supported: boolean) {

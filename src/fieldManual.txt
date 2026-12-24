@@ -907,6 +907,9 @@ A fragmentation throw uses the thrower’s own visible contacts to judge a group
 throw if the friends he knows about are clear of the burst. An unseen teammate does not hold the
 throw.
 
+After contact, an elimination search follows last-seen ground, a witnessed fall, and uncleared
+rooms or windows. The search uses the soldier’s own observations. It does not read the enemy roster.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
