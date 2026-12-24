@@ -3,11 +3,13 @@ import { test } from 'node:test'
 import { createCompany, hire, loadCompany, offers, settle, type Company } from '../src/campaign'
 import {
   compatibility,
+  distressLean,
   distressManner,
   identityOf,
   innerLife,
   makeIdentity,
   needBias,
+  sharedHabit,
   sharedTaste,
   shiftFacet,
   tastes,
@@ -251,6 +253,58 @@ test('personality notes describe manner, tastes and how he carries a hard day', 
   assert.equal(made.habits?.length, 2)
   assert.ok(made.habits!.every((taste) => tastes.includes(taste)))
   assert.ok(!made.likes.includes(made.habits![0]))
+})
+
+test('habits change needs, compatibility and how a hard day is carried', () => {
+  const c = company(44)
+  const [quiet, warm] = c.team
+  quiet.identity = {
+    facets: { Warmth: 28, Candor: 50, Pride: 40, Steadfastness: 50, Curiosity: 40 },
+    values: ['Privacy', 'Fairness'],
+    likes: ['maps', 'rain'],
+    dislike: 'cards',
+    habits: ['fishing', 'birds'],
+  }
+  warm.identity = {
+    facets: { Warmth: 74, Candor: 50, Pride: 40, Steadfastness: 50, Curiosity: 40 },
+    values: ['Fellowship', 'Loyalty'],
+    likes: ['maps', 'cards'],
+    dislike: 'chess',
+    habits: ['fishing', 'football'],
+  }
+  const stranger = c.team[2]
+  stranger.identity = {
+    facets: { Warmth: 50, Candor: 50, Pride: 50, Steadfastness: 50, Curiosity: 40 },
+    values: ['Courage', 'Craft'],
+    likes: ['chess', 'cooking'],
+    dislike: 'maps',
+    habits: ['puzzles', 'boot care'],
+  }
+  assert.equal(sharedHabit(quiet.identity, warm.identity), 'fishing')
+  assert.ok(needBias(quiet, 'Quiet', c.seed) > 0)
+  assert.ok(needBias(warm, 'Company', c.seed) > needBias(quiet, 'Company', c.seed))
+  assert.ok(compatibility(quiet, warm, c.seed) > compatibility(quiet, stranger, c.seed))
+  assert.equal(distressLean(quiet, c.seed).company, -1)
+  assert.equal(distressLean(warm, c.seed).company, 1)
+  quiet.outlook = { strain: 30, traces: [] }
+  warm.outlook = { strain: 30, traces: [] }
+  shareTable(c, quiet, warm, 1)
+  assert.equal(quiet.outlook.strain, 29)
+  assert.equal(warm.outlook.strain, 26)
+  const kept = keep(c, quiet).keepsakes?.find(
+    (row) => row.peer === warm.id && row.kind === 'Shared habit',
+  )
+  assert.ok(kept?.detail.includes('fishing'))
+})
+
+test('an older identity receives habits without changing the likes he already had', () => {
+  const c = company(52)
+  const s = c.team[0]
+  const likes = [...s.identity!.likes]
+  delete s.identity!.habits
+  const loaded = loadCompany(JSON.stringify(c))
+  assert.deepEqual(loaded.team[0].identity!.likes, likes)
+  assert.equal(loaded.team[0].identity!.habits?.length, 2)
 })
 
 test('a settled battle records identity on the briefing copy', () => {

@@ -2,7 +2,7 @@ import { grudge, makePeace, ties } from './loyalties'
 import { shareTable } from './lives'
 import { bondChange, relationship } from './career'
 import { affinity, reputation, signed } from './social'
-import { identityOf, sharedTaste } from './identity'
+import { compatibility, identityOf, sharedHabit, sharedTaste } from './identity'
 import { clamp, date, last, random, type Soldier } from './model'
 import { service } from './history'
 import { routine, strain, type Routine } from './links'
@@ -387,8 +387,11 @@ function meal(a: Soldier, b: Soldier, day: number): Scene {
       ? 'They stayed on after the others turned in.'
       : 'They found a quiet table in the mess.',
     lines,
-    one: { bond: 3, morale: 2 },
-    two: { bond: b.character!.Empathy >= 50 ? 5 : 2, morale: 2 },
+    one: { bond: sharedHabit(identityOf(a), identityOf(b)) ? 4 : 3, morale: 2 },
+    two: {
+      bond: (b.character!.Empathy >= 50 ? 5 : 2) + (sharedHabit(identityOf(a), identityOf(b)) ? 1 : 0),
+      morale: 2,
+    },
   }
 }
 
@@ -852,7 +855,14 @@ function approach(
       },
     ]
   if (roll < 0.28 && bond < 100 && previous?.title !== 'At the mess table')
-    return [10 + (a.partner === b.id ? 5 : 0) + Math.max(0, 1 - gap / 55) * 8, meal(a, b, c.day)]
+    return [
+      10 +
+        (a.partner === b.id ? 5 : 0) +
+        Math.max(0, 1 - gap / 55) * 8 +
+        Math.max(0, compatibility(a, b, c.seed)) * 0.2 +
+        ((b.outlook?.strain ?? 0) >= 20 && identityOf(a, c.seed).facets.Warmth >= 60 ? 4 : 0),
+      meal(a, b, c.day),
+    ]
 }
 export function offDuty(c: Company, deployed: number[], studying?: Set<number>) {
   if (c.funds < 0 || c.battle) return

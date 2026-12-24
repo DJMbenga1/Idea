@@ -35,6 +35,7 @@ import {
   identityText,
   innerLife,
   needNote,
+  sharedHabit,
   sharedTaste,
   sharedValue,
   valueText,
@@ -1145,6 +1146,7 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
             {(() => {
               const fit = compatibility(s, v, c.seed)
               const taste = sharedTaste(identityOf(s, c.seed), identityOf(v, c.seed))
+              const habit = sharedHabit(identityOf(s, c.seed), identityOf(v, c.seed))
               const value = sharedValue(identityOf(s, c.seed), identityOf(v, c.seed))
               return (
                 <p className="identityFit">
@@ -1156,6 +1158,7 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                       ? 'Their manners sit badly together'
                       : 'They can work in the same room'}
                   {taste ? ' · both like ' + taste : ''}
+                  {habit ? ' · both keep ' + habit : ''}
                   {value ? ' · both hold ' + value.toLowerCase() : ''}.
                 </p>
               )

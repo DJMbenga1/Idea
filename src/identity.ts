@@ -69,7 +69,17 @@ export type Impression = {
   via: number[]
 }
 export type MemoryKind =
-  'Shared taste' | 'Soured taste' | 'Shared value' | 'Crossed values' | 'Field act'
+  'Shared taste' | 'Soured taste' | 'Shared value' | 'Crossed values' | 'Field act' | 'Shared habit'
+export const quietHabits = [
+  'fishing',
+  'birds',
+  'sketches',
+  'pipe smoke',
+  'river swimming',
+  'woodsmoke',
+] as const
+export const craftHabits = ['puzzles', 'boot care', 'pocket knives'] as const
+export const companyHabits = ['harmonica', 'football', 'old newspapers'] as const
 export type Keepsake = {
   peer: number
   kind: MemoryKind
@@ -138,9 +148,17 @@ export function identityOf(s: Soldier, seed = 0): Identity {
   return s.identity ?? makeIdentity(s, seed)
 }
 
+function spareHabits(s: Soldier, seed: number): [Taste, Taste] {
+  const rand = random(Math.imul(s.id + 41, 51719) ^ seed ^ 0x9e17)
+  const pool = tastes.slice(14)
+  const pick = () => pool.splice(Math.floor(rand() * pool.length), 1)[0]
+  return [pick(), pick()]
+}
+
 export function ensureIdentity(s: Soldier, seed = 0) {
   const id = (s.identity ??= makeIdentity(s, seed))
   id.initial ??= { ...id.facets }
+  id.habits ??= spareHabits(s, seed)
   return id
 }
 
@@ -257,6 +275,36 @@ export function sharedTaste(a: Identity, b: Identity) {
   return a.likes.find((taste) => b.likes.includes(taste))
 }
 
+export function sharedHabit(a: Identity, b: Identity) {
+  return a.habits?.find((habit) => b.habits?.includes(habit))
+}
+
+export function distressLean(s: Soldier, seed = 0) {
+  const id = identityOf(s, seed)
+  const quietHabit = id.habits?.some((habit) => (quietHabits as readonly string[]).includes(habit))
+  const craftHabit = id.habits?.some((habit) => (craftHabits as readonly string[]).includes(habit))
+  return {
+    company:
+      id.values.includes('Fellowship') || id.facets.Warmth >= 64
+        ? 1
+        : id.values.includes('Privacy') || id.facets.Warmth <= 36
+          ? -1
+          : 0,
+    quiet: id.values.includes('Privacy') || id.likes.includes('quiet evenings') || quietHabit ? 1 : 0,
+    mastery:
+      id.values.includes('Craft') ||
+      id.likes.includes('the workshop') ||
+      id.likes.includes('target practice') ||
+      craftHabit
+        ? 1
+        : 0,
+    purpose:
+      id.values.includes('Courage') || id.values.includes('Loyalty') || id.values.includes('Fairness')
+        ? 1
+        : 0,
+  }
+}
+
 export function tasteFriction(a: Identity, b: Identity) {
   return a.likes.includes(b.dislike) || b.likes.includes(a.dislike)
 }
@@ -279,6 +327,7 @@ export function compatibility(s: Soldier, v: Soldier, seed = 0) {
   let n = 0
   if (sharedValue(a, b)) n += 7
   if (sharedTaste(a, b)) n += 5 + Math.round((a.facets.Curiosity - 50) * 0.06)
+  if (sharedHabit(a, b)) n += 3
   if (tasteFriction(a, b)) n -= 6
   if (valueClash(a, b)) n -= 5
   const warmth = (a.facets.Warmth + b.facets.Warmth) / 2
@@ -324,17 +373,23 @@ export function needBias(s: Soldier, need: 'Company' | 'Quiet' | 'Mastery' | 'Pu
     let n = 0
     if (id.values.includes('Fellowship')) n += 1
     if (id.facets.Warmth >= 64) n += 1
+    if (id.habits?.some((habit) => (companyHabits as readonly string[]).includes(habit))) n += 1
     if (id.values.includes('Privacy')) n -= 1
     if (id.facets.Warmth <= 36) n -= 1
     return n
   }
   if (need === 'Quiet')
-    return id.values.includes('Privacy') || id.likes.includes('quiet evenings') ? 1 : 0
+    return id.values.includes('Privacy') ||
+      id.likes.includes('quiet evenings') ||
+      id.habits?.some((habit) => (quietHabits as readonly string[]).includes(habit))
+      ? 1
+      : 0
   if (need === 'Mastery')
     return id.values.includes('Craft') ||
       id.likes.includes('the workshop') ||
       id.likes.includes('target practice') ||
-      id.likes.includes('radio repair')
+      id.likes.includes('radio repair') ||
+      id.habits?.some((habit) => (craftHabits as readonly string[]).includes(habit))
       ? 1
       : 0
   return id.values.includes('Loyalty') ||
@@ -366,7 +421,8 @@ export function innerLife(s: Soldier, seed = 0) {
     notes.push('He asks after other people’s work, homes and unfinished stories.')
   else if (id.facets.Curiosity <= 38) notes.push('He does not press a man for more than he offers.')
   notes.push('When the day is hard, he reaches first for ' + id.likes[0] + '.')
-  if (id.habits) notes.push('In quieter hours he keeps to ' + id.habits[0] + ' and ' + id.habits[1] + '.')
+  if (id.habits)
+    notes.push('In quieter hours he keeps to ' + id.habits[0] + ' and ' + id.habits[1] + '.')
   if (id.facets.Warmth >= 50 && id.facets.Warmth < 62)
     notes.push('He will sit with a man he knows, and wait to be asked by a stranger.')
   if (id.facets.Pride >= 50 && id.facets.Pride < 62)
@@ -403,8 +459,7 @@ export function distressManner(s: Soldier, seed = 0) {
     return held + ' He puts his hands to ' + habit + ' until the day loosens.'
   if (habit === 'puzzles' || habit === 'boot care' || habit === 'pocket knives')
     return held + ' He goes back to ' + habit + ' when talk will not help.'
-  if (habit === 'football')
-    return held + ' He would rather kick a ball about than sit with the day.'
+  if (habit === 'football') return held + ' He would rather kick a ball about than sit with the day.'
   if (id.values.includes('Fairness') && !held.includes('squarely'))
     return held + ' He still wants to know who was treated squarely.'
   if (id.values.includes('Loyalty') && !held.includes('stood with him'))

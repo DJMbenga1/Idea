@@ -12,9 +12,11 @@ import {
   compatibility,
   describeImpression,
   hearsayPull,
+  distressLean,
   identityOf,
   keepsakePull,
   needBias,
+  sharedHabit,
   sharedTaste,
   sharedValue,
   shiftFacet,
@@ -521,6 +523,21 @@ export function shareTable(c: Company, a: Soldier, b: Soldier, day: number, grou
   ]) {
     confide(c, s, v, day)
     fulfil(c, s, day, 'Company', 38, 'Shared a table with ' + last(v) + '.')
+    if (s.outlook?.strain) {
+      const lean = distressLean(s, c.seed)
+      const relief = lean.company > 0 ? 4 : lean.company < 0 ? 1 : 2
+      const before = s.outlook.strain
+      s.outlook.strain = Math.max(0, before - relief)
+      if (before !== s.outlook.strain)
+        write(
+          c,
+          s,
+          day,
+          'Eased at the table · ' + last(v),
+          'Strain ' + before + ' → ' + s.outlook.strain + '.',
+          v.id,
+        )
+    }
     write(c, s, day, 'After supper · ' + last(v), supperLine(keep(c, s), s, v, day, c.seed), v.id)
     saveSeat(c, s, v, day)
   }
@@ -548,7 +565,7 @@ function season(c: Company, s: Soldier, v: Soldier, day: number) {
     if (!shiftFacet(s, c.seed, k, amount)) return
     write(c, s, day, 'Manner · ' + k, line, v.id)
   }
-  if (sharedTaste(self, other) || sharedValue(self, other))
+  if (sharedTaste(self, other) || sharedValue(self, other) || sharedHabit(self, other))
     move('Warmth', 1, 'Sitting with ' + last(v) + ' left him a little more open.')
   else if (tasteFriction(self, other) && self.facets.Pride >= 55)
     move('Pride', 1, last(v) + ' rubbed him the wrong way. He kept score of it.')
@@ -578,6 +595,8 @@ function keepTable(c: Company, s: Soldier, v: Soldier, day: number) {
     other = identityOf(v, c.seed)
   const taste = sharedTaste(self, other)
   if (taste) keepMemory(c, s, v.id, day, 'Shared taste', 'We keep coming back to ' + taste + '.', 2)
+  const habit = sharedHabit(self, other)
+  if (habit) keepMemory(c, s, v.id, day, 'Shared habit', 'We both keep to ' + habit + '.', 2)
   if (self.likes.includes(other.dislike))
     keepMemory(
       c,
@@ -802,8 +821,14 @@ export function livedThrough(c: Company, field: Unit[], rows: Result[]) {
     inherit(c, s)
     if (!u || !u.social || !u.reflection) continue
     const raw = u.reflection
-    if (raw.peak >= 55 || u.breakdowns || raw.pinned >= 3 || raw.alone)
+    if (raw.peak >= 55 || u.breakdowns || raw.pinned >= 3 || raw.alone) {
       write(c, s, c.day, 'After the fight', '“' + afterFight(s, c.seed, raw.peak, !!u.breakdowns) + '”')
+      const lean = distressLean(s, c.seed)
+      if (lean.company > 0) change(l, 'Company', 14)
+      if (lean.company < 0 || lean.quiet) change(l, 'Quiet', 12)
+      if (lean.mastery) change(l, 'Mastery', 10)
+      if (lean.purpose) change(l, 'Purpose', 8)
+    }
     change(l, 'Quiet', Math.min(37, Math.round(raw.peak * 0.25 + raw.pinned + u.breakdowns * 11)))
     if (u.jams) change(l, 'Mastery', 25)
     if (raw.alone) change(l, 'Company', 15)
@@ -1044,6 +1069,7 @@ function kindness(c: Company, s: Soldier, day: number, helped: Set<number>) {
     const score =
       (v.outlook?.strain ?? 0) +
       affinity(s, v.id) / 2 +
+      (identityOf(s, c.seed).facets.Warmth - 50) * 0.2 +
       (l.vow?.peer === v.id ? 30 : 0) +
       (v.days ? 20 : 0)
     return [{ v, motive, score }] as const
@@ -1087,7 +1113,14 @@ function kindness(c: Company, s: Soldier, day: number, helped: Set<number>) {
 }
 function pursue(c: Company, s: Soldier, day: number, helped: Set<number>) {
   const l = keep(c, s)
-  const pull = (k: Need) => desire(s, l, k) + needBias(s, k, c.seed) * 4
+  const strain = s.outlook?.strain ?? 0
+  const lean = distressLean(s, c.seed)
+  const pull = (k: Need) =>
+    desire(s, l, k) +
+    needBias(s, k, c.seed) * 4 +
+    (strain >= 20 && k === 'Quiet' ? lean.quiet * 8 : 0) +
+    (strain >= 20 && k === 'Company' ? lean.company * 8 : 0) +
+    (strain >= 20 && k === 'Mastery' ? lean.mastery * 6 : 0)
   const choices = needs.slice().sort((a, b) => pull(b) - pull(a))
   if (choices[0] === 'Company') {
     const pool = privateTime.Company
@@ -1105,6 +1138,12 @@ function pursue(c: Company, s: Soldier, day: number, helped: Set<number>) {
     // Reflection can take the edge off but does not count as actually helping.
     change(l, k, -22)
   } else fulfil(c, s, day, k, 36, title + '.')
+  if (s.outlook?.strain && ((k === 'Quiet' && lean.quiet) || (k === 'Mastery' && lean.mastery))) {
+    const before = s.outlook.strain
+    s.outlook.strain = Math.max(0, before - 3)
+    if (before !== s.outlook.strain)
+      write(c, s, day, 'Put the day down', 'Strain ' + before + ' → ' + s.outlook.strain + '.')
+  }
   write(c, s, day, title, '“' + text + '”')
 }
 function pressure(c: Company, s: Soldier, day: number) {
@@ -1218,6 +1257,8 @@ export function evenings(
           patient(v) || (l.custom?.uses && !keep(c, v).custom) ? desire(s, l, 'Purpose') : 0,
         )
         const self = identityOf(s, c.seed)
+        const strain = s.outlook?.strain ?? 0
+        const lean = distressLean(s, c.seed)
         return (
           wanting +
           (groups ? socialPull(c, s, v) : 0) +
@@ -1226,6 +1267,7 @@ export function evenings(
           hearsayPull(l.impressions, v.id, self) * 0.35 +
           keepsakePull(l.keepsakes, v.id) * 0.35 +
           (self.facets.Warmth - 50) * 0.04 +
+          (strain >= 20 ? lean.company * Math.min(12, Math.round(strain / 4)) : 0) +
           (reputation(s, v.id) - 50) * 0.24 -
           (recent ? 25 : 0) -
           Math.max(22, desire(s, l, 'Quiet') * 0.85, desire(s, l, 'Mastery') * 0.8)
