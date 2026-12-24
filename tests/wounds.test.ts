@@ -21,7 +21,7 @@ function wound(part: Wound['part'], extra: Partial<Wound> = {}): Wound {
 }
 
 test('v0.33.0 treats one wound per dressing and leaves the other wound open', () => {
-  const b = new Battle(toPlan(defaults()), campaignRules)
+  const b = new Battle(toPlan(defaults()), '0.33.0')
   const u = b.allies[0]
   u.wounds = [
     wound('arm', { limb: 'left arm', bleed: 1.1 }),

@@ -161,6 +161,25 @@ export function createMind() {
     shelter: undefined as Box | undefined,
     nextPatrol: 0,
     patrol: 0,
+    voiceHeard: 0,
+    heardVoice: undefined as
+      | {
+          line: string
+          x: number
+          y: number
+          at: number
+          until: number
+          ally: boolean
+          from: number
+        }
+      | undefined,
+    doorCheck: undefined as
+      | { x: number; y: number; until: number; opened?: boolean; reason: string }
+      | undefined,
+    fireteam: undefined as { lead: number; mate: number; watch: boolean } | undefined,
+    intent: undefined as 'Bound' | 'Base of fire' | 'Flank' | 'Break' | undefined,
+    unwillingUntil: 0,
+    sector: undefined as { angle: number; half: number } | undefined,
   }
 }
 export const tag = (c: Contact) => '#' + String(c.number).padStart(2, '0')
@@ -341,6 +360,19 @@ function noise(
     u.mind.heard.unshift({ ...point, origin: fix(b, u), time: b.time, cue, error, muffled, rain })
     if (u.mind.heard.length > 6) u.mind.heard.pop()
   }
+}
+// A shout supplies an estimated place and a cue. It never identifies the speaker
+// unless the listener already has a visual fix.
+export function hearCue(
+  b: Battle,
+  u: Unit,
+  from: Point,
+  cue: string,
+  range: number,
+  muffled: boolean,
+  rain = false,
+) {
+  noise(b, u, from, cue, range, muffled, rain)
 }
 export function hearDoor(b: Battle, opener: Unit, door: Box) {
   if (b.revision < 18) return

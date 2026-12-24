@@ -27,6 +27,7 @@ import { weaponFamily, clamp, last, weapons, type Temperament } from './model'
 import { condition } from './care'
 import { rememberDuring, applyHabit, signed, rapport } from './social'
 import { bearing, certainty, currentContact, experience, note, tag, type Option } from './perception'
+import { heardLook } from './hearing'
 import type { Battle, Unit } from './sim'
 
 export const personalities: Record<Temperament, string> = {
@@ -973,6 +974,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
 
 export function lookAt(b: Battle, u: Unit) {
   if (u.target) return u.target
+  const heard = b.revision >= 59 ? heardLook(u, b.time) : undefined
+  if (heard && !u.mind.team.covering) return heard
   const t = u.mind.team
   if (t.covering != null) {
     const call = b.signals[t.covering]
