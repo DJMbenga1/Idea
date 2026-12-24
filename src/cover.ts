@@ -549,5 +549,22 @@ function review(b: Battle, u: Unit, options: Shelter[]) {
     choices,
     accepted: false,
   }
-  return options[0]
+  if (b.revision < 59 || options.length < 2) return options[0]
+  const best = options[0]
+  const green = experience(u) < 0.28
+  const hurried = u.human.fear > 42 || u.stress > 48 || !!u.pinned || u.human.exhaustion > 55
+  const threatened = hurried || !!currentContact(u) || !!underFire(b, u)
+  if (!threatened) return best
+  // Under pressure a soldier takes the first adequate hole. Temperament still
+  // decides among calm choices: cautious men keep the cheaper stop, assertive
+  // men accept a nearer one.
+  if (hurried) {
+    return options.slice().sort((a, c) => a.length - c.length || a.cost - c.cost)[0]
+  }
+  if (u.trait === 'Cautious' || u.trait === 'Methodical') return best
+  const slack =
+    Math.max(1.2, Math.abs(best.cost) * (u.trait === 'Assertive' ? 0.28 : 0.18)) + (green ? 1.4 : 0)
+  const good = options.filter((o) => o.cost <= best.cost + slack)
+  good.sort((a, c) => a.length - c.length || a.cost - c.cost)
+  return good[0]
 }
