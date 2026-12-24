@@ -910,6 +910,9 @@ throw.
 After contact, an elimination search follows last-seen ground, a witnessed fall, and uncleared
 rooms or windows. The search uses the soldier’s own observations. It does not read the enemy roster.
 
+A spent or frightened man can refuse a bound and stay down. He needs a named teammate or the
+leader to call him forward. The rest of the squad can still move.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad

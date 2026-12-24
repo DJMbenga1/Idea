@@ -629,6 +629,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             ? 12
             : 0,
         'Leader intent': intentAdvance(b, u),
+        Unwilling: unwilling(b, u) && !namedUrge(b, u) ? -28 : 0,
       },
     )
   }
@@ -745,6 +746,14 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       Fatigue: u.fatigue * 0.93,
     })
   }
+  if (unwilling(b, u) && !namedUrge(b, u) && !fire) {
+    const need = urgeName(b, u)
+    m.unwillingUntil = now + 2.2
+    add('Stay down', 'Too spent or frightened to bound. Waiting for ' + need + ' to call him forward.', {
+      Unwilling: 82,
+      Fatigue: u.fatigue * 0.2,
+    })
+  } else if (b.revision >= 59) m.unwillingUntil = 0
   add(
     'Hold position',
     waitForAmmo
@@ -1066,6 +1075,31 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   }
 }
 
+function unwilling(b: Battle, u: Unit) {
+  return (
+    b.revision >= 59 &&
+    b.mode(u) !== 'Hold' &&
+    (u.fatigue > 72 || u.human.fear > 48 || u.human.exhaustion > 55)
+  )
+}
+
+function urgeName(b: Battle, u: Unit) {
+  const leader = b.units.find((v) => v.side === u.side && v.s.id === u.squad.commander && !v.down)
+  if (leader && leader !== u) return last(leader.s)
+  const mate = u.mind.allies[0]
+  return mate ? mate.name : 'a teammate'
+}
+
+function namedUrge(b: Battle, u: Unit) {
+  if (b.revision < 59) return false
+  return b.units.some((v) => {
+    if (v === u || v.side !== u.side || v.down || v.reserve || distance(u, v) > 8) return false
+    const known = distance(u, v) < 5 || u.mind.allies.some((a) => a.id === v.s.id)
+    if (!known) return false
+    return v.moving
+  })
+}
+
 function intentAdvance(b: Battle, u: Unit) {
   const intent = u.mind.intent
   if (
@@ -1382,6 +1416,12 @@ export function intention(b: Battle, u: Unit) {
     return {
       title: 'Fireteam watch',
       reason: 'Hold this lane while the pair partner works the contact.',
+    }
+  if (b.revision >= 59 && b.time < u.mind.unwillingUntil && !u.moving)
+    return {
+      title: 'Stay down',
+      reason:
+        'Too spent or frightened to bound. Waiting for ' + urgeName(b, u) + ' to call him forward.',
     }
   if (u.mind.yieldSince >= 0 && b.time - u.mind.yieldSince > 0.16)
     return {
