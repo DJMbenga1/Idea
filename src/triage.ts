@@ -2,11 +2,18 @@ import { loyalty } from './resolve'
 import { timecode, last } from './model'
 import { distance } from './arena'
 import type { Battle, Unit } from './sim'
-import { markWound, woundCareRevision } from './wounds'
+import {
+  markWound,
+  openWounds,
+  usesWoundCare,
+  woundCareRevision,
+  woundControlRevision,
+  woundDepthRevision,
+} from './wounds'
 
 export const criticalBlood = 35
 export function needsAid(p: Unit) {
-  const open = p.wounds.some((w) => w.care != null) && p.wounds.some((w) => w.care === 'open')
+  const open = usesWoundCare(p) ? openWounds(p).length > 0 : p.wounds.some((w) => w.care === 'open')
   return (
     p.down &&
     !p.reserve &&
@@ -80,7 +87,9 @@ function initialCasualty(p: Unit, bleeding: number, blood: number, fell: number)
   })
 }
 function markDrillWounds(b: Battle, p: Unit) {
-  if (b.revision >= woundCareRevision) for (const w of p.wounds) markWound(w)
+  if (b.revision >= woundCareRevision)
+    for (const w of p.wounds)
+      markWound(w, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
 }
 
 // Start beside a wounded squadmate in the open. Contact, requests, choice

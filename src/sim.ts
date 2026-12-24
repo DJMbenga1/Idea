@@ -111,7 +111,14 @@ import { createMind, maintain, note, reaction, type Message, type Source } from 
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
 import { assess, impairment, treat, type Aid, type Wound } from './care'
-import { markWound, tendInfection } from './wounds'
+import {
+  markWound,
+  slipDressings,
+  startingBlood,
+  tendInfection,
+  woundControlRevision,
+  woundDepthRevision,
+} from './wounds'
 import { generateLooks } from './wardrobe'
 import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
@@ -748,7 +755,9 @@ export class Battle {
           this.revision < 29,
         )
         strand(p, i)
-        if (this.revision >= 58) for (const w of p.wounds) markWound(w)
+        if (this.revision >= 58)
+          for (const w of p.wounds)
+            markWound(w, this.revision >= woundDepthRevision, this.revision >= woundControlRevision)
         if (mission.task) Object.assign(p, beacon(mission, i))
         this.crew.push(p)
         this.units.push(p)
@@ -774,6 +783,7 @@ export class Battle {
     for (const u of this.units) {
       if (openBattles(rules) && (!u.side || plan.adversary) && u.convoyIndex == null)
         u.preparation = plan.preparations?.[u.s.id]
+      if (this.revision >= woundDepthRevision) u.blood = startingBlood(u.s)
       if (this.revision >= 42) u.mind.headTurn = 0
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s, this.revision >= 24)
@@ -1047,6 +1057,8 @@ export class Battle {
     if (u.reflection) observePressure(u, dt)
     if (this.revision >= 12) recover(this, u, dt)
     if (this.revision >= 58) tendInfection(u, dt, this.time)
+    if (this.revision >= woundDepthRevision && slipDressings(u, dt, this.time))
+      this.log(this.name(u) + ' · Dressing slipped', 'bad', u)
     settleWeapon(u, dt)
     const mode = this.mode(u)
     const leader = this.commander(u.side)

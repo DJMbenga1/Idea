@@ -27,7 +27,14 @@ import { noticeCasualty, observeFall } from './perception'
 import { coverStrike } from './firePressure'
 import { react } from './tactics'
 import { cancelAid, bloodLossRate } from './care'
-import { markWound, woundCareRevision } from './wounds'
+import {
+  markWound,
+  remainingBleed,
+  reopenDressed,
+  woundCareRevision,
+  woundControlRevision,
+  woundDepthRevision,
+} from './wounds'
 import type { Battle, Unit, Round } from './sim'
 
 export type Impact = Point & {
@@ -268,10 +275,12 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     dressed: false,
     angle: u.threatAngle,
   })
-  if (b.revision >= woundCareRevision) markWound(u.wounds.at(-1)!)
+  if (b.revision >= woundCareRevision)
+    markWound(u.wounds.at(-1)!, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
   const injury = u.wounds.at(-1)!
+  if (b.revision >= woundDepthRevision) reopenDressed(u, part)
   recordInjury(b, u, injury, r)
-  u.bleeding += bleed
+  u.bleeding = b.revision >= woundDepthRevision ? remainingBleed(u) : u.bleeding + bleed
   const type = armor ? 'armor' : 'blood'
   b.effects.push({
     type,
