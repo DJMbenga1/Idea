@@ -1,3 +1,4 @@
+import { fieldWeights } from './identity'
 import { relation, acted, rivalry } from './resolve'
 import { personalWeights, actingOn, practice, stoodBy } from './convictions'
 import { checkingFlank, travelDirection } from './attention'
@@ -258,6 +259,18 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     )
       factors.Clique = 9
     if (weighMemories) personalWeights(u, title, factors, watchPlan?.ally)
+    if (weighMemories) {
+      const peerId = title === 'Watch teammate' ? watchPlan?.ally : undefined
+      const peer = peerId == null ? undefined : b.units.find((v) => v.s.id === peerId)
+      fieldWeights(
+        b.revision,
+        u.s,
+        title,
+        factors,
+        peer?.s,
+        peerId == null ? 0 : (u.mind.allies.find((a) => a.id === peerId)?.bond ?? 0),
+      )
+    }
     if (weighMemories)
       memoryPriorities(b, u, title, factors, !!contact && !support && !danger && mode !== 'Hold')
     const concern = u.human.concern

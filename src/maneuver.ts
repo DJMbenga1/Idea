@@ -109,7 +109,7 @@ export function planManeuver(b: Battle, u: Unit, call: TeamCall): Leg | undefine
     axis = lane(call.origin, contact)
   const next = b.paths.find(u, u.goal)[0]
   if (!next) return
-  const pace = crossingPace(u)
+  const pace = crossingPace(u, b.revision)
   const speed = (2 + u.s.stats.Fitness * 0.06) * (1 - u.fatigue * 0.004) * (1 - u.pain * 0.003)
   const reach = Math.min(5.5 + pace * 1.65, (call.until - b.time - 0.3) * speed * 0.83)
   if (reach < 1.6) return

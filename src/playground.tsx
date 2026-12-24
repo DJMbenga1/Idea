@@ -7,6 +7,7 @@ import { sites, type Site } from './sites'
 import { canBuild, playable, terrainFor } from './terrain'
 import { FieldReview } from './fieldReview'
 import { fieldReport } from './warfare'
+import { makeIdentity } from './identity'
 import { patterns, recentPattern, responses } from './outlook'
 import { drillNames, stages } from './drills'
 import { routines, linkText } from './links'
@@ -1129,7 +1130,9 @@ function SoldierReport({
           <h3>{u.s.name}</h3>
           <p>
             {teamName[u.side]} · {u.trait} ·{' '}
-            {u.drawn === 'sidearm' && u.sidearm ? sidearmOf(u.sidearm.model).name : weapons[u.s.gun].name}
+            {u.drawn === 'sidearm' && u.sidearm
+              ? sidearmOf(u.sidearm.model).name
+              : weapons[u.s.gun].name}
           </p>
         </div>
       </div>
@@ -1573,9 +1576,16 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
       for (const team of [base.team, base.adversary!.team])
         for (const s of team) if (s.outlook?.traces.some((t) => recentPattern(t.kind))) delete s.outlook
     if (readiness) applyReadiness(settings, base)
-    return warfareRules(version) && tier
-      ? fieldExercise(base, tier, settings.site, settings.assignment, version)
-      : base
+    const plan =
+      warfareRules(version) && tier
+        ? fieldExercise(base, tier, settings.site, settings.assignment, version)
+        : base
+    // Playground soldiers have no company file. Give the current rules a stable
+    // manner so the same facets that campaign briefings freeze can act here too.
+    if (warfareRules(version) && warfareVersions[version].revision >= 61)
+      for (const s of [...plan.team, ...(plan.adversary?.team ?? [])])
+        s.identity ??= makeIdentity(s, plan.mission.seed)
+    return plan
   }
   const plan = setupPlan(setup)
   function preset(drill: PlaygroundSetup) {
@@ -1756,7 +1766,13 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Sidearms and grenades</option>
+                  <option value={campaignRules}>v{campaignRules} — Lasting wounds</option>
+                  <option value="0.36.0">v0.36.0 — Manner in the field</option>
+                  <option value="0.35.0">v0.35.0 — Wound control</option>
+                  <option value="0.34.0">v0.34.0 — Wound aftercare</option>
+                  <option value="0.33.0">v0.33.0 — Individual wound care</option>
+                  <option value="0.32.0">v0.32.0 — Personal identity</option>
+                  <option value="0.31.0">v0.31.0 — Sidearms and grenades</option>
                   <option value="0.30.0">v0.30.0 — Speaking up</option>
                   <option value="0.29.0">v0.29.0 — Wait for fire</option>
                   <option value="0.28.0">v0.28.0 — Friendly fire</option>

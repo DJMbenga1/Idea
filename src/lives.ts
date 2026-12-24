@@ -8,6 +8,26 @@ import { service } from './history'
 import { shiftCharacter } from './growth'
 import { clamp, date, last, random, type Soldier } from './model'
 import { affinity, reputation, signed } from './social'
+import {
+  compatibility,
+  describeImpression,
+  hearsayPull,
+  distressLean,
+  identityOf,
+  keepsakePull,
+  needBias,
+  sharedHabit,
+  sharedTaste,
+  sharedValue,
+  shiftFacet,
+  notableFacet,
+  supperTalk,
+  tasteFriction,
+  valueClash,
+  type Impression,
+  type Keepsake,
+  type MemoryKind,
+} from './identity'
 import type { Unit } from './sim'
 
 export const customs = {
@@ -75,6 +95,8 @@ export type Life = {
   unfinished?: { owner: number; day: number; need: Need }[]
   heirlooms?: string[]
   tales: Tale[]
+  impressions?: Impression[]
+  keepsakes?: Keepsake[]
   log: JournalRow[]
   habit?: Need
   runs: number
@@ -235,12 +257,63 @@ function story(c: Company, a: Soldier, b: Soldier, day: number) {
       !known.some((v) => v.subject === t.subject && (direct(b, v) || v.day >= t.day)),
   )
 }
+function notice(c: Company, observer: Soldier, subject: Soldier, day: number) {
+  const id = identityOf(subject, c.seed)
+  const facet = notableFacet(id)
+  const high = id.facets[facet] >= 50
+  const life = keep(c, observer)
+  const row: Impression = { peer: subject.id, facet, high, day, via: [observer.id] }
+  life.impressions = [row, ...(life.impressions ?? []).filter((v) => v.peer !== subject.id)].slice(0, 8)
+}
+function heardOf(c: Company, a: Soldier, b: Soldier, day: number) {
+  const known = keep(c, b).impressions ?? []
+  return (keep(c, a).impressions ?? []).find(
+    (row) =>
+      row.peer !== b.id &&
+      row.via.length < 3 &&
+      !row.via.includes(b.id) &&
+      day - row.day <= 14 &&
+      c.team.some((v) => v.id === row.peer) &&
+      !known.some((v) => v.peer === row.peer && v.via.length === 1),
+  )
+}
+function passImpression(c: Company, a: Soldier, b: Soldier, row: Impression, day: number) {
+  const trust = reputation(b, a.id)
+  const claim = describeImpression((id) => who(c, id), row)
+  if (trust < 42 || identityOf(b, c.seed).facets.Curiosity < 38) {
+    write(
+      c,
+      b,
+      day,
+      'Kept his own counsel',
+      last(a) + ' said ' + claim + '. “I’ll make up my own mind when I’ve sat with him.”',
+      a.id,
+    )
+    return
+  }
+  const news = { ...row, via: [...row.via, b.id] }
+  const life = keep(c, b)
+  life.impressions = [news, ...(life.impressions ?? []).filter((v) => v.peer !== row.peer)].slice(0, 8)
+  write(c, b, day, 'Word about ' + who(c, row.peer), last(a) + ' said ' + claim + '.', a.id)
+}
 function passStory(c: Company, a: Soldier, b: Soldier, t: Tale, day: number) {
   const trust = reputation(b, a.id)
   const loyalty = affinity(b, t.subject)
   const bias = (positive(t.act) ? 1 : -1) * Math.floor(loyalty / 12)
+  const held = identityOf(b, c.seed).values
+  const creed =
+    (held.includes('Courage') &&
+    (t.act === 'Cover held' || t.act === 'Carried out' || t.act === 'Cover lost')
+      ? positive(t.act)
+        ? 1
+        : -1
+      : 0) +
+    (held.includes('Fairness') && (t.act === 'Friendly fire' || t.act === 'Cover lost') ? -1 : 0) +
+    (held.includes('Loyalty') && affinity(b, t.subject) >= 40 ? (positive(t.act) ? 1 : -1) : 0)
   const force =
-    Math.round((trust - 25) / 8 + (b.character!.Cooperation - 50) / 20 + bias) - (t.via.length - 1) * 2
+    Math.round((trust - 25) / 8 + (b.character!.Cooperation - 50) / 20 + bias) -
+    (t.via.length - 1) * 2 +
+    creed
   const claim = describeTale(c, t)
   if (force < 2 || trust < 40) {
     write(
@@ -353,7 +426,10 @@ function leftOut(
   const l = keep(c, s),
     regular = l.regular
   if (regular?.peer !== neighbour.id || l.wants.Company < 50 || regular.last >= day - 1) return
-  const jealousy = s.character!.Sensitivity + Math.min(40, l.wants.Company - 45)
+  const jealousy =
+    s.character!.Sensitivity +
+    Math.min(40, l.wants.Company - 45) +
+    (identityOf(s, c.seed).facets.Pride >= 64 ? 6 : 0)
   if (jealousy < 75) return
   const h = service(s)
   const before = h.resentment[neighbour.id] ?? 0
@@ -433,6 +509,16 @@ export function shareTable(c: Company, a: Soldier, b: Soldier, day: number, grou
     ba = story(c, b, a, day)
   if (ab) passStory(c, a, b, ab, day)
   if (ba) passStory(c, b, a, ba, day)
+  const heardA = heardOf(c, a, b, day),
+    heardB = heardOf(c, b, a, day)
+  if (heardA) passImpression(c, a, b, heardA, day)
+  if (heardB) passImpression(c, b, a, heardB, day)
+  notice(c, a, b, day)
+  notice(c, b, a, day)
+  season(c, a, b, day)
+  season(c, b, a, day)
+  keepTable(c, a, b, day)
+  keepTable(c, b, a, day)
   if (!teach(c, a, b, day)) teach(c, b, a, day)
   for (const [s, v] of [
     [a, b],
@@ -440,7 +526,22 @@ export function shareTable(c: Company, a: Soldier, b: Soldier, day: number, grou
   ]) {
     confide(c, s, v, day)
     fulfil(c, s, day, 'Company', 38, 'Shared a table with ' + last(v) + '.')
-    write(c, s, day, 'After supper · ' + last(v), supperLine(keep(c, s), s, v, day), v.id)
+    if (s.outlook?.strain) {
+      const lean = distressLean(s, c.seed)
+      const relief = lean.company > 0 ? 4 : lean.company < 0 ? 1 : 2
+      const before = s.outlook.strain
+      s.outlook.strain = Math.max(0, before - relief)
+      if (before !== s.outlook.strain)
+        write(
+          c,
+          s,
+          day,
+          'Eased at the table · ' + last(v),
+          'Strain ' + before + ' → ' + s.outlook.strain + '.',
+          v.id,
+        )
+    }
+    write(c, s, day, 'After supper · ' + last(v), supperLine(keep(c, s), s, v, day, c.seed), v.id)
     saveSeat(c, s, v, day)
   }
 }
@@ -459,15 +560,108 @@ function freshLine(l: Life, lines: string[], offset: number) {
   }
   return best
 }
-function supperLine(l: Life, s: Soldier, v: Soldier, day: number) {
-  const lines =
-    affinity(s, v.id) > 40
+function season(c: Company, s: Soldier, v: Soldier, day: number) {
+  if ((day + s.id + v.id) % 3) return
+  const self = identityOf(s, c.seed),
+    other = identityOf(v, c.seed)
+  const move = (k: Parameters<typeof shiftFacet>[2], amount: number, line: string) => {
+    if (!shiftFacet(s, c.seed, k, amount)) return
+    write(c, s, day, 'Manner · ' + k, line, v.id)
+  }
+  if (sharedTaste(self, other) || sharedValue(self, other) || sharedHabit(self, other))
+    move('Warmth', 1, 'Sitting with ' + last(v) + ' left him a little more open.')
+  else if (tasteFriction(self, other) && self.facets.Pride >= 55)
+    move('Pride', 1, last(v) + ' rubbed him the wrong way. He kept score of it.')
+  if (self.facets.Curiosity >= 50)
+    move('Curiosity', 1, 'He asked after ' + last(v) + ' and kept the answer.')
+  if (other.facets.Candor >= 66 && self.facets.Candor < 70)
+    move('Candor', 1, last(v) + ' said the plain thing. He found himself answering in kind.')
+}
+function keepMemory(
+  c: Company,
+  s: Soldier,
+  peer: number,
+  day: number,
+  kind: MemoryKind,
+  detail: string,
+  weight: number,
+) {
+  const l = keep(c, s)
+  const old = l.keepsakes?.find((row) => row.peer === peer && row.kind === kind)
+  const row: Keepsake = { peer, kind, detail, day, weight }
+  l.keepsakes = [row, ...(l.keepsakes ?? []).filter((v) => !(v.peer === peer && v.kind === kind))].slice(
+    0,
+    12,
+  )
+  if (!old) write(c, s, day, 'Kept · ' + who(c, peer), '“' + detail + '”', peer)
+}
+function keepTable(c: Company, s: Soldier, v: Soldier, day: number) {
+  const self = identityOf(s, c.seed),
+    other = identityOf(v, c.seed)
+  const taste = sharedTaste(self, other)
+  if (taste) keepMemory(c, s, v.id, day, 'Shared taste', 'We keep coming back to ' + taste + '.', 2)
+  const habit = sharedHabit(self, other)
+  if (habit) keepMemory(c, s, v.id, day, 'Shared habit', 'We both keep to ' + habit + '.', 2)
+  if (self.likes.includes(other.dislike))
+    keepMemory(
+      c,
+      s,
+      v.id,
+      day,
+      'Soured taste',
+      'He has little patience for ' + other.dislike + ', and I still like it.',
+      -2,
+    )
+  else if (other.likes.includes(self.dislike))
+    keepMemory(
+      c,
+      s,
+      v.id,
+      day,
+      'Soured taste',
+      'He started on ' + self.dislike + '. I stayed, and I remembered it.',
+      -2,
+    )
+  const value = sharedValue(self, other)
+  if (value) keepMemory(c, s, v.id, day, 'Shared value', 'We both hold ' + value.toLowerCase() + '.', 2)
+  const clash = valueClash(self, other)
+  if (clash) {
+    const mine = self.values.includes(clash[0]) ? clash[0] : clash[1]
+    const theirs = mine === clash[0] ? clash[1] : clash[0]
+    keepMemory(
+      c,
+      s,
+      v.id,
+      day,
+      'Crossed values',
+      'I hold ' + mine.toLowerCase() + '. He holds ' + theirs.toLowerCase() + '.',
+      -2,
+    )
+  }
+}
+function supperLine(l: Life, s: Soldier, v: Soldier, day: number, seed = 0) {
+  const personal = supperTalk(s, v, seed)
+  const kept = l.keepsakes?.find(
+    (row) => row.peer === v.id && (row.kind === 'Shared taste' || row.kind === 'Shared value'),
+  )
+  const lines = [
+    ...(kept ? [kept.detail] : []),
+    ...personal,
+    ...(affinity(s, v.id) > 40
       ? [
           'Halfway through I realised we’d been sitting in silence for ten minutes. I didn’t mind.',
           'He gave me the crisp bit off the bottom of the pan. He knows.',
           'We made plans for a Sunday neither of us is likely to get.',
           'I got as far as “Do you remember” and he was already laughing.',
           'It’s a relief to get halfway through a story and have somebody else finish it.',
+          'He saved me the chair by the stove without making a thing of it.',
+          'We talked about nothing useful and I slept better for it.',
+          'He asked after the letter I never finished. I told him the true bit.',
+          'I could have gone to my bunk. I stayed until the lamps went down.',
+          'He told me the part of the day he had not told the others.',
+          'We sat with the bad news until it was small enough to carry.',
+          'He asked if I wanted the truth or the easy version. I asked for the truth.',
+          'I said his name the way the others do. He noticed.',
         ]
       : [
           'I showed him where my old place was on the map. He’d been looking on the wrong sheet.',
@@ -477,7 +671,17 @@ function supperLine(l: Life, s: Soldier, v: Soldier, day: number) {
           'We had an argument about the proper way to cook an onion. Just what I needed.',
           'We drew the streets where we grew up in spilled salt. The cook made us sweep it up.',
           'He asked what I was like before I came here. I had to think a bit.',
-        ]
+          'He told me the name of the street he grew up on. I told him mine.',
+          'We compared the worst meal either of us had eaten in uniform.',
+          'He asked if I slept. I said yes. He let the lie stand.',
+          'We sat through the weather report as if it were news from home.',
+          'He lent me a pencil and never asked for it back.',
+          'We found one thing we both disliked and left the rest alone.',
+          'He asked where I was from. I gave him the short answer.',
+          'The talk stayed on the weather. That was enough for a first evening.',
+          'He passed the salt before I asked. We left it at that.',
+        ]),
+  ]
   return '“' + freshLine(l, lines, day + s.id * 7 + v.id * 3) + '”'
 }
 
@@ -534,8 +738,10 @@ function firstHand(c: Company, s: Soldier, u: Unit, field: Unit[], place: string
     if (Object.hasOwn(accounts, e.kind) && active(e.peer)) acts.set(e.peer, e.kind as Act)
   if (u.evacuatedBy != null && active(u.evacuatedBy)) acts.set(u.evacuatedBy, 'Carried out')
   for (const id of u.friendlyHits) if (active(id)) acts.set(id, 'Friendly fire')
-  for (const [subject, act] of acts)
+  for (const [subject, act] of acts) {
     remember(c, s, { act, day: c.day, via: [s.id], subject, place, weight: 0 })
+    judgeAct(c, s, subject, act, place)
+  }
   const owed = l.vow
   if (owed && owed.day < c.day && active(owed.peer)) {
     const mate = field.find((v) => v.s.id === owed.peer)!
@@ -575,6 +781,30 @@ function firstHand(c: Company, s: Soldier, u: Unit, field: Unit[], place: string
   else if (!l.vow && benefactor && benefactor[0] !== owed?.peer)
     obligation(c, s, 'Return the favour', benefactor[0])
 }
+function judgeAct(c: Company, s: Soldier, subject: number, act: Act, place: string) {
+  const held = identityOf(s, c.seed).values
+  const name = who(c, subject)
+  const note = (title: string, line: string, weight: number) => {
+    write(c, s, c.day, title + ' · ' + name, place + ' · “' + line + '”', subject)
+    keepMemory(c, s, subject, c.day, 'Field act', line, weight)
+  }
+  if (held.includes('Courage') && (act === 'Cover held' || act === 'Carried out'))
+    note('Judged by courage', 'He went forward. That still counts with me.', 3)
+  if (held.includes('Courage') && act === 'Cover lost')
+    note('Judged by courage', 'He left his cover. I will not forget that.', -3)
+  if (held.includes('Fairness') && (act === 'Friendly fire' || act === 'Cover lost'))
+    note('Judged by fairness', 'That was not a square thing to do.', -3)
+  if (held.includes('Loyalty') && positive(act) && affinity(s, subject) >= 40)
+    note('Judged by loyalty', 'He stood by the people who stood by him.', 2)
+  if (held.includes('Craft') && act === 'Report confirmed')
+    note('Judged by craft', 'The call was careful, and it proved right.', 2)
+  if (held.includes('Fellowship') && positive(act))
+    note('Judged by fellowship', 'He did not leave the rest of us to it.', 2)
+  if (identityOf(s, c.seed).facets.Candor >= 66 && act === 'Friendly fire')
+    note('Judged plainly', 'I saw whose round it was. I will say so.', -2)
+  if (identityOf(s, c.seed).facets.Steadfastness >= 64 && act === 'Cover lost')
+    note('Judged by steadiness', 'He left his place. I keep that.', -2)
+}
 
 // Settle only from the participant's own observations, once the roster and
 // actual outcome are known. This never runs while stepping or viewing a replay.
@@ -602,6 +832,16 @@ export function livedThrough(c: Company, field: Unit[], rows: Result[]) {
     inherit(c, s)
     if (!u || !u.social || !u.reflection) continue
     const raw = u.reflection
+    if (raw.peak >= 55 || u.breakdowns || raw.pinned >= 3 || raw.alone) {
+      write(c, s, c.day, 'After the fight', '“' + afterFight(s, c.seed, raw.peak, !!u.breakdowns) + '”')
+      const lean = distressLean(s, c.seed)
+      if (lean.company > 0) change(l, 'Company', 14)
+      if (lean.company < 0 || lean.quiet) change(l, 'Quiet', 12)
+      if (lean.mastery) change(l, 'Mastery', 10)
+      if (lean.purpose) change(l, 'Purpose', 8)
+      if (u.breakdowns) shiftFacet(s, c.seed, 'Warmth', -1)
+      else if (raw.peak >= 70) shiftFacet(s, c.seed, 'Steadfastness', 1)
+    }
     change(l, 'Quiet', Math.min(37, Math.round(raw.peak * 0.25 + raw.pinned + u.breakdowns * 11)))
     if (u.jams) change(l, 'Mastery', 25)
     if (raw.alone) change(l, 'Company', 15)
@@ -680,6 +920,14 @@ const privateTime: Record<Need, string[]> = {
     'I caught myself laughing at my own joke before I got to the end. Could use an audience.',
     'Stayed near the door a while in case anyone came by.',
     'I was going to ask someone to deal. I put the cards back.',
+    'Walked the yard twice hoping somebody would call me over.',
+    'Sat where I could see the door. Nobody I wanted came through it.',
+    'Started a letter and stopped when I realised I had nobody to read it to.',
+    'I offered to help with the washing up. The cook said the others had already done it.',
+    'I rehearsed a sentence I never got to say.',
+    'Left the lamp on in case somebody came looking. Nobody did.',
+    'I stood in the doorway of the mess until the talk moved on without me.',
+    'Counted the empty chairs and told myself it was only the hour.',
   ],
   Quiet: [
     'I shut the door and listened to the rain in the gutter until I could hear each drop.',
@@ -688,6 +936,14 @@ const privateTime: Record<Need, string[]> = {
     'I sat on the end of my bed and did absolutely nothing. It took some practice.',
     'Went through my pockets. Found an old ticket and spent the evening remembering the trip.',
     'There’s half an hour before the lamps go on when the whole yard is the colour of a photograph.',
+    'I counted the nails in the beam above my bunk until the talk in the next room died down.',
+    'Took my boots off and left them by the door so I would hear nobody coming.',
+    'Watched the stove settle. The last coal made a small sound and then the room was mine.',
+    'I walked to the fence and back without meeting anyone. That was the whole of the evening.',
+    'I folded the same shirt twice so my hands would have a job.',
+    'Sat with the door shut and listened until my own breathing slowed.',
+    'Wrote one true sentence and put the paper away.',
+    'I let the rain finish before I went back in.',
   ],
   Mastery: [
     'Put everything away in the dark. Then I found it all again by touch.',
@@ -696,6 +952,14 @@ const privateTime: Record<Need, string[]> = {
     'Took the loose stitch out of my sling and did it again. It sits flat now.',
     'Copied out the instructions in my own words. They’re a lot shorter now.',
     'Worked through the checks backwards. That’s how I found the one I’d been skipping.',
+    'Stripped the action on a cloth and named every part before I put it back.',
+    'Timed myself on a magazine change until the motion stopped feeling borrowed.',
+    'Drew the stoppage on a scrap of paper so I would see it sooner next time.',
+    'Sharpened the knife until the edge caught the lamp. Then I put it away.',
+    'Laid the kit out in the order I would need it if the lights went.',
+    'Practised the stoppage until the click stopped sounding like a verdict.',
+    'Rewound a dressing the way they taught us, then did it again slower.',
+    'I checked the sights against a nail in the wall until the picture sat still.',
   ],
   Purpose: [
     'I’ve made a list of jobs that would be worth coming here for. Keeping it folded up in my pocket.',
@@ -703,16 +967,70 @@ const privateTime: Record<Need, string[]> = {
     'I tried to think of something that’ll still be here after we leave.',
     'I used to know what to say when people asked me why I signed on.',
     'I’m keeping a tally of the days when we leave something standing.',
+    'Mended a strap for a man who had not asked. Left it on his bunk.',
+    'Wrote down the names of the places we held, so the day would not vanish.',
+    'Walked the stores and put back what somebody had left in the wrong bin.',
+    'I asked myself who would notice if I did the job properly. Then I did it anyway.',
+    'Copied the duty roster so the next man would not have to guess.',
+    'Sat with a man on the ward until he fell asleep. That was the job.',
+    'I put the map back where the others would find it in the dark.',
+    'Wrote the names of the living first. Then the rest.',
   ],
 }
-const breaking: Record<Need, string> = {
-  Company: 'I spent all day trying to get someone to notice I wasn’t speaking.',
-  Quiet: 'If one more man asks whether I’m all right I’ll give him the whole answer.',
-  Mastery: 'I’m going to do the checks again. I don’t trust myself to have done them.',
-  Purpose: 'I used to be able to look at the pay book and tell you why I was here.',
+const breaking: Record<Need, string[]> = {
+  Company: [
+    'I spent all day trying to get someone to notice I wasn’t speaking.',
+    'I kept a seat free and nobody took it.',
+    'If I go another night like this I will start talking to the stove.',
+    'I can hear them laughing through the wall. I am not in it.',
+    'Somebody has to notice. I am tired of being the one who waits.',
+  ],
+  Quiet: [
+    'If one more man asks whether I’m all right I’ll give him the whole answer.',
+    'There is nowhere left in this hut where a man can hear himself think.',
+    'I need one hour with the door shut or I will say something I cannot take back.',
+    'Every kindness today has felt like another question.',
+    'I am holding the day in my teeth. Do not ask me to smile.',
+  ],
+  Mastery: [
+    'I’m going to do the checks again. I don’t trust myself to have done them.',
+    'My hands know the drill. My head keeps asking if I skipped a step.',
+    'I would rather strip the rifle again than admit I am no longer sure of it.',
+    'If the kit fails me I have nothing left to trust.',
+    'I keep finding a fault that was not there yesterday.',
+  ],
+  Purpose: [
+    'I used to be able to look at the pay book and tell you why I was here.',
+    'The work still gets done. I cannot tell you what it is for.',
+    'If this is all the day amounts to, I want somebody to say so plainly.',
+    'I signed on for a reason. I cannot find it in this room.',
+    'Tell me the work mattered. I need to hear it from somebody else.',
+  ],
 }
-function strongestWant(l: Life) {
-  return needs.reduce((a, b) => (l.wants[b] > l.wants[a] ? b : a))
+function afterFight(s: Soldier, seed: number, peak: number, broke: boolean) {
+  const id = identityOf(s, seed)
+  if (broke) return 'I came apart out there. I would rather the others heard it from me.'
+  if (id.values.includes('Privacy')) return 'I kept the worst of it to myself. It is still here.'
+  if (id.facets.Warmth >= 64) return 'I wanted someone to ask how it went. Nobody did, so I sat with it.'
+  if (id.values.includes('Courage') && peak >= 70)
+    return 'I went forward. I am still asking myself whether that was enough.'
+  if (id.values.includes('Fairness')) return 'I keep going over who was left exposed and who was not.'
+  if (id.values.includes('Craft')) return 'I went back over the kit. The kit was not the trouble.'
+  if (id.values.includes('Loyalty')) return 'I counted heads on the way back and kept counting after.'
+  if (id.likes.includes('quiet evenings') || id.likes.includes('rain'))
+    return 'I need the room quiet before I can put the day down.'
+  if (id.habits?.includes('pipe smoke') || id.habits?.includes('woodsmoke'))
+    return 'I went outside until the smoke gave me something else to watch.'
+  if (id.habits?.includes('fishing') || id.habits?.includes('birds'))
+    return 'I kept looking for still water. There was none, so I sat with the noise.'
+  if (id.facets.Candor >= 64) return 'It went badly. I would rather say that than dress it up.'
+  if (id.facets.Pride >= 64) return 'I keep asking whether they saw me hesitate.'
+  if (peak >= 80) return 'I can still hear it. The yard is too ordinary for what just happened.'
+  return 'The fight is over. My hands have not been told yet.'
+}
+function strongestWant(c: Company, s: Soldier, l: Life) {
+  const score = (k: Need) => l.wants[k] + needBias(s, k, c.seed) * 3
+  return needs.reduce((a, b) => (score(b) > score(a) ? b : a))
 }
 function desire(s: Soldier, l: Life, k: Need) {
   const interest = l.unfinished?.[0]?.need === k ? 20 : project(s).steps[l.step] === k ? 15 : 0
@@ -764,6 +1082,7 @@ function kindness(c: Company, s: Soldier, day: number, helped: Set<number>) {
     const score =
       (v.outlook?.strain ?? 0) +
       affinity(s, v.id) / 2 +
+      (identityOf(s, c.seed).facets.Warmth - 50) * 0.2 +
       (l.vow?.peer === v.id ? 30 : 0) +
       (v.days ? 20 : 0)
     return [{ v, motive, score }] as const
@@ -807,7 +1126,15 @@ function kindness(c: Company, s: Soldier, day: number, helped: Set<number>) {
 }
 function pursue(c: Company, s: Soldier, day: number, helped: Set<number>) {
   const l = keep(c, s)
-  const choices = needs.slice().sort((a, b) => desire(s, l, b) - desire(s, l, a))
+  const strain = s.outlook?.strain ?? 0
+  const lean = distressLean(s, c.seed)
+  const pull = (k: Need) =>
+    desire(s, l, k) +
+    needBias(s, k, c.seed) * 4 +
+    (strain >= 20 && k === 'Quiet' ? lean.quiet * 8 : 0) +
+    (strain >= 20 && k === 'Company' ? lean.company * 8 : 0) +
+    (strain >= 20 && k === 'Mastery' ? lean.mastery * 6 : 0)
+  const choices = needs.slice().sort((a, b) => pull(b) - pull(a))
   if (choices[0] === 'Company') {
     const pool = privateTime.Company
     write(c, s, day, 'Nobody free', '“' + freshLine(l, pool, day + s.id) + '”')
@@ -824,11 +1151,17 @@ function pursue(c: Company, s: Soldier, day: number, helped: Set<number>) {
     // Reflection can take the edge off but does not count as actually helping.
     change(l, k, -22)
   } else fulfil(c, s, day, k, 36, title + '.')
+  if (s.outlook?.strain && ((k === 'Quiet' && lean.quiet) || (k === 'Mastery' && lean.mastery))) {
+    const before = s.outlook.strain
+    s.outlook.strain = Math.max(0, before - 3)
+    if (before !== s.outlook.strain)
+      write(c, s, day, 'Put the day down', 'Strain ' + before + ' → ' + s.outlook.strain + '.')
+  }
   write(c, s, day, title, '“' + text + '”')
 }
 function pressure(c: Company, s: Soldier, day: number) {
   const l = keep(c, s),
-    want = strongestWant(l)
+    want = strongestWant(c, s, l)
   const previous = l.focus
   if (l.wants[want] >= 60) {
     l.streak = previous === want ? l.streak + 1 : 1
@@ -845,7 +1178,13 @@ function pressure(c: Company, s: Soldier, day: number) {
         s,
         day,
         'At the limit · ' + want,
-        '“' + breaking[want] + '” Strain ' + before + ' → ' + state.strain + '.',
+        '“' +
+          breaking[want][(s.id + day) % breaking[want].length] +
+          '” Strain ' +
+          before +
+          ' → ' +
+          state.strain +
+          '.',
         undefined,
         true,
       )
@@ -893,7 +1232,9 @@ export function evenings(
       delete l.regular
     }
     l.tales = l.tales.filter((t) => day - t.day < 12)
+    if (l.impressions) l.impressions = l.impressions.filter((row) => day - row.day < 14)
     for (const k of needs) change(l, k, l.rates[k])
+    if ((s.outlook?.strain ?? 0) >= 35) change(l, 'Quiet', 3)
     if (taken.has(s.id)) change(l, 'Company', -14)
     if (resting.has(s.id)) {
       fulfil(c, s, day, 'Quiet', 50, 'A full day to himself.')
@@ -929,10 +1270,18 @@ export function evenings(
           desire(s, l, 'Company'),
           patient(v) || (l.custom?.uses && !keep(c, v).custom) ? desire(s, l, 'Purpose') : 0,
         )
+        const self = identityOf(s, c.seed)
+        const strain = s.outlook?.strain ?? 0
+        const lean = distressLean(s, c.seed)
         return (
           wanting +
           (groups ? socialPull(c, s, v) : 0) +
           friends +
+          compatibility(s, v, c.seed) * 0.18 +
+          hearsayPull(l.impressions, v.id, self) * 0.35 +
+          keepsakePull(l.keepsakes, v.id) * 0.35 +
+          (self.facets.Warmth - 50) * 0.04 +
+          (strain >= 20 ? lean.company * Math.min(12, Math.round(strain / 4)) : 0) +
           (reputation(s, v.id) - 50) * 0.24 -
           (recent ? 25 : 0) -
           Math.max(22, desire(s, l, 'Quiet') * 0.85, desire(s, l, 'Mastery') * 0.8)
@@ -1003,9 +1352,11 @@ export function evenings(
 
 // Never expose the company archive (or an absent colleague's current state)
 // to a field decision. The names and opinions are frozen at briefing time.
-export function leaveBase(c: Company, s: Soldier, team: Soldier[]) {
+export function leaveBase(c: Company, s: Soldier, team: Soldier[]): Soldier {
+  const identity = identityOf(s, c.seed)
+  const drafted = { ...s, identity }
   const l = c.files[s.id]?.life
-  if (!l) return s
+  if (!l) return drafted
   const present = (id: number) => team.some((v) => v.id === id)
   const stories = l.tales
     .filter((t) => !direct(s, t) && present(t.subject) && c.day - t.day <= 12)
@@ -1016,9 +1367,18 @@ export function leaveBase(c: Company, s: Soldier, team: Soldier[]) {
       via: lineage(c, t.via),
       name: who(c, t.subject),
     }))
+  const hearsay = (l.impressions ?? [])
+    .filter((row) => row.via.length > 1 && present(row.peer) && c.day - row.day <= 14)
+    .map((row) => ({
+      id: row.peer,
+      facet: row.facet,
+      high: row.high,
+      via: lineage(c, row.via),
+      name: who(c, row.peer),
+    }))
   const vow = l.vow && present(l.vow.peer) ? { ...l.vow, name: who(c, l.vow.peer) } : undefined
   const practice = l.custom
-  if (!practice && !stories.length && !vow && !l.focus) return s
+  if (!practice && !stories.length && !hearsay.length && !vow && !l.focus) return drafted
   const intentions: import('./convictions').Intentions = {
     ...(l.focus ? { need: l.focus, intensity: l.wants[l.focus] } : {}),
     ...(vow ? { vow } : {}),
@@ -1026,6 +1386,7 @@ export function leaveBase(c: Company, s: Soldier, team: Soldier[]) {
       ? { custom: { kind: practice.kind, day: practice.day, via: lineage(c, practice.line) } }
       : {}),
     ...(stories.length ? { stories } : {}),
+    ...(hearsay.length ? { hearsay } : {}),
   }
-  return { ...s, intentions }
+  return { ...drafted, intentions }
 }

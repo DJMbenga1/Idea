@@ -4,6 +4,7 @@ import { adjustedPace } from './spacing'
 import { linkLabel, linkText } from './links'
 import { habits, memories, origin } from './impressions'
 import { confidenceIn, promiseSummary, dimensions, dispositionText, reputation, signed } from './social'
+import { identityOf } from './identity'
 import { flareAge, burnout, radius as flareRadius, flareAt } from './flare'
 import { crossing } from './weather'
 import { sameLevel, levelLabel } from './evidence'
@@ -46,6 +47,8 @@ import { Analysis, timecode } from './analysis'
 import { last, weapons } from './model'
 import { sidearmOf } from './ordnance'
 import { condition, injuryName, bloodLossRate } from './care'
+import { careLabel, vitality, woundKind } from './wounds'
+import { lastingNote, lastingRevision, sightLabel } from './lasting'
 import { gaze } from './body'
 import { bearing, compass, senses, tag, currentContact, reaction } from './perception'
 import { tendencies } from './temperament'
@@ -69,7 +72,7 @@ function Meter({ name, value, color }: { name: string; value: number; color: str
 function HumanCost({ b, u }: Props) {
   const h = u.human
   const friends = b.units.filter((v) => bond(b, u, v) >= 50)
-  const limit = breakingPoint(u)
+  const limit = breakingPoint(u, b.revision)
   const load = pressure(u)
   const pressureVisible =
     [load, h.fear, h.adrenaline, h.exhaustion].some((n) => Math.round(n) > 0) || tunnelVision(u) > 0
@@ -281,6 +284,18 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             {condition(u)} · {u.down && !u.human.surrendered ? 'Down' : u.stance}
           </span>
         </div>
+        {b.revision >= lastingRevision && sightLabel(u) && (
+          <div className="mindLine">
+            <label>Sight</label>
+            <span>{sightLabel(u)}</span>
+          </div>
+        )}
+        {b.revision >= lastingRevision && lastingNote(u.s) && (
+          <div className="mindLine">
+            <label>Lasting</label>
+            <span>{lastingNote(u.s)}</span>
+          </div>
+        )}
         {b.revision >= 12 && (
           <>
             {Math.round(u.human.shock) > 0 && (
@@ -289,22 +304,38 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             {Math.round(u.conscious) < 100 && (
               <Meter name="Consciousness" value={u.conscious} color="var(--aqua)" />
             )}
+            {b.revision >= 58 && <Meter name="Health" value={vitality(u)} color="var(--green)" />}
+            {Math.round(u.infection ?? 0) > 0 && (
+              <Meter name="Infection" value={u.infection ?? 0} color="var(--red)" />
+            )}
             {u.wounds.map((w, i) => (
               <p className="injuryDetail" key={i}>
                 {w.limb ?? w.region ?? w.part} ·{' '}
-                {w.severity >= 0.7 ? 'Severe' : w.severity >= 0.25 ? 'Moderate' : 'Minor'} ·{' '}
-                {w.blunt
+                {w.severity >= 0.7 ? 'Severe' : w.severity >= 0.25 ? 'Moderate' : 'Minor'}
+                {b.revision >= 58 ? ' · ' + (w.kind ?? woundKind(w)) : ''}
+                {b.revision >= lastingRevision && w.noticed === false ? ' · Not yet felt' : ''} ·{' '}
+                {w.blunt && b.revision < 58
                   ? 'Blunt'
                   : u.dead
                     ? 'Untreated'
-                    : w.dressed
-                      ? 'Dressed'
-                      : w.bleed.toFixed(2) + '%/s'}
+                    : b.revision >= 58
+                      ? careLabel(w)
+                      : w.dressed
+                        ? 'Dressed'
+                        : w.bleed.toFixed(2) + '%/s'}
               </p>
             ))}
             {u.s.recovery?.map((w, i) => (
-              <p className="injuryDetail" key={i}>
+              <p className="injuryDetail" key={'recovery-' + i}>
                 Recovering · {w.name}
+                {w.kind ? ' · ' + w.kind : ''}
+                {w.infection ? ' · infected' : ''}
+                {w.aggravated ? ' · aggravated' : ''}
+                {w.tourniquet ? ' · tourniquet' : w.pressure ? ' · pressure dressing' : ''}
+                {w.splinted ? ' · splinted' : ''}
+                {' · '}
+                {w.days} days
+                {w.need ? ' · ' + w.need : ''}
               </p>
             ))}
           </>
@@ -342,9 +373,14 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         {Math.round(u.fatigue) > 0 && <Meter name="Fatigue" value={u.fatigue} color="var(--gold)" />}
         <div className="vitals">
           <span>
-            {u.drawn === 'sidearm' && u.sidearm ? sidearmOf(u.sidearm.model).name + ' drawn' : weapons[u.s.gun].name}{' '}
+            {u.drawn === 'sidearm' && u.sidearm
+              ? sidearmOf(u.sidearm.model).name + ' drawn'
+              : weapons[u.s.gun].name}{' '}
             <b>
-              {u.drawn === 'sidearm' && u.sidearm ? u.sideMag : u.mag} / {u.drawn === 'sidearm' && u.sidearm ? u.sideSpare.reduce((n, rounds) => n + rounds, 0) : u.ammo}
+              {u.drawn === 'sidearm' && u.sidearm ? u.sideMag : u.mag} /{' '}
+              {u.drawn === 'sidearm' && u.sidearm
+                ? u.sideSpare.reduce((n, rounds) => n + rounds, 0)
+                : u.ammo}
             </b>
           </span>
           <span>
@@ -890,6 +926,14 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
           </p>
         ) : (
           <p>{dispositionText(state.values)}</p>
+        )}
+        {b.revision >= 57 && (
+          <p>
+            {identityOf(u.s).values.join(' · ')} · likes {identityOf(u.s).likes.join(' and ')}
+            {b.revision >= 61 && u.s.identity
+              ? '. In the field this manner changes who he watches, how far he will go to give aid, and whether strain keeps him in cover.'
+              : ''}
+          </p>
         )}
         {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}
       </div>

@@ -1,6 +1,7 @@
 import { fieldLetter } from './fieldLetters'
 import type { Habit } from './impressions'
 import { disposition, type Exchange } from './social'
+import { ensureIdentity } from './identity'
 import type { Growth } from './growth'
 import {
   cash,
@@ -123,6 +124,7 @@ export interface File {
   events: Entry[]
   ribbons: Medal[]
   scars: { day: number; location: string; penalty?: Attribute }[]
+  injuries?: import('./wounds').InjuryRecord[]
   progress: Partial<Record<Attribute, number>>
   contract: {
     base: number
@@ -167,6 +169,7 @@ export function hasRelationship(f: File, peer: Soldier) {
 function initCharacter(c: Company, s: Soldier, f: File) {
   s.character ??= disposition(s, c.seed)
   f.growth ??= { initial: { ...s.character }, practice: {}, sessions: {} }
+  ensureIdentity(s, c.seed)
 }
 export function register(c: Company, s: Soldier) {
   if (c.files[s.id]) return c.files[s.id]
@@ -191,6 +194,7 @@ export function register(c: Company, s: Soldier) {
     events: [],
     ribbons: [],
     scars: [],
+    injuries: [],
     progress: {},
     contract: { base: s.pay, due: 5, until: 0 },
   }
@@ -239,7 +243,11 @@ export function restoreCareers(c: Company) {
   for (const s of everyone(c)) {
     const f = c.files[s.id]
     if (!f) missing.push(s)
-    else if (!f.growth) initCharacter(c, s, f)
+    else {
+      if (!f.growth) initCharacter(c, s, f)
+      else ensureIdentity(s, c.seed)
+      f.injuries ??= []
+    }
   }
   if (!missing.length) return c
   const reports = [...c.reports]
@@ -585,31 +593,41 @@ export function progression(s: Soldier, f: File, day: number) {
 export function rememberWound(s: Soldier, u: Unit, f: File, day: number) {
   if (u.dead) return
   const wound = u.wounds.filter((w) => !w.blunt).sort((a, b) => b.severity - a.severity)[0]
-  if (!wound && !u.lost) return
-  const location = u.lost ?? wound.limb ?? wound.part
+  if (!wound && !u.lost && !(u.eyes && Math.max(u.eyes.left, u.eyes.right) >= 0.35)) return
+  const eyes = u.eyes
+  const eyeHit = !!eyes && Math.max(eyes.left, eyes.right) >= 0.35
+  const location = u.lost ?? (eyeHit ? 'eyes' : wound?.limb ?? wound?.part ?? 'wound')
   const grave =
     u.lost ||
-    wound.severity >= 0.8 + (rating(s, 'Resilience') - 12) * 0.015 - (f.traits.proneness - 10) * 0.012
-  if (!grave && wound.severity < 0.35) return
+    eyeHit ||
+    (wound?.severity ?? 0) >=
+      0.8 + (rating(s, 'Resilience') - 12) * 0.015 - (f.traits.proneness - 10) * 0.012
+  if (!grave && (wound?.severity ?? 0) < 0.35) return
   let penalty: Attribute | undefined
   if (grave && !u.lost) {
-    const part = wound.part
+    const part = eyeHit ? 'head' : wound!.part
     penalty =
       part === 'leg'
         ? 'Agility'
         : part === 'arm'
           ? 'Coordination'
           : part === 'head'
-            ? 'Reflexes'
+            ? eyeHit
+              ? 'Awareness'
+              : 'Reflexes'
             : 'Stamina'
   }
   const e = entry(
     f,
     day,
     'Medical',
-    u.lost ? 'Medical retirement · ' + location : 'Scar · ' + location,
+    u.lost || (u.eyes && u.eyes.left >= 0.72 && u.eyes.right >= 0.72)
+      ? 'Medical retirement · ' + location
+      : 'Scar · ' + location,
     u.lost
       ? 'Loss of limb ended field service.'
+      : u.eyes && u.eyes.left >= 0.72 && u.eyes.right >= 0.72
+        ? 'Loss of sight ended field service.'
       : penalty
         ? 'Lasting impairment · −1 ' + labelOf(penalty) + ' and a lower training limit.'
         : 'Visible scar. No lasting loss of function.',

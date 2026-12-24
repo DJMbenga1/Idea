@@ -111,6 +111,15 @@ import { createMind, maintain, note, reaction, type Message, type Source } from 
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
 import { assess, impairment, treat, type Aid, type Wound } from './care'
+import {
+  markWound,
+  slipDressings,
+  startingBlood,
+  tendInfection,
+  woundControlRevision,
+  woundDepthRevision,
+} from './wounds'
+import { keepGuide, lastingRevision, noticeWounds, sightLoss, startSight } from './lasting'
 import { generateLooks } from './wardrobe'
 import { aimHeight, eyeHeight, type Limb, type Part, type Stance } from './body'
 export const hz = 40,
@@ -257,6 +266,7 @@ export interface Unit extends Point, Feed {
   source?: Source
   heading: number
   wounds: Wound[]
+  infection?: number
   stunnedUntil: number
   pain: number
   convoyIndex?: number
@@ -304,6 +314,7 @@ export interface Unit extends Point, Feed {
   treatedBy?: number
   injuries: Limb[]
   lost?: Limb
+  eyes?: { left: number; right: number }
   attacker?: Unit
   blood: number
   bleeding: number
@@ -424,7 +435,10 @@ export function makeUnit(
     stunnedUntil: -1,
     pain: Math.min(
       30,
-      (s.recovery ?? []).reduce((n, w) => n + w.severity * 48, 0),
+      (s.recovery ?? []).reduce((n, w) => n + w.severity * 48, 0) +
+        (s.limits?.limp ? 6 : 0) +
+        (s.limits?.grip ? 4 : 0) +
+        (s.sight ? Math.max(s.sight.left, s.sight.right) * 8 : 0),
     ),
     kit: (s.equipment?.dressings ?? 1) > 0,
     medic: false,
@@ -746,6 +760,9 @@ export class Battle {
           this.revision < 29,
         )
         strand(p, i)
+        if (this.revision >= 58)
+          for (const w of p.wounds)
+            markWound(w, this.revision >= woundDepthRevision, this.revision >= woundControlRevision)
         if (mission.task) Object.assign(p, beacon(mission, i))
         this.crew.push(p)
         this.units.push(p)
@@ -771,6 +788,8 @@ export class Battle {
     for (const u of this.units) {
       if (openBattles(rules) && (!u.side || plan.adversary) && u.convoyIndex == null)
         u.preparation = plan.preparations?.[u.s.id]
+      if (this.revision >= woundDepthRevision) u.blood = startingBlood(u.s)
+      if (this.revision >= lastingRevision) startSight(u)
       if (this.revision >= 42) u.mind.headTurn = 0
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s, this.revision >= 24)
@@ -801,11 +820,7 @@ export class Battle {
         if (this.revision >= 56 && u.convoyIndex == null) {
           if (u.s.equipment) issueCarriedKit(u)
           else if (u.side === 1 || plan.adversary)
-            issuePatrolKit(
-              u,
-              u.slot,
-              u.s.origin === 'United States' || [1, 2, 4, 5].includes(u.s.gun),
-            )
+            issuePatrolKit(u, u.slot, u.s.origin === 'United States' || [1, 2, 4, 5].includes(u.s.gun))
           if (plan.rescueDrill || plan.triageDrill) {
             u.frags = 0
             u.smokes = 0
@@ -1047,6 +1062,13 @@ export class Battle {
       gun = weapons[u.s.gun]
     if (u.reflection) observePressure(u, dt)
     if (this.revision >= 12) recover(this, u, dt)
+    if (this.revision >= 58) tendInfection(u, dt, this.time)
+    if (this.revision >= woundDepthRevision && slipDressings(u, dt, this.time))
+      this.log(this.name(u) + ' · Dressing slipped', 'bad', u)
+    if (this.revision >= lastingRevision) {
+      noticeWounds(this, u)
+      keepGuide(this, u)
+    }
     settleWeapon(u, dt)
     const mode = this.mode(u)
     const leader = this.commander(u.side)
@@ -1270,7 +1292,14 @@ export class Battle {
         return
       }
       if (u.ammo) {
-        beginReload(this, u, 3.7 - u.s.stats.Fieldcraft * 0.06 + impairment(u, 'arm') * 2.1)
+        beginReload(
+          this,
+          u,
+          3.7 -
+            u.s.stats.Fieldcraft * 0.06 +
+            impairment(u, 'arm') * 2.1 +
+            (this.revision >= lastingRevision ? sightLoss(u) * 0.45 : 0),
+        )
       } else u.state = 'Out of ammo'
       return
     }
@@ -1377,6 +1406,7 @@ export class Battle {
         (plan?.optic ? 0.12 : 0) -
         haste * 0.16 +
         impairment(u, 'arm') * 0.6 +
+        (this.revision >= lastingRevision ? sightLoss(u) * 0.7 : 0) +
         u.fatigue * 0.0019 +
         (1 - u.balance) * 0.28 +
         (gun.weight - 3) * 0.04 +
@@ -1490,6 +1520,7 @@ export class Battle {
         u.fatigue * 0.008 +
         (u.moving ? 1.15 : 0) +
         impairment(u, 'arm') * 1.75 +
+        (this.revision >= lastingRevision ? sightLoss(u) * 1.8 : 0) +
         u.pain * 0.006 +
         (1 - u.balance) * 0.8)
     const jitter = () => (this.rng() + this.rng() + this.rng() - 1.5) * 2

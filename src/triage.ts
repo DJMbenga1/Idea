@@ -2,17 +2,31 @@ import { loyalty } from './resolve'
 import { timecode, last } from './model'
 import { distance } from './arena'
 import type { Battle, Unit } from './sim'
+import {
+  markWound,
+  openWounds,
+  usesWoundCare,
+  woundCareRevision,
+  woundControlRevision,
+  woundDepthRevision,
+} from './wounds'
 
 export const criticalBlood = 35
 export function needsAid(p: Unit) {
+  const open = usesWoundCare(p) ? openWounds(p).length > 0 : p.wounds.some((w) => w.care === 'open')
   return (
-    p.down && !p.reserve && !p.dead && !p.human.surrendered && p.evacuatedAt == null && p.bleeding > 0.05
+    p.down &&
+    !p.reserve &&
+    !p.dead &&
+    !p.human.surrendered &&
+    p.evacuatedAt == null &&
+    (p.bleeding > 0.05 || open)
   )
 }
 
 // At rest and without compression. Deliberately a projection, not a future event.
 export function untreatedSeconds(p: Unit) {
-  return needsAid(p) ? Math.max(0, p.blood - criticalBlood) / p.bleeding : Infinity
+  return needsAid(p) ? Math.max(0, p.blood - criticalBlood) / Math.max(0.05, p.bleeding) : Infinity
 }
 
 export function urgency(p: Unit) {
@@ -72,6 +86,11 @@ function initialCasualty(p: Unit, bleeding: number, blood: number, fell: number)
     angle: 0,
   })
 }
+function markDrillWounds(b: Battle, p: Unit) {
+  if (b.revision >= woundCareRevision)
+    for (const w of p.wounds)
+      markWound(w, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
+}
 
 // Start beside a wounded squadmate in the open. Contact, requests, choice
 // of cover and the response to the injury all run through ordinary decisions.
@@ -97,6 +116,7 @@ export function beginRescueDrill(b: Battle) {
   // opposition ahead. Discovery and the call for cover still happen in play.
   if (b.revision >= 42) medic.mind.headTurn = -Math.PI / 4
   initialCasualty(patient, 1, 78, 0)
+  markDrillWounds(b, patient)
   b.log('Rescue drill · ' + last(patient.s) + ' is wounded in the open.', 'neutral', patient)
 }
 
@@ -109,6 +129,7 @@ export function beginDrill(b: Battle) {
     const bleeding = urgent ? 2 : 1
     Object.assign(p, { x: urgent ? 21 : 16, y: urgent ? 37 : 33 })
     initialCasualty(p, bleeding, urgent ? 49 : 65, -2)
+    markDrillWounds(b, p)
     medic.mind.witnessed.add(p.s.id)
   }
   b.log('Triage drill · Stabilize and evacuate both casualties in 60 seconds.', 'neutral', medic)

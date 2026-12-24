@@ -25,6 +25,21 @@ import {
   reputation,
   signed,
 } from './social'
+import {
+  compatibility,
+  describeImpression,
+  facetLabels,
+  facets,
+  distressManner,
+  identityOf,
+  identityText,
+  innerLife,
+  needNote,
+  sharedHabit,
+  sharedTaste,
+  sharedValue,
+  valueText,
+} from './identity'
 import { ambition, assignPair, coaching, lessons } from './growth'
 import { chapters, downloadBook } from './serviceBook'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
@@ -43,6 +58,8 @@ import {
   strength,
 } from './campaign'
 import { cash, clock, date, last, places, role, weapons, type Soldier } from './model'
+import { campaignHealth, fieldCareLabel, recoveryCareLabel } from './wounds'
+import { lastingNote } from './lasting'
 import {
   biography,
   disciplines,
@@ -867,6 +884,7 @@ function Temperament({ s, f, open, ui, active }: Props) {
           Behavioural assessment<span>{personality(s)}</span>
         </h3>
         <p>{dispositionText(values)}</p>
+        <p>{identityText(identityOf(s, ui.c.seed))}</p>
         {dimensions.map((k) => {
           const n = values[k],
             initial = f.growth?.initial[k] ?? n
@@ -890,6 +908,46 @@ function Temperament({ s, f, open, ui, active }: Props) {
         {dimensions.some((k) => f.growth && f.growth.initial[k] !== values[k]) && (
           <small>Gold marks the initial assessment.</small>
         )}
+        <h3>Manner, values and tastes</h3>
+        {facets.map((k) => {
+          const id = identityOf(s, ui.c.seed)
+          const n = id.facets[k]
+          const initial = id.initial?.[k] ?? n
+          const [low, high, explanation] = facetLabels[k]
+          return (
+            <div className="characterScale" key={k} title={explanation}>
+              <div>
+                <b>{k}</b>
+                <span>{low}</span>
+                <i>
+                  <i style={{ left: n + '%' }} />
+                  {initial !== n && <em style={{ left: initial + '%' }} />}
+                </i>
+                <span>{high}</span>
+                <strong>{n}</strong>
+              </div>
+              {initial !== n && <small>Change {signed(n - initial)}</small>}
+            </div>
+          )
+        })}
+        {facets.some((k) => {
+          const id = identityOf(s, ui.c.seed)
+          return (id.initial?.[k] ?? id.facets[k]) !== id.facets[k]
+        }) && <small>Gold marks the manner he arrived with.</small>}
+        <p className="identityTastes">
+          Holds {identityOf(s, ui.c.seed).values.join(' and ').toLowerCase()}. Likes{' '}
+          {identityOf(s, ui.c.seed).likes.join(' and ')}.
+          {identityOf(s, ui.c.seed).habits
+            ? ' Keeps ' + identityOf(s, ui.c.seed).habits!.join(' and ') + '.'
+            : ''}{' '}
+          Little patience for {identityOf(s, ui.c.seed).dislike}.
+        </p>
+        <p className="identityTastes">
+          {valueText[identityOf(s, ui.c.seed).values[0]]} {valueText[identityOf(s, ui.c.seed).values[1]]}
+        </p>
+        {needNote(s, ui.c.seed) && <p className="identityTastes">{needNote(s, ui.c.seed)}</p>}
+        <p className="identityTastes">{innerLife(s, ui.c.seed)}</p>
+        <p className="identityTastes">{distressManner(s, ui.c.seed)}</p>
         <button className="fileLink" onClick={() => open('Relationships')}>
           {partner ? 'Partner · ' + partner.name : 'View relationships'} ↗
         </button>
@@ -1086,6 +1144,43 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
             {inClique(c, s, v.id) && (
               <p className="gold">Share a clique · More likely to back each other in the field.</p>
             )}
+            {(() => {
+              const fit = compatibility(s, v, c.seed)
+              const taste = sharedTaste(identityOf(s, c.seed), identityOf(v, c.seed))
+              const habit = sharedHabit(identityOf(s, c.seed), identityOf(v, c.seed))
+              const value = sharedValue(identityOf(s, c.seed), identityOf(v, c.seed))
+              return (
+                <p className="identityFit">
+                  Compatibility {fit > 0 ? '+' : ''}
+                  {fit}.{' '}
+                  {fit >= 8
+                    ? 'They get on easily'
+                    : fit <= -6
+                      ? 'Their manners sit badly together'
+                      : 'They can work in the same room'}
+                  {taste ? ' · both like ' + taste : ''}
+                  {habit ? ' · both keep ' + habit : ''}
+                  {value ? ' · both hold ' + value.toLowerCase() : ''}.
+                </p>
+              )
+            })()}
+            {(() => {
+              const heard = c.files[s.id]?.life?.impressions?.find((row) => row.peer === v.id)
+              if (!heard) return null
+              return (
+                <p className="identityFit">
+                  {heard.via.length > 1 ? 'Heard' : 'Noticed'} ·{' '}
+                  {describeImpression(() => last(v), heard)}.
+                </p>
+              )
+            })()}
+            {(c.files[s.id]?.life?.keepsakes ?? [])
+              .filter((row) => row.peer === v.id)
+              .map((row) => (
+                <p className="identityFit" key={row.kind}>
+                  Kept · {row.detail}
+                </p>
+              ))}
             {[
               [s, v],
               [v, s],
@@ -1182,11 +1277,45 @@ function Medical({ s, f, ui, active }: Props) {
                 ? 'No current medical restrictions.'
                 : s.injury || group(ui, s)}
         </p>
+        <p className="fileNote">Health {Math.round(campaignHealth(s))}%</p>
+        {lastingNote(s) && <p className="fileNote">{lastingNote(s)}</p>}
         {s.recovery?.map((w, i) => (
           <p className="fileNote" key={i}>
-            {w.name} · {w.days} rest days to full recovery
+            {w.name}
+            {w.kind ? ' · ' + w.kind : ''}
+            {recoveryCareLabel(w) ? ' · ' + recoveryCareLabel(w) : ''}
+            {w.infection ? ' · infected' : ''}
+            {w.aggravated ? ' · aggravated' : ''}
+            {' · '}
+            {w.need ?? 'Recovery'} · {w.days} days of care remaining
           </p>
         ))}
+        {!!f.injuries?.length && <h3>Injury chart</h3>}
+        {f.injuries
+          ?.slice()
+          .reverse()
+          .map((w, i) => (
+            <div className="fileItem" key={i}>
+              <time>{date(w.day)}</time>
+              <b>
+                {w.name} · {w.kind}
+              </b>
+              <small>
+                {w.operation} · {fieldCareLabel(w.fieldCare, w.splinted, w.late, w.tourniquet)}
+                {w.pressure ? ' · pressure dressing' : ''}
+                {w.kind === 'fracture' && !w.splinted ? ' · unsplinted' : ''}
+                {' · '}
+                {w.care === 'healed' ? 'Healed' : w.need + ' · ' + w.days + ' days left'}
+                {w.infection ? ' · Infection recorded' : ''}
+                {w.aggravated ? ' · Aggravated later' : ''}
+              </small>
+              {w.course?.map((step, n) => (
+                <small key={n}>
+                  {date(step.day)} · {step.text}
+                </small>
+              ))}
+            </div>
+          ))}
         {f.events
           .filter((e) => e.kind === 'Medical')
           .reverse()

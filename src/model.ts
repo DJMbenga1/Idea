@@ -174,6 +174,17 @@ export interface Recovery {
   name: string
   severity: number
   days: number
+  kind?: import('./wounds').WoundKind
+  fieldCare?: 'dressed' | 'untreated' | 'none'
+  need?: string
+  infection?: boolean
+  splinted?: boolean
+  tourniquet?: boolean
+  pressure?: boolean
+  aggravated?: boolean
+  late?: boolean
+  operation?: string
+  day?: number
 }
 export interface ServiceHistory {
   trauma: number
@@ -205,6 +216,7 @@ export interface Soldier {
   habit?: import('./impressions').Habit
   recollections?: import('./impressions').Recollection[]
   character?: import('./social').Character
+  identity?: import('./identity').Identity
   trust?: Record<number, number>
   partner?: number
   promiseEffect?: { nerve: number; deployments: number }
@@ -213,6 +225,8 @@ export interface Soldier {
   demolition?: boolean
   bonds?: Record<number, number>
   recovery?: Recovery[]
+  sight?: { left: number; right: number }
+  limits?: { limp?: boolean; grip?: boolean }
   buddy?: number
   role?: TeamRole
   temperament?: Temperament
@@ -540,7 +554,13 @@ export type Rules =
   | '0.29.0'
   | '0.30.0'
   | '0.31.0'
-export const campaignRules: Rules = '0.31.0'
+  | '0.32.0'
+  | '0.33.0'
+  | '0.34.0'
+  | '0.35.0'
+  | '0.36.0'
+  | '0.37.0'
+export const campaignRules: Rules = '0.37.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -576,6 +596,12 @@ export const warfareVersions = {
   '0.29.0': { revision: 54, roles: 4 },
   '0.30.0': { revision: 55, roles: 4 },
   '0.31.0': { revision: 56, roles: 4 },
+  '0.32.0': { revision: 57, roles: 4 },
+  '0.33.0': { revision: 58, roles: 4 },
+  '0.34.0': { revision: 59, roles: 4 },
+  '0.35.0': { revision: 60, roles: 4 },
+  '0.36.0': { revision: 61, roles: 4 },
+  '0.37.0': { revision: 62, roles: 4 },
 } as const
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)

@@ -67,6 +67,8 @@ import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
 import { condition, injuryName } from './care'
+import { woundSummary } from './wounds'
+import { sightLabel } from './lasting'
 import { useFigures } from './useFigures'
 import { Inspector, StudyControls, type ReviewRequest } from './inspector'
 import { lines } from './voice'
@@ -1934,7 +1936,9 @@ export function Live({
                   <span>
                     {focus.lost
                       ? 'Lost ' + focus.lost
-                      : [...new Set(focus.wounds.map(injuryName))].join(' · ')}
+                      : b.revision >= 58
+                        ? focus.wounds.map(woundSummary).join(' · ')
+                        : [...new Set(focus.wounds.map(injuryName))].join(' · ')}
                   </span>
                 </div>
               )}
@@ -2324,9 +2328,11 @@ export function Live({
                             ' · ' + b.plan.reserveTrigger}
                           {u.lost
                             ? ' · Lost ' + u.lost
-                            : u.wounds.length && !u.dead
-                              ? ' · ' + injuryName(u.wounds.at(-1)!)
-                              : ''}
+                            : sightLabel(u)
+                              ? ' · ' + sightLabel(u)
+                              : u.wounds.length && !u.dead
+                                ? ' · ' + injuryName(u.wounds.at(-1)!)
+                                : ''}
                         </small>
                       </div>
                       <span className="spacer" />

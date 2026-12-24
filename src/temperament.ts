@@ -1,3 +1,4 @@
+import { fieldWatch, sharedHabit } from './identity'
 import { resisting, relation } from './resolve'
 import { strongest } from './outlook'
 import { observePost } from './perimeter'
@@ -99,19 +100,26 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
 }
 
 const initiative = (u: Unit) => ((u.social?.values.Initiative ?? 50) - 50) / 50
-export function crossingPace(u: Unit) {
+export function crossingPace(u: Unit, revision = 0) {
   // A personal score refines the habit, even for two people of the same temperament.
+  const pride = revision >= 57 && u.s.identity ? (u.s.identity.facets.Pride - 50) / 50 : 0
   return clamp(
-    initiative(u) * 0.6 + (u.trait === 'Assertive' ? 0.7 : u.trait === 'Cautious' ? -0.85 : 0),
+    initiative(u) * 0.6 +
+      (u.trait === 'Assertive' ? 0.7 : u.trait === 'Cautious' ? -0.85 : 0) +
+      pride * 0.05,
     -1,
     1,
   )
 }
 
-export function observationTime(u: Unit, normal: number) {
+export function observationTime(u: Unit, normal: number, revision = 0) {
   const careful = u.trait === 'Watchful' ? 0.42 : u.trait === 'Methodical' ? 0.22 : 0
   const tension = ((u.social?.values.Sensitivity ?? 50) / 100) * Math.min(1, u.stress / 35)
-  return Math.max(0.36, normal * (1 - crossingPace(u) * 0.44) + careful + tension * 0.5)
+  const curious = revision >= 57 && u.s.identity ? (u.s.identity.facets.Curiosity - 50) * 0.001 : 0
+  return Math.max(
+    0.36,
+    normal * (1 - crossingPace(u, revision) * 0.44) + careful + tension * 0.5 + curious,
+  )
 }
 
 // Target selection only runs after identification. A person facing an ally is
@@ -232,7 +240,9 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
     if (!seen || seen.busy) return prev
   }
   const { Empathy = 50, Cooperation = 50 } = u.social?.values ?? {}
-  const willingness = Empathy * 0.65 + Cooperation * 0.35
+  const warmth = b.revision >= 57 && u.s.identity ? u.s.identity.facets.Warmth : 50
+  const willingness =
+    Empathy * 0.65 + Cooperation * 0.35 + (warmth - 50) * 0.08 + fieldWatch(b.revision, u.s)
   const purpose = b.revision >= 45 && strongest(u.s, 'Purpose')
   const personal = u.reflection?.intentions
   const taps = personal?.custom?.kind === 'Two taps'
@@ -257,17 +267,31 @@ export function chooseWatch(b: Battle, u: Unit, atStop: boolean): Watch | undefi
         continue
       if (
         !a.busy ||
-        d > 6 + Empathy * 0.1 + loyalty * 0.08 + (purpose || taps || pledged ? 2 : 0) ||
+        d >
+          6 +
+            Empathy * 0.1 +
+            loyalty * 0.08 +
+            (purpose || taps || pledged ? 2 : 0) +
+            (b.revision >= 57 ? Math.max(0, warmth - 50) * 0.03 : 0) ||
         m.allies.some((v) => v.guarding === a.id)
       )
         continue
+      const mate = b.units.find((v) => v.s.id === a.id)
+      const habit =
+        b.revision >= 61 &&
+        u.s.identity &&
+        mate?.s.identity &&
+        sharedHabit(u.s.identity, mate.s.identity)
+          ? 4
+          : 0
       const score =
         (circle ? 6 : 0) +
         (pledged ? 9 : 0) +
         (a.id === u.s.partner ? 5 : 0) +
         (a.busy === 'aid' || a.busy === 'drag' ? 6 : 0) +
         (distress ? 9 : 0) +
-        loyalty * 0.35 -
+        loyalty * 0.35 +
+        habit -
         d
       if (score > top) {
         best = a

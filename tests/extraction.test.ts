@@ -269,7 +269,7 @@ test('the rescue drill replays through lift, pressure, treatment and separate ev
       false,
     )
     assert(copy.allies[0].drag?.rescue && copy.allies[0].drag.linked)
-    while (!b.outcome && b.time < 14 && !p.evacuatedAt) {
+    while (!b.outcome && b.time < (rules === campaignRules ? 22 : 14) && !p.evacuatedAt) {
       b.step()
       copy.step()
       if (p.shelteredAt === b.time) {
