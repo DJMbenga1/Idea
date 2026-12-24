@@ -1,7 +1,7 @@
 import { footfall } from './footfalls'
 import { checkBump } from './attention'
 import { edge } from './attributes'
-import { climb as takeStairs, openDoor } from './buildings'
+import { climb as takeStairs, considerCorner, holdingDrill, openDoor } from './buildings'
 import { onRubble } from './collapse'
 import { clear, distance, elevation, type Point } from './arena'
 import { impairment } from './care'
@@ -54,6 +54,11 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
 // The path planner requests a velocity. Braking and steering share a finite
 // acceleration budget. A collision overrides momentum, even between waypoints.
 export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
+  if (holdingDrill(b, u)) {
+    u.velocity.x = u.velocity.y = 0
+    u.mind.pace = undefined
+    return
+  }
   if ((u.stair || u.lift || p?.lift) && takeStairs(b, u, p, dt)) {
     u.mind.pace = undefined
     return
@@ -124,7 +129,12 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
     v.x = v.y = 0
     return
   }
-  if (b.environment) openDoor(b, u, q)
+  if (b.environment) {
+    if (considerCorner(b, u, q) || openDoor(b, u, q) || holdingDrill(b, u)) {
+      u.velocity.x = u.velocity.y = 0
+      return
+    }
+  }
   const step = distance(u, q)
   const climb = Math.max(0, elevation(b.terrain, q.x, q.y) - elevation(b.terrain, u.x, u.y))
   const march = u.preparation?.pace

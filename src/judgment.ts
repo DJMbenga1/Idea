@@ -28,6 +28,7 @@ import { condition } from './care'
 import { rememberDuring, applyHabit, signed, rapport } from './social'
 import { bearing, certainty, currentContact, experience, note, tag, type Option } from './perception'
 import { heardLook } from './hearing'
+import { holdingDrill } from './buildings'
 import type { Battle, Unit } from './sim'
 
 export const personalities: Record<Temperament, string> = {
@@ -698,6 +699,17 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : 'Base priority']: waitForAmmo ? 69 : mode === 'Hold' || arrived ? 46 : 22,
     },
   )
+  if (b.revision >= 59 && holdingDrill(b, u)) {
+    const drill =
+      m.doorCheck && b.time < m.doorCheck.until && !m.doorCheck.opened
+        ? { title: 'Check doorway', reason: m.doorCheck.reason }
+        : m.cornerCheck && b.time < m.cornerCheck.until
+          ? { title: 'Pie corner', reason: m.cornerCheck.reason }
+          : m.roomCheck && b.time < m.roomCheck.until
+            ? { title: 'Clear room', reason: m.roomCheck.reason }
+            : undefined
+    if (drill) add(drill.title, drill.reason, { 'Close combat drill': 97 })
+  }
   if (point && scout && !guarding) {
     const kind = candidate?.kind ?? m.coverKind
     add(
@@ -974,6 +986,12 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
 
 export function lookAt(b: Battle, u: Unit) {
   if (u.target) return u.target
+  if (b.revision >= 59 && u.mind.doorCheck && !u.mind.doorCheck.opened && b.time < u.mind.doorCheck.until)
+    return { x: u.mind.doorCheck.x, y: u.mind.doorCheck.y }
+  if (b.revision >= 59 && u.mind.cornerCheck && b.time < u.mind.cornerCheck.until)
+    return { x: u.mind.cornerCheck.x, y: u.mind.cornerCheck.y }
+  if (b.revision >= 59 && u.mind.roomCheck && b.time < u.mind.roomCheck.until)
+    return { x: u.mind.roomCheck.x, y: u.mind.roomCheck.y }
   const heard = b.revision >= 59 ? heardLook(u, b.time) : undefined
   if (heard && u.mind.team.covering == null) return heard
   const t = u.mind.team
@@ -1085,6 +1103,12 @@ export function intention(b: Battle, u: Unit) {
       reason: 'Open a route through the obstacle. Stop if a teammate enters the area.',
     }
   if (u.stair) return { title: u.state, reason: 'Changing floors through the stairwell.' }
+  if (b.revision >= 59 && u.mind.doorCheck && !u.mind.doorCheck.opened && b.time < u.mind.doorCheck.until)
+    return { title: 'Check doorway', reason: u.mind.doorCheck.reason }
+  if (b.revision >= 59 && u.mind.cornerCheck && b.time < u.mind.cornerCheck.until)
+    return { title: 'Pie corner', reason: u.mind.cornerCheck.reason }
+  if (b.revision >= 59 && u.mind.roomCheck && b.time < u.mind.roomCheck.until)
+    return { title: 'Clear room', reason: u.mind.roomCheck.reason }
   if (u.mind.refuge) return { title: u.mind.refuge.title, reason: u.mind.refuge.reason }
   if (u.pinned)
     return { title: 'Stay low', reason: 'Pressure is too high to move or fire safely. Wait for a lull.' }

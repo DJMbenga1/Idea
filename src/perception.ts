@@ -174,8 +174,10 @@ export function createMind() {
         }
       | undefined,
     doorCheck: undefined as
-      | { x: number; y: number; until: number; opened?: boolean; reason: string }
+      | { x: number; y: number; until: number; opened?: boolean; stacked?: boolean; reason: string }
       | undefined,
+    cornerCheck: undefined as { x: number; y: number; until: number; reason: string } | undefined,
+    roomCheck: undefined as { x: number; y: number; until: number; reason: string } | undefined,
     fireteam: undefined as { lead: number; mate: number; watch: boolean } | undefined,
     intent: undefined as 'Bound' | 'Base of fire' | 'Flank' | 'Break' | undefined,
     unwillingUntil: 0,

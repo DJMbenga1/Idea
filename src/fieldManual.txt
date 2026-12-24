@@ -877,6 +877,11 @@ loss, veterans can steady nearby teammates while a successor takes charge. Use N
 a clarification. Open Formation log for replies and replay times. Choose Pairs only in the
 playground to compare the same setup without squad coordination.
 
+On current rules a man leaving cover pies the corner before he steps out. At a house door he pauses,
+looks through the opening, and waits a moment if a visible teammate has not stacked yet. After the
+door opens he clears the near corner of the room. Inspector Intent shows Check doorway, Pie corner
+or Clear room while that drill is running.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
