@@ -30,9 +30,12 @@ import {
   describeImpression,
   facetLabels,
   facets,
+  distressManner,
   identityOf,
   identityText,
+  innerLife,
   needNote,
+  sharedHabit,
   sharedTaste,
   sharedValue,
   valueText,
@@ -932,13 +935,18 @@ function Temperament({ s, f, open, ui, active }: Props) {
         }) && <small>Gold marks the manner he arrived with.</small>}
         <p className="identityTastes">
           Holds {identityOf(s, ui.c.seed).values.join(' and ').toLowerCase()}. Likes{' '}
-          {identityOf(s, ui.c.seed).likes.join(' and ')}. Little patience for{' '}
-          {identityOf(s, ui.c.seed).dislike}.
+          {identityOf(s, ui.c.seed).likes.join(' and ')}.
+          {identityOf(s, ui.c.seed).habits
+            ? ' Keeps ' + identityOf(s, ui.c.seed).habits!.join(' and ') + '.'
+            : ''}{' '}
+          Little patience for {identityOf(s, ui.c.seed).dislike}.
         </p>
         <p className="identityTastes">
           {valueText[identityOf(s, ui.c.seed).values[0]]} {valueText[identityOf(s, ui.c.seed).values[1]]}
         </p>
         {needNote(s, ui.c.seed) && <p className="identityTastes">{needNote(s, ui.c.seed)}</p>}
+        <p className="identityTastes">{innerLife(s, ui.c.seed)}</p>
+        <p className="identityTastes">{distressManner(s, ui.c.seed)}</p>
         <button className="fileLink" onClick={() => open('Relationships')}>
           {partner ? 'Partner · ' + partner.name : 'View relationships'} ↗
         </button>
@@ -1138,6 +1146,7 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
             {(() => {
               const fit = compatibility(s, v, c.seed)
               const taste = sharedTaste(identityOf(s, c.seed), identityOf(v, c.seed))
+              const habit = sharedHabit(identityOf(s, c.seed), identityOf(v, c.seed))
               const value = sharedValue(identityOf(s, c.seed), identityOf(v, c.seed))
               return (
                 <p className="identityFit">
@@ -1149,6 +1158,7 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                       ? 'Their manners sit badly together'
                       : 'They can work in the same room'}
                   {taste ? ' · both like ' + taste : ''}
+                  {habit ? ' · both keep ' + habit : ''}
                   {value ? ' · both hold ' + value.toLowerCase() : ''}.
                 </p>
               )

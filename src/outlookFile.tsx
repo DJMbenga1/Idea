@@ -15,6 +15,7 @@ import {
   type Recall,
   type Trace,
 } from './outlook'
+import { distressManner } from './identity'
 import { cash, date, last, timecode, type Soldier } from './model'
 import { dimensions, reputation, signed } from './social'
 import type { UI } from './ui'
@@ -202,6 +203,7 @@ export function OutlookFile(props: Props) {
             <i style={{ width: strain + '%' }} />
           </div>
           {strain >= 5 && <small>Nerve −{Math.round(strain * 0.105)} under pressure.</small>}
+          <p>{distressManner(s, ui.c.seed)}</p>
           <h3>
             On the war<span>On joining</span>
           </h3>
