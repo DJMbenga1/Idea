@@ -890,6 +890,10 @@ Dusk, night and smoke slow an uncertain identification. A strained man can take 
 the contact has no enemy identity and expires. A trusted radio report stays on his mind a little
 longer. Aimed fire still needs a resolved sighting.
 
+Firing peeks are no longer a fixed trait clock. Fear, a near miss and a low magazine shorten the
+glance. After a near miss he may try the other end of the same wall. A frightened man can skip a
+peek and stay down. Incoming fire still aborts the exposure.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
