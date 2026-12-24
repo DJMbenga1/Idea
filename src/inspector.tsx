@@ -311,8 +311,14 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
               </p>
             ))}
             {u.s.recovery?.map((w, i) => (
-              <p className="injuryDetail" key={i}>
+              <p className="injuryDetail" key={'recovery-' + i}>
                 Recovering · {w.name}
+                {w.kind ? ' · ' + w.kind : ''}
+                {w.infection ? ' · infected' : ''}
+                {w.aggravated ? ' · aggravated' : ''}
+                {' · '}
+                {w.days} days
+                {w.need ? ' · ' + w.need : ''}
               </p>
             ))}
           </>

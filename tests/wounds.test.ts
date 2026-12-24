@@ -5,7 +5,7 @@ import { defaults, toPlan } from '../src/scenario'
 import { treat, type Wound } from '../src/care'
 import { campaignRules } from '../src/model'
 import { advance, createCompany, loadCompany, offers, settle } from '../src/campaign'
-import { markWound, remainingBleed } from '../src/wounds'
+import { campaignHealth, markWound, recoveryDays, remainingBleed } from '../src/wounds'
 
 function wound(part: Wound['part'], extra: Partial<Wound> = {}): Wound {
   return {
@@ -89,17 +89,103 @@ test('settlement keeps every wound on the injury chart and aftercare continues b
   assert.ok(s.recovery?.some((w) => w.severity < 0.18 || w.part === 'arm'))
   assert.ok(s.recovery?.some((w) => w.fieldCare === 'untreated'))
   assert.ok(s.days >= 3)
+  const graze = s.recovery!.find((w) => w.part === 'arm')!
+  const fracture = s.recovery!.find((w) => w.part === 'leg')!
+  assert.ok(graze.days < fracture.days)
+  assert.ok(campaignHealth(s) < s.fitness)
   const loaded = loadCompany(JSON.stringify(c))
   assert.equal(loaded.files[s.id].injuries?.length, 3)
   advance(c)
   const night = c.team.find((v) => v.id === s.id)!
+  assert.ok(night.recovery?.some((w) => w.part === 'abdomen' && w.infection))
   assert.ok(night.recovery?.every((w) => w.fieldCare !== 'untreated'))
   assert.ok(c.files[s.id].injuries?.some((w) => w.fieldCare === 'untreated'))
   assert.ok(c.files[s.id].injuries?.some((w) => w.name.includes('leg') && w.fieldCare === 'dressed'))
-  const days = Math.max(...(night.recovery ?? []).map((w) => w.days))
-  for (let i = 0; i < days + 2; i++) advance(c)
+  advance(c)
+  const treated = c.team.find((v) => v.id === s.id)!
+  assert.ok(treated.recovery?.every((w) => !w.infection))
+  const before = treated.recovery!.find((w) => w.part === 'leg')!.days
+  const again = new Battle(
+    {
+      team: structuredClone(c.team),
+      start: 'Balanced',
+      reserve: 0,
+      route: 'Center',
+      mission,
+    },
+    campaignRules,
+  )
+  const returning = again.allies[0]
+  returning.injury = 'leg'
+  returning.down = true
+  returning.wounds = [wound('leg', { limb: 'left leg', severity: 0.5, bleed: 0.8 })]
+  markWound(returning.wounds[0])
+  returning.bleeding = remainingBleed(returning)
+  c.battle = { plan: again.plan, tick: 0, commands: [], rules: campaignRules }
+  again.finish('Secured')
+  settle(c, again)
+  const hurt = c.team.find((v) => v.id === s.id)!
+  assert.ok(hurt.recovery?.some((w) => w.aggravated && w.part === 'leg' && w.days > before))
+  assert.ok(c.files[s.id].injuries?.some((w) => w.aggravated))
+  const days = Math.max(...(hurt.recovery ?? []).map((w) => w.days))
+  for (let i = 0; i < days + 3; i++) advance(c)
   const after = c.team.find((v) => v.id === s.id)!
   assert.equal(after.recovery, undefined)
-  assert.equal(c.files[s.id].injuries?.length, 3)
+  assert.ok((c.files[s.id].injuries?.length ?? 0) >= 3)
   assert.ok(c.files[s.id].injuries?.every((w) => w.care === 'healed'))
+})
+
+test('redeploying on light duty aggravates a recovering wound and returns the soldier to leave', () => {
+  const c = createCompany(11)
+  const mission = offers(c)[0]
+  const b = new Battle(
+    {
+      team: structuredClone(c.team),
+      start: 'Balanced',
+      reserve: 0,
+      route: 'Center',
+      mission,
+    },
+    campaignRules,
+  )
+  const patient = b.allies[0]
+  patient.injury = 'leg'
+  patient.wounds = [
+    wound('leg', { limb: 'left leg', severity: 0.72, bleed: 1.1, dressed: true, care: 'dressed' }),
+  ]
+  patient.bleeding = remainingBleed(patient)
+  c.battle = { plan: b.plan, tick: 0, commands: [], rules: campaignRules }
+  b.finish('Secured')
+  settle(c, b)
+  const s = c.team.find((v) => v.id === patient.s.id)!
+  while (c.team.find((v) => v.id === s.id)!.days) advance(c)
+  const light = c.team.find((v) => v.id === s.id)!
+  assert.equal(light.days, 0)
+  assert.ok(light.recovery?.some((w) => w.part === 'leg'))
+  const before = light.recovery!.find((w) => w.part === 'leg')!.days
+  const again = new Battle(
+    {
+      team: structuredClone(c.team),
+      start: 'Balanced',
+      reserve: 0,
+      route: 'Center',
+      mission,
+    },
+    campaignRules,
+  )
+  c.battle = { plan: again.plan, tick: 0, commands: [], rules: campaignRules }
+  again.finish('Secured')
+  settle(c, again)
+  const back = c.team.find((v) => v.id === s.id)!
+  assert.ok(back.days >= 1)
+  assert.ok(back.injury)
+  assert.ok(back.recovery?.some((w) => w.aggravated && w.part === 'leg' && w.days > before))
+})
+
+test('a graze heals sooner than a fracture', () => {
+  const graze = wound('arm', { limb: 'right arm', severity: 0.12, bleed: 0.2 })
+  const fracture = wound('leg', { limb: 'left leg', severity: 0.72, bleed: 1.1, dressed: true })
+  markWound(graze)
+  markWound(fracture)
+  assert.ok(recoveryDays(graze, 1, 'untreated') < recoveryDays(fracture, 1, 'dressed'))
 })

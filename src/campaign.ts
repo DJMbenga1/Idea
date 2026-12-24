@@ -107,6 +107,7 @@ import { settleOutlook, unwind, hasBurden } from './aftercare'
 import { recoverHistory, recordService, service } from './history'
 import { injuryName } from './care'
 import {
+  aggravateRecovery,
   battleWoundNotes,
   closeOpenWounds,
   healthNote,
@@ -598,6 +599,7 @@ export function advance(
       if (s.recovery.some((w) => w.kind)) {
         tickRecovery(s, file.injuries)
         closeOpenWounds(s, file.injuries)
+        if (s.recovery?.some((w) => w.infection)) s.fitness = clamp(s.fitness - 6)
       } else {
         s.recovery = s.recovery.filter((w) => --w.days > 0)
         if (!s.recovery.length) delete s.recovery
@@ -951,15 +953,23 @@ export function settle(c: Company, b: Battle) {
       s.ops++
       if (u.social && s.promiseEffect && --s.promiseEffect.deployments <= 0) delete s.promiseEffect
       rememberWound(s, u, file, c.day)
-      if (b.revision >= woundCareRevision && u.wounds.length) {
-        const leave =
-          u.lost || u.dead
-            ? 0
-            : leaveFromWounds(u.wounds, u.down, u.blood, u.bleeding, u.evacuatedAt != null)
-        const written = battleWoundNotes(u.wounds, leave, c.day, m.name)
+      if (b.revision >= woundCareRevision && (u.wounds.length || s.recovery?.some((w) => w.kind))) {
+        const prior = !u.lost && !u.dead ? (s.recovery?.filter((w) => w.kind) ?? []) : []
+        const written = u.wounds.length
+          ? battleWoundNotes(
+              u.wounds,
+              u.lost || u.dead
+                ? 0
+                : leaveFromWounds(u.wounds, u.down, u.blood, u.bleeding, u.evacuatedAt != null),
+              c.day,
+              m.name,
+            )
+          : []
         if (!u.lost && !u.dead) {
           s.recovery ??= []
           for (const row of written) s.recovery.push(row.recovery)
+          if (prior.length)
+            aggravateRecovery(s, prior, new Set(u.wounds.map((w) => w.part)), !!u.down, file.injuries)
         }
         file.injuries ??= []
         for (const row of written) {
@@ -1021,6 +1031,14 @@ export function settle(c: Company, b: Battle) {
           }
         }
         medical += b.revision >= woundCareRevision ? medicalCost(u.wounds, u.down) : u.down ? 225 : 85
+      }
+      if (b.revision >= woundCareRevision && s.recovery?.some((w) => w.aggravated)) {
+        const reopened = s.recovery.some((w) => w.aggravated && w.fieldCare === 'untreated')
+        s.days = Math.max(s.days, reopened || u.down ? 3 : 1)
+        if (!s.injury) {
+          const worst = s.recovery.find((w) => w.aggravated)
+          if (worst) s.injury = worst.name
+        }
       }
     }
     if (b.revision >= 13 && !u.reserve && !u.dead && !u.lost) {

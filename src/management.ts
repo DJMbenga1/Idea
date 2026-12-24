@@ -37,7 +37,7 @@ import {
   type Standing,
 } from './model'
 import { entry, register, negotiate, asking, promote, promotion, ranks } from './career'
-import { closeOpenWounds, shortenWounds } from './wounds'
+import { clearInfections, closeOpenWounds, shortenWounds } from './wounds'
 import { post } from './ledger'
 import { affinity } from './social'
 import { dressApplicants } from './wardrobe'
@@ -682,8 +682,10 @@ function morale(s: Soldier, n: number) {
   s.morale = clamp(s.morale + n)
 }
 function shorten(s: Soldier, n: number, injuries?: import('./wounds').InjuryRecord[]) {
-  if (s.recovery?.some((w) => w.kind)) shortenWounds(s, n, injuries)
-  else if (s.recovery) {
+  if (s.recovery?.some((w) => w.kind)) {
+    clearInfections(s, injuries)
+    shortenWounds(s, n, injuries)
+  } else if (s.recovery) {
     s.recovery = s.recovery.filter((w) => (w.days -= n) > 0)
     if (!s.recovery.length) delete s.recovery
   }

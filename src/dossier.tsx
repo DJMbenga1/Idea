@@ -43,6 +43,7 @@ import {
   strength,
 } from './campaign'
 import { cash, clock, date, last, places, role, weapons, type Soldier } from './model'
+import { campaignHealth, fieldCareLabel } from './wounds'
 import {
   biography,
   disciplines,
@@ -1182,16 +1183,20 @@ function Medical({ s, f, ui, active }: Props) {
                 ? 'No current medical restrictions.'
                 : s.injury || group(ui, s)}
         </p>
+        <p className="fileNote">Health {Math.round(campaignHealth(s))}%</p>
         {s.recovery?.map((w, i) => (
           <p className="fileNote" key={i}>
             {w.name}
             {w.kind ? ' · ' + w.kind : ''}
-            {w.fieldCare === 'untreated'
-              ? ' · left open in the field'
-              : w.fieldCare === 'dressed'
-                ? ' · dressed'
-                : ''}
+            {w.splinted
+              ? ' · splinted'
+              : w.fieldCare === 'untreated'
+                ? ' · left open in the field'
+                : w.fieldCare === 'dressed'
+                  ? ' · dressed'
+                  : ''}
             {w.infection ? ' · infected' : ''}
+            {w.aggravated ? ' · aggravated' : ''}
             {' · '}
             {w.need ?? 'Recovery'} · {w.days} days of care remaining
           </p>
@@ -1207,15 +1212,11 @@ function Medical({ s, f, ui, active }: Props) {
                 {w.name} · {w.kind}
               </b>
               <small>
-                {w.operation} ·{' '}
-                {w.fieldCare === 'untreated'
-                  ? 'Reached the ward open'
-                  : w.fieldCare === 'dressed'
-                    ? 'Dressed in the field'
-                    : 'No dressing needed'}
+                {w.operation} · {fieldCareLabel(w.fieldCare, w.splinted)}
                 {' · '}
                 {w.care === 'healed' ? 'Healed' : w.need + ' · ' + w.days + ' days left'}
                 {w.infection ? ' · Infection recorded' : ''}
+                {w.aggravated ? ' · Aggravated later' : ''}
               </small>
             </div>
           ))}

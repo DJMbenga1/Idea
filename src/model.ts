@@ -178,6 +178,8 @@ export interface Recovery {
   fieldCare?: 'dressed' | 'untreated' | 'none'
   need?: string
   infection?: boolean
+  splinted?: boolean
+  aggravated?: boolean
   operation?: string
   day?: number
 }

@@ -1030,9 +1030,12 @@ stabilization or Next evacuation to follow each stage. A rematch clears priority
 # The human cost
 
 A dressing stops blood loss from that wound. Shock subsides slowly and lost blood still limits
-alertness. Personnel → Medical lists every wound, the care it still needs and the lasting injury
-chart. A soldier cleared for light duty can deploy, but only days off count toward full recovery.
-Wounds left open in the field take longer and can infect. Healed wounds stay on the chart.
+alertness. Personnel → Medical lists Health, every wound, the care it still needs and the lasting
+injury chart. A graze heals sooner than a fracture, burn or organ wound. A soldier cleared for light
+duty can deploy, but another operation can aggravate a wound that is still recovering and put him
+back on medical leave. Days off are what finish the care. Wounds left open in the field take longer
+and can infect. Infection holds that wound until the ward or a referral treats it. Healed wounds
+stay on the chart.
 
 Shared operations and first aid strengthen bonds. A bond of 50% marks a close friend. Playground
 partners start close. Seeing or hearing a friend fall can make a soldier freeze, try to help or

@@ -33,6 +33,8 @@ export interface InjuryRecord {
   need: string
   days: number
   infection?: boolean
+  splinted?: boolean
+  aggravated?: boolean
 }
 
 export function woundName(w: Pick<Wound, 'severed' | 'limb' | 'burn' | 'blunt' | 'organs' | 'part'>) {
@@ -170,12 +172,25 @@ export function aftercareNeed(kind: WoundKind, field: InjuryRecord['fieldCare'])
   return 'Dressing changes until the wound closes'
 }
 
-export function recoveryDays(w: Wound, leave: number, field: InjuryRecord['fieldCare']) {
-  const extra = field === 'untreated' ? 2 : 0
+export function recoveryDays(w: Wound, _leave: number, field: InjuryRecord['fieldCare']) {
   const kind = w.kind ?? woundKind(w)
-  const body =
-    kind === 'organ' || kind === 'amputation' ? 2 : kind === 'fracture' || kind === 'burn' ? 1 : 0
-  return Math.max(1, leave + Math.ceil(w.severity * 2) + extra + body)
+  const base =
+    kind === 'amputation'
+      ? 10
+      : kind === 'organ'
+        ? 8
+        : kind === 'fracture'
+          ? 7
+          : kind === 'burn'
+            ? 5
+            : kind === 'penetrating'
+              ? 4
+              : kind === 'blunt'
+                ? 3
+                : 2
+  const extra = field === 'untreated' ? 2 : 0
+  const infect = field === 'untreated' && w.severity >= 0.32 && !w.blunt ? 2 : 0
+  return Math.max(1, base + Math.ceil(w.severity * 3) + extra + infect)
 }
 
 export function residualSeverity(w: Wound, field: InjuryRecord['fieldCare']) {
@@ -200,6 +215,7 @@ export function battleWoundNotes(wounds: Wound[], leave: number, day: number, op
       fieldCare: field,
       need,
       infection,
+      splinted: !!w.splinted,
       operation,
       day,
     }
@@ -217,15 +233,18 @@ export function battleWoundNotes(wounds: Wound[], leave: number, day: number, op
       need,
       days,
       infection,
+      splinted: !!w.splinted,
     }
     const note =
       name +
       ' · ' +
-      (field === 'dressed'
-        ? 'Field dressed'
-        : field === 'untreated'
-          ? 'Left open in the field'
-          : 'No dressing needed') +
+      (w.splinted
+        ? 'Splinted in the field'
+        : field === 'dressed'
+          ? 'Field dressed'
+          : field === 'untreated'
+            ? 'Left open in the field'
+            : 'No dressing needed') +
       ' · ' +
       need +
       ' · ' +
@@ -246,6 +265,12 @@ export function leaveFromWounds(
   const open = wounds.filter((w) => fieldCareOf(w) === 'untreated').length
   days += Math.min(3, open)
   if (wounds.length > 2) days++
+  for (const w of wounds) {
+    const kind = w.kind ?? woundKind(w)
+    if (kind === 'organ' || kind === 'amputation') days = Math.max(days, 5)
+    else if (kind === 'fracture' || kind === 'burn') days = Math.max(days, down ? 4 : 3)
+    if (fieldCareOf(w) === 'untreated' && w.severity >= 0.32 && !w.blunt) days++
+  }
   if (evacuated) days = Math.max(1, days - 1)
   return days
 }
@@ -263,19 +288,27 @@ export function tickRecovery(s: Soldier, injuries?: InjuryRecord[]) {
   if (!s.recovery) return
   const kept: Recovery[] = []
   for (const w of s.recovery) {
+    const chart = chartRow(injuries, w.day, w.name)
     if (w.infection && w.fieldCare === 'untreated') {
-      w.days++
-      w.infection = false
       w.need = 'Treat the infection, then finish wound care'
-      const chart = chartRow(injuries, w.day, w.name)
       if (chart) {
         chart.infection = true
+        chart.need = w.need
+        chart.care = 'open'
         chart.days = w.days
+      }
+      kept.push(w)
+      continue
+    }
+    if (w.infection) {
+      w.infection = false
+      w.need = aftercareNeed(w.kind ?? 'penetrating', w.fieldCare ?? 'dressed')
+      if (chart) {
+        chart.infection = true
         chart.need = w.need
       }
     }
     w.days--
-    const chart = chartRow(injuries, w.day, w.name)
     if (w.days > 0) {
       if (chart) {
         chart.care = 'recovering'
@@ -291,13 +324,68 @@ export function tickRecovery(s: Soldier, injuries?: InjuryRecord[]) {
   else delete s.recovery
 }
 
+export function clearInfections(s: Soldier, injuries?: InjuryRecord[]) {
+  if (!s.recovery) return
+  for (const w of s.recovery) {
+    if (!w.infection) continue
+    w.infection = false
+    w.need = aftercareNeed(w.kind ?? 'penetrating', w.fieldCare ?? 'dressed')
+    const chart = chartRow(injuries, w.day, w.name)
+    if (chart) {
+      chart.infection = true
+      chart.need = w.need
+    }
+  }
+}
+
+export function aggravateRecovery(
+  s: Soldier,
+  prior: Recovery[],
+  hitParts: Set<string>,
+  down: boolean,
+  injuries?: InjuryRecord[],
+) {
+  if (!s.recovery || !prior.length) return
+  for (const old of prior) {
+    const w = s.recovery.find(
+      (row) => row.day === old.day && row.name === old.name && row.part === old.part,
+    )
+    if (!w) continue
+    const hit = hitParts.has(w.part)
+    if (!hit && !down) w.days++
+    else {
+      w.days += hit ? 3 : 1
+      w.severity = Math.min(0.42, w.severity + (hit ? 0.1 : 0.04))
+      if (hit) w.fieldCare = 'untreated'
+    }
+    w.aggravated = true
+    w.need = hit ? 'Reopened on a later deployment' : 'Aggravated by another deployment'
+    const chart = chartRow(injuries, w.day, w.name)
+    if (chart) {
+      chart.aggravated = true
+      chart.days = w.days
+      chart.need = w.need
+      chart.care = 'open'
+    }
+  }
+}
+
+export function campaignHealth(s: Soldier) {
+  const wounds = s.recovery ?? []
+  const burden = wounds.reduce((n, w) => n + w.severity * 55, 0)
+  const infect = wounds.filter((w) => w.infection).length * 8
+  return clamp(s.fitness - burden - infect - (s.days ? 12 : 0))
+}
+
 export function closeOpenWounds(s: Soldier, injuries?: InjuryRecord[]) {
   if (!s.recovery) return 0
   let closed = 0
   for (const w of s.recovery) {
     if (w.fieldCare !== 'untreated') continue
     w.fieldCare = 'dressed'
-    w.need = aftercareNeed(w.kind ?? 'penetrating', 'dressed')
+    w.need = w.infection
+      ? 'Treat the infection, then finish wound care'
+      : aftercareNeed(w.kind ?? 'penetrating', 'dressed')
     closed++
     const chart = chartRow(injuries, w.day, w.name)
     if (chart) chart.need = w.need
@@ -332,4 +420,11 @@ export function healthNote(s: Soldier) {
   if (open) return open + ' open wounds still need care'
   if (recovering) return recovering + ' wounds still recovering'
   return 'No current wound care'
+}
+
+export function fieldCareLabel(field: InjuryRecord['fieldCare'], splinted?: boolean) {
+  if (splinted) return 'Splinted in the field'
+  if (field === 'untreated') return 'Reached the ward open'
+  if (field === 'dressed') return 'Dressed in the field'
+  return 'No dressing needed'
 }
