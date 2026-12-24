@@ -975,7 +975,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
 export function lookAt(b: Battle, u: Unit) {
   if (u.target) return u.target
   const heard = b.revision >= 59 ? heardLook(u, b.time) : undefined
-  if (heard && !u.mind.team.covering) return heard
+  if (heard && u.mind.team.covering == null) return heard
   const t = u.mind.team
   if (t.covering != null) {
     const call = b.signals[t.covering]

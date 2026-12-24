@@ -6,6 +6,7 @@ import { Battle } from '../src/sim'
 import { speak } from '../src/voice'
 import { hearVoices } from '../src/hearing'
 import { think } from '../src/tactics'
+import { lookAt } from '../src/judgment'
 
 function pair(rules: '0.33.0' | '0.34.0' = '0.34.0') {
   const setup = defaults(daylight)
@@ -53,4 +54,34 @@ test('an enemy shout creates a sound estimate without identifying the speaker', 
   assert.ok(c.mind.heardVoice)
   assert.ok(contact)
   assert.equal(contact?.id, undefined)
+})
+
+test('a covering soldier keeps the lane when the first cover call is id 0', () => {
+  const { b, c } = pair()
+  c.mind.team.covering = 0
+  b.signals.push({
+    id: 0,
+    kind: 'Cover',
+    task: 'Move',
+    from: c.s.id,
+    origin: { x: c.x, y: c.y },
+    point: { x: 40, y: 35 },
+    track: 1,
+    sent: 0,
+    until: 8,
+    recipients: [{ to: b.units[0].s.id }],
+    fire: { rounds: 0, area: 0, last: -1, focus: 1, budget: 6 },
+  } as never)
+  c.mind.heardVoice = {
+    line: 'moving',
+    x: 22,
+    y: 40,
+    at: 0,
+    until: 4,
+    ally: true,
+    from: b.units[0].s.id,
+  }
+  const look = lookAt(b, c)
+  assert.ok(look)
+  assert.equal(look?.x, 40)
 })

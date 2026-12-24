@@ -43,9 +43,15 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 [Campaign progression audit and balance notes](PROGRESSION.md)
 
+## Combat v0.34.0 · Human-like battlefield
+
+**In the field.** New battles use v0.34.0. Nearby soldiers hear shouts such as Contact, Reloading, Covering and Moving, then look toward the voice. A covering soldier keeps the assigned lane even when the first cover call is numbered 0. Under fire a man takes a nearby adequate hole instead of always walking to the cheapest stop. Karsk Valley seed **43100** still shows **wait for fire** and **cover lost** on the current rules.
+
+Saved battles and replays keep the rules they were recorded with. Choose **Simulation → v0.33.0** to watch a fight with individual wound care and the earlier battlefield habits.
+
 ## Combat v0.33.0 · Individual wound care
 
-**In the field.** New battles use v0.33.0. Each wound keeps its own kind, bleeding and care state. A dressing or splint treats one wound. Remaining open wounds keep bleeding until someone spends another dressing. A medic with a trauma bag can splint a fracture. Neglected severe wounds can start an infection that raises pain. Inspector **Condition** lists every wound with its kind and whether it still needs care. **Health** combines blood, pain, shock, open wounds and infection.
+**In the field.** Each wound keeps its own kind, bleeding and care state. A dressing or splint treats one wound. Remaining open wounds keep bleeding until someone spends another dressing. A medic with a trauma bag can splint a fracture. Neglected severe wounds can start an infection that raises pain. Inspector **Condition** lists every wound with its kind and whether it still needs care. **Health** combines blood, pain, shock, open wounds and infection.
 
 **Afterwards.** Settlement keeps every wound, including minor ones. Each wound heals on its own clock: a graze closes sooner than a fracture, burn or organ wound. Personnel → **Medical** shows Health, the current care for each wound and a lasting injury chart with the operation, field care, remaining need and whether the wound later healed. Headquarters lists the same open and recovering wounds. A wound left open in the field needs extra days, can infect, and costs more to treat. Infection holds that wound until the ward or a referral treats it. The field ward dresses remaining open wounds after the first night of care. The chart still records that those wounds reached the ward open. A later deployment can aggravate a wound that is still recovering and return the soldier to medical leave, and a hit to the same part can reopen it. Trieste referrals and rehabilitation shorten care on every wound and clear infection. Healed wounds stay on the chart.
 
