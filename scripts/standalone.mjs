@@ -8,7 +8,12 @@ function embed(text) {
     return 'data:' + type + ';base64,' + readFileSync('dist' + path).toString('base64')
   })
 }
+// GitHub numbers each desktop build. The stamp travels inside the game file,
+// so an installed copy shows which build it has updated to.
+const { GITHUB_RUN_NUMBER: number, GITHUB_SHA: sha } = process.env
+const stamp = number && sha ? number + ' · ' + sha.slice(0, 7) : 'local'
 const html = read('index.html')
+  .replace('</head>', () => '<meta name="desktop-build" content="' + stamp + '"></head>')
   .replace(
     /<script [^>]*src="\/([^"]+)"[^>]*><\/script>/,
     (_, p) => '<script type="module">' + read(p).replaceAll('</script', '<\\/script') + '</script>',

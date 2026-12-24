@@ -103,6 +103,6 @@ jobs:
           sha256sum Blackridge.html Blackridge.json >> SHA256SUMS
           gh release create "desktop-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --target "$GITHUB_SHA" --latest \
-            --title "Drevnik '86 · main ${GITHUB_SHA:0:7}" \
+            --title "Drevnik '86 · build $GITHUB_RUN_NUMBER · main ${GITHUB_SHA:0:7}" \
             --notes "Extract the ZIP for your system. On Apple Silicon, move Drevnik '86.app to Applications. On Windows x64, keep the folder intact and run Drevnik '86.exe. These builds are not publisher-signed or notarized. The game checks for updates on launch and applies them the next time you open it." \
             Drevnik86-*.zip Drevnik86.html Drevnik86.json Blackridge.html Blackridge.json SHA256SUMS

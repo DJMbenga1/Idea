@@ -7,6 +7,11 @@ import { FieldManual } from './fieldManual'
 import { Modal } from './ui'
 import { drawWatch } from './titleScene'
 
+// Written into the packaged game by scripts/standalone.mjs. Absent in development.
+const desktopBuild = globalThis.document?.querySelector<HTMLMetaElement>(
+  'meta[name="desktop-build"]',
+)?.content
+
 export function Insignia() {
   return (
     <svg aria-hidden="true" width="34" height="26" viewBox="0 0 34 26" fill="currentColor">
@@ -232,7 +237,11 @@ export function CommandMenu({
         <footer>
           <kbd>↑</kbd>
           <kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm
-          <span className="spacer" /> <span>Drevnik '86 &nbsp; / &nbsp; v0.11.13</span>
+          <span className="spacer" />{' '}
+          <span>
+            Drevnik '86 &nbsp; / &nbsp; v0.11.13
+            {desktopBuild && <> &nbsp; / &nbsp; Desktop build {desktopBuild}</>}
+          </span>
         </footer>
       </div>
       {dialog === 'manual' && <FieldManual close={() => open(undefined)} />}
