@@ -11,6 +11,7 @@ import {
   woundControlRevision,
   woundDepthRevision,
 } from './wounds'
+import { lastingRevision, lostArm, markUnnoticed, throwReach } from './lasting'
 import type { Battle, Round, Unit } from './sim'
 
 export const sidearms = [
@@ -166,7 +167,10 @@ function friendsClear(b: Battle, u: Unit, point: Point, radius: number) {
 
 function throwAt(b: Battle, u: Unit, target: Point, kind: 'frag' | 'smoke') {
   const scatter =
-    (b.rng() - 0.5) * (kind === 'frag' ? 2.4 : 1.6) * (1.15 - u.s.stats.Marksmanship * 0.02)
+    (b.rng() - 0.5) *
+    (kind === 'frag' ? 2.4 : 1.6) *
+    (1.15 - u.s.stats.Marksmanship * 0.02) *
+    (b.revision >= lastingRevision && lostArm(u) ? 1.55 : 1)
   const tx = target.x + scatter
   const ty = target.y + (b.rng() - 0.5) * 1.8
   const flight = 0.85 + distance(u, { x: tx, y: ty }) * 0.035
@@ -213,7 +217,7 @@ export function considerKit(b: Battle, u: Unit) {
     u.smokes > 0 &&
     target &&
     range > 11 &&
-    range < 36 &&
+    range < (b.revision >= lastingRevision ? throwReach(u, 36) : 36) &&
     (u.pinned || b.mode(u) === 'Withdraw' || (u.advancing && range > 16)) &&
     friendsClear(b, u, target, 3)
   ) {
@@ -228,7 +232,7 @@ export function considerKit(b: Battle, u: Unit) {
     (u.pinned || u.shots >= 3) &&
     target &&
     range >= 11 &&
-    range <= 28 &&
+    range <= (b.revision >= lastingRevision ? throwReach(u, 28) : 28) &&
     !u.pinned &&
     friendsClear(b, u, target, 12) &&
     sight(b.boxes, b.terrain, u, target, 1.4, 1.1)
@@ -268,11 +272,12 @@ function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number
   u.wounds.push(wound)
   if (b.revision >= woundCareRevision)
     markWound(wound, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
+  if (b.revision >= lastingRevision) markUnnoticed(wound, severity * 70 + burn * 24)
   if (b.revision >= woundDepthRevision) reopenDressed(u, part)
   u.trauma += severity
   u.injury = part
   u.woundTime = b.time
-  u.pain = clamp(u.pain + severity * 70 + burn * 24)
+  u.pain = clamp(u.pain + severity * 70 + burn * 24 - (wound.heldPain ?? 0))
   u.bleeding = b.revision >= woundDepthRevision ? remainingBleed(u) : u.bleeding + wound.bleed
   u.blood = Math.max(0, u.blood - severity * (burn ? 8 : 16))
   u.conscious = clamp(u.conscious - severity * 55 - burn * 12)

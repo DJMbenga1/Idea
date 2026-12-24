@@ -35,6 +35,13 @@ import {
   woundControlRevision,
   woundDepthRevision,
 } from './wounds'
+import {
+  applyEyeHit,
+  keepsArmFight,
+  lastingRevision,
+  markUnnoticed,
+  recoverCrawler,
+} from './lasting'
 import type { Battle, Unit, Round } from './sim'
 
 export type Impact = Point & {
@@ -107,6 +114,7 @@ export function vitals(b: Battle, u: Unit, dt: number) {
   )
     casualty(b, u, false, 'Traumatic shock')
   else if (!u.down && (u.conscious <= 12 || u.blood < 60)) casualty(b, u, false, 'Lost consciousness')
+  if (b.revision >= lastingRevision) recoverCrawler(b, u)
 }
 function loseEnergy(r: Round, after: number) {
   const scale = Math.sqrt(after / r.energy)
@@ -278,6 +286,12 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   if (b.revision >= woundCareRevision)
     markWound(u.wounds.at(-1)!, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
   const injury = u.wounds.at(-1)!
+  if (b.revision >= lastingRevision) {
+    markUnnoticed(injury, armor ? 0 : amount * 95)
+    if (injury.heldPain) u.pain = clamp(u.pain - injury.heldPain)
+  }
+  if (b.revision >= lastingRevision)
+    applyEyeHit(u, part, hit.region, amount, armor, u.threatAngle)
   if (b.revision >= woundDepthRevision) reopenDressed(u, part)
   recordInjury(b, u, injury, r)
   u.bleeding = b.revision >= woundDepthRevision ? remainingBleed(u) : u.bleeding + bleed
@@ -299,32 +313,37 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
   const killed = amount >= 1.3 || u.trauma >= 1.65 || (amount >= 0.92 && b.rng() < 0.19)
   if (
     killed ||
-    sever ||
+    (sever && !(b.revision >= lastingRevision && keepsArmFight(limb, u.conscious, u.trauma))) ||
     (b.battlefieldTrauma && injuryEffect(injury) === 'Open skull') ||
     u.conscious <= 12 ||
     u.trauma >= 1.05
   )
     casualty(b, u, killed, detail)
   else if (!u.down) {
-    speak(b, u, amount >= 0.5 ? 'cry' : bleed > 0.35 ? 'medic' : 'hurt')
-    u.state = armor
-      ? 'Winded'
-      : part === 'leg'
-        ? 'Buckling'
-        : part === 'arm'
-          ? 'Guarding arm'
-          : 'Reeling'
+    const felt = b.revision < lastingRevision || injury.noticed !== false
+    if (felt) {
+      speak(b, u, amount >= 0.5 ? 'cry' : bleed > 0.35 ? 'medic' : 'hurt')
+      u.state = armor
+        ? 'Winded'
+        : part === 'leg'
+          ? 'Buckling'
+          : part === 'arm'
+            ? 'Guarding arm'
+            : 'Reeling'
+    }
     b.log(
       b.name(u) +
         ' · ' +
         detail +
-        (armor
-          ? ' · Winded'
-          : part === 'leg'
-            ? ' · Stumbles'
-            : part === 'arm'
-              ? ' · Grip lost'
-              : ' · Staggers'),
+        (felt
+          ? armor
+            ? ' · Winded'
+            : part === 'leg'
+              ? ' · Stumbles'
+              : part === 'arm'
+                ? ' · Grip lost'
+                : ' · Staggers'
+          : ' · Not yet felt'),
       u.side ? 'neutral' : 'bad',
       u,
     )

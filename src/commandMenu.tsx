@@ -232,7 +232,7 @@ export function CommandMenu({
         <footer>
           <kbd>↑</kbd>
           <kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm
-          <span className="spacer" /> <span>Drevnik '86 &nbsp; / &nbsp; v0.11.10</span>
+          <span className="spacer" /> <span>Drevnik '86 &nbsp; / &nbsp; v0.11.11</span>
         </footer>
       </div>
       {dialog === 'manual' && <FieldManual close={() => open(undefined)} />}

@@ -7,6 +7,7 @@ import { soundPath, stepRange, type Heard } from './acoustics'
 import { visibleFraction } from './environment'
 import { smokeBetween } from './ordnance'
 import { tunnelVision, witness, recognizeLoss, confirmKill } from './human'
+import { blinded, hearReach, lastingRevision, sightLoss, sightOf } from './lasting'
 import { callForAid } from './squad'
 import { station, contactCall, receive, type ReportResult } from './team'
 import {
@@ -185,9 +186,13 @@ export function senses(u: Unit) {
     0.65,
     1.93,
   )
+  const sight = sightLoss(u)
+  const dark = blinded(u)
   return {
-    half: half * (1 - tunnelVision(u) * 0.58),
-    range: Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22),
+    half: half * (1 - tunnelVision(u) * 0.58) * (dark ? 0.42 : 1 - sight * 0.38),
+    range: dark
+      ? 5
+      : Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22) * (1 - sight * 0.46),
   }
 }
 function facing(u: Unit, p: Point, d: number, angle = gaze(u)) {
@@ -373,7 +378,12 @@ export function hear(b: Battle, shooter: Unit) {
       continue
     if (
       (path?.shotCost ?? d) >
-      (!path && muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1 - masked * 13
+      (b.revision >= lastingRevision
+        ? hearReach(
+            u,
+            (!path && muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1 - masked * 13,
+          )
+        : (!path && muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1 - masked * 13)
     )
       continue
     if (
@@ -475,11 +485,22 @@ function listen(b: Battle, u: Unit) {
     if (v.side === u.side || v.reserve || v.down || !v.moving || v.stance === 'Prone') continue
     const d = distance(u, v)
     const noiseScale = 1 - edge(v.s, 'Stealth') * 0.025
-    if (d > footRange(u, b.time, v.stance === 'Standing') * noiseScale) continue
+    if (
+      d >
+      (b.revision >= lastingRevision
+        ? hearReach(u, footRange(u, b.time, v.stance === 'Standing') * noiseScale)
+        : footRange(u, b.time, v.stance === 'Standing') * noiseScale)
+    )
+      continue
     if (u.mind.contacts.some((c) => c.visible && c.id === v.s.id)) continue
     if (b.revision >= 18) {
       const path = soundPath(b.environment!, u, v)
-      if (path.quietCost <= stepRange(b.environment!, u, b.time, v.stance === 'Standing') * noiseScale)
+      if (
+        path.quietCost <=
+        (b.revision >= lastingRevision
+          ? hearReach(u, stepRange(b.environment!, u, b.time, v.stance === 'Standing') * noiseScale)
+          : stepRange(b.environment!, u, b.time, v.stance === 'Standing') * noiseScale)
+      )
         noise(b, u, v, 'Footsteps', path.length, path.muffled, path.rain)
       continue
     }
@@ -498,6 +519,14 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
     dot < Math.cos(half + (known?.visible && u.target === v ? 0.22 : 0))
   )
     return false
+  if (b.revision >= lastingRevision) {
+    const eyes = sightOf(u)
+    const side =
+      ((v.x - u.x) * -Math.sin(gaze(u)) + (v.y - u.y) * Math.cos(gaze(u))) / Math.max(0.01, d)
+    const blocked = side >= 0 ? eyes.left : eyes.right
+    if (blocked >= 0.72 && d > 4) return false
+    if (blocked >= 0.35 && d > range * (1 - blocked * 0.42)) return false
+  }
   const firing = now - v.lastShot < 1.3
   const alerted =
     !!known?.visible ||

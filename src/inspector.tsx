@@ -48,6 +48,7 @@ import { last, weapons } from './model'
 import { sidearmOf } from './ordnance'
 import { condition, injuryName, bloodLossRate } from './care'
 import { careLabel, vitality, woundKind } from './wounds'
+import { lastingNote, lastingRevision, sightLabel } from './lasting'
 import { gaze } from './body'
 import { bearing, compass, senses, tag, currentContact, reaction } from './perception'
 import { tendencies } from './temperament'
@@ -283,6 +284,18 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
             {condition(u)} · {u.down && !u.human.surrendered ? 'Down' : u.stance}
           </span>
         </div>
+        {b.revision >= lastingRevision && sightLabel(u) && (
+          <div className="mindLine">
+            <label>Sight</label>
+            <span>{sightLabel(u)}</span>
+          </div>
+        )}
+        {b.revision >= lastingRevision && lastingNote(u.s) && (
+          <div className="mindLine">
+            <label>Lasting</label>
+            <span>{lastingNote(u.s)}</span>
+          </div>
+        )}
         {b.revision >= 12 && (
           <>
             {Math.round(u.human.shock) > 0 && (
@@ -299,7 +312,8 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
               <p className="injuryDetail" key={i}>
                 {w.limb ?? w.region ?? w.part} ·{' '}
                 {w.severity >= 0.7 ? 'Severe' : w.severity >= 0.25 ? 'Moderate' : 'Minor'}
-                {b.revision >= 58 ? ' · ' + (w.kind ?? woundKind(w)) : ''} ·{' '}
+                {b.revision >= 58 ? ' · ' + (w.kind ?? woundKind(w)) : ''}
+                {b.revision >= lastingRevision && w.noticed === false ? ' · Not yet felt' : ''} ·{' '}
                 {w.blunt && b.revision < 58
                   ? 'Blunt'
                   : u.dead

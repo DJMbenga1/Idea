@@ -4,6 +4,13 @@ import { clamp, type Recovery, type Soldier } from './model'
 import type { Wound } from './care'
 import type { Limb, Part } from './body'
 
+function rememberLimits(s: Soldier, w: Pick<Recovery, 'part' | 'severity'>) {
+  if (w.severity < 0.28) return
+  s.limits ??= {}
+  if (w.part === 'leg') s.limits.limp = true
+  if (w.part === 'arm') s.limits.grip = true
+}
+
 type Casualty = {
   wounds: Wound[]
   dead?: boolean
@@ -509,6 +516,7 @@ export function tickRecovery(s: Soldier, injuries?: InjuryRecord[], day = 0) {
       chart.days = 0
       noteCourse(chart, day, 'Wound closed')
     }
+    if (w.days <= 0) rememberLimits(s, w)
   }
   if (kept.length) s.recovery = kept
   else delete s.recovery
@@ -632,6 +640,7 @@ export function shortenWounds(s: Soldier, n: number, injuries?: InjuryRecord[], 
       chart.days = 0
       noteCourse(chart, day, 'Wound closed')
     }
+    rememberLimits(s, w)
     return false
   })
   if (!s.recovery.length) delete s.recovery

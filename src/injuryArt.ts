@@ -11,7 +11,91 @@ type Frame = (along: number, out: number, side?: number) => Vec
 const bone = 0xf0dbb4,
   dark = 0x4d0708,
   blood = 0xa31012,
-  muscle = 0xc03933
+  muscle = 0xc03933,
+  wet = 0x7a0c0e
+
+function dripLength(age: number, reach: number) {
+  return reach * clamp(0.28 + Math.max(0, age) / 2.1, 0.28, 1)
+}
+
+function drip(from: Vec, length: number, radius: number, oval: Oval, rod: Rod) {
+  const tip = offset(from, 0.006, 0.003, -length)
+  rod(from, tip, radius, blood)
+  oval(tip, radius * 1.2, radius * 1.1, radius * 1.45, wet)
+}
+
+export function eyeWound(head: Vec, eyes: { left: number; right: number }, oval: Oval, rod: Rod) {
+  for (const [side, damage] of [
+    [-1, eyes.left],
+    [1, eyes.right],
+  ] as const) {
+    if (damage < 0.18) continue
+    const shut = damage >= 0.55
+    oval(
+      offset(head, 0.078, side * 0.038, 0.028),
+      0.032,
+      0.02,
+      shut ? 0.013 : 0.018,
+      shut ? dark : 0x6a2420,
+    )
+    oval(
+      offset(head, 0.088, side * 0.038, 0.031),
+      0.018 + damage * 0.014,
+      0.012,
+      0.013,
+      shut ? 0x2a0808 : blood,
+    )
+    if (damage >= 0.35) {
+      const run = 0.08 + damage * 0.05
+      rod(
+        offset(head, 0.07, side * 0.04, 0.01),
+        offset(head, 0.05, side * 0.048, 0.01 - run),
+        0.009 + damage * 0.007,
+        blood,
+      )
+      oval(offset(head, 0.048, side * 0.05, -0.01 - run), 0.012, 0.01, 0.014, wet)
+    }
+  }
+}
+
+export function limbWound(w: Wound, from: Vec, to: Vec, radius: number, oval: Oval, rod: Rod, age = 0) {
+  const a = mix(from, to, 0.18)
+  const z = mix(from, to, 0.62)
+  if (w.dressed) {
+    rod(a, z, radius, 0xc4ae87)
+    for (let n = 1; n < 5; n++) rod(mix(a, z, n / 5), mix(a, z, n / 5 + 0.038), radius + 0.001, 0x87765d)
+    if (w.bleed > 0.08 || w.severity >= 0.28)
+      oval(mix(a, z, 0.48), radius * 0.42, radius * 0.34, radius * 0.22, 0x763829)
+    return
+  }
+  if (w.burn) {
+    for (let i = 0; i < 7; i++) {
+      const p = mix(from, to, 0.16 + i * 0.09)
+      oval(p, radius * 0.72, radius * 0.62, radius * 0.55, i % 2 ? 0x2a1c16 : 0x5c3525)
+    }
+  }
+  const hole = clamp(0.028 + w.severity * 0.07, 0.03, 0.09)
+  const site = mix(from, to, 0.38)
+  oval(site, hole, hole * 0.86, hole * 0.8, dark)
+  oval(offset(site, 0.012, 0, 0.006), hole * 0.42, hole * 0.36, hole * 0.28, wet)
+  for (let i = 0; i < 6; i++) {
+    const turn = (i * Math.PI) / 3
+    oval(
+      offset(site, Math.cos(turn) * hole * 1.05, Math.sin(turn) * hole * 0.92, 0.004),
+      hole * 0.34,
+      hole * 0.3,
+      hole * 0.28,
+      i % 2 ? muscle : 0x5e1912,
+    )
+  }
+  drip(site, dripLength(age, 0.11 + w.severity * 0.08), hole * 0.34, oval, rod)
+  rod(mix(from, to, 0.42), mix(from, to, 0.88), hole * 0.28, blood)
+  for (const j of [-1, 1]) {
+    const flap = offset(mix(from, to, 0.34), 0.01, j * radius * 0.7, 0.01)
+    rod(mix(from, to, 0.28), flap, radius * 0.18, w.blunt ? 0x4a4034 : 0x5e1912)
+    oval(flap, radius * 0.2, radius * 0.16, radius * 0.14, muscle)
+  }
+}
 
 export function skull(head: Vec, oval: Oval, rod: Rod, far: boolean) {
   const at = (x: number, y: number, z: number) => offset(head, x, y, z)
@@ -47,7 +131,15 @@ export function skull(head: Vec, oval: Oval, rod: Rod, far: boolean) {
   }
 }
 
-export function stump(end: Vec, inside: Vec, leg: boolean, dressed: boolean, oval: Oval, rod: Rod) {
+export function stump(
+  end: Vec,
+  inside: Vec,
+  leg: boolean,
+  dressed: boolean,
+  oval: Oval,
+  rod: Rod,
+  age = 0,
+) {
   const r = leg ? 0.095 : 0.073
   const tip = mix(end, inside, -0.11)
   rod(mix(end, inside, 0.19), tip, r, dressed ? 0xbea481 : dark)
@@ -75,6 +167,7 @@ export function stump(end: Vec, inside: Vec, leg: boolean, dressed: boolean, ova
     )
   }
   oval(tip, r * 0.85, r * 0.85, r * 0.85, blood)
+  drip(tip, dripLength(age, 0.12), 0.013, oval, rod)
   for (let i = 0; i < 11; i++) {
     const a = (i * Math.PI * 2) / 11
     const l = r * (0.34 + 0.56 * Math.cos(i * 7) ** 2)
@@ -107,8 +200,12 @@ export function torsoWounds(
     if (age < 0 || w.limb) continue
     const effect = injuryEffect(w)
     if (w.part === 'head') {
-      if (effect !== 'Open skull')
-        oval(offset(head, 0.066, 0.05, 0.024), 0.068, 0.076, 0.069, w.dressed ? 0xbca591 : dark)
+      if (effect !== 'Open skull') {
+        const side = w.entry ?? (Math.cos(w.angle) > 0 ? -1 : 1)
+        oval(offset(head, 0.062, side * 0.046, 0.02), 0.058, 0.064, 0.06, w.dressed ? 0xbca591 : dark)
+        if (!w.dressed)
+          drip(offset(head, 0.058, side * 0.046, 0.01), dripLength(age, 0.12), 0.012, oval, rod)
+      }
       continue
     }
     const gut = w.part === 'abdomen'
@@ -144,7 +241,18 @@ export function torsoWounds(
     if (!open) {
       const r = clamp(0.034 + w.severity * 0.08, 0.035, 0.091)
       oval(point(0, 0), r, r, r, dark)
-      rod(point(0, 0.032), point(-0.29, 0.015, 0.022), r * 0.36, blood)
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3
+        oval(
+          point(Math.cos(a) * r * 1.15, 0.012, Math.sin(a) * r * 0.9),
+          r * 0.38,
+          r * 0.32,
+          r * 0.3,
+          i % 2 ? muscle : 0x5e1912,
+        )
+      }
+      rod(point(0, 0.032), point(-0.28 - 0.1 * clamp(age / 2.1, 0, 1), 0.015, 0.022), r * 0.42, blood)
+      drip(point(-0.04, 0.02), dripLength(age, 0.16), r * 0.28, oval, rod)
       continue
     }
     if (gut ? abdomen : chest) continue

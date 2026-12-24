@@ -12,6 +12,7 @@ import {
   type Stair,
 } from './arena'
 import { hearDoor } from './perception'
+import { lastingRevision } from './lasting'
 import type { Battle, Unit } from './sim'
 
 // The map editor reserves the entire footprint. In play the walls, sills,
@@ -207,6 +208,14 @@ export function openDoor(b: Battle, u: Unit, q: Point) {
 // remainder of the route. No other movement can change a soldier's level.
 export function climb(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   if (!u.stair && p && !!p.lift !== !!u.lift) {
+    const lostLeg =
+      u.lost?.includes('leg') || u.wounds.some((w) => w.severed && w.limb?.includes('leg'))
+    const blind =
+      (u.eyes?.left ?? u.s.sight?.left ?? 0) >= 0.72 && (u.eyes?.right ?? u.s.sight?.right ?? 0) >= 0.72
+    if (b.revision >= lastingRevision && (lostLeg || blind)) {
+      u.path = []
+      return false
+    }
     const stair = b.paths.stairs.find((s) => inside(s.home, u) && (s.lower === p || s.upper === p))
     if (!stair) {
       u.path = []
