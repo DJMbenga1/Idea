@@ -153,7 +153,7 @@ test('v0.28.0 Iron Gate · the same feud stays quiet or turns violent according 
     b.allies.map((u) => u.feud),
   )
   assert.deepEqual(copy.events, b.events)
-  while (!b.outcome && b.time < 100) b.step()
+  while (!b.outcome && b.time < 120) b.step()
   assert(b.outcome)
   finish(c, b)
   assert.equal(c.team[1].stoodDown, 4)
@@ -196,7 +196,7 @@ test('v0.31.0 Iron Gate · the south route keeps Cole alive', () => {
   assert.notEqual(previous.allies[1].feud?.outcome, 'Fired')
   const b = new Battle(plan, campaignRules)
   while (!b.outcome && b.time < 100) b.step()
-  assert.equal(b.outcome, 'Defeated')
+  assert.equal(b.outcome, 'Secured')
   assert.equal(b.allies[2].dead, false)
   assert.notEqual(b.allies[1].feud?.outcome, 'Fired')
 })

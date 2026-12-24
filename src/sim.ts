@@ -837,7 +837,7 @@ export class Battle {
       u.goal.y += this.center.y - 35
       if (!clear(this.boxes, u, u, 0, 0.42)) u.x = u.side ? 97 : 3
       const stop = plan.operation?.revision ? this.center : u.goal
-      if (!clear(this.boxes, u.goal, stop, plan.operation?.revision === 3 ? 0.1 : 0, 0.42))
+      if (!clear(this.boxes, u.goal, stop, (plan.operation?.revision ?? 0) >= 3 ? 0.1 : 0, 0.42))
         u.goal = { ...this.center }
       u.advancing = this.mode(u) === 'Advance'
       u.cool = this.rng() * 0.2

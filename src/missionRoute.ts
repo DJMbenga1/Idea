@@ -96,10 +96,12 @@ const routes: Record<Assignment, RouteOrders> = {
 }
 
 export type Stop = Point & { name: string; work: Work; seconds: number; landmark: string }
+export type CircleRole = 'contest' | 'defend' | 'attack'
 export type Operation = {
   // Unversioned orders keep the original movement, pickup and radio rules on replay.
   // Revision 3 measures the walk to the checkpoint, including closed doors.
-  revision?: 2 | 3
+  // Revision 4 places each circle as a contest, a defence or an assault.
+  revision?: 2 | 3 | 4
   task: Assignment
   stops: Stop[]
   limit: number
@@ -117,6 +119,29 @@ export const routeAssignments = Object.keys(routes) as Assignment[]
 export const conditionalStop = (op: Operation, index: number) =>
   (index === 1 && !!op.bypassBy) || (index === 2 && op.traffic?.twoCars === false)
 export const routeRisk = (op: Operation) => routes[op.task].risk
+export const surveyedRoute = (revision?: number) => (revision ?? 0) >= 3
+export const fairCircles = (revision?: number) => (revision ?? 0) >= 4
+// Opening patrols contest a middle circle. Standard defence holds the western
+// circle. Checkpoint contracts keep the defend flag from the signed mission.
+export function circleRole(plan: Plan): CircleRole | undefined {
+  if (plan.elimination || plan.mission.rescue || plan.triageDrill) return
+  if (plan.operation || plan.mission.task) return plan.mission.defend ? 'defend' : 'attack'
+  return plan.mission.defend ? 'defend' : 'contest'
+}
+export function patrolOverruns(plan: Plan) {
+  if (plan.elimination || plan.mission.rescue) return false
+  if (plan.operation && fairCircles(plan.operation.revision)) return circleRole(plan) !== 'attack'
+  return circleRole(plan) !== undefined
+}
+export function circleBrief(plan: Plan) {
+  const role = circleRole(plan)
+  if (!role) return ''
+  if (plan.operation && fairCircles(plan.operation.revision) && role === 'attack')
+    return 'The patrol holds the circles. Clear each stop. They win by stopping the squad.'
+  if (role === 'defend') return 'Hold each circle. The patrol wins after 12s alone.'
+  if (role === 'contest') return 'Hold the middle circle alone, or defeat the other team.'
+  return 'The patrol wins after 12s alone.'
+}
 
 // Flood the survey with short walking segments, treating entire building
 // footprints as solid. Even a closed courtyard with an open centre is excluded.
@@ -227,7 +252,7 @@ export function planOperation(plan: Plan): Operation | undefined {
   const orderSeed = plan.adversary ? Math.imul(m.seed, 0x9e3779b1) : m.seed
   const rng = random(orderSeed ^ field.seed ^ 0x647b67dc)
   const { first, diversion, last } = routes[task]
-  const { height, right } = playable(plan)
+  const { height, right, left } = playable(plan)
   const raid = task === 'Demolition raid'
   const roadblock = task === 'Road interception'
   const hunt = task === 'Signal hunt'
@@ -239,15 +264,20 @@ export function planOperation(plan: Plan): Operation | undefined {
   const tier = field.tier
   const west = task === 'Recovery' || raid
   const convoy = task === 'Convoy escort'
+  const hold = !!m.defend
+  const eastKeep = hold ? 40 : 24
   const points = survey(plan)
   const stops: Stop[] = []
   function add(order: Order, target: Point, lo: number, hi: number) {
     const [name, ground, work, seconds] = order
     const previous = stops.at(-1)
+    const home = work === 'extract' || work === 'deliver'
+    const minX = hold ? Math.max(lo, left + 18) : lo
+    const maxX = home ? Math.min(hi, 36) : hold ? Math.min(hi, right - eastKeep) : Math.min(hi, right - 24)
     let best = -Infinity,
       pick
     for (const p of points) {
-      if (p.x < lo || p.x > hi || stops.some((s) => distance(s, p) < 28)) continue
+      if (p.x < minX || p.x > maxX || stops.some((s) => distance(s, p) < 28)) continue
       const travel = previous ? distance(p, previous) : 0
       const score =
         p.value[ground] - distance(p, target) * 0.77 - Math.max(0, travel - 50) * 0.6 + rng() * 10
@@ -268,9 +298,19 @@ export function planOperation(plan: Plan): Operation | undefined {
     }
     // A narrow lane can be fully occupied by a settlement. Widen the search
     // while keeping the starting distance and the gap between stops intact.
-    const minX = !previous || order === first ? 45 : work === 'extract' ? 29 : 20
+    const fallbackMin =
+      !previous || order === first ? 45 : work === 'extract' || work === 'deliver' ? 20 : hold ? 28 : 20
     pick ??= points
-      .filter((p) => p.x >= minX && stops.every((s) => distance(s, p) >= 28))
+      .filter((p) =>
+        hold
+          ? p.x >= fallbackMin &&
+            p.x <= (home ? 36 : 56) &&
+            stops.every((s) => distance(s, p) >= 28)
+          : p.x >= fallbackMin && stops.every((s) => distance(s, p) >= 28),
+      )
+      .sort((a, b) => distance(a, target) - distance(b, target))[0]
+    pick ??= points
+      .filter((p) => stops.every((s) => distance(s, p) >= 28))
       .sort((a, b) => distance(a, target) - distance(b, target))[0]
     if (!pick) throw new Error('No reachable ground for ' + name)
     const { x, y } = pick
@@ -293,20 +333,26 @@ export function planOperation(plan: Plan): Operation | undefined {
     if (extended || optional) {
       add(
         diversion,
-        { x: west && !raid ? 44 : 65, y: 35 - side * spread },
-        west && !raid ? 35 : 53,
-        west && !raid ? 59 : 74,
+        {
+          x: hold ? 40 : west && !raid ? 44 : 62,
+          y: 35 - side * spread,
+        },
+        hold ? 30 : west && !raid ? 35 : 50,
+        hold ? 54 : west && !raid ? 59 : 78,
       )
     }
-    // Long escorts and reconnaissance finish in the eastern outskirts.
-    // Preserve the travel windows of time-sensitive assignments.
-    const remote = field.expanded && (convoy || task === 'Reconnaissance')
+    // Defence finishes on ground the squad can hold. Assaults push toward the
+    // patrol, while reconnaissance still uses the eastern outskirts.
+    const remote = field.expanded && task === 'Reconnaissance'
     const finalY = stops.length > 1 ? 35 + side * spread * 0.5 : 35 - side * spread
     add(
       last,
-      { x: remote ? right - 21 : west ? 26 : convoy ? 82 + tier * 2 : 70 + tier * 2, y: finalY },
-      remote ? right - 32 : raid ? 29 : west ? 20 : convoy ? 80 : 44,
-      remote ? right - 12 : raid ? 38 : west ? 32 : 92 + tier * 3,
+      {
+        x: remote ? right - 28 : west ? 26 : hold ? 42 : convoy ? 68 + tier : 66 + tier,
+        y: finalY,
+      },
+      remote ? right - 42 : raid ? 29 : west ? 20 : hold ? 28 : 52,
+      remote ? right - 24 : raid ? 38 : west ? 32 : hold ? 54 : right - 24,
     )
   }
   // Keep the original route budget for older Playground rules and recordings.
@@ -315,7 +361,7 @@ export function planOperation(plan: Plan): Operation | undefined {
   const limit = 5 * Math.ceil((56 + work + length * 0.63) / 5)
   const finalDistance = distance(stops.at(-2)!, stops.at(-1)!)
   return {
-    revision: 3,
+    revision: 4,
     task,
     stops,
     limit,

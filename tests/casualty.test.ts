@@ -45,6 +45,14 @@ test('the dead and unconscious stay silent, and injury sounds follow the gore se
   assert.ok(gore.every((c) => !c.vocal))
 })
 
+test('an unfelt wound is silent until the man notices it', () => {
+  const u = man(1, { wounds: [wound({ severity: 0.8, noticed: false })] })
+  const sounds = new Casualties()
+  assert.deepEqual(sounds.cues(battle([u]), 0.9), [])
+  Object.assign(u.wounds[0], { noticed: true, feltAt: 3 })
+  assert.deepEqual(kinds(sounds.cues(battle([u], 3), 2.9)), ['agony'])
+})
+
 test('long screams are rationed and a man finishes his cry before the next', () => {
   const units = [1, 2, 3, 4].map((id) => man(id, { wounds: [wound({ severity: 0.8 })] }))
   const sounds = new Casualties()

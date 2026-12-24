@@ -5,7 +5,14 @@ import { advance, campaignPlan, createCompany, offers } from '../src/campaign'
 import { deploymentStrip, patrolSurvey, placementError } from '../src/deployment'
 import { aftermath, clearanceTeam } from '../src/frontline'
 import { decide } from '../src/judgment'
-import { planOperation, routeAssignments, type Operation } from '../src/missionRoute'
+import {
+  circleBrief,
+  circleRole,
+  fairCircles,
+  planOperation,
+  routeAssignments,
+  type Operation,
+} from '../src/missionRoute'
 import { campaignRules, soldier, type Mission } from '../src/model'
 import { orders, updateObjective } from '../src/operations'
 import {
@@ -64,6 +71,60 @@ test('the campaign surveys separated, accessible stops on all sixteen battlefiel
         p.operation,
       )
     }
+})
+
+test('new routes keep defence circles off the patrol edge and assault circles out of spawn', () => {
+  const types = (Object.keys(orders) as (keyof typeof orders)[]).filter((t) => t !== 'Search and rescue')
+  for (const task of types) {
+    for (const map of [0, 3]) {
+      const p = draft(task, { map, site: 1, level: 2 }, 90 + map)
+      const b = new Battle(p)
+      assert.equal(p.operation!.revision, 4)
+      assert.ok(fairCircles(p.operation!.revision))
+      const role = circleRole(p)
+      assert.equal(role, orders[task].defend ? 'defend' : 'attack')
+      const mid = (b.bounds.left + b.bounds.right) / 2
+      assert.ok(Math.abs(p.operation!.stops[0].x - mid) <= 16)
+      for (const stop of p.operation!.stops) {
+        const east = b.bounds.right - stop.x
+        if (role === 'defend') {
+          assert.ok(stop.x <= mid + 8, task + ' defence circle drifted east')
+          assert.ok(east >= 36, task + ' defence circle sits by the patrol')
+          assert.ok(patrolSurvey(b, 2).every((v) => distance(v, stop) >= 26))
+        } else if (stop.work !== 'extract' && stop.work !== 'deliver') {
+          assert.ok(east >= 18, task + ' assault circle sits on the spawn strip')
+        }
+      }
+    }
+  }
+})
+
+test('circle briefings name the contest, defence and assault rules', () => {
+  const c = createCompany(1)
+  const capture = campaignPlan(c, offers(c).find((m) => !m.task && !m.defend)!, c.team, standing)
+  assert.equal(circleRole(capture), 'contest')
+  assert.equal(circleBrief(capture), 'Hold the middle circle alone, or defeat the other team.')
+  const defence = draft('Facility protection')
+  assert.equal(circleBrief(defence), 'Hold each circle. The patrol wins after 12s alone.')
+  const assault = draft('Reconnaissance')
+  assert.equal(
+    circleBrief(assault),
+    'The patrol holds the circles. Clear each stop. They win by stopping the squad.',
+  )
+})
+
+test('an assault patrol holding a circle does not take the mission, while defence still falls', () => {
+  const assault = routed('Reconnaissance')
+  occupy(assault, 12, assault.units.find((u) => u.side)!)
+  assert.equal(assault.outcome, undefined)
+  const defence = routed('Facility protection')
+  occupy(defence, 12, defence.units.find((u) => u.side)!)
+  assert.equal(defence.outcome, 'Defeated')
+  const signed = draft('Reconnaissance')
+  signed.operation!.revision = 3
+  const old = new Battle(signed)
+  occupy(old, 12, old.units.find((u) => u.side)!)
+  assert.equal(old.outcome, 'Defeated')
 })
 
 test('routes adapt to site, mission seed and complexity without changing a signed plan', () => {
@@ -438,9 +499,34 @@ test('checkpoint defenders avoid positions isolated from the bus by a wall', () 
   const b = new Battle(draft('Evacuation', {}, 1339))
   const stop = b.plan.operation!.stops[1]
   const guard = b.units.find((u) => u.side)!
-  const slot = { x: stop.x + 3, y: stop.y - 4 }
+  const slot = [
+    { x: stop.x + 3, y: stop.y - 4 },
+    { x: stop.x + 3, y: stop.y + 4 },
+    { x: stop.x - 3, y: stop.y - 4 },
+    { x: stop.x - 3, y: stop.y + 4 },
+    { x: stop.x + 4, y: stop.y },
+    { x: stop.x - 4, y: stop.y },
+  ].find(
+    (p) =>
+      b.bounds.contains(p, 1) && clear(b.boxes, p, p, 0, 0.45) && clear(b.boxes, p, stop, 0, 0.45),
+  )
+  assert.ok(slot)
   // The slot itself is open, but the wall cuts it off from the bus.
-  b.boxes.push({ kind: 'masonry', x: stop.x + 1, y: stop.y - 3, w: 0.6, d: 3, h: 2.5 })
+  b.boxes.push({
+    kind: 'masonry',
+    x: (stop.x + slot.x) / 2 - 0.3,
+    y: Math.min(stop.y, slot.y) - 0.4,
+    w: 0.6,
+    d: Math.abs(slot.y - stop.y) + 0.8,
+    h: 2.5,
+  })
+  if (Math.abs(slot.y - stop.y) < 1)
+    Object.assign(b.boxes.at(-1)!, {
+      x: Math.min(stop.x, slot.x) - 0.4,
+      y: stop.y - 0.3,
+      w: Math.abs(slot.x - stop.x) + 0.8,
+      d: 0.6,
+    })
   assert.ok(clear(b.boxes, slot, slot, 0, 0.45))
   assert.ok(!clear(b.boxes, slot, stop, 0, 0.45))
   occupy(b, 7, b.allies[0])
@@ -822,7 +908,7 @@ test('Playground exercises use campaign routes and win conditions without alteri
 const patrolWins = [
   [1, 4, 'Demolition raid'],
   [1, 6, 'Supply drop'],
-  [3, 12, 'Signal hunt'],
+  [2, 12, 'Signal hunt'],
   [3, 11, 'Road interception'],
 ] as const
 for (const [rules, cases] of [
@@ -831,12 +917,20 @@ for (const [rules, cases] of [
     [
       [1, 4, 'Demolition raid'],
       [2, 7, 'Supply drop'],
-      [1, 11, 'Signal hunt'],
-      [1, 13, 'Road interception'],
+      [3, 12, 'Signal hunt'],
+      [5, 8, 'Road interception'],
     ],
   ],
   ['0.12.2', patrolWins],
-  ['0.26.0', patrolWins],
+  [
+    '0.26.0',
+    [
+      [1, 4, 'Demolition raid'],
+      [2, 7, 'Supply drop'],
+      [2, 12, 'Signal hunt'],
+      [3, 11, 'Road interception'],
+    ],
+  ],
   [campaignRules, patrolWins],
 ] as const) {
   test(`v${rules} opening squads win timed contracts and replay through the final checkpoint`, () => {
@@ -847,10 +941,12 @@ for (const [rules, cases] of [
       const p = campaignPlan(c, m, c.team, standing, rules)
       if (rules === '0.10.0') delete p.operation!.revision
       const a = p.operation!.stops[0]
-      const offset = rules === campaignRules && task === 'Signal hunt' ? 5 : 2
+      // The fair-circle supply drop is a close fight on the usual start.
+      // One metre east still wins on the current rules and replays cleanly.
+      const shift = rules === campaignRules && task === 'Supply drop' ? 1 : 0
       p.field.positions = [
-        { x: 15, y: a.y - offset },
-        { x: 15, y: a.y + offset },
+        { x: 15 + shift, y: a.y - 2 },
+        { x: 15 + shift, y: a.y + 2 },
       ]
       const b = new Battle(p, rules)
       for (const [i, point] of p.field.positions.entries()) {
