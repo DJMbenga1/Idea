@@ -20,8 +20,10 @@ import type { Unit, Battle } from './sim'
 import {
   careTime,
   dressWound,
+  helperNeedsCare,
+  needsTourniquet,
   openWounds,
-  priorityWound,
+  readyWound,
   remainingBleed,
   usesWoundCare,
   woundCareRevision,
@@ -49,6 +51,12 @@ export interface Wound {
   splinted?: boolean
   treatedAt?: number
   treatedBy?: number
+  depth?: boolean
+  control?: boolean
+  slipped?: boolean
+  strain?: number
+  tourniquet?: boolean
+  tourniquetAt?: number
 }
 export interface Aid {
   pressureDelay?: number
@@ -158,7 +166,7 @@ export function assess(b: Battle, u: Unit) {
   const danger = now - u.lastThreat
   const self =
     hasDressing(u) &&
-    (b.revision >= woundCareRevision ? stillNeedsCare(u) : u.bleeding > 0.15) &&
+    (b.revision >= woundCareRevision ? helperNeedsCare(u, u.medic, u.traumaBag) : u.bleeding > 0.15) &&
     now - u.woundTime > 1.65
   const unsafe =
     danger < (protective ? 1.1 : 1.45) ||
@@ -195,7 +203,9 @@ export function assess(b: Battle, u: Unit) {
         (!reported &&
           !u.mind.witnessed.has(mate.s.id) &&
           (b.revision >= 42 || distance(u, mate) > 2.5)) ||
-        (b.revision >= woundCareRevision ? !stillNeedsCare(mate) : mate.bleeding <= 0.05) ||
+        (b.revision >= woundCareRevision
+          ? !helperNeedsCare(mate, u.medic, u.traumaBag)
+          : mate.bleeding <= 0.05) ||
         now - mate.fell < 0.5
       )
         continue
@@ -288,8 +298,8 @@ export function startAid(b: Battle, u: Unit, patient: Unit, stop: Point, afterPu
         u.s.stats.Fieldcraft * 0.1 +
         impairment(u, 'arm') * 2 +
         u.human.shock * 0.025 +
-        (b.revision >= woundCareRevision && priorityWound(patient)
-          ? careTime(priorityWound(patient)!)
+        (b.revision >= woundCareRevision && readyWound(patient, u.medic, u.traumaBag)
+          ? careTime(readyWound(patient, u.medic, u.traumaBag)!)
           : 0)) *
       (u.medic ? 0.65 : 1) *
       (equipped && patient !== u ? 0.75 : 1) *
@@ -307,8 +317,8 @@ export function startAid(b: Battle, u: Unit, patient: Unit, stop: Point, afterPu
       (!u.side && b.priority === patient.s.id ? 'Command priority. ' : '') +
         (equipped ? 'Trauma bag ready. ' : '') +
         (u.kit ? 'Using own dressing.' : 'Using casualty’s dressing.') +
-        (b.revision >= woundCareRevision && priorityWound(patient)
-          ? ' Treating ' + injuryName(priorityWound(patient)!) + '.'
+        (b.revision >= woundCareRevision && readyWound(patient, u.medic, u.traumaBag)
+          ? ' Treating ' + injuryName(readyWound(patient, u.medic, u.traumaBag)!) + '.'
           : ''),
     )
   }
@@ -322,7 +332,9 @@ export function treat(b: Battle, u: Unit, dt: number) {
   if (
     patient.dead ||
     (aid.usePatientKit && !hasDressing(patient)) ||
-    (b.revision >= woundCareRevision ? !stillNeedsCare(patient) : patient.bleeding <= 0.05) ||
+    (b.revision >= woundCareRevision
+      ? !helperNeedsCare(patient, u.medic, u.traumaBag)
+      : patient.bleeding <= 0.05) ||
     u.panickedUntil > b.time ||
     u.stress > 58 ||
     u.stunnedUntil > b.time ||
@@ -374,10 +386,12 @@ export function treat(b: Battle, u: Unit, dt: number) {
   }
   if (aid.elapsed >= aid.duration) {
     witnessed(u, 'First aid')
-    const focused = b.revision >= woundCareRevision ? priorityWound(patient) : undefined
+    const focused =
+      b.revision >= woundCareRevision ? readyWound(patient, u.medic, u.traumaBag) : undefined
     if (focused) {
       const splint = !!(u.medic && u.traumaBag && (focused.kind ?? woundKind(focused)) === 'fracture')
-      dressWound(focused, b.time, u.s.id, splint)
+      const tourniquet = !!(u.medic && u.traumaBag && needsTourniquet(focused))
+      dressWound(focused, b.time, u.s.id, splint, tourniquet)
       patient.bleeding = remainingBleed(patient)
     } else {
       for (const w of patient.wounds) if (w.bleed > 0) w.dressed = true
@@ -398,7 +412,9 @@ export function treat(b: Battle, u: Unit, dt: number) {
     b.log(
       b.name(patient) +
         (focused
-          ? ' · ' + injuryName(focused) + (focused.splinted ? ' splinted' : ' dressed')
+          ? ' · ' +
+            injuryName(focused) +
+            (focused.tourniquet ? ' tourniquet applied' : focused.splinted ? ' splinted' : ' dressed')
           : self
             ? ' · Bleeding controlled'
             : ' · Stabilized by ' + last(u.s)),

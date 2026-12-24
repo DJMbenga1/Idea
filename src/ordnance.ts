@@ -3,7 +3,14 @@ import { note } from './psychology'
 import { distance, sight, type Point } from './arena'
 import { clamp, weapons } from './model'
 import type { Wound } from './care'
-import { markWound, woundCareRevision } from './wounds'
+import {
+  markWound,
+  remainingBleed,
+  reopenDressed,
+  woundCareRevision,
+  woundControlRevision,
+  woundDepthRevision,
+} from './wounds'
 import type { Battle, Round, Unit } from './sim'
 
 export const sidearms = [
@@ -259,12 +266,14 @@ function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number
     organs: severity > 1.05 ? ['Lung'] : undefined,
   }
   u.wounds.push(wound)
-  if (b.revision >= woundCareRevision) markWound(wound)
+  if (b.revision >= woundCareRevision)
+    markWound(wound, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
+  if (b.revision >= woundDepthRevision) reopenDressed(u, part)
   u.trauma += severity
   u.injury = part
   u.woundTime = b.time
   u.pain = clamp(u.pain + severity * 70 + burn * 24)
-  u.bleeding += wound.bleed
+  u.bleeding = b.revision >= woundDepthRevision ? remainingBleed(u) : u.bleeding + wound.bleed
   u.blood = Math.max(0, u.blood - severity * (burn ? 8 : 16))
   u.conscious = clamp(u.conscious - severity * 55 - burn * 12)
   u.stunnedUntil = b.time + 0.7 + severity * 1.4
