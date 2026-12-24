@@ -20,7 +20,7 @@ import {
   sharedTaste,
   sharedValue,
   shiftFacet,
-  strongestFacet,
+  notableFacet,
   supperTalk,
   tasteFriction,
   valueClash,
@@ -259,7 +259,7 @@ function story(c: Company, a: Soldier, b: Soldier, day: number) {
 }
 function notice(c: Company, observer: Soldier, subject: Soldier, day: number) {
   const id = identityOf(subject, c.seed)
-  const facet = strongestFacet(id)
+  const facet = notableFacet(id)
   const high = id.facets[facet] >= 50
   const life = keep(c, observer)
   const row: Impression = { peer: subject.id, facet, high, day, via: [observer.id] }
@@ -426,7 +426,10 @@ function leftOut(
   const l = keep(c, s),
     regular = l.regular
   if (regular?.peer !== neighbour.id || l.wants.Company < 50 || regular.last >= day - 1) return
-  const jealousy = s.character!.Sensitivity + Math.min(40, l.wants.Company - 45)
+  const jealousy =
+    s.character!.Sensitivity +
+    Math.min(40, l.wants.Company - 45) +
+    (identityOf(s, c.seed).facets.Pride >= 64 ? 6 : 0)
   if (jealousy < 75) return
   const h = service(s)
   const before = h.resentment[neighbour.id] ?? 0
@@ -571,6 +574,8 @@ function season(c: Company, s: Soldier, v: Soldier, day: number) {
     move('Pride', 1, last(v) + ' rubbed him the wrong way. He kept score of it.')
   if (self.facets.Curiosity >= 50)
     move('Curiosity', 1, 'He asked after ' + last(v) + ' and kept the answer.')
+  if (other.facets.Candor >= 66 && self.facets.Candor < 70)
+    move('Candor', 1, last(v) + ' said the plain thing. He found himself answering in kind.')
 }
 function keepMemory(
   c: Company,
@@ -793,6 +798,12 @@ function judgeAct(c: Company, s: Soldier, subject: number, act: Act, place: stri
     note('Judged by loyalty', 'He stood by the people who stood by him.', 2)
   if (held.includes('Craft') && act === 'Report confirmed')
     note('Judged by craft', 'The call was careful, and it proved right.', 2)
+  if (held.includes('Fellowship') && positive(act))
+    note('Judged by fellowship', 'He did not leave the rest of us to it.', 2)
+  if (identityOf(s, c.seed).facets.Candor >= 66 && act === 'Friendly fire')
+    note('Judged plainly', 'I saw whose round it was. I will say so.', -2)
+  if (identityOf(s, c.seed).facets.Steadfastness >= 64 && act === 'Cover lost')
+    note('Judged by steadiness', 'He left his place. I keep that.', -2)
 }
 
 // Settle only from the participant's own observations, once the roster and
@@ -828,6 +839,8 @@ export function livedThrough(c: Company, field: Unit[], rows: Result[]) {
       if (lean.company < 0 || lean.quiet) change(l, 'Quiet', 12)
       if (lean.mastery) change(l, 'Mastery', 10)
       if (lean.purpose) change(l, 'Purpose', 8)
+      if (u.breakdowns) shiftFacet(s, c.seed, 'Warmth', -1)
+      else if (raw.peak >= 70) shiftFacet(s, c.seed, 'Steadfastness', 1)
     }
     change(l, 'Quiet', Math.min(37, Math.round(raw.peak * 0.25 + raw.pinned + u.breakdowns * 11)))
     if (u.jams) change(l, 'Mastery', 25)
@@ -1221,6 +1234,7 @@ export function evenings(
     l.tales = l.tales.filter((t) => day - t.day < 12)
     if (l.impressions) l.impressions = l.impressions.filter((row) => day - row.day < 14)
     for (const k of needs) change(l, k, l.rates[k])
+    if ((s.outlook?.strain ?? 0) >= 35) change(l, 'Quiet', 3)
     if (taken.has(s.id)) change(l, 'Company', -14)
     if (resting.has(s.id)) {
       fulfil(c, s, day, 'Quiet', 50, 'A full day to himself.')
