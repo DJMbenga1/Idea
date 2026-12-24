@@ -45,6 +45,7 @@ import {
   type Box,
   type Point,
 } from './arena'
+import { drawOrdnance, drawOrdnanceGround } from './blastView'
 import { last, random, type Plan } from './model'
 import type { Battle, Unit } from './sim'
 import { items, flight as debrisFlight } from './spent'
@@ -1133,55 +1134,7 @@ function effects(g: Ctx, b: Battle, time: number, floors: FloorView, view?: Orbi
     }
   }
   g.globalAlpha = 1
-  if (b.revision >= 56) {
-    for (const cloud of b.ordnance.smoke) {
-      if (cloud.until <= time) continue
-      const p = project(cloud.x, cloud.y, 1.1)
-      g.globalAlpha = 0.34
-      g.fillStyle = '#c8c4b8'
-      g.beginPath()
-      g.ellipse(p.x, p.y, cloud.radius, cloud.radius * scaleY, 0, 0, Math.PI * 2)
-      g.fill()
-    }
-    for (const fire of b.ordnance.fires) {
-      if (fire.until <= time) continue
-      const p = project(fire.x, fire.y, 0.4)
-      g.globalAlpha = 0.88
-      g.fillStyle = '#e06a28'
-      g.beginPath()
-      g.ellipse(p.x, p.y, fire.radius * 1.15, fire.radius * 0.78 * scaleY, 0, 0, Math.PI * 2)
-      g.fill()
-      g.fillStyle = '#f2c15a'
-      g.beginPath()
-      g.ellipse(p.x, p.y - 0.2, fire.radius * 0.48, fire.radius * 0.38 * scaleY, 0, 0, Math.PI * 2)
-      g.fill()
-    }
-    for (const blast of b.ordnance.blasts) {
-      const age = time - blast.time
-      if (age < 0 || age > 0.7) continue
-      const p = project(blast.x, blast.y, 0.8)
-      g.globalAlpha = (1 - age / 0.7) * 0.85
-      g.strokeStyle = '#f0d7a2'
-      g.lineWidth = 0.08
-      g.beginPath()
-      g.ellipse(p.x, p.y, blast.radius * (0.25 + age), blast.radius * (0.25 + age) * scaleY, 0, 0, Math.PI * 2)
-      g.stroke()
-    }
-    for (const shot of b.ordnance.flying) {
-      const span = Math.max(0.01, shot.due - time)
-      if (span > 3) continue
-      const t = clamp(1 - span / 1.6, 0, 1)
-      const x = shot.x + (shot.tx - shot.x) * t
-      const y = shot.y + (shot.ty - shot.y) * t
-      const p = project(x, y, 1.4)
-      g.globalAlpha = 0.9
-      g.fillStyle = shot.kind === 'smoke' ? '#d9d3c4' : '#3d3428'
-      g.beginPath()
-      g.arc(p.x, p.y, 0.09, 0, Math.PI * 2)
-      g.fill()
-    }
-    g.globalAlpha = 1
-  }
+  if (b.revision >= 56) drawOrdnance(g, b, time, project)
 }
 // Share the same raster between terrain, figures and effects. Keep the separate
 // annotation layer at screen resolution so names and orders remain legible.
@@ -1285,6 +1238,8 @@ export function draw(
         printLayer(g, b, time, observer, gore, true)
         if (!observer || b.environment) stains(g, b, floors, true)
         if (gore) bloodGround(g, b, time, floors, observer, true)
+        if (b.revision >= 56)
+          drawOrdnanceGround(g, b, time, (x, y, z) => ({ x, y: (y - z) * scaleY }))
         for (const u of shown) if (!u.lift) shadow(g, u, b, 1, poseTime, gore)
       },
     })
@@ -1340,6 +1295,8 @@ export function draw(
   if (scale > 42) spentAmmo(g, fx, b, time, floors, observer)
   if (!observer || b.environment) stains(g, b, floors)
   if (gore) bloodGround(g, b, time, floors, observer)
+  if (b.revision >= 56)
+    drawOrdnanceGround(g, b, time, (x, y, z) => ({ x, y: (y - z) * scaleY }))
   if (b.environment) {
     weather(
       fx,

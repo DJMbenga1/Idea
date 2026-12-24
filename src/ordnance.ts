@@ -385,7 +385,8 @@ export function advanceOrdnance(b: Battle, dt: number) {
     }
   }
   b.ordnance.flying = b.ordnance.flying.filter((g) => g.due > b.time)
-  b.ordnance.blasts = b.ordnance.blasts.filter((m) => b.time - m.time < 0.7)
+  // Scorch and the thinning smoke column outlast the burst itself.
+  b.ordnance.blasts = b.ordnance.blasts.filter((m) => b.time - m.time < 5.4)
   b.ordnance.smoke = b.ordnance.smoke.filter((c) => c.until > b.time)
   for (const fire of b.ordnance.fires) {
     fire.fuel -= dt * (rain ? 0.55 : 0.18)

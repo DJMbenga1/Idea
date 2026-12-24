@@ -181,6 +181,40 @@ function glow(g: Ctx, x: number, y: number, r: number, color: string, opacity: n
   g.fillRect(x - r, y - r, 2 * r, 2 * r)
 }
 
+// Smoke on the field monitor is a bank of hard cells, the same grit the
+// pavement and wall breaches already use. A soft disc reads as a painted wash.
+function smokeCells(
+  g: Ctx,
+  key: number,
+  cx: number,
+  cy: number,
+  mass: number,
+  time: number,
+  opacity: number,
+  tint?: string,
+) {
+  if (opacity <= 0.02) return
+  const rand = random(key * 19 + 611)
+  const cell = Math.max(0.13, 1.55 / Math.max(1, g.getTransform().a))
+  const count = Math.min(18, 5 + Math.round(mass * 0.55))
+  const reach = 0.42 + Math.min(1.15, mass * 0.045)
+  const previous = g.globalAlpha
+  for (let i = 0; i < count; i++) {
+    const a = rand() * Math.PI * 2
+    const d = rand() ** 0.7 * reach
+    const tone = tint ?? (i % 4 === 0 ? '#d8d9ce' : i % 3 === 0 ? '#a7a99f' : i % 2 ? '#74766e' : '#4e504a')
+    g.globalAlpha = previous * opacity * (0.28 + rand() * 0.42)
+    g.fillStyle = tone
+    g.fillRect(
+      cx + Math.cos(a) * d + 0.05 * Math.sin(time * 1.6 + key + i),
+      cy + Math.sin(a) * d * 0.62 - rand() * 0.35,
+      cell * (0.85 + rand() * 0.7),
+      cell * (0.7 + rand() * 0.45),
+    )
+  }
+  g.globalAlpha = previous
+}
+
 // The same even-odd path masks the shade and cuts shelter out of rain and fog.
 function shelterPath(g: Ctx, env: Environment, home: Box, lift: number) {
   const offset = home.base! + lift
@@ -376,9 +410,9 @@ export function weather(
     if (rear) {
       const front = Math.max(0, Math.min(1, (y + z + 1.4 - depth) * 0.6))
       const tint = ['#9c9e91', '#c8c9bc', '#a7a99f'][k % 3]
-      glow(rear, cx, cy, 1.95, tint, opacity * (1 - front * 0.34))
-      if (front) glow(g, cx, cy, 1.95, tint, opacity * front * 0.135)
-    } else glow(g, cx, cy, 1.95, '#c8c9bc', opacity)
+      smokeCells(rear, k, cx, cy, mass, time, opacity * (1 - front * 0.34), tint)
+      if (front) smokeCells(g, k, cx, cy, mass, time, opacity * front * 0.135, tint)
+    } else smokeCells(g, k, cx, cy, mass, time, opacity)
   }
   rear?.restore()
   g.restore()
