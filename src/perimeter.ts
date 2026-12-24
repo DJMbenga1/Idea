@@ -93,7 +93,7 @@ function positions(b: Battle, u: Unit, keep?: Post) {
       reserved.some((r) => distance(r.stop, p) < 1.8)
     )
       return false
-    if (b.plan.operation?.revision === 3) {
+    if ((b.plan.operation?.revision ?? 0) >= 3) {
       for (let i = 1; i < length; i++) {
         if (
           !inObjective(b, { x: u.x + ((p.x - u.x) * i) / length, y: u.y + ((p.y - u.y) * i) / length })

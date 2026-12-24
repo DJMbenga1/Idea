@@ -1,5 +1,5 @@
 import { fieldKit } from './combatRoles'
-import { routeAssignments, routeRisk, type Assignment } from './missionRoute'
+import { circleBrief, routeAssignments, routeRisk, type Assignment } from './missionRoute'
 import { operationReturn } from './operations'
 import { OrderFields, OrderNotes } from './preparation'
 import { DeploymentBoard, RouteBrief } from './deploymentBoard'
@@ -1889,7 +1889,9 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   </>
                 )}
                 {plan.operation ? (
-                  <p>{routeRisk(plan.operation)} Red wins after 12s alone.</p>
+                  <p>
+                    {routeRisk(plan.operation)} {circleBrief(plan)}
+                  </p>
                 ) : (
                   <>
                     <label>Objective</label>
@@ -1907,11 +1909,13 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     <p>
                       {openBattles(version) && setup.objective !== 1
                         ? setup.objective === 0
-                          ? 'Hold A alone for ' +
+                          ? 'Hold the middle circle alone for ' +
                             extendedCaptureTime +
                             's or defeat the other team. No time limit.'
                           : 'Defeat the other team. No time limit.'
-                        : rules[setup.objective]}{' '}
+                        : setup.objective === 1 && openBattles(version)
+                          ? 'Gold defends the western circle for 60s. Red needs 12s alone.'
+                          : rules[setup.objective]}{' '}
                       {warfareRules(version) && !setup.objective && 'Stalemate → B.'}
                     </p>
                   </>

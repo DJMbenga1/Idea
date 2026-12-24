@@ -1,5 +1,5 @@
 import { clear, distance, radius, type Point } from './arena'
-import { letters, type Operation, type Stop } from './missionRoute'
+import { letters, patrolOverruns, surveyedRoute, type Operation, type Stop } from './missionRoute'
 import { last } from './model'
 import type { Battle, Unit } from './sim'
 
@@ -27,7 +27,7 @@ const cachedApproaches = new WeakMap<Battle, ReturnType<typeof approaches>>()
 
 export function inObjective(b: Battle, u: Point) {
   if (u.lift || distance(u, b.center) > radius) return false
-  if (b.plan.operation?.revision !== 3 || clear(b.boxes, u, b.center, 0.1, 0.38)) return true
+  if (!surveyedRoute(b.plan.operation?.revision) || clear(b.boxes, u, b.center, 0.1, 0.38)) return true
   // A tree or a crate may block the straight line without cutting off access.
   let routes = cachedApproaches.get(b)
   if (routes?.center !== b.center || routes.paths !== b.paths || routes.count !== b.boxes.length) {
@@ -152,7 +152,7 @@ function assigned(b: Battle, u: Unit, stop: Stop) {
 
 // Keep the countdown and carrier name visible while someone rounds a wall.
 export function accessBlocked(b: Battle) {
-  if (b.plan.operation?.revision !== 3 || b.outcome || b.droppedFilm) return false
+  if (!surveyedRoute(b.plan.operation?.revision) || b.outcome || b.droppedFilm) return false
   const stop = currentStop(b)
   const near = b.allies.filter(
     (u) => !u.down && !u.reserve && !u.lift && assigned(b, u, stop) && distance(u, b.center) <= radius,
@@ -209,7 +209,7 @@ function redirect(b: Battle, message: string) {
     // A reachable slot behind a wall can leave both squads standing still
     // on opposite sides of a contested checkpoint.
     const revision = b.plan.operation!.revision
-    const open = clear(b.boxes, p, revision ? b.center : p, revision === 3 ? 0.1 : 0, 0.45)
+    const open = clear(b.boxes, p, revision ? b.center : p, surveyedRoute(revision) ? 0.1 : 0, 0.45)
     u.goal = !b.droppedFilm && open && b.paths.find(u, p).length ? p : { ...b.center }
     u.path = []
     u.post = u.cover = u.mind.team.leg = undefined
@@ -327,12 +327,14 @@ export function updateRoute(b: Battle, present: Unit[], dt: number) {
   const allies = present.filter((u) => !u.side)
   const enemy = present.some((u) => u.side)
   if (enemy && !allies.length) {
-    b.progress[1] += dt
-    if (b.progress[1] >= 6 && b.progress[1] - dt < 6) b.net('Breach')
-    if (b.progress[1] >= 12 - 1e-8) {
-      b.log('Patrol overran ' + b.war?.current.zone, 'bad')
-      b.finish('Defeated')
-      return
+    if (patrolOverruns(b.plan)) {
+      b.progress[1] += dt
+      if (b.progress[1] >= 6 && b.progress[1] - dt < 6) b.net('Breach')
+      if (b.progress[1] >= 12 - 1e-8) {
+        b.log('Patrol overran ' + b.war?.current.zone, 'bad')
+        b.finish('Defeated')
+        return
+      }
     }
   } else if (task !== 'Village defense') b.progress[1] = 0
 
