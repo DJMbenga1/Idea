@@ -1075,6 +1075,31 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   }
 }
 
+function ownedSector(b: Battle, u: Unit, ahead: number) {
+  const hand = u.slot % 2 ? -1 : 1
+  const strain = clamp(u.stress / 100 + u.human.fear / 120, 0, 1)
+  const half = (u.trait === 'Watchful' ? 0.95 : 0.72) * (1 - strain * 0.45)
+  const buddy = u.mind.allies.find((a) => a.id === (u.s.buddy ?? -1)) ?? u.mind.allies[0]
+  const gap = buddy ? 0.28 : 0.42
+  return { angle: ahead + hand * gap, half }
+}
+
+export function watchSector(b: Battle, u: Unit) {
+  if (b.revision < 59 || currentContact(u) || u.down) return
+  const ahead = u.moving ? travelDirection(u) : u.side ? Math.PI : 0
+  return ownedSector(b, u, ahead)
+}
+
+function sectorOffset(b: Battle, u: Unit, half: number) {
+  const beat = Math.floor(b.time * 2) + u.s.id * 3 + u.slot
+  const pick = ((beat * 17) % 13) / 12
+  const side = (beat + u.slot) % 2 ? 1 : -1
+  // Most looks stay inside the owned sector. A staggered glance checks the
+  // outer edge so a quiet flank is not left unseen.
+  if ((beat + u.slot * 2) % 5 === 0) return side * (half + 0.55 + pick * 0.45)
+  return side * (0.18 + pick * 0.82) * half
+}
+
 function unwilling(b: Battle, u: Unit) {
   return (
     b.revision >= 59 &&
@@ -1188,6 +1213,32 @@ export function lookAt(b: Battle, u: Unit) {
     const s = u.mind.recheck
     angle = Math.atan2(s.y - u.y, s.x - u.x)
     offset *= 0.24
+  } else if (b.revision >= 59 && !c) {
+    const sector = ownedSector(b, u, ahead)
+    u.mind.sector = sector
+    if (
+      rifleman(b, u) &&
+      (b.revision < 36 || (u.mind.scanStep % 4 < 2 && b.war?.retreat?.side !== u.side))
+    ) {
+      angle = u.side ? Math.PI : 0
+      offset = flankSweep(b, u)
+    } else {
+      const phase = (u.mind.scanStep + (u.slot % 4)) % 8
+      if (phase % 2 === 0) {
+        const side = (phase % 4 === 0) !== !!(u.slot % 2) ? 1 : -1
+        const wide = phase >= 4
+        const checkingFlank = u.trait === 'Watchful' && u.moving
+        angle = ahead
+        offset = side * (wide ? (u.moving ? (checkingFlank ? 1.98 : 1.42) : 2.35) : 1.04)
+      } else {
+        angle = ahead
+        offset = clamp(
+          u.mind.sweep * 0.4 * 0.55 + sectorOffset(b, u, sector.half) * 0.45 + (sector.angle - ahead),
+          -sector.half,
+          sector.half,
+        )
+      }
+    }
   } else if (
     !c &&
     rifleman(b, u) &&

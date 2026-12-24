@@ -913,6 +913,10 @@ rooms or windows. The search uses the soldier’s own observations. It does not 
 A spent or frightened man can refuse a bound and stay down. He needs a named teammate or the
 leader to call him forward. The rest of the squad can still move.
 
+Each man owns a look sector. Stress shrinks that sector. A seen buddy’s sector covers the
+neighbouring gap. The look inside that sector is irregular. Perimeter posts still stagger their
+rear checks.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
