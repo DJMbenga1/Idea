@@ -169,7 +169,7 @@ test('the field-wide firing peek stop reproduces the same decision and follow-th
   const s = defaults(daylight)
   s.map = 0
   const b = new Battle(toPlan(s, true), campaignRules)
-  while (!b.outcome && b.time < 30 && !firingPeekEvent(b)) b.step()
+  while (!b.outcome && b.time < 40 && !firingPeekEvent(b)) b.step()
   const actor = firingPeekEvent(b)
   assert(actor && fieldEvent('firing peek') && occurred(b, b.units.at(-1)!, 'firing peek'))
   const copy = resume(

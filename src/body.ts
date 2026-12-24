@@ -15,6 +15,16 @@ export const mix = (a: Vec, b: Vec, t: number): Vec => [
 export const offset = (a: Vec, x: number, y: number, z: number): Vec => [a[0] + x, a[1] + y, a[2] + z]
 export const missing = (u: Unit, part: Limb) =>
   u.lost === part || u.wounds.some((w) => w.severed && w.limb === part)
+const limbOrder: Limb[] = ['left arm', 'right arm', 'left leg', 'right leg']
+export function lostLimbs(u: Unit) {
+  return limbOrder.filter((part) => missing(u, part))
+}
+export function lostLimbText(u: Unit) {
+  const limbs = lostLimbs(u)
+  if (!limbs.length) return u.lost ?? ''
+  if (limbs.length === 1) return limbs[0]
+  return limbs.slice(0, -1).join(', ') + ' and ' + limbs.at(-1)
+}
 export const limb = (j: number, part: 'arm' | 'leg'): Limb =>
   j < 0 ? (('left ' + part) as Limb) : (('right ' + part) as Limb)
 // Collision and display share this clock. A graze waits until it is felt;

@@ -121,6 +121,7 @@ import {
 } from './wounds'
 import { blinded, easeSight, lastingNote, lastingRevision, persistSight } from './lasting'
 import { archiveNet, type FieldTape } from './fieldNet'
+import { lostLimbText } from './body'
 import { Battle, hz, type Unit, type Outcome } from './sim'
 
 export type Page =
@@ -849,7 +850,7 @@ function updateBonds(c: Company, deployed: Unit[]) {
 function status(u: Unit, s: Soldier) {
   if (u.reserve) return 'Reserve'
   if (u.dead) return 'Killed'
-  if (u.lost) return 'Retired · ' + u.lost
+  if (u.lost) return 'Retired · ' + lostLimbText(u)
   if (blinded(u)) return 'Retired · Blind'
   const injury = s.days ? s.injury + ' · ' + s.days + 'd' : ''
   if (u.evacuatedAt != null) return 'Evacuated' + (injury ? ' · ' + injury : '')
@@ -1013,7 +1014,7 @@ export function settle(c: Company, b: Battle) {
         c.fallen.unshift(s)
         c.team = c.team.filter((p) => p.id !== s.id)
       } else if (u.lost || (b.revision >= lastingRevision && blinded(u))) {
-        s.injury = u.lost ? 'Lost ' + u.lost : 'Blinded'
+        s.injury = u.lost ? 'Lost ' + lostLimbText(u) : 'Blinded'
         c.retired ??= []
         c.retired.unshift(s)
         c.team = c.team.filter((p) => p.id !== s.id)
@@ -1024,7 +1025,7 @@ export function settle(c: Company, b: Battle) {
           s.name +
             (u.lost
               ? ' survived the operation with the loss of their ' +
-                u.lost +
+                lostLimbText(u) +
                 '. Their service record is filed under Personnel.'
               : ' survived the operation without useful sight. Their service record is filed under Personnel.'),
           'Personnel',

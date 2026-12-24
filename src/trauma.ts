@@ -97,7 +97,7 @@ export type TraumaCue = ReturnType<typeof traumaCues>[number]
 const rate = 60
 // A lower limb is a short rigid link with two contact points. Integrate
 // once, while the walls and the release pose are still those of the hit.
-function toss(b: Battle, limb: Remnant, angle: number, speed: number) {
+function toss(b: Battle, limb: Remnant, angle: number, speed: number, loft = 1) {
   let contact: Release['contact']
   const { start, end, lift } = limb
   const length = Math.hypot(...start.map((v, i) => v - end[i]))
@@ -115,7 +115,7 @@ function toss(b: Battle, limb: Remnant, angle: number, speed: number) {
     node.v = [
       Math.cos(angle) * speed - Math.sin(angle) * spin,
       Math.sin(angle) * speed + Math.cos(angle) * spin,
-      1.72 + spin * 0.83,
+      (1.72 + spin * 0.83) * loft,
     ]
   }
   const frames: Sample[] = [{ start, end }]
@@ -223,7 +223,7 @@ function pulse(b: Battle, u: Unit) {
   }
 }
 
-export function recordInjury(b: Battle, u: Unit, w: Wound, hit: Point & { z: number }) {
+export function recordInjury(b: Battle, u: Unit, w: Wound, hit: Point & { z: number }, impulse = 1) {
   const state = scene(b)
   const seed = Math.imul(b.tick + 1, 8191) ^ Math.imul(u.s.id + 1, 197) ^ u.wounds.length
   const lift = u.lift ?? 0
@@ -269,7 +269,7 @@ export function recordInjury(b: Battle, u: Unit, w: Wound, hit: Point & { z: num
     end: world(kind === 'helmet' ? offset(p.head, 0, 0, 0.18) : leg ? l.boot : l.hand),
   }
   const rng = random(seed)
-  const flight = toss(b, piece, w.angle + 0.9 * (rng() - 0.5), 1.9 + 1.65 * rng())
+  const flight = toss(b, piece, w.angle + 0.9 * (rng() - 0.5), (1.9 + 1.65 * rng()) * impulse, impulse)
   state.pieces.push({ ...piece, owner: u.s.id, time: b.time, side: u.side, ...flight })
 }
 

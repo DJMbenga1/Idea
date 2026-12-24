@@ -72,6 +72,7 @@ import { fits, piece, type Placement } from './arena'
 import { groundPoint, projectedRow } from './groundProjection'
 import { rescueTitle } from './lifeline'
 import { drillResult, careHistory } from './triage'
+import { lostLimbText } from './body'
 import { condition, injuryName } from './care'
 import { extendedCaptureTime, hz, type Event, type Battle, type Unit } from './sim'
 import './playground.css'
@@ -1440,7 +1441,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                     </b>
                     <small>
                       {u.lost
-                        ? 'Lost ' + u.lost
+                        ? 'Lost ' + lostLimbText(u)
                         : u.wounds.length > 1
                           ? u.wounds.length + ' impacts'
                           : u.wounds[0]
@@ -1766,7 +1767,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Lasting wounds</option>
+                  <option value={campaignRules}>v{campaignRules} — Grenade blasts</option>
+                  <option value="0.37.0">v0.37.0 — Lasting wounds</option>
                   <option value="0.36.0">v0.36.0 — Manner in the field</option>
                   <option value="0.35.0">v0.35.0 — Wound control</option>
                   <option value="0.34.0">v0.34.0 — Wound aftercare</option>

@@ -252,6 +252,9 @@ test('an actual operation replays exactly from the saved kit and charges rounds 
   loadRounds(c, item(c, 'Magazine').id, true)
   const b = deploy(c)
   const start = roundCount(c.stores.items)
+  const pistolStart = c.stores.items
+    .filter((i) => i.slot === 'Sidearm magazine')
+    .reduce((n, i) => n + i.rounds, 0)
   while (!b.outcome) b.step()
   const snapshot = JSON.stringify(b.plan)
   settle(c, b)
@@ -270,8 +273,12 @@ test('an actual operation replays exactly from the saved kit and charges rounds 
   )
   if (!r.supplies!.lost.length)
     assert.equal(
-      roundCount(c.stores.items.filter((i) => !i.source.startsWith('Day '))) + r.supplies!.spent,
-      start,
+      roundCount(c.stores.items.filter((i) => !i.source.startsWith('Day '))) +
+        c.stores.items
+          .filter((i) => i.slot === 'Sidearm magazine' && !i.source.startsWith('Day '))
+          .reduce((n, i) => n + i.rounds, 0) +
+        r.supplies!.spent,
+      start + pistolStart,
     )
 })
 

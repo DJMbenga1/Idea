@@ -5,7 +5,10 @@ import { daylight } from '../src/environment'
 import { defaults, toPlan } from '../src/scenario'
 import { addAsset, exchange, issued, outfitted, toggleIssue } from '../src/logistics'
 import { Battle } from '../src/sim'
-import { detonate, smokeBetween } from '../src/ordnance'
+import { considerKit, detonate, smokeBetween } from '../src/ordnance'
+import { flightAt, releases } from '../src/trauma'
+import { missing } from '../src/body'
+import { elevation } from '../src/arena'
 
 const plan = () => toPlan(defaults(daylight), true)
 
@@ -66,6 +69,198 @@ test('a soldier draws the sidearm when a contact closes inside 8 m', () => {
   }
   assert.equal(shooter.drawn, 'sidearm')
   assert.ok(shooter.sidearm)
+})
+
+test('v0.38.0 throws a grenade at a covered contact and holds when a teammate is in the burst', () => {
+  const b = new Battle(plan(), '0.38.0')
+  const thrower = b.units.find((u) => u.side === 0 && !u.reserve)!
+  const foe = b.units.find((u) => u.side === 1 && !u.reserve)!
+  const mate = b.units.find((u) => u.side === 0 && !u.reserve && u !== thrower)!
+  thrower.x = 24
+  thrower.y = 18
+  thrower.frags = 1
+  thrower.smokes = 0
+  thrower.stress = 20
+  thrower.pinned = true
+  thrower.nextThrow = 0
+  thrower.target = foe
+  foe.x = 40
+  foe.y = 18
+  foe.cover = { x: 39, y: 17 }
+  foe.down = false
+  for (const other of b.units) {
+    if (other === thrower || other === foe || other === mate) continue
+    other.x = 8
+    other.y = 8 + other.s.id
+  }
+  mate.x = 12
+  mate.y = 18
+  mate.lastThrow = -20
+  assert.equal(considerKit(b, thrower), true)
+  assert.equal(thrower.frags, 0)
+  assert.equal(b.ordnance.flying[0]?.kind, 'frag')
+
+  const held = new Battle(plan(), '0.38.0')
+  const second = held.units.find((u) => u.side === 0 && !u.reserve)!
+  const near = held.units.find((u) => u.side === 1 && !u.reserve)!
+  const friend = held.units.find((u) => u.side === 0 && !u.reserve && u !== second)!
+  second.x = 24
+  second.y = 18
+  second.frags = 1
+  second.smokes = 0
+  second.stress = 20
+  second.pinned = true
+  second.nextThrow = 0
+  second.target = near
+  near.x = 40
+  near.y = 18
+  near.cover = { x: 39, y: 17 }
+  friend.x = 39
+  friend.y = 19
+  friend.down = false
+  for (const other of held.units) {
+    if (other === second || other === near || other === friend) continue
+    other.x = 8
+    other.y = 8 + other.s.id
+  }
+  assert.equal(considerKit(held, second), false)
+  assert.equal(second.frags, 1)
+})
+
+test('v0.38.0 keeps the rifle on a lone open contact and throws once that lane is blocked', () => {
+  const open = new Battle(plan(), '0.38.0')
+  const rifleman = open.units.find((u) => u.side === 0 && !u.reserve)!
+  const lone = open.units.find((u) => u.side === 1 && !u.reserve)!
+  rifleman.x = 10
+  rifleman.y = 18
+  rifleman.frags = 1
+  rifleman.smokes = 0
+  rifleman.stress = 20
+  rifleman.shots = 4
+  rifleman.pinned = false
+  rifleman.moving = false
+  rifleman.nextThrow = 0
+  rifleman.target = lone
+  lone.x = 26
+  lone.y = 18
+  lone.cover = undefined
+  lone.down = false
+  for (const other of open.units) {
+    if (other === rifleman || other === lone) continue
+    other.x = 8
+    other.y = 8 + other.s.id
+  }
+  assert.equal(considerKit(open, rifleman), false)
+  assert.equal(rifleman.frags, 1)
+
+  const wall = open.boxes.find((box) => box.kind === 'house' || box.kind === 'masonry' || box.kind === 'wood')
+  assert.ok(wall)
+  rifleman.x = wall!.x - 8
+  rifleman.y = wall!.y + wall!.d / 2
+  lone.x = wall!.x + wall!.w + 8
+  lone.y = rifleman.y
+  rifleman.target = lone
+  rifleman.shots = 0
+  rifleman.nextThrow = 0
+  assert.equal(considerKit(open, rifleman), true)
+  assert.equal(rifleman.frags, 0)
+})
+
+test('v0.37.0 still refuses a grenade while the thrower is pinned', () => {
+  const b = new Battle(plan(), '0.37.0')
+  const thrower = b.units.find((u) => u.side === 0 && !u.reserve)!
+  const foe = b.units.find((u) => u.side === 1 && !u.reserve)!
+  thrower.frags = 1
+  thrower.pinned = true
+  thrower.shots = 4
+  thrower.stress = 10
+  thrower.target = foe
+  thrower.x = 24
+  thrower.y = 18
+  foe.x = 40
+  foe.y = 18
+  foe.cover = { x: 39, y: 17 }
+  assert.equal(considerKit(b, thrower), false)
+  assert.equal(thrower.frags, 1)
+})
+
+test('a close v0.38.0 burst tears limbs free and an older burst does not', () => {
+  const b = new Battle(plan(), '0.38.0')
+  const victim = b.units.find((u) => u.side === 1 && !u.reserve)!
+  victim.x = 40
+  victim.y = 35
+  victim.cover = undefined
+  victim.stance = 'Standing'
+  detonate(b, { x: 40.3, y: 35 }, b.units[0], 6.5, 1.55)
+  assert.ok(victim.dead || victim.down)
+  assert.ok(victim.wounds.some((w) => w.severed && w.limb))
+  assert.ok(missing(victim, victim.wounds.find((w) => w.severed)!.limb!))
+  assert.ok(releases(b).some((piece) => piece.owner === victim.s.id))
+  assert.ok(victim.wounds.filter((w) => w.severed).every((w) => w.noticed !== false))
+  for (let i = 0; i < 12; i++) b.step()
+  const airborne = releases(b).filter((piece) => piece.owner === victim.s.id)
+  assert.ok(
+    airborne.some((piece) => {
+      const flight = flightAt(piece, b.time)
+      const z = (flight.start[2] + flight.end[2]) / 2
+      return z - elevation(b.terrain, flight.start[0], flight.start[1]) > 0.7
+    }),
+  )
+
+  const old = new Battle(plan(), '0.37.0')
+  const prior = old.units.find((u) => u.side === 1 && !u.reserve)!
+  prior.x = 40
+  prior.y = 35
+  prior.cover = undefined
+  prior.stance = 'Standing'
+  detonate(old, { x: 40.3, y: 35 }, old.units[0], 6.5, 1.55)
+  assert.equal(
+    prior.wounds.some((w) => w.severed),
+    false,
+  )
+  assert.equal(releases(old).length, 0)
+})
+
+test('a v0.38.0 grenade opens a door and breaches a house wall', () => {
+  const b = new Battle(plan(), '0.38.0')
+  const door = b.boxes.find((box) => box.part === 'door')
+  const wall = b.boxes.find((box) => box.kind === 'house' && box.part === 'wall')
+  assert.ok(door && wall)
+  detonate(b, { x: door!.x + door!.w / 2, y: door!.y + door!.d / 2 }, b.units[0], 6.5, 1.55)
+  assert.equal(b.boxes.includes(door!), false)
+  assert.ok((b.environment?.open.length ?? 0) > 0)
+
+  const standing = new Battle(plan(), '0.38.0')
+  const face = standing.boxes.find((box) => box.kind === 'house' && box.part === 'wall')!
+  detonate(standing, { x: face.x + face.w / 2, y: face.y + face.d / 2 }, standing.units[0], 6.5, 1.55)
+  assert.equal(standing.boxes.includes(face), false)
+  assert.ok(standing.rubble.length > 0)
+
+  const millPlan = toPlan({ ...defaults(daylight), map: 3 }, true)
+  const mill = new Battle(millPlan, '0.38.0')
+  const masonry = mill.boxes.find((box) => box.kind === 'masonry' && box.integrity != null)!
+  detonate(mill, { x: masonry.x + masonry.w / 2, y: masonry.y + masonry.d / 2 }, mill.units[0], 6.5, 1.55)
+  assert.equal(mill.boxes.includes(masonry), false)
+  assert.ok(mill.events.some((event) => event.text === 'Mill wall breached'))
+})
+
+test('a v0.38.0 grenade breaks a crate the older blast only scorches', () => {
+  const b = new Battle(plan(), '0.38.0')
+  const crate = b.boxes.find((box) => box.kind === 'wood' && !box.part)
+  assert.ok(crate)
+  const before = crate!.integrity
+  detonate(b, { x: crate!.x + crate!.w / 2, y: crate!.y + crate!.d / 2 }, b.units[0], 6.5, 1.55)
+  const left = b.boxes.find((box) => box === crate)
+  assert.ok(!left || (left.integrity ?? 0) < (before ?? 0) || b.rubble.length > 0)
+  assert.ok(b.ordnance.fires.length > 0)
+
+  const old = new Battle(plan(), '0.37.0')
+  const prior = old.boxes.find((box) => box.kind === 'wood' && !box.part)
+  assert.ok(prior)
+  const integrity = prior!.integrity
+  detonate(old, { x: prior!.x + prior!.w / 2, y: prior!.y + prior!.d / 2 }, old.units[0], 6.5, 1.55)
+  assert.equal(old.boxes.includes(prior!), true)
+  assert.equal(prior!.integrity, integrity)
 })
 
 test('sidearm magazines must match the issued pistol and grenades stay limited', () => {

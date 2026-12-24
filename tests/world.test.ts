@@ -222,14 +222,16 @@ function operation(task: Task, route: Plan['route'] = 'Center', rules: Rules = c
   return new Battle({ ...plan(m), route }, rules)
 }
 test('checkpoint moves, convoy and recovery run in opposite directions and replay exactly', () => {
-  // Under 0.18.0 the patrol overruns A after the column moves on the center route.
+  // Under 0.18.0 and 0.37.0 the patrol overruns A after the column moves on the center route.
   // Exercise both endings and preserve the original successful convoy recording.
   for (const [task, route, rules, outcome] of [
     ['Convoy escort', 'Center', '0.17.0', 'Secured'],
     ['Convoy escort', 'Center', '0.18.0', 'Defeated'],
     ['Convoy escort', 'Center', '0.31.0', 'Secured'],
-    ['Convoy escort', 'Center', campaignRules, 'Defeated'],
-    ['Convoy escort', 'North', campaignRules, 'Secured'],
+    ['Convoy escort', 'Center', '0.37.0', 'Defeated'],
+    ['Convoy escort', 'Center', campaignRules, 'Secured'],
+    ['Convoy escort', 'North', '0.37.0', 'Secured'],
+    ['Convoy escort', 'North', campaignRules, 'Defeated'],
     ['Recovery', 'Center', campaignRules, 'Secured'],
   ] as const) {
     const b = operation(task, route, rules)

@@ -66,6 +66,7 @@ import { cash, currentRules, weapons, clock, last, clamp, type RecordBattle, typ
 import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
+import { lostLimbText } from './body'
 import { condition, injuryName } from './care'
 import { woundSummary } from './wounds'
 import { sightLabel } from './lasting'
@@ -1935,7 +1936,7 @@ export function Live({
                   </b>
                   <span>
                     {focus.lost
-                      ? 'Lost ' + focus.lost
+                      ? 'Lost ' + lostLimbText(focus)
                       : b.revision >= 58
                         ? focus.wounds.map(woundSummary).join(' · ')
                         : [...new Set(focus.wounds.map(injuryName))].join(' · ')}
@@ -2327,7 +2328,7 @@ export function Live({
                             b.plan.reserveTrigger &&
                             ' · ' + b.plan.reserveTrigger}
                           {u.lost
-                            ? ' · Lost ' + u.lost
+                            ? ' · Lost ' + lostLimbText(u)
                             : sightLabel(u)
                               ? ' · ' + sightLabel(u)
                               : u.wounds.length && !u.dead

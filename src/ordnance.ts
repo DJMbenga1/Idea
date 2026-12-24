@@ -1,8 +1,16 @@
 import { alarm } from './human'
 import { note } from './psychology'
-import { distance, sight, type Point } from './arena'
+import { altitude, clear, distance, sight, type Box, type Point } from './arena'
 import { clamp, weapons } from './model'
 import type { Wound } from './care'
+import type { Limb } from './body'
+import { missing } from './body'
+import { beginFall } from './animation'
+import { startDoor } from './doorMotion'
+import { damageCover } from './destruction'
+import { checkSupport, removeSection } from './collapse'
+import { connectHouse } from './structure'
+import { recordInjury } from './trauma'
 import {
   markWound,
   remainingBleed,
@@ -13,6 +21,8 @@ import {
 } from './wounds'
 import { lastingRevision, lostArm, markUnnoticed, throwReach } from './lasting'
 import type { Battle, Round, Unit } from './sim'
+
+export const blastRevision = 63
 
 export const sidearms = [
   {
@@ -55,7 +65,8 @@ export const grenadeKinds = [
     kind: 'frag' as const,
     kg: 0.6,
     price: 48,
-    detail: 'Thrown 12–28 m. Blast and fragments wound anyone in the open. Can start a fire in wood.',
+    detail:
+      'Thrown 10–28 m at cover, a cluster, or a blocked lane. A close burst can tear limbs and break crates, doors and walls.',
   },
   {
     name: 'Smoke grenade',
@@ -210,8 +221,12 @@ export function considerKit(b: Battle, u: Unit) {
   else if (target && range < 8 && sidearmReady(u)) drawSidearm(b, u)
   else if (u.drawn === 'sidearm' && !rifleDry(u) && range > 14) holsterSidearm(u)
 
-  if (b.time < u.nextThrow || u.stress > 62) return false
-  if (b.units.some((v) => v.side === u.side && v !== u && b.time - v.lastThrow < 8)) return false
+  const modern = b.revision >= blastRevision
+  if (b.time < u.nextThrow || u.stress > (modern ? 84 : 62)) return false
+  if (b.units.some((v) => v.side === u.side && v !== u && b.time - v.lastThrow < (modern ? 4 : 8)))
+    return false
+
+  if (modern && throwFrag(b, u)) return true
 
   if (
     u.smokes > 0 &&
@@ -251,13 +266,71 @@ export function considerKit(b: Battle, u: Unit) {
   return false
 }
 
+// A grenade is for a contact the rifle cannot finish cleanly. Both sides
+// use the same judgment. A lone man in the open stays a rifle shot. Cover,
+// a cluster, or a blocked lane is worth a grenade once the rifle has been
+// tried, or at once when the thrower is pinned or the rifle cannot fire.
+// The landing point stays clear of teammates, including throw scatter.
+function knownBurst(b: Battle, u: Unit) {
+  if (u.target && !u.target.down && !u.target.reserve) return u.target
+  const seen = u.mind.contacts
+    .filter((c) => c.expires > b.time && b.time - c.at < 6 && c.id != null)
+    .sort((a, c) => distance(u, a) - distance(u, c))[0]
+  if (!seen) return
+  return b.units.find((v) => v.s.id === seen.id && !v.down && !v.reserve) ?? seen
+}
+
+function throwFrag(b: Battle, u: Unit) {
+  if (u.frags <= 0) return false
+  const mark = knownBurst(b, u)
+  if (!mark) return false
+  const range = distance(u, mark)
+  const reach = b.revision >= lastingRevision ? throwReach(u, 28) : 28
+  if (range < 10 || range > reach) return false
+  // Stopping in the open to throw makes the thrower an easy shot.
+  if (u.moving && !u.cover && !u.pinned) return false
+  const grouped = b.units.filter(
+    (v) => v.side !== u.side && !v.down && !v.reserve && v.evacuatedAt == null && distance(v, mark) < 5,
+  ).length
+  const covered = 'cover' in mark && !!mark.cover
+  const blocked = !sight(b.boxes, b.terrain, u, mark, 1.4, 1.1)
+  const hardTarget = grouped >= 2 || covered || blocked
+  const ready = blocked || u.pinned || rifleDry(u) || u.shots >= 3
+  if (!ready || (!hardTarget && !u.pinned && !rifleDry(u))) return false
+  if (!friendsClear(b, u, mark, 12)) return false
+  const why =
+    blocked
+      ? 'Shot blocked'
+      : grouped >= 2
+        ? 'Grouped contact'
+        : covered
+          ? 'Covered contact'
+          : u.pinned
+            ? 'Pinned, grenade out'
+            : 'Rifle cannot fire'
+  u.frags--
+  throwAt(b, u, mark, 'frag')
+  note(b, u, 'Judgment', 'Grenade', why + '. Teammates are clear of the burst.')
+  return true
+}
+
 function coverFactor(b: Battle, from: Point, u: Unit) {
   if (sight(b.boxes, b.terrain, from, u, 0.4, 0.9)) return u.stance === 'Prone' ? 0.72 : 1
   return u.cover ? 0.38 : 0.55
 }
 
-function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number, burn: number) {
+function blastWound(
+  b: Battle,
+  u: Unit,
+  from: Unit | undefined,
+  severity: number,
+  burn: number,
+  at?: Point,
+) {
+  const modern = b.revision >= blastRevision && !burn && !!at
+  const dist = at ? distance(u, at) : 99
   const part = severity > 0.85 ? 'torso' : severity > 0.45 ? 'abdomen' : 'leg'
+  const angle = at ? Math.atan2(u.y - at.y, u.x - at.x) : from ? Math.atan2(u.y - from.y, u.x - from.x) : 0
   const wound: Wound = {
     part,
     time: b.time,
@@ -266,8 +339,15 @@ function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number
     blunt: burn > 0,
     burn: burn || undefined,
     dressed: false,
-    angle: from ? Math.atan2(u.y - from.y, u.x - from.x) : 0,
-    organs: severity > 1.05 ? ['Lung'] : undefined,
+    angle,
+    organs:
+      severity > 1.05
+        ? modern && dist < 1.6
+          ? ['Lung', 'Bowel']
+          : ['Lung']
+        : modern && severity > 0.9 && dist < 2.2
+          ? ['Bowel']
+          : undefined,
   }
   u.wounds.push(wound)
   if (b.revision >= woundCareRevision)
@@ -290,7 +370,15 @@ function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number
     from.hits++
     u.attacker = from
   }
-  if (u.blood < 28 || severity >= 1.35) {
+  const lost = modern ? tearLimbs(b, u, at!, severity, dist, angle) : []
+  if (modern)
+    recordInjury(b, u, wound, {
+      x: u.x,
+      y: u.y,
+      z: altitude(b.terrain, u) + (u.stance === 'Prone' ? 0.28 : 0.9),
+    })
+  const torn = lost.length > 0
+  if (u.blood < 28 || severity >= 1.35 || (modern && dist < 1.15 && severity >= 1.05)) {
     u.dead = true
     u.down = true
     u.conscious = 0
@@ -298,27 +386,85 @@ function blastWound(b: Battle, u: Unit, from: Unit | undefined, severity: number
     u.state = 'Killed'
     if (from && from.side !== u.side) from.kills++
     b.log(
-      b.name(u) + ' killed · ' + (burn ? 'Blast and fire' : 'Fragmentation blast'),
+      b.name(u) +
+        ' killed · ' +
+        (burn ? 'Blast and fire' : torn ? 'Blast, limbs lost' : 'Fragmentation blast'),
       u.side ? 'bad' : 'good',
       u,
     )
-  } else if (!u.down && (u.conscious < 18 || severity > 0.72)) {
+  } else if (!u.down && (u.conscious < 18 || severity > 0.72 || lost.some((limb) => limb.endsWith('leg')))) {
     u.down = true
     u.state = 'Blast casualty'
-    b.log(b.name(u) + ' down · Blast', u.side ? 'bad' : 'good', u)
+    b.log(
+      b.name(u) + (torn ? ' down · Blast, lost ' + lost.join(' and ') : ' down · Blast'),
+      u.side ? 'bad' : 'good',
+      u,
+    )
   } else {
-    b.log(b.name(u) + ' hit · Blast', 'neutral', u)
+    b.log(b.name(u) + (torn ? ' hit · Blast, lost ' + lost.join(' and ') : ' hit · Blast'), 'neutral', u)
   }
+  if (modern && u.down) beginFall(b, u)
   note(
     b,
     u,
     'Judgment',
     'Blast',
-    (burn ? 'Burn and blast. ' : 'Blast. ') +
+    (burn ? 'Burn and blast. ' : torn ? 'Blast tore ' + lost.join(' and ') + '. ' : 'Blast. ') +
       'Shock and fear rose. Stress ' +
       Math.round(u.stress) +
       '.',
   )
+}
+
+const blastLimbs: Limb[] = ['left leg', 'right leg', 'left arm', 'right arm']
+
+function tearLimbs(b: Battle, u: Unit, at: Point, severity: number, dist: number, angle: number) {
+  if (dist > 2.6 || severity < 0.78) return []
+  const count = dist < 1.2 && severity >= 1.05 ? 3 : dist < 1.8 && severity >= 0.9 ? 2 : 1
+  const lost: Limb[] = []
+  const order = blastLimbs
+    .map((limb, i) => ({ limb, rank: b.rng() + (limb.endsWith('leg') && dist < 1.5 ? -0.35 : 0) + i * 0.001 }))
+    .sort((a, c) => a.rank - c.rank)
+  for (const { limb } of order) {
+    if (lost.length >= count || missing(u, limb)) continue
+    const wound: Wound = {
+      part: limb.endsWith('leg') ? 'leg' : 'arm',
+      limb,
+      severed: true,
+      time: b.time,
+      severity: Math.max(severity, 1.05),
+      bleed: 2.85,
+      blunt: false,
+      dressed: false,
+      angle,
+    }
+    u.wounds.push(wound)
+    if (b.revision >= woundCareRevision)
+      markWound(wound, b.revision >= woundDepthRevision, b.revision >= woundControlRevision)
+    if (b.revision >= lastingRevision) {
+      markUnnoticed(wound, 90)
+      // A lost limb is felt at once. The dead never reach the later notice pass.
+      wound.noticed = true
+      wound.feltAt = b.time
+    }
+    u.lost = limb
+    u.injuries.push(limb)
+    u.bleeding = b.revision >= woundDepthRevision ? remainingBleed(u) : u.bleeding + wound.bleed
+    u.conscious = clamp(u.conscious - 36)
+    recordInjury(
+      b,
+      u,
+      wound,
+      {
+        x: u.x,
+        y: u.y,
+        z: altitude(b.terrain, u) + (limb.endsWith('leg') ? 0.45 : 1.05),
+      },
+      1.55 + Math.max(0, 1.4 - dist),
+    )
+    lost.push(limb)
+  }
+  return lost
 }
 
 export function detonate(b: Battle, at: Point, from: Unit | undefined, radius: number, power: number) {
@@ -348,14 +494,130 @@ export function detonate(b: Battle, at: Point, from: Unit | undefined, radius: n
       u.stunnedUntil = Math.max(u.stunnedUntil, b.time + 0.35)
       continue
     }
-    blastWound(b, u, from, severity, 0)
+    blastWound(b, u, from, severity, 0, at)
+    if (b.revision >= blastRevision && !u.down && d > 0.2 && d < radius) {
+      const push = (1 - d / radius) * 0.7
+      const next = {
+        x: u.x + ((u.x - at.x) / d) * push,
+        y: u.y + ((u.y - at.y) / d) * push,
+        lift: u.lift,
+      }
+      if (clear(b.boxes, u, next, 0.2, 0.35)) {
+        u.x = next.x
+        u.y = next.y
+      }
+    }
   }
+  // Light wood before the burst breaks it. A shattered crate is already gone
+  // from the field, and the older pass only scorched what was still standing.
+  if (b.revision >= blastRevision && radius >= 6) {
+    lightFuel(b, at, radius, power)
+    strikeField(b, at, from, radius, power)
+  }
+  lightFuel(b, at, radius, power)
+}
+
+function lightFuel(b: Battle, at: Point, radius: number, power: number) {
+  let houseLit = false
   for (const box of b.boxes) {
     if (box.upper || (box.kind !== 'wood' && box.kind !== 'house')) continue
+    // A revealed house is four walls. Light the building once, not each face.
+    if (b.revision >= blastRevision && box.face) {
+      if (houseLit || nearPoint(box, at).d > radius * 0.85) continue
+      houseLit = true
+      ignite(b, at, 2.4 + power)
+      continue
+    }
     const cx = box.x + box.w / 2
     const cy = box.y + box.d / 2
     if (Math.hypot(cx - at.x, cy - at.y) > radius * 0.85) continue
     ignite(b, { x: cx, y: cy }, 2.4 + power)
+  }
+}
+
+function nearPoint(box: Box, at: Point) {
+  const x = clamp(at.x, box.x, box.x + box.w)
+  const y = clamp(at.y, box.y, box.y + box.d)
+  return { x, y, d: Math.hypot(at.x - x, at.y - y) }
+}
+
+function openShells(b: Battle, at: Point, radius: number) {
+  for (const house of [...b.boxes]) {
+    if (!house.shell) continue
+    if (nearPoint(house, at).d > radius + 0.4) continue
+    const walls = house.shell
+    if (b.revision >= 8) connectHouse(walls)
+    b.boxes.splice(b.boxes.indexOf(house), 1, ...walls)
+    b.dirty = true
+  }
+}
+
+function blowDoors(b: Battle, at: Point, radius: number) {
+  if (!b.environment) return
+  for (const door of [...b.boxes]) {
+    if (door.part !== 'door') continue
+    const seat = { x: door.x + door.w / 2, y: door.y + door.d / 2 }
+    if (distance(seat, at) > Math.min(4.4, radius * 0.72)) continue
+    b.boxes.splice(b.boxes.indexOf(door), 1)
+    startDoor(door, b.time, at)
+    b.environment.open.push(door)
+    b.environment.changed()
+    b.dirty = true
+    b.log('Door blown open', 'neutral')
+  }
+}
+
+function strikeField(b: Battle, at: Point, from: Unit | undefined, radius: number, power: number) {
+  openShells(b, at, radius)
+  blowDoors(b, at, radius)
+  for (const box of [...b.boxes]) {
+    if (box.upper || box.integrity == null || box.part === 'deck' || box.part === 'lintel') continue
+    const hit = nearPoint(box, at)
+    if (hit.d > radius * 0.92) continue
+    const falloff = Math.max(0, 1 - hit.d / (radius * 0.92))
+    const deposited =
+      power *
+      falloff *
+      falloff *
+      (box.kind === 'wood' || box.part === 'door' ? 2.3 : box.kind === 'house' ? 1.75 : 2.15)
+    if (deposited < 0.18) continue
+    const result = damageCover(
+      b.map,
+      box,
+      { x: hit.x, y: hit.y, z: (box.base ?? 0) + Math.min(box.h * 0.45, 0.7) },
+      deposited,
+    )
+    if (!result) continue
+    if (!result.fallen) {
+      b.log(
+        (box.part === 'door' ? 'Door' : box.kind === 'wood' ? 'Crate' : 'Cover') + ' cracked by the blast',
+        'neutral',
+      )
+      continue
+    }
+    const source = {
+      tick: b.tick,
+      shooter: from?.s.id ?? -1,
+      shot: 0,
+      contact: 0,
+    }
+    b.rubble.push({ ...result.fallen, tick: b.tick, shooter: from?.s.id ?? -1, charge: true })
+    removeSection(b, box, result.survivors)
+    if (box.kind === 'masonry' || box.kind === 'house')
+      checkSupport(b, box, result.damage.section, source, result.fallen)
+    b.environment?.emit({ x: hit.x, y: hit.y }, 14)
+    b.log(
+      box.part === 'door'
+        ? 'Door shattered'
+        : box.kind === 'wood'
+          ? 'Crate shattered'
+          : box.kind === 'masonry'
+            ? 'Mill wall breached'
+            : box.face
+              ? box.face + ' house wall breached'
+              : 'Barricade breached',
+      'neutral',
+    )
   }
 }
 
@@ -389,7 +651,9 @@ export function smokeBetween(b: Battle, from: Point, to: Point) {
     const t = clamp(((cloud.x - from.x) * dx + (cloud.y - from.y) * dy) / (len * len), 0, 1)
     const px = from.x + dx * t
     const py = from.y + dy * t
-    if (Math.hypot(px - cloud.x, py - cloud.y) < cloud.radius) veil = Math.min(veil, 0.28)
+    if (Math.hypot(px - cloud.x, py - cloud.y) >= cloud.radius) continue
+    if (b.revision >= blastRevision && !sight(b.boxes, b.terrain, from, cloud, 1.4, 0.8)) continue
+    veil = Math.min(veil, 0.28)
   }
   return veil
 }
@@ -411,6 +675,7 @@ export function advanceOrdnance(b: Battle, dt: number) {
   // Scorch and the thinning smoke column outlast the burst itself.
   b.ordnance.blasts = b.ordnance.blasts.filter((m) => b.time - m.time < 5.4)
   b.ordnance.smoke = b.ordnance.smoke.filter((c) => c.until > b.time)
+  const burned = b.revision >= blastRevision ? new Set<number>() : undefined
   for (const fire of b.ordnance.fires) {
     fire.fuel -= dt * (rain ? 0.55 : 0.18)
     fire.radius = Math.min(4.2, fire.radius + dt * 0.08)
@@ -418,6 +683,8 @@ export function advanceOrdnance(b: Battle, dt: number) {
     for (const u of b.units) {
       if (u.dead || u.reserve || u.evacuatedAt != null) continue
       if (distance(u, fire) > fire.radius) continue
+      if (burned?.has(u.s.id)) continue
+      burned?.add(u.s.id)
       u.stress = clamp(u.stress + dt * 9)
       alarm(u, dt * 6)
       u.pain = clamp(u.pain + dt * 14)
