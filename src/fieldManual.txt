@@ -881,6 +881,49 @@ loss, veterans can steady nearby teammates while a successor takes charge. Use N
 a clarification. Open Formation log for replies and replay times. Choose Pairs only in the
 playground to compare the same setup without squad coordination.
 
+On current rules a man leaving cover pies the corner before he steps out. At a house door he pauses,
+looks through the opening, and waits a moment if a visible teammate has not stacked yet. After the
+door opens he clears the near corner of the room. Inspector Intent shows Check doorway, Pie corner
+or Clear room while that drill is running.
+
+Pair partners work as a fireteam. On contact one man watches the lane while the other moves. That
+split still holds after the squad leader falls. Formation orders from the leader still set the
+squad’s ground.
+
+Dusk, night and smoke slow an uncertain identification. A strained man can take a brief false alarm;
+the contact has no enemy identity and expires. A trusted radio report stays on his mind a little
+longer. Aimed fire still needs a resolved sighting.
+
+Firing peeks are no longer a fixed trait clock. Fear, a near miss and a low magazine shorten the
+glance. After a near miss he may try the other end of the same wall. A frightened man can skip a
+peek and stay down. Incoming fire still aborts the exposure.
+
+Silent radios still allow a shouted Contact. Reloading and Covering carry at shout range. On Silent
+or Reports a man can shout Covering and hold the lane without a radio call. On Silent or Pairs a man
+starting a bound shouts Moving. Hearing Covering makes that bound more acceptable. A tactical shout
+does not pull the eyes off a live contact. A fresh sighting still holds the eyes after the man
+drops out of view. A shout turns the head when there is no recent sighting to hold. These shouts
+do not create radio signals.
+
+On contact the squad leader picks Bound, Base of fire, Flank, Hold or Break from his own sighting
+and issues that intent with the formation. Hold and Advance orders still bind the choice. A man
+acts on the intent only after the order reaches him. Under Advance orders, if a visible enemy is
+already taking the objective, a man stops to shoot him instead of rushing past.
+
+A fragmentation throw uses the thrower’s own visible contacts to judge a group. A pinned man can
+throw if the friends he knows about are clear of the burst. An unseen teammate does not hold the
+throw.
+
+After contact, an elimination search follows last-seen ground, a witnessed fall, and uncleared
+rooms or windows. The search uses the soldier’s own observations. It does not read the enemy roster.
+
+A spent or frightened man can refuse a bound and stay down. He needs a named teammate or the
+leader to call him forward. The rest of the squad can still move.
+
+Each man owns a look sector. Stress shrinks that sector. A seen buddy’s sector covers the
+neighbouring gap. The look inside that sector is irregular. Perimeter posts still stagger their
+rear checks.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad

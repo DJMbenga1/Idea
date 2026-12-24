@@ -6,6 +6,7 @@ import { bond, takingRefuge } from './human'
 import { distance, sight, type Point } from './arena'
 import { eyeHeight, gaze } from './body'
 import { visibleFraction } from './environment'
+import { smokeBetween } from './ordnance'
 import { clamp, last, type Temperament } from './model'
 import type { Battle, Unit } from './sim'
 
@@ -63,6 +64,14 @@ export function observeAllies(b: Battle, u: Unit, { half, range }: { half: numbe
     const head = eyeHeight(v, b.time)
     if (!sight(b.boxes, b.terrain, u, v, eye, head) || d > range * visibleFraction(b, u, v, eye, head))
       continue
+    if (b.revision >= 63 && d > 6 && smokeBetween(b, u, v) < 0.7) {
+      const first = u.mind.allyDoubt.get(v.s.id)
+      if (first == null) {
+        u.mind.allyDoubt.set(v.s.id, b.time)
+        continue
+      }
+      if (b.time - first < 0.45) continue
+    } else u.mind.allyDoubt.delete(v.s.id)
     nearby.push({
       id: v.s.id,
       name: last(v.s),

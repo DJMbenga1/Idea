@@ -1768,6 +1768,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   }}
                 >
                   <option value={campaignRules}>v{campaignRules} — Grenade blasts</option>
+                  <option value="0.38.0">v0.38.0 — Human-like battlefield</option>
                   <option value="0.37.0">v0.37.0 — Lasting wounds</option>
                   <option value="0.36.0">v0.36.0 — Manner in the field</option>
                   <option value="0.35.0">v0.35.0 — Wound control</option>

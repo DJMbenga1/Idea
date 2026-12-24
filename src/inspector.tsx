@@ -52,7 +52,7 @@ import { lastingNote, lastingRevision, sightLabel } from './lasting'
 import { gaze } from './body'
 import { bearing, compass, senses, tag, currentContact, reaction } from './perception'
 import { tendencies } from './temperament'
-import { intention, personalities } from './judgment'
+import { intention, personalities, watchSector } from './judgment'
 import './inspector.css'
 
 type Props = { b: Battle; u: Unit }
@@ -206,6 +206,12 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
         {m.weapon && !u.down && (
           <small>
             <b>{m.weapon.mode}</b> · {m.weapon.reason}
+          </small>
+        )}
+        {watchSector(b, u) && (
+          <small>
+            Own sector · {(watchSector(b, u)!.half * (180 / Math.PI)).toFixed(0)}° · Stress shrinks the
+            look
           </small>
         )}
         {m.perimeter && !u.down && (

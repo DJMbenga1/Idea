@@ -228,10 +228,11 @@ test('checkpoint moves, convoy and recovery run in opposite directions and repla
     ['Convoy escort', 'Center', '0.17.0', 'Secured'],
     ['Convoy escort', 'Center', '0.18.0', 'Defeated'],
     ['Convoy escort', 'Center', '0.31.0', 'Secured'],
-    ['Convoy escort', 'Center', '0.37.0', 'Defeated'],
-    ['Convoy escort', 'Center', campaignRules, 'Secured'],
-    ['Convoy escort', 'North', '0.37.0', 'Secured'],
-    ['Convoy escort', 'North', campaignRules, 'Defeated'],
+    ['Convoy escort', 'Center', '0.33.0', 'Defeated'],
+    ['Convoy escort', 'Center', '0.38.0', 'Defeated'],
+    ['Convoy escort', 'Center', campaignRules, 'Defeated'],
+    ['Convoy escort', 'North', '0.38.0', 'Secured'],
+    ['Convoy escort', 'North', campaignRules, 'Secured'],
     ['Recovery', 'Center', campaignRules, 'Secured'],
   ] as const) {
     const b = operation(task, route, rules)

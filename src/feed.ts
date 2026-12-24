@@ -3,6 +3,7 @@ import { eject } from './spent'
 import { recallDrill, applied, witnessed } from './drills'
 import { acceptsMagazine, weapons } from './model'
 import type { Battle, Unit } from './sim'
+import { speak } from './voice'
 
 export type Magazine = { readonly id: string; rounds: number; readonly capacity?: number }
 // Position in the original magazine, counted from the first cartridge fed.
@@ -111,6 +112,7 @@ export function beginReload(b: Battle, u: Unit, duration: number) {
     phase: u.inserted ? 'Removing' : 'Inserting',
   }
   u.reload = duration
+  if (b.revision >= 63) speak(b, u, 'reloading')
   u.burst = 0
   b.weaponEvents.push({
     tick: b.tick,

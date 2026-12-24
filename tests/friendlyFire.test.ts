@@ -184,11 +184,16 @@ test('Iron Gate · Cole stops when Hayes falls silent and the same feud stays qu
   assert.deepEqual(copy.signals, b.signals)
 })
 
-test('v0.31.0 Iron Gate · the south route is secured and Cole lives', () => {
+test('v0.31.0 Iron Gate · the south route keeps Cole alive', () => {
   const c = dispute()
   const plan = structuredClone(
     campaignPlan(c, offers(c)[0], c.team, { route: 'South', start: 'Advance', reserve: 0 }),
   )
+  const previous = new Battle(plan, '0.33.0')
+  while (!previous.outcome && previous.time < 100) previous.step()
+  assert.equal(previous.outcome, 'Secured')
+  assert.equal(previous.allies[2].dead, false)
+  assert.notEqual(previous.allies[1].feud?.outcome, 'Fired')
   const b = new Battle(plan, campaignRules)
   while (!b.outcome && b.time < 100) b.step()
   assert.equal(b.outcome, 'Secured')

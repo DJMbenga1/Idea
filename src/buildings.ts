@@ -11,7 +11,8 @@ import {
   type Point,
   type Stair,
 } from './arena'
-import { hearDoor } from './perception'
+import { currentContact, hearDoor } from './perception'
+import { protects } from './cover'
 import { lastingRevision } from './lasting'
 import type { Battle, Unit } from './sim'
 
@@ -186,6 +187,101 @@ export function checkPost(b: Battle, u: Unit) {
   }
 }
 
+function threatened(b: Battle, u: Unit) {
+  return !!u.target || u.mind.contacts.some((c) => b.time - c.at < 4.5) || b.time - u.lastThreat < 3.5
+}
+
+function houseAt(b: Battle, p: Point) {
+  return (b.environment?.homes ?? []).find((home) => inside(home, p, -0.15))
+}
+
+function enteringHouse(b: Battle, u: Unit, q: Point) {
+  const dest = houseAt(b, q) ?? houseAt(b, u.goal)
+  return !!dest && !inside(dest, u, -0.15)
+}
+
+function stackedMate(b: Battle, u: Unit, door: Point) {
+  return b.units.find(
+    (v) =>
+      v !== u &&
+      v.side === u.side &&
+      !v.down &&
+      !v.reserve &&
+      distance(v, door) < 2.5 &&
+      distance(u, v) < 8 &&
+      sight(b.boxes, b.terrain, u, v, 1.4, 1.1),
+  )
+}
+
+function waitingMate(b: Battle, u: Unit, door: Point) {
+  return b.units.find(
+    (v) =>
+      v !== u &&
+      v.side === u.side &&
+      !v.down &&
+      !v.reserve &&
+      distance(u, v) < 8 &&
+      distance(v, door) >= 2.5 &&
+      sight(b.boxes, b.terrain, u, v, 1.4, 1.1),
+  )
+}
+
+function pauseFor(u: Unit, threatenedNow: boolean) {
+  if (!threatenedNow) return 0.38
+  return 0.7 + (u.trait === 'Cautious' ? 0.45 : u.trait === 'Assertive' ? 0.1 : 0.25)
+}
+
+export function holdingDrill(b: Battle, u: Unit) {
+  if (b.revision < 63) return false
+  const door = u.mind.doorCheck
+  if (door && !door.opened && b.time < door.until) return true
+  if (u.mind.cornerCheck && b.time < u.mind.cornerCheck.until) return true
+  if (u.mind.roomCheck && b.time < u.mind.roomCheck.until) return true
+  return false
+}
+
+export function considerCorner(b: Battle, u: Unit, q: Point) {
+  if (b.revision < 63 || holdingDrill(b, u) || u.stair || u.lift) return false
+  // A firing peek is already a controlled look around the same corner.
+  if (u.mind.firingPeek || u.mind.team.covering != null) return false
+  // Pie only when leaving an occupied stop. A man running to cover should
+  // keep moving; the drill is the look around the corner he already holds.
+  if (!u.cover || distance(u, u.cover) > 0.45) return false
+  if (distance(u, q) < 1.8) return false
+  const contact = currentContact(u)
+  const threat = u.target ?? contact
+  if (!threat) return false
+  if (!u.target && contact && !contact.visible && b.time - contact.at > 3.2) return false
+  const box =
+    u.mind.shelter && b.boxes.includes(u.mind.shelter)
+      ? u.mind.shelter
+      : b.boxes.find(
+          (o) =>
+            o.part !== 'door' &&
+            o.part !== 'lintel' &&
+            o.part !== 'deck' &&
+            !!o.upper === !!u.lift &&
+            distance(u, { x: o.x + o.w / 2, y: o.y + o.d / 2 }) < 3.4 &&
+            protects(b, o, u, threat),
+        )
+  if (!box || !protects(b, box, u, threat) || protects(b, box, q, threat)) return false
+  const last = u.mind.cornerCheck
+  if (last && b.time < last.until + 1.4) return false
+  const corner = {
+    x: box.x + (threat.x >= box.x + box.w / 2 ? box.w + 0.7 : -0.7),
+    y: box.y + (threat.y >= box.y + box.d / 2 ? box.d + 0.7 : -0.7),
+  }
+  u.mind.cornerCheck = {
+    x: corner.x,
+    y: corner.y,
+    until: b.time + (u.trait === 'Cautious' ? 0.72 : u.trait === 'Assertive' ? 0.32 : 0.48),
+    reason: 'Pie the corner before stepping out of cover.',
+  }
+  u.nextThink = b.time
+  u.velocity.x = u.velocity.y = 0
+  return true
+}
+
 export function openDoor(b: Battle, u: Unit, q: Point) {
   for (const door of b.boxes) {
     if (
@@ -194,14 +290,57 @@ export function openDoor(b: Battle, u: Unit, q: Point) {
       intersect(u, q.x - u.x, q.y - u.y, door, 0.52) > 1
     )
       continue
+    const point = { x: door.x + door.w / 2, y: door.y + door.d / 2 }
+    if (b.revision >= 63 && enteringHouse(b, u, q)) {
+      const hot = threatened(b, u)
+      const check = u.mind.doorCheck
+      if (!check || Math.hypot(check.x - point.x, check.y - point.y) > 0.8) {
+        u.mind.doorCheck = {
+          x: point.x,
+          y: point.y,
+          until: b.time + pauseFor(u, hot),
+          reason: hot
+            ? 'Pause at the door, pie the opening, then enter.'
+            : 'Check the doorway before entering.',
+        }
+        u.nextThink = b.time
+        u.velocity.x = u.velocity.y = 0
+        return true
+      }
+      if (b.time < check.until) {
+        u.velocity.x = u.velocity.y = 0
+        return true
+      }
+      const mate = waitingMate(b, u, point)
+      if (hot && mate && !stackedMate(b, u, point) && !check.stacked) {
+        u.mind.doorCheck = {
+          ...check,
+          until: b.time + 0.85,
+          stacked: true,
+          reason: 'Hold the door until a teammate stacks on the opening.',
+        }
+        u.velocity.x = u.velocity.y = 0
+        return true
+      }
+      u.mind.doorCheck = { ...check, opened: true }
+      const home = houseAt(b, q) ?? houseAt(b, u.goal)
+      if (home)
+        u.mind.roomCheck = {
+          x: home.x + home.w / 2,
+          y: home.y + home.d / 2,
+          until: b.time + 0.42,
+          reason: 'Clear the near corner of the room before crossing it.',
+        }
+    }
     b.boxes.splice(b.boxes.indexOf(door), 1)
     startDoor(door, b.time, u)
     b.environment!.open.push(door)
     b.environment!.changed()
     b.log(b.name(u) + ' · Opened door', 'neutral', u, 'door')
     hearDoor(b, u, door)
-    return
+    return false
   }
+  return false
 }
 
 // Finish the current flight even if a support failure invalidates the
