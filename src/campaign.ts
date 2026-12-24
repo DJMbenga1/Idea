@@ -111,9 +111,12 @@ import {
   battleWoundNotes,
   closeOpenWounds,
   healthNote,
+  holdRecovery,
   leaveFromWounds,
   medicalCost,
+  shortenWounds,
   tickRecovery,
+  worsenInfection,
   woundCareRevision,
 } from './wounds'
 import { archiveNet, type FieldTape } from './fieldNet'
@@ -597,9 +600,15 @@ export function advance(
       s.history.trauma = clamp(s.history.trauma - 1)
     if (s.recovery) {
       if (s.recovery.some((w) => w.kind)) {
-        tickRecovery(s, file.injuries)
-        closeOpenWounds(s, file.injuries)
-        if (s.recovery?.some((w) => w.infection)) s.fitness = clamp(s.fitness - 6)
+        if (!s.days && scheduledTraining.has(s.id)) holdRecovery(s, file.injuries, c.day)
+        else tickRecovery(s, file.injuries, c.day)
+        closeOpenWounds(s, file.injuries, c.day)
+        if (s.recovery?.some((w) => w.infection)) {
+          s.fitness = clamp(s.fitness - 6)
+          worsenInfection(s, file.injuries, c.day)
+        }
+        if (s.days && c.management.levels.Infirmary)
+          shortenWounds(s, c.management.levels.Infirmary, file.injuries, c.day)
       } else {
         s.recovery = s.recovery.filter((w) => --w.days > 0)
         if (!s.recovery.length) delete s.recovery
@@ -969,7 +978,14 @@ export function settle(c: Company, b: Battle) {
           s.recovery ??= []
           for (const row of written) s.recovery.push(row.recovery)
           if (prior.length)
-            aggravateRecovery(s, prior, new Set(u.wounds.map((w) => w.part)), !!u.down, file.injuries)
+            aggravateRecovery(
+              s,
+              prior,
+              new Set(u.wounds.map((w) => w.part)),
+              !!u.down,
+              file.injuries,
+              c.day,
+            )
         }
         file.injuries ??= []
         for (const row of written) {

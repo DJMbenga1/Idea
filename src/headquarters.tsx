@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Avatar, PanelTitle, type UI } from './ui'
 import { payroll, strength, projection } from './campaign'
 import { cash, date, last, rank, type Soldier } from './model'
-import { campaignHealth } from './wounds'
+import { campaignHealth, recoveryCareLabel } from './wounds'
 import { labelOf } from './attributes'
 import { ranks } from './career'
 import {
@@ -138,7 +138,7 @@ function Ward({ ui }: { ui: UI }) {
                   <small key={i}>
                     {w.name}
                     {w.kind ? ' · ' + w.kind : ''}
-                    {w.splinted ? ' · splinted' : w.fieldCare === 'untreated' ? ' · open' : ''}
+                    {recoveryCareLabel(w) ? ' · ' + recoveryCareLabel(w) : ''}
                     {w.infection ? ' · infected' : ''}
                     {w.aggravated ? ' · aggravated' : ''}
                     {' · '}

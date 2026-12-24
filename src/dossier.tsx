@@ -53,7 +53,7 @@ import {
   strength,
 } from './campaign'
 import { cash, clock, date, last, places, role, weapons, type Soldier } from './model'
-import { campaignHealth, fieldCareLabel } from './wounds'
+import { campaignHealth, fieldCareLabel, recoveryCareLabel } from './wounds'
 import {
   biography,
   disciplines,
@@ -1258,13 +1258,7 @@ function Medical({ s, f, ui, active }: Props) {
           <p className="fileNote" key={i}>
             {w.name}
             {w.kind ? ' · ' + w.kind : ''}
-            {w.splinted
-              ? ' · splinted'
-              : w.fieldCare === 'untreated'
-                ? ' · left open in the field'
-                : w.fieldCare === 'dressed'
-                  ? ' · dressed'
-                  : ''}
+            {recoveryCareLabel(w) ? ' · ' + recoveryCareLabel(w) : ''}
             {w.infection ? ' · infected' : ''}
             {w.aggravated ? ' · aggravated' : ''}
             {' · '}
@@ -1282,12 +1276,18 @@ function Medical({ s, f, ui, active }: Props) {
                 {w.name} · {w.kind}
               </b>
               <small>
-                {w.operation} · {fieldCareLabel(w.fieldCare, w.splinted)}
+                {w.operation} · {fieldCareLabel(w.fieldCare, w.splinted, w.late)}
+                {w.kind === 'fracture' && !w.splinted ? ' · unsplinted' : ''}
                 {' · '}
                 {w.care === 'healed' ? 'Healed' : w.need + ' · ' + w.days + ' days left'}
                 {w.infection ? ' · Infection recorded' : ''}
                 {w.aggravated ? ' · Aggravated later' : ''}
               </small>
+              {w.course?.map((step, n) => (
+                <small key={n}>
+                  {date(step.day)} · {step.text}
+                </small>
+              ))}
             </div>
           ))}
         {f.events

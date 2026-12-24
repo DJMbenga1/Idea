@@ -5,7 +5,15 @@ import { defaults, toPlan } from '../src/scenario'
 import { treat, type Wound } from '../src/care'
 import { campaignRules } from '../src/model'
 import { advance, createCompany, loadCompany, offers, settle } from '../src/campaign'
-import { campaignHealth, markWound, recoveryDays, remainingBleed } from '../src/wounds'
+import {
+  campaignHealth,
+  markWound,
+  needsSplint,
+  recoveryDays,
+  remainingBleed,
+  slipDressings,
+  startingBlood,
+} from '../src/wounds'
 
 function wound(part: Wound['part'], extra: Partial<Wound> = {}): Wound {
   return {
@@ -20,26 +28,41 @@ function wound(part: Wound['part'], extra: Partial<Wound> = {}): Wound {
   }
 }
 
-test('v0.33.0 treats one wound per dressing and leaves the other wound open', () => {
+test('v0.34.0 treats one wound per dressing and leaves the other wound open', () => {
   const b = new Battle(toPlan(defaults()), campaignRules)
   const u = b.allies[0]
   u.wounds = [
     wound('arm', { limb: 'left arm', bleed: 1.1 }),
     wound('leg', { limb: 'left leg', bleed: 0.7 }),
   ]
-  for (const w of u.wounds) markWound(w)
+  for (const w of u.wounds) markWound(w, true)
   u.bleeding = remainingBleed(u)
   u.kit = true
   u.sparesMedical = 0
   u.stress = 0
   u.lastThreat = -20
   u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
-  assert.equal(b.rules, '0.33.0')
+  assert.equal(b.rules, '0.34.0')
   treat(b, u, 0.05)
   assert.equal(u.wounds.filter((w) => w.dressed).length, 1)
   assert.equal(u.wounds.filter((w) => !w.dressed).length, 1)
   assert.ok(u.bleeding > 0.05)
   assert.ok(!u.kit)
+})
+
+test('v0.33.0 still treats one wound per dressing', () => {
+  const b = new Battle(toPlan(defaults()), '0.33.0')
+  const u = b.allies[0]
+  u.wounds = [wound('arm', { limb: 'left arm' }), wound('leg', { limb: 'right leg' })]
+  for (const w of u.wounds) markWound(w)
+  u.bleeding = remainingBleed(u)
+  u.kit = true
+  u.stress = 0
+  u.lastThreat = -20
+  u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
+  treat(b, u, 0.05)
+  assert.equal(u.wounds.filter((w) => w.dressed).length, 1)
+  assert.ok(u.bleeding > 0.05)
 })
 
 test('v0.32.0 still closes every bleeding wound with one dressing', () => {
@@ -90,7 +113,7 @@ test('settlement keeps every wound on the injury chart and aftercare continues b
     wound('arm', { limb: 'right arm', severity: 0.12, bleed: 0.2 }),
     wound('abdomen', { severity: 0.48, bleed: 0.9 }),
   ]
-  for (const w of patient.wounds) if (!w.care) markWound(w)
+  for (const w of patient.wounds) if (!w.care) markWound(w, true)
   patient.bleeding = remainingBleed(patient)
   c.battle = { plan: b.plan, tick: 0, commands: [], rules: campaignRules }
   b.finish('Secured')
@@ -133,7 +156,7 @@ test('settlement keeps every wound on the injury chart and aftercare continues b
   returning.injury = 'leg'
   returning.down = true
   returning.wounds = [wound('leg', { limb: 'left leg', severity: 0.5, bleed: 0.8 })]
-  markWound(returning.wounds[0])
+  markWound(returning.wounds[0], true)
   returning.bleeding = remainingBleed(returning)
   c.battle = { plan: again.plan, tick: 0, commands: [], rules: campaignRules }
   again.finish('Secured')
@@ -202,4 +225,168 @@ test('a graze heals sooner than a fracture', () => {
   markWound(graze)
   markWound(fracture)
   assert.ok(recoveryDays(graze, 1, 'untreated') < recoveryDays(fracture, 1, 'dressed'))
+})
+
+test('v0.34.0 keeps a dressed fracture open until a medic splints it', () => {
+  const b = new Battle(toPlan(defaults()), campaignRules)
+  const u = b.allies[0]
+  const fracture = wound('leg', { limb: 'left leg', severity: 0.72, bleed: 1.1 })
+  markWound(fracture, true)
+  u.wounds = [fracture]
+  u.bleeding = remainingBleed(u)
+  u.kit = true
+  u.medic = false
+  u.traumaBag = false
+  u.stress = 0
+  u.lastThreat = -20
+  u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
+  treat(b, u, 0.05)
+  assert.ok(fracture.dressed)
+  assert.ok(!fracture.splinted)
+  assert.ok(needsSplint(fracture))
+  u.medic = true
+  u.traumaBag = true
+  u.kit = true
+  u.aid = { patient: u, stop: u, elapsed: 20, duration: 1, started: true }
+  treat(b, u, 0.05)
+  assert.ok(fracture.splinted)
+  assert.ok(!needsSplint(fracture))
+})
+
+test('v0.33.0 still finishes a fracture with a dressing', () => {
+  const fracture = wound('leg', { limb: 'left leg', severity: 0.72, bleed: 1.1, dressed: true })
+  markWound(fracture)
+  fracture.care = 'dressed'
+  assert.ok(!needsSplint(fracture))
+})
+
+test('a dressing can slip while a walking casualty keeps moving', () => {
+  const b = new Battle(toPlan(defaults()), campaignRules)
+  const u = b.allies[0]
+  const hit = wound('arm', {
+    limb: 'left arm',
+    severity: 0.5,
+    bleed: 0.9,
+    dressed: true,
+    care: 'dressed',
+  })
+  markWound(hit, true)
+  hit.dressed = true
+  hit.care = 'dressed'
+  hit.treatedAt = 0
+  u.wounds = [hit]
+  u.down = false
+  u.moving = true
+  u.bleeding = 0
+  for (let i = 0; i < 220; i++) slipDressings(u, 0.25, 9 + i * 0.25)
+  assert.ok(hit.slipped)
+  assert.ok(!hit.dressed)
+  assert.ok(u.bleeding > 0.05)
+})
+
+test('late field care still records infection after settlement', () => {
+  const c = createCompany(11)
+  const mission = offers(c)[0]
+  const b = new Battle(
+    {
+      team: structuredClone(c.team),
+      start: 'Balanced',
+      reserve: 0,
+      route: 'Center',
+      mission,
+    },
+    campaignRules,
+  )
+  const patient = b.allies[0]
+  patient.injury = 'abdomen'
+  const hit = wound('abdomen', { severity: 0.48, bleed: 0.9, time: 0, dressed: true, care: 'dressed' })
+  markWound(hit, true)
+  hit.dressed = true
+  hit.care = 'dressed'
+  hit.treatedAt = 20
+  patient.wounds = [hit]
+  patient.bleeding = 0
+  c.battle = { plan: b.plan, tick: 0, commands: [], rules: campaignRules }
+  b.finish('Secured')
+  settle(c, b)
+  const s = c.team.find((v) => v.id === patient.s.id)!
+  assert.ok(s.recovery?.some((w) => w.infection && w.fieldCare === 'dressed'))
+  assert.ok(c.files[s.id].injuries?.[0].course?.some((step) => step.text.includes('Dressed late')))
+})
+
+test('recovering wounds lower starting blood on the next deployment', () => {
+  const c = createCompany(11)
+  const s = c.team[0]
+  s.recovery = [
+    {
+      part: 'leg',
+      limb: 'left leg',
+      name: 'left leg',
+      severity: 0.3,
+      days: 4,
+      kind: 'fracture',
+      fieldCare: 'dressed',
+    },
+  ]
+  assert.ok(startingBlood(s) < 100)
+  const b = new Battle(
+    {
+      team: structuredClone(c.team),
+      start: 'Balanced',
+      reserve: 0,
+      route: 'Center',
+      mission: offers(c)[0],
+    },
+    campaignRules,
+  )
+  assert.ok(b.allies[0].blood < 100)
+  const old = new Battle(
+    {
+      team: structuredClone(c.team),
+      start: 'Balanced',
+      reserve: 0,
+      route: 'Center',
+      mission: offers(c)[0],
+    },
+    '0.33.0',
+  )
+  assert.equal(old.allies[0].blood, 100)
+})
+
+test('the infirmary shortens wound care for a soldier on leave', () => {
+  const c = createCompany(11)
+  const mission = offers(c)[0]
+  const b = new Battle(
+    {
+      team: structuredClone(c.team),
+      start: 'Balanced',
+      reserve: 0,
+      route: 'Center',
+      mission,
+    },
+    campaignRules,
+  )
+  const patient = b.allies[0]
+  patient.injury = 'arm'
+  const hit = wound('arm', {
+    limb: 'right arm',
+    severity: 0.4,
+    bleed: 0.7,
+    dressed: true,
+    care: 'dressed',
+  })
+  markWound(hit, true)
+  hit.dressed = true
+  hit.care = 'dressed'
+  patient.wounds = [hit]
+  patient.bleeding = 0
+  c.battle = { plan: b.plan, tick: 0, commands: [], rules: campaignRules }
+  b.finish('Secured')
+  settle(c, b)
+  const s = c.team.find((v) => v.id === patient.s.id)!
+  const before = s.recovery![0].days
+  c.management.levels.Infirmary = 1
+  advance(c)
+  const after = c.team.find((v) => v.id === s.id)!
+  assert.ok((after.recovery?.[0].days ?? 0) < before - 1)
 })

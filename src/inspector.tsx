@@ -317,6 +317,7 @@ function Intent({ b, u, compare }: Props & { compare: React.ReactNode }) {
                 {w.kind ? ' · ' + w.kind : ''}
                 {w.infection ? ' · infected' : ''}
                 {w.aggravated ? ' · aggravated' : ''}
+                {w.splinted ? ' · splinted' : ''}
                 {' · '}
                 {w.days} days
                 {w.need ? ' · ' + w.need : ''}

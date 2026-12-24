@@ -1009,8 +1009,10 @@ total local light.
 
 Campaign soldiers carry issued dressings. In the playground medics carry three and others carry one.
 They can treat themselves or move to help nearby casualties when they feel safe. Incoming fire may
-interrupt treatment. Each wound needs its own dressing or splint. A casualty with several open wounds
-keeps bleeding until each one is cared for. A stabilized casualty stays out of action. Select a name
+interrupt treatment. Each wound needs its own dressing or splint. A dressed fracture still needs a
+medic with a trauma bag to splint it. A casualty with several open wounds keeps bleeding until each
+one is cared for. A dressing can slip after a long stretch of movement, and a later hit to the same
+part can reopen it. A stabilized casualty stays out of action. Select a name
 in playground results to review wounds and replay treatment. Select a name before deployment in the
 playground to rotate the figure and inspect its gear.
 
@@ -1033,8 +1035,11 @@ A dressing stops blood loss from that wound. Shock subsides slowly and lost bloo
 alertness. Personnel → Medical lists Health, every wound, the care it still needs and the lasting
 injury chart. A graze heals sooner than a fracture, burn or organ wound. A soldier cleared for light
 duty can deploy, but another operation can aggravate a wound that is still recovering and put him
-back on medical leave. Days off are what finish the care. Wounds left open in the field take longer
-and can infect. Infection holds that wound until the ward or a referral treats it. Healed wounds
+back on medical leave. Recovering wounds also lower starting blood on the next deployment. Days off
+are what finish the care. Training on light duty holds that recovery. The infirmary shortens wound
+care for soldiers on leave. Wounds left open in the field, or dressed late, take longer and can
+infect. Infection holds that wound until the ward or a referral treats it, and an untreated
+infection can worsen overnight. The injury chart keeps the course of each wound. Healed wounds
 stay on the chart.
 
 Shared operations and first aid strengthen bonds. A bond of 50% marks a close friend. Playground
