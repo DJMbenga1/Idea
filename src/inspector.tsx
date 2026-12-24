@@ -71,7 +71,7 @@ function Meter({ name, value, color }: { name: string; value: number; color: str
 function HumanCost({ b, u }: Props) {
   const h = u.human
   const friends = b.units.filter((v) => bond(b, u, v) >= 50)
-  const limit = breakingPoint(u)
+  const limit = breakingPoint(u, b.revision)
   const load = pressure(u)
   const pressureVisible =
     [load, h.fear, h.adrenaline, h.exhaustion].some((n) => Math.round(n) > 0) || tunnelVision(u) > 0
@@ -916,6 +916,9 @@ function BattlePeople({ b, u, seek, choose }: Props & { seek: Seek; choose: (v: 
         {b.revision >= 57 && (
           <p>
             {identityOf(u.s).values.join(' · ')} · likes {identityOf(u.s).likes.join(' and ')}
+            {b.revision >= 61 && u.s.identity
+              ? '. In the field this manner changes who he watches, how far he will go to give aid, and whether strain keeps him in cover.'
+              : ''}
           </p>
         )}
         {u.s.promiseEffect && <p>{promiseSummary(u.s.promiseEffect)}</p>}
