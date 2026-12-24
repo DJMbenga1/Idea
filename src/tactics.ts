@@ -13,6 +13,7 @@ import { eyeHeight } from './body'
 import { changeStance } from './care'
 import { blocked, experience, perceive, incoming, reaction, note } from './perception'
 import { hearVoices } from './hearing'
+import { updateFireteam } from './fireteam'
 import { decide } from './judgment'
 import type { Battle, Unit } from './sim'
 export { hear, blocked } from './perception'
@@ -67,6 +68,7 @@ export function think(b: Battle, u: Unit) {
   u.nextThink = now + 0.102 + reaction(u) * 0.37 + b.rng() * 0.071
   perceive(b, u)
   if (b.revision >= 59) hearVoices(b, u)
+  if (b.revision >= 59) updateFireteam(b, u)
   if (b.revision >= 50) observeFire(b, u)
   if (u.social) nearbySupport(b, u)
   const best = u.target,

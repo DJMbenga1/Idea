@@ -45,7 +45,7 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 ## Combat v0.34.0 · Human-like battlefield
 
-**In the field.** New battles use v0.34.0. Nearby soldiers hear shouts such as Contact, Reloading, Covering and Moving, then look toward the voice. A covering soldier keeps the assigned lane even when the first cover call is numbered 0. Under fire a man takes a nearby adequate hole instead of always walking to the cheapest stop. A soldier leaving cover pies the corner before stepping out. A house door gets a pause, a look through the opening, and a short wait if a visible teammate has not stacked yet. After the door opens he clears the near corner of the room. Karsk Valley seed **43100** still shows **wait for fire** and **cover lost** on the current rules.
+**In the field.** New battles use v0.34.0. Nearby soldiers hear shouts such as Contact, Reloading, Covering and Moving, then look toward the voice. A covering soldier keeps the assigned lane even when the first cover call is numbered 0. Under fire a man takes a nearby adequate hole instead of always walking to the cheapest stop. A soldier leaving cover pies the corner before stepping out. A house door gets a pause, a look through the opening, and a short wait if a visible teammate has not stacked yet. After the door opens he clears the near corner of the room. Pair partners split watch and movement on contact, including after the squad leader falls. Karsk Valley seed **43100** still shows **wait for fire** and **cover lost** on the current rules.
 
 Saved battles and replays keep the rules they were recorded with. Choose **Simulation → v0.33.0** to watch a fight with individual wound care and the earlier battlefield habits.
 

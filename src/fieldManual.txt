@@ -882,6 +882,10 @@ looks through the opening, and waits a moment if a visible teammate has not stac
 door opens he clears the near corner of the room. Inspector Intent shows Check doorway, Pie corner
 or Clear room while that drill is running.
 
+Pair partners work as a fireteam. On contact one man watches the lane while the other moves. That
+split still holds after the squad leader falls. Formation orders from the leader still set the
+squad’s ground.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad

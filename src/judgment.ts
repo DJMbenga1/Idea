@@ -574,6 +574,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             : 0,
         'Moving shot': u.target ? (weaponFamily(u.s.gun) === 3 ? -21 : -7) : 0,
         Fatigue: -u.fatigue * 0.18,
+        'Fireteam watch': b.revision >= 59 && m.fireteam?.watch ? -22 : 0,
       },
     )
   }
@@ -1243,6 +1244,11 @@ export function intention(b: Battle, u: Unit) {
     return {
       title: 'Keep watch',
       reason: 'Lost sight briefly. Hold the sector and wait for visual confirmation.',
+    }
+  if (b.revision >= 59 && u.mind.fireteam?.watch && !u.advancing)
+    return {
+      title: 'Fireteam watch',
+      reason: 'Hold this lane while the pair partner works the contact.',
     }
   if (u.mind.yieldSince >= 0 && b.time - u.mind.yieldSince > 0.16)
     return {
