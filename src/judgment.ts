@@ -325,6 +325,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       if (title === 'Check contact' && contact.source === 'Radio') {
         const report = u.social.reports.get(contact.number)
         factors['Trust in report'] = report?.weight ?? 0
+        if (b.revision >= 59 && (report?.weight ?? 0) > 4) factors['Held the report'] = 8
         const memory = report && memoryOf(u, report.from, 'Radio')
         if (memory) {
           factors[memory.kind] = strength(memory)

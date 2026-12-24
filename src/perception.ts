@@ -182,6 +182,8 @@ export function createMind() {
     intent: undefined as 'Bound' | 'Base of fire' | 'Flank' | 'Break' | undefined,
     unwillingUntil: 0,
     sector: undefined as { angle: number; half: number } | undefined,
+    nextFalse: 0,
+    allyDoubt: new Map<number, number>(),
   }
 }
 export const tag = (c: Contact) => '#' + String(c.number).padStart(2, '0')
@@ -309,6 +311,12 @@ function report(
         result: matching.visible ? 'Already visible' : matching.at > at ? 'Older evidence' : 'Duplicate',
       }
     m.merged++
+    if (
+      b.revision >= 59 &&
+      source === 'Radio' &&
+      (u.social?.reports.get(matching.number)?.weight ?? 0) > 4
+    )
+      matching.expires = Math.max(matching.expires, b.time + 3.4)
     if (previous !== source)
       note(
         b,
@@ -549,6 +557,11 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
     visibility
   if (d > reach || !sight(b.boxes, b.terrain, u, v, eyeHeight(u, now), eyeHeight(v, now))) return false
   if (known?.visible || d <= 3 || (d <= 20 && dot > 0.78 && v.stance === 'Standing')) return true
+  const dusk =
+    b.revision >= 59 &&
+    (b.environment?.conditions.light === 'Dusk' ||
+      b.environment?.conditions.light === 'Night' ||
+      smokeBetween(b, u, v) < 0.7)
   // Peripheral movement and partially concealed targets take multiple scans to resolve.
   const salience =
     (1.12 - (d / Math.max(1, reach)) * 0.62) *
@@ -558,7 +571,8 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
     (v.moving ? 1.22 : 1) *
     (alerted ? 1.35 : checking ? 1.2 : 1) *
     (v.stance === 'Prone' ? 0.62 : 1) *
-    (1.25 - reaction(u) * 0.65)
+    (1.25 - reaction(u) * 0.65) *
+    (dusk ? 0.92 : 1)
   const value = (u.mind.exposure.get(v.s.id) ?? 0) + salience
   if (value >= 1) return true
   u.mind.exposure.set(v.s.id, value)
@@ -743,8 +757,41 @@ function prune(b: Battle, u: Unit) {
     return true
   })
 }
+function chance(b: Battle, u: Unit, salt: number) {
+  return (
+    ((Math.imul(b.plan.mission.seed ^ u.s.id, 0x9e3779b1) ^
+      Math.imul(Math.floor(b.time * 5) + salt, 0x85ebca6b)) >>>
+      0) /
+    4294967296
+  )
+}
+
+function falseAlarm(b: Battle, u: Unit) {
+  if (b.revision < 59 || b.time < u.mind.nextFalse || u.target) return
+  // A quiet opening should stay quiet. False alarms belong to a man who is
+  // already strained or has just been shot at.
+  if (u.stress < 18 && b.time - u.lastThreat > 6) return
+  u.mind.nextFalse = b.time + 7 + (u.s.id % 5)
+  const odds = 0.04 + u.stress * 0.0015 + (u.trait === 'Watchful' ? 0.03 : 0) - experience(u) * 0.03
+  if (chance(b, u, 11) >= odds) return
+  const angle = u.face + (chance(b, u, 12) - 0.5) * 1.4
+  const d = 9 + chance(b, u, 13) * 10
+  hearCue(
+    b,
+    u,
+    {
+      x: clamp(u.x + Math.cos(angle) * d, b.bounds.left, b.bounds.right),
+      y: clamp(u.y + Math.sin(angle) * d, b.bounds.top, b.bounds.bottom),
+    },
+    'Uncertain movement',
+    d,
+    false,
+  )
+}
+
 export function perceive(b: Battle, u: Unit) {
   listen(b, u)
+  falseAlarm(b, u)
   if (b.revision >= 35) observeAllies(b, u, senses(u))
   const m = u.mind,
     now = b.time

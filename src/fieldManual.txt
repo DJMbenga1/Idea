@@ -886,6 +886,10 @@ Pair partners work as a fireteam. On contact one man watches the lane while the 
 split still holds after the squad leader falls. Formation orders from the leader still set the
 squad’s ground.
 
+Dusk, night and smoke slow an uncertain identification. A strained man can take a brief false alarm;
+the contact has no enemy identity and expires. A trusted radio report stays on his mind a little
+longer. Aimed fire still needs a resolved sighting.
+
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. If they are unavailable, the squad
