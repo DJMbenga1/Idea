@@ -7,7 +7,7 @@ import { wetness } from './precipitation'
 import { dressingSite, rollHand } from './aidMotion'
 import { mainWound, smooth, wrapping } from './rescue'
 import type { Wound } from './care'
-import { skull, stump, torsoWounds } from './injuryArt'
+import { eyeWound, limbWound, skull, stump, torsoWounds } from './injuryArt'
 import { flightAt, injuryEffect, releases, type Remnant } from './trauma'
 import { gesture } from './signals'
 import { OrbitScene } from './orbitScene'
@@ -20,7 +20,7 @@ import { SoftwareRenderer } from './software'
 import { displayPose } from './playbackPose'
 import { localFloor } from './animation'
 import { boltTravel, carriedMagazine, charging } from './weaponMotion'
-import { missing, limb, mix, offset, headPose, type Vec } from './body'
+import { feltAge, missing, limb, mix, offset, headPose, type Vec } from './body'
 import { shownMissing } from './lasting'
 import type { Unit, Battle } from './sim'
 import type { Camera } from './camera'
@@ -675,7 +675,9 @@ export class Figures {
     const { scan, tilt, size } = headPose(u, time)
     // Let the chin dip after the shoulders react. Blend the stunned tilt
     // in and out while keeping the collision head on the recorded tick.
-    const hurt = smooth((time - u.woundTime) / 0.14) * smooth((u.stunnedUntil - time) / 0.18)
+    const feltAt = feltAge(u, time).feltAt
+    const hurt =
+      feltAt == null ? 0 : smooth((time - feltAt) / 0.14) * smooth((u.stunnedUntil - time) / 0.18)
     const nod = !treating && u.stunnedUntil > time ? tilt * hurt : tilt
     this.headSize = size
     this.neck.setFromEuler(
@@ -692,6 +694,12 @@ export class Figures {
       this.neck.slerp(frame.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, yaw)), fall)
     }
     this.headgear(kit, head, face, open)
+    if (gore && !open && !this.distant) {
+      const left = Math.max(u.eyes?.left ?? 0, u.s.sight?.left ?? 0)
+      const right = Math.max(u.eyes?.right ?? 0, u.s.sight?.right ?? 0)
+      if (left >= 0.18 || right >= 0.18)
+        eyeWound(head, { left, right }, this.oval.bind(this), this.strap.bind(this))
+    }
     if (radio) {
       this.oval(offset(head, -0.009, -0.112, 0.01), 0.049, 0.025, 0.061, black)
       this.oval(offset(head, -0.009, -0.13, 0.01), 0.039, 0.017, 0.049, 0x424733)
@@ -714,7 +722,8 @@ export class Figures {
       )
     for (const { j, thigh, knee, boot, shoulder, elbow, hand } of limbs) {
       const skinLeg = this.detail && !shownMissing(gore, b.revision, missing(u, limb(j, 'leg')))
-      const skinArm = this.detail && !rolled && !shownMissing(gore, b.revision, missing(u, limb(j, 'arm')))
+      const skinArm =
+        this.detail && !rolled && !shownMissing(gore, b.revision, missing(u, limb(j, 'arm')))
       if (skinLeg) this.skin(true, thigh, knee, boot, trousers)
       else this.fitted(pants, thigh, knee, 0.105 * build, 0.099 * build, trousers)
       const outer = (t: number) => offset(mix(thigh, knee, t), 0, j * 0.089 * build, 0)
@@ -731,13 +740,15 @@ export class Figures {
         const name = limb(j, kind)
         if (shownMissing(gore, b.revision, missing(u, name))) {
           const bandage = u.wounds.some((w) => w.limb === name && w.severed && w.dressed)
+          const cut = u.wounds.findLast((w) => w.limb === name && w.severed)
           stump(
             start,
             kind === 'leg' ? thigh : shoulder,
             kind === 'leg',
-            bandage,
+            bandage || !gore,
             this.oval.bind(this),
             this.strap.bind(this),
+            cut ? time - cut.time : 0,
           )
           return
         }
@@ -836,7 +847,7 @@ export class Figures {
             for (let k = -1; k <= 2; k++)
               this.oval(offset(end, k * 0.019, -j * 0.026, -0.011), 0.009, 0.034, 0.034, skin)
         }
-        const w = u.wounds.find((w) => w.limb === name)
+        const w = u.wounds.findLast((wound) => wound.limb === name)
         if (w && (gore || w.dressed)) {
           const leg = kind === 'leg'
           const upper = w.region === 'upper arm' || w.region === 'shoulder' || w.region === 'thigh'
@@ -848,10 +859,13 @@ export class Figures {
           const a = mix(from, to, at),
             z = mix(from, to, Math.min(1, at + 0.29))
           const radius = (leg ? 0.097 : 0.076) + (upper ? 0.014 : 0)
-          this.strap(a, z, radius, w.dressed ? 0xc4ae87 : 0x5e1912)
-          if (w.dressed)
+          if (gore)
+            limbWound(w, a, z, radius, this.oval.bind(this), this.strap.bind(this), time - w.time)
+          else {
+            this.strap(a, z, radius, 0xc4ae87)
             for (let n = 1; n < 5; n++)
               this.strap(mix(a, z, n / 5), mix(a, z, n / 5 + 0.038), radius + 0.001, 0x87765d)
+          }
         }
       }
       lower('leg', knee, boot)
@@ -1120,7 +1134,7 @@ export class Figures {
     this.size = 1
     const k = orbit ? 1 : (Math.SQRT2 * 5) / 7
     const convert = ([x, y, z]: Vec): Vec => [x, y * k, z * k]
-    const draw = (piece: Remnant, { start, end }: Pick<Remnant, 'start' | 'end'>) => {
+    const draw = (piece: Remnant, { start, end }: Pick<Remnant, 'start' | 'end'>, age = 8) => {
       const { kind, rolled, skin, tint, lift } = piece
       const complexion = piece.complexion ?? oldSkin(skin)
       this.pattern = piece.pattern ?? 0
@@ -1198,12 +1212,12 @@ export class Figures {
             this.strap(mid, local(mid, 0, -0.024, -0.01), 0.009, complexion)
           }
       }
-      stump(a, z, leg, false, this.oval.bind(this), this.strap.bind(this))
+      stump(a, z, leg, false, this.oval.bind(this), this.strap.bind(this), age)
     }
     for (const p of b.plan.sector?.remains ?? []) draw(p, p)
     for (const p of releases(b)) {
       if (p.time > time || (observer && p.side !== observer.side)) continue
-      draw(p, flightAt(p, time))
+      draw(p, flightAt(p, time), time - p.time)
     }
   }
   render(

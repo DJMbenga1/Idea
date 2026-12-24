@@ -730,7 +730,7 @@ New deployments combine battlefield injuries with field memories, off-duty relat
 
 ## v0.9.5 · Battlefield trauma
 
-**Graphic violence is on by default.** Use the droplet button above the battlefield to hide the effects. That setting also applies to the two personal monitors and Field tapes. It has no effect on the simulation.
+**Graphic violence is on by default.** Use the droplet button above the battlefield to hide the effects. That setting also applies to the two personal monitors and Field tapes. It has no effect on the simulation. With effects on, limb hits show a torn hole and a blood run that lengthens as the wound stays open, eye damage marks the face, stumps drip, and a graze holds the flinch until the soldier feels the wound.
 
 Open **Playground → Reset setup → Start battle**, press **C** for Cinema, then **J** for **Next impact**. The camera finds the next major injury, frames the affected joint or part of the torso, and plays through the fall at half speed. On limb loss it pulls back to include the landing. Press **J** again to move on. After the last injury the sequence wraps to the first.
 

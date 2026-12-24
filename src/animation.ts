@@ -7,7 +7,18 @@ import { actionWeight, workingHand } from './weaponMotion'
 import { loadKg } from './handling'
 import { startlePose } from './experience'
 import { altitude, elevation, type Terrain } from './arena'
-import { blendPose, joint, limb, missing, mix, offset, pose, stanceProgress, type Vec } from './body'
+import {
+  blendPose,
+  feltAge,
+  joint,
+  limb,
+  missing,
+  mix,
+  offset,
+  pose,
+  stanceProgress,
+  type Vec,
+} from './body'
 import { weaponFamily, clamp, weapons } from './model'
 import { collapse } from './ragdoll'
 import { trackContacts } from './fallContacts'
@@ -115,13 +126,13 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const stair = u.stair
   const angle =
     (stair ? Math.atan2(stair.to.y - stair.from.y, stair.to.x - stair.from.x) : motion.heading) - u.face
-  const hit = u.wounds.at(-1)
-  const age = time - u.woundTime
+  const { hit, feltAt, age } = feltAge(u, time)
   const leg =
     u.injuries.find((l) => l.endsWith('leg')) ?? u.s.recovery?.find((w) => w.part === 'leg')?.limb
   const weak = leg ? (leg === 'left leg' ? -1 : 1) : 0
   const favor = weak * Math.max(0, weak * sway)
-  const guard = hit ? smooth(age / 0.18) * smooth((u.stunnedUntil - time + 0.36) / 0.45) : 0
+  const guard =
+    hit && feltAt != null ? smooth(age / 0.18) * smooth((u.stunnedUntil - time + 0.36) / 0.45) : 0
   const side = hit?.limb?.startsWith('left') ? -1 : 1
   const brace = hit?.part === 'leg' ? side * guard * (upright + crouched) : 0
   // Compress on loading, rise through mid-stance and let the pelvis
@@ -167,7 +178,7 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
     offset(v, shiftHip[0], lateral, shiftHip[2] - Math.min(stair ? 0.28 : 0.17, lower))
   p.hip = shift(p.hip)
   const impulse =
-    hit && age >= 0 && age < 0.56
+    hit && feltAt != null && age >= 0 && age < 0.56
       ? Math.min(hit.severity + 0.12, 1) * Math.sin(age * 22) * Math.exp(-age * 7.8)
       : 0
   const dir = (hit?.angle ?? 0) - u.face

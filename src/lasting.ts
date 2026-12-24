@@ -20,7 +20,8 @@ export function feltNow(w: Pick<Wound, 'severed' | 'severity' | 'bleed' | 'blunt
 
 export function markUnnoticed(w: Wound, pain = 0) {
   w.noticed = false
-  if (pain > 0 && !feltNow(w)) w.heldPain = pain * 0.72
+  if (feltNow(w)) w.feltAt = w.time
+  else if (pain > 0) w.heldPain = pain * 0.72
 }
 
 export function noticeDelay(w: Wound, adrenaline: number, awareness = 8) {
@@ -33,6 +34,7 @@ export function noticeDelay(w: Wound, adrenaline: number, awareness = 8) {
 
 function feelWound(b: Battle, u: Unit, w: Wound) {
   w.noticed = true
+  w.feltAt = b.time
   if (w.heldPain) {
     u.pain = clamp(u.pain + w.heldPain)
     delete w.heldPain

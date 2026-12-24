@@ -60,6 +60,7 @@ export interface Wound {
   tourniquetAt?: number
   noticed?: boolean
   heldPain?: number
+  feltAt?: number
 }
 export interface Aid {
   pressureDelay?: number
