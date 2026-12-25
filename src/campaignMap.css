@@ -68,8 +68,7 @@
 }
 .sectorBody {
   padding: 14px 18px;
-  gap: 12px;
-  justify-content: space-between;
+  gap: 16px;
   flex: 1;
 }
 .balance {
@@ -99,7 +98,7 @@
 }
 .figures {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, auto);
   gap: 10px;
   color: var(--muted);
 }
@@ -131,6 +130,7 @@
   color: var(--bg);
 }
 .mapJob {
+  margin-top: auto;
   text-transform: uppercase;
   background: var(--screen);
   color: var(--bg);
@@ -159,15 +159,15 @@
   padding: 8px 14px;
   font-size: 18px;
 }
-.wireLog > div > div {
+.wireEntry {
   display: flex;
   gap: 14px;
 }
-.wireLog > div > div:not(:last-child) {
+.wireEntry:not(:last-child) {
   margin-bottom: 6px;
 }
 .wireLog time {
-  flex: none;
+  flex: 0 0 46px;
 }
 .wireLog b {
   font-weight: 400;

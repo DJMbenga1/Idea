@@ -35,16 +35,10 @@ export function OrderFields({
 
 export function OrderNotes() {
   return (
-    <>
-      <p>
-        <b>Conserve</b> moves 12% slower for 30% less movement fatigue. <b>Hustle</b> moves 10% faster
-        for 30% more.
-      </p>
-      <p>
-        <b>Deliberate</b> takes 0.25s longer to aim single shots with 15% less spread. <b>Snap</b> cuts
-        aim time by 0.18s with 20% more spread.
-      </p>
-    </>
+    <p>
+      <b>Conserve</b> is slower and less tiring, <b>Hustle</b> the reverse. <b>Deliberate</b> aims longer
+      and tighter, <b>Snap</b> the reverse.
+    </p>
   )
 }
 
@@ -88,7 +82,6 @@ export function PreparationPanel({
         )
       })}
       <OrderNotes />
-      <small>For this deployment only. Squad orders still apply.</small>
       {modified > 0 && (
         <button className="text" onClick={() => change({})}>
           Reset orders

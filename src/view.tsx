@@ -1238,8 +1238,7 @@ export function draw(
         printLayer(g, b, time, observer, gore, true)
         if (!observer || b.environment) stains(g, b, floors, true)
         if (gore) bloodGround(g, b, time, floors, observer, true)
-        if (b.revision >= 56)
-          drawOrdnanceGround(g, b, time, (x, y, z) => ({ x, y: (y - z) * scaleY }))
+        if (b.revision >= 56) drawOrdnanceGround(g, b, time, (x, y, z) => ({ x, y: (y - z) * scaleY }))
         for (const u of shown) if (!u.lift) shadow(g, u, b, 1, poseTime, gore)
       },
     })
@@ -1295,8 +1294,7 @@ export function draw(
   if (scale > 42) spentAmmo(g, fx, b, time, floors, observer)
   if (!observer || b.environment) stains(g, b, floors)
   if (gore) bloodGround(g, b, time, floors, observer)
-  if (b.revision >= 56)
-    drawOrdnanceGround(g, b, time, (x, y, z) => ({ x, y: (y - z) * scaleY }))
+  if (b.revision >= 56) drawOrdnanceGround(g, b, time, (x, y, z) => ({ x, y: (y - z) * scaleY }))
   if (b.environment) {
     weather(
       fx,
@@ -1405,7 +1403,9 @@ export function draw(
     const edge = radius * scaleY
     overlay.translate(b.center.x, centerY)
     overlay.scale(1 / scale, 1 / scale)
-    const caption = objectiveLabel(b).toUpperCase()
+    // The counter in the rail runs over both legs, so a time here would contradict it.
+    const label = objectiveLabel(b)
+    const caption = (b.plan.operation ? label : label.replace(/ · \d+s$/, '')).toUpperCase()
     overlay.font = '600 12px Terminal, monospace'
     overlay.textAlign = 'center'
     const clock = window?.label.toUpperCase() ?? ''

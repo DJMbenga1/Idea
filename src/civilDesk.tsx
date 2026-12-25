@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, RadioTower, Volume2, VolumeX } from 'lucide-react'
+import { subject } from './brevity'
 import { offers } from './campaign'
 import { requisition, warning } from './civilDefence'
 import { options, reply } from './management'
@@ -143,12 +144,8 @@ export function CivilDesk({ ui, job, close }: { ui: UI; job?: Mission; close: ()
     <section className="civilDesk">
       <div className="cdStrip">
         <span className="cdBadge" aria-hidden="true" />
-        <div>
-          <label>Drevnik · Northern district / CD–04</label>
-          <h2>{sector ? sector.location + ' · Blackout order' : 'District all clear'}</h2>
-        </div>
+        <h2>{sector ? sector.location + ' · Blackout tonight' : 'All clear'}</h2>
         <span className="spacer" />
-        <span>{date(c.day)}</span>
         <SirenTest />
       </div>
       <District load={sector ? chosen : undefined} />
@@ -156,8 +153,7 @@ export function CivilDesk({ ui, job, close }: { ui: UI; job?: Mission; close: ()
         <>
           <div className="cdNotice">
             <div>
-              <b>Night watch</b> <span>{clock(sector.siren)} Siren</span>{' '}
-              <span>{clock(sector.cut)} Mains off</span>
+              <span>Siren {clock(sector.siren)}</span> <span>Mains off {clock(sector.cut)}</span>
             </div>
             <p>{call.body}</p>
           </div>
@@ -178,14 +174,14 @@ export function CivilDesk({ ui, job, close }: { ui: UI; job?: Mission; close: ()
             ) : (
               item && (
                 <>
-                  <b>Trailer set № 1</b> {item.effect}
+                  {item.effect}
                   {blocked && <strong>{blocked}</strong>}
                 </>
               )
             )}
           </div>
           <div className="cdFoot">
-            {mission ? (
+            {mission && (
               <button
                 onClick={() => {
                   close()
@@ -195,17 +191,11 @@ export function CivilDesk({ ui, job, close }: { ui: UI; job?: Mission; close: ()
                 {job?.blackout ? 'Return to briefing' : 'Review ' + mission.location}{' '}
                 <ArrowUpRight size={16} />
               </button>
-            ) : (
-              <span>Committed elsewhere · No contract in this sector</span>
             )}
             <span className="spacer" />
             {item ? (
               <>
-                <span>
-                  {blocked
-                    ? 'Available ' + cash(c.funds)
-                    : 'Balance after order ' + cash(c.funds - item.cost)}
-                </span>
+                <span>Funds {cash(c.funds)}</span>
                 <button
                   className="primary"
                   disabled={!!blocked}
@@ -223,9 +213,16 @@ export function CivilDesk({ ui, job, close }: { ui: UI; job?: Mission; close: ()
         </>
       ) : (
         <div className="cdDecision">
-          <b>{prior ? prior.title + ' · ' + date(prior.day) : 'District exchange'}</b>
-          {prior ? prior.body : 'No interruption scheduled tonight.'} Monitor Radio Orna on 6115 kHz for
-          civil defence notices.
+          {prior ? (
+            <>
+              <b>
+                {subject(prior.title)} · {date(prior.day)}
+              </b>
+              {prior.body}
+            </>
+          ) : (
+            'No interruption scheduled tonight.'
+          )}
         </div>
       )}
     </section>

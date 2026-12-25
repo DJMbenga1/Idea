@@ -1,3 +1,4 @@
+import { message, subject } from './brevity'
 import { share } from './war'
 import { factions, influenceLead, type Balance } from './factions'
 import { stations } from './liaison'
@@ -21,10 +22,7 @@ import { Avatar, type UI } from './ui'
 export function Alignment({ influence, open }: { influence: Balance; open: () => void }) {
   const lead = influenceLead(influence)
   const state = lead ? lead.leader + (lead.gap > 0.45 ? ' dominates' : ' leads') : 'Contested'
-  const title =
-    'Influence · USA, Drevnik, USSR · ' +
-    state +
-    ' · Paid jobs shift the balance with risk, enemy numbers, kills and fees. Your leading sponsor supplies better gear. Rivals reinforce patrols. Open contracts.'
+  const title = 'Influence · ' + state + ' · Open contracts'
   return (
     <button className="alignment" title={title} aria-label={title} onClick={open}>
       <span className="influenceLabels">
@@ -49,7 +47,7 @@ export function Deadline({ c }: { c: Company }) {
   const n = c.inbox.filter((m) => active(m) && m.dispatch!.due <= c.day + 1).length
   return n ? (
     <p className="red">
-      [2] Inbox · {n} {n === 1 ? 'reply due' : 'replies due'} before day’s end
+      [2] Inbox · {n} {n === 1 ? 'reply' : 'replies'} due today
     </p>
   ) : null
 }
@@ -74,6 +72,7 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
           : ''))
   const ties = s ? peers(c, s) : []
   const incident = d?.inquiry
+  const body = message(m.body)
   const involved = (id: number) => {
     const v = memberById(c, id)
     if (!v) return <span key={id}>No. {id + 1}</span>
@@ -88,7 +87,7 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
   return (
     <article className="telexPaper">
       <div className="telexHead">
-        <Radio size={18} /> {c.companyName} / {m.link} · {date(m.day)} <span className="spacer" />
+        <Radio size={18} /> {m.link} · {date(m.day)} <span className="spacer" />
         <button
           title={m.starred ? 'Remove bookmark' : 'Bookmark'}
           onClick={() => change((d) => (d.inbox[index].starred = !m.starred))}
@@ -111,40 +110,42 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
           </button>
         )}
         <div>
-          <label>
-            {d ? (d.answer ? 'Closed' : 'Reply required · by ' + date(d.due)) : 'For information'}
-          </label>
-          <h2>{m.title}</h2>
+          {active(m) && <label>Reply by {date(d!.due)}</label>}
+          <h2>{subject(m.title)}</h2>
           {s && (
             <button className="text" onClick={() => ui.profile(s.id)}>
               {!m.title.includes(s.name) && s.name + ' · '}
-              {role(s, c.leader)} · {s.origin} · File <ArrowUpRight size={14} />
+              {role(s, c.leader)} <ArrowUpRight size={14} />
             </button>
           )}
         </div>
       </div>
-      <p>{m.body}</p>
+      {body && <p>{body}</p>}
       {incident && s && active(m) && (
         <div className="telexFacts">
           <div>
             <label>Target</label>
             {involved(incident.target)}
           </div>
-          <div>
-            <label>Witnesses</label>
-            {incident.witnesses.length ? incident.witnesses.map(involved) : 'None'}
-          </div>
+          {!!incident.witnesses.length && (
+            <div>
+              <label>Witnesses</label>
+              {incident.witnesses.map(involved)}
+            </div>
+          )}
           <div>
             <label>Off duty</label>
             {s.stoodDown} d
           </div>
-          <div>
-            <label>Close to {last(s)}</label>
-            {ties.length ? ties.map((p) => involved(p.id)) : '—'}
-          </div>
+          {!!ties.length && (
+            <div>
+              <label>Close to {last(s)}</label>
+              {ties.map((p) => involved(p.id))}
+            </div>
+          )}
         </div>
       )}
-      {!incident && s && terms && active(m) && (
+      {!incident && s && terms && active(m) && d!.kind !== 'treatment' && (
         <div className="telexFacts">
           <div>
             <label>Day rate</label>
@@ -158,19 +159,19 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
             <label>Loyalty</label>
             {terms.loyalty}%
           </div>
-          <div>
-            <label>Close ties</label>
-            {ties.length
-              ? ties.map((p) => (
-                  <button key={p.id} onClick={() => ui.profile(p.id, 'Relationships', s.id)}>
-                    {last(p)} ↗
-                  </button>
-                ))
-              : '—'}
-          </div>
+          {!!ties.length && (
+            <div>
+              <label>Close ties</label>
+              {ties.map((p) => (
+                <button key={p.id} onClick={() => ui.profile(p.id, 'Relationships', s.id)}>
+                  {last(p)} ↗
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      {d?.answer && <p className="answer">Filed reply · {d.answer}</p>}
+      {d?.answer && <p className="answer">{d.answer}</p>}
       {active(m) && !choice && (
         <div className="telexOptions">
           {choices.map((o, i) => (
@@ -213,7 +214,7 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
           )}
           {choice.cost > 0 && (
             <small>
-              Debit {cash(choice.cost)} · balance {cash(c.funds - choice.cost)}
+              {cash(choice.cost)} · {cash(c.funds - choice.cost)} left
             </small>
           )}
           {blocked && <small className="red">{blocked}</small>}
@@ -245,11 +246,13 @@ function Letter({ ui, m, index }: { ui: UI; m: Mail; index: number }) {
     </article>
   )
 }
+const recentMail = 15
 export function Inbox({ ui }: { ui: UI }) {
   const { c, change } = ui
   const [tab, filter] = useState('All')
   const [search, find] = useState('')
   const [selected, select] = useState(ui.message)
+  const [older, showOlder] = useState(false)
   const queue = c.inbox
     .map((m, i) => ({ m, i }))
     .filter(
@@ -260,6 +263,11 @@ export function Inbox({ ui }: { ui: UI }) {
         [m.title, m.body, m.link].join(' ').toLowerCase().includes(search.toLowerCase()),
     )
   const row = queue.find((x) => x.i === selected) ?? queue[0]
+  // Older mail folds away, except an open deadline or the letter on the desk.
+  const shown =
+    older || tab !== 'All' || search
+      ? queue
+      : queue.filter((x, n) => n < recentMail || active(x.m) || x === row)
   useEffect(() => {
     if (row && !row.m.read) change((d) => (d.inbox[row.i].read = true))
   }, [row?.i])
@@ -293,7 +301,7 @@ export function Inbox({ ui }: { ui: UI }) {
           </button>
         </div>
         <div className="telexQueue">
-          {queue.map(({ m, i }) => (
+          {shown.map(({ m, i }) => (
             <button key={i} aria-current={i === row?.i} onClick={() => select(i)}>
               <small>
                 {m.starred ? '★ ' : ''}
@@ -301,19 +309,20 @@ export function Inbox({ ui }: { ui: UI }) {
                 <time>{date(m.day).slice(0, 6)}</time>
               </small>
               <b>
-                {m.title}
+                {subject(m.title)}
                 {!m.read && ' •'}
               </b>
             </button>
           ))}
+          {shown.length < queue.length && (
+            <button className="olderMail" onClick={() => showOlder(true)}>
+              Show all {queue.length}
+            </button>
+          )}
           {!queue.length && <p>No matching traffic.</p>}
         </div>
       </section>
-      {row ? (
-        <Letter key={row.i} ui={ui} m={row.m} index={row.i} />
-      ) : (
-        <p className="padding">No dispatch selected.</p>
-      )}
+      {row && <Letter key={row.i} ui={ui} m={row.m} index={row.i} />}
     </div>
   )
 }

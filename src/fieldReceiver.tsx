@@ -3,8 +3,8 @@ import { Volume2, VolumeX, X } from 'lucide-react'
 import { channels, liaisonPreset, transmissions, type Preset } from './broadcast'
 import { receive } from './fieldAudio'
 import { Recon } from './recon'
-import { cable, gridRef } from './liaison'
-import { cash, date, places, type Mission } from './model'
+import { cable } from './liaison'
+import { cash, places, type Mission } from './model'
 import type { UI } from './ui'
 import './fieldReceiver.css'
 
@@ -174,7 +174,6 @@ export function Receiver({
         </div>
         <header>
           <b>Kestrel &nbsp; / &nbsp; HF receiver</b>
-          <span>Orna district · {date(ui.c.day)}</span>
           <button aria-label={muted ? 'Enable receiver sound' : 'Mute receiver'} onClick={toggle}>
             {muted ? <VolumeX size={18} /> : <Volume2 size={18} />} {muted ? 'Muted' : 'Sound'} [M]
           </button>
@@ -223,21 +222,17 @@ export function Receiver({
         </div>
         <div className="reception">
           <header>
-            <span>
-              {(channel.dial / 10).toFixed(2)} MHz &nbsp; / &nbsp; {channel.name}
-            </span>
+            <span>{(channel.dial / 10).toFixed(2)} MHz</span>
+            {order && <span>{cable(order)}</span>}
             <span className="status">{muted ? 'Silent copy' : status}</span>
-            <span>{order ? cable(order) : 'Log ' + (index + 1) + ' / ' + calls.length}</span>
           </header>
           <div className="copy">
             <figure>
               <Recon map={sector} />
-              <figcaption>
-                {places[sector]} &nbsp; / &nbsp; Grid {gridRef(sector)}
-              </figcaption>
+              <figcaption>{places[sector]}</figcaption>
             </figure>
             <div aria-live="polite">
-              <h3>{title}</h3>
+              <h3>{title.replace(places[sector] + ' · ', '')}</h3>
               <p>“{words}”</p>
               <div>{detail}</div>
             </div>
@@ -261,8 +256,7 @@ export function Receiver({
           </div>
         </div>
         <footer>
-          ← → &nbsp; Tune / Wheel &nbsp; &nbsp; ↑ ↓ &nbsp; Traffic{' '}
-          <span>HF–86 &nbsp; · &nbsp; SET 05</span>
+          ← → &nbsp; Tune / Wheel{calls.length > 1 && <> &nbsp; &nbsp; ↑ ↓ &nbsp; Traffic</>}
         </footer>
       </div>
     </dialog>

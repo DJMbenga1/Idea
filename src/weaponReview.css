@@ -122,7 +122,7 @@
 .weaponHistory .shotContact {
   grid-template-columns: 66px 1fr;
 }
-.weaponHistory .mindLine {
+.weaponHistory > label {
   margin-bottom: 10px;
 }
 

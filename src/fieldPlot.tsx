@@ -5,7 +5,7 @@ import { playable, terrainFor } from './terrain'
 import { objective, radius } from './arena'
 import { fieldClip, fieldLines, sender, type FieldCall, type FieldTape } from './fieldNet'
 import { beacon, pickupPoint } from './lifeline'
-import { clock, last, livingRules, timecode, type RecordBattle } from './model'
+import { clock, last, livingRules, type RecordBattle } from './model'
 import { receive } from './fieldAudio'
 import { hz } from './sim'
 import './fieldPlot.css'
@@ -46,7 +46,7 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
     <aside className="fieldPlot">
       <header>
         <span>Squad plot &nbsp; / &nbsp; {siteName}</span>
-        <time>{timecode(tick / hz)}</time>
+        <time>{clock(tick / hz)}</time>
       </header>
       <div className="plotSheet">
         <svg
@@ -257,7 +257,6 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
           </text>
         </svg>
         <div className="plotRoster">
-          <small>Tracks</small>
           {tracks.map(({ name, number, color, id }) => (
             <button
               key={id}

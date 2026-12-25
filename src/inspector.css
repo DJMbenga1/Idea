@@ -201,13 +201,18 @@
 .decision h2 {
   font-size: 26px;
   letter-spacing: 0.015em;
-  margin: 9px 0 4px;
+  margin: 0 0 4px;
+}
+.decision p {
+  margin-top: 4px;
+}
+.decision.lost {
+  background: none;
 }
 .inspector p.injuryDetail {
   color: var(--red);
   font-size: 11px;
   margin: 6px 0;
-  text-transform: capitalize;
 }
 .inspector p {
   font-size: 12px;
@@ -226,11 +231,13 @@
 .decision .mindLine > span {
   color: #caebe3;
 }
-.contactSummary,
 .sensorRead {
   display: grid;
-  grid-template-columns: 1fr 1.2fr 0.9fr;
-  margin-top: 11px;
+  grid-template-columns: 1fr 1fr auto;
+}
+.contactSummary {
+  display: flex;
+  gap: 20px;
 }
 .contactSummary div,
 .sensorRead div {
@@ -240,19 +247,15 @@
   font-size: 11px;
   color: #b7c0c6;
 }
-.contactSummary div:last-child,
-.sensorRead div:last-child {
-  justify-content: flex-end;
-}
 .contactSummary b,
 .sensorRead b {
   font: 600 22px Display;
   color: #fff;
 }
-.contactSummary div:first-child b {
+.contactSummary .seen b {
   color: var(--red);
 }
-.contactSummary div:nth-child(2) b {
+.contactSummary .suspected b {
   color: #ffd17a;
 }
 .mentalMeter {
@@ -321,7 +324,6 @@
 .winner i {
   background: var(--aqua);
 }
-.profileRead p,
 .inspector .explain {
   color: #aeb8be;
   font-size: 11.5px;
@@ -329,6 +331,32 @@
 }
 .sensorRead div {
   display: block;
+}
+.sensorStats .mindLine {
+  margin-top: 11px;
+}
+.contactList .contactRow:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.contactList .explain {
+  margin: 0;
+}
+.mindScroll .fieldNotes > summary {
+  font-size: 16px;
+}
+.mindSection > .fieldNotes {
+  margin-top: 8px;
+}
+.historyList > .filter {
+  margin: 8px 0 2px;
+}
+.readout {
+  margin-top: 10px;
+}
+.mindLine > span.red {
+  color: var(--red);
 }
 .sensorRead b {
   display: block;
@@ -389,16 +417,7 @@
   width: 16px;
   height: 16px;
 }
-.noTracks {
-  text-align: center;
-  padding: 23px 18px;
-  color: #87999c;
-}
-.noTracks b {
-  display: block;
-  margin: 9px;
-  color: white;
-}
+
 .openField {
   margin: 13px 16px 0;
   color: var(--aqua);
@@ -680,7 +699,9 @@
 }
 .coverGrid span:first-child {
   text-align: left;
-  text-transform: capitalize;
+}
+.coverGrid.short {
+  grid-template-columns: 1fr auto;
 }
 .coverGrid.headings {
   font-size: 10px;
@@ -797,19 +818,7 @@
   color: var(--aqua);
   font-size: 11px;
 }
-.earScale {
-  display: flex;
-  gap: 3px;
-  margin: 9px 0 6px;
-}
-.earScale i {
-  height: 6px;
-  background: #414549;
-  flex: 1;
-}
-.earScale .audible {
-  background: #83cbbf;
-}
+
 .trackButton {
   display: block;
   width: 100%;
@@ -961,22 +970,7 @@
 .radioSummary {
   background: linear-gradient(100deg, #203431, #182526);
 }
-.radioStats {
-  display: grid;
-  grid-template-columns: 0.8fr 1fr 1.2fr;
-  gap: 8px;
-  color: #b9c7ca;
-  font-size: 11px;
-  margin: 9px 0 10px;
-}
-.radioStats b {
-  font: 600 24px Display;
-  margin-right: 5px;
-  color: white;
-}
-.radioStats div:last-child b {
-  color: var(--aqua);
-}
+
 .radioSummary .mindLine:nth-child(3) {
   font-size: 11px;
   color: #a9bcbf;
@@ -1175,9 +1169,6 @@
     width: 27px;
     height: 32px;
   }
-  .radioStats {
-    font-size: 10px;
-  }
 }
 .callTools {
   display: flex;
@@ -1347,15 +1338,7 @@
   color: #bdcccf;
   margin: 0;
 }
-.cohesionTrack {
-  margin: 6px 0;
-  background: #101c20;
-  overflow: hidden;
-}
-.cohesionTrack div {
-  height: 4px;
-  background: var(--aqua);
-}
+
 .formationReplies {
   display: flex;
   flex-wrap: wrap;
@@ -1405,8 +1388,7 @@
   margin: 6px 0;
 }
 .commandReview .succession,
-.commandReview button,
-.receiptCount {
+.commandReview button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1441,22 +1423,7 @@
 .commandReview button:hover {
   background: #ffffff0d;
 }
-.receiptCount {
-  margin: 10px 0 6px;
-}
-.receiptBar {
-  display: flex;
-  gap: 3px;
-  margin-bottom: 4px;
-}
-.receiptBar i {
-  height: 4px;
-  flex: 1;
-  background: #34494a;
-}
-.receiptBar .heard {
-  background: var(--aqua);
-}
+
 .commandReview summary {
   color: var(--aqua);
   cursor: pointer;
@@ -1773,11 +1740,6 @@
   border-radius: 4px;
   background: #11191d;
   font-variant-numeric: tabular-nums;
-}
-.layerReport > div:first-child {
-  display: flex;
-  justify-content: space-between;
-  color: var(--gold);
 }
 .layerReport .layerRow {
   display: grid;

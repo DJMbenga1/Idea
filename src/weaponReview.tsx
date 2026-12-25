@@ -18,10 +18,7 @@ function eventText(b: Battle, u: Unit, e: WeaponEvent) {
         cartridgeName(e.round) + ' · ' + e.duration.toFixed(1) + ' s to clear',
       ]
     case 'Reload':
-      return [
-        e.retained ? 'Early reload' : 'Empty reload',
-        e.next + ' selected · ' + (e.retained ? 'Chamber retained' : 'Empty chamber'),
-      ]
+      return [e.retained ? 'Early reload' : 'Empty reload', e.next + ' selected']
     case 'Stowed':
     case 'Inserted':
     case 'Dropped':
@@ -95,14 +92,13 @@ function FeedDiagram({ u, fired }: { u: Unit; fired: boolean }) {
         ))}
       </svg>
       {round && m && round.source !== m.id && (
-        <p className="retainedRound">
-          Retained from {round.source}. This round fires before any from {m.id}.
-        </p>
+        <p className="retainedRound">Chambered from {round.source}</p>
       )}
     </div>
   )
 }
 
+const recentActions = 8
 export type ReviewWeapon = (id: number, at?: number) => void
 export function WeaponReview({
   u,
@@ -148,6 +144,26 @@ export function WeaponReview({
     ...actions.map((e) => ({ tick: e.tick, action: e })),
     ...u.shotLog.map((s, i) => ({ tick: s.tick, shot: s, index: i })),
   ].sort((a, b) => b.tick - a.tick)
+  const row = (item: (typeof history)[number], i: number) => {
+    const [heading, detail] =
+      'action' in item
+        ? eventText(b, u, item.action)
+        : ['Shot #' + (item.index + 1) + ' · ' + item.shot.target, cartridgeName(item.shot.feed.round)]
+    return (
+      <button
+        className="shotContact"
+        key={i}
+        aria-current={b.tick === item.tick ? 'step' : undefined}
+        onClick={() => ('action' in item ? reviewWeapon(u.s.id, item.tick) : openShot(item.index))}
+      >
+        <span>{timecode(item.tick / hz)}</span>
+        <div>
+          <b>{heading}</b>
+          <small>{detail}</small>
+        </div>
+      </button>
+    )
+  }
   return (
     <>
       <div className="mindSection timing weaponReview">
@@ -156,58 +172,61 @@ export function WeaponReview({
             {gun.name} · {timecode(b.time)}
           </label>
           <span>
-            {u.shots} fired · {u.duds} {u.duds === 1 ? 'dud' : 'duds'}
+            {u.shots} fired
+            {u.duds > 0 && ' · ' + u.duds + (u.duds === 1 ? ' dud' : ' duds')}
           </span>
         </div>
         {u.s.equipment && (
           <small>
-            {u.s.equipment.serial} · {u.s.equipment.condition}% at issue
+            {u.s.equipment.condition}% condition at issue
             {u.s.equipment.optic &&
               ' · ' + spec({ slot: 'Optic', model: u.s.equipment.variants?.Optic ?? 0 }).name}
             {u.s.equipment.brake &&
               ' · ' + spec({ slot: 'Brake', model: u.s.equipment.variants?.Brake ?? 0 }).name}
           </small>
         )}
-        <select
-          aria-label="Weapon events"
-          value=""
-          onChange={(e) => {
-            const event = all[+e.target.value]
-            if (event) reviewWeapon(event.soldier, event.tick)
-          }}
-        >
-          <option value="" disabled>
-            Both teams · {all.length} weapon {all.length === 1 ? 'event' : 'events'}
-          </option>
-          {all
-            .map((e, i) => (
-              <option key={i} value={i}>
-                {timecode(e.tick / hz)} · {e.kind} · {b.name(b.units.find((v) => v.s.id === e.soldier)!)}
-              </option>
-            ))
-            .reverse()}
-        </select>
-        <div className="weaponPhase">
-          <h2 className={u.fault ? 'faulted' : ''}>{state}</h2>
-          {!!remaining && (
-            <span>{u.down || b.outcome ? 'Interrupted' : remaining.toFixed(2) + ' s left'}</span>
-          )}
-        </div>
-        {!!remaining && current && 'duration' in current && (
-          <div className="actionTrack">
-            <i style={{ width: pct(1 - remaining / current.duration) }} />
-          </div>
+        {all.length > 0 && (
+          <select
+            aria-label="Weapon events"
+            value=""
+            onChange={(e) => {
+              const event = all[+e.target.value]
+              if (event) reviewWeapon(event.soldier, event.tick)
+            }}
+          >
+            <option value="" disabled>
+              Both teams · {all.length} weapon {all.length === 1 ? 'event' : 'events'}
+            </option>
+            {all
+              .map((e, i) => (
+                <option key={i} value={i}>
+                  {timecode(e.tick / hz)} · {e.kind} ·{' '}
+                  {b.name(b.units.find((v) => v.s.id === e.soldier)!)}
+                </option>
+              ))
+              .reverse()}
+          </select>
         )}
-        {u.fault && current && 'round' in current && (
-          <p className="faultInfo">
-            {u.fault === 'Misfire'
-              ? 'Dud discarded from ' + current.round.source + ' · Round ' + current.round.number + '.'
-              : 'Feed blocked. The round stays in the weapon.'}{' '}
-            No projectile launched.
-            <small>
-              {pct(current.heat)} heat · {(current.chance * 100).toFixed(2)}% stoppage chance at trigger
-            </small>
-          </p>
+        {!u.down && (
+          <>
+            <div className="weaponPhase">
+              <h2 className={u.fault ? 'faulted' : ''}>{state}</h2>
+              {!!remaining && (
+                <span>{b.outcome ? 'Interrupted' : remaining.toFixed(1) + ' s left'}</span>
+              )}
+            </div>
+            {!!remaining && current && 'duration' in current && (
+              <div className="actionTrack">
+                <i style={{ width: pct(1 - remaining / current.duration) }} />
+              </div>
+            )}
+            {u.fault && current && 'round' in current && (
+              <p className="faultInfo">
+                {u.fault === 'Misfire' ? 'Dud · ' : 'Feed blocked · '}
+                {cartridgeName(current.round)}
+              </p>
+            )}
+          </>
         )}
         {fired && (
           <button className="launchRound" onClick={() => openShot(u.shotLog.length - 1)}>
@@ -217,24 +236,26 @@ export function WeaponReview({
             </small>
           </button>
         )}
-        <FeedDiagram u={u} fired={!!fired} />
-        <div className="magazines">
-          {u.spares.map((m) => (
-            <div key={m.id} className={m.id === u.swap?.next ? 'reserved' : ''}>
-              <span>{m.id}</span>
-              <b>{m.rounds}</b>
-              <i style={{ width: pct(m.rounds / (m.capacity ?? gun.mag)) }} />
+        {!u.down && (
+          <>
+            <FeedDiagram u={u} fired={!!fired} />
+            <div className="magazines">
+              {u.spares.map((m) => (
+                <div key={m.id} className={m.id === u.swap?.next ? 'reserved' : ''}>
+                  <span>{m.id}</span>
+                  <b>{m.rounds}</b>
+                  <i style={{ width: pct(m.rounds / (m.capacity ?? gun.mag)) }} />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="feedLine">
-          <span>
-            {u.spares.length} spare {u.spares.length === 1 ? 'magazine' : 'magazines'}
-          </span>
-          <span>
-            {u.mag + u.ammo} live {u.mag + u.ammo === 1 ? 'round' : 'rounds'}
-          </span>
-        </div>
+            <div className="feedLine">
+              <span>
+                {u.mag + u.ammo} {u.mag + u.ammo === 1 ? 'round' : 'rounds'} left
+              </span>
+              {Math.round(u.heat * 100) > 0 && <span>Heat {pct(u.heat)}</span>}
+            </div>
+          </>
+        )}
         {!!remaining && !b.outcome && !u.down && (
           <button className="followAction" onClick={() => reviewWeapon(u.s.id)}>
             <Timer size={13} />
@@ -242,47 +263,17 @@ export function WeaponReview({
             <ArrowRight size={13} />
           </button>
         )}
-        <div className="vitals">
-          <span>
-            Heat <b>{pct(u.heat)}</b>
-          </span>
-          <span>
-            Rise <b>{((u.rise * 180) / Math.PI).toFixed(2)}°</b>
-          </span>
-          <span>
-            Faults <b>{u.jams}</b>
-          </span>
-        </div>
       </div>
       <div className="mindSection weaponHistory">
-        <div className="mindLine">
-          <label>Weapon history</label>
-          <span>Newest first</span>
-        </div>
-        {!history.length && <p>No shots or weapon actions yet.</p>}
-        {history.map((item, i) => {
-          const [heading, detail] =
-            'action' in item
-              ? eventText(b, u, item.action)
-              : [
-                  'Shot #' + (item.index + 1) + ' · ' + item.shot.target,
-                  cartridgeName(item.shot.feed.round),
-                ]
-          return (
-            <button
-              className="shotContact"
-              key={i}
-              aria-current={b.tick === item.tick ? 'step' : undefined}
-              onClick={() => ('action' in item ? reviewWeapon(u.s.id, item.tick) : openShot(item.index))}
-            >
-              <span>{timecode(item.tick / hz)}</span>
-              <div>
-                <b>{heading}</b>
-                <small>{detail}</small>
-              </div>
-            </button>
-          )
-        })}
+        <label>Weapon history</label>
+        {!history.length && <p>No shots yet.</p>}
+        {history.slice(0, recentActions).map(row)}
+        {history.length > recentActions && (
+          <details className="fieldNotes">
+            <summary>Earlier · {history.length - recentActions}</summary>
+            {history.slice(recentActions).map(row)}
+          </details>
+        )}
       </div>
     </>
   )

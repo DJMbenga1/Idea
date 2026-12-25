@@ -4,6 +4,9 @@
   font-variant-numeric: tabular-nums;
   font-size: 13px;
 }
+.fieldColumns.alone {
+  grid-template-columns: 1fr;
+}
 .fieldColumns > div {
   padding: 16px 22px;
 }
@@ -34,7 +37,7 @@
   margin-top: 7px;
 }
 .fieldPhase b {
-  width: 42px;
+  min-width: 90px;
 }
 .fieldPhase .meter {
   flex: 1;
@@ -55,6 +58,7 @@
   width: 100%;
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   text-align: left;
   border-top: 1px solid var(--line);

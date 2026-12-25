@@ -1108,12 +1108,6 @@ function ownedSector(b: Battle, u: Unit, ahead: number) {
   return { angle: ahead + hand * gap, half }
 }
 
-export function watchSector(b: Battle, u: Unit) {
-  if (b.revision < 63 || currentContact(u) || u.down) return
-  const ahead = u.moving ? travelDirection(u) : u.side ? Math.PI : 0
-  return ownedSector(b, u, ahead)
-}
-
 function sectorOffset(b: Battle, u: Unit, half: number) {
   const beat = Math.floor(b.time * 2) + u.s.id * 3 + u.slot
   const pick = ((beat * 17) % 13) / 12
@@ -1291,7 +1285,7 @@ export function intention(b: Battle, u: Unit) {
   if (u.down)
     return {
       title: condition(u),
-      reason: 'No further decisions. Review the last observations in History.',
+      reason: '',
     }
   if (u.drag)
     return {
@@ -1299,27 +1293,27 @@ export function intention(b: Battle, u: Unit) {
       reason: u.drag.rescue
         ? u.drag.rescue.detail
         : u.drag.linked
-          ? 'Pull the casualty to the collection line. Both hands are occupied.'
+          ? 'Pull the casualty to the collection line.'
           : 'Reach the casualty for evacuation.',
     }
   if (u.stunnedUntil > b.time)
     return {
       title: 'Recover from impact',
-      reason: 'The hit interrupted movement and aim. Regain control before acting.',
+      reason: 'The hit interrupted movement and aim.',
     }
   if (u.human.rally)
     return {
       title: 'Rally ' + u.human.rally.name,
-      reason: 'Hold fire briefly to steady a squadmate within calling distance.',
+      reason: 'Steady a squadmate within calling distance.',
     }
   if (u.human.response?.kind === 'Frozen') return { title: 'Frozen', reason: u.human.response.detail }
   if (u.panickedUntil > b.time)
-    return { title: 'Regain composure', reason: 'Overwhelmed by incoming fire. Waiting to recover.' }
+    return { title: 'Regain composure', reason: 'Overwhelmed by incoming fire.' }
   if (u.aid) {
     const patient = u.aid.patient
     return {
       title: patient === u ? 'Dress own wound' : (u.aid.started ? 'Treat ' : 'Reach ') + last(patient.s),
-      reason: 'Bleeding requires attention. Stop treatment if the danger returns.',
+      reason: 'Stop treatment if the danger returns.',
     }
   }
   if (b.war?.retreat?.side === u.side)
@@ -1330,7 +1324,7 @@ export function intention(b: Battle, u: Unit) {
   if (u.breach)
     return {
       title: 'Breach obstacle',
-      reason: 'Open a route through the obstacle. Stop if a teammate enters the area.',
+      reason: 'Open a route through the obstacle.',
     }
   if (u.stair) return { title: u.state, reason: 'Changing floors through the stairwell.' }
   if (
@@ -1346,14 +1340,12 @@ export function intention(b: Battle, u: Unit) {
     return { title: 'Clear room', reason: u.mind.roomCheck.reason }
   if (u.mind.refuge) return { title: u.mind.refuge.title, reason: u.mind.refuge.reason }
   if (u.pinned)
-    return { title: 'Stay low', reason: 'Pressure is too high to move or fire safely. Wait for a lull.' }
-  if (b.time < u.duckUntil)
-    return { title: 'Flinch', reason: 'A close pass broke concentration. Rebuild aim before firing.' }
+    return { title: 'Stay low', reason: 'Too much pressure to move or fire. Wait for a lull.' }
+  if (b.time < u.duckUntil) return { title: 'Flinch', reason: 'A close pass broke concentration.' }
   if (u.jam > 0)
     return {
       title: 'Clear malfunction',
-      reason:
-        (u.fault ?? 'Weapon jammed') + ' · ' + u.jam.toFixed(1) + 's of work left before aiming again.',
+      reason: (u.fault ?? 'Weapon jammed') + ' · ' + u.jam.toFixed(1) + ' s left.',
     }
   if (u.reload > 0)
     return {
@@ -1373,10 +1365,7 @@ export function intention(b: Battle, u: Unit) {
       if (mate)
         return {
           title: 'Cover ' + last(mate.s),
-          reason:
-            'Hold the angle for short bursts while ' +
-            last(mate.s) +
-            ' moves. Check the firing lane before every shot.',
+          reason: 'Hold the angle for short bursts while ' + last(mate.s) + ' moves.',
         }
     }
     return { title: peek.edge ? 'Peek around cover' : 'Peek over cover', reason: peek.reason }
@@ -1405,7 +1394,7 @@ export function intention(b: Battle, u: Unit) {
   if (u.mind.firePause && u.state === 'Steadying weapon')
     return {
       title: 'Steady weapon',
-      reason: 'Settle the sights after moving. Check the firing lane again.',
+      reason: 'Settle the sights after moving.',
     }
   const pace = adjustedPace(b, u)
   if (pace && (u.state === 'Moving' || u.state === 'Moving to cover'))
@@ -1415,30 +1404,29 @@ export function intention(b: Battle, u: Unit) {
   if (u.state === 'Raising weapon')
     return {
       title: 'Clear the obstacle',
-      reason: 'The contact is visible but cover blocks the weapon. Hold fire and adjust stance.',
+      reason: 'Cover blocks the weapon. Adjust stance.',
     }
   if (u.state === 'Suppressing')
     return { title: 'Suppress sector', reason: 'Finish a short burst at the last confirmed position.' }
   if (!u.target && u.mind.peekUntil > b.time && u.cover)
     return {
       title: 'Look over cover',
-      reason: 'Rise briefly to check the last estimate. Wait for visual confirmation.',
+      reason: 'Rise briefly to check the last estimate.',
     }
-  if (u.state === 'Rechecking aim')
-    return { title: 'Recheck aim', reason: 'The lane just cleared. Confirm the shot before firing.' }
+  if (u.state === 'Rechecking aim') return { title: 'Recheck aim', reason: 'The lane just cleared.' }
   if (u.state === 'Checking fire')
     return { title: 'Hold fire', reason: 'A teammate is crossing the line of fire.' }
   if (hesitating(u, b.time))
     return {
       title: 'Hesitating',
-      reason: 'The contact is visible. A moment of uncertainty is delaying a response.',
+      reason: 'A moment of uncertainty.',
     }
   if (u.target && b.time < u.mind.readyAt)
-    return { title: 'React to contact', reason: 'Orient toward the new threat and identify the shot.' }
+    return { title: 'React to contact', reason: 'Turn toward the new threat.' }
   if (!u.target && u.mind.options[0]?.title.startsWith('Engage'))
     return u.mind.primary
-      ? { title: 'Check contact', reason: 'Line of sight broken. Reassess the last known position.' }
-      : { title: 'Scan', reason: 'No remaining contact. Check the surroundings.' }
+      ? { title: 'Check contact', reason: 'Line of sight broken.' }
+      : { title: 'Scan', reason: 'No remaining contact.' }
   if (u.post && !u.target && !u.cover && b.mode(u) === 'Balanced' && u.advancing)
     return distance(u, u.post) < 0.2 && u.lift
       ? {
@@ -1451,9 +1439,8 @@ export function intention(b: Battle, u: Unit) {
     const task = mate
       ? 'Cover ' + last(mate.s) + ' while they move.'
       : 'Hold this angle after the shout.'
-    if (!u.target)
-      return { title: 'Hold the lane', reason: task + ' Watch the last sighting for movement.' }
-    return { title: 'Cover teammate', reason: task + ' Hold this angle with short bursts.' }
+    if (!u.target) return { title: 'Hold the lane', reason: task }
+    return { title: 'Cover teammate', reason: task }
   }
   if (b.revision >= 36 && u.mind.team.covering != null) {
     const call = b.signals[u.mind.team.covering]
@@ -1464,11 +1451,10 @@ export function intention(b: Battle, u: Unit) {
       const task = flank
         ? last(mate.s) + ' is flanking ' + flank.toLowerCase() + '.'
         : 'Cover ' + last(mate.s) + ' while they move.'
-      if (!u.target)
-        return { title: 'Hold the lane', reason: task + ' Watch the last sighting for movement.' }
+      if (!u.target) return { title: 'Hold the lane', reason: task }
       return {
         title: call.fire.rounds ? 'Suppress' : 'Cover teammate',
-        reason: task + ' Hold this angle with short bursts.',
+        reason: task,
       }
     }
   }
@@ -1486,7 +1472,7 @@ export function intention(b: Battle, u: Unit) {
   if (u.mind.team.covering != null && !u.target)
     return {
       title: 'Keep watch',
-      reason: 'Lost sight briefly. Hold the sector and wait for visual confirmation.',
+      reason: 'Lost sight briefly. Hold the sector.',
     }
   if (b.revision >= 63 && u.mind.fireteam?.watch && !u.advancing)
     return {
@@ -1502,7 +1488,7 @@ export function intention(b: Battle, u: Unit) {
   if (u.mind.yieldSince >= 0 && b.time - u.mind.yieldSince > 0.16)
     return {
       title: 'Give way',
-      reason: 'A teammate is using the same approach. Check for a way around.',
+      reason: 'A teammate is using the same approach.',
     }
   const bias = u.mind.bias
   if (bias && u.mind.options[0]?.title === bias.title)

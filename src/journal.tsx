@@ -3,10 +3,12 @@ import { circles, ties, loyalties } from './loyalties'
 import { motives } from './resolve'
 import { useState } from 'react'
 import { arrange, options } from './companyLife'
-import { dimensions, needs, project, pursuits } from './endeavours'
+import { needs, project, pursuits } from './endeavours'
 import { customs, describeTale, lifeOf, lineage, wantsText, who, type JournalRow } from './lives'
 import { date, last, timecode, type Soldier } from './model'
-import { reputation, signed } from './social'
+import { capital, plain, runs } from './fileNotes'
+import { Recent } from './recent'
+import { reputation } from './social'
 import type { UI } from './ui'
 import './journal.css'
 
@@ -14,17 +16,18 @@ export function Journal({
   ui,
   s,
   active,
-  candidate,
+  living,
 }: {
   ui: UI
   s: Soldier
   active: boolean
-  candidate: boolean
+  living: boolean
 }) {
   const c = ui.c
   const l = lifeOf(c, s)
   const p = project(s)
   const next = p.steps[l.step]
+  const quote = p.lines[l.step]
   const peers = c.team.filter((v) => v !== s)
   const [guest, setGuest] = useState<number>()
   const v = peers.find((v) => v.id === guest) ?? peers[0]
@@ -58,11 +61,18 @@ export function Journal({
   const rows: (JournalRow & { time?: number; watch?: () => void })[] = [...events, ...l.log]
     .reverse()
     .sort((a, b) => b.day - a.day)
+    // One event can enter the journal under several headings.
+    .filter((r, i, list) => i === list.findIndex((v) => v.day === r.day && v.detail === r.detail))
+    // A closed file quotes his last word on the project once, under What matters.
+    .filter((r) => living || !quote || !r.detail.includes('“' + quote + '”'))
     .filter((r) => filter === 'All' || (filter === 'People' ? r.peer != null : 'time' in r))
+  const entries = runs(rows, (r) => ('time' in r ? r.time + r.title : r.day + r.title))
+  let read = 0
+  const pages = entries.map(({ count }) => rows.slice(read, (read += count)))
   const cliques = circles(c, s)
   const social = ties(c, s)
   const contest = social?.contest
-  const rivals = peers.filter((v) => ties(c, v)?.contest?.peer === s.id)
+  const rivals = (living ? peers : []).filter((v) => ties(c, v)?.contest?.peer === s.id)
   const holds = peers.filter((v) => social?.ties[v.id]?.grudge)
   const fire = [
     ...Object.entries(social?.ties ?? {}).flatMap(([id, t]) =>
@@ -73,9 +83,14 @@ export function Journal({
       return m ? [{ id: Number(id), m, outgoing: true }] : []
     }),
   ].sort((a, b) => b.m.day - a.m.day)
-  const behind = peers.filter((v) => ties(c, v)?.ties[s.id]?.grudge)
+  // Only the living still nurse a grudge or a rivalry.
+  const behind = (living ? peers : []).filter((v) => ties(c, v)?.ties[s.id]?.grudge)
   const future = active ? loyalties(c, s, c.team) : undefined
   const risks = peers.filter((v) => future?.peers[v.id]?.loyalty)
+  const bonds = [fire, cliques, holds, behind, rivals, risks].some((list) => list.length) || !!contest
+  const views = (['All', 'People', 'Field', 'Loyalties', 'Company'] as const).filter((k) =>
+    k === 'Loyalties' ? active || bonds : k !== 'Company' || active,
+  )
   const vow = l.vow
   const pupil = l.custom
   const legacy = l.unfinished?.[0]
@@ -90,57 +105,47 @@ export function Journal({
     ) : (
       who(c, id)
     )
+  // The link beside the date already names him.
+  const plainTitle = (r: JournalRow & { watch?: () => void }) =>
+    r.peer != null && !r.watch ? r.title.replace(' · ' + who(c, r.peer), '') : r.title
   return (
     <div className="lifeSheet">
       <section>
-        <h3>
-          What matters <span>{candidate ? 'On joining' : 'Personal project'}</span>
-        </h3>
+        <h3>What matters</h3>
         <strong className="lifeTitle">{p.title}</strong>
-        <blockquote>“{p.lines[l.step]}”</blockquote>
-        <ol>
-          {p.steps.map((k, i) => (
-            <li data-stage={i < l.step ? 'done' : i === l.step ? 'now' : ''} key={i}>
-              <span>{i < l.step ? '✓' : i + 1}</span>
-              {k}
-            </li>
-          ))}
-        </ol>
-        <p className="lifeNext">
-          {next
-            ? pursuits[next]
-            : 'Finished · ' +
-              dimensions[p.steps[2]] +
-              ' reviewed. ' +
-              p.steps[2] +
-              ' builds more slowly.'}
-        </p>
-        <h3>
-          Unmet needs <span>Daily rise</span>
-        </h3>
-        {needs.map((k) => (
-          <div className="lifeNeed" key={k} data-focus={l.focus === k} title={wantsText[k]}>
-            <span>{k}</span>
-            <meter min="0" max="100" value={l.wants[k]} aria-label={k} />
-            <b>{l.wants[k]}</b>
-            <small>+{l.rates[k]}</small>
-          </div>
-        ))}
-        <p>
-          {l.focus
-            ? wantsText[l.focus]
-            : 'At 60 a need can start to steer field decisions. Prolonged neglect raises strain.'}
-        </p>
-        {l.habit && (
-          <p className="lifeNext">
-            Last pursuit · {l.habit} × {l.runs}
-          </p>
+        <blockquote>“{quote}”</blockquote>
+        {l.confidant != null && <p>Shared his plans with {friend(l.confidant)}.</p>}
+        {living && (
+          <ol>
+            {p.steps.map((k, i) => (
+              <li data-stage={i < l.step ? 'done' : i === l.step ? 'now' : ''} key={i}>
+                <span>{i < l.step ? '✓' : i + 1}</span>
+                {k}
+              </li>
+            ))}
+          </ol>
+        )}
+        {living && next && <p className="lifeNext">{pursuits[next]}</p>}
+        {living && (
+          <>
+            <h3>Unmet needs</h3>
+            {needs.map((k) => (
+              <div
+                className="lifeNeed"
+                key={k}
+                data-focus={l.focus === k}
+                title={wantsText[k] + ' ' + l.wants[k] + ' of 100, +' + l.rates[k] + ' a day.'}
+              >
+                <span>{k}</span>
+                <meter min="0" max="100" value={l.wants[k]} aria-label={k} />
+              </div>
+            ))}
+            {l.focus && <p>{wantsText[l.focus]}</p>}
+          </>
         )}
         {active && v && (
           <div className="lifeSupper">
-            <h3>
-              Share a meal <span>Off duty</span>
-            </h3>
+            <h3>Share a meal</h3>
             <select
               aria-label="Supper companion"
               value={v.id}
@@ -152,7 +157,7 @@ export function Journal({
                 </option>
               ))}
             </select>
-            <p>{blocked || 'Uses today’s meeting. They can trade stories or teach a field custom.'}</p>
+            <p>{blocked || 'Uses today’s meeting.'}</p>
             <button
               className="fileButton"
               disabled={!!blocked}
@@ -168,18 +173,9 @@ export function Journal({
         )}
       </section>
       <section>
-        <h3>
-          Journal{' '}
-          <span>
-            {filter === 'Loyalties' || filter === 'Company'
-              ? last(s)
-              : rows.length === 1
-                ? '1 entry'
-                : rows.length + ' entries'}
-          </span>
-        </h3>
+        <h3>Journal</h3>
         <nav aria-label="Journal entries">
-          {(['All', 'People', 'Field', 'Loyalties', 'Company'] as const).map((k) => (
+          {views.map((k) => (
             <button key={k} aria-pressed={filter === k} onClick={() => show(k)}>
               {k}
             </button>
@@ -189,11 +185,8 @@ export function Journal({
           <CompanyMap key={s.id} ui={ui} s={s} />
         ) : filter === 'Loyalties' ? (
           <div className="lifeRows loyaltyRows">
-            {!!fire.length && (
-              <h3>
-                Friendly fire <span>Personal accounts</span>
-              </h3>
-            )}
+            {!bonds && <p>No cliques, grudges or rivalries.</p>}
+            {!!fire.length && <h3>Friendly fire</h3>}
             {fire.map(({ id, m, outgoing }) => (
               <article key={'fire' + id + outgoing}>
                 <b>
@@ -220,9 +213,7 @@ export function Journal({
                 )}
               </article>
             ))}
-            <h3>
-              Cliques <span>{cliques.length || 'None'}</span>
-            </h3>
+            {!!cliques.length && <h3>Cliques</h3>}
             {cliques.map((group) => (
               <article key={group.join(',')}>
                 <b>
@@ -238,39 +229,30 @@ export function Journal({
                 </p>
               </article>
             ))}
-            {!!cliques.length && (
-              <p>
-                Each pair has spent time together on different days. They seek each other out and give
-                each other’s calls more weight.
-              </p>
-            )}
-            {!cliques.length && (
-              <p>
-                Sharing meals, keeping cover and looking after each other can turn a few friendships into
-                a clique. Each pair needs a history of its own.
-              </p>
-            )}
-            <h3>
-              Grudges <span>{holds.length || 'None'}</span>
-            </h3>
+            {(!!holds.length || !!behind.length) && <h3>Grudges</h3>}
             {holds.map((v) => {
               const g = social!.ties[v.id].grudge!
               return (
                 <article key={v.id} data-grudge>
                   <div>
                     {friend(v.id)}
-                    <meter min="0" max="100" value={g.heat} aria-label={'Grudge against ' + v.name} />
-                    <b>{g.heat}/100</b>
+                    {living && (
+                      <meter
+                        min="0"
+                        max="100"
+                        value={g.heat}
+                        aria-label={'Grudge against ' + v.name}
+                        title={g.heat + '/100'}
+                      />
+                    )}
                   </div>
                   <b>
                     {g.cause} · {date(g.day)}
                   </b>
                   <p>
                     {g.place}
-                    {g.friend != null && <> · Took the side of {friend(g.friend)}</>}.{' '}
-                    {g.heat >= 25
-                      ? 'May refuse his move under pressure.'
-                      : 'Weighs his calls less readily.'}
+                    {g.friend != null && <> · Took the side of {friend(g.friend)}</>}
+                    {living && g.heat >= 25 && '. May refuse his move under pressure.'}
                   </p>
                   {future?.peers[v.id]?.feud && (
                     <p className="feudWarning">
@@ -286,14 +268,13 @@ export function Journal({
                 </article>
               )
             })}
-            {!holds.length && <p>No outstanding grudge.</p>}
             {behind.map((v) => (
               <p key={v.id}>
                 {friend(v.id)} holds a grudge against {last(s)} · {ties(c, v)!.ties[s.id].grudge!.cause}
               </p>
             ))}
-            <h3>Rivalry</h3>
-            {contest ? (
+            {(contest || !!rivals.length) && <h3>Rivalry</h3>}
+            {contest && (
               <article>
                 <div>
                   Since {date(contest.since)} {friend(contest.peer)}
@@ -301,63 +282,50 @@ export function Journal({
                 <b>
                   {contest.won} ahead · {contest.lost} behind · {contest.tied} level
                 </b>
-                <p>
-                  Compares field ratings on shared deployments. Seeing his rival pull ahead can make him
-                  push forward.
-                </p>
               </article>
-            ) : (
-              <p>He’s keeping no score of his own.</p>
             )}
             {rivals.map((v) => (
               <p key={v.id}>
                 {friend(v.id)} measures himself against {last(s)}.
               </p>
             ))}
-            <h3>Who he’d go back for</h3>
+            {!!risks.length && <h3>Who he’d go back for</h3>}
             {risks.map((v) => (
               <article key={v.id}>
                 <b>{friend(v.id)}</b>
                 <p>“{future!.peers[v.id].reason}.”</p>
               </article>
             ))}
-            <p>
-              {risks.length
-                ? 'May risk a longer approach or cross before covering fire arrives.'
-                : 'No particular attachment is pushing him to take extra risks.'}
-            </p>
           </div>
         ) : (
           <>
-            {!rows.length && (
-              <p>
-                {filter === 'Field'
-                  ? 'Decisions tied to his needs, stories, vows and customs appear here after deployment.'
-                  : filter === 'People'
-                    ? 'Conversations and obligations will appear here.'
-                    : candidate
-                      ? 'His journal starts after he joins the company.'
-                      : 'His first evening is still ahead. At the end of a day he chooses how to spend his free time.'}
-              </p>
-            )}
+            {!rows.length && <p>{living ? 'No entries yet.' : 'No entries.'}</p>}
             <div className="lifeRows" key={filter}>
-              {rows.map((r, i) => (
-                <article key={i} data-field={'time' in r}>
-                  <div>
-                    <time>{date(r.day)}</time>
-                    {r.time != null && <time>{timecode(r.time)}</time>}
-                    {'watch' in r && r.watch ? (
-                      <button className="lifeName" onClick={r.watch}>
-                        Watch ↗
-                      </button>
-                    ) : (
-                      r.peer != null && friend(r.peer)
-                    )}
-                  </div>
-                  <b>{r.title}</b>
-                  <p>{r.detail}</p>
-                </article>
-              ))}
+              <Recent
+                limit={8}
+                rows={pages.map((page, i) => {
+                  const r = page[0]
+                  return (
+                    <article key={i} data-field={'time' in r}>
+                      <div>
+                        <time>{date(r.day)}</time>
+                        {r.time != null && <time>{timecode(r.time)}</time>}
+                        {r.watch ? (
+                          <button className="lifeName" onClick={r.watch}>
+                            Watch ↗
+                          </button>
+                        ) : (
+                          r.peer != null && friend(r.peer)
+                        )}
+                      </div>
+                      <b>{capital(plainTitle(r))}</b>
+                      {[...new Set(page.map((row) => row.detail))].map((text) => (
+                        <p key={text}>{plain(text)}</p>
+                      ))}
+                    </article>
+                  )
+                })}
+              />
             </div>
           </>
         )}
@@ -381,21 +349,24 @@ export function Journal({
             </span>
           </div>
         )}
-        {active && (
+        {active && bonds && (
           <button className="lifeSummary" aria-label="Read loyalties" onClick={() => show('Loyalties')}>
             <b>Divided loyalties ↗</b>
-            <span>
-              {cliques.length
-                ? cliques.length + ' clique' + (cliques.length === 1 ? '' : 's')
-                : 'No clique'}{' '}
-              ·{' '}
-              {holds.length ? holds.length + ' grudge' + (holds.length === 1 ? '' : 's') : 'No grudges'}
-            </span>
+            {(!!cliques.length || !!holds.length) && (
+              <span>
+                {[
+                  cliques.length && cliques.length + (cliques.length === 1 ? ' clique' : ' cliques'),
+                  holds.length && holds.length + (holds.length === 1 ? ' grudge' : ' grudges'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            )}
             {contest && <span>Rival · {who(c, contest.peer)}</span>}
             {!!risks.length && <span>Would risk more for {risks.map((v) => last(v)).join(', ')}</span>}
           </button>
         )}
-        {legacy && author && (
+        {active && legacy && author && (
           <>
             <h3>
               Left unfinished <span>{date(legacy.day)}</span>
@@ -403,61 +374,45 @@ export function Journal({
             <b>
               {project(author).title} · {friend(author.id)}
             </b>
-            <p>
-              {pursuits[legacy.need]} He can put his own project aside for a day to remember{' '}
-              {last(author)}. This eases strain and his need for purpose.
-            </p>
+            <p>{pursuits[legacy.need]}</p>
           </>
         )}
-        {l.confidant != null && <p>Shared his plans with {friend(l.confidant)}.</p>}
-        <h3>Personal vows</h3>
-        {vow ? (
+        {living && vow && (
           <>
+            <h3>Personal vow</h3>
             <b>
               {vow.kind} · {friend(vow.peer)}
             </b>
             <p>
-              {vow.forWhom != null && <>In memory of {friend(vow.forWhom)}. </>}Watches his side, accepts
-              more strain to cover him and looks 2 m farther for a safe route to him. A completed cover
-              exchange, reassurance, aid or evacuation can settle it.
+              {vow.forWhom != null && <>In memory of {friend(vow.forWhom)}. </>}Takes more strain to
+              cover him.
             </p>
           </>
-        ) : (
-          <p>No outstanding debt. Being helped or hurting a teammate can change that.</p>
         )}
-        {l.regular && (
+        {living && l.regular && (
           <>
             <h3>
               Saved a seat <span>{date(l.regular.since)}</span>
             </h3>
             <p>
-              {friend(l.regular.peer)} · Sharing a meal eases strain by up to 2.{' '}
-              {l.regular.missed > 0 ? 'Has felt left out.' : ''}
+              {friend(l.regular.peer)}
+              {l.regular.missed > 0 && ' · Has felt left out'}
             </p>
           </>
         )}
-        <h3>Field custom</h3>
-        {pupil ? (
+        {pupil && (
           <>
+            <h3>Field custom</h3>
             <b>{pupil.kind}</b>
-            <p className="lifeChain">{lineage(c, pupil.line)}</p>
+            {pupil.line.length > 1 && <p className="lifeChain">{lineage(c, pupil.line)}</p>}
             <p>
               {pupil.source} · {date(pupil.day)}
             </p>
-            <p>{customs[pupil.kind].effect}</p>
-            <small>
-              {pupil.uses
-                ? 'Used on ' +
-                  pupil.uses +
-                  (pupil.uses === 1 ? ' deployment' : ' deployments') +
-                  ' · Can teach'
-                : 'Must use it before teaching'}
-            </small>
+            {living && <p>{customs[pupil.kind].effect}</p>}
+            {active && !!pupil.uses && <small>Can teach</small>}
           </>
-        ) : (
-          <p>A habit can start in the field or pass from a trusted colleague over a meal.</p>
         )}
-        {gear && owner && (
+        {living && gear && owner && (
           <>
             <h3>In his keeping</h3>
             <p>
@@ -465,25 +420,20 @@ export function Journal({
               <br />
               {owner.operation} · {date(owner.day)}
             </p>
-            <small>
-              {l.heirlooms?.includes(gear.id)
-                ? 'Carried into action'
-                : 'Three rounds without a fault can make it his own.'}
-            </small>
           </>
         )}
-        <h3>
-          What he knows <span>{l.tales.length === 1 ? '1 account' : l.tales.length + ' accounts'}</span>
-        </h3>
-        {!l.tales.length && <p>He forms opinions from his own experience and what others tell him.</p>}
-        {l.tales.map((t) => (
-          <article key={t.subject}>
-            {friend(t.subject)}{' '}
-            <small>{t.via.length === 1 ? '· Firsthand' : '· Search ' + signed(t.weight)}</small>
-            <p>{describeTale(c, t)}</p>
-            {t.via.length > 1 && <small className="lifeChain">{lineage(c, t.via)}</small>}
-          </article>
-        ))}
+        {living && l.tales.length > 0 && (
+          <>
+            <h3>What he knows</h3>
+            {l.tales.map((t) => (
+              <article key={t.subject}>
+                {friend(t.subject)}
+                <p>{describeTale(c, t)}</p>
+                {t.via.length > 1 && <small className="lifeChain">{lineage(c, t.via)}</small>}
+              </article>
+            ))}
+          </>
+        )}
       </section>
     </div>
   )

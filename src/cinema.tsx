@@ -1,9 +1,11 @@
 import { rescueChapters, rescueCases, rescueMarks, mainWound } from './rescue'
 import { condition } from './care'
+import { capital, stressed } from './unitText'
 import { traumaCues, type TraumaCue } from './trauma'
+import { deathTime, leftFight, mergeRepeats } from './fate'
 import { signalLabel, signals } from './signals'
 import { weaponStatus } from './weaponMotion'
-import { bearing, type Angles } from './orbit'
+import { type Angles } from './orbit'
 import { flybys } from './experience'
 import { burn, burnout, flareEvent, ignition } from './flare'
 import { crossing, weatherEvent } from './weather'
@@ -22,7 +24,7 @@ export function ReplaySoldier({ start }: { start: () => void }) {
       className="replaySoldier"
       aria-label="Replay soldier"
       aria-keyshortcuts="R"
-      title="Follow this soldier from deployment with automatic framing and the personal feed"
+      title="Follow this soldier from deployment [R]"
       onClick={(e) => {
         e.currentTarget.blur()
         start()
@@ -94,10 +96,10 @@ export function CinemaSlate({
             </option>
           ))}
       </select>
-      <span>
-        {weapons[focus.s.gun].name} · {focus.state}
-        {!focus.down && !focus.reserve && ' · ' + focus.stance}
-      </span>
+      {/* The personal report already says when he went down. */}
+      {!(personal && focus.down) && (
+        <span>{focus.down ? condition(focus) : weapons[focus.s.gun].name + ' · ' + focus.state}</span>
+      )}
       <div role="group" aria-label="Camera framing" className="framing">
         {(['Follow', 'Close', 'Contact', 'Auto', 'Orbit'] as const).map((v) => (
           <button
@@ -145,8 +147,7 @@ export function CinemaSlate({
               choose('Orbit')
             }}
           >
-            {String(Math.round(bearing(angles, b.time)) % 360).padStart(3, '0')}° /{' '}
-            {Math.round(angles.tilt)}°
+            Reset O
           </button>
           <button
             title="Rotate right [E]"
@@ -169,7 +170,6 @@ export function CinemaSlate({
           >
             Sweep
           </button>
-          <div>Drag to turn and tilt · Wheel to zoom</div>
         </div>
       )}
       <button
@@ -250,35 +250,25 @@ export function PersonalReport({ b, u }: { b: Battle; u: Unit }) {
         : u.dead
           ? 'Killed'
           : u.down
-            ? u.state
+            ? condition(u)
             : undefined
   return (
     <aside className="personalReport" aria-label="Soldier report">
-      <div className="readouts">
-        <span>{u.stair ? 'Stairs' : upstairs(u) ? '2F' : 'Ground'}</span>
-        <span>{weaponStatus(u)}</span>
-        <span>
-          {u.dead
-            ? 'KIA'
-            : u.down
-              ? 'Down'
-              : u.pinned
-                ? 'Pinned'
-                : 'Stress ' + Math.round(u.stress) + '%'}
-        </span>
-      </div>
+      {!end && (
+        <div className="readouts">
+          {(u.stair || upstairs(u)) && <span>{u.stair ? 'Stairs' : '2F'}</span>}
+          <span>{weaponStatus(u)}</span>
+          {(u.pinned || stressed(u)) && (
+            <span>{u.pinned ? 'Pinned' : 'Stress ' + Math.round(u.stress) + '%'}</span>
+          )}
+        </div>
+      )}
       {end ? (
         <strong>
-          {end}{' '}
-          {u.evacuatedAt != null ? timecode(u.evacuatedAt) : u.down ? timecode(u.deathAt ?? u.fell) : ''}
+          {end} {leftFight(u) > 0 && clock(leftFight(u))}
         </strong>
       ) : alarm ? (
-        <div className="passAlert">
-          <strong>Near miss · {pass.side}</strong>
-          <div>
-            {pass.fast ? 'Sharp crack' : 'Passing round'} · {u.pinned ? 'Pinned down' : u.stance}
-          </div>
-        </div>
+        <strong className="passAlert">Near miss · {pass.side}</strong>
       ) : exchange &&
         b.time - exchange.time < 2.5 &&
         exchange.time >= Math.max(recent, order?.at ?? -1) ? (
@@ -287,14 +277,7 @@ export function PersonalReport({ b, u }: { b: Battle; u: Unit }) {
           <span>{exchange.text}</span>
         </>
       ) : order && b.time - order.at < 1.65 && order.at >= recent ? (
-        <>
-          <strong>{signalLabel(u, order)}</strong>
-          <span>
-            {order.from === u.s.id
-              ? 'Issued to squad'
-              : 'Received after ' + (order.at - order.sent).toFixed(2) + ' s'}
-          </span>
-        </>
+        <strong>{signalLabel(u, order)}</strong>
       ) : sound ? (
         <>
           <strong>Sound · {heard.cue}</strong>
@@ -309,7 +292,7 @@ export function PersonalReport({ b, u }: { b: Battle; u: Unit }) {
                   8
               ]
             }
-            {heard.muffled ? ' · muffled' : ''}
+            {heard.muffled ? ' · Muffled' : ''}
           </span>
         </>
       ) : cue ? (
@@ -377,21 +360,44 @@ export function highlights(b: Battle, id: number, personal = false) {
   for (const e of b.events) if (e.subject === id && e.terrain) add(e.time, e.text.split(' · ').at(-1)!)
   if (personal)
     for (const e of journal(u)) {
+      if (e.title === 'Killed') continue
       if (e.kind === 'Sound' || e.kind === 'Radio' || e.kind === 'Sight' || e.kind === 'Decision')
         add(e.time, e.kind + ' · ' + e.title)
     }
-  for (const w of u.wounds) add(w.time, w.blunt ? 'Armor impact' : 'Hit · ' + (w.limb ?? w.part))
+  // A dead man's hits keep their moment, not the damage.
+  const hits = u.wounds
+    .filter((w) => !u.dead || w.time !== deathTime(u))
+    .map((w) => ({
+      time: w.time,
+      label: w.blunt ? 'Armor impact' : u.dead ? 'Hit' : 'Hit · ' + capital(w.limb ?? w.part),
+    }))
+  for (const { item } of mergeRepeats(hits, (h) => h.time + h.label)) add(item.time, item.label)
   for (const v of b.weaponEvents)
     if (v.soldier === id && v.kind !== 'Passed') events.push({ tick: v.tick, label: v.kind })
-  if (u.down) add(u.fell, u.human.surrendered ? 'Surrender' : 'Down')
+  // A blast leaves the time of the fall at zero.
+  if (u.down && u.fell && !(u.dead && u.fell === deathTime(u)))
+    add(u.fell, u.human.surrendered ? 'Surrender' : 'Down')
   add(u.treatedAt, 'Stabilized')
   add(u.evacuatedAt, 'Evacuated')
-  add(u.deathAt, 'Killed')
+  if (u.dead) add(deathTime(u), 'Killed')
   for (const p of b.units) {
     if (p.treatedBy === id) add(p.treatedAt, 'Treated ' + p.s.name)
     if (p.evacuatedBy === id) add(p.evacuatedAt, 'Evacuated ' + p.s.name)
   }
   return events.sort((a, b) => a.tick - b.tick)
+}
+
+// Major injuries to jump to. A dead man has one for each moment, without the damage.
+export function impacts(end: Battle) {
+  const seen = new Set<string>()
+  return traumaCues(end).flatMap((cue) => {
+    const u = end.units.find((v) => v.s.id === cue.id)!
+    if (!u.dead) return [{ ...cue, label: cue.effect + (cue.limb ? ' · ' + capital(cue.limb) : '') }]
+    const key = cue.id + ' ' + cue.time
+    if (seen.has(key)) return []
+    seen.add(key)
+    return [{ ...cue, label: cue.time === deathTime(u) ? 'Killed' : 'Hit' }]
+  })
 }
 
 export function filmEvents(end: Battle, focus: Unit, personal: boolean, partner?: Unit) {
@@ -432,7 +438,7 @@ export function CinemaTimeline({
   // Rebuild only on release. Seeking on every mousemove would replay many
   // thousands of AI steps while dragging across a completed operation.
   const events = filmEvents(end, focus, personal, partner)
-  const injuries = reviewTrauma ? traumaCues(end) : []
+  const injuries = reviewTrauma ? impacts(end) : []
   const limit = end.outcome
     ? end.tick
     : recordedEnd || (b.timed ? b.duration * hz : end.tick + skipSeconds * hz)
@@ -473,8 +479,7 @@ export function CinemaTimeline({
           <optgroup label="Battlefield trauma · ¼× orbit">
             {injuries.map((cue, i) => (
               <option key={i} value={'trauma-' + i}>
-                {timecode(cue.time)} · {cue.effect}
-                {cue.limb ? ' · ' + cue.limb : ''} · {cue.name}
+                {timecode(cue.time)} · {cue.label} · {cue.name}
               </option>
             ))}
           </optgroup>
@@ -595,7 +600,7 @@ export function RescueMonitor({
   const drag = helper?.drag?.patient === u ? helper.drag : undefined
   const injury = mainWound(u) ?? u.wounds.findLast((w) => w.dressed)
   const title = u.dead
-    ? 'Deceased'
+    ? 'Killed'
     : u.evacuatedAt != null
       ? 'Evacuated'
       : drag?.linked
@@ -613,6 +618,7 @@ export function RescueMonitor({
             : drag
               ? 'Moving to lift'
               : (latest?.stage ?? condition(u))
+  const settled = u.dead || u.evacuatedAt != null
   const phase = aid?.started ? Math.min(100, Math.round((100 * aid.elapsed) / aid.duration)) : undefined
   return (
     <div className="rescueMonitor" aria-label="Rescue monitor" role="region">
@@ -623,28 +629,26 @@ export function RescueMonitor({
         </span>
       </div>
       <strong>{title}</strong>
+      {phase != null && (
+        <div className="careMeter">
+          <i style={{ width: phase + '%' }} />
+        </div>
+      )}
       <div>
-        {last(u.s)} · {injury?.limb ?? injury?.part ?? u.state}
+        {last(u.s)}
+        {!settled && injury && ' · ' + capital(injury.limb ?? injury.part)}
       </div>
-      <div className="careLine">
-        <span>Responder</span>
-        <span>{helper === u ? 'Self' : helper ? last(helper.s) : '—'}</span>
-      </div>
-      <div className="careLine">
-        <span>Blood</span>
-        <span>{Math.round(u.blood)}%</span>
-      </div>
-      <div className="careMeter bloodMeter">
-        <i style={{ width: u.blood + '%' }} />
-      </div>
-      {phase != null && aid && (
+      {!settled && (
         <>
+          {helper && (
+            <div className="careLine">
+              <span>Responder</span>
+              <span>{helper === u ? 'Self' : last(helper.s)}</span>
+            </div>
+          )}
           <div className="careLine">
-            <span>Treatment</span>
-            <span>{(aid.duration - aid.elapsed).toFixed(1)} s left</span>
-          </div>
-          <div className="careMeter">
-            <i style={{ width: phase + '%' }} />
+            <span>Blood</span>
+            <span>{Math.round(u.blood)}%</span>
           </div>
         </>
       )}

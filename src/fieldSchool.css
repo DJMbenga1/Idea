@@ -33,8 +33,6 @@
 .schoolNav,
 .schoolNav button,
 .schoolIdentity,
-.readyDrills,
-.schoolTeacher,
 .schoolSteps,
 .schoolPace,
 .schoolOrigin,
@@ -60,14 +58,9 @@
 .schoolNav button {
   border-right: 1px solid var(--line);
 }
-.schoolNav button:last-child {
-  border-left: 1px solid var(--line);
-  border-right: 0;
-  margin-left: 18px;
-  color: var(--brass);
-}
-.schoolNav > span {
+.schoolNav > span:last-child {
   font-size: 12px;
+  margin-right: 14px;
 }
 .schoolNav button[aria-pressed='true'],
 .schoolPace button[aria-pressed='true'] {
@@ -118,7 +111,6 @@
   border-bottom: 1px solid var(--rule);
 }
 .schoolRoster .avatar,
-.schoolTeacher .avatar,
 .schoolStudent .avatar {
   width: 43px;
   height: 43px;
@@ -138,7 +130,6 @@
 }
 .schoolRoster button:hover,
 .schoolRows button:hover,
-.readyDrills button:hover,
 .schoolLayout .schoolStudent:hover,
 .schoolMore:hover,
 .schoolLog button:hover,
@@ -176,7 +167,7 @@
 }
 .schoolRows button {
   display: grid;
-  grid-template-columns: minmax(148px, 1.7fr) 1fr 80px;
+  grid-template-columns: 1fr 130px;
   align-items: center;
   gap: 8px;
   padding: 9px 11px;
@@ -187,7 +178,7 @@
 .schoolRows button small {
   font-size: 11px;
 }
-.schoolRows button > div:last-child {
+.schoolRows button > span {
   text-align: right;
   color: var(--brass);
 }
@@ -199,22 +190,6 @@
   height: 100%;
   background: var(--gold);
   display: block;
-}
-.readyDrills {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 10px;
-  margin-top: 12px;
-}
-.readyDrills small {
-  grid-column: span 2;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-.readyDrills button {
-  padding: 7px 4px;
-  font-size: 12px;
-  border: 1px solid var(--rule);
 }
 .schoolLesson {
   border-left: 1px solid var(--line);
@@ -246,9 +221,6 @@
   flex: 1;
   min-height: 34px;
   background: #102619;
-}
-.schoolTeacher {
-  gap: 11px;
 }
 .schoolOrigin {
   background: #112f1c;
@@ -304,9 +276,11 @@
 .schoolBelow {
   margin-top: 14px;
   display: grid;
-  grid-template-columns: 64fr 36fr;
   gap: 14px;
   align-items: start;
+}
+.schoolBelow:has(> section + section) {
+  grid-template-columns: 64fr 36fr;
 }
 .schoolBelow > section {
   padding: 16px 18px;
@@ -365,22 +339,12 @@
   .schoolLesson .schoolForecast {
     padding: 6px 10px;
   }
-  .schoolTeacher .avatar {
-    width: 38px;
-    height: 38px;
-  }
   .schoolNav {
     margin-bottom: 9px;
   }
   .schoolNav button {
     padding-block: 8px;
   }
-}
-.briefDrill {
-  display: block;
-  padding: 4px 15px;
-  font-size: 12px;
-  color: var(--muted);
 }
 .editSettings .pairEditor:has(#drill) {
   padding: 6px;
@@ -406,4 +370,8 @@
 }
 .schoolStudent small {
   text-transform: none;
+}
+.schoolBelow h3 + .schoolStudent {
+  border-top: 0;
+  margin-top: 0;
 }

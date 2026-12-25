@@ -162,6 +162,20 @@ test('radio withdrawal moves survivors back, locks orders and resumes in mid-ext
   assert.deepEqual(fieldReport(b), fieldReport(copy))
   assert.equal(b.tick, copy.tick)
 })
+test('the field report times a man killed outright by his death, and one who bled out by his fall', () => {
+  const { b } = patrol()
+  const [outright, bled, unknown] = b.units
+  Object.assign(outright, { down: true, dead: true, deathAt: 26 })
+  Object.assign(bled, { down: true, dead: true, fell: 30, deathAt: 41 })
+  Object.assign(unknown, { down: true, dead: true })
+  assert.deepEqual(
+    fieldReport(b)!.moments.map((e) => [e.time, e.text]),
+    [
+      [26, b.name(outright) + ' killed'],
+      [30, b.name(bled) + ' down'],
+    ],
+  )
+})
 function empty(u: Battle['units'][number]) {
   u.chamber = u.inserted = undefined
   u.spares = []

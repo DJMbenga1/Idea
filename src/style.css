@@ -426,6 +426,9 @@ h1 {
 .name small span {
   padding: 0 3px;
 }
+.human .name small span {
+  white-space: nowrap;
+}
 .human {
   min-height: 81px;
 }
@@ -436,21 +439,8 @@ h1 {
   width: 11%;
   color: var(--light);
 }
-.condition {
-  width: 23%;
-  max-width: 123px;
-  margin-right: 3%;
-}
-.condition label {
-  font-size: 9px;
-  margin-bottom: 6px;
-}
-.condition > div {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 11px;
-  color: #c8ccce;
+.human > .tag {
+  width: 150px;
 }
 .meter {
   width: 100%;

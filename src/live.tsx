@@ -66,10 +66,9 @@ import { cash, currentRules, weapons, clock, last, clamp, type RecordBattle, typ
 import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
-import { lostLimbText } from './body'
-import { condition, injuryName } from './care'
-import { woundSummary } from './wounds'
-import { sightLabel } from './lasting'
+import { condition } from './care'
+import { eventText, fieldLog } from './fieldLog'
+import { injury, stressed, vitalSigns, woundNames } from './unitText'
 import { useFigures } from './useFigures'
 import { Inspector, StudyControls, type ReviewRequest } from './inspector'
 import { lines } from './voice'
@@ -88,12 +87,8 @@ function FrontTracker({ b, enabled, toggle }: { b: Battle; enabled: boolean; tog
   if (!front || !env) return null
   const elapsed = b.time - front.start
   const progress = clamp(elapsed / crossing, 0, 1)
-  const label =
-    elapsed < 0
-      ? 'in ' + Math.ceil(-elapsed) + 's'
-      : progress === 1
-        ? 'settled'
-        : Math.floor(progress * 100) + '%'
+  if (progress === 1) return null
+  const label = elapsed < 0 ? 'in ' + Math.ceil(-elapsed) + 's' : Math.floor(progress * 100) + '%'
   const readout = (
     <>
       <span>
@@ -103,7 +98,7 @@ function FrontTracker({ b, enabled, toggle }: { b: Battle; enabled: boolean; tog
       <i style={{ width: progress * 100 + '%' }} />
     </>
   )
-  if (env.wind === 'Calm' || progress === 1)
+  if (env.wind === 'Calm')
     return (
       <div className="frontTracker" role="status">
         {readout}
@@ -135,8 +130,7 @@ function fieldMessage(b: Battle, u: Unit) {
   }
   const { response, rally, steadied, momentum } = u.human
   if (rally) return 'Rallying ' + rally.name
-  if (steadied && b.time - steadied.at < 4)
-    return 'Steadied by ' + steadied.by + ' · recovery ' + steadied.saved.toFixed(1) + ' s sooner'
+  if (steadied && b.time - steadied.at < 4) return 'Steadied by ' + steadied.by
   if (response && b.time - response.at < 4) {
     if (response.kind === 'Broken') return 'Morale broke · ' + (u.mind.refuge?.title ?? 'Seeking cover')
     if (response.kind === 'Fleeing') return 'Fleeing after losing a friend'
@@ -144,7 +138,7 @@ function fieldMessage(b: Battle, u: Unit) {
     if (b.revision >= 39 && (response.kind === 'Panicking' || response.kind === 'Frozen'))
       return response.kind
   }
-  if (momentum?.reckless && momentum.until - b.time > 11) return 'Overconfident · taking risks'
+  if (momentum?.reckless && momentum.until - b.time > 11) return 'Overconfident · Taking risks'
 }
 
 const finishTime = 1.55
@@ -156,9 +150,10 @@ function objectiveTitle(b: Battle) {
     const name = b.plan.adversary ? (retreat.side ? 'Red' : 'Gold') : retreat.side ? 'Patrol' : 'PMC'
     return name + ' withdrawing · ' + Math.max(0, retreat.until - b.time).toFixed(1) + 's'
   }
-  if (b.plan.elimination) return 'Elimination · active'
-  if (b.plan.mission.task) return objectiveLabel(b)
-  if (b.plan.mission.defend) return 'Defend A · 60s'
+  if (b.plan.elimination) return 'Elimination'
+  // The bar below keeps the time.
+  if (b.plan.mission.task) return objectiveLabel(b).replace(/ · \d+s$/, '')
+  if (b.plan.mission.defend) return 'Defend A'
   const zone =
     b.war?.current.zone === 'B'
       ? b.center.y < 35
@@ -1505,7 +1500,16 @@ export function Live({
       else audio.ctx.resume()
     }
   }, [audio, paused, confirm, b.outcome, call])
-  const treatment = focus && (focus.aid ?? b.units.find((v) => v.aid?.patient === focus)?.aid)
+  const helper = focus && (focus.aid ? focus : b.units.find((v) => v.aid?.patient === focus))
+  const treatment = helper?.aid
+  const signs = focus ? vitalSigns(focus) : []
+  const wounds = focus && woundNames(focus)
+  const response = focus?.human.response?.kind
+  const reaction =
+    focus &&
+    [response !== focus.state && response, tunnelVision(focus) > 0 && 'Tunnel vision']
+      .filter(Boolean)
+      .join(' · ')
   const done = b.outcome
   const finishing = done && !paused && !flight && tail.current < finishTime
   const terrainMoment =
@@ -1527,11 +1531,47 @@ export function Live({
     })
   const cue = b.voices.at(-1)
   const speaker =
-    cue && b.time - cue.time < 1.85 && !flight && !collapse && (!observer || observer.side === cue.side)
+    cue &&
+    (!done || (cinema && finishing)) &&
+    b.time - cue.time < 1.85 &&
+    !flight &&
+    !collapse &&
+    (!observer || observer.side === cue.side)
       ? b.units.find((v) => v.s.id === cue.id && v.side === cue.side)
       : undefined
   const active = (side: number) => b.units.filter((u) => u.side === side && !u.down && !u.reserve).length
   const warning = deadlineWarning(b)
+  // The front tracker names both kinds of weather while they change.
+  const changing = front && b.time >= front.start && b.time < front.start + crossing
+  const weather = changing
+    ? !showTracker && 'Changing'
+    : front && b.time >= front.start
+      ? front.weather
+      : b.environment?.conditions.weather
+  const exit = (
+    <button className="primary" onClick={() => finish(b)}>
+      {tape
+        ? 'Back to tapes'
+        : moment?.barracks
+          ? 'Back to barracks'
+          : moment?.outlook
+            ? moment.journal
+              ? 'Back to journal'
+              : 'Back to outlook'
+            : moment?.lesson
+              ? 'Back to training'
+              : moment
+                ? 'Back to results'
+                : replay
+                  ? 'Exit replay'
+                  : lab
+                    ? 'Battle summary'
+                    : 'After-action report'}{' '}
+      <ArrowRight />
+    </button>
+  )
+  // The outcome panel carries the exit. Cinema and shot replays leave it in the top bar.
+  const exitInPanel = done && !flight && !cinema
   return (
     <div
       className={
@@ -1574,17 +1614,14 @@ export function Live({
           </h3>
         </div>
         <div className="timer">
-          {clock(b.time)} <small>{b.timed ? '/ ' + clock(b.duration) : 'elapsed'}</small>
+          {clock(b.time)} {b.timed && <small>/ {clock(b.duration)}</small>}
         </div>
         <span className="spacer" />
         <button
           className={'icon ' + (gore ? 'red' : '')}
           aria-pressed={gore}
           aria-label="Blood and limb loss"
-          title={
-            'Graphic injuries · blood, dismemberment, exposed organs and burns · ' +
-            (gore ? 'On' : 'Off')
-          }
+          title={'Graphic injuries · ' + (gore ? 'On' : 'Off')}
           onClick={() => {
             violence(!gore)
             try {
@@ -1644,28 +1681,7 @@ export function Live({
           </>
         )}
         {controls?.(snapshot, !cinema && !aiming && !confirm)}
-        {(done || replay) && (
-          <button className="primary" onClick={() => finish(b)}>
-            {tape
-              ? 'Back to tapes'
-              : moment?.barracks
-                ? 'Back to barracks'
-                : moment?.outlook
-                  ? moment.journal
-                    ? 'Back to journal'
-                    : 'Back to outlook'
-                  : moment?.lesson
-                    ? 'Back to training'
-                    : moment
-                      ? 'Back to results'
-                      : replay
-                        ? 'Exit replay'
-                        : lab
-                          ? 'Results'
-                          : 'View report'}{' '}
-            <ArrowRight />
-          </button>
-        )}
+        {(done || replay) && !exitInPanel && exit}
       </div>
       <div className="arena">
         <div className={aiming ? 'viewport aiming' : 'viewport'}>
@@ -1744,10 +1760,7 @@ export function Live({
               }}
             />
           )}
-          <small
-            className="renderMode"
-            title={'Simulation v' + b.rules + (software ? ' · Software 3D' : ' · WebGL 3D')}
-          >
+          <small className="renderMode">
             {director && b.cut && (!squadView || !b.cut.subject.side) && (
               <b className="gold">
                 {b.cut.label} · {last(b.cut.subject.s)}
@@ -1765,15 +1778,9 @@ export function Live({
               </b>
             )}
             {b.environment
-              ? b.environment.conditions.light +
-                ' · ' +
-                (front && b.time >= front.start + crossing
-                  ? front.weather
-                  : front && b.time >= front.start
-                    ? 'Changing'
-                    : b.environment.conditions.weather) +
-                ' · ' +
-                winds[b.environment.wind].label
+              ? [b.environment.conditions.light, weather, winds[b.environment.wind].label]
+                  .filter(Boolean)
+                  .join(' · ')
               : b.rules !== currentRules && 'Legacy rules'}
           </small>
           {cinema && focus && !paired && !personal && reviewable && patient.current === focus.s.id && (
@@ -1861,7 +1868,7 @@ export function Live({
           )}
           {plotted != null && (
             <button className="endPlot" onClick={reset}>
-              #{String(plotted).padStart(2, '0')} · Close evidence map
+              Close evidence map
             </button>
           )}
           {inspecting && miss?.id === selected && miss.tick === b.tick && (
@@ -1885,67 +1892,49 @@ export function Live({
                 <Avatar s={focus.s} />
                 <div>
                   <b className={focus.side ? 'red' : 'gold'}>{focus.s.name}</b>
-                  <small>
-                    {weapons[focus.s.gun].name}
-                    {roleSuffix(b, focus)} · {focus.trait} · {focus.down ? focus.state : focus.stance}
-                    {focus.preparation && (
-                      <span>
-                        {' '}
-                        · {focus.preparation.pace} pace · {focus.preparation.fire} fire
-                      </span>
-                    )}
-                  </small>
-                </div>
-              </div>
-              <div className="telemetry">
-                <span>Blood {Math.round(focus.blood)}%</span>
-                <span>Stress {Math.round(focus.stress)}%</span>
-                <span>Pain {focus.dead ? '—' : Math.round(focus.pain) + '%'}</span>
-                <span>Alertness {focus.dead ? 0 : Math.round(focus.conscious)}%</span>
-              </div>
-              {b.revision >= 12 && !focus.dead && (
-                <>
-                  <div className="telemetry">
-                    <span>Shock {Math.round(focus.human.shock)}%</span>
-                    <span>Fear {Math.round(focus.human.fear)}%</span>
-                    <span>Adrenaline {Math.round(focus.human.adrenaline)}%</span>
-                    <span>Exhaustion {Math.round(focus.human.exhaustion)}%</span>
-                  </div>
-                  {!focus.down && (focus.human.response || tunnelVision(focus) > 0) && (
-                    <small className="gold">
-                      {[focus.human.response?.kind, tunnelVision(focus) > 0 ? 'Tunnel vision' : '']
-                        .filter(Boolean)
-                        .join(' · ')}
+                  {focus.down ? (
+                    <small className={focus.dead || focus.bleeding > 0.05 ? 'red' : 'green'}>
+                      {condition(focus)}
                     </small>
+                  ) : (
+                    <>
+                      <small>
+                        {weapons[focus.s.gun].name}
+                        {roleSuffix(b, focus)}
+                        {focus === b.commander(focus.side) && ' · Leader'}
+                      </small>
+                      <small>
+                        {focus.state}
+                        {focus.source &&
+                          b.time - focus.memoryTime < 5 &&
+                          ' · ' + focus.source + ' contact'}
+                      </small>
+                    </>
                   )}
-                </>
-              )}
-              {!focus.down && (
-                <small>
-                  {focus.state} ·{' '}
-                  {focus.source
-                    ? focus.source + ' contact · ' + (b.time - focus.memoryTime).toFixed(1) + ' s ago'
-                    : 'Searching'}
-                  {focus === b.commander(focus.side) ? ' · Leader' : ''}
-                </small>
-              )}
-              {focus.wounds.length > 0 && (
-                <div className="careReadout">
-                  <b className={focus.dead || focus.bleeding > 0.05 ? 'red' : 'green'}>
-                    {condition(focus)}
-                  </b>
-                  <span>
-                    {focus.lost
-                      ? 'Lost ' + lostLimbText(focus)
-                      : b.revision >= 58
-                        ? focus.wounds.map(woundSummary).join(' · ')
-                        : [...new Set(focus.wounds.map(injuryName))].join(' · ')}
-                  </span>
+                </div>
+              </div>
+              {signs.length > 0 && (
+                <div className="telemetry">
+                  {signs.map((sign) => (
+                    <span key={sign}>{sign}</span>
+                  ))}
                 </div>
               )}
-              {treatment && (
+              {!focus.down && reaction && <small className="gold">{reaction}</small>}
+              {wounds && (
+                <div className="careReadout">
+                  {!focus.down && (
+                    <b className={focus.bleeding > 0.05 ? 'red' : 'green'}>{condition(focus)}</b>
+                  )}
+                  <span>{wounds}</span>
+                </div>
+              )}
+              {treatment && !focus.dead && (
                 <div className="aidProgress">
-                  <small>{treatment.started ? 'Applying dressing' : 'Moving to casualty'}</small>
+                  <small>
+                    {helper && helper !== focus && last(helper.s) + ' · '}
+                    {treatment.started ? 'Applying dressing' : 'Moving to casualty'}
+                  </small>
                   <div className="meter">
                     <i style={{ width: (100 * treatment.elapsed) / treatment.duration + '%' }} />
                   </div>
@@ -2112,25 +2101,12 @@ export function Live({
               <h2>
                 {rescue ? rescueTitle(b) : drill ? drillResult(b) : lab ? b.playgroundResult : done}
               </h2>
-              {reviewable && !cinema && <ReplaySoldier start={replaySoldier} />}
-              <button className="primary" onClick={() => finish(b)}>
-                {moment?.barracks
-                  ? 'Back to barracks'
-                  : moment?.outlook
-                    ? moment.journal
-                      ? 'Back to journal'
-                      : 'Back to outlook'
-                    : moment?.lesson
-                      ? 'Back to training'
-                      : moment
-                        ? 'Back to results'
-                        : replay
-                          ? 'Exit replay'
-                          : lab
-                            ? 'Battle summary'
-                            : 'After-action report'}{' '}
-                <ArrowRight />
-              </button>
+              {exitInPanel && (
+                <>
+                  {reviewable && <ReplaySoldier start={replaySoldier} />}
+                  {exit}
+                </>
+              )}
             </div>
           )}
         </div>
@@ -2269,18 +2245,21 @@ export function Live({
                         {Math.ceil(b.duration - b.time)}s
                       </div>
                     ) : (
-                      <div key={i} className={i ? 'red' : 'gold'}>
-                        <span>{lab ? (i ? 'Red' : 'Gold') : i ? b.plan.mission.enemy : 'PMC'}</span>
-                        <span className="meter">
-                          <i style={{ width: (100 * n) / b.captureSeconds + '%' }} />
-                        </span>
-                        {b.plan.operation
-                          ? routeProgress(b, i)
-                          : i === 0 && b.plan.mission.task === 'Evacuation'
-                            ? (Math.min(b.captureSeconds, n) * 2).toFixed(1)
-                            : Math.min(b.captureSeconds, n).toFixed(1)}
-                        s
-                      </div>
+                      // The opposition only matters here once it holds ground.
+                      (!i || n > 0) && (
+                        <div key={i} className={i ? 'red' : 'gold'}>
+                          <span>{lab ? (i ? 'Red' : 'Gold') : i ? b.plan.mission.enemy : 'PMC'}</span>
+                          <span className="meter">
+                            <i style={{ width: (100 * n) / b.captureSeconds + '%' }} />
+                          </span>
+                          {b.plan.operation
+                            ? routeProgress(b, i)
+                            : i === 0 && b.plan.mission.task === 'Evacuation'
+                              ? (Math.min(b.captureSeconds, n) * 2).toFixed(1)
+                              : Math.min(b.captureSeconds, n).toFixed(1)}
+                          s
+                        </div>
+                      )
                     ),
                   )}
                 {b.plan.mission.front?.closedThrough && (
@@ -2319,28 +2298,22 @@ export function Live({
                       <div className="name">
                         <b>
                           {last(u.s)}
-                          {roleSuffix(b, u)}
+                          {!u.dead && roleSuffix(b, u)}
                         </b>
                         <small className={u.down ? 'red' : ''}>
-                          {u.state}
+                          {u.down ? condition(u) : injury(u) || u.state}
                           {u.reserve &&
                             !u.side &&
                             b.plan.reserveTrigger &&
                             ' · ' + b.plan.reserveTrigger}
-                          {u.lost
-                            ? ' · Lost ' + lostLimbText(u)
-                            : sightLabel(u)
-                              ? ' · ' + sightLabel(u)
-                              : u.wounds.length && !u.dead
-                                ? ' · ' + injuryName(u.wounds.at(-1)!)
-                                : ''}
+                          {u.down && injury(u) && ' · ' + injury(u)}
                         </small>
                       </div>
                       <span className="spacer" />
                       {!u.down && (
                         <div className="ammo">
                           {u.mag} / {u.ammo}
-                          {Math.round(u.stress) > 0 && <small>Stress {Math.round(u.stress)}%</small>}
+                          {stressed(u) && <small>Stress {Math.round(u.stress)}%</small>}
                         </div>
                       )}
                     </button>
@@ -2374,14 +2347,14 @@ export function Live({
                           </span>
                         </div>
                       ))
-                  : b.events
-                      .slice()
+                  : fieldLog(b.events)
                       .reverse()
                       .map((e, i) => (
                         <div key={i}>
                           <time>{clock(e.time)}</time>
                           <span className={e.tone === 'bad' ? 'red' : e.tone === 'good' ? 'green' : ''}>
                             {e.text}
+                            {e.count > 1 && <small> ×{e.count}</small>}
                           </span>
                         </div>
                       ))}
@@ -2395,20 +2368,17 @@ export function Live({
           <div className="radio">
             <Video size={16} />
             <span className="gold">{clock(moment.time)}</span>
-            <span>{moment.text}</span>
+            <span>{eventText(moment)}</span>
           </div>
         ) : lab ? (
           <div className="radio">
             <CrosshairIcon size={18} />
             {rescue ? (
-              <span>
-                {b.plan.mission.name} · {b.pickup} pickup
-              </span>
+              <span>Pickup · {b.pickup}</span>
             ) : drill ? (
               <span>Evacuate both casualties · 60s</span>
             ) : (
               <>
-                <span>Seed {b.plan.mission.seed}</span>
                 <span className="gold">Gold · {b.order}</span>
                 <span className="red">Red · {b.plan.adversary?.start}</span>
               </>
@@ -2420,7 +2390,9 @@ export function Live({
             <span>
               {b.pending
                 ? b.pending.order + ' · ' + ((b.pending.due - b.tick) / hz).toFixed(1) + 's'
-                : (b.leader ? last(b.leader.s) : 'Team') + ' · ' + b.order}
+                : replay || done
+                  ? (b.leader ? last(b.leader.s) : 'Team') + ' · ' + b.order
+                  : b.leader && 'Leader · ' + last(b.leader.s)}
             </span>
           </div>
         )}
@@ -2483,17 +2455,12 @@ export function Live({
             })}
           </>
         )}
-        {replay && !inspecting && !moment && <small>Recorded orders</small>}
       </div>
       {confirm && (
         <Modal title="Order withdrawal?" close={() => ask(false)}>
           <p>
-            {rescue
-              ? 'Only completed evacuations earn payment.'
-              : 'Survivors will return to base without a payout.'}{' '}
-            Radio delay still applies.{' '}
-            {b.war &&
-              'After acknowledgment your squad can come under fire for up to eight seconds while falling back.'}
+            {rescue ? 'Only completed evacuations are paid.' : 'No payout.'}
+            {b.war && ' The squad can come under fire for up to eight seconds while falling back.'}
           </p>
           <div className="actions">
             <button className="secondary" onClick={() => ask(false)}>

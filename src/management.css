@@ -154,6 +154,10 @@
 .telexQueue > p {
   padding: 16px;
 }
+.telexQueue .olderMail {
+  text-align: center;
+  color: var(--muted);
+}
 .telexQueue button {
   display: block;
   width: 100%;

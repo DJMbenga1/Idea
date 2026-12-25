@@ -1,4 +1,3 @@
-import { SchoolSummary } from './fieldSchool'
 import { useState } from 'react'
 import type { UI } from './ui'
 import type { File } from './career'
@@ -14,6 +13,8 @@ import {
   type Habit,
 } from './impressions'
 import { Avatar } from './ui'
+import { plain, runs, times } from './fileNotes'
+import { Recent } from './recent'
 
 type Props = {
   s: Soldier
@@ -22,11 +23,28 @@ type Props = {
   active: boolean
   open: (tab: 'Career' | 'Relationships', day?: number) => void
 }
-export function MemoryCard({ m, ui, visit }: { m: Recollection; ui: UI; visit: (day: number) => void }) {
-  const peer = ui.c.team.find((s) => s.id === m.peer) ?? ui.c.fallen.find((s) => s.id === m.peer)
+export function MemoryCard({
+  m,
+  ui,
+  past,
+  visit,
+}: {
+  m: Recollection
+  ui: UI
+  past?: boolean
+  visit: (day: number) => void
+}) {
+  const fallen = ui.c.fallen.find((s) => s.id === m.peer)
+  const peer = ui.c.team.find((s) => s.id === m.peer) ?? fallen
   const context = memories[m.kind]
+  // Only his loss still follows a man into the field once the teammate is dead.
+  const spent = past || (fallen && context.context !== 'Loss')
   return (
-    <button className={'memoryCard' + (adverse(m) ? ' troubled' : '')} onClick={() => visit(m.day)}>
+    <button
+      className={'memoryCard' + (adverse(m) ? ' troubled' : '')}
+      title={context.effect}
+      onClick={() => visit(m.day)}
+    >
       <span className="memoryHeader">
         {peer && <Avatar s={peer} />}
         <span>
@@ -35,19 +53,15 @@ export function MemoryCard({ m, ui, visit }: { m: Recollection; ui: UI; visit: (
           </b>
           <small>{origin(m)} ↗</small>
         </span>
-        <span className="memoryLife">
-          {m.left} {context.context === 'Loss' ? 'deployments' : 'together'}
-          <span>
-            {Array.from({ length: context.duration }, (_, i) => (
-              <i className={i < m.left ? 'filled' : ''} key={i} />
-            ))}
+        {!spent && (
+          <span className="memoryLife">
+            {m.left} {context.context === 'Loss' ? '' : 'shared '}
+            {m.left === 1 ? 'deployment' : 'deployments'} left
           </span>
-        </span>
+        )}
       </span>
       <span className="memoryQuote">“{context.thought}”</span>
-      <small>
-        {context.effect} {m.discussed && 'Discussed · Half strength.'}
-      </small>
+      {m.discussed && <small>Discussed</small>}
     </button>
   )
 }
@@ -107,13 +121,11 @@ export function AfterAction({ s, f, ui, active, open }: Props) {
       <section>
         <h3>
           After-action talk
-          <span>
-            {t ? '#' + String(t.number).padStart(3, '0') + ' · ' + t.name : 'Awaiting deployment'}
-          </span>
+          {t && <span>{t.name}</span>}
         </h3>
         {t && (
           <button className="fileLink" onClick={() => open('Career', t.day)}>
-            {date(t.day)} · {t.status} · Open operation ↗
+            Open operation ↗
           </button>
         )}
         {choice && t ? (
@@ -144,24 +156,14 @@ export function AfterAction({ s, f, ui, active, open }: Props) {
           <p className="fileGoal">
             <b>{t.review.feedback}</b>
             <br />
-            Feedback recorded. {f.events.findLast((e) => e.title === t.review?.feedback)?.detail}
+            {f.events.findLast((e) => e.title === t.review?.feedback)?.detail}
           </p>
         ) : (
-          <p>
-            {!active
-              ? 'Field development is on hold.'
-              : t?.review
-                ? 'No new coaching point from this deployment.'
-                : 'No field feedback yet.'}
-          </p>
+          <p>{t?.review ? 'No new coaching point from this deployment.' : 'No field feedback yet.'}</p>
         )}
-        <SchoolSummary s={s} ui={ui} />
-        <details className="fieldNotes" open={!!s.habit || !!f.emphasis}>
+        <details className="fieldNotes">
           <summary>
-            Field habits ·{' '}
-            <span>
-              {habitNames.filter((h) => progress(f, h) >= 3).length} / {habitNames.length} learned
-            </span>
+            Field habits · {s.habit ?? habitNames.filter((h) => progress(f, h) >= 3).length + ' learned'}
           </summary>
           {habitNames.map((h) => {
             const n = progress(f, h)
@@ -188,33 +190,31 @@ export function AfterAction({ s, f, ui, active, open }: Props) {
         </details>
       </section>
       <section>
-        <h3>What he remembers{recall.length > 0 && <span>{recall.length} active</span>}</h3>
-        {recall.length ? (
+        {recall.length > 0 && (
           <>
+            <h3>What he remembers</h3>
             {recall.map((m) => (
               <MemoryCard key={m.kind + m.peer} m={m} ui={ui} visit={(day) => open('Career', day)} />
             ))}
           </>
-        ) : (
-          <p>No active memories.</p>
         )}
-        <button className="fileLink" onClick={() => open('Relationships')}>
-          Relationships ↗
-        </button>
         {!!examples.length && (
           <>
-            <h3 className="recentTitle">
-              Decisions in the field<span>{examples.length} recorded</span>
-            </h3>
-            {examples.slice(0, 8).map(({ op, e }, i) => (
-              <button key={i} className="fieldMemory" onClick={() => open('Career', op.day)}>
-                <span>
-                  {date(op.day)} · {op.name} ↗
-                </span>
-                <b>{e.kind}</b>
-                <small>{e.text}</small>
-              </button>
-            ))}
+            <h3 className="recentTitle">Decisions in the field</h3>
+            <Recent
+              rows={runs(examples, ({ e }) => e.kind + e.text).map(({ row: { op, e }, count }, i) => (
+                <button key={i} className="fieldMemory" onClick={() => open('Career', op.day)}>
+                  <span>
+                    {date(op.day)} · {op.name} ↗
+                  </span>
+                  <b>
+                    {e.kind}
+                    {times(count)}
+                  </b>
+                  <small>{plain(e.text)}</small>
+                </button>
+              ))}
+            />
           </>
         )}
       </section>

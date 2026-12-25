@@ -13,7 +13,6 @@ import {
   lower,
   onAir,
   outlook,
-  previous,
   reception,
   sourceFor,
   stations,
@@ -142,9 +141,7 @@ function Receiver({
       ))}
       <div className="radioPlate">
         <b>HF–86</b>
-        <span>HF COMMUNICATIONS RECEIVER</span>
         <span className="spacer" />
-        <span>AM &nbsp; / &nbsp; 49 m</span>
         <span className={'carrier' + (station ? ' locked' : '')}>{station ? 'TUNED' : 'SEARCH'}</span>
       </div>
       <div className="instruments">
@@ -260,7 +257,7 @@ function DutyWatch({
     <section className="watchDesk">
       <div className="watchTop">
         <b>Listening watch</b>
-        <span>{watch ? 'LOGGED / ' + stations[watch].frequency + ' kHz' : 'ONE PER DAY'}</span>
+        <span>{watch ? 'Logged' : 'One per day'}</span>
       </div>
       <div className="watchText">
         {target ? (
@@ -269,12 +266,10 @@ function DutyWatch({
             {!watch && (
               <p>
                 {target === 'Orna'
-                  ? 'Get a road crew’s patrol count and approach at ' +
-                    local.location +
-                    ', plus wind and front forecasts across the district.'
+                  ? 'Patrol report for one contract. Weather forecasts for all.'
                   : files.length
-                    ? 'Patrol reports for ' + target + ' assignments.'
-                    : 'No contracts from this office during your current commitment.'}
+                    ? 'Patrol reports for these contracts.'
+                    : 'No contracts from this office today.'}
               </p>
             )}
             {files.map((m) => (
@@ -283,12 +278,12 @@ function DutyWatch({
                   <b>
                     {m.location} · {m.client}
                   </b>
-                  <small>{sourceFor(c, m) ? fieldNote(m) : m.name + ' · Open briefing'}</small>
+                  <small>{sourceFor(c, m) ? fieldNote(m) : m.name}</small>
                 </div>
                 <ArrowUpRight size={17} />
               </button>
             ))}
-            {watch === 'Orna' && <p>[3] District forecasts available.</p>}
+            {watch === 'Orna' && <p>Forecasts added to every contract [3].</p>}
             {watch && watch !== station && (
               <button className="returnWatch" onClick={() => retune(stations[watch].frequency)}>
                 Retune to {stations[watch].name} ↗
@@ -334,43 +329,19 @@ export function Shortwave({ ui, initial, muted }: { ui: UI; initial?: Station; m
         <section className="stationText">
           <div className="watchTop">
             <b>
-              <Radio size={17} /> Morning broadcast
+              <Radio size={17} /> {station ? stations[station].name : 'Between stations'}
             </b>
-            <span>{date(c.day)} &nbsp; 0600Z</span>
+            {station && <span>Morning broadcast</span>}
           </div>
           <div className="watchText">
-            {station ? (
-              <>
-                <div className="transmitter">
-                  <h3>{stations[station].name}</h3>
-                  <span>{stations[station].desk}</span>
-                </div>
-                <p className="spoken">“{report.text}”</p>
-                <div className="fieldReturn">
-                  <label>Company log</label>
-                  {previous(c)}
-                </div>
-              </>
-            ) : (
-              <>
-                <h3>Between stations</h3>
-                <p>
-                  Use the tuning knob, wheel or arrow keys to follow the signal meter. The three preset
-                  keys tune directly.
-                </p>
-              </>
-            )}
+            {station ? <p className="spoken">“{report.text}”</p> : <p>No signal.</p>}
           </div>
         </section>
         <DutyWatch ui={ui} station={station} khz={khz} list={list} retune={tune} />
       </div>
       <div className="dialHelp">
         <span>← → or wheel to tune · Shift for 5 kHz</span>
-        <span>
-          {hasWire(c)
-            ? 'Weather wire through ' + date(c.management.wireUntil! - 1)
-            : 'Listen freely · Your watch lasts until morning'}
-        </span>
+        {hasWire(c) && <span>Weather wire through {date(c.management.wireUntil! - 1)}</span>}
       </div>
     </div>
   )

@@ -22,10 +22,6 @@
   font-size: 13px;
   color: var(--light);
 }
-.rates strong {
-  font: 19px/1 var(--crt);
-  letter-spacing: 1px;
-}
 .planning .missionOrder {
   border-left: 2px solid #e3c789;
   background: #212919;
@@ -36,9 +32,6 @@
 .planning .missionOrder b {
   color: #ffe29b;
   font-weight: 400;
-}
-.planning .rates strong {
-  display: none;
 }
 .telex {
   display: flex;
@@ -90,17 +83,10 @@
 .contractBoard {
   gap: 14px;
 }
-.contractTools,
 .contractClient {
   display: flex;
   gap: 12px;
   align-items: center;
-}
-.contractTools .rates {
-  flex: 1;
-}
-.contractTools .rates > div {
-  padding: 9px 16px;
 }
 .contractList {
   border-collapse: collapse;
@@ -180,6 +166,9 @@
 .fieldNotes[open] > summary {
   margin-bottom: 6px;
 }
+.fieldNotes.archive > summary {
+  padding: 12px 22px;
+}
 .planning .padding.flow,
 .planning .fieldNotes .flow {
   gap: 12px;
@@ -189,6 +178,13 @@
   gap: 6px 18px;
   flex-wrap: wrap;
   align-items: baseline;
+}
+.planning .panel > .fileLink {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 7px 17px;
+  text-align: left;
 }
 .briefOrders {
   border-top: 1px solid var(--line);
@@ -205,11 +201,6 @@
 .briefOrders .segments button {
   flex: 1;
   padding-inline: 6px;
-}
-.briefOrders p {
-  font-size: 12px;
-  color: var(--light);
-  grid-column: 1 / -1;
 }
 @media (max-height: 800px) {
   .contractList :is(th, td) {
@@ -715,7 +706,6 @@ body::after {
   width: 80px;
   box-shadow: none;
 }
-.roster .condition,
 .roster .row > svg,
 .roster .tag i {
   display: none;
@@ -730,6 +720,7 @@ body::after {
   color: var(--muted);
 }
 .roster .tag {
+  width: auto;
   padding: 0;
   background: none;
 }

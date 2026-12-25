@@ -79,8 +79,16 @@
 .warSide {
   gap: 8px;
 }
-.warSide span {
+.warTerms {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.warSide span,
+.warTerms span {
   margin-left: auto;
+  flex: none;
 }
 .warSides button,
 .warCompany button,
@@ -180,10 +188,6 @@
 }
 .serviceRoll button {
   text-align: left;
-}
-.roster .name .careerStep {
-  color: var(--terminalAmber);
-  font-size: 17px;
 }
 
 @media (max-width: 1400px) {

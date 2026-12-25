@@ -336,8 +336,15 @@ export function fieldReport(b: Battle) {
   })
   const moments = [...b.war.moments]
   for (const u of b.units) {
-    if (u.down && !u.human.surrendered)
-      moments.push({ time: u.fell, subject: u.s.id, tone: 'neutral', text: b.name(u) + ' down' })
+    // A blast that kills outright leaves the time of the fall at zero.
+    const at = u.fell || u.deathAt
+    if (u.down && !u.human.surrendered && at)
+      moments.push({
+        time: at,
+        subject: u.s.id,
+        tone: 'neutral',
+        text: b.name(u) + (u.dead && at === u.deathAt ? ' killed' : ' down'),
+      })
     if (u.evacuatedAt != null)
       moments.push({
         time: u.evacuatedAt,

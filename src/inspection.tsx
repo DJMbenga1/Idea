@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react'
 import { useFigures } from './useFigures'
 import { makeUnit } from './sim'
-import { weapons, type Soldier } from './model'
+import type { Soldier } from './model'
 
 // Use exactly the battlefield model. Only the camera angle and lighting framing differ.
 export function Inspection({
@@ -56,6 +56,7 @@ export function Inspection({
         key={software ? 'software' : 'webgl'}
         ref={canvas}
         tabIndex={0}
+        title="Drag to rotate"
         aria-label="Rotate soldier with drag or arrow keys"
         onWheel={(e) => zoom(e.deltaY < 0)}
         onPointerDown={(e) => {
@@ -76,12 +77,12 @@ export function Inspection({
         }}
       />
       <div className="inspectActions">
-        <span>
-          {operator.guns.length ? weapons[operator.gun].name : 'Unarmed'} ·{' '}
-          {operator.plates ? 'Armored' : 'Light'}
-        </span>
-        <span className="spacer" />
-        <button className="icon" aria-label="Reset rotation" onClick={() => (angle.current = 0.94)}>
+        <button
+          className="icon"
+          style={{ marginLeft: 'auto' }}
+          aria-label="Reset rotation"
+          onClick={() => (angle.current = 0.94)}
+        >
           <RotateCcw />
         </button>
         <button
@@ -92,7 +93,6 @@ export function Inspection({
           {close ? <ZoomOut /> : <ZoomIn />}
         </button>
       </div>
-      <small title={software ? 'Software 3D' : 'WebGL 3D'}>Drag to rotate</small>
     </div>
   )
 }

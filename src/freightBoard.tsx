@@ -95,11 +95,7 @@ function Service({ ui, client }: { ui: UI; client: Foreign }) {
         <span>Orna</span>
       </div>
       <div className="timetable">
-        <span>
-          <label>Departure days</label>
-          {route.departures.map((d) => weekdays[d]).join(' · ')}
-        </span>
-        <span>
+        <span title={'Departs ' + route.departures.map((d) => weekdays[d]).join(', ')}>
           <label>Next departure</label>
           {eta === c.day + 1 ? 'Today' : date(eta - 1).slice(0, 6)}
         </span>
@@ -108,22 +104,21 @@ function Service({ ui, client }: { ui: UI; client: Foreign }) {
           {date(eta).slice(0, 6)}
         </span>
       </div>
-      <div className="clearance">
-        <b className={risk ? 'caution' : ''}>{risk ? 'Review likely' : 'Route open'}</b>
-        <span>
-          {risk ||
-            (c.control[route.gate] ?? 'Contested') +
-              ' sector · ' +
-              client +
-              ' standing ' +
-              c.standing[client]}
-        </span>
-        {road && (
-          <button className="caution" onClick={() => ui.brief(road)}>
-            Road contract ↗
-          </button>
-        )}
-      </div>
+      {(risk || road) && (
+        <div className="clearance">
+          {risk && (
+            <>
+              <b className="caution">Review likely</b>
+              <span>{risk}</span>
+            </>
+          )}
+          {road && (
+            <button className="caution" onClick={() => ui.brief(road)}>
+              Road contract ↗
+            </button>
+          )}
+        </div>
+      )}
     </section>
   )
 }
@@ -145,10 +140,11 @@ export function Freight({ ui }: { ui: UI }) {
       <div className="waybills">
         <div className="manifestHead">
           <h3>Consignments</h3>
-          <span>{pending.length} open · 14-day archive</span>
+          {pending.length > 0 && <span>{pending.length} open</span>}
           <span className="spacer" />
           <button onClick={ui.depot}>
-            Depot · {stored(c)} stored + {reserved(c)} reserved / {storage(c)} slots{' '}
+            Depot · {stored(c)}
+            {reserved(c) > 0 && ' + ' + reserved(c) + ' reserved'} / {storage(c)} slots{' '}
             <ArrowUpRight size={15} />
           </button>
         </div>
@@ -157,11 +153,7 @@ export function Freight({ ui }: { ui: UI }) {
             <PackageOpen size={34} />
             <div>
               <h3>No consignments on file</h3>
-              <p>
-                {c.day === 1
-                  ? 'Order on the next service to save 20% on today’s local import prices.'
-                  : 'Order through Atlantic Line or Volga Export to reserve space on the next service.'}
-              </p>
+              {c.day === 1 && <p>Freight is 20% below today’s local import prices.</p>}
             </div>
           </div>
         ) : (
@@ -204,10 +196,6 @@ export function Freight({ ui }: { ui: UI }) {
             })}
           </div>
         )}
-      </div>
-      <div className="freightFoot">
-        <p>Prepaid · Checked on arrival. Payment from the other side en route will trigger a hold.</p>
-        <button onClick={() => ui.go('Armory')}>Local stores [6] ↗</button>
       </div>
     </div>
   )

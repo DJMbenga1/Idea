@@ -31,9 +31,7 @@ export function SpanTrial({ localized }: { localized: boolean }) {
       <summary>Test a wider gap</summary>
       {trial && (
         <>
-          <p>
-            This separate 18 m mill wall uses the same physics. Each trial starts with intact supports.
-          </p>
+          <p>Separate 18 m mill wall</p>
           <div>
             <span>Opening</span>
             <b>
@@ -130,7 +128,7 @@ export function TearProfile({ profile, flow }: { profile: Profile; flow?: Flow }
       </div>
       {flow && (
         <div className="flowReport">
-          <div>Fluid distribution · current replay time</div>
+          <div>Fluid distribution</div>
           {flow.path ? (
             <PathPlot flow={flow} />
           ) : (
@@ -147,10 +145,6 @@ export function TearProfile({ profile, flow }: { profile: Profile; flow?: Flow }
           <div>
             {held.toFixed(2)} retained · {flow.drained.toFixed(2)} drained
           </div>
-          <p>
-            Amounts use the soldier’s blood scale. Both come from the same loss of {flow.lost.toFixed(2)}
-            .
-          </p>
         </div>
       )}
     </>
@@ -254,7 +248,7 @@ function PathPlot({ flow }: { flow: Flow }) {
       </svg>
       <div>Peak fill · {maximum.toFixed(2)}× capacity</div>
       <div>
-        <span style={{ color: '#ff987d' }}>{fixed.toFixed(2)} clotted</span> · included in retained blood
+        <span style={{ color: '#ff987d' }}>{fixed.toFixed(2)} clotted</span>
       </div>
     </>
   )

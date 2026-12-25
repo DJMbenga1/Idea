@@ -9,7 +9,6 @@ import {
   fieldNerve,
   fieldWeights,
   identityOf,
-  innerLife,
   makeIdentity,
   needBias,
   notableFacet,
@@ -239,7 +238,7 @@ test('a man who holds courage keeps a field judgment of cover', () => {
   assert.ok(c.files[0].life!.keepsakes?.some((row) => row.peer === 1 && row.kind === 'Field act'))
 })
 
-test('personality notes describe manner, tastes and how he carries a hard day', () => {
+test('identity shapes needs, habits and how he carries a hard day', () => {
   const c = company(44)
   const s = c.team[0]
   s.identity = {
@@ -250,7 +249,6 @@ test('personality notes describe manner, tastes and how he carries a hard day', 
   }
   assert.ok(tastes.includes('fishing'))
   assert.ok(tastes.includes('harmonica'))
-  assert.match(innerLife(s, c.seed), /fishing/)
   assert.match(distressManner(s, c.seed), /himself/)
   assert.ok(needBias(s, 'Quiet', c.seed) > 0)
   assert.ok(needBias(s, 'Mastery', c.seed) > 0)

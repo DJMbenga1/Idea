@@ -52,7 +52,7 @@ export function RouteMonitor({ b, u, seek }: { b: Battle; u: Unit; seek: (tick: 
         <span>
           {active
             ? timecode(active.tick / hz)
-            : passes.length + (passes.length === 1 ? ' miss' : ' misses')}
+            : passes.length > 0 && passes.length + (passes.length === 1 ? ' near miss' : ' near misses')}
         </span>
       </button>
       {open && (
@@ -131,28 +131,30 @@ export function RouteMonitor({ b, u, seek }: { b: Battle; u: Unit; seek: (tick: 
               )}
             </svg>
           </button>
-          <div className="stressPlot">
-            <span>Stress</span>
-            <svg viewBox="0 0 100 11" preserveAspectRatio="none" aria-label="Stress over time">
-              <polygon fill="#dfa45c31" points={'0,11 ' + pressure + ' 100,11'} />
-              <polyline fill="none" stroke="#ffbe70" strokeWidth=".84" points={pressure} />
-              {passes.map((pass, i) => (
-                <path
-                  key={i}
-                  d={'M' + (100 * pass.time) / Math.max(0.001, b.time) + ' 0v2.8'}
-                  stroke="#ff905e"
-                  strokeWidth="1"
-                />
-              ))}
-              {active && (
-                <path
-                  d={'M' + (100 * active.tick) / Math.max(1, b.tick) + ' 0v11'}
-                  stroke="#fffae9"
-                  strokeWidth=".6"
-                />
-              )}
-            </svg>
-          </div>
+          {!u.down && (
+            <div className="stressPlot">
+              <span>Stress</span>
+              <svg viewBox="0 0 100 11" preserveAspectRatio="none" aria-label="Stress over time">
+                <polygon fill="#dfa45c31" points={'0,11 ' + pressure + ' 100,11'} />
+                <polyline fill="none" stroke="#ffbe70" strokeWidth=".84" points={pressure} />
+                {passes.map((pass, i) => (
+                  <path
+                    key={i}
+                    d={'M' + (100 * pass.time) / Math.max(0.001, b.time) + ' 0v2.8'}
+                    stroke="#ff905e"
+                    strokeWidth="1"
+                  />
+                ))}
+                {active && (
+                  <path
+                    d={'M' + (100 * active.tick) / Math.max(1, b.tick) + ' 0v11'}
+                    stroke="#fffae9"
+                    strokeWidth=".6"
+                  />
+                )}
+              </svg>
+            </div>
+          )}
         </>
       )}
     </aside>

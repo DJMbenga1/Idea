@@ -57,10 +57,7 @@ export function CompanyForm({
           </div>
         )}
         {!current && (
-          <p>
-            Choose who governs Drevnik. Build an elite company, back the USA, the USSR or Drevnik through
-            contracts, then win your client’s final operation.
-          </p>
+          <p>Back the USA, the USSR or Drevnik, then win their final operation to decide who governs.</p>
         )}
         <div>
           <label htmlFor="companyName">Company name</label>
@@ -76,10 +73,7 @@ export function CompanyForm({
             aria-describedby="nameHelp"
           />
           <small id="nameHelp">
-            Radio call sign · Kestrel{' '}
-            <span>
-              {value.length} / {companyNameLimit}
-            </span>
+            {value.length} / {companyNameLimit}
           </small>
         </div>
         {warning && <p className="gold">{warning}</p>}
@@ -239,7 +233,7 @@ export function CommandMenu({
           <kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm
           <span className="spacer" />{' '}
           <span>
-            Drevnik '86 &nbsp; / &nbsp; v0.11.13
+            v0.11.13
             {desktopBuild && <> &nbsp; / &nbsp; Desktop build {desktopBuild}</>}
           </span>
         </footer>
@@ -251,8 +245,6 @@ export function CommandMenu({
       {dialog === 'load' && archive.company && (
         <Modal title="Load saved game?" close={() => open(undefined)}>
           <h3>
-            Manual save · Day {archive.company.day}
-            <br />
             <CampaignLine c={archive.company} />
           </h3>
           {warning && <p>{warning}</p>}

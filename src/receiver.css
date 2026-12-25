@@ -57,7 +57,6 @@
 .presets label,
 .watchTop,
 .watchTop b,
-.transmitter,
 .dialHelp,
 .radioWire,
 .wireRow {
@@ -319,7 +318,6 @@
   flex-direction: column;
 }
 .watchTop,
-.transmitter,
 .dialHelp,
 .wireRow {
   justify-content: space-between;
@@ -335,7 +333,6 @@
   text-transform: uppercase;
 }
 .watchTop span,
-.transmitter span,
 .dialHelp {
   color: var(--muted);
   font-size: 12px;
@@ -361,16 +358,6 @@
   letter-spacing: 0.25px;
   color: var(--screen);
   text-shadow: 0 0 7px #76ff9630;
-}
-.fieldReturn {
-  margin-top: auto;
-  border-top: 1px dashed var(--line);
-  padding-top: 10px;
-  font-size: 13px;
-  color: var(--light);
-}
-.fieldReturn label {
-  margin-bottom: 4px;
 }
 .stationFile {
   justify-content: space-between;

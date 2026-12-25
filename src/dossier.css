@@ -269,6 +269,7 @@ html:has(.dossier[open]) {
   background: #112c1d;
 }
 .dossier .skillHeader h3 {
+  gap: 10px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -334,9 +335,6 @@ html:has(.dossier[open]) {
   color: var(--dim);
   font-size: 12px;
 }
-.effectLine span {
-  margin-left: auto;
-}
 .effectLine b,
 .fileIntro section > b {
   color: var(--ink);
@@ -354,6 +352,26 @@ html:has(.dossier[open]) {
 }
 .fileIntro p {
   margin: 3px 0 7px;
+}
+.fileIntro section h3:not(:first-child) {
+  margin-top: 18px;
+}
+.fileIntro[data-closed] .fileColumns {
+  gap: 40px;
+}
+.fileIntro[data-closed] section h3:not(:first-child) {
+  margin-top: 28px;
+}
+.fileIntro[data-closed] p,
+.fileIntro[data-closed] section > b {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.fileIntro[data-closed] p {
+  margin-block: 6px 12px;
+}
+.fileIntro[data-closed] .ribbonRow {
+  margin-top: 16px;
 }
 .fileActions {
   padding-top: 12px;
@@ -601,6 +619,12 @@ html:has(.dossier[open]) {
 }
 .fileItem small {
   grid-column: 2;
+}
+.fileBody .fieldNotes {
+  margin-top: 6px;
+}
+.fileStory .fieldNotes {
+  margin-bottom: 10px;
 }
 .friend {
   width: 100%;
@@ -886,6 +910,11 @@ time.tapeBurn {
   border: 1px solid var(--rule);
 }
 
+.development h3:not(:first-child),
+.dossier .recentTitle {
+  margin-top: 17px;
+}
+
 /* Personal assessments and field partnerships */
 .personalityPage .fileLink,
 .relations .fileLink {
@@ -897,14 +926,11 @@ time.tapeBurn {
 }
 .characterScale {
   border-top: 1px solid #30503a;
-  padding: 12px 0;
-}
-.characterScale > div {
+  padding: 9px 0;
   display: grid;
-  grid-template-columns: 102px 1fr 108px 1fr 23px;
+  grid-template-columns: 102px 1fr 108px 1fr 28px;
   align-items: center;
   gap: 7px;
-  margin-bottom: 4px;
 }
 .characterScale span {
   font-size: 11px;
@@ -915,10 +941,11 @@ time.tapeBurn {
   text-align: left;
 }
 .characterScale strong {
-  color: var(--lit);
+  color: var(--amber);
+  font-size: 12px;
   text-align: right;
 }
-.characterScale > div > i {
+.characterScale > i {
   position: relative;
   background: linear-gradient(90deg, #46644e, #283d32 50%, #46644e);
   height: 6px;
@@ -937,10 +964,6 @@ time.tapeBurn {
   top: -6px;
   height: 5px;
   background: var(--amber);
-}
-.identityTastes {
-  color: var(--dim);
-  margin-top: 8px;
 }
 .identityFit {
   margin-top: 8px;
@@ -976,6 +999,9 @@ time.tapeBurn {
   color: var(--lit);
   font-size: 12px;
 }
+.lessonRow small span {
+  color: var(--amber);
+}
 .lessonRow strong {
   display: flex;
   gap: 4px;
@@ -991,9 +1017,6 @@ time.tapeBurn {
 .lessonRow strong i.done {
   background: var(--lit);
 }
-.lessonRow + small {
-  margin-top: 12px;
-}
 .relations .friend {
   text-align: left;
 }
@@ -1007,6 +1030,9 @@ time.tapeBurn {
   align-items: center;
   gap: 10px 13px;
   margin-block: 14px;
+}
+.trustTable[data-calm] {
+  grid-template-columns: 1.55fr repeat(2, 1fr);
 }
 .trustTable > div {
   display: contents;
@@ -1023,7 +1049,7 @@ time.tapeBurn {
   height: 3px;
   background: var(--lit);
 }
-.trustTable span:last-child i {
+.trustTable:not([data-calm]) span:last-child i {
   background: var(--amber);
 }
 .pairDecision {
@@ -1073,7 +1099,7 @@ time.tapeBurn {
   margin: 10px 0;
 }
 .reviewChoices .fileGoal p {
-  margin-top: 0;
+  margin: 0 0 8px;
 }
 .adviceOption,
 .memoryCard,
@@ -1111,7 +1137,6 @@ time.tapeBurn {
 .memoryHeader {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
 }
 .habitLine > div span {
@@ -1144,20 +1169,6 @@ time.tapeBurn {
   text-align: right;
   font-size: 11px;
   color: var(--accent);
-}
-.memoryLife > span {
-  display: flex;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-top: 5px;
-}
-.memoryLife i {
-  height: 6px;
-  width: 13px;
-  background: #38513c;
-}
-.memoryLife i.filled {
-  background: var(--accent);
 }
 .memoryQuote {
   display: block;

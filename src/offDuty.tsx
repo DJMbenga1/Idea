@@ -4,21 +4,26 @@ import { useState, useRef, useEffect } from 'react'
 import { X, ArrowLeftRight } from 'lucide-react'
 import { Avatar, type UI } from './ui'
 import { memberById } from './career'
-import { date, last, timecode, type Soldier } from './model'
+import { date, last, clock, type Soldier } from './model'
 import { affinity, reputation } from './social'
 import { linkLabel, linkText, strain } from './links'
 import { arrange, options, perspective, together, type Encounter } from './companyLife'
+import type { Company } from './campaign'
+import { standing } from './fileNotes'
 import './offDuty.css'
 
 export function Transcript({ ui, e }: { ui: UI; e: Encounter }) {
   const a = memberById(ui.c, e.a)!,
     b = memberById(ui.c, e.b)!
   const trace = e.field
+  // What the talk changed no longer matters once either man has left for good.
+  const lasting = [a, b].every((s) => !['Fallen', 'Retired', 'Deserted'].includes(standing(ui.c, s)))
   const report = trace && [...ui.c.reports, ui.c.lifeline].find((r) => r?.day === trace.day)
   return (
     <article className="messTalk">
       <div className="messWhen">
-        {e.arranged ? 'Command meeting' : 'Off duty'} · {date(e.day)}
+        {date(e.day)}
+        {e.arranged && ' · Arranged'}
       </div>
       <b>{e.title}</b>
       <small>{e.context}</small>
@@ -26,19 +31,18 @@ export function Transcript({ ui, e }: { ui: UI; e: Encounter }) {
         <div className="messLine" key={s.id}>
           <Avatar s={s} />
           <div>
-            <strong>{last(s)}</strong> “{e.lines[i]}”{e.changes[i] && <small>{e.changes[i]}</small>}
+            <strong>{last(s)}</strong> “{e.lines[i]}”
+            {lasting && e.changes[i] && <small>{e.changes[i]}</small>}
           </div>
         </div>
       ))}
-      {e.result && <div className="messResult">{e.result}</div>}
+      {lasting && e.result && <div className="messResult">{e.result}</div>}
       {trace && (
         <div className="messTrace">
           <b>
-            {trace.name} · {date(trace.day)} / {timecode(trace.time)}
+            {trace.name} · {date(trace.day)} / {clock(trace.time)}
           </b>
-          <small>
-            {last(trace.id === a.id ? a : b)}’s perspective · {trace.text}
-          </small>
+          <small>{trace.text}</small>
           {report && (
             <button
               className="fileLink"
@@ -55,6 +59,11 @@ export function Transcript({ ui, e }: { ui: UI; e: Encounter }) {
     </article>
   )
 }
+function status(c: Company, s: Soldier) {
+  if (c.fallen.some((v) => v.id === s.id)) return 'Killed'
+  if (c.captives?.some((v) => v.soldier.id === s.id)) return 'Captured'
+  return 'No longer with the company'
+}
 function PairMember({
   ui,
   s,
@@ -68,7 +77,9 @@ function PairMember({
   choose: (n: number) => void
   label: string
 }) {
-  const choices = ui.c.team.includes(s) ? ui.c.team : [s, ...ui.c.team]
+  const { c } = ui
+  const serving = c.team.includes(s)
+  const choices = serving ? c.team : [s, ...c.team]
   const bond = affinity(s, v.id),
     trust = reputation(s, v.id),
     tension = strain(s, v)
@@ -86,22 +97,29 @@ function PairMember({
         <button className="fileLink" onClick={() => ui.profile(s.id, 'Relationships', v.id)}>
           File ↗
         </button>
-        <small>
-          {last(s)} on {last(v)} · {perspective(s, v)}
-        </small>
-        <div className="messMeters">
-          {(['Trust', 'Bond', 'Tension'] as const).map((name, i) => {
-            const score = [trust, bond, tension][i]
-            return (
-              <span key={i}>
-                {name} <b>{score}%</b>
-                <i>
-                  <em style={{ width: score + '%' }} />
-                </i>
-              </span>
-            )
-          })}
-        </div>
+        {!serving ? (
+          <small>{status(c, s)}</small>
+        ) : (
+          c.team.includes(v) && (
+            <>
+              <small>{perspective(s, v)}</small>
+              <div className="messMeters">
+                {(['Trust', 'Bond', 'Tension'] as const).map((name, i) => {
+                  const score = [trust, bond, tension][i]
+                  if (name === 'Tension' && !score) return null
+                  return (
+                    <span key={name}>
+                      {name} <b>{score}%</b>
+                      <i>
+                        <em style={{ width: score + '%' }} />
+                      </i>
+                    </span>
+                  )
+                })}
+              </div>
+            </>
+          )
+        )}
       </div>
     </section>
   )
@@ -109,23 +127,18 @@ function PairMember({
 export function PairRoutine({ s, v }: { s: Soldier; v: Soldier }) {
   const link = s.links?.[v.id],
     kind = linkLabel(link)
+  if (!kind && !link?.proof) return null
   return (
     <div className="messRoutine">
       <div>
         <b>
           {last(s)} → {last(v)}
         </b>
-        <span>{link?.proof ?? 0}/3</span>
+        <span>{kind ? (link?.plan ? link.plan.left + ' ops left' : '') : link!.proof + '/3'}</span>
       </div>
       <small>
-        {kind ? (
-          <>
-            <strong>{kind}</strong>
-            {link?.plan ? ' · ' + link.plan.left + ' left' : ''} · {linkText[kind]}
-          </>
-        ) : (
-          'Learning his voice in the field.'
-        )}
+        <strong>{kind ?? 'Learning his voice'}</strong>
+        {kind && ' · ' + linkText[kind]}
       </small>
     </div>
   )
@@ -146,6 +159,7 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
     initial ?? (current ? [current.a, current.b] : c.team.slice(0, 2).map((s) => s.id)),
   )
   const [past, show] = useState<number>()
+  const [all, expand] = useState(false)
   const [view, filter] = useState<'Pairs' | 'Company'>(log.length ? 'Company' : 'Pairs')
   const a = memberById(c, first),
     b = memberById(c, second)
@@ -157,8 +171,13 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
   const list = log.map((e, i) => ({ e, i })).reverse()
   const history = list.filter(({ e }) => together(e, first, second))
   const visits = past == null ? history : history.filter((v) => v.i <= past)
+  const feed = all ? list : list.slice(0, 8)
   const serving = c.team.includes(a) && c.team.includes(b)
   const { blocked, actions } = options(c, a, b)
+  // Two activities can be ruled out for the same reason. State it once.
+  const common = actions.find(
+    (v, i) => v.reason && actions.some((w, j) => j > i && w.reason === v.reason),
+  )?.reason
   const shared = c.files[first].tours.filter((t) => t.peers.includes(second))
   const pairs = c.team
     .flatMap((s, i) => c.team.slice(i + 1).map((v) => ({ s, v })))
@@ -166,6 +185,13 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
       (p, q) =>
         Math.max(strain(q.s, q.v), strain(q.v, q.s)) - Math.max(strain(p.s, p.v), strain(p.v, p.s)),
     )
+  const note = (s: Soldier, v: Soldier) =>
+    dangerous(c, s, v)
+      ? 'Risk of deliberate fire'
+      : Math.max(strain(s, v), strain(v, s)) > 0
+        ? 'Tension ' + strain(s, v) + ' / ' + strain(v, s)
+        : (linkLabel(s.links?.[v.id]) ?? linkLabel(v.links?.[s.id]))
+  const absent = [a, b].filter((s) => !c.team.includes(s))
   const select = (x: number, y: number, i?: number) => {
     pick([x, y])
     show(i)
@@ -193,22 +219,20 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
             <nav>
               {(['Company', 'Pairs'] as const).map((k) => (
                 <button key={k} aria-pressed={view === k} onClick={() => filter(k)}>
-                  {k} · {k === 'Pairs' ? pairs.length : log.length}
+                  {k}
                 </button>
               ))}
             </nav>
             <div>
               {view === 'Company' ? (
                 list.length ? (
-                  list.map(({ e, i }) => (
+                  feed.map(({ e, i }) => (
                     <button
                       key={i}
                       aria-pressed={visits[0]?.i === i}
                       onClick={() => select(e.a, e.b, i)}
                     >
-                      <small>
-                        {date(e.day)} · {e.arranged ? 'Arranged' : 'Off duty'}
-                      </small>
+                      <time>{date(e.day).slice(0, 6)}</time>
                       <b>
                         {last(memberById(c, e.a)!)} &amp; {last(memberById(c, e.b)!)}
                       </b>
@@ -232,17 +256,14 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
                       {s.partner === v.id ? 'Partners · ' : ''}Bond {affinity(s, v.id)} /{' '}
                       {affinity(v, s.id)}
                     </small>
-                    <span>
-                      {dangerous(c, s, v)
-                        ? 'Risk of deliberate fire'
-                        : Math.max(strain(s, v), strain(v, s)) > 0
-                          ? 'Tension ' + strain(s, v) + ' / ' + strain(v, s)
-                          : (linkLabel(s.links?.[v.id]) ??
-                            linkLabel(v.links?.[s.id]) ??
-                            perspective(s, v))}
-                    </span>
+                    {note(s, v) && <span>{note(s, v)}</span>}
                   </button>
                 ))
+              )}
+              {view === 'Company' && list.length > feed.length && (
+                <button className="messMore" onClick={() => expand(true)}>
+                  Show all {list.length}
+                </button>
               )}
             </div>
           </aside>
@@ -256,15 +277,15 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
           <div className="messHistory" ref={focus}>
             <h3>
               Shared history
-              <span>
-                {shared.length} {shared.length === 1 ? 'op' : 'ops'} · {history.length}{' '}
-                {history.length === 1 ? 'talk' : 'talks'}
-              </span>
+              {shared.length > 0 && (
+                <span>
+                  {shared.length} {shared.length === 1 ? 'op' : 'ops'}
+                </span>
+              )}
             </h3>
             {serving && dangerous(c, a, b) && (
               <p className="feudWarning">
-                Mutual hatred · Either may shoot at the other under pressure. Keep them off the same
-                detail until tensions ease.
+                Mutual hatred · Either may shoot at the other under pressure.
               </p>
             )}
             {[
@@ -283,8 +304,9 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
                       {m.place} · {date(m.day)} ·{' '}
                       {m.forgiven
                         ? 'Forgiven ' + date(m.forgiven)
-                        : 'Grudge ' + (t.grudge?.heat ?? 0) + '/100'}
-                      {!m.forgiven && m.amends ? ' · Making amends' : ''}
+                        : m.amends
+                          ? 'Making amends'
+                          : 'Grudge ' + (t.grudge?.heat ?? 0) + '/100'}
                     </small>
                   </div>
                 )
@@ -297,9 +319,6 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
             )}
             {!history.length && (
               <div className="messIntro">
-                <h2>
-                  {last(a)} &amp; {last(b)}
-                </h2>
                 <p>
                   {a.id + b.id === 1
                     ? 'They arrived in Drevnik as close friends.'
@@ -309,25 +328,34 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
                 </p>
               </div>
             )}
-            {visits.map(({ e, i }) => (
+            {visits.slice(0, 3).map(({ e, i }) => (
               <Transcript key={i} e={e} ui={ui} />
             ))}
+            {visits.length > 3 && (
+              <details className="fieldNotes">
+                <summary>Earlier talks · {visits.length - 3}</summary>
+                {visits.slice(3).map(({ e, i }) => (
+                  <Transcript key={i} e={e} ui={ui} />
+                ))}
+              </details>
+            )}
           </div>
           <div className="messPlans">
-            <h3>
-              Today’s meeting<span>{!serving ? 'Archive' : blocked ? 'Closed' : 'Available'}</span>
-            </h3>
+            <h3>Today’s meeting{serving && !blocked && <span>One a day</span>}</h3>
             {!serving ? (
-              <p>Last assessment on file. </p>
+              <p>
+                {absent.map(last).join(' and ')} {absent.length > 1 ? 'are' : 'is'} no longer on duty.
+              </p>
             ) : blocked ? (
               <p className="messResult">{blocked}</p>
             ) : (
               <>
-                <small>One meeting daily · 3 days between meetings for this pair.</small>
+                {common && <small>{common}</small>}
                 {actions.map(({ label, note, reason }) => (
                   <button
                     key={label}
                     disabled={!!reason}
+                    title={reason || undefined}
                     onClick={() => {
                       ui.change((d) => arrange(d, first, second, label, c.day))
                       show(undefined)
@@ -335,12 +363,13 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
                     }}
                   >
                     <b>{label}</b>
-                    <small>{reason || note}</small>
+                    {(!reason || reason !== common) && <small>{reason || note}</small>}
                   </button>
                 ))}
+                <small className="messWait">This pair then waits 3 days.</small>
               </>
             )}
-            {serving && !!(a.links?.[b.id] || b.links?.[a.id]) && (
+            {serving && [a.links?.[b.id], b.links?.[a.id]].some((l) => l && (l.proof || l.plan)) && (
               <>
                 <h3>In the field</h3>
                 <PairRoutine s={a} v={b} />

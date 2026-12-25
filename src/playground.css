@@ -338,19 +338,6 @@
   pointer-events: auto;
   background: #151818aa;
 }
-.inspectActions span:first-child,
-.inspection small {
-  background: #141617b8;
-  padding: 6px 9px;
-}
-.inspection small {
-  font-size: 10px;
-  position: absolute;
-  bottom: 10px;
-  left: 10px;
-  color: #ddd;
-  pointer-events: none;
-}
 .reportStats {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -1,10 +1,11 @@
-import { fieldKit } from './combatRoles'
 import { circleBrief, routeAssignments, routeRisk, type Assignment } from './missionRoute'
 import { operationReturn } from './operations'
 import { OrderFields, OrderNotes } from './preparation'
 import { DeploymentBoard, RouteBrief } from './deploymentBoard'
 import { sites, type Site } from './sites'
 import { canBuild, playable, terrainFor } from './terrain'
+import { deathTime, history } from './fate'
+import { fieldLog } from './fieldLog'
 import { FieldReview } from './fieldReview'
 import { fieldReport } from './warfare'
 import { makeIdentity } from './identity'
@@ -13,11 +14,11 @@ import { drillNames, stages } from './drills'
 import { routines, linkText } from './links'
 import { habits, habitNames, memories, memoryNames } from './impressions'
 import { disposition, dimensions, qualities } from './social'
-import { fieldConditions, windNames, windTo, winds, weathers, crossing } from './weather'
+import { fieldConditions, windNames, weathers, crossing } from './weather'
 import type { Wind, Weather } from './model'
 import { daylight } from './environment'
 import { originCall, taskName } from './cooperation'
-import { judgmentCount, timecode } from './analysis'
+import { timecode } from './analysis'
 import { useEffect, useState, type MouseEvent, type CSSProperties } from 'react'
 import {
   ArrowLeft,
@@ -57,12 +58,10 @@ import {
   clock,
   soldier,
   standardWeapons,
-  weapons,
   type Plan,
   type Route,
   type Temperament,
 } from './model'
-import { sidearmOf } from './ordnance'
 import { Avatar, Modal, modes } from './ui'
 import { Live } from './live'
 import { SoldierName } from './soldierName'
@@ -74,6 +73,7 @@ import { rescueTitle } from './lifeline'
 import { drillResult, careHistory } from './triage'
 import { lostLimbText } from './body'
 import { condition, injuryName } from './care'
+import { capital } from './unitText'
 import { extendedCaptureTime, hz, type Event, type Battle, type Unit } from './sim'
 import './playground.css'
 
@@ -234,62 +234,62 @@ function Team({
           </select>
         </label>
       </div>
-      {medical && (
-        <div className="radioSetting">
-          <UserCheck size={15} />
-          <span>Field medic{specialists && ' · Bag + 3 dressings'}</span>
-          <select
-            aria-label={teamName[side] + ' medic'}
-            value={roster.findIndex((v) => v.medic)}
-            onChange={(e) =>
-              change({
-                ...squad,
-                roster: roster.map((v, i) => ({
-                  ...v,
-                  medic: i === +e.target.value,
-                  demolition: i === +e.target.value ? false : v.demolition,
-                })),
-              })
-            }
-          >
-            <option value={-1}>None</option>
-            {roster.map((v, i) => (
-              <option key={i} value={i}>
-                {member(v, side).name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-      {specialists && (
-        <div className="radioSetting">
-          <UserCheck size={15} />
-          <span>Demolition · 2 charges</span>
-          <select
-            aria-label={teamName[side] + ' demolition'}
-            value={roster.findIndex((v) => v.demolition)}
-            onChange={(e) =>
-              change({
-                ...squad,
-                roster: roster.map((v, i) => ({
-                  ...v,
-                  demolition: i === +e.target.value,
-                  medic: i === +e.target.value ? false : v.medic,
-                })),
-              })
-            }
-          >
-            <option value={-1}>None</option>
-            {roster.map((v, i) => (
-              <option key={i} value={i}>
-                {member(v, side).name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
       <details className="fieldNotes teamOptions">
-        <summary>Command, radio &amp; appearance</summary>
+        <summary>{medical && 'Roles, '}command, radio &amp; appearance</summary>
+        {medical && (
+          <div className="radioSetting">
+            <UserCheck size={15} />
+            <span>Field medic</span>
+            <select
+              aria-label={teamName[side] + ' medic'}
+              value={roster.findIndex((v) => v.medic)}
+              onChange={(e) =>
+                change({
+                  ...squad,
+                  roster: roster.map((v, i) => ({
+                    ...v,
+                    medic: i === +e.target.value,
+                    demolition: i === +e.target.value ? false : v.demolition,
+                  })),
+                })
+              }
+            >
+              <option value={-1}>None</option>
+              {roster.map((v, i) => (
+                <option key={i} value={i}>
+                  {member(v, side).name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {specialists && (
+          <div className="radioSetting">
+            <UserCheck size={15} />
+            <span>Demolition</span>
+            <select
+              aria-label={teamName[side] + ' demolition'}
+              value={roster.findIndex((v) => v.demolition)}
+              onChange={(e) =>
+                change({
+                  ...squad,
+                  roster: roster.map((v, i) => ({
+                    ...v,
+                    demolition: i === +e.target.value,
+                    medic: i === +e.target.value ? false : v.medic,
+                  })),
+                })
+              }
+            >
+              <option value={-1}>None</option>
+              {roster.map((v, i) => (
+                <option key={i} value={i}>
+                  {member(v, side).name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="radioSetting">
           <Users size={15} />
           <span>Coordination</span>
@@ -381,10 +381,14 @@ function Team({
               <div className="name">
                 <b>{s.name}</b>
                 <small>
-                  {i === 0 ? 'Leader · ' : squad.coordination !== 'Pairs' && p.deputy ? 'Deputy · ' : ''}
-                  {specialists ? soldierRole(p) + ' · ' : medical && p.medic ? 'Medic · ' : ''}
-                  {levels[p.level]}
-                  {p.role && p.role !== 'Flexible' ? ' · ' + p.role : ''}
+                  {[
+                    i === 0 ? 'Leader' : squad.coordination !== 'Pairs' && p.deputy && 'Deputy',
+                    specialists ? soldierRole(p) : medical && p.medic && 'Medic',
+                    !same && levels[p.level],
+                    p.role !== 'Flexible' && p.role,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </small>
               </div>
               <ChevronDown size={15} />
@@ -425,10 +429,7 @@ function Team({
                   name={operator.name}
                   onRename={(name) => update(editing, { name })}
                 />
-                <p>
-                  {operator.appearance ? forceNames[force] : operator.origin} · {operator.ops}{' '}
-                  deployments
-                </p>
+                {operator.appearance && <p>{forceNames[force]}</p>}
               </div>
             </div>
             <nav className="segments" aria-label="Soldier settings">
@@ -643,21 +644,21 @@ function Team({
                       </div>
                     </>
                   ) : (
-                    <p>
-                      {squad.radio && squad.radio !== 'Full'
-                        ? 'Choose Reports + cover to enable support.'
-                        : 'Former partners pair up automatically.'}
-                    </p>
+                    squad.radio &&
+                    squad.radio !== 'Full' && <p>Partner support needs Reports + cover.</p>
                   )}
                 </div>
-                <div className="stats">
-                  {attributes.map((k) => (
-                    <div key={k}>
-                      {k}
-                      <b>{operator.stats[k]}</b>
-                    </div>
-                  ))}
-                </div>
+                <details className="fieldNotes">
+                  <summary>Attributes</summary>
+                  <div className="stats">
+                    {attributes.map((k) => (
+                      <div key={k}>
+                        {k}
+                        <b>{operator.stats[k]}</b>
+                      </div>
+                    ))}
+                  </div>
+                </details>
               </>
             )}
             {page === 'Personality' && (
@@ -699,7 +700,7 @@ function Team({
                         })
                       }
                     >
-                      Reset traits, memories & drills
+                      Reset
                     </button>
                   </div>
                   {dimensions.map((key) => {
@@ -1081,16 +1082,12 @@ function Terrain({
             </button>
           </>
         ) : (
-          <small>
-            {placed.length
-              ? placed.length +
-                (plan.field
-                  ? ' placed · Changing seed, size or site resets cover'
-                  : ' placed · Changing terrain resets cover')
-              : plan.conditions
-                ? 'Wind ' + winds[windTo(plan.conditions, plan.mission.seed)].label
-                : null}
-          </small>
+          placed.length > 0 && (
+            <small>
+              {placed.length} placed · Changing {plan.field ? 'seed, size or site' : 'terrain'} resets
+              cover
+            </small>
+          )
         )}
         {!tool && plan.field && (
           <small className="fieldSize">
@@ -1107,6 +1104,9 @@ function Terrain({
     </div>
   )
 }
+// The injury list already covers hits and dressings. The dead keep neither.
+const bodily = (text: string) =>
+  / hit · | (dressed|splinted|tourniquet applied)$/.test(text) && !/ killed · /.test(text)
 function SoldierReport({
   u,
   b,
@@ -1118,11 +1118,15 @@ function SoldierReport({
   close: () => void
   review: (e: Event) => void
 }) {
-  const moments = b.events.filter((e) => e.subject === u.s.id)
-  const decisions = u.mind.journal.filter((e) => e.kind === 'Decision').slice(-6)
-  const judgments = u.mind.journal
-    .filter((e) => e.kind === 'Judgment' && e.title !== 'Reassessed')
-    .slice(-4)
+  const moments = fieldLog(
+    b.events.filter(
+      (e) => e.subject === u.s.id && !bodily(e.text) && !(u.dead && / down · /.test(e.text)),
+    ),
+  )
+  // Whatever else he was about to do when he died is not worth a line.
+  const told = history(u).filter((e) => !u.dead || e.time !== deathTime(u) || e.title === 'Killed')
+  const decisions = told.filter((e) => e.kind === 'Decision').slice(-6)
+  const judgments = told.filter((e) => e.kind === 'Judgment' && e.title !== 'Reassessed').slice(-4)
   return (
     <Modal title="Soldier report" close={close}>
       <div className="profile">
@@ -1130,17 +1134,18 @@ function SoldierReport({
         <div>
           <h3>{u.s.name}</h3>
           <p>
-            {teamName[u.side]} · {u.trait} ·{' '}
-            {u.drawn === 'sidearm' && u.sidearm
-              ? sidearmOf(u.sidearm.model).name
-              : weapons[u.s.gun].name}
+            {teamName[u.side]}
+            {!u.dead && ' · ' + u.trait}
           </p>
         </div>
       </div>
       <div className="reportStats">
         <div>
           <label>Condition</label>
-          <b className={u.dead ? 'red' : u.injury ? 'gold' : 'green'}>{condition(u)}</b>
+          <b className={u.dead ? 'red' : u.injury ? 'gold' : 'green'}>
+            {condition(u)}
+            {u.deathAt != null && ' · ' + clock(u.deathAt)}
+          </b>
         </div>
         {u.shots > 0 && (
           <div>
@@ -1150,7 +1155,7 @@ function SoldierReport({
             </b>
           </div>
         )}
-        {!u.dead && u.blood < 100 && (
+        {!u.dead && u.blood < 90 && (
           <div>
             <label>Blood remaining</label>
             <b>{Math.round(u.blood)}%</b>
@@ -1162,25 +1167,19 @@ function SoldierReport({
             <b>{u.helped}</b>
           </div>
         )}
+        {u.evacuations > 0 && (
+          <div>
+            <label>Casualties evacuated</label>
+            <b>{u.evacuations}</b>
+          </div>
+        )}
       </div>
-      {b.revision >= 13 && (
-        <p>
-          {fieldKit(b, u)} · Dressings left {Number(u.kit) + u.sparesMedical}
-          {u.evacuations > 0 && ' · Evacuations ' + u.evacuations}
-          {u.evacuatedAt != null ? ' · Evacuated at ' + clock(u.evacuatedAt) : ''}
-        </p>
-      )}
-      {b.revision >= 12 && (
-        <details className="fieldNotes">
-          <summary>Condition details</summary>
-          <p>
-            Shock {Math.round(u.human.shock)}% · Fear {Math.round(u.human.fear)}% · Adrenaline{' '}
-            {Math.round(u.human.adrenaline)}% · Exhaustion {Math.round(u.human.exhaustion)}%
-          </p>
-        </details>
-      )}
-      {b.revision >= 14 && careHistory(u, b.units).map((item) => <small key={item}>{item}</small>)}
-      {!!u.wounds.length && (
+      {!u.dead &&
+        b.revision >= 14 &&
+        careHistory(u, b.units).map((item) => (
+          <small key={item}>{item.replace(/^(\d+:\d+)\.\d+/, '$1')}</small>
+        ))}
+      {!u.dead && !!u.wounds.length && (
         <section>
           <label>Injuries</label>
           {u.wounds.map((w, i) => (
@@ -1188,7 +1187,7 @@ function SoldierReport({
               <small>{clock(w.time)}</small>
               <b>{injuryName(w)}</b>
               <span className="spacer" />
-              <small className={w.dressed ? 'green' : 'red'}>
+              <small className={w.dressed || w.blunt ? 'green' : 'red'}>
                 {w.blunt
                   ? 'Plate stopped round'
                   : u.lost && u.lost === w.limb && i === u.wounds.length - 1
@@ -1203,11 +1202,18 @@ function SoldierReport({
           ))}
         </section>
       )}
+      {!u.dead && !u.down && !u.human.surrendered && u.evacuatedAt == null && b.revision >= 12 && (
+        <details className="fieldNotes">
+          <summary>Stress</summary>
+          <p>
+            Shock {Math.round(u.human.shock)}% · Fear {Math.round(u.human.fear)}% · Exhaustion{' '}
+            {Math.round(u.human.exhaustion)}%
+          </p>
+        </details>
+      )}
       {judgments.length + decisions.length > 0 && (
         <details className="fieldNotes">
-          <summary>
-            Decisions{(u.mind.hesitations > 0 || u.mind.mistakes > 0) && ' · ' + judgmentCount(u)}
-          </summary>
+          <summary>Decisions</summary>
           {[...judgments, ...decisions]
             .sort((a, b) => a.time - b.time)
             .map((e, i) => (
@@ -1234,11 +1240,12 @@ function SoldierReport({
       {moments.length > 0 && (
         <section>
           <label>Highlights</label>
-          {moments.map((e, i) => (
-            <button key={i} className="row moment" onClick={() => review(e)}>
+          {moments.map(({ event, text, count }, i) => (
+            <button key={i} className="row moment" onClick={() => review(event)}>
               <Play size={13} />
-              <small>{clock(e.time)}</small>
-              {e.text}
+              <small>{clock(event.time)}</small>
+              {text}
+              {count > 1 && ' ×' + count}
             </button>
           ))}
         </section>
@@ -1247,7 +1254,6 @@ function SoldierReport({
   )
 }
 function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e: Event) => void }) {
-  const count = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's')
   const team = teamName[units[0].side]
   const calls = b.signals.filter((c) => units.some((v) => v.s.id === c.from))
   const reports = calls.filter((c) => c.kind === 'Contact')
@@ -1275,63 +1281,32 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
     ]),
   ].filter(Boolean)
   const name = (id: number) => last(units.find((v) => v.s.id === id)!.s)
-  const summary = [
-    reports.length && count(reports.length, 'report'),
-    requests.length && count(requests.length, 'request'),
-    moves.length && count(moves.length, 'move'),
-    assists.length && count(assists.length, 'assist'),
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const handovers = b.handovers.filter((h) => h.side === units[0].side)
+  if (!calls.length && !handovers.length) return null
   return (
-    <div className="teamRecap">
-      <div>
-        <Radio size={14} />
-        {!calls.length ? (
-          b.plan.radio?.[units[0].side] === 'Silent' ? (
-            'Radio silence'
-          ) : (
-            'No calls'
-          )
-        ) : (
-          <span>
-            {summary || count(calls.length, 'call')}
-            {moves.length > 0 && (
-              <small>
-                {moves.reduce((a, c) => a + (c.recipients[0].activeDistance ?? 0), 0).toFixed(1)} m with
-                eyes on target{returned.length > 0 && ' · ' + count(returned.length, 'return offer')}
-              </small>
-            )}
-          </span>
-        )}
-      </div>
-      {b.handovers
-        .filter((h) => h.side === units[0].side)
-        .map((h) => {
-          const text = name(h.fallen) + ' → ' + name(h.next)
-          const time = Math.max(h.at, ...h.candidates.map((c) => c.received ?? 0))
-          return (
-            <button
-              key={h.at}
-              className="radioHighlight"
-              aria-label={'Review ' + team + ' command change to ' + name(h.next)}
-              onClick={() =>
-                review({ subject: h.next, decision: true, handover: true, time, text, tone: 'neutral' })
-              }
-            >
-              <UserCheck size={14} />
-              <time>{timecode(h.at)}</time>
-              <span>
-                {text}
-                <small>
-                  {h.issued == null
-                    ? 'No order issued'
-                    : 'First order after ' + (h.issued - h.at).toFixed(2) + 's'}
-                </small>
-              </span>
-            </button>
-          )
-        })}
+    <details className="fieldNotes teamRecap">
+      <summary>Radio{calls.length > 0 && ' · ' + calls.length}</summary>
+      {handovers.map((h) => {
+        const text = name(h.fallen) + ' → ' + name(h.next)
+        const time = Math.max(h.at, ...h.candidates.map((c) => c.received ?? 0))
+        return (
+          <button
+            key={h.at}
+            className="radioHighlight"
+            aria-label={'Review ' + team + ' command change to ' + name(h.next)}
+            onClick={() =>
+              review({ subject: h.next, decision: true, handover: true, time, text, tone: 'neutral' })
+            }
+          >
+            <UserCheck size={14} />
+            <time>{timecode(h.at)}</time>
+            <span>
+              {text}
+              <small>Took command</small>
+            </span>
+          </button>
+        )
+      })}
       {highlights.map((c, i) => {
         const start = originCall(b, c)
         const r = c.recipients[0]
@@ -1345,7 +1320,7 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
                 ? ' offered cover back to ' + name(r.to)
                 : r.result === 'Assisted'
                   ? ' guarded ' + name(r.to) + ' · ' + taskName(c.task)
-                  : ' covered ' + name(r.to) + ' · ' + (r.activeDistance ?? 0).toFixed(1) + ' m')
+                  : ' covered ' + name(r.to))
         return (
           <button
             key={c.id}
@@ -1368,10 +1343,17 @@ function TeamRecap({ b, units, review }: { b: Battle; units: Unit[]; review: (e:
           </button>
         )
       })}
-    </div>
+    </details>
   )
 }
 
+// One line under a soldier's state. The dead keep only the time.
+function summary(u: Unit) {
+  if (u.dead) return u.deathAt != null ? clock(u.deathAt) : ''
+  if (u.human.surrendered || !u.wounds.length) return ''
+  if (u.lost) return 'Lost ' + lostLimbText(u)
+  return u.wounds.length > 1 ? u.wounds.length + ' injuries' : capital(injuryName(u.wounds[0]))
+}
 function Results({ battle: b, review }: { battle: Battle; review: (event: Event) => void }) {
   const [inspected, show] = useState<Unit>()
   const report = fieldReport(b)
@@ -1384,14 +1366,14 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
     <div className="flow">
       <div className="labTitle">
         <div>
-          <label className="gold">Simulation complete · {clock(b.time)}</label>
+          <label className="gold">Battle over · {clock(b.time)}</label>
           <h2>{winner}</h2>
         </div>
         <p>
           {b.crew.length
             ? 'Operation Lifeline · ' + b.pickup + ' pickup'
             : b.plan.triageDrill
-              ? 'Triage drill · 60 second limit'
+              ? 'Triage drill'
               : b.plan.operation
                 ? b.plan.operation.task +
                   ' · ' +
@@ -1427,10 +1409,9 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                   <Avatar s={u.s} />
                   <div className="name">
                     <b>{u.s.name}</b>
-                    {(u.shots > 0 || u.jams > 0) && (
+                    {!u.dead && u.shots > 0 && (
                       <small>
                         Hits {u.hits}/{u.shots}
-                        {u.jams > 0 && ' · Jams ' + u.jams}
                       </small>
                     )}
                   </div>
@@ -1439,17 +1420,7 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
                     <b className={u.down ? 'red' : u.injury ? 'gold' : 'green'}>
                       {u.reserve ? 'Reserve' : u.down || u.injury ? condition(u) : 'Active'}
                     </b>
-                    <small>
-                      {u.lost
-                        ? 'Lost ' + lostLimbText(u)
-                        : u.wounds.length > 1
-                          ? u.wounds.length + ' impacts'
-                          : u.wounds[0]
-                            ? injuryName(u.wounds[0])
-                            : u.drawn === 'sidearm' && u.sidearm
-                              ? sidearmOf(u.sidearm.model).name
-                              : weapons[u.s.gun].name}
-                    </small>
+                    {summary(u) && <small>{summary(u)}</small>}
                   </div>
                   <ChevronDown size={13} />{' '}
                 </button>
@@ -1460,18 +1431,19 @@ function Results({ battle: b, review }: { battle: Battle; review: (event: Event)
       </div>
       {report && (
         <details className="fieldNotes reportNotes">
-          <summary>Field analysis &amp; turning points</summary>
+          <summary>Field analysis</summary>
           <FieldReview report={report} review={review} />
         </details>
       )}
       {b.events.length > 0 && (
         <details className="fieldNotes reportNotes">
-          <summary>Battle log · {b.events.length}</summary>
-          {b.events.map((e, i) => (
-            <button key={i} onClick={() => review(e)} className="row moment">
+          <summary>Battle log</summary>
+          {fieldLog(b.events).map(({ event, text, count }, i) => (
+            <button key={i} onClick={() => review(event)} className="row moment">
               <Play size={13} />
-              <small>{clock(e.time)}</small>
-              {e.text}
+              <small>{clock(event.time)}</small>
+              {text}
+              {count > 1 && ' ×' + count}
             </button>
           ))}
         </details>
@@ -1767,66 +1739,66 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} — Grenade blasts</option>
-                  <option value="0.38.0">v0.38.0 — Human-like battlefield</option>
-                  <option value="0.37.0">v0.37.0 — Lasting wounds</option>
-                  <option value="0.36.0">v0.36.0 — Manner in the field</option>
-                  <option value="0.35.0">v0.35.0 — Wound control</option>
-                  <option value="0.34.0">v0.34.0 — Wound aftercare</option>
-                  <option value="0.33.0">v0.33.0 — Individual wound care</option>
-                  <option value="0.32.0">v0.32.0 — Personal identity</option>
-                  <option value="0.31.0">v0.31.0 — Sidearms and grenades</option>
-                  <option value="0.30.0">v0.30.0 — Speaking up</option>
-                  <option value="0.29.0">v0.29.0 — Wait for fire</option>
-                  <option value="0.28.0">v0.28.0 — Friendly fire</option>
-                  <option value="0.27.0">v0.27.0 — Fire from cover</option>
-                  <option value="0.26.0">v0.26.0 — Breaking ranks</option>
-                  <option value="0.25.0">v0.25.0 — Under fire</option>
-                  <option value="0.24.0">v0.24.0 — Wider battlefields</option>
-                  <option value="0.23.0">v0.23.0 — Divided loyalties</option>
-                  <option value="0.22.0">v0.22.0 — Ducking back</option>
-                  <option value="0.23.0-wide">v0.23.0 — Wider fields preview</option>
-                  <option value="0.22.0-open">v0.22.0 — Open battles preview</option>
-                  <option value="0.21.0">v0.21.0 — Inner lives</option>
-                  <option value="0.20.0">v0.20.0 — Character and memory</option>
-                  <option value="0.19.0">v0.19.0 — Moving together</option>
-                  <option value="0.18.0">v0.18.0 — Fire and movement</option>
-                  <option value="0.17.0">v0.17.0 — Movement and attention</option>
-                  <option value="0.16.0">v0.16.0 — Perimeter defense</option>
-                  <option value="0.15.0">v0.15.0 — Rescue under fire</option>
-                  <option value="0.14.0">v0.14.0 — Rally and friendship</option>
-                  <option value="0.13.0">v0.13.0 — Equipment and morale</option>
-                  <option value="0.12.2">v0.12.2 — Mixed patrols</option>
-                  <option value="0.12.1">v0.12.1 — Squad AI and combat roles</option>
-                  <option value="0.12.0">v0.12.0 — Fire and movement</option>
-                  <option value="0.11.1">v0.11.1 — Combat personalities</option>
-                  <option value="0.11.0">v0.11.0 — Cover and movement</option>
-                  <option value="0.10.3">v0.10.3 — Six combat roles</option>
-                  <option value="0.10.2">v0.10.2 — Specialist kits</option>
-                  <option value="0.10.1">v0.10.1 — Combat roles</option>
-                  <option value="0.10.0">v0.10.0 — Emergent warfare</option>
-                  <option value="0.9.9">v0.9.9 — Magazine compatibility</option>
-                  <option value="0.9.8">v0.9.8 — Field lighting</option>
-                  <option value="0.9.7">v0.9.7 — Field camera</option>
-                  <option value="0.9.6">v0.9.6 — Barracks</option>
-                  <option value="0.9.6-visual">v0.9.6 — Field rescue</option>
-                  <option value="0.9.5">v0.9.5 — Combat psychology</option>
-                  <option value="0.9.5-visual">v0.9.5 — Battlefield trauma</option>
-                  <option value="0.9.4">v0.9.4 — Field school</option>
-                  <option value="0.9.3">v0.9.3 — Relationships</option>
-                  <option value="0.9.2">v0.9.2 — Field memories</option>
-                  <option value="0.9.1">v0.9.1 — Personalities</option>
-                  <option value={currentRules}>v{currentRules} — Illumination flares</option>
-                  <option value="0.8.3">v0.8.3 — Shifting weather</option>
-                  <option value="0.8.2">v0.8.2 — Battlefield acoustics</option>
-                  <option value="0.8.1">v0.8.1 — Floors and visibility</option>
-                  <option value="0.8.0">v0.8.0 — The living battlefield</option>
-                  <option value="0.7.3">v0.7.3 — Lifeline</option>
-                  <option value="0.7.2">v0.7.2 — Triage</option>
-                  <option value="0.7.1">v0.7.1 — After combat</option>
-                  <option value="0.7.0">v0.7.0 — The human cost</option>
-                  <option value="0.6.12">v0.6.12 — Physics</option>
-                  <option value="0.6.11">v0.6.11 — Legacy replays</option>
+                  <option value={campaignRules}>v{campaignRules} · Grenade blasts</option>
+                  <option value="0.38.0">v0.38.0 · Human-like battlefield</option>
+                  <option value="0.37.0">v0.37.0 · Lasting wounds</option>
+                  <option value="0.36.0">v0.36.0 · Manner in the field</option>
+                  <option value="0.35.0">v0.35.0 · Wound control</option>
+                  <option value="0.34.0">v0.34.0 · Wound aftercare</option>
+                  <option value="0.33.0">v0.33.0 · Individual wound care</option>
+                  <option value="0.32.0">v0.32.0 · Personal identity</option>
+                  <option value="0.31.0">v0.31.0 · Sidearms and grenades</option>
+                  <option value="0.30.0">v0.30.0 · Speaking up</option>
+                  <option value="0.29.0">v0.29.0 · Wait for fire</option>
+                  <option value="0.28.0">v0.28.0 · Friendly fire</option>
+                  <option value="0.27.0">v0.27.0 · Fire from cover</option>
+                  <option value="0.26.0">v0.26.0 · Breaking ranks</option>
+                  <option value="0.25.0">v0.25.0 · Under fire</option>
+                  <option value="0.24.0">v0.24.0 · Wider battlefields</option>
+                  <option value="0.23.0">v0.23.0 · Divided loyalties</option>
+                  <option value="0.22.0">v0.22.0 · Ducking back</option>
+                  <option value="0.23.0-wide">v0.23.0 · Wider fields preview</option>
+                  <option value="0.22.0-open">v0.22.0 · Open battles preview</option>
+                  <option value="0.21.0">v0.21.0 · Inner lives</option>
+                  <option value="0.20.0">v0.20.0 · Character and memory</option>
+                  <option value="0.19.0">v0.19.0 · Moving together</option>
+                  <option value="0.18.0">v0.18.0 · Fire and movement</option>
+                  <option value="0.17.0">v0.17.0 · Movement and attention</option>
+                  <option value="0.16.0">v0.16.0 · Perimeter defense</option>
+                  <option value="0.15.0">v0.15.0 · Rescue under fire</option>
+                  <option value="0.14.0">v0.14.0 · Rally and friendship</option>
+                  <option value="0.13.0">v0.13.0 · Equipment and morale</option>
+                  <option value="0.12.2">v0.12.2 · Mixed patrols</option>
+                  <option value="0.12.1">v0.12.1 · Squad AI and combat roles</option>
+                  <option value="0.12.0">v0.12.0 · Fire and movement</option>
+                  <option value="0.11.1">v0.11.1 · Combat personalities</option>
+                  <option value="0.11.0">v0.11.0 · Cover and movement</option>
+                  <option value="0.10.3">v0.10.3 · Six combat roles</option>
+                  <option value="0.10.2">v0.10.2 · Specialist kits</option>
+                  <option value="0.10.1">v0.10.1 · Combat roles</option>
+                  <option value="0.10.0">v0.10.0 · Emergent warfare</option>
+                  <option value="0.9.9">v0.9.9 · Magazine compatibility</option>
+                  <option value="0.9.8">v0.9.8 · Field lighting</option>
+                  <option value="0.9.7">v0.9.7 · Field camera</option>
+                  <option value="0.9.6">v0.9.6 · Barracks</option>
+                  <option value="0.9.6-visual">v0.9.6 · Field rescue</option>
+                  <option value="0.9.5">v0.9.5 · Combat psychology</option>
+                  <option value="0.9.5-visual">v0.9.5 · Battlefield trauma</option>
+                  <option value="0.9.4">v0.9.4 · Field school</option>
+                  <option value="0.9.3">v0.9.3 · Relationships</option>
+                  <option value="0.9.2">v0.9.2 · Field memories</option>
+                  <option value="0.9.1">v0.9.1 · Personalities</option>
+                  <option value={currentRules}>v{currentRules} · Illumination flares</option>
+                  <option value="0.8.3">v0.8.3 · Shifting weather</option>
+                  <option value="0.8.2">v0.8.2 · Battlefield acoustics</option>
+                  <option value="0.8.1">v0.8.1 · Floors and visibility</option>
+                  <option value="0.8.0">v0.8.0 · The living battlefield</option>
+                  <option value="0.7.3">v0.7.3 · Lifeline</option>
+                  <option value="0.7.2">v0.7.2 · Triage</option>
+                  <option value="0.7.1">v0.7.1 · After combat</option>
+                  <option value="0.7.0">v0.7.0 · The human cost</option>
+                  <option value="0.6.12">v0.6.12 · Physics</option>
+                  <option value="0.6.11">v0.6.11 · Legacy replays</option>
                 </select>
                 <label htmlFor="terrain">Terrain</label>
                 <select
@@ -1837,7 +1809,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   {maps.map(([name, text], i) => (
                     <option key={i} value={i}>
                       {name}
-                      {plan.conditions && !plan.field && ' — ' + text}
+                      {plan.conditions && !plan.field && ' · ' + text}
                     </option>
                   ))}
                 </select>
@@ -1850,8 +1822,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                       onChange={(e) => update({ site: +e.target.value as Site, placements: [] })}
                     >
                       {sites[setup.map].map(([name, description], i) => (
-                        <option key={name} value={i}>
-                          {name} — {description}
+                        <option key={name} value={i} title={description}>
+                          {name}
                         </option>
                       ))}
                     </select>
@@ -1908,16 +1880,15 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                       ))}
                     </div>
                     <p>
-                      {openBattles(version) && setup.objective !== 1
-                        ? setup.objective === 0
-                          ? 'Hold the middle circle alone for ' +
-                            extendedCaptureTime +
-                            's or defeat the other team. No time limit.'
-                          : 'Defeat the other team. No time limit.'
-                        : setup.objective === 1 && openBattles(version)
-                          ? 'Gold defends the western circle for 60s. Red needs 12s alone.'
-                          : rules[setup.objective]}{' '}
-                      {warfareRules(version) && !setup.objective && 'Stalemate → B.'}
+                      {!openBattles(version)
+                        ? rules[setup.objective]
+                        : [
+                            'Hold the middle circle alone for ' +
+                              extendedCaptureTime +
+                              's or defeat the other team.',
+                            'Gold defends the western circle for 60s. Red needs 12s alone.',
+                            'Defeat the other team.',
+                          ][setup.objective]}
                     </p>
                   </>
                 )}
@@ -2060,7 +2031,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                               })
                             }
                           >
-                            {!plan.conditions.front && <option value="">—</option>}
+                            {!plan.conditions.front && <option value="">–</option>}
                             {[5, 10, 20, 40].map((t) => (
                               <option key={t} value={t}>
                                 {t} s

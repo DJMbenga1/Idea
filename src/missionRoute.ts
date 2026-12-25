@@ -73,7 +73,7 @@ const routes: Record<Assignment, RouteOrders> = {
     first: ['Recover film', 'cover', 'collect', 5],
     diversion: ['Clear retreat', 'ridge', 'secure', 5],
     last: ['Deliver film', 'road', 'deliver', 5],
-    risk: 'Return the film west. If the carrier falls, recover it at F.',
+    risk: 'Return the film west. If the carrier falls, pick it up where he fell.',
   },
   'VIP protection': {
     first: ['Meet envoy', 'cover', 'escort', 5],
@@ -273,7 +273,11 @@ export function planOperation(plan: Plan): Operation | undefined {
     const previous = stops.at(-1)
     const home = work === 'extract' || work === 'deliver'
     const minX = hold ? Math.max(lo, left + 18) : lo
-    const maxX = home ? Math.min(hi, 36) : hold ? Math.min(hi, right - eastKeep) : Math.min(hi, right - 24)
+    const maxX = home
+      ? Math.min(hi, 36)
+      : hold
+        ? Math.min(hi, right - eastKeep)
+        : Math.min(hi, right - 24)
     let best = -Infinity,
       pick
     for (const p of points) {
@@ -303,9 +307,7 @@ export function planOperation(plan: Plan): Operation | undefined {
     pick ??= points
       .filter((p) =>
         hold
-          ? p.x >= fallbackMin &&
-            p.x <= (home ? 36 : 56) &&
-            stops.every((s) => distance(s, p) >= 28)
+          ? p.x >= fallbackMin && p.x <= (home ? 36 : 56) && stops.every((s) => distance(s, p) >= 28)
           : p.x >= fallbackMin && stops.every((s) => distance(s, p) >= 28),
       )
       .sort((a, b) => distance(a, target) - distance(b, target))[0]

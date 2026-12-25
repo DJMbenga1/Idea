@@ -1,7 +1,7 @@
 import { trainingBoost } from './management'
 import { useState } from 'react'
 import { Avatar, type UI } from './ui'
-import { cash, date, last, timecode, clamp, type Soldier } from './model'
+import { cash, date, last, clock, clamp, type Soldier } from './model'
 import { memberById } from './career'
 import { rating } from './attributes'
 import { stages, drills, drillNames, concernText, type Drill } from './drills'
@@ -14,7 +14,6 @@ import {
   recordOf,
   schedule,
   teaching,
-  teachingStyle,
   timetable,
   workloads,
   type Pace,
@@ -75,7 +74,6 @@ export function SchoolNav({
           {cash(sessions.reduce((n, p) => n + p.cost, 0))} on rest day
         </span>
       )}
-      <button onClick={ui.rest}>[N] Advance day</button>
     </div>
   )
 }
@@ -88,9 +86,7 @@ export function FieldSchool({ ui }: { ui: UI }) {
     <div className="schoolLayout">
       <div className="schoolDesk panel">
         <aside className="schoolRoster">
-          <h3>
-            Personnel <span>{c.team.length}</span>
-          </h3>
+          <h3>Personnel</h3>
           {c.team.map((t) => {
             const pupil = teaching(c, t)
             const session = t.course && forecastLesson(c, t, t.course)
@@ -112,7 +108,7 @@ export function FieldSchool({ ui }: { ui: UI }) {
                               ? 'Setback · Review'
                               : t.prepared?.length
                                 ? t.prepared.length + ' prepared'
-                                : 'Available'}
+                                : ''}
                   </small>
                 </div>
               </button>
@@ -130,7 +126,7 @@ function Student({ s, ui }: { s: Soldier; ui: UI }) {
     f = c.files[s.id]
   const rec = recommendDrill(s, f)
   const [drill, select] = useState<Drill>(ui.student?.id === s.id ? (ui.student.drill ?? rec) : rec)
-  const n = drillNames.filter((d) => grade(recordOf(f, d))).length
+  const prepared = s.prepared?.length ?? 0
   return (
     <>
       <section className="schoolRecord">
@@ -139,7 +135,7 @@ function Student({ s, ui }: { s: Soldier; ui: UI }) {
           <div>
             <h2>{s.name}</h2>
             <small>
-              {f.track} · Age {s.age} · {s.ops} ops · {Math.round(s.fitness)}% fit
+              {f.track} · {Math.round(s.fitness)}% fit
             </small>
           </div>
           <button onClick={() => ui.profile(s.id, 'Development')}>File ↗</button>
@@ -149,9 +145,7 @@ function Student({ s, ui }: { s: Soldier; ui: UI }) {
             {concernText(s.setback)} · {s.setback.left} left. Review {s.setback.drill} ↗
           </button>
         )}
-        <h3>
-          Field drills <span>{n} / 6 learned</span>
-        </h3>
+        <h3>Field drills {prepared > 0 && <span>{prepared}/2 prepared</span>}</h3>
         <div className="schoolRows">
           {drillNames.map((d) => {
             const p = recordOf(f, d),
@@ -161,11 +155,9 @@ function Student({ s, ui }: { s: Soldier; ui: UI }) {
               ? 'Prepared'
               : s.course?.drill === d
                 ? 'In class'
-                : level
-                  ? 'On file'
-                  : d === rec
-                    ? 'Suggested'
-                    : ''
+                : !level && d === rec
+                  ? 'Suggested'
+                  : ''
             return (
               <button key={d} aria-pressed={drill === d} onClick={() => select(d)}>
                 <div>
@@ -175,36 +167,20 @@ function Student({ s, ui }: { s: Soldier; ui: UI }) {
                     {status && ' · ' + status}
                   </small>
                 </div>
-                <div className="schoolMeter">
-                  <i style={{ width: (p?.points ?? 0) + '%' }} />
-                </div>
-                <div>
-                  {level ? stages[level] : (p?.points ?? 0) + '/100'}
-                  {level > 0 && <small>{p?.uses} ops</small>}
-                </div>
+                {level ? (
+                  <span>{stages[level]}</span>
+                ) : (
+                  <div className="schoolMeter" title={(p?.points ?? 0) + '/100'}>
+                    <i style={{ width: (p?.points ?? 0) + '%' }} />
+                  </div>
+                )}
               </button>
             )
           })}
         </div>
-        {!!s.prepared?.length && (
-          <div className="readyDrills">
-            <small>Prepared at deployment</small>
-            {[0, 1].map((i) => {
-              const slot = s.prepared?.[i]
-              return (
-                <button key={i} disabled={!slot} onClick={() => slot && select(slot.drill)}>
-                  {i + 1} · {slot?.drill ?? 'Empty'}
-                </button>
-              )
-            })}
-          </div>
-        )}
       </section>
       <section className="schoolLesson">
-        <h3>
-          {drill}
-          <span>{stages[grade(recordOf(f, drill))]}</span>
-        </h3>
+        <h3>{drill}</h3>
         <p>{drills[drill].effect}</p>
         {grade(recordOf(f, drill)) ? (
           <Mastery ui={ui} s={s} drill={drill} />
@@ -236,47 +212,36 @@ function Mastery({ ui, s, drill }: Props) {
     <>
       <div className="schoolOrigin">
         <b>{p.origin}</b>
-        <small>
-          {p.sessions} {p.sessions === 1 ? 'class' : 'classes'} · {p.uses} independent{' '}
-          {p.uses === 1 ? 'use' : 'uses'}
-        </small>
-        {coach && (
-          <button onClick={() => ui.profile(coach.id, 'Development')}>Mentor · {coach.name} ↗</button>
-        )}
-        {coach && ui.c.team.includes(coach) && (
-          <small>
-            When deployed together, {last(coach)} can still prompt {last(s)} if pressure disrupts this
-            drill.
-          </small>
-        )}
+        {coach && <button onClick={() => ui.profile(coach.id, 'Development')}>Mentor’s file ↗</button>}
       </div>
-      <div className="schoolSteps">
-        {[0, 2, 4].map((n, i) => (
-          <span key={n} className={p.uses >= n ? 'achieved' : ''}>
-            {stages[i + 1]}
-            <small>{n ? n + ' ops' : '100 pts'}</small>
-          </span>
-        ))}
-      </div>
-      <p>
-        {grade(p) === 3
-          ? 'Can teach this drill regardless of attribute grade.'
-          : 'Using a prepared drill on separate deployments builds reliability under pressure. Four uses qualify him to teach it.'}
-      </p>
+      {grade(p) < 3 && (
+        <div className="schoolSteps">
+          {[0, 2, 4].map((n, i) => (
+            <span key={n} className={p.uses >= n ? 'achieved' : ''}>
+              {stages[i + 1]}
+              {p.uses < n && (
+                <small>
+                  {p.uses}/{n} ops
+                </small>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
       {lastUse && (
         <div className="schoolLast">
           <small>
-            Last applied · {lastUse.name} · {date(lastUse.day)}
+            Last used · {lastUse.name} · {date(lastUse.day)}
           </small>
           {action && report && (
             <button onClick={() => ui.watchLesson(report, s.id, action)}>
-              Watch {timecode(action.time)} ↗
+              Watch {clock(action.time)} ↗
             </button>
           )}
         </div>
       )}
       {s.setback?.drill === drill && (
-        <p className="schoolGold">Using this drill in the field can resolve his setback.</p>
+        <p className="schoolGold">Using it in the field can resolve his setback.</p>
       )}
       {ready ? (
         <button className="secondary" onClick={() => change()}>
@@ -288,7 +253,7 @@ function Mastery({ ui, s, drill }: Props) {
         </button>
       ) : (
         <>
-          <small>Both slots are full. The replaced drill stays on file.</small>
+          <small>Both slots are full.</small>
           {s.prepared!.map((p) => (
             <button className="secondary" key={p.drill} onClick={() => change(p.drill)}>
               Replace {p.drill}
@@ -319,14 +284,6 @@ function CoursePlan({ ui, s, drill }: Props) {
   const absent = mentor != null && !instructors.some((t) => t.id === mentor)
   return (
     <>
-      {book?.last && (
-        <small>
-          <b>Last progress</b> · {book.last}
-        </small>
-      )}
-      <small>
-        <b>Field experience</b> · {drills[drill].evidence}
-      </small>
       {pupil ? (
         <>
           <div className="schoolOrigin">
@@ -355,30 +312,11 @@ function CoursePlan({ ui, s, drill }: Props) {
                 <option key={t.id} value={t.id} disabled={!!r}>
                   {t.name}
                   {c.files[t.id].elite ? ' ★ Elite' : ''} · {rating(t, drills[drill].skill)}
-                  {r ? ' · ' + r : ' · ' + teachingStyle(t)}
+                  {r && ' · ' + r}
                 </option>
               ))}
             </select>
           </div>
-          {v ? (
-            <div className="schoolTeacher">
-              <Avatar s={v} />
-              <div>
-                <b>
-                  {style} · +{mentorBonus} coaching
-                </b>
-                <small>
-                  {style === 'Patient'
-                    ? 'Helps sensitive or shaken students.'
-                    : style === 'Demanding'
-                      ? 'Expects high fitness and morale.'
-                      : 'Practises the same steps consistently.'}{' '}
-                  {c.files[v.id].school?.taught ?? 0}{' '}
-                  {c.files[v.id].school?.taught === 1 ? 'lesson' : 'lessons'} taught.
-                </small>
-              </div>
-            </div>
-          ) : null}
           <div className="schoolPace">
             {(Object.keys(workloads) as Pace[]).map((key) => (
               <button key={key} aria-pressed={pace === key} onClick={() => setPace(key)}>
@@ -396,6 +334,14 @@ function CoursePlan({ ui, s, drill }: Props) {
                   : (book?.points ?? 0) + ' → ' + ((book?.points ?? 0) + points) + '/100'}
               </b>
             </div>
+            {v && (
+              <div>
+                <span>Coaching</span>
+                <b>
+                  {style} · +{mentorBonus}
+                </b>
+              </div>
+            )}
             <div>
               <span>Fitness</span>
               <b>
@@ -406,14 +352,11 @@ function CoursePlan({ ui, s, drill }: Props) {
               {reason || availability || 'About ' + days + (days === 1 ? ' class' : ' classes')}
             </small>
           </div>
-          {(availability || reason) && <small>Resumes when eligible. No charge while paused.</small>}
           {request?.promised && request.kind === 'Study' && (
             <small className="schoolGold">
               {request.skill === drills[drill].skill
                 ? 'One completed class fulfils the promise.'
-                : 'Promised training in ' +
-                  request.skill +
-                  '. Choose a matching drill or attribute training.'}
+                : 'Promised training in ' + request.skill + '. This drill does not count.'}
             </small>
           )}
           {request?.promised && request.kind === 'Rest' && (
@@ -435,15 +378,15 @@ function CoursePlan({ ui, s, drill }: Props) {
               {cash(cost)}/class
             </button>
           )}
-          <small>
-            {same ? 'Enrolled. Advance the day to train. ' : ''}
-            {v ? 'Both must stay at base for class.' : 'Deployment pauses training.'}
-          </small>
+          {v && <small>Both must stay at base. Teaching slows the mentor’s recovery.</small>}
         </>
       )}
     </>
   )
 }
+// Leave the drill's own provenance and priority score to the event it came from.
+const effect = (detail: string) =>
+  detail.replace(/^(Trained|Proven|Instructor) · .*? \d{4}\. /, '').replace(/ Priority \+\d+\.$/, '')
 function LearningLog({ ui, s }: { ui: UI; s: Soldier }) {
   const f = ui.c.files[s.id],
     school = f.school
@@ -461,7 +404,7 @@ function LearningLog({ ui, s }: { ui: UI; s: Soldier }) {
       (t.lessons ?? []).map((e) => ({
         day: t.day,
         title: e.kind + ' · ' + e.drill,
-        detail: t.name + ' / ' + timecode(e.time) + ' · ' + e.detail,
+        detail: t.name + ' · ' + effect(e.detail),
         lesson: e,
       })),
     ),
@@ -478,14 +421,14 @@ function LearningLog({ ui, s }: { ui: UI; s: Soldier }) {
       })),
     ),
   ].sort((a, b) => b.day - a.day)
+  const students = Object.entries(school?.students ?? {})
+  if (!rows.length && !students.length) return null
   return (
     <details className="fieldNotes">
-      <summary>Learning &amp; teaching record</summary>
+      <summary>{students.length ? 'Learning & teaching record' : 'Learning record'}</summary>
       <div className="schoolBelow">
         <section className="panel">
-          <h3>
-            Learning record <span>{rows.length} entries</span>
-          </h3>
+          {students.length > 0 && <h3>Learning</h3>}
           {rows.slice(0, all ? undefined : 5).map((e, i) => {
             const lesson = e.lesson
             const r = lesson && lessonReport(ui, e.day)
@@ -498,7 +441,7 @@ function LearningLog({ ui, s }: { ui: UI; s: Soldier }) {
                 </div>
                 {r && lesson && (
                   <button
-                    title={'Watch ' + e.title + ' at ' + timecode(lesson.time)}
+                    title={'Watch ' + e.title + ' at ' + clock(lesson.time)}
                     onClick={() => ui.watchLesson(r, s.id, lesson)}
                   >
                     Watch ↗
@@ -513,42 +456,35 @@ function LearningLog({ ui, s }: { ui: UI; s: Soldier }) {
             </button>
           )}
         </section>
-        <section className="panel">
-          <h3>
-            Teaching record
-            <span>
-              {school?.taught ?? 0} {school?.taught === 1 ? 'lesson' : 'lessons'}
-            </span>
-          </h3>
-          <p>
-            <b>{teachingStyle(s)} tutor</b> · Leadership {s.stats.Leadership}/20
-          </p>
-          <small>Teaching slows fitness recovery.</small>
-          {Object.entries(school?.students ?? {}).map(([id, count]) => {
-            const v = memberById(ui.c, +id)!
-            const studies = drillNames.filter((d) => recordOf(ui.c.files[v.id], d)?.teacher === s.id)
-            return (
-              <button
-                className="schoolStudent"
-                key={id}
-                onClick={() => (ui.c.team.includes(v) ? ui.train(v.id, studies[0]) : ui.profile(v.id))}
-              >
-                <Avatar s={v} />
-                <div>
-                  {v.name} · {count} {count === 1 ? 'lesson' : 'lessons'} ↗
-                  {studies.map((d) => {
-                    const p = recordOf(ui.c.files[v.id], d)!
-                    return (
-                      <small key={d}>
-                        {d} · {grade(p) ? stages[grade(p)] + ' · ' + p.uses + ' ops' : p.points + '/100'}
-                      </small>
-                    )
-                  })}
-                </div>
-              </button>
-            )
-          })}
-        </section>
+        {students.length > 0 && (
+          <section className="panel">
+            <h3>Teaching</h3>
+            {students.map(([id, count]) => {
+              const v = memberById(ui.c, +id)!
+              const studies = drillNames.filter((d) => recordOf(ui.c.files[v.id], d)?.teacher === s.id)
+              return (
+                <button
+                  className="schoolStudent"
+                  key={id}
+                  onClick={() => (ui.c.team.includes(v) ? ui.train(v.id, studies[0]) : ui.profile(v.id))}
+                >
+                  <Avatar s={v} />
+                  <div>
+                    {v.name} · {count} {count === 1 ? 'lesson' : 'lessons'} ↗
+                    {studies.map((d) => {
+                      const p = recordOf(ui.c.files[v.id], d)!
+                      return (
+                        <small key={d}>
+                          {d} · {grade(p) ? stages[grade(p)] : p.points + '/100'}
+                        </small>
+                      )
+                    })}
+                  </div>
+                </button>
+              )
+            })}
+          </section>
+        )}
       </div>
     </details>
   )
