@@ -465,3 +465,12 @@ test('a quoted fee always matches the job, also after an agreed second day', () 
   }
   assert.ok(checked > 10)
 })
+
+test('a soldier whose next leg grazes a wall finds another way', () => {
+  // Hayes took this corner a hand's breadth early and stood there for the rest of the job.
+  const plan = contract('Search and rescue', 308, { rescue: true, defend: false, count: 0 })
+  plan.recovery = planRecovery(plan)
+  const b = new Battle(plan, campaignRules)
+  run(b, recoveryLimit(plan) + 1)
+  assert.equal(b.outcome, 'Secured')
+})
