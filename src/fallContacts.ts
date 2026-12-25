@@ -9,7 +9,7 @@ export type Contact = (p: Vec, radius: number) => Vec | undefined
 
 // Capture contact geometry in simulation time. The visual solver can then
 // run at a higher frequency, including after a seek or a skipped frame.
-export const settleTime = 1.5
+export const settleTime = 2.6
 const frequency = 20
 type Track = { unit: Unit; start: number; frames: (Contact | undefined)[] }
 const active = new WeakMap<Battle, Set<Track>>()

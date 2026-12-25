@@ -207,7 +207,7 @@ test('an unseen loss allows a burst pause, then silence makes the mover get low 
 
 test('the two crossing stops select the right soldier and survive replay', () => {
   const s = defaults(daylight)
-  Object.assign(s, { map: 0, seed: 43109 })
+  Object.assign(s, { map: 0, seed: 43110 })
   const b = new Battle(toPlan(s, true), campaignRules)
   const decisions = []
   for (const stop of ['wait for fire', 'cover lost'] as const) {

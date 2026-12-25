@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { storey, inside } from '../src/arena'
 import { daylight, Environment, smokePosition } from '../src/environment'
-import { floorView, nextFloor } from '../src/floors'
+import { floorOf, floors, floorView, nextFloor } from '../src/floors'
 import { currentRules } from '../src/model'
 import { occurred, terrainActor } from '../src/review'
 import { defaults, toPlan } from '../src/scenario'
@@ -11,27 +11,45 @@ import { Battle, hz, resume, type TerrainEvent } from '../src/sim'
 const village = () => toPlan({ ...defaults(daylight), map: 0 })
 const nightRain = { light: 'Night', weather: 'Rain' } as const
 
-test('automatic floors follow the selected soldier without exposing contacts through a deck', () => {
+test('one switch opens every house at the same level and never hides a man without a marker', () => {
   const b = new Battle(village())
   const [ground, upper] = b.allies
   const enemy = b.units.find((u) => u.side)!
   Object.assign(ground, { x: 30, y: 35 })
   Object.assign(upper, { x: 30, y: 35, lift: storey })
   Object.assign(enemy, { x: 31, y: 35, lift: storey })
-  const house = b.paths.stairs.find((s) => inside(s.home, ground))!.home
-  const below = floorView(b, 'Auto', ground, upper)
-  assert.ok(!below.above.has(house) && below.shown.includes(ground))
-  assert.ok(!below.shown.includes(upper) && !below.shown.includes(enemy))
-  assert.equal(below.hidden.get(house), 1)
-  const above = floorView(b, 'Auto', undefined, upper)
-  assert.ok(above.above.has(house) && !above.shown.includes(ground))
-  assert.ok(above.shown.includes(upper) && above.shown.includes(enemy))
-  const manual = floorView(b, '2F', ground)
-  assert.ok(manual.shown.includes(upper) && !manual.shown.includes(enemy))
-  assert.ok(!floorView(b, 'Ground').shown.includes(upper))
-  assert.equal(nextFloor(nextFloor(nextFloor('Auto'))), 'Auto')
-  assert.ok(floorView(b, '2F').shown.includes(b.allies[3]))
+  const homes = b.paths.stairs.map((s) => s.home)
+  const below = floorView(b, 'Ground', ground)
+  assert.equal(below.above.size, 0)
+  assert.ok(below.shown.includes(ground) && !below.shown.includes(upper))
+  // A contact this observer can't see is not given away by a marker either.
+  assert.ok(below.away.includes(upper) && !below.away.includes(enemy) && !below.shown.includes(enemy))
+  const above = floorView(b, '2F')
+  assert.ok(homes.every((h) => above.above.has(h)))
+  assert.ok(above.shown.includes(upper) && above.shown.includes(enemy) && !above.shown.includes(ground))
+  assert.ok(above.away.includes(ground))
+  assert.ok(above.shown.includes(b.allies[3]))
+  // Who stands where, or is selected, never changes which houses are open.
+  Object.assign(upper, { lift: 0 })
+  assert.equal(floorView(b, 'Ground').above.size, 0)
+  assert.ok(homes.every((h) => floorView(b, '2F').above.has(h)))
+  assert.deepEqual([...floors], ['Ground', '2F'])
+  assert.equal(nextFloor(nextFloor('Ground')), 'Ground')
+  assert.deepEqual([floorOf(ground), floorOf({ x: 0, y: 0, lift: storey })], ['Ground', '2F'])
   assert.equal(b.tick, 0)
+})
+
+test('a raised floor covers the ground behind the house on the map but not in the orbit view', () => {
+  const b = new Battle(village())
+  const { home } = b.paths.stairs[0]
+  const u = b.allies[0]
+  Object.assign(u, { x: home.x + home.w / 2, y: home.y - 1, lift: 0 })
+  assert.ok(floorView(b, 'Ground', undefined, { flat: true }).shown.includes(u))
+  const map = floorView(b, '2F', undefined, { flat: true })
+  assert.ok(map.away.includes(u) && !map.shown.includes(u))
+  assert.ok(floorView(b, '2F').shown.includes(u))
+  u.y = home.y + home.d + 1
+  assert.ok(floorView(b, '2F', undefined, { flat: true }).shown.includes(u))
 })
 
 test('rain and fog affect only the exposed portion of a sight line', () => {

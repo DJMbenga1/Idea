@@ -2,6 +2,7 @@ import { original } from './bounds'
 import { wornYard } from './millYard'
 import type { FloorView } from './floors'
 import { random } from './model'
+import { reveal } from './reveal'
 import type { Environment } from './environment'
 import { elevation } from './arena'
 import type { Battle } from './sim'
@@ -104,16 +105,19 @@ function gravelTile() {
   }
   return { gravel: tile, dust, litter }
 }
+// Feed pixels per metre at which gravel and grass start to show.
+export const surfaceFrom = 10
 export function surfaceDetail(g: Context, map: number, env?: Environment) {
   const grid = env?.bounds ?? original
   const { gravel, dust, litter } = (tiles ??= gravelTile())
+  const near = g.getTransform().a
   const pattern = g.createPattern(gravel, 'repeat')!
   pattern.setTransform(new DOMMatrix().scale(0.0057, 0.0057))
   g.save()
   const grit = g.createPattern(dust, 'repeat')!
   grit.setTransform(new DOMMatrix().scale(0.0057, 0.0057))
   g.fillStyle = grit
-  g.globalAlpha = Math.min(0.8, (g.getTransform().a - 24) / 90)
+  g.globalAlpha = Math.min(0.8, (near - surfaceFrom) / 90 + 0.12 * reveal(near, surfaceFrom, 30))
   g.fillRect(grid.left, (grid.top * 5) / 7, grid.width, (grid.height * 5) / 7)
   // Don't grow grass through the raised floors or the paved mill yard.
   const exclude = (x: number, y: number, w: number, d: number) => {
@@ -135,7 +139,7 @@ export function surfaceDetail(g: Context, map: number, env?: Environment) {
     leaves.setTransform(new DOMMatrix().scale(0.009, 0.0064))
     g.fillStyle = leaves
     g.save()
-    g.globalAlpha = Math.min(0.78, (g.getTransform().a - 24) / 42)
+    g.globalAlpha = 0.78 * reveal(near, surfaceFrom, 56)
     g.fillRect(grid.left, (grid.top * 5) / 7, grid.width, (grid.height * 5) / 7)
     g.restore()
   }

@@ -1,5 +1,6 @@
 import { altitude, type Point } from './arena'
 import { inObjective } from './routeBattle'
+import { fieldZoom } from './camera'
 import { clamp } from './model'
 import type { Battle, Unit } from './sim'
 
@@ -61,7 +62,8 @@ export function direct(b: Battle, previous?: Cut): Cut | undefined {
 }
 
 export function composition(b: Battle, shot: Cut) {
-  const { subject: u, partner: v, zoom } = shot
+  const { subject: u, partner: v } = shot
+  const zoom = Math.min(shot.zoom, fieldZoom)
   const y = (p: Point) => ((p.y - altitude(b.terrain, p) - 1) * 5) / 7
   if (!v) return { x: u.x + Math.cos(u.face) * 1.4, y: y(u) + Math.sin(u.face), zoom }
   return {

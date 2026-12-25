@@ -182,7 +182,7 @@ test('blackout changes AI visibility and field lights on the same tick, preservi
   const env = b.environment!
   const target = { x: 38, y: 35 }
   const from = { x: 36, y: 35 }
-  const lights = () => fieldLights(env, floorView(b, 'Auto'), b.time, from)
+  const lights = () => fieldLights(env, floorView(b, 'Ground'), b.time, from)
   const sight = () => env.visibility(from, target, 1.6, 1.25, b.time, [])
   const lit = sight()
   assert.ok(lights().some((v) => v.color === 0xffa34e))

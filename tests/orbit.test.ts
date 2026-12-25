@@ -6,7 +6,7 @@ import { OrthographicCamera, Vector3 } from 'three'
 import { altitude, storey, type Box } from '../src/arena'
 import { TrackingShot, type Camera } from '../src/camera'
 import { daylight } from '../src/environment'
-import { floorView } from '../src/floors'
+import { floorOf, floorView } from '../src/floors'
 import { bearing, cutHeight, initialAngles, orbitCenter, orbitView, sweep, turn } from '../src/orbit'
 import { plume } from '../src/orbitEffects'
 import { defaults, toPlan } from '../src/scenario'
@@ -74,7 +74,7 @@ test('orbit stays on Cole through a stair climb, including an upper floor cut an
     if (i < 498) continue
     if (i === 498) assert.ok(u.stair)
     shot.frame(b, u, b.time, cam, 20, 'Orbit', true, options)
-    assert.ok(floorView(b, 'Auto', u, u).shown.includes(u))
+    assert.ok(floorView(b, floorOf(u), u).shown.includes(u))
     const p = cam.orbit!.project(u.x, u.y, altitude(b.terrain, u) + 1)
     assert.ok(Math.hypot(p.x, p.y) < 0.72)
   }

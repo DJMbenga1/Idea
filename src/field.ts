@@ -1,3 +1,4 @@
+import { reveal } from './reveal'
 import { soundPath, stepRange } from './acoustics'
 import { levelLabel, sameLevel } from './evidence'
 import { activeCall, taskName } from './cooperation'
@@ -227,7 +228,9 @@ function perimeterMap(
     g.fillStyle = tint + (v === selected ? '42' : '27')
     g.fill()
     g.stroke()
-    if (scale > 13 || v === selected) {
+    const naming = v === selected ? 1 : reveal(scale, 9, 15)
+    if (naming) {
+      g.globalAlpha *= naming
       g.translate(end.x, sy(end))
       g.scale(1 / scale, 1 / scale)
       const label = last(v.s).toUpperCase() + ' · ' + bearing(b.center, point)
@@ -253,7 +256,8 @@ export function annotate(
   if (u.mind.perimeter && !u.down) perimeterMap(g, b, u, scale, sy, perception)
   const y = sy(u)
   g.save()
-  const r = Math.max(1.92, 11 / scale)
+  // Draw the ring in around the boots up close, clear of the soldier's surroundings.
+  const r = Math.max(1.92 - 0.87 * reveal(scale, 40, 85), 11 / scale)
   g.lineWidth = 1.9 / scale
   g.strokeStyle = cyan
   g.beginPath()

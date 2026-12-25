@@ -7,6 +7,7 @@ import { alarm as startle, checkNerve, takingRefuge } from './human'
 import { shareMagazine } from './feed'
 import { inCommand, updateSquad } from './squad'
 import { observeFire, takeFire, underFire } from './firePressure'
+import { staysLow, watched } from './lowWalk'
 import { duckBack } from './duckBack'
 import { checkCover, shotHeight } from './posture'
 import { clear, distance, sight, type Point } from './arena'
@@ -78,9 +79,6 @@ export function turn(u: Unit, point: Point | undefined, dt: number, scanning = f
   u.face += clamp(delta, -step, step)
   return Math.abs(delta) <= step + 0.001
 }
-
-const watched = (b: Battle, u: Unit, seconds: number) =>
-  u.mind.contacts.some((c) => c.source === 'Sight' && b.time - c.at < seconds)
 
 export function think(b: Battle, u: Unit) {
   const now = b.time,
@@ -185,6 +183,7 @@ export function think(b: Battle, u: Unit) {
     // Badly hurt men do not stand about.
     if (next === 'Standing' && !u.moving && gravity(u) >= 0.3) next = 'Crouching'
     if (title === 'Overwatch' && next === 'Standing') next = 'Crouching'
+    if (next === 'Standing' && !peek && staysLow(b, u)) next = 'Crouching'
     // Shooting back from where he lies.
     if (
       best &&

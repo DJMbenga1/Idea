@@ -130,8 +130,8 @@ test('survey precision improves without sharing patrol coordinates with live obs
       exact.every((p) => areas.some((q) => Math.abs(p.x - q.x) <= 10 && Math.abs(p.y - q.y) <= 10)),
   )
   assert.deepEqual(exact, b.units.filter((u) => u.side && !u.reserve).map(xy))
-  assert.ok(floorView(b, 'Auto', undefined, undefined, true).shown.every((u) => !u.side))
-  assert.ok(floorView(b, 'Auto').shown.some((u) => u.side))
+  assert.ok(floorView(b, 'Ground', undefined, { squadView: true }).shown.every((u) => !u.side))
+  assert.ok(floorView(b, 'Ground').shown.some((u) => u.side))
   const rerolled = structuredClone(b.plan)
   rerolled.mission.seed += 123
   assert.notDeepEqual(patrolSurvey(new Battle(rerolled, campaignRules), 2), exact)

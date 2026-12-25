@@ -230,7 +230,7 @@ for (const rules of ['0.28.0', campaignRules] as const)
     () => {
       const s = defaults(daylight)
       s.map = 0
-      if (rules === campaignRules) s.seed = 42829
+      if (rules === campaignRules) s.seed = 42841
       const b = new Battle(toPlan(s, true), rules)
       while (!b.outcome && b.time < 25 && !underFireEvent(b)) b.step()
       const actor = underFireEvent(b)

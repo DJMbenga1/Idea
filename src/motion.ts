@@ -1,3 +1,4 @@
+import { crouchRevision } from './lowWalk'
 import { running } from './instinct'
 import { marchingEffort } from './momentum'
 import { footfall } from './footfalls'
@@ -49,7 +50,15 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number, dash: boo
     ((u.eyes?.left ?? u.s.sight?.left ?? 0) >= 0.72 && (u.eyes?.right ?? u.s.sight?.right ?? 0) >= 0.72
       ? 0.55
       : 1) *
-    (u.stance === 'Prone' ? 0.2 : u.stance === 'Crouching' ? 0.62 : dash ? 1.65 : 1) *
+    (u.stance === 'Prone'
+      ? 0.2
+      : u.stance === 'Crouching'
+        ? b.revision >= crouchRevision
+          ? 0.76
+          : 0.62
+        : dash
+          ? 1.65
+          : 1) *
     (u.mind.lifelike && u.previousStance === 'Prone' && u.stance !== 'Prone'
       ? 0.15 + 0.85 * stanceProgress(u, b.time)
       : 1) *

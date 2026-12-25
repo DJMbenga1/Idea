@@ -963,7 +963,7 @@ for (const [rules, cases] of [
       [1, 4, 'Demolition raid'],
       [4, 5, 'Supply drop'],
       [15, 8, 'Signal hunt'],
-      [3, 11, 'Road interception'],
+      [2, 11, 'Road interception'],
     ],
   ],
 ] as const) {

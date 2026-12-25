@@ -43,9 +43,23 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 [Campaign progression audit and balance notes](PROGRESSION.md)
 
+## Combat v0.42.0 · Keeping low
+
+**A steadier picture.** The map zoom and the cinema lens stop before a soldier outgrows the camera feed, so the picture keeps its coarse 1986 raster. Puddles, prints, rubble, names and other fine detail fade in with distance instead of switching on and off.
+
+**Two floors, no guessing.** The floor switch has two settings, **Ground** and **2F**. It cuts every house at the same height, and no building opens or closes because someone walked past. Upper rooms stand on a visible ground-floor wall, and stairs look the same at every zoom. A small arrow marks a soldier on the other level.
+
+**Crouching.** A man who has seen, heard or been shot at by somebody nearby bends low between running and lying flat. He crouches on the move, takes the last steps into cover low, and drops to a knee when he halts in the open. A crouched walk is a little quicker than before, at about three quarters of normal pace. Running to cover, breaking off and long advances are still done upright.
+
+**Movement.** Steps lengthen with speed. A runner leans forward, kicks his heels up and carries the rifle across his chest. A crouched man walks bent over his knees with his head up.
+
+**Falls.** Legs give way first. Backs bend, knees fold one way only, and a blast throws the whole body. A body rolls until it comes to rest instead of stopping after a second and a half, and nobody is left sitting upright without a wall behind him.
+
+Saved battles and replays keep their own combat rules, and show the new camera, animation and falls. Choose **Simulation → v0.41.0** for the earlier habits.
+
 ## Combat v0.41.0 · Human instincts
 
-**In the field.** New battles use v0.41.0. Both sides follow the same rules, and nobody gets to know more than he has seen, heard or been told.
+**In the field.** From v0.41.0, both sides follow the same rules, and nobody gets to know more than he has seen, heard or been told.
 
 **Instinct.** A live grenade gets a shout. Men who see it or hear the shout run a few steps, drop flat, or now and then freeze. Burning ground is left at once, and nobody walks back through it. A nearby blast makes everyone duck. The first round out of nowhere takes a moment to understand, longer for a recruit than for a veteran.
 
@@ -1093,7 +1107,7 @@ The 1986 field monitor shows muted colors and fine scanlines. Zoom in to see a s
 - **Controls.** Click a figure or choose a name to change subjects. Use the mouse wheel or **+ / −** for zoom. Press **C** again to restore the instruments, or **0** to reset the camera. **Director** switches between soldiers automatically. The speaker enables spatial voices, gunfire, impacts, nearby footfalls and reloads. The droplet still controls blood and limb loss.
 - **Timeline.** In the Playground and recorded replays, drag to seek or use the five-second rewind and quarter-second step. Events lists shots, injuries, care, terrain interactions, flares, weather changes and weapon actions through the furthest observed tick. The Personal feed adds sightings, sounds, radio messages and decisions from the whole engagement, including entries that rolled out of the Inspector. Rewinding retains the selected soldier. Changing a Playground order after a rewind clears the abandoned future. Live campaign orders remain irreversible.
 - **Animation.** Close-ups show sleeves and trousers bending over the elbows and knees. Boots plant on slopes and individual stair treads. A new stance order starts from the current pose, even halfway through a kneel. The support hand follows the magazine during reloads. Rescuers reach for their patient and grip both shoulders during a drag.
-- **Impacts.** Direction, injury and movement drive the soldier’s reaction. On a fall, the body and rifle meet the ground, nearby cover and other soldiers. The solver tracks nearby obstacles and settles after 1.5 seconds. These visual contacts do not push other soldiers or change hit volumes and results.
+- **Impacts.** Direction, injury and movement drive the soldier’s reaction. On a fall, the body and rifle meet the ground, nearby cover and other soldiers. The solver tracks nearby obstacles and follows the body until it comes to rest, within 2.6 seconds. These visual contacts do not push other soldiers or change hit volumes and results.
 - **Battlefield.** Lamps and drifting flares cast directional shadows in low light. At close range, dust lifts at footfalls and smoke passes in front of and behind the subject. Spent cases and empty magazines bounce and settle. Up to 192 of these items and 160 ground strikes persist per campaign sector alongside wall, roof and rubble damage. Older saves start with empty histories for new effects.
 - **Compatibility.** The Playground Simulation menu includes **v0.8.4**. Earlier recordings keep their stored rules.
 
@@ -1137,7 +1151,7 @@ Open **Playground → Reset setup**. Leave **Belov Mill**, **Day**, **Clear** an
 
 ## v0.8.1 · Floors and visibility
 
-Press **F** on a map with stairs to cycle through **Auto**, **Ground** and **2F**, or click a floor beside the zoom controls. Auto follows the selected soldier inside a building. An arrow counts known soldiers on the other floor. In Perception, switching floors keeps unseen enemies hidden. Select a name in the roster or press **0** to return to Auto.
+Press **F** on a map with stairs to switch between **Ground** and **2F**, or click a floor beside the zoom controls. The switch applies to every building at once. When you follow a soldier, the view changes level with him on the stairs. A small arrow marks each known soldier on the other level. In Perception, switching floors keeps unseen enemies hidden. Press **0** to return to the whole field at ground level.
 
 To follow a squad into Karsk Valley, open **Playground → Reset setup**, choose **Karsk Valley**, **Day** and **Clear**, and keep seed **42822**. Start the battle, pause and use the Inspector playback menu.
 

@@ -2,6 +2,7 @@ import { pools, poolSize, seepage, releases } from './trauma'
 import { gait } from './animation'
 import { elevation, inside, type Point } from './arena'
 import { clamp } from './model'
+import { reveal } from './reveal'
 import type { Battle, Unit } from './sim'
 
 type Transfer = { amount: number; time: number; source: number }
@@ -20,17 +21,17 @@ export function bootprints(b: Battle): readonly Print[] {
 }
 
 // A strike is a crossing of a half-cycle, irrespective of render frequency.
-// The sole is one quarter-stride ahead of the root at touchdown.
+// The sole lands half its ground contact ahead of the root.
 export function footfall(b: Battle, u: Unit, step: number) {
   const env = b.environment
   if (!env || u.stair || u.lift || u.stance === 'Prone') return
-  const { cycle, phase } = gait(u)
+  const { cycle, phase, duty, width } = gait(u)
   const index = Math.floor(2 * phase)
   if (Math.floor(2 * (phase - step / cycle)) === index) return
   const foot = index % 2 ? -1 : 1
-  const advance = cycle * (0.25 - phase + index / 2)
-  const x = u.x + advance * Math.cos(u.heading) - 0.135 * foot * Math.sin(u.face)
-  const y = u.y + advance * Math.sin(u.heading) + 0.135 * foot * Math.cos(u.face)
+  const advance = cycle * (duty / 2 - phase + index / 2)
+  const x = u.x + advance * Math.cos(u.heading) - width * foot * Math.sin(u.face)
+  const y = u.y + advance * Math.sin(u.heading) + width * foot * Math.cos(u.face)
   if (env.homes.some((box) => inside(box, { x, y }))) return
   const wet = env.rain({ x, y })
   // Keep each tread separate. A wet right sole leaves its next mark
@@ -71,6 +72,8 @@ export function printLayer(
 ) {
   const sy = 5 / 7
   const matrix = g.getTransform()
+  const fade = reveal(matrix.a, 6, 16)
+  if (!fade) return
   g.save()
   for (const p of bootprints(b)) {
     const age = time - p.time
@@ -86,7 +89,7 @@ export function printLayer(
     g.translate(p.x, py)
     g.scale(1, sy)
     g.rotate(p.angle)
-    g.globalAlpha = (red ? 0.18 + red * 0.8 : 0.22 + 0.23 * p.wet) * clamp(1 - age / life, 0, 1)
+    g.globalAlpha = (red ? 0.18 + red * 0.8 : 0.22 + 0.23 * p.wet) * clamp(1 - age / life, 0, 1) * fade
     g.fillStyle = red ? '#650909' : '#1f1c10'
     if (red) {
       g.fillRect(-0.053, -0.04, 0.095, red * 0.055)
@@ -96,7 +99,7 @@ export function printLayer(
     for (let i = 0; i < 5; i++)
       g.fillRect(0.03 + i * 0.032, -0.063 + 0.002 * i, 0.021, 0.128 - 0.004 * i)
     if (age < 0.26 && p.wet > 0.1) {
-      g.globalAlpha = (1 - age / 0.26) * p.wet * 0.78
+      g.globalAlpha = (1 - age / 0.26) * p.wet * 0.78 * fade
       g.strokeStyle = '#d1d9c6'
       g.lineWidth = 0.014
       g.beginPath()

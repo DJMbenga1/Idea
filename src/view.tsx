@@ -15,15 +15,17 @@ import { orbitWeather, gunSmoke } from './orbitEffects'
 import type { OrbitView } from './orbit'
 import { printLayer } from './footfalls'
 import { water } from './water'
-import { surfaceDetail, groundDamage } from './surface'
+import { surfaceDetail, surfaceFrom, groundDamage } from './surface'
+import { cutaway, floorBoards } from './cutaway'
+import { reveal } from './reveal'
 import { winds } from './weather'
 import { flareAt, flareLight } from './flare'
 import { flareMarker } from './flareView'
 import { projectedRow } from './groundProjection'
 import { Environment } from './environment'
-import { floorView, type Floor, type FloorView } from './floors'
+import { floorOf, floorView, upstairs, type Floor, type FloorView } from './floors'
 import { lampHeight } from './fieldLight'
-import { cutaway, undergrowth, lighting, weather, yard, frontLine } from './atmosphere'
+import { undergrowth, lighting, weather, yard, frontLine } from './atmosphere'
 import { pickupPoint, convoy, beacon } from './lifeline'
 import { needsAid, urgency, untreatedSeconds } from './triage'
 import { solid } from './tumble'
@@ -55,7 +57,7 @@ import { cameraScale, figureScale, type Figures } from './figures'
 import { missing, limb, offset, mix } from './body'
 import { displayPose } from './playbackPose'
 import { gait } from './animation'
-import { framing, type Camera } from './camera'
+import { fieldZoom, framing, type Camera } from './camera'
 export type { Camera } from './camera'
 
 type Ctx = CanvasRenderingContext2D
@@ -228,7 +230,9 @@ function structureShadow(g: Ctx, b: Box, map: Battle['terrain']) {
       g.lineWidth = width
       g.strokeRect(x, y, w, d)
     }
-    if (m.a > 20)
+    const fade = reveal(m.a, 6, 18)
+    if (fade) {
+      g.globalAlpha = fade
       verge(b, (x, y, size, yaw, grass) => {
         const py = (y - elevation(map, x, y)) * scaleY
         oval(g, '#160e0894', x - size * 0.18, py, size * 0.74, size * 0.38)
@@ -247,6 +251,7 @@ function structureShadow(g: Ctx, b: Box, map: Battle['terrain']) {
           size * 0.29,
         )
       })
+    }
     g.restore()
   }
   const shadow = b.integrity ? '#211b0e29' : '#211b0e77'
@@ -303,7 +308,8 @@ function placeNames(
   avoid: Point[] = [],
   edges?: Bounds,
 ) {
-  // Move a name off a marker or another name. Leave it out if there is no room.
+  // Move a name off a marker or another name. It drops out only when every
+  // row nearby is taken, so names do not blink while the map zooms.
   const taken = avoid.map((p) => {
     const y = project(p)
     return [p.x - size * 1.7, y - size * 1.7, p.x + size * 1.7, y + size * 1.7]
@@ -321,7 +327,7 @@ function placeNames(
     // Keep the whole name on the map.
     const x = edges ? clamp(p.x, edges.left + half, edges.right - half) : p.x
     if (edges && !edges.contains(p, size)) continue
-    const row = [0, -1.3, 1.3, -2.7, 2.7]
+    const row = [0, -1.3, 1.3, -2.7, 2.7, -4.1, 4.1, -5.5, 5.5]
       .map((n) => project(p) + n * size)
       .find((y) =>
         taken.every(
@@ -434,27 +440,7 @@ function landscape(map: number, env?: Environment) {
       d = b.d * scaleY
     if (b.shell) {
       // The floor stays on the map when the roof is lifted for the cutaway.
-      g.fillStyle = '#59432e'
-      g.fillRect(x, y, w, d)
-      const grain = random(Math.floor(x * 415 + y * 832))
-      const rows = Math.ceil(d / 0.19)
-      const board = d / rows
-      for (let row = 0; row < rows; row++) {
-        const top = y + row * board
-        for (let dx = 0; dx < w - 0.001;) {
-          const length = Math.min(w - dx, dx ? 2.91 : 0.6 + grain() * 2.5)
-          g.fillStyle = 'hsl(31 28% ' + (31 + grain() * 13) + '%)'
-          g.fillRect(x + dx, top, length - 0.02, board - 0.019)
-          g.fillStyle = '#ffe1ad55'
-          g.fillRect(x + dx, top, length - 0.02, 0.021)
-          for (let k = 0; k < 10; k++) {
-            g.fillStyle = k % 3 ? '#2c190e43' : '#ffdfaf28'
-            const t = grain() * 0.8
-            g.fillRect(x + dx + t * length, top + board * grain(), length * grain() * (1 - t), 0.019)
-          }
-          dx += length
-        }
-      }
+      floorBoards(g, b, x, y, scaleY)
     } else if (!b.integrity) structureShadow(g, b, map)
     if (b.kind === 'masonry' || b.kind === 'wood') continue
     const spots = b.kind === 'tree' ? 160 : 85
@@ -498,7 +484,8 @@ function paintLandscape(g: Ctx, map: number, env?: Environment) {
   g.drawImage(landscape(map, env), grid.left, grid.top * scaleY, grid.width, grid.height * scaleY)
 }
 function grit(g: Ctx, grid = original) {
-  if (!material.naturalWidth) return
+  const fade = reveal(g.getTransform().a, surfaceFrom, 30)
+  if (!material.naturalWidth || !fade) return
   if (!dirt) {
     dirt = document.createElement('canvas')
     dirt.width = 512
@@ -515,7 +502,7 @@ function grit(g: Ctx, grid = original) {
   g.save()
   g.fillStyle = pattern
   g.globalCompositeOperation = 'soft-light'
-  g.globalAlpha = 0.49
+  g.globalAlpha = 0.49 * fade
   g.fillRect(grid.left, grid.top * scaleY, grid.width, grid.height * scaleY)
   g.restore()
 }
@@ -533,7 +520,7 @@ function ground(
   zone = 'A',
 ) {
   paintLandscape(g, map, env)
-  if (g.getTransform().a > 24) {
+  if (g.getTransform().a > surfaceFrom) {
     grit(g, env?.bounds)
     surfaceDetail(g, map, env)
   }
@@ -545,22 +532,6 @@ function ground(
   if (env) {
     const shown = floors?.shown ?? []
     cutaway(g, env, floors, time)
-    // Lift the roof for visible occupants and nearby soldiers. Hidden enemies
-    // must never change the observer's cutaway.
-    for (const home of env.homes) {
-      if (
-        (floors && floors.mode !== 'Auto') ||
-        inside(home, center, -12) ||
-        env.ruins.some((o) => inside(home, o, -0.01)) ||
-        env.open.some((o) => inside(home, o)) ||
-        shown.some((u) => inside(home, u, -5)) ||
-        home.shell?.[0].roof?.dropped.size ||
-        env.boxes.some((o) => o.part && o.structure && inside(home, o, -0.01))
-      )
-        continue
-      structureShadow(g, home, map)
-      structure(g, home, rng, map)
-    }
     lighting(g, env, time, shown, floors)
   }
   if (!noZone)
@@ -823,8 +794,7 @@ export function pick(
   x: number,
   y: number,
   observer?: Unit,
-  floor: Floor = 'Auto',
-  priority?: Unit,
+  floor: Floor = 'Ground',
   squadView = false,
 ) {
   const rect = el.getBoundingClientRect()
@@ -832,7 +802,7 @@ export function pick(
   const size = figureScale(cam.zoom)
   let closest: Unit | undefined,
     distance = Infinity
-  for (const u of floorView(b, floor, observer, priority, squadView).shown) {
+  for (const u of floorView(b, floor, observer, { squadView, flat: !cam.orbit }).shown) {
     const height =
       u.down && !u.human.surrendered
         ? 0.16
@@ -947,12 +917,14 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
     g.fillStyle = shade
     g.globalAlpha = 0.34 + 0.48 * light
   } else g.fillStyle = 'rgba(23,15,9,' + (0.14 + light * 0.31) + ')'
-  if (g.getTransform().a > 45) {
+  const soft = reveal(g.getTransform().a, 30, 70)
+  if (soft) {
     g.shadowColor = '#140e09a0'
-    g.shadowBlur = Math.min(14, g.getTransform().a * 0.04)
+    g.shadowBlur = soft * Math.min(14, g.getTransform().a * 0.04)
   }
   g.fill()
   g.shadowBlur = 0
+  const near = reveal(g.getTransform().a, 8, 18)
   const dust =
     env &&
     !u.down &&
@@ -961,7 +933,7 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
     !u.stair &&
     u.stance !== 'Prone' &&
     env.rain(u) < 0.3 &&
-    g.getTransform().a > 20 &&
+    near > 0 &&
     !env.homes.some((room) => inside(room, u))
   for (const l of p.limbs) {
     if (gore && missing(u, limb(l.j, 'leg'))) continue
@@ -971,7 +943,7 @@ function shadow(g: Ctx, u: Unit, b: Battle, size: number, time: number, gore: bo
       const step = (gait(u).phase + (l.j < 0 ? 0.5 : 0)) % 1
       if (step < 0.38) {
         const speed = Math.hypot(u.velocity.x, u.velocity.y)
-        g.globalAlpha = (1 - step / 0.38) * Math.min(1, speed / 3)
+        g.globalAlpha = (1 - step / 0.38) * Math.min(1, speed / 3) * near
         puff(g, x, y - step * 0.25, 0.11 + step * 0.56, env.wind, step)
         g.globalAlpha = 1
       }
@@ -1079,7 +1051,7 @@ export function collapseCamera(e: Collapse): Camera {
   return {
     x: x + w / 2,
     y: (y + d / 2 - base - h * 0.43) * scaleY,
-    zoom: Math.min(12, 77 / (w + 5), 42 / ((d + h + 1.4) * scaleY)),
+    zoom: Math.min(fieldZoom, 77 / (w + 5), 42 / ((d + h + 1.4) * scaleY)),
   }
 }
 
@@ -1151,12 +1123,16 @@ function spentAmmo(g: Ctx, fx: Ctx, b: Battle, time: number, floors: FloorView, 
       py + dy - 0.01,
     )
   }
+  const fade = reveal(g.getTransform().a, 8, 20)
+  if (!fade) return
+  g.globalAlpha = fx.globalAlpha = fade
   for (const piece of b.plan.sector?.spent ?? []) draw(...piece)
   for (const e of items(b)) {
     if (time < e.time || (observer && observer.side !== e.side)) continue
     const p = debrisFlight(b.terrain, e, time)
     draw(p.x, p.y, e.lift ?? 0, p.angle, e.magazine, p.z)
   }
+  g.globalAlpha = fx.globalAlpha = 1
 }
 
 function effects(g: Ctx, b: Battle, time: number, floors: FloorView, view?: OrbitView) {
@@ -1255,7 +1231,7 @@ export function draw(
   collapse?: Collapse,
   triageSide?: number,
   cinema = false,
-  floor: Floor = 'Auto',
+  floor: Floor = focus ? floorOf(focus) : 'Ground',
   hearing = false,
   showFront = false,
   squadView = false,
@@ -1267,7 +1243,7 @@ export function draw(
   const scale = Math.min(width / 100, height / 50) * cam.zoom
   const size = figureScale(cam.zoom)
   const markerRise = (u: Unit) => size * scale * (u.stance === 'Prone' ? 0.96 : 1.52) + 5
-  const floors = floorView(b, floor, observer, focus ?? selected, squadView)
+  const floors = floorView(b, floor, observer, { squadView, flat: !cam.orbit })
   const { shown } = floors
   const wetSurface = (g: Ctx, scale: number) => {
     if (b.environment)
@@ -1301,7 +1277,7 @@ export function draw(
       observer,
       paint: (g) => {
         paintLandscape(g, b.map, b.environment)
-        if (g.getTransform().a > 24) {
+        if (g.getTransform().a > surfaceFrom) {
           grit(g, b.bounds)
           surfaceDetail(g, b.map, b.environment)
         }
@@ -1367,19 +1343,13 @@ export function draw(
   if (observer && shown.includes(observer) && !hearing && signal == null)
     field(g, b, observer, scale, (p) => screenY(b, p))
   groundDamage(g, b, !observer, floors)
-  if (g.getTransform().a > 20) printLayer(g, b, time, observer, gore)
-  if (scale > 42) spentAmmo(g, fx, b, time, floors, observer)
+  printLayer(g, b, time, observer, gore)
+  spentAmmo(g, fx, b, time, floors, observer)
   if (!observer || b.environment) stains(g, b, floors)
   if (gore) bloodGround(g, b, time, floors, observer)
   if (b.revision >= 56) drawOrdnanceGround(g, b, time, (x, y, z) => ({ x, y: (y - z) * scaleY }))
   if (b.environment) {
-    weather(
-      fx,
-      b.environment,
-      time,
-      floors,
-      cinema && focus && cam.zoom > 7 ? { back: g, subject: focus } : undefined,
-    )
+    weather(fx, b.environment, time, floors, cinema && focus ? { back: g, subject: focus } : undefined)
     if (showFront) frontLine(overlay, b.environment, b.time, scale)
     if (!cinema && b.environment.flare && !flight && !collapse)
       flareMarker(overlay, b.environment, scale)
@@ -1416,28 +1386,35 @@ export function draw(
   }
   if (!observer) effects(fx, b, time, floors)
   if (gore) bloodAir(fx, b, time, floors, observer)
-  const detailedSmoke = cinema && cam.zoom >= 10
-  if (detailedSmoke) gunSmoke(fx, b, shown, time)
-  if (!cinema)
-    for (const [home, count] of floors.hidden) {
-      const upper = floors.above.has(home)
-      // Keep the count inside the visible room when the eaves leave the frame.
-      const top = (home.y - home.base! - (upper ? storey : 0)) * scaleY
-      const left = cam.x - width / (2 * scale)
-      const right = cam.x + width / (2 * scale)
-      const firstRow = cam.y - height / (2 * scale)
-      if (top + home.d * scaleY < firstRow || home.x + home.w < left || home.x > right) continue
-      const x = clamp(home.x + home.w / 2, left + 42 / scale, right - 42 / scale)
-      const y = Math.max(top, firstRow + 83 / scale)
+  if (cinema) gunSmoke(fx, b, shown, time)
+  // Men on the other level keep a dim marker, so switching floor never loses them.
+  if (!cinema && !flight && !collapse && signal == null && plot == null)
+    for (const u of floors.away) {
+      if (u.down && u.convoyIndex == null && u !== focus && u !== selected) continue
+      const up = upstairs(u)
+      const friend = !observer || observer.side === u.side
       overlay.save()
-      overlay.translate(x, y)
+      overlay.translate(u.x, screenY(b, u))
       overlay.scale(1 / scale, 1 / scale)
-      overlay.fillStyle = '#0a1619ea'
-      overlay.fillRect(-29, -22, 58, 17)
-      overlay.fillStyle = '#a7ece5'
-      overlay.font = '600 11px Terminal, monospace'
-      overlay.textAlign = 'center'
-      overlay.fillText((upper ? '↓ G' : '↑ 2F') + ' · ' + count, 0, -10)
+      overlay.globalAlpha = 0.85
+      overlay.fillStyle = '#0a1619'
+      overlay.fillRect(-9, -7, 18, 14)
+      overlay.strokeStyle = colors[u.side]
+      overlay.lineWidth = 1
+      overlay.strokeRect(-8.5, -6.5, 17, 13)
+      const tip = up ? -4 : 4
+      poly(overlay, colors[u.side], -4.5, -tip * 0.75, 4.5, -tip * 0.75, 0, tip)
+      if (friend && (u === focus || u === selected)) {
+        const name = last(u.s).toUpperCase() + (up ? ' · 2F' : ' · GROUND')
+        overlay.font = '600 11px Terminal, monospace'
+        overlay.textAlign = 'center'
+        const w = overlay.measureText(name).width + 10
+        overlay.globalAlpha = 1
+        overlay.fillStyle = '#0a1619ea'
+        overlay.fillRect(-w / 2, -25, w, 16)
+        overlay.fillStyle = colors[u.side]
+        overlay.fillText(name, 0, -13)
+      }
       overlay.restore()
     }
   if (!cinema && !observer && b.plan.mission.task && !b.crew.length) {
@@ -1477,7 +1454,9 @@ export function draw(
     }
     const places = b.environment?.land?.places
     // Names help from above. Up close they would only cover the fight.
-    if (places && !cinema && cam.zoom < 1.6)
+    const naming = 1 - reveal(cam.zoom, 1.5, 2.6)
+    if (places && naming) {
+      overlay.globalAlpha = naming
       placeNames(
         overlay,
         places,
@@ -1485,6 +1464,8 @@ export function draw(
         (p) => screenY(b, p),
         b.plan.operation?.stops ?? [b.center],
       )
+      overlay.globalAlpha = 1
+    }
     const window = b.plan.operation && !b.outcome ? missionWindow(b) : undefined
     const centerY = screenY(b, b.center)
     const edge = radius * scaleY
@@ -1544,7 +1525,9 @@ export function draw(
       overlay.fillStyle = color
       overlay.fillRect(-6, -1.75, 12, 3.5)
       overlay.fillRect(-1.75, -6, 3.5, 12)
-      if (scale > 15 || active) {
+      const naming = active ? 1 : reveal(scale, 11, 17)
+      if (naming) {
+        overlay.globalAlpha = naming
         const caption = route.toUpperCase() + (active ? ' • PICKUP' : '')
         overlay.font = '600 11px Terminal, monospace'
         overlay.textAlign = 'center'
@@ -1583,7 +1566,7 @@ export function draw(
     overlay.fillText(u.drag.rescue ? '+ COVER' : '+ EVAC', 0, 4)
     overlay.restore()
   }
-  if (!cinema && signal == null && plot == null && selected && shown.includes(selected) && cam.zoom < 6)
+  if (!cinema && signal == null && plot == null && selected && shown.includes(selected))
     annotate(overlay, b, selected, scale, (p) => screenY(b, p), !!observer)
   if (observer && shown.includes(observer) && routeIndex != null)
     routeMap(overlay, observer, scale, (p) => screenY(b, p), routeIndex)
@@ -1615,7 +1598,7 @@ export function draw(
     const x = u.x,
       y = screenY(b, u)
     const age = time - u.lastShot
-    if (!detailedSmoke && age < 1.13 && !u.down) {
+    if (!cinema && age < 1.13 && !u.down) {
       const p = displayPose(b.terrain, u, poseTime).barrel(weapons[u.s.gun].length)
       const mx = x + size * (Math.cos(u.face) * p[0] - Math.sin(u.face) * p[1])
       const my = y + size * scaleY * (Math.sin(u.face) * p[0] + Math.cos(u.face) * p[1] - p[2])
@@ -1634,8 +1617,7 @@ export function draw(
       }
       fx.globalAlpha = 1
     }
-    if (cinema || signal != null || u.down || (observer && u.side !== observer.side && cam.zoom < 6))
-      continue
+    if (cinema || signal != null || u.down || (observer && u.side !== observer.side)) continue
     overlay.save()
     overlay.translate(x, y)
     overlay.scale(1 / scale, 1 / scale)
@@ -1647,14 +1629,18 @@ export function draw(
       overlay.restore()
       continue
     }
-    const crowded = shown.some(
-      (v) =>
-        v !== u &&
-        !v.down &&
-        Math.abs(v.x - u.x) * scale < 73 &&
-        Math.abs(screenY(b, v) - y) * scale < 26,
-    )
-    if (u.lift || u === focus || (!crowded && (scale > 23 || (shown.length <= 5 && width > 610)))) {
+    // A tag fades as its neighbours close in, instead of blinking at one zoom.
+    let naming = shown.length <= 5 && width > 610 ? 1 : reveal(scale, 17, 27)
+    if (u === focus || u.lift) naming = 1
+    else
+      for (const v of shown) {
+        if (v === u || v.down) continue
+        const dx = Math.abs(v.x - u.x) * scale,
+          dy = Math.abs(screenY(b, v) - y) * scale
+        naming = Math.min(naming, Math.max(reveal(dx, 60, 84), reveal(dy, 20, 32)))
+      }
+    if (naming) {
+      overlay.globalAlpha = naming
       const name = last(u.s).toUpperCase() + (u.lift ? (u.stair ? ' · STAIRS' : ' · 2F') : '')
       overlay.textAlign = 'center'
       overlay.font = '600 12px Terminal, monospace'
@@ -1712,7 +1698,7 @@ export function coverCamera(d: CoverDamage): Camera {
   return {
     x: d.x + d.w / 2,
     y: (d.y + d.d / 2 - d.base - d.height / 2) * scaleY,
-    zoom: Math.min(15, 66 / (d.w + 2), 32 / ((d.d + d.height) * scaleY + 1)),
+    zoom: Math.min(fieldZoom, 66 / (d.w + 2), 32 / ((d.d + d.height) * scaleY + 1)),
   }
 }
 

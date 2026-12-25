@@ -1752,7 +1752,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} · Human instincts</option>
+                  <option value={campaignRules}>v{campaignRules} · Keeping low</option>
+                  <option value="0.41.0">v0.41.0 · Human instincts</option>
                   <option value="0.40.0">v0.40.0 · Surveyed ground</option>
                   <option value="0.39.0">v0.39.0 · Grenade blasts</option>
                   <option value="0.38.0">v0.38.0 · Human-like battlefield</option>

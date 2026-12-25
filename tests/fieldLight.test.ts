@@ -12,7 +12,7 @@ const mill = (weather: Conditions['weather'] = 'Rain') =>
 test('practical lighting follows the visible floor and respects opaque cover', () => {
   const b = mill()
   const env = b.environment!
-  const floors = floorView(b, 'Auto')
+  const floors = floorView(b, 'Ground')
   const subject = { x: 36, y: 35 }
   const sample = () => fieldLights(env, floors, 3, subject)
   assert.equal(sample().length, 1)
@@ -26,7 +26,7 @@ test('a parachute flare adds light only while burning and follows the wind', () 
   const b = mill('Clear')
   const env = b.environment!
   const focus = { x: 5.5, y: 35.5 }
-  const sources = (t: number) => fieldLights(env, floorView(b, 'Auto'), t, focus)
+  const sources = (t: number) => fieldLights(env, floorView(b, 'Ground'), t, focus)
   env.flare = { ...focus, start: 0 }
   assert.deepEqual(sources(1.99), [])
   const lit = sources(2)[0]
@@ -63,7 +63,7 @@ test('replaying the rainy mill burst is deterministic and preserves the v0.9.7 e
   const shooter = b.units.find((u) => u.s.id === 1)!
   const shot = shooter.shotLog.at(-1)!
   assert.equal(shot.tick, 547)
-  const floors = floorView(b, 'Auto')
+  const floors = floorView(b, 'Ground')
   const sample = (time: number) => fieldLights(b.environment, floors, time, shooter)
   const flash = sample(b.time).find((p) => p.x === shot.muzzle.x)!
   assert.equal(flash.z, shot.muzzle.z)

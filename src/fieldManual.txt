@@ -44,7 +44,7 @@ whole field.
 - R · Field log or radio traffic
 - T · Triage
 - L · Aim a flare
-- F · Floor: Auto, Ground or 2F
+- F · Floor: Ground or 2F
 - W · Weather front
 - C · Cinema
 

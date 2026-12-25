@@ -4,7 +4,7 @@ import { animatedPose } from '../src/animation'
 import { pose } from '../src/body'
 import { filmEvents, highlights } from '../src/cinema'
 import { daylight } from '../src/environment'
-import { floorView } from '../src/floors'
+import { floorOf, floorView } from '../src/floors'
 import { foliageCluster, grassClump } from '../src/foliage'
 import { campaignRules, type RadioMode } from '../src/model'
 import { pairedAngles, partnerFor, teammates } from '../src/partners'
@@ -96,8 +96,8 @@ test('replaying the same frame restores two independent personal views and the s
   assert.notEqual(pairedAngles(first).yaw, pairedAngles(second, true).yaw)
   const enemy = b.units.find((u) => u.side === 1)!
   a.mind.contacts.push({ ...a.mind.contacts[0], visible: true, id: enemy.s.id })
-  assert.ok(floorView(b, 'Auto', a, a).shown.includes(enemy))
-  assert.ok(!floorView(b, 'Auto', v, v).shown.includes(enemy))
+  assert.ok(floorView(b, floorOf(a), a).shown.includes(enemy))
+  assert.ok(!floorView(b, floorOf(v), v).shown.includes(enemy))
 })
 
 test('teammate selection respects the recorded peer and assignment, including service number zero', () => {

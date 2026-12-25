@@ -1,6 +1,7 @@
 import { elevation, foundation, type Box, type Point } from './arena'
 import { clamp, random } from './model'
 import type { Environment } from './environment'
+import { reveal } from './reveal'
 import { winds } from './weather'
 
 // A branch and its projected shade use the same tape-clock gust.
@@ -62,7 +63,8 @@ function leafShade() {
 
 export function treeShadows(g: CanvasRenderingContext2D, env: Environment, time: number) {
   const m = g.getTransform()
-  if (m.a < 12) return
+  const fade = reveal(m.a, 5, 12)
+  if (!fade) return
   g.save()
   g.scale(1, 5 / 7)
   for (const box of env.boxes) {
@@ -81,7 +83,7 @@ export function treeShadows(g: CanvasRenderingContext2D, env: Environment, time:
       const x = p.x - h * 0.75,
         y = p.y - h * 0.36
       const d = p.size * 1.37
-      g.globalAlpha = 0.37 * env.ambient(time)
+      g.globalAlpha = 0.37 * env.ambient(time) * fade
       g.drawImage((shadow ??= leafShade()), x - d / 2, y - elevation(env, x, y) - d / 2, d, d)
     }
   }

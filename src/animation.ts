@@ -1,4 +1,4 @@
-import { gait, locomotion, stepTarget } from './locomotion'
+import { gait, locomotion, runFraction, stepTarget } from './locomotion'
 export { gait, risers } from './locomotion'
 import { kneel, selfAid } from './aidMotion'
 import { smooth } from './rescue'
@@ -118,6 +118,8 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const { speed, drive } = motion
   const walking = drive * (upright + crouched)
   const crawl = drive * (1 - upright - crouched)
+  const run = u.stair ? 0 : runFraction(speed) * drive * upright
+  const creep = drive * crouched
   const wave = (phase: number, n = 1) =>
     (1 - progress) * Math.sin(before.phase * 2 * Math.PI * n + phase) +
     progress * Math.sin(current.phase * 2 * Math.PI * n + phase)
@@ -137,9 +139,22 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const brace = hit?.part === 'leg' ? side * guard * (upright + crouched) : 0
   // Compress on loading, rise through mid-stance and let the pelvis
   // advance over the support foot. The upper body counters this rotation.
-  const bob = (-0.024 - 0.027 * wave(Math.PI * 0.74, 2)) * walking - 0.041 * Math.abs(favor)
+  const bob =
+    (-0.024 - (0.027 + 0.018 * run) * wave(Math.PI * 0.74, 2)) * walking -
+    0.03 * run -
+    0.041 * Math.abs(favor)
   const lateral = 0.036 * sway - 0.045 * favor - 0.087 * brace
-  const shiftHip: Vec = [0.018 * wave(0, 2) * walking, lateral, bob + walking * crouched * 0.085]
+  const free =
+    !u.aid?.started && !u.drag?.linked && u.human.response?.kind !== 'Frozen' && !u.human.surrendered
+  const weight = free ? clamp((time - u.lastShot) * 5, 0, 1) * (1 - 0.82 * motion.ready) : 0
+  // Off the sights, a crouched walker carries the hips higher and further back,
+  // over boots that stay bent under the body.
+  const hunch = creep * weight
+  const shiftHip: Vec = [
+    0.018 * wave(0, 2) * walking - 0.1 * hunch,
+    lateral,
+    bob + 0.085 * creep + 0.12 * hunch,
+  ]
   let lower = 0
   for (const l of p.limbs) {
     const target = stepTarget(u, motion, u.stance, l.j, weak === l.j)
@@ -190,33 +205,35 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
   const lean = reflex ? reflex.lean * settle : 0
   // Carry load into the direction of travel. An exhausted soldier breathes
   // through the shoulders, with the motion damped when acquiring a target.
-  const free =
-    !u.aid?.started && !u.drag?.linked && u.human.response?.kind !== 'Frozen' && !u.human.surrendered
-  const weight = free ? clamp((time - u.lastShot) * 5, 0, 1) * (1 - 0.82 * motion.ready) : 0
   const carry = walking * weight * clamp(speed / 3, 0, 1) * (0.032 + 0.0022 * loadKg(u))
+  // A runner pitches forward over the leading boot. A crouched man bends well
+  // over his knees and lifts his face, so his back stays below the cover line.
+  const pitched = 0.13 * weight * run + 0.23 * hunch
+  const sunk = 0.035 * weight * run + 0.16 * hunch
   const breath = weight * clamp(u.fatigue / 100, 0, 1) * 0.023 * Math.sin(time * 3.9 + u.slot)
   const shrug = hit?.part === 'arm' ? guard * side : 0
   const fold = hit?.part === 'abdomen' ? 0.082 * guard * (upright + crouched) : 0
-  const counter = weight * (0.039 * rotate + 0.056 * wave(0) * crawl)
+  const counter = weight * ((0.039 + 0.034 * run) * rotate + 0.056 * wave(0) * crawl)
   const react = (v: Vec, strength = 1) =>
     offset(
       shift(v),
       arc[0] +
-        carry * Math.cos(angle) +
+        (carry + pitched) * Math.cos(angle) +
         (duck * 0.042 + fold) * strength +
         Math.cos(dir) * impulse * 0.14 * strength,
       arc[1] +
-        carry * Math.sin(angle) +
+        (carry + pitched * 0.6) * Math.sin(angle) +
         (lean * 0.086 - 0.016 * sway - 0.042 * brace + 0.033 * shrug) * strength +
         Math.sin(dir) * impulse * 0.12 * strength,
       arc[2] +
         breath -
+        sunk -
         (duck * 0.084 + fold) * strength -
         Math.abs(impulse) * 0.05 -
         bob * 0.32 * strength,
     )
   p.shoulders = react(p.shoulders)
-  p.head = react(p.head, 1.4)
+  p.head = offset(react(p.head, 1.4), 0.045 * (weight * run + hunch), 0, -0.02 * hunch)
 
   // Pivot the rifle at the stock. Apply less sway while sighting, and lock
   // the procedural offset out at discharge to meet the recorded muzzle.
@@ -225,6 +242,31 @@ export function animatedPose(terrain: Terrain, u: Unit, time: number): Skeleton 
     weight * (Math.sin(time * 2.6 + u.s.id) * 0.009 - walking * (0.043 + 0.036 * wave(-0.86, 2)))
   const swing = weight * (0.048 * sway + 0.042 * wave(-0.8) * crawl)
   p.barrel = (length, z = 0) => offset(react(barrel(length, z)), 0, length * swing, pitch * length)
+  // Carry the rifle across the chest at a run. It turns as a rigid piece about
+  // the grip and comes back to the shoulder as soon as there is a target.
+  const port = weight * run
+  if (port > 0.001) {
+    const raw = p.barrel
+    const pivot = raw(0.256)
+    const yaw = -(0.72 + 0.1 * sway) * port,
+      rise = (0.52 + 0.07 * wave(0.5, 2)) * port
+    const cy = Math.cos(yaw),
+      sy = Math.sin(yaw),
+      cr = Math.cos(rise),
+      sr = Math.sin(rise)
+    p.barrel = (length, z = 0) => {
+      const q = raw(length, z)
+      const x = q[0] - pivot[0],
+        h = q[2] - pivot[2]
+      const f = x * cr - h * sr
+      const y = q[1] - pivot[1]
+      return [
+        pivot[0] - 0.03 * port + f * cy - y * sy,
+        pivot[1] - 0.035 * port + f * sy + y * cy,
+        pivot[2] - 0.05 * port + x * sr + h * cr,
+      ]
+    }
+  }
   // Bring the cheek to the comb while acquiring the sight picture. Rotate
   // around the muzzle so the stock, sights and both grips move as a rigid
   // assembly. The collision pose and recorded launch point stay independent.

@@ -6,6 +6,17 @@ import { clamp, weapons } from './model'
 
 type Particle = { p: Vec; previous: Vec; radius: number; mobility: number }
 const dt = 1 / 80
+const subtract = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const cross = (a: Vec, b: Vec): Vec => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+]
+const unit = (a: Vec): Vec | undefined => {
+  const n = Math.hypot(...a)
+  return n > 1e-6 ? (a.map((x) => x / n) as Vec) : undefined
+}
 const distance = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 export function collapse(
@@ -18,7 +29,10 @@ export function collapse(
   const particles: Particle[] = []
   const constraints: { a: Particle; b: Particle; min: number; max: number; initial: number }[] = []
   const hit = u.wounds.at(-1)
-  const impulse = hit && start - hit.time < 0.2 ? clamp(hit.severity * 1.2, 0.15, 1.25) : 0
+  const fresh = !!hit && start - hit.time < 0.2
+  // Only bullets record an entry side. A blast throws the whole body.
+  const blast = fresh && hit.entry == null ? clamp(hit.severity, 0, 1.4) : 0
+  const impulse = fresh ? clamp(hit.severity * 1.2, 0.15, 1.25) * (1 + blast * 0.7) : 0
   const dir = (hit?.angle ?? u.face) - u.face
   const c = Math.cos(u.face),
     s = Math.sin(u.face)
@@ -38,11 +52,12 @@ export function collapse(
     carry = 0.72,
     vertical = 0,
   ) {
-    const vx = forward * carry + kick * (0.22 + Math.cos(dir) * impulse)
-    const vy = right * carry + kick * Math.sin(dir) * impulse + spread
+    const thrown = Math.max(kick, blast ? 0.8 : 0)
+    const vx = forward * carry + 0.22 * kick + thrown * Math.cos(dir) * impulse
+    const vy = right * carry + thrown * Math.sin(dir) * impulse + spread
     const node = {
       p: [...p] as Vec,
-      previous: offset(p, -vx * dt, -vy * dt, -vertical * dt),
+      previous: offset(p, -vx * dt, -vy * dt, -(vertical + blast * 0.9) * dt),
       radius,
       mobility,
     }
@@ -55,6 +70,11 @@ export function collapse(
   const hip = particle(initial.hip, 0.16, 0.3, 0.22)
   const chest = particle(initial.shoulders, 0.19, 0.32, 1, struck * 0.18)
   const head = particle(initial.head, 0.134, 0.76, hit?.part === 'head' ? 1.8 : 1.06)
+  // The spine gives a little under load, but a torso never folds flat.
+  const flex = (a: Particle, b: Particle, less: number, more: number) => {
+    const d = distance(a.p, b.p)
+    link(a, b, d * less, d * more)
+  }
   link(hip, chest)
   link(chest, head)
   link(hip, head, 0.6, 0.76)
@@ -102,10 +122,10 @@ export function collapse(
       arm ? -1.2 : -0.18,
     )
     link(hip, thigh)
-    link(chest, thigh)
-    link(shoulder, hip)
+    flex(chest, thigh, 0.88, 1.04)
+    flex(shoulder, hip, 0.88, 1.05)
     link(chest, shoulder)
-    link(shoulder, thigh)
+    flex(shoulder, thigh, 0.8, 1.07)
     link(thigh, knee, 0.438)
     link(knee, boot, 0.433)
     link(thigh, boot, 0.48, 0.869)
@@ -171,22 +191,95 @@ export function collapse(
       previous[i] = p[i] - 0.91 * (v[i] - inward * d[i])
     }
   }
+  // Knees fold one way. The torso supplies the front of the body, so the limit
+  // turns with a casualty who rolls over.
+  const [leftLeg, rightLeg] = limbs[0].j < 0 ? limbs : [limbs[1], limbs[0]]
+  function hinge(strength: number) {
+    const side = subtract(rightLeg.thigh.p, leftLeg.thigh.p)
+    const up = subtract(chest.p, hip.p)
+    const front = unit(cross(side, up))
+    if (!front) return
+    for (const { thigh, knee, boot } of limbs) {
+      const shin = subtract(boot.p, thigh.p)
+      const straight = unit(shin)
+      if (!straight) continue
+      // Part of the front that is square to the leg.
+      const along = dot(front, straight)
+      const bend = unit(front.map((n, k) => n - along * straight[k]) as Vec)
+      if (!bend || Math.abs(along) > 0.93) continue
+      const out = dot(subtract(knee.p, thigh.p), bend)
+      if (out > -0.035) continue
+      const push = (-0.035 - out) * strength
+      for (let k = 0; k < 3; k++) {
+        knee.p[k] += bend[k] * push * 0.6
+        thigh.p[k] -= bend[k] * push * 0.2
+        boot.p[k] -= bend[k] * push * 0.2
+      }
+    }
+  }
   const reset = particles.map(({ p, previous }) => ({
     p: [...p] as Vec,
     previous: [...previous] as Vec,
   }))
-  let frame = 0
+  let frame = 0,
+    still = 0
+  // The last two solved steps, so slow motion glides between them.
+  const drawn = particles.map(({ p }) => ({ from: [...p] as Vec, to: [...p] as Vec }))
   // Position-based dynamics. Project the bone lengths and joint limits,
   // then resolve ground contacts with tangential friction and restitution.
   function step() {
-    const contact = contactAt((frame + 1) * dt)
+    const elapsed = (frame + 1) * dt
+    // Once every joint has come to rest, stay there. A body that is still
+    // sliding keeps going rather than stopping at a fixed time.
+    if (still >= 8) {
+      frame++
+      drawn.forEach((d) => (d.from = d.to))
+      return
+    }
+    const contact = contactAt(elapsed)
+    // Air hardly slows a falling man. Loose limbs lose their last energy on
+    // the ground, so the final roll dies away.
+    const drag =
+      1.9955 - 0.055 * clamp((elapsed - 1.05) / 1.1, 0, 1) - 0.18 * clamp((elapsed - 1.9) / 0.6, 0, 1)
     for (const node of particles) {
       const { p, previous } = node
       node.previous = [...p]
-      node.p = mix(previous, p, node === stock || node === muzzle ? 1.999 : 1.985)
+      node.p = mix(previous, p, node === stock || node === muzzle ? 1.999 : drag)
       node.p[2] -= 9.81 * dt * dt
     }
-    const elapsed = (frame + 1) * dt
+    if (elapsed < 0.3 && upright) {
+      // The legs give way before the body tips. Without this a man falls
+      // like a plank around his boots.
+      const give = (fatal ? 9 : 4.5) * dt * dt
+      for (const l of limbs) l.knee.p[0] += give
+      hip.p[0] -= give * 0.55
+    } else if (elapsed > 0.42) {
+      // Nothing holds a slack body in a sitting or kneeling balance.
+      const height = chest.p[2] - ground(chest.p)
+      if (height > 0.3) {
+        const over = subtract(chest.p, hip.p)
+        const reach = Math.hypot(over[0], over[1])
+        const tip = clamp((height - 0.3) * 6, 0, 1) * 7 * dt * dt
+        const x = reach > 0.04 ? over[0] / reach : Math.cos(dir),
+          y = reach > 0.04 ? over[1] / reach : Math.sin(dir)
+        for (const node of [chest, head, limbs[0].shoulder, limbs[1].shoulder]) {
+          node.p[0] += x * tip
+          node.p[1] += y * tip
+        }
+      }
+      for (const { j, thigh, knee, boot } of limbs) {
+        const raised = knee.p[2] - ground(knee.p) - 0.16
+        if (raised <= 0) continue
+        // A propped knee flops outward, square to the leg.
+        const leg = subtract(boot.p, thigh.p)
+        const n = Math.hypot(leg[0], leg[1]) || 1
+        const flop = clamp(raised * 8, 0, 1) * 8 * dt * dt
+        const side = subtract(rightLeg.thigh.p, leftLeg.thigh.p)
+        const sign = Math.sign((-leg[1] * side[0] + leg[0] * side[1]) * j) || 1
+        knee.p[0] += (-leg[1] / n) * sign * flop
+        knee.p[1] += (leg[0] / n) * sign * flop
+      }
+    }
     const relaxation = clamp(elapsed / 0.16, 0, 1)
     const release = relaxation * relaxation * (3 - 2 * relaxation)
     // A soldier who is still alive can reach briefly with the sound
@@ -213,6 +306,7 @@ export function collapse(
           b.p[k] -= delta * b.mobility
         }
       }
+      hinge(0.45 * release)
       if (contact) {
         for (const { a, b, t, radius } of spans) {
           const d = contact(mix(a.p, b.p, t), radius)
@@ -235,21 +329,34 @@ export function collapse(
       }
     }
     frame++
+    let fastest = 0
+    particles.forEach((node, i) => {
+      drawn[i].from = drawn[i].to
+      drawn[i].to = [...node.p]
+      fastest = Math.max(fastest, distance(drawn[i].from, node.p))
+    })
+    still = elapsed > 0.8 && fastest < 0.12 * dt ? still + 1 : 0
+  }
+  const at = (node: Particle, t: number) => {
+    const d = drawn[particles.indexOf(node)]
+    return t < 1 ? mix(d.from, d.to, t) : ([...d.to] as Vec)
   }
   return (time: number): Skeleton => {
     const age = clamp(time - start, 0, settleTime)
     if (!age) return initial
-    const target = Math.round(age / dt)
+    const target = Math.ceil(age / dt - 1e-6)
+    const t = clamp(1 - (target - age / dt), 0, 1)
     if (target < frame) {
       particles.forEach((node, i) => {
         node.p = [...reset[i].p]
         node.previous = [...reset[i].previous]
+        drawn[i] = { from: [...node.p], to: [...node.p] }
       })
-      frame = 0
+      frame = still = 0
     }
     while (frame < target) step()
-    const a = stock.p,
-      b = muzzle.p
+    const a = at(stock, t),
+      b = at(muzzle, t)
     const turn = clamp(age / 0.59, 0, 1)
     const roll = (turn * turn * (3 - 2 * turn) * Math.PI) / 2
     const yaw = Math.atan2(b[1] - a[1], b[0] - a[0])
@@ -257,17 +364,17 @@ export function collapse(
     const result: Skeleton = {
       angle: initial.angle,
       fall: fallen * fallen * (3 - 2 * fallen),
-      hip: hip.p,
-      shoulders: chest.p,
-      head: head.p,
+      hip: at(hip, t),
+      shoulders: at(chest, t),
+      head: at(head, t),
       limbs: limbs.map((l) => ({
         j: l.j,
-        thigh: l.thigh.p,
-        knee: l.knee.p,
-        boot: l.boot.p,
-        shoulder: l.shoulder.p,
-        elbow: l.elbow.p,
-        hand: l.hand.p,
+        thigh: at(l.thigh, t),
+        knee: at(l.knee, t),
+        boot: at(l.boot, t),
+        shoulder: at(l.shoulder, t),
+        elbow: at(l.elbow, t),
+        hand: at(l.hand, t),
       })),
       barrel: (n, z = 0) =>
         offset(

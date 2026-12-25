@@ -621,7 +621,8 @@ export type Rules =
   | '0.39.0'
   | '0.40.0'
   | '0.41.0'
-export const campaignRules: Rules = '0.41.0'
+  | '0.42.0'
+export const campaignRules: Rules = '0.42.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -667,6 +668,7 @@ export const warfareVersions = {
   '0.39.0': { revision: 64, roles: 4 },
   '0.40.0': { revision: 65, roles: 4 },
   '0.41.0': { revision: 66, roles: 4 },
+  '0.42.0': { revision: 67, roles: 4 },
 } as const
 // From here on soldiers run, flinch, linger and shoot like frightened people.
 // Every behaviour behind this gate leaves earlier recordings untouched.

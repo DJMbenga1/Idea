@@ -3,10 +3,33 @@ import type { Unit } from './sim'
 import { weaponReady, type Stance, type Vec } from './body'
 
 export const risers = 10
+// One full stride, both feet. A faster man covers more ground with each step
+// and keeps each boot down for less of it, with both feet off the ground in a run.
+const strideLength = (stance: Stance, speed: number) =>
+  stance === 'Standing'
+    ? 1.45 + clamp(speed - 1.7, 0, 3) * 0.42
+    : stance === 'Crouching'
+      ? 0.98 + clamp(speed - 1.1, 0, 1.2) * 0.35
+      : 0.6
+export const runFraction = (speed: number) => {
+  const t = clamp((speed - 2.3) / 2, 0, 1)
+  return t * t * (3 - 2 * t)
+}
+const contactShare = (u: Unit, stance: Stance, speed: number) =>
+  u.stair || stance !== 'Standing' ? 0.5 : 0.5 - 0.17 * clamp((speed - 1.7) / 2.7, 0, 1)
+const track = (stance: Stance, speed: number) =>
+  stance === 'Standing' ? 0.135 - 0.04 * runFraction(speed) : 0.135
+
+// The phase is the sum of the strides already taken. Dividing the whole
+// distance by the current stride would spin the legs on every change of pace.
 export function gait(u: Unit, stance = u.stance) {
-  if (u.stair) return { cycle: 0.5, phase: (u.stair.progress * risers) / 2 }
-  const cycle = stance === 'Standing' ? 1.45 : stance === 'Crouching' ? 0.98 : 0.6
-  return { cycle, phase: u.travel / cycle + u.slot * 0.25 }
+  const m = tracks.get(u)
+  const speed = m?.speed ?? pace(u)
+  const duty = contactShare(u, stance, speed)
+  if (u.stair) return { cycle: 0.5, phase: (u.stair.progress * risers) / 2, duty, width: 0.135 }
+  const cycle = strideLength(stance, speed)
+  const phase = m ? m.phase + (u.travel - m.travel) / cycle : u.travel / cycle + u.slot * 0.25
+  return { cycle, phase, duty, width: track(stance, speed) }
 }
 
 type Plant = { index: number; x: number; y: number; stance: Stance }
@@ -16,6 +39,8 @@ type Motion = {
   heading: number
   ready: number
   duck: number
+  phase: number
+  travel: number
   feet: (Plant | undefined)[]
 }
 
@@ -28,6 +53,8 @@ export function locomotion(u: Unit, time: number): Motion {
   const speed = pace(u)
   return (
     tracks.get(u) ?? {
+      phase: gait(u).phase,
+      travel: u.travel,
       drive: clamp(speed * 1.8, 0, 1),
       speed,
       heading: u.heading,
@@ -44,6 +71,8 @@ export function recordStride(u: Unit, time: number, dt: number) {
     m.drive = m.speed = 0
     tracks.set(u, m)
   }
+  m.phase = gait(u).phase
+  m.travel = u.travel
   const speed = pace(u)
   const drive = clamp(speed * 1.85, 0, 1)
   const delta = u.heading - m.heading
@@ -61,36 +90,41 @@ export function recordStride(u: Unit, time: number, dt: number) {
     m.feet.length = 0
     return
   }
-  const { phase, cycle } = gait(u)
+  const { phase, cycle, duty, width } = gait(u)
   const index = Math.floor(2 * phase)
   const foot = index % 2 ? -1 : 1
   const slot = foot === 1 ? 1 : 0
   const old = m.feet[slot]
   if (old?.index === index && old.stance === u.stance) return
-  const advance = cycle * (0.25 - phase + index / 2)
+  const advance = cycle * (duty / 2 - phase + index / 2)
   m.feet[slot] = {
     index,
     stance: u.stance,
-    x: u.x + advance * Math.cos(m.heading) - foot * 0.135 * Math.sin(u.face),
-    y: u.y + advance * Math.sin(m.heading) + foot * 0.135 * Math.cos(u.face),
+    x: u.x + advance * Math.cos(m.heading) - foot * width * Math.sin(u.face),
+    y: u.y + advance * Math.sin(m.heading) + foot * width * Math.cos(u.face),
   }
 }
 
 export function stepTarget(u: Unit, m: Motion, stance: Stance, j: number, weak: boolean): Vec {
-  const { cycle, phase } = gait(u, stance)
+  const { cycle, phase, duty, width } = gait(u, stance)
   const stair = u.stair
   const step = (phase + (j < 0 ? 0.5 : 0)) % 1
-  const swing = Math.max(0, 2 * step - 1)
+  const swing = Math.max(0, (step - duty) / (1 - duty))
   const recover = swing * swing * (3 - 2 * swing)
-  const stride = cycle * (0.25 - step + recover)
+  const stride = cycle * (duty / 2 - step + recover)
   const angle =
     (stair ? Math.atan2(stair.to.y - stair.from.y, stair.to.x - stair.from.x) : m.heading) - u.face
   const rise = stair ? ((stair.to.lift ?? 0) - (stair.from.lift ?? 0)) / risers : 0
   const tread = rise * (0.5 - 2 * step + 2 * recover)
-  const lift = Math.sin(Math.PI * swing) ** 2
-  const reach = stance === 'Standing' ? 0.083 + 0.067 * clamp(m.speed / 3, 0, 1) : 0.084
+  const run = stance === 'Standing' && !stair ? runFraction(m.speed) : 0
+  // A runner snaps the heel up behind the hip early in the swing.
+  const lift = Math.sin(Math.PI * swing ** (1 - 0.3 * run)) ** 2
+  const reach =
+    stance === 'Standing'
+      ? 0.083 + 0.067 * clamp(m.speed / 3, 0, 1) + 0.17 * run
+      : 0.084 + 0.03 * m.drive
   let f = Math.cos(angle) * stride,
-    r = j * 0.135 + Math.sin(angle) * stride
+    r = j * width + Math.sin(angle) * stride
   const plant = m.feet[j < 0 ? 0 : 1]
   if (!stair && plant && plant.stance === stance) {
     const index = Math.floor(phase * 2)

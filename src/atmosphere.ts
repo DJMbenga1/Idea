@@ -1,9 +1,6 @@
-import { paintFace, paintCoping } from './coverFaces'
-import { doorLeaves } from './doorMotion'
 import { flashAt } from './fieldLight'
-import { risers } from './animation'
 import { illuminateGround } from './flareView'
-import { altitude, elevation, foundation, inside, storey, type Box } from './arena'
+import { altitude, elevation, storey, type Box } from './arena'
 import { original } from './bounds'
 import { smokePosition, type Environment } from './environment'
 import { intensity, winds, frontPosition } from './weather'
@@ -57,121 +54,6 @@ export function undergrowth(g: Ctx, env: Environment) {
   }
 }
 
-export function cutaway(g: Ctx, env: Environment, floors?: FloorView, time = env.time) {
-  const above = floors?.above ?? new Set<Box>()
-  g.save()
-  g.scale(1, sy)
-  for (const { home, lower } of env.stairs) {
-    const lift = (above.has(home) ? storey : 0) + home.base!
-    const y = lower.y - lift - 0.74
-    if (above.has(home)) {
-      g.fillStyle = '#524637'
-      g.fillRect(home.x, home.y - lift, home.w, home.d)
-      for (let row = 0; row < home.d; row += 0.4) {
-        g.fillStyle = '#ab8d6a60'
-        g.fillRect(home.x, home.y - lift + row, home.w, 0.33)
-      }
-    }
-    if (g.getTransform().a > 20) {
-      // Close camera uses the same projected tread centres as the boot IK.
-      const run = 2.5 / risers,
-        rise = storey / risers
-      const base = lower.y - home.base! - 0.74
-      for (let i = 0; i < risers; i++) {
-        const x = lower.x + i * run,
-          top = base - (i + 0.5) * rise
-        g.fillStyle = '#261f18'
-        g.fillRect(x - 0.02, top - 0.015, run + 0.04, 1.54 + rise)
-        g.fillStyle = '#554535'
-        g.fillRect(x, top + 1.48, run, rise)
-        g.fillStyle = 'hsl(34 22% ' + (40 + i * 2) + '%)'
-        g.fillRect(x, top, run, 1.48)
-        g.fillStyle = '#372b2170'
-        for (let j = 0; j < 6; j++) g.fillRect(x + 0.02 + j * 0.036, top, 0.013, 1.48)
-        g.fillStyle = '#e5c596'
-        g.fillRect(x, top, 0.032, 1.48)
-        g.fillRect(x, top + 1.44, run, 0.04)
-      }
-      continue
-    }
-    g.fillStyle = '#1d1813'
-    g.fillRect(lower.x - 0.12, y - 0.12, 2.74, 1.72)
-    for (let i = 0; i < risers; i++) {
-      g.fillStyle = 'hsl(39 28% ' + (35 + (i * 45) / risers) + '%)'
-      g.fillRect(lower.x + i * (2.5 / risers), y, 2 / risers, 1.48)
-    }
-    g.strokeStyle = '#e8cd9e'
-    g.lineWidth = 0.09
-    g.strokeRect(lower.x - 0.13, y - 0.13, 2.76, 1.74)
-  }
-  const active = (o: Pick<Box, 'x' | 'y' | 'upper'>) =>
-    floors ? floors.onFloor(o, !!o.upper) : !o.upper
-  for (const o of env.boxes) {
-    if (!o.part || o.part === 'deck' || o.part === 'lintel' || !active(o)) continue
-    const x = o.x,
-      y = o.y - foundation(env.map, o)
-    const door = o.part === 'door',
-      sill = o.part === 'sill'
-    const h = door ? 0.45 : sill ? 0.18 : 0.72
-    g.fillStyle = '#17130e48'
-    g.fillRect(x - 0.37, y - h - 0.31, o.w + 0.43, o.d + h + 0.36)
-    g.fillStyle = '#211f19'
-    g.fillRect(x - 0.06, y - h - 0.08, o.w + 0.12, o.d + h + 0.13)
-    g.fillStyle = door ? '#e2a452' : sill ? '#aedce1' : o.structure?.marks.length ? '#a09378' : '#dfd2b7'
-    g.fillRect(x, y - h, o.w, o.d)
-    if (door || sill) {
-      g.fillStyle = door ? '#d89d48' : '#e9f8ff'
-      g.fillRect(x - 0.09, y - h, o.w + 0.18, 0.12)
-      g.fillRect(x - 0.09, y - h + o.d - 0.12, o.w + 0.18, 0.12)
-    } else {
-      g.fillStyle = '#6b5b47'
-      g.fillRect(x, y + o.d - h, o.w, h - 0.08)
-      if (g.getTransform().a > 20) {
-        g.save()
-        g.translate(x, y - h)
-        paintCoping(g, o, o.w, o.d)
-        g.translate(0, o.d)
-        paintFace(g, o, o.w, h, true, h)
-        g.fillStyle = '#19140e44'
-        g.fillRect(0, 0, o.w, h)
-        g.restore()
-      }
-      g.fillStyle = '#2c211995'
-      for (const mark of o.structure?.marks ?? []) {
-        if (inside(o, mark, -0.001))
-          g.fillRect(mark.x - 0.06, mark.y - foundation(env.map, o) - h, 0.13, 0.12)
-      }
-    }
-  }
-  for (const o of env.ruins) {
-    if (!active(o)) continue
-    const rand = random(Math.floor(o.x * 327 + o.y * 237))
-    for (let i = 0; i < 55; i++) {
-      const x = o.x - 0.4 + rand() * (o.w + 0.8),
-        y = o.y - 0.4 + rand() * (o.d + 0.8) - (o.upper ? storey : 0) - elevation(env, o.x, o.y)
-      const w = 0.06 + rand() * 0.4
-      g.fillStyle = '#1c1816'
-      g.fillRect(x - 0.06, y + 0.04, w + 0.05, 0.18)
-      g.fillStyle = o.kind === 'wood' ? '#b88b58' : i % 3 ? '#b1a58c' : '#797364'
-      g.fillRect(x, y, w, 0.15)
-    }
-  }
-  for (const o of env.open) {
-    if (!active(o)) continue
-    for (const leaf of doorLeaves(o, true, time)) {
-      g.save()
-      g.translate(leaf.cx, leaf.cy - foundation(env.map, o))
-      g.rotate(leaf.angle)
-      g.fillStyle = '#422918'
-      g.fillRect(-leaf.length / 2, -0.125, leaf.length, 0.25)
-      g.fillStyle = '#dea956'
-      g.fillRect(-leaf.length / 2, -0.081, leaf.length, 0.162)
-      g.restore()
-    }
-  }
-  g.restore()
-}
-
 function glow(g: Ctx, x: number, y: number, r: number, color: string, opacity: number) {
   const grad = g.createRadialGradient(x, y, 0, x, y, r)
   grad.addColorStop(0, color)
@@ -202,7 +84,8 @@ function smokeCells(
   for (let i = 0; i < count; i++) {
     const a = rand() * Math.PI * 2
     const d = rand() ** 0.7 * reach
-    const tone = tint ?? (i % 4 === 0 ? '#d8d9ce' : i % 3 === 0 ? '#a7a99f' : i % 2 ? '#74766e' : '#4e504a')
+    const tone =
+      tint ?? (i % 4 === 0 ? '#d8d9ce' : i % 3 === 0 ? '#a7a99f' : i % 2 ? '#74766e' : '#4e504a')
     g.globalAlpha = previous * opacity * (0.28 + rand() * 0.42)
     g.fillStyle = tone
     g.fillRect(

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { settleTime } from '../src/fallContacts'
 import { animatedPose, beginFall, changingAction, type Skeleton } from '../src/animation'
 import { type Vec, pose } from '../src/body'
 import { daylight } from '../src/environment'
@@ -139,9 +140,11 @@ test('a living casualty reaches with the sound arm and breathes after settling. 
   const hurt = fall(false),
     dead = fall(true)
   assert.ok(hurt(0.35).limbs[0].hand[2] < dead(0.35).limbs[0].hand[2] - 0.05)
-  assert.notDeepEqual(hurt(1.6).shoulders, hurt(2.4).shoulders)
-  assert.deepEqual(hurt(1.6).limbs[0].boot, hurt(2.4).limbs[0].boot)
-  assert.deepEqual(joints(dead(1.6)), joints(dead(2.4)))
+  const settled = settleTime + 0.1,
+    later = settleTime + 0.9
+  assert.notDeepEqual(hurt(settled).shoulders, hurt(later).shoulders)
+  assert.deepEqual(hurt(settled).limbs[0].boot, hurt(later).limbs[0].boot)
+  assert.deepEqual(joints(dead(settled)), joints(dead(later)))
   const earlier = joints(hurt(0.24))
   hurt(2)
   assert.deepEqual(joints(hurt(0.24)), earlier)

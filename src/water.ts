@@ -1,3 +1,4 @@
+import { reveal } from './reveal'
 import { lampHeight, flashAt } from './fieldLight'
 import { elevation, inside, type Point } from './arena'
 import type { Environment } from './environment'
@@ -45,7 +46,8 @@ export function water(
   view?: OrbitView,
 ) {
   const m = g.getTransform()
-  if (!rainy(env) || m.a < 18) return
+  const fade = reveal(m.a, 5, 12)
+  if (!rainy(env) || !fade) return
   const bounds = {
     left: -m.e / m.a - 2,
     right: (g.canvas.width - m.e) / m.a + 2,
@@ -86,6 +88,7 @@ export function water(
     g.rect(h.x, h.y - (h.base ?? 0), h.w, h.d)
     g.clip('evenodd')
   }
+  g.globalAlpha = fade
   g.strokeStyle = '#171c1d69'
   g.lineWidth = 0.074
   g.stroke(ponds)
@@ -101,7 +104,7 @@ export function water(
   g.strokeStyle = '#18150f42'
   g.stroke(ponds)
   // A more grazing view catches more sky.
-  g.globalAlpha = 0.21 + 0.34 * (1 - (view?.rise ?? 0.707))
+  g.globalAlpha = (0.21 + 0.34 * (1 - (view?.rise ?? 0.707))) * fade
   g.fillStyle = light > 0.9 ? '#bbcecd' : '#476478'
   g.fill(ponds)
   g.globalAlpha = 1
@@ -126,7 +129,7 @@ export function water(
     flare.addColorStop(0, '#fff1a7')
     flare.addColorStop(0.32, '#ffb45c9c')
     flare.addColorStop(1, '#ff804000')
-    g.globalAlpha = clamp(alpha, 0, 1)
+    g.globalAlpha = clamp(alpha, 0, 1) * fade
     g.fillStyle = flare
     g.fillRect(-radius, -radius, 2 * radius, 2 * radius)
     g.fillStyle = '#ffe5a9'
@@ -134,7 +137,7 @@ export function water(
       const t = time * 5 + i * 7.4
       const w = (0.11 + 0.37 * Math.cos(t) ** 2) * radius
       const v = i / 12
-      g.globalAlpha = (1 - v * v) * alpha
+      g.globalAlpha = (1 - v * v) * alpha * fade
       g.fillRect(-w / 2 + 0.12 * Math.sin(t), v * radius, w, 0.045 / stretch)
     }
     g.restore()
@@ -156,7 +159,7 @@ export function water(
     const height = muzzle.z - ground
     shine(muzzle.x + height * slope.x, muzzle.y - ground + height * slope.y, 0.9, energy)
   }
-  g.globalAlpha = 1 - dark * 0.47
+  g.globalAlpha = (1 - dark * 0.47) * fade
   g.fillStyle = '#eefffe54'
   g.fill(glints)
   g.strokeStyle = '#e2f4f5'
@@ -167,7 +170,7 @@ export function water(
     bounds,
     ({ x, y, z, age }) => {
       if (age < 0) return
-      g.globalAlpha = (1 - age / 0.42) * (0.77 - 0.26 * dark)
+      g.globalAlpha = (1 - age / 0.42) * (0.77 - 0.26 * dark) * fade
       g.beginPath()
       g.arc(x, y - z, 0.014 + age * 0.48, 0, turn)
       g.stroke()

@@ -1,5 +1,6 @@
 import { roleSuffix } from './combatRoles'
 import { captureStep } from './playbackPose'
+import { settleTime } from './fallContacts'
 import { stations, cable } from './liaison'
 import { accessBlocked, deadlineWarning, routeHint, routeProgress } from './routeBattle'
 import { objectiveLabel, timedDefense } from './operations'
@@ -14,7 +15,7 @@ import { initialAngles, turn, sweep } from './orbit'
 import { RouteMonitor } from './routeMonitor'
 import { FlareControl, FlareAim } from './flareControl'
 import { winds, crossing } from './weather'
-import { floors, nextFloor, type Floor } from './floors'
+import { floorOf, floors, nextFloor, type Floor } from './floors'
 import type { FlightReview, MapShot } from './ballistics'
 import { originCall, activeCall } from './cooperation'
 import {
@@ -84,7 +85,14 @@ import { lines } from './voice'
 import { rescueTitle } from './lifeline'
 import { TriagePanel } from './triagePanel'
 import { needsAid, drillResult } from './triage'
-import { TrackingShot, type ShotStyle, closeZoom as shotZoom } from './camera'
+import {
+  TrackingShot,
+  type ShotStyle,
+  closeZoom as shotZoom,
+  fieldZoom,
+  lensRange,
+  soldierZoom,
+} from './camera'
 import { CinemaSlate, CinemaTimeline, PersonalReport, ReplaySoldier, RescueMonitor } from './cinema'
 import { FieldRadio } from './fieldRadio'
 import { sender, fieldLines } from './fieldNet'
@@ -150,7 +158,7 @@ function fieldMessage(b: Battle, u: Unit) {
   if (momentum?.reckless && momentum.until - b.time > 11) return 'Overconfident · Taking risks'
 }
 
-const finishTime = 1.55
+const finishTime = settleTime + 0.05
 function objectiveTitle(b: Battle) {
   if (b.crew.length) return rescueTitle(b)
   if (b.plan.triageDrill) return drillResult(b)
@@ -283,7 +291,8 @@ export function Live({
   }
   const shot = useRef(new TrackingShot())
   const [director, auto] = useState(false)
-  const [floor, setFloor] = useState<Floor>('Auto')
+  const [floor, setFloor] = useState<Floor>(() => (focus ? floorOf(focus) : 'Ground'))
+  const climber = useRef<{ id: number; at: Floor } | undefined>(undefined)
   const [gore, violence] = useState(graphicEffects)
   const [side, inspect] = useState<number>(focus?.side ?? 0)
   const lab = !!b.plan.adversary
@@ -377,8 +386,7 @@ export function Live({
     !flight &&
     collapse == null &&
     signal == null &&
-    plotted == null &&
-    !b.outcome
+    plotted == null
   const front = b.environment?.conditions.front
   const showTracker =
     !cinema && !!front && !b.outcome && !flight && collapse == null && signal == null && plotted == null
@@ -390,7 +398,17 @@ export function Live({
     if (replay || !b.canFlare || !showFlare) return
     aim(true)
   }
-  const displayedFloor = canSelectFloor ? floor : 'Auto'
+  // Cinema follows its subject. A collapse review opens the level that fell.
+  const fallen = collapse == null ? undefined : b.collapses[collapse]?.area
+  const displayedFloor: Floor | undefined = cinema
+    ? undefined
+    : fallen
+      ? fallen.upper
+        ? '2F'
+        : 'Ground'
+      : flight || signal != null || plotted != null
+        ? floorOf(subject)
+        : floor
   function trace(id?: number, at = b.time, watch = false) {
     if (id == null) {
       reset()
@@ -528,7 +546,7 @@ export function Live({
               ? tacticalFrame(b)
               : { x: 50, y: 25, zoom: b.bounds.zoom }
   const canvas = useRef<HTMLCanvasElement>(null),
-    camera = useRef<Camera>(focus ? { x: 50, y: 25, zoom: 10.5 } : overview())
+    camera = useRef<Camera>(focus ? { x: 50, y: 25, zoom: soldierZoom } : overview())
   const initial = useRef(record)
   const update = () => refresh((t) => t + 1)
   const snapshot = () => ({
@@ -569,7 +587,7 @@ export function Live({
     hideControls(false)
     if (cinema) {
       film(false)
-      camera.current.zoom = closeZoom()
+      camera.current.zoom = soldierZoom
       return
     }
     setPerception(false)
@@ -711,14 +729,14 @@ export function Live({
     scan(undefined)
     patient.current = undefined
     impact.current = undefined
-    setFloor('Auto')
+    setFloor(floorOf(unit))
     mark(undefined)
     opening.current = false
     auto(false)
     inspect(unit.side)
     selectUnit(unit.s.id)
     follow(unit)
-    if (!cinema) camera.current.zoom = closeZoom()
+    if (!cinema) camera.current.zoom = soldierZoom
     update()
   }
   function zoom(f: number) {
@@ -726,14 +744,14 @@ export function Live({
     const cam = camera.current
     auto(false)
     if (plotted != null || signal != null) mark(undefined)
-    if (cinema) lens.current = clamp(lens.current * f, 0.33, 2.2)
-    else cam.zoom = clamp(cam.zoom * f, b.bounds.zoom, 44)
+    if (cinema) lens.current = clamp(lens.current * f, ...lensRange)
+    else cam.zoom = clamp(cam.zoom * f, b.bounds.zoom, fieldZoom)
     update()
   }
   function reset() {
     pairWith(undefined)
     monitor(false)
-    setFloor('Auto')
+    setFloor('Ground')
     if (watchUntil != null) pause(true)
     opening.current = false
     auto(false)
@@ -744,12 +762,12 @@ export function Live({
     update()
   }
   function choose(unit: Unit) {
-    setFloor('Auto')
     if (flight) reset()
     selectUnit(unit.s.id)
     inspect(unit.side)
     if (focus) track(unit)
     else if (opening.current || camera.current.zoom > overview().zoom + 0.01 || director) reset()
+    setFloor(floorOf(unit))
   }
   function showMap() {
     reset()
@@ -1165,7 +1183,6 @@ export function Live({
           e.clientY,
           observer,
           displayedFloor,
-          focus ?? (inspecting ? subject : undefined),
           squadView,
         )
         if (unit) {
@@ -1382,7 +1399,7 @@ export function Live({
         const leader = b.leader ?? b.units[0]
         const t = clamp((b.time - 3) / 2.5, 0, 1)
         const weight = 1 - t * t * (3 - 2 * t)
-        cam.zoom = 1 + (closeZoom() - 1) * weight
+        cam.zoom = 1 + (soldierZoom - 1) * weight
         cam.x = 50 + (leader.x + Math.cos(leader.face) * 0.42 - 50) * weight
         cam.y = 25 + (screenY(b, leader, 0.96) - 25) * weight
         if (!weight || b.outcome) {
@@ -1400,6 +1417,18 @@ export function Live({
         cam.zoom += (frame.zoom - cam.zoom) * mix
         previousCut = b.cut
         lastFrame = b.time
+      }
+      // Take the stairs with the followed soldier. F still looks at the other
+      // level until that soldier changes floor again.
+      const subjectOnMap = cinema ? undefined : director ? b.cut?.subject : (focus ?? observer)
+      if (!subjectOnMap) climber.current = undefined
+      else {
+        const id = subjectOnMap.s.id,
+          at = floorOf(subjectOnMap)
+        if (climber.current?.id !== id || climber.current.at !== at) {
+          climber.current = { id, at }
+          setFloor(at)
+        }
       }
       // Show the interval between the last two completed ticks. Pausing,
       // stepping or seeking always displays the exact selected tick.
@@ -1990,13 +2019,7 @@ export function Live({
                 <button
                   key={mode}
                   aria-pressed={floor === mode}
-                  title={
-                    mode === 'Auto'
-                      ? 'Follow the selected soldier’s floor [F]'
-                      : mode === 'Ground'
-                        ? 'Show ground floors [F]'
-                        : 'Show upper floors [F]'
-                  }
+                  title={mode === 'Ground' ? 'Show ground floors [F]' : 'Show upper floors [F]'}
                   onClick={(e) => {
                     setFloor(mode)
                     e.currentTarget.blur()
@@ -2078,7 +2101,7 @@ export function Live({
               title="Follow a soldier up close"
               onClick={() => {
                 film(false)
-                camera.current.zoom = closeZoom()
+                camera.current.zoom = soldierZoom
                 const soldier =
                   focus ??
                   (inspecting ? subject : undefined) ??
@@ -2103,7 +2126,6 @@ export function Live({
                   film(false)
                   follow(undefined)
                   setPerception(false)
-                  setFloor('Auto')
                   auto(true)
                 }
               }}

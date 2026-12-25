@@ -21,8 +21,14 @@ export function autoFrame(u: Unit, time: number) {
   return { tight: close, widen: close ? 0 : u.moving ? 0.1 : 0 }
 }
 export type Camera = { x: number; y: number; zoom: number; orbit?: OrbitView }
+// The feed is about 350 pixels across. Past these limits a soldier fills it, the
+// ground runs out of pixels and the picture stops looking like a camera tape.
+export const fieldZoom = 9 // closest map view
+export const soldierZoom = 7.5 // following one soldier on the map
+export const cinemaZoom = 24 // closest cinema lens
+export const lensRange = [0.33, 1.6] as const
 export function closeZoom(w: number, h: number) {
-  return clamp(Math.min(h * 0.34, w * 0.3) / Math.min(w / 100, h / 50), 9, 30)
+  return clamp(Math.min(h * 0.245, w * 0.216) / Math.min(w / 100, h / 50), 9, 22)
 }
 
 // Track the actual torso rather than jumping to a different camera height
@@ -97,7 +103,7 @@ export class TrackingShot {
       cam.orbit = orbitView(center, orbit.angles, time)
       cam.x = center.x
       cam.y = ((center.y - center.z) * 5) / 7
-      cam.zoom = clamp(lens * zoom * 1.06, 9, 44)
+      cam.zoom = clamp(lens * zoom * 1.06, 9, cinemaZoom)
       this.last = { unit: u, time, zoom: lens, style, personal }
       return
     }
@@ -149,7 +155,7 @@ export class TrackingShot {
         : 1 - Math.exp(-age * 14)
     cam.x += (target.x - cam.x) * t
     cam.y += (target.y - cam.y) * t
-    cam.zoom += (clamp(target.zoom, 1, 44) - cam.zoom) * (t === 1 ? 1 : 1 - Math.exp(-age * 5))
+    cam.zoom += (clamp(target.zoom, 1, cinemaZoom) - cam.zoom) * (t === 1 ? 1 : 1 - Math.exp(-age * 5))
     this.last = { unit: u, time, zoom: lens, style, personal }
   }
 }

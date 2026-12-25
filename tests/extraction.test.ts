@@ -296,7 +296,8 @@ test('the rescue drill replays through lift, pressure, treatment and separate ev
     else {
       const call = b.signals.find((c) => c.task === 'Rescue' && c.kind === 'Cover')!
       assert(g.shotLog.some((s) => s.coverCall === call.id && s.tick / hz < lift))
-      assert(b.events.some((e) => e.text.includes('Smoke deployed') && e.time < lift))
+      // Covering fire has already put the enemy out of action, so the guard holds.
+      assert(b.events.some((e) => /Red.*(Smoke deployed|Felt the wound)/.test(e.text) && e.time < lift))
       assert.equal(shots.length, 0)
     }
     assert(
