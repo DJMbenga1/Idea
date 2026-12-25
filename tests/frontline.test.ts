@@ -16,10 +16,12 @@ import { highlights, filmEvents } from '../src/cinema'
 import { daylight } from '../src/environment'
 import { arrivals, book, clearance } from '../src/freight'
 import { briefFront, clearancePay, clearanceTeam, roadClosure } from '../src/frontline'
+import { groups } from '../src/factions'
 import { decide } from '../src/judgment'
 import { campaignRules, type Plan } from '../src/model'
 import { fieldNote, previous } from '../src/shortwave'
 import { Battle, hz, resume } from '../src/sim'
+import { territorial } from '../src/war'
 import { fieldReport } from '../src/warfare'
 
 const reload = (c: Company) => loadCompany(JSON.stringify(c))
@@ -40,6 +42,15 @@ function deploy(c: Company, map = 0, changes: Partial<Plan> = {}) {
   c.battle = { plan, commands: [], tick: 0, rules: campaignRules }
   return new Battle(plan, campaignRules)
 }
+// Boards are dealt from the company's seed. Find a company whose board has the
+// job a test is about, instead of relying on one particular calendar.
+function companyWhere<T>(attempt: (c: Company) => T | false) {
+  for (let seed = 1; seed <= 300; seed++) {
+    const found = attempt(createCompany(seed))
+    if (found) return found
+  }
+  assert.fail('No company was offered this job')
+}
 function blocked(c: Company, map = 0) {
   const b = deploy(c, map)
   b.finish('Timed out')
@@ -47,41 +58,51 @@ function blocked(c: Company, map = 0) {
 }
 
 test('sector memory follows the faction, covers the previous lane and expires after three days', () => {
-  const c = createCompany(37)
-  advance(c)
-  const b = deploy(c, 2)
-  b.finish('Withdrawn')
-  settle(c, b)
-  const next = mission(c, 2)
-  assert.equal(next.enemy, b.plan.mission.enemy)
+  const { c, b, next } = companyWhere((c) => {
+    advance(c)
+    const m = mission(c, 2)
+    if (m.rescue || !territorial(m) || m.enemy !== 'Vympel') return false
+    const b = deploy(c, 2)
+    b.finish('Withdrawn')
+    settle(c, b)
+    const next = mission(c, 2)
+    return !next.rescue && next.client !== 'USSR' && { c, b, next }
+  })
+  // The patrol that won the district stays in its guardhouse.
+  assert.equal(next.enemy, 'Vympel')
   assert.equal(next.front?.posture, 'Entrenched')
   assert.equal(next.patrol, 'South')
   assert.equal(next.front?.reliefAt, 8)
   assert(!mission(c, 1).front)
   assert(!briefFront(c, { ...b.plan.mission, rescue: true }).front)
   advance(c)
-  assert.notEqual(mission(c, 2).enemy, b.plan.mission.enemy)
-  assert.equal(mission(c, 2).front?.posture, 'Patrolling')
+  const order = { ...b.plan.mission, enemy: 'Northstar' as const }
+  assert.equal(briefFront(c, order).front?.posture, 'Patrolling')
   advance(c)
-  assert(mission(c, 2).front)
+  assert(briefFront(c, order).front)
   advance(c)
-  assert(!mission(c, 2).front)
+  assert(!briefFront(c, order).front)
 })
 
 test('patrol withdrawal changes the next opening orders and arrival deadline, never the original recording', () => {
-  const c = createCompany(1986)
-  advance(c)
-  const b = deploy(c, 1)
-  b.war!.withdraw(b, 1, 'Heavy losses under pressure')
-  b.finish('Secured')
-  settle(c, b)
+  const { c, b } = companyWhere((c) => {
+    advance(c)
+    const m = mission(c, 1)
+    if (m.rescue || !territorial(m) || m.client !== 'USA' || m.enemy !== 'Vympel') return false
+    const b = deploy(c, 1)
+    b.war!.withdraw(b, 1, 'Heavy losses under pressure')
+    b.finish('Secured')
+    settle(c, b)
+    const next = mission(c, 1)
+    return !next.rescue && next.client === 'Drevnik' && { c, b }
+  })
   assert.match(previous(c), /withdrew/)
   assert.equal(c.reports[0].record.plan.mission.front, undefined)
   const other = mission(c, 1)
   // Drevnik now targets the checkpoint's new occupants. Only Vympel withdrew.
   assert.equal(c.control[1], 'USA')
   assert.equal(other.client, 'Drevnik')
-  assert.equal(other.enemy, 'Northstar')
+  assert.equal(groups[other.enemy].backer, 'USA')
   assert.equal(other.front?.posture, 'Entrenched')
   assert.equal(briefFront(c, { ...other, enemy: 'Free Orna' }).front?.posture, 'Patrolling')
   const m = briefFront(c, { ...other, enemy: b.plan.mission.enemy })
@@ -127,10 +148,12 @@ test('guard service persists and releasing a prisoner changes only future briefi
   assert.equal(p.guard, guard.s.name)
   assert.equal(p.operation, b.plan.mission.name)
   assert(d.files[guard.s.id].tours.at(-1)?.notes.some((n) => n.includes(prisoner.s.name)))
-  const before = mission(d, 2)
+  // The same patrol is short of a man only while he is in custody.
+  const order = { ...b.plan.mission, day: d.day }
+  const before = briefFront(d, order)
   assert.equal(before.front?.posture, 'Regrouping')
   releasePrisoner(d, p.id)
-  assert.equal(mission(d, 2).front?.posture, 'Patrolling')
+  assert.equal(briefFront(d, order).front?.posture, 'Patrolling')
   assert.equal(before.front?.posture, 'Regrouping')
   assert.equal(d.reports[0].field?.forces[1].prisoners, 1)
 })
@@ -191,12 +214,16 @@ test('an active Engineer can clear remotely, a reserve or casualty cannot, and f
 
 test('reopening a gate resolves only road holds and screens the cargo again before a single receipt', () => {
   for (const rival of [false, true]) {
-    const c = createCompany(1986)
-    advance(c)
-    blocked(c)
-    const cargo = book(c, 'USA', { slot: 'Dressing', model: 0, price: 50, condition: 100 })
-    advance(c)
-    advance(c)
+    const { c, cargo } = companyWhere((c) => {
+      advance(c)
+      if (mission(c).rescue) return false
+      blocked(c)
+      const cargo = book(c, 'USA', { slot: 'Dressing', model: 0, price: 50, condition: 100 })
+      advance(c)
+      advance(c)
+      const m = mission(c)
+      return m.client === 'USA' && !m.rescue && { c, cargo }
+    })
     assert.equal(cargo.state, 'Held')
     assert.equal(cargo.roadHold, true)
     const d = reload(c)

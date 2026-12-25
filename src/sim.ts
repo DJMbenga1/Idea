@@ -20,7 +20,9 @@ import { deployField } from './deployment'
 import { original } from './bounds'
 import { recordStride } from './locomotion'
 import type { Stop } from './missionRoute'
-import { inObjective } from './routeBattle'
+import { inObjective, openStop } from './routeBattle'
+import { lying, patrolStance } from './stance'
+import { escapeFire, quietStart, springTrap, watchLull } from './momentum'
 import { duration, timedDefense, updateObjective } from './operations'
 import { direct, type Cut } from './director'
 import { knownDown } from './cooperation'
@@ -46,6 +48,7 @@ import {
   convoy,
   crewMember,
   handoff,
+  pickupPoint,
   rescueLimit,
   rescued,
   rescueTitle,
@@ -102,7 +105,19 @@ import {
   temperaments,
   weaponFamily,
 } from './model'
-import { arena, objective, Paths, distance, clear, altitude, sight, type Box, type Point } from './arena'
+import {
+  arena,
+  fileBoxes,
+  radius,
+  objective,
+  Paths,
+  distance,
+  clear,
+  altitude,
+  sight,
+  type Box,
+  type Point,
+} from './arena'
 import { advanceRounds, fly, vitals, type Impact } from './physics'
 import { checkingFlank } from './attention'
 import { underFire } from './firePressure'
@@ -289,6 +304,8 @@ export interface Unit extends Point, Feed {
   lastThrow: number
   blasted?: number
   burned?: number
+  // Clear ground beside a fire, until the way back to the goal is safe.
+  escape?: Point
   breach?: Breach
   drag?: Drag
   draggedBy?: Unit
@@ -588,6 +605,16 @@ export class Battle {
   dropAt?: number
   extractBy?: number
   leg = 0
+  // Stages finished on a paced route. The leg also moves on for a shortcut or
+  // a car that got away.
+  worked = 0
+  missedCar = false
+  // The second escort of an envoy, after the squad leader falls.
+  deputy?: Unit
+  lull = quietStart()
+  sprung = false
+  arrived = false
+  graceUntil = 0
   progress = [0, 0]
   leader?: Unit
   contact = false
@@ -615,6 +642,15 @@ export class Battle {
     return this.plan.mission.defend || ((u.s.id % 3 === 0 || this.time > 24) && !u.cover)
       ? 'Advance'
       : 'Balanced'
+  }
+  private walkways() {
+    const env = this.environment
+    return new Paths(
+      this.boxes,
+      env?.stairs,
+      undefined,
+      env?.field?.ground ? { water: env.land!.water } : undefined,
+    )
   }
   constructor(
     public plan: Plan,
@@ -678,7 +714,8 @@ export class Battle {
       )
     if (this.environment && plan.sector) this.piles = restorePiles(plan.sector)
     this.boxes = this.environment?.boxes ?? arena(mission.map, plan.placements)
-    this.paths = new Paths(this.boxes, this.environment?.stairs)
+    fileBoxes(this.boxes)
+    this.paths = this.walkways()
     this.rng = random(mission.seed)
     this.order = start
     team.forEach((s, i) =>
@@ -739,7 +776,7 @@ export class Battle {
       )
     this.oppositionLeader = this.units[team.length]
     if (mission.rescue && this.revision >= 15) {
-      this.duration = rescueLimit
+      this.duration = plan.recovery?.limit ?? rescueLimit
       for (let i = 0; i < convoy.length; i++) {
         const s = crewMember(
           i,
@@ -763,7 +800,12 @@ export class Battle {
         if (this.revision >= 58)
           for (const w of p.wounds)
             markWound(w, this.revision >= woundDepthRevision, this.revision >= woundControlRevision)
-        if (mission.task) Object.assign(p, beacon(mission, i))
+        if (plan.recovery) {
+          // Found farther out, the crew has dressed the worst of it themselves.
+          p.bleeding *= 0.4
+          for (const w of p.wounds) w.bleed *= 0.4
+        }
+        if (mission.task) Object.assign(p, plan.recovery?.beacons[i] ?? beacon(mission, i))
         this.crew.push(p)
         this.units.push(p)
       }
@@ -783,8 +825,10 @@ export class Battle {
           '.',
       )
     }
+    this.followCrew()
     if (this.revision >= 30 && !mission.rescue && !plan.triageDrill) this.war = new Warfare(this)
     if (plan.field) deployField(this)
+    openStop(this)
     for (const u of this.units) {
       if (openBattles(rules) && (!u.side || plan.adversary) && u.convoyIndex == null)
         u.preparation = plan.preparations?.[u.s.id]
@@ -842,6 +886,8 @@ export class Battle {
       u.advancing = this.mode(u) === 'Advance'
       u.cool = this.rng() * 0.2
     }
+    // A patrol lying in wait stays where it chose to stand.
+    if (lying(patrolStance(plan))) for (const u of this.units) if (u.side) u.goal = { x: u.x, y: u.y }
     if (this.environment) {
       overwatch(this, 0)
       overwatch(this, 1)
@@ -929,7 +975,7 @@ export class Battle {
   command(order: Order) {
     if (
       this.pending ||
-      this.war?.retreat ||
+      this.war?.closing ||
       this.outcome ||
       this.order === order ||
       (order === 'Reinforce' && !this.allies.some((u) => u.reserve))
@@ -944,6 +990,32 @@ export class Battle {
     const delay = 1.4 + (20 - this.leaderSkill) * 0.21 + (this.leader?.stress ?? 0) * 0.022
     return this.tick + Math.round(delay * hz)
   }
+  // The rescue party works where the crew is, then at the ambulance. Without
+  // this it walks on to the old middle of the map and leaves them behind.
+  private followCrew() {
+    if (!this.plan.recovery) return
+    const waiting = this.crew.filter(
+      (p) => !p.dead && p.evacuatedAt == null && !p.draggedBy?.drag?.linked,
+    )
+    const target = waiting.length
+      ? {
+          x: waiting.reduce((n, p) => n + p.x, 0) / waiting.length,
+          y: waiting.reduce((n, p) => n + p.y, 0) / waiting.length,
+        }
+      : pickupPoint(this.pickup)
+    if (distance(this.center, target) < 1) return
+    this.center = this.paths.find(pickupPoint(this.pickup), target).length ? target : { ...waiting[0] }
+    if (!this.tick) return
+    for (const u of this.units) {
+      if (u.down || u.reserve || u.convoyIndex != null || u.side) continue
+      u.goal = { x: this.center.x + ((u.slot % 3) - 1) * 2.5, y: this.center.y + ((u.slot % 5) - 2) * 2 }
+      if (!clear(this.boxes, u.goal, this.center, 0.1, 0.42)) u.goal = { ...this.center }
+      u.path = []
+      u.post = undefined
+      u.mind.perimeter = undefined
+      u.nextThink = this.time
+    }
+  }
   // Rebuilt from the plan and the leader's own information on every replay.
   // Automatic calls never consume a slot in the player's command stream.
   callReserves() {
@@ -954,7 +1026,7 @@ export class Battle {
       !this.war ||
       this.plan.adversary ||
       this.pending ||
-      this.war.retreat ||
+      this.war.closing ||
       !leader ||
       !inCommand(this, leader) ||
       radioMode(this, leader) !== 'Full' ||
@@ -966,7 +1038,12 @@ export class Battle {
         ? leader.mind.contacts.some((c) => c.visible)
         : trigger === 'Casualty'
           ? this.allies.some((u) => !u.reserve && knownDown(leader, u.s.id))
-          : this.progress[1] > 0
+          : this.progress[1] > 0 ||
+            // A leader does not wait for the loss clock once the danger is in sight.
+            (this.revision >= 65 &&
+              leader.mind.contacts.some(
+                (c) => this.time - c.at < 4 && distance(c, this.center) < radius + 14,
+              ))
     if (!call) return
     this.pending = { order: 'Reinforce', trigger, due: this.radioDue() }
     this.war.mark(this, 'Reserve call', 'Standing order · ' + trigger + ' · Reserves requested', leader)
@@ -1047,7 +1124,8 @@ export class Battle {
     )
   }
   update(u: Unit) {
-    if (this.revision >= 56) {
+    if (this.revision >= 65) escapeFire(this, u)
+    else if (this.revision >= 56) {
       const fire = this.ordnance.fires.find((f) => f.until > this.time && distance(u, f) < f.radius)
       if (fire) {
         const away = Math.atan2(u.y - fire.y, u.x - fire.x) || 0.2
@@ -1155,6 +1233,7 @@ export class Battle {
         ? peek.edge
         : undefined
     const destination =
+      (u.stair ? undefined : u.escape) ??
       edge ??
       u.aid?.stop ??
       (retreating
@@ -1166,7 +1245,7 @@ export class Battle {
           formationPoint(this, u) ??
           u.goal))
     const approach = distance(u, destination) > 0.14 || !!u.lift !== !!destination.lift
-    const push = retreating || !!u.aid || u.advancing || !!u.cover || !!watch
+    const push = !!u.escape || retreating || !!u.aid || u.advancing || !!u.cover || !!watch
     // A pinned soldier can crawl the last few steps to a checked stop.
     const crawl =
       u.pinned &&
@@ -1178,14 +1257,15 @@ export class Battle {
       underFire(this, u)
     const move =
       approach &&
-      (u.aid || u.cover || !hesitating(u, this.time)) &&
-      (!u.pinned || !!crawl) &&
+      (u.escape || u.aid || u.cover || !hesitating(u, this.time)) &&
+      (!!u.escape || !u.pinned || !!crawl) &&
       push &&
       u.panickedUntil <= this.time
     if (move && !u.stair) {
       if (!u.path.length || u.path.at(-1) !== destination) {
         u.path = this.paths.find(u, destination)
-        if (!u.path.length) {
+        if (!u.path.length && u.escape) u.escape = undefined
+        else if (!u.path.length) {
           u.cover = undefined
           if (watch) u.mind.perimeter = undefined
           else if (!retreating) u.goal = { x: this.center.x, y: this.center.y - 1 + this.rng() * 2 }
@@ -1659,7 +1739,7 @@ export class Battle {
     if (this.dirty) {
       this.environment?.changed()
       this.dirty = false
-      this.paths = new Paths(this.boxes, this.environment?.stairs)
+      this.paths = this.walkways()
       for (const u of this.units) u.path = []
     }
     sampleContacts(this)
@@ -1696,6 +1776,11 @@ export class Battle {
         this.finish('Timed out')
         return
       }
+    }
+    this.followCrew()
+    if (this.revision >= 65 && this.tick % hz === 0) {
+      watchLull(this)
+      springTrap(this)
     }
     if (this.war?.update(this, 1 / hz)) return
     if (this.plan.reserveTrigger) this.callReserves()

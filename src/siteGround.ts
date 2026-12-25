@@ -29,8 +29,15 @@ export function siteGround(g: CanvasRenderingContext2D, env: Environment, earth:
   g.filter = 'none'
   // Cropped strips, ploughed ground and grass between orchard rows.
   for (const p of plots) {
-    const orchard = env.site === 3
-    g.fillStyle = orchard ? '#24351485' : rand() < 0.45 ? '#75462466' : '#c398435c'
+    const orchard = p.crop ? p.crop === 'orchard' : !env.field?.ground && env.site === 3
+    g.fillStyle =
+      p.crop === 'wheat'
+        ? '#c99a3b8c'
+        : orchard
+          ? '#24351485'
+          : rand() < 0.45
+            ? '#75462466'
+            : '#c398435c'
     g.fillRect(p.x, p.y, p.w, p.d)
     for (let x = 0.5; x < p.w; x += orchard ? 2 : 0.52) {
       g.fillStyle = rand() < 0.5 ? '#30210e47' : '#dab2734a'
@@ -52,6 +59,79 @@ export function siteGround(g: CanvasRenderingContext2D, env: Environment, earth:
   }
   g.lineJoin = 'round'
   g.lineCap = 'round'
+  const { river, bridges = [] } = env.land!
+  if (river) {
+    // Muddy banks, a pale shallow edge and darker water along the channel.
+    g.beginPath()
+    for (const p of river.path) g.lineTo(p.x, p.y)
+    for (const [extra, color] of [
+      [5.4, '#4a3b2455'],
+      [3.4, '#5d4a2c8a'],
+      [1.5, '#8a7a52b0'],
+      [0.4, '#4d6058'],
+      [-1, '#35504f'],
+      [-3, '#27413f'],
+    ] as const) {
+      g.lineWidth = Math.max(0.6, river.width + extra)
+      g.strokeStyle = color
+      g.stroke()
+    }
+    // Current lines follow the course, broken where the water is still.
+    for (let i = 1; i < river.path.length; i++) {
+      const a = river.path[i - 1],
+        b = river.path[i]
+      const length = Math.hypot(b.x - a.x, b.y - a.y)
+      const ux = (b.x - a.x) / length,
+        uy = (b.y - a.y) / length
+      for (let j = 0; j < 7; j++) {
+        const across = (rand() - 0.5) * (river.width - 1.4),
+          from = rand() * length,
+          run = 0.5 + rand() * 1.9
+        g.strokeStyle = rand() < 0.6 ? '#a9c0b22e' : '#0d1f1f55'
+        g.lineWidth = 0.09 + rand() * 0.12
+        g.beginPath()
+        g.moveTo(a.x + ux * from - uy * across, a.y + uy * from + ux * across)
+        g.lineTo(a.x + ux * (from + run) - uy * across, a.y + uy * (from + run) + ux * across)
+        g.stroke()
+      }
+    }
+  }
+  for (const { x, y, w, d, along, kind } of bridges) {
+    if (kind === 'ford') {
+      // Gravel bars and stones break the surface where people wade across.
+      for (let i = 0; i < w * d * 9; i++) {
+        const a = rand() * Math.PI * 2,
+          r = Math.sqrt(rand()) * 0.62
+        const size = i < w * d * 2 ? 0.8 + rand() * 0.9 : 0.12 + rand() * 0.36
+        g.fillStyle = i < w * d * 2 ? '#8b7d583a' : ['#c9bb92a0', '#4b513fa0', '#6d6d57a0'][i % 3]
+        g.beginPath()
+        g.ellipse(
+          x + w / 2 + Math.cos(a) * r * w,
+          y + d / 2 + Math.sin(a) * r * d,
+          size,
+          size * 0.7,
+          0,
+          0,
+          Math.PI * 2,
+        )
+        g.fill()
+      }
+      continue
+    }
+    g.fillStyle = '#15120d66'
+    g.fillRect(x + 0.5, y + 0.7, w, d)
+    g.fillStyle = kind === 'road' ? '#8d8267' : '#6d5539'
+    g.fillRect(x, y, w, d)
+    const length = along === 'x' ? w : d
+    for (let i = 0; i < length; i += kind === 'road' ? 1.6 : 0.42) {
+      g.fillStyle = rand() < 0.5 ? '#2a1d1155' : '#e6d0a033'
+      if (along === 'x') g.fillRect(x + i, y, kind === 'road' ? 0.13 : 0.2, d)
+      else g.fillRect(x, y + i, w, kind === 'road' ? 0.13 : 0.2)
+    }
+    g.strokeStyle = '#2b2116a0'
+    g.lineWidth = 0.3
+    g.strokeRect(x, y, w, d)
+  }
   for (const { path, width } of roads) {
     const track = width < 3
     g.beginPath()

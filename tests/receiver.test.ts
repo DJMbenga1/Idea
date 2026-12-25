@@ -5,6 +5,7 @@ import test from 'node:test'
 import { advance, createCompany, loadCompany, offers } from '../src/campaign'
 import { transmissions, morning, transcripts, clipId, liaisonPreset } from '../src/broadcast'
 import { fieldImpact, recruitSource } from '../src/world'
+import { lifeline } from '../src/lifeline'
 import { places } from '../src/model'
 
 test('every station transcript has its own offline MP3', () => {
@@ -71,18 +72,21 @@ test('the morning comparison includes the deployment, persists after reload and 
   assert.equal(saved.world.previous![job.map].held, 'USA')
   assert.ok(!transmissions(saved, 0).some((v) => v.map === job.map && v.clip === '0-usa'))
 })
-test('a two-day agreement keeps the other liaison and Lifeline off the air', () => {
+test('a two-day agreement comes first while the other desks and Lifeline stay on the air', () => {
   const c = createCompany(1337)
   const job = offers(c).find((m) => m.stage === 1)!
   fieldImpact(c, job, 'Secured', 0)
   advance(c)
   const calls = [...transmissions(c, 1), ...transmissions(c, 2), ...transmissions(c, 4)]
-  assert.equal(calls.length, 3)
+  assert.equal(calls.length, 5)
   assert.deepEqual(
-    calls.filter((v) => v.order).map((v) => v.order),
-    offers(c),
+    new Set(calls.map((v) => v.order!.seed)),
+    new Set([...offers(c), lifeline(c.day, c.seed)].map((m) => m.seed)),
   )
-  assert.equal(calls.filter((v) => v.clip.endsWith('-waiting')).length, 2)
+  assert.ok(!calls.some((v) => v.clip.endsWith('-waiting')))
+  const second = calls.find((v) => v.order!.stage === 2)!
+  assert.equal(second.order!.name, job.name)
+  assert.match(second.detail, /Day 2\/2 · Due today/)
   assert.ok(morning(c).includes(job.name))
 })
 
@@ -104,19 +108,28 @@ test('a district source and a listening watch report the same guided patrol on b
   assert.deepEqual(message().order, guided)
   assert.ok(message().detail.includes(guided.count + ' hostiles'))
 })
-test('Orna can cover a single follow-up and the absent client cannot consume the watch', () => {
+test('Orna covers the government job beside a follow-up, and a military watch still counts', () => {
   const c = createCompany(86)
   const job = offers(c).find((m) => m.stage === 1)!
   fieldImpact(c, job, 'Secured', 0)
   advance(c)
   const list = offers(c)
-  assert.equal(list.length, 1)
-  assert.equal(localSpot(c, list), list[0])
-  listen(c, stations[job.client === 'USA' ? 'USSR' : 'USA'].frequency, list)
-  assert.equal(onAir(c), undefined)
-  listen(c, stations.Orna.frequency, list)
-  assert.equal(sourceFor(c, list[0]), 'Orna')
+  assert.equal(list.length, 4)
   assert.equal(list[0].stage, 2)
+  const local = localSpot(c, list)
+  assert.equal(local.client, 'Drevnik')
+  // No desk is empty any more, so the one watch of the day can go anywhere.
+  const other = structuredClone(c)
+  listen(other, stations.USA.frequency, list)
+  assert.equal(onAir(other), 'USA')
+  listen(c, stations.Orna.frequency, list)
+  assert.equal(sourceFor(c, local), 'Orna')
   const loaded = loadCompany(JSON.stringify(c))
-  assert.equal(sourceFor(loaded, offers(loaded)[0]), 'Orna')
+  assert.equal(
+    sourceFor(
+      loaded,
+      offers(loaded).find((m) => m.map === local.map)!,
+    ),
+    'Orna',
+  )
 })

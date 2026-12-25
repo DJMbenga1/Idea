@@ -1,3 +1,4 @@
+import { searching } from './momentum'
 import { clear, distance, radius, sight, type Box, type Point } from './arena'
 import { protects, stops } from './cover'
 import { knownDown } from './cooperation'
@@ -129,7 +130,8 @@ export function planPerimeter(b: Battle, u: Unit, previous?: Post): Post | undef
   if (
     b.revision < 41 ||
     !b.war ||
-    b.war.retreat ||
+    b.war.closing ||
+    searching(b) ||
     b.plan.elimination ||
     b.droppedFilm ||
     u.down ||

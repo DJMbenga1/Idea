@@ -291,7 +291,7 @@ export function CampaignMap({ ui }: { ui: UI }) {
   const network = supplyRoute.indexOf(map)
   const [traffic, showTraffic] = useState(false)
   const jobs = offers(c)
-  const m = jobs.find((j) => j.map === map)
+  const m = jobs.find((j) => j.map === map)!
   const rivals = w.rivals.filter((v) => v.map === map)
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -410,21 +410,16 @@ export function CampaignMap({ ui }: { ui: UI }) {
               </>
             )}
           </div>
-          {m ? (
-            <button className="mapJob" onClick={() => ui.brief(m)}>
-              <span>
-                {stations[m.client].call} / {m.client} · {m.task ?? 'Capture'}
-                {m.stage && ' · ' + m.stage + '/2'}
-              </span>
-              <span>
-                Review {m.name} · {cash(m.pay)} &gt;
-              </span>
-            </button>
-          ) : (
-            <button className="mapJob" onClick={() => select(w.commitment!.map)}>
-              Return to {w.commitment!.name} &gt;
-            </button>
-          )}
+          <button className="mapJob" onClick={() => ui.brief(m)}>
+            <span>
+              {stations[m.client].call} / {m.client} · {m.task ?? 'Capture'}
+              {m.stage && ' · ' + m.stage + '/2'}
+              {m.stage === 2 && ' · Due today'}
+            </span>
+            <span>
+              Review {m.name} · {cash(m.pay)} &gt;
+            </span>
+          </button>
         </div>
       </section>
       <section className="wireLog">

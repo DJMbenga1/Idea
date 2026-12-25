@@ -31,7 +31,7 @@ Keep using the same app or browser profile. Browser saves belong to the site or 
 
 ## Decide who governs Drevnik
 
-Press **3** to compare clients. Paid contracts shift influence, and each win earns 10–20 reputation. Reach **rank 5 (120 reputation)** with **50% influence for one client** to unlock their final operation. Every district they hold takes one opponent out of that battle. A two-day commitment takes precedence. Keep taking other work to change sides, or win the final operation to settle the war. Your ceasefire record stays in **Reports [9]** if you continue in free play.
+Press **3** to compare clients. Paid contracts shift influence, and each win earns 8–24 reputation. Reach **rank 5 (120 reputation)** with **50% influence for one client** to unlock their final operation. Every district they hold takes one opponent out of that battle. Finish or drop any second day you owe first. Keep taking other work to change sides, or win the final operation to settle the war. Your ceasefire record stays in **Reports [9]** if you continue in free play.
 
 | Client | Final operation | What you’re fighting for |
 | --- | --- | --- |
@@ -43,9 +43,25 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 [Campaign progression audit and balance notes](PROGRESSION.md)
 
+## Combat v0.40.0 · Surveyed ground
+
+**Bigger, different battlefields.** Every field is about a third larger, from 170 × 128 metres for a local patrol to 260 × 192 for a major operation. New work is fought on surveyed ground, drawn from the company seed: a road network, a river or canal with bridges and fords, rail lines, and ten or so named landmarks such as a dairy, a cemetery, a quarry or a timber yard. Each of the four districts has five kinds of site and each site has four grounds. Work goes to ground you have not fought over first, so repeats are rare. Second days, road clearances and counterattacks return to the same ground with its damage. Squads cross rivers at the bridges and fords. Anyone who ends up in the water wades slowly and has no cover.
+
+**A patrol with a plan.** The briefing says how the patrol means to fight. It can screen every approach, lie in ambush, dig in around one of the stops or sweep along one flank. Against a defence it can mass for one push or split for a pincer. A patrol on a longer job that has lost half its people and is under pressure breaks off and leaves. The work goes on without it.
+
+**Fairer clocks.** Deadlines now come from the walk and the work, so every window can be met at a normal pace. The patrol needs **20 seconds** alone to take a circle, and that count cannot start before the squad could have reached it. Contesting a circle pauses the work instead of wiping it out. When the last enemy is gone, the remaining work runs at double speed. Reserves arrive out of sight of the circle.
+
+**Partial pay.** Finishing A pays 25% of the fee and B 50%, even if the rest fails. Each evacuation bus pays 30%. Withdrawing halves the payment. Partial pay is not a win and moves no influence, but losing after finishing half the job costs 2 reputation instead of 4. On a two-car interception, missing the first car costs 40% of the fee rather than the whole contract. If the envoy’s escort falls, one deputy takes over for 20% less pay. Rescues move their beacons every time, allow for the real distance, and no longer need a medic.
+
+**No more dead ends.** A soldier who runs from a fire goes back to the job. Two squads waiting for each other are sent back to work, and then the patrol closes in. A long walk tires people but no longer wears them out before the fight. A lone operator without ammunition can still finish the work.
+
+**A less predictable register.** After the first day, clients, enemies, jobs and names are drawn from the company seed, and all 13 kinds of job appear about equally often. Many jobs carry an optional **side goal** with its own pay, such as bringing everyone home or taking the patrol leader out. From day three some have a **twist**, such as a night move, flak vests or a double shift. Weather can turn during a fight, and Planning says when to expect it. Patrols are smaller on the hardest jobs and pay is better.
+
+Saved battles and replays keep the rules they were recorded with. The original sites are still in **Playground → Site**. Choose **Simulation → v0.39.0** for the earlier fields and clocks.
+
 ## Combat v0.39.0 · Grenade blasts
 
-**In the field.** New battles use v0.39.0. Human-like battlefield habits from v0.38.0 stay in place. Soldiers on both sides throw a fragmentation grenade when the rifle is the wrong tool. A contact behind cover, a wall, or two or more visible enemies bunched within 5 m gets a grenade after the rifle has fired three shots. A pinned thrower or a rifle that cannot fire can throw sooner. The throw stays between 10 and 28 m, shorter if an arm is gone, and only when the friends the thrower knows about are clear of the burst and its scatter. A man who can still shoot a lone enemy in the open keeps the rifle. A soldier moving across open ground does not stop to throw. Smoke is still used to cross or break contact when a grenade is not the better throw.
+**In the field.** Grenade blasts arrived in v0.39.0. Human-like battlefield habits from v0.38.0 stay in place. Soldiers on both sides throw a fragmentation grenade when the rifle is the wrong tool. A contact behind cover, a wall, or two or more visible enemies bunched within 5 m gets a grenade after the rifle has fired three shots. A pinned thrower or a rifle that cannot fire can throw sooner. The throw stays between 10 and 28 m, shorter if an arm is gone, and only when the friends the thrower knows about are clear of the burst and its scatter. A man who can still shoot a lone enemy in the open keeps the rifle. A soldier moving across open ground does not stop to throw. Smoke is still used to cross or break contact when a grenade is not the better throw.
 
 **Blasts.** A fragmentation burst tears limbs from anyone close to the seat. The lost arms and legs fly, blood sprays, and a man at the seat can be killed outright. A lost leg drops him. Farther out the blast still wounds, burns and shocks as before. The same burst cracks or shatters crates and barricades, blows nearby doors open, breaches a house or mill wall that takes the full force, and can start a fire in wood. Smoke stays on the side of a wall where the cloud was laid. Cover and a prone stance still reduce the injury. Saved battles and replays keep the rules they were recorded with. Choose **Simulation → v0.38.0** to watch a fight where grenades still only wound and scorch.
 
@@ -210,7 +226,7 @@ Run `node --import tsx scripts/underFireStudy.ts` to compare v0.24.0 and v0.25.0
 
 ## Combat v0.24.0 · Wider battlefields
 
-All 16 campaign sites have wider approaches. Scouts can follow the north or south track around the center, then move between the outbuildings, field walls and freight stacks. In **Deploy squad**, use the wheel to inspect cover and **0** to fit the field. Convoy escorts and reconnaissance finish on the far side of the district.
+All campaign sites have wider approaches. Scouts can follow the north or south track around the center, then move between the outbuildings, field walls and freight stacks. In **Deploy squad**, use the wheel to inspect cover and **0** to fit the field. Convoy escorts and reconnaissance finish on the far side of the district.
 
 In **Playground**, choose **Battlefield → Major operation** to see the outer ridges and woods. **Original layout** still offers the 100 × 70 m arena. Saved battles keep their original terrain and the Rally drill uses its original Open battles preview setup.
 
@@ -237,20 +253,20 @@ Normal pace and Adaptive fire keep the usual behavior. Terrain, formation and in
 
 **Read the patrol.** The patrol chooses positions before you place your squad. It weighs cover, high ground, open views of the objective and routes around the flanks. A local source or a matching Shortwave watch reveals occupied 20 m squares. Combine both sources for exact starting positions. Enemy reserves stay unmarked. In a live contract, the tactical map shows the enemies your team can see. Use the wheel or + / − to zoom, drag to pan and press 0 to see the whole field.
 
-**Return to familiar ground.** Each company gets a seeded version of each site in its four districts. Karsk has orchard rows and field walls, Lesna has rail sidings and freight, Drava has wooded ridges, and Belov has brickworks and timber yards. The field grows with contract risk and company rank. Multi-stage operations can extend farther. A routine first-day Karsk patrol covers 160 × 112 m. A rank-five high-risk operation at Drava covers 220 × 168 m. A return visit keeps that site’s buildings and damage. Earlier sectors retain their original structures, and ongoing deployments and recordings retain their signed plans.
+**Return to familiar ground.** Each company gets a seeded version of each site in its four districts. Karsk has orchard rows and field walls, Lesna has rail sidings and freight, Drava has wooded ridges, and Belov has brickworks and timber yards. The field grows with contract risk and company rank. Multi-stage operations can extend farther. A routine first-day Karsk patrol covers 160 × 112 m. A rank-five high-risk operation at Drava covers 250 × 198 m. A return to the same ground keeps its buildings and damage, and the briefing says when you last fought there. Earlier sectors retain their original structures, and ongoing deployments and recordings retain their signed plans.
 
 ### Regional battlefields
 
-Each district contains four sites. Check the caption under the morning reconnaissance photo for the selected contract’s site. Review the contract for a map of the actual roads, elevations and buildings.
+Each district contains its original battlefield and five kinds of site. Each of the five is surveyed in four places with their own names, such as Grain Road · Upper Kosna, so a district holds 21 battlefields for every company. Check the caption under the morning reconnaissance photo for the selected contract’s site. Review the contract for a map of the actual roads, elevations and buildings.
 
-| District | Original site | Transport route | Settlement | Outlying site |
-| --- | --- | --- | --- | --- |
-| Karsk Valley | Karsk Crossroads | Grain Road | Parish Green | Orna Orchards |
-| Lesna Depot | Central Depot | Freight Junction | Station Quarter | Fuel Siding |
-| Drava Pass | Drava Junction | High Saddle | Miners’ Camp | Pine Hollow |
-| Belov Mill | Turbine Hall | Timber Road | Workers’ Court | Old Kilns |
+| District | Original site | Transport route | Settlement | Outlying site | Crossing | High ground |
+| --- | --- | --- | --- | --- | --- | --- |
+| Karsk Valley | Karsk Crossroads | Grain Road | Parish Green | Orna Orchards | Orna Bridges | Chapel Hill |
+| Lesna Depot | Central Depot | Freight Junction | Station Quarter | Fuel Siding | Canal Basin | Customs Post |
+| Drava Pass | Drava Junction | High Saddle | Miners’ Camp | Pine Hollow | Torrent Bridge | Radar Station |
+| Belov Mill | Turbine Hall | Timber Road | Workers’ Court | Old Kilns | Mill Race | Clay Pits |
 
-The district’s needs determine the mission. Convoys favor transport routes, village defenses favor settlements, and rescue or reconnaissance jobs often take you farther out. New orders avoid the last site fought over in that district. The opening patrols, linked contracts, road clearance and immediate recovery operations return to specific ground. Local intelligence and control apply across the district. Open doors, rubble and alternative objectives stay at their own site.
+The district’s needs determine the mission. Convoys favor transport routes, village defenses favor settlements, and rescue or reconnaissance jobs often take you farther out. New orders avoid the last site fought over in that district. A second day, a road clearance and a counterattack the day after a loss return to the same ground. The two opening patrols use the original battlefields. Local intelligence and control apply across the district. Open doors, rubble and alternative objectives stay at their own site.
 
 **Try a major operation.** Choose **Playground** from the main menu or press **P** at headquarters. Choose **Drava Pass** under Terrain, **Pine Hollow** under Site and **Major operation** under Battlefield. Select **Deploy squad**. Change the seed to regenerate the same type of terrain. The Playground reveals both sides for testing. Changing the seed, field size, site or district clears custom cover. Choose **Original layout** for the earlier camera and combat demonstrations below. Scripted Lifeline and triage exercises keep their fixed setups.
 
@@ -266,7 +282,7 @@ The district’s needs determine the mission. Convoys favor transport routes, vi
 | 2 · CEDAR | American contracts and the one-time Lifeline rescue while available. |
 | 3 · VOLNA | Soviet contracts. |
 | 4 · District net | Local shelter and supply reports. An active source calls in rival movements for that sector. |
-| 5 · LINDEN | Drevnik government contracts. All three liaison channels respect two-day agreements. |
+| 5 · LINDEN | Drevnik government contracts. A second day you owe is announced first and marked as due today. |
 
 Opening the set from a briefing tunes to its order. Opening it on the map tunes to local traffic. Use **Review contract** to inspect an offer before deployment or **Open sector map** to follow a report.
 
@@ -283,7 +299,9 @@ Try recruiting the rail dispatchers at Lesna Depot, then press **N** to rest. Ch
 - **The war advances one day per deployment or rest.** Washington funds Northstar and Moscow funds Vympel Group. They attempt to open supply routes and move to neighbouring sectors. Taking a job where a rival is active blocks its operation. Control changes when pressure reaches a coloured end of the bar. Neighbouring garrisons reinforce each other, but a long front stretches a sponsor’s reserves. A weakening garrison can withdraw before a rival takes over. A sector you visit gets two nights of respite.
 - **Politics and trade affect the field.** Parliament changes policy every three days. The Home Guard backs the Americans and the Workers’ Front favours the Soviets. Control, shortages and VIP missions influence their strength. Strikes, curfews, levies and relief corridors affect supplies or civilian movements. Each sector supplies a dealer. Better stocks and trust lower freight costs after opening day.
 - **People remember.** Local trust, displaced residents and supply change after operations. Structural damage can offset a victory. The debrief records the immediate effects, then overnight trade and population movements appear on the map. Sources cost less where your company is trusted. They report rival movements and let a larger deployment bypass one hostile without reducing pay.
-- **Contracts reflect local needs.** Shortages and displacement raise larger fees. Moderate contracts cover two consecutive deployments. Winning the first reserves the second day for the same client in that sector. Refit or change personnel overnight. Winning the second earns a $1,600 premium before the standing adjustment. Resting instead forfeits that stage and costs one standing point. A field loss ends the agreement. All three liaison offices resume normal offers afterward.
+- **Contracts reflect local needs.** Shortages and displacement raise larger fees. About four in ten Moderate contracts lead to a second day, and the register names that job before you sign. Win the first and the second heads the next morning’s list, on the same ground, with $1,600 added to its fee before the standing adjustment. The other three offers stay open. Resting or taking other work breaks the agreement and costs one standing point. A field loss ends it.
+- **Every company gets its own register.** After the shared first morning, clients, patrols, risks and operation names are dealt from the company seed. Jobs offered yesterday or fought this week are less likely to come straight back. High-risk work moves between districts and pays more for the larger patrols it faces.
+- **Side goals and changes to the job.** A side goal pays an extra fifth or quarter of the fee, only with a win. Missing it costs nothing. From the third day some orders carry one change, such as a night move, flak vests or a patrol two men short. The fee and the printed strength already allow for it.
 - **Saves and recordings.** Existing companies keep their sector flags, battlefield damage, operation history and live orders. Local conditions start on the day of migration. Replays use the signed objective and leave the campaign alone. Time stops when the game is closed.
 
 ### Routes and objectives
@@ -294,22 +312,22 @@ The two opening patrols teach capture. Aircrew jobs use beacons and the ambulanc
 
 **Read the survey.** Green dashes give the order of work. A gold line from A to C means a shortcut is available. Finish A by the listed time to bypass B. Miss the window and the squad has to complete B as well. High-risk routes and second-day deployments require all three stops.
 
-**Protect the operator.** At least one operator must be in the circle, unpinned and free to work. For either side to count, the ground-floor walk to the marker must be nine metres or less. Closed doors and walls block access. Clear the patrol from the circle except when recording a signal. On capture and defence, the enemy wins after 12 seconds alone. On an assault, the patrol can delay the work by holding the circle, and the squad still has to finish the stops. Only village incursions carry across stops. On fresh ground a patrol with reserves can counterattack as you finish A. A returning patrol retains its own relief schedule. Check the roster for the active task and the clock. Hold remains in effect until you change orders. Clearing the patrol still leaves the work to do.
+**Protect the operator.** At least one operator must be in the circle, unpinned and free to work. For either side to count, the ground-floor walk to the marker must be nine metres or less. Closed doors and walls block access. Clear the patrol from the circle except when recording a signal. On capture, the enemy wins after 12 seconds alone. On a defence route it needs 20. On an assault, the patrol can delay the work by holding the circle, and the squad still has to finish the stops. The patrol’s count starts afresh at each stop. On fresh ground a patrol with reserves can counterattack as you finish A. A returning patrol retains its own relief schedule. Check the roster for the active task and the clock. Hold remains in effect until you change orders. Clearing the patrol still leaves the work to do.
 
 | Assignment | Field objective |
 | --- | --- |
-| Convoy escort | Form the column and clear the eastern crossing. Interrupted clearance starts over. |
-| Facility protection | Start the generator and restore the exchange. Interrupted repairs decay at half speed. |
-| Search and rescue | Recover two wounded aircrew at their beacons in 75 seconds. Each handoff pays half. Operation Lifeline remains a separate one-time rescue. |
+| Convoy escort | Form the column and clear the eastern crossing. Contesting the road pauses clearance. |
+| Facility protection | Start the generator and restore the exchange. Contesting the site pauses repairs. They fade when nobody is there. |
+| Search and rescue | Recover two wounded aircrew at their beacons before the limit shown in the briefing. Each handoff pays half. Operation Lifeline remains a separate one-time rescue. |
 | Reconnaissance | Record from different bearings. Contested time counts. Success gives seven days of local intelligence. |
-| Evacuation | Hold three separate boarding points for seven uninterrupted seconds each. Every departed bus shelters up to 80 residents, even if the contract fails. |
+| Evacuation | Hold three separate boarding points for seven seconds each. Every departed bus shelters up to 80 residents, even if the contract fails. |
 | Recovery | Bring the film carrier to the western handoff. If they fall, keep a teammate within three metres of F for three seconds with a clear path to the case. |
-| Village defense | Secure the school and hold the escape road. The patrol's time alone adds up across the route. |
-| VIP protection | Keep the original leader on their feet. They must personally escort the envoy at each stop without interruption. |
-| Demolition raid | At least one operator present when the charges are armed must reach the western transport before it leaves. A successful raid shifts pressure toward the client. |
-| Supply drop | Signal the aircraft and cover the landing zone. Once the cargo lands, control the zone for seven uninterrupted seconds to resupply the district. |
+| Village defense | Secure the school and hold the escape road. Get to each stop before the patrol does. |
+| VIP protection | Keep the leader on their feet. They must personally escort the envoy at each stop. If they fall, one deputy takes over for 20% less pay. |
+| Demolition raid | Once the charges are armed, any operator must reach the western transport before it leaves. A successful raid shifts pressure toward the client. |
+| Supply drop | Signal the aircraft and cover the landing zone. Once the cargo lands, control the zone for seven seconds to resupply the district. |
 | Road interception | Take the lookout. Hold the road for the last five seconds before the car arrives. Miss it at B and try again at C. On major operations, stop a different car at each roadblock. Success grants four days of intelligence. |
-| Signal hunt | Tune the receiver and follow the bearings. Record 12 seconds across three eight-second broadcasts separated by six seconds of silence. Contested time counts while recording. Success grants six days of intelligence. |
+| Signal hunt | Tune the receiver and follow the bearings. Record 12 seconds across five seven-second broadcasts separated by five seconds of silence. Contested time counts while recording. Success grants six days of intelligence. |
 
 Demolition raids and supply drops enter the contract pool on day four. Road interception and Signal hunt join on day eight. Vehicles, cargo and charges are represented by map objectives, radio calls and timers. The carrier, protective detail and wounded aircrew are individual soldiers. Past recordings and battles already in progress keep their original orders.
 
@@ -612,7 +630,7 @@ Press **C** at headquarters or open *Blackout order* in the **Inbox**. Select a 
 
 For the first night, review **Operation Sawmill**. During planning you can press **C** without losing your squad selection. The siren sounds at **00:06** with battle sound enabled. A visible countdown runs until the mains fail at **00:14**. Both squads lose sight range in the dark. Muzzle flashes and the **L** flare still provide light. Cinema records the warning and power cut for review.
 
-**Radio Orna** on **6115 kHz** announces the district and reports on the shelter the next morning. Listening is optional. Later alerts recur every three to five days across the four sectors. A lightning bolt marks the affected contract. If a two-day contract takes you to another district, you can still assign the generator. Operation Lifeline, Playground scenarios, battles already in progress and earlier recordings retain their original lighting.
+**Radio Orna** on **6115 kHz** announces the district and reports on the shelter the next morning. Listening is optional. Later alerts recur every three to five days across the four sectors. A lightning bolt marks the affected contract. If you deploy to another district, you can still assign the generator. Operation Lifeline, Playground scenarios, battles already in progress and earlier recordings retain their original lighting.
 
 ## Battlefield detail · Walls and cover
 
@@ -653,7 +671,7 @@ Listen to any broadcast. The duty desk has time to follow up **one source per ca
 | Preset | Service | Daily watch |
 | --- | --- | --- |
 | 6005 kHz | Forces Radio Europe | Patrol strength, approach, weapons and body armour on available U.S. contracts |
-| 6115 kHz | Radio Orna | The government job (or the sole second stage) plus wind and approaching weather fronts across all four sectors |
+| 6115 kHz | Radio Orna | The government job plus wind and approaching weather fronts across all four sectors |
 | 6205 kHz | Moscow Service | Patrol strength, approach, weapons and body armour on available Soviet contracts |
 
 - **At briefing**, a question mark marks an unknown approach. Press **T** to check the receiver without losing your squad or route. A confirmed report marks the patrol’s starting lane. The unit may change direction once the battle starts. Medium and high-risk patrols can have one more or one fewer man than the client budgeted for. The contracted fee stays fixed. Low-risk patrols remain two men.
@@ -1011,7 +1029,7 @@ The script uses seed 1988, pairs Voss and Hayes, schedules classes and mentoring
 - **Pick a client each morning.** Outside a second-stage commitment, all three offices offer work across the four sectors. On day one, Dustfall is a U.S. contract, Sawmill is a Soviet contract and Iron Gate comes from the Drevnik government.
 - **Identify the opposition.** Washington backs Northstar and the Home Guard. Moscow backs Vympel and the Workers’ Front. The government hires your company against these groups, Red Hand terrorists and Free Orna insurgents. A foreign client can send you against the government’s Civil Guard militia.
 - **Watch the front.** Capture, escort, facility, recovery and village victories put the sector under your client’s control. Defeat or withdrawal gives it to the patrol’s sponsor. Timeouts and defeats by independent groups leave the sector contested. Government checkpoints hold until a proxy takes over.
-- **Manage your rates.** Victory adds two standing points with the client and costs one with the opposing sponsor, if any. Failure costs one point with the client. Partial rescues preserve standing. Each point changes the client’s payout by 5% of base pay, capped at ±20%. Resting leaves rates unchanged unless you abandon a second stage.
+- **Manage your rates.** Victory adds two standing points with the client and costs one with the opposing sponsor, if any. Failure costs one point with the client. Partial rescues preserve standing. Each point changes the client’s payout by 5% of base pay, capped at ±20%. Resting leaves rates unchanged unless you abandon a second day.
 - **Command by radio.** U.S.-backed patrols favour CAR-15s and M14s. Soviet-backed patrols favour AKMs and RPKs. Mixed patrols and your company can use weapons from either side. Watch the camera feed, select an operator or switch to Director. Gold markers identify your company on every contract.
 - **Save locally.** Campaigns retain the original `blackridge.company.1986.v1` storage prefix so existing saves still load. The 2005 save stays intact. The playground still uses its own settings.
 
@@ -1197,7 +1215,7 @@ With **v0.7.0** selected, keep **Belov Mill** and enter seed **42841**. Start th
 - **Friendship.** New campaign founders start at 75%. Playground partners start at 65%. Shared deployments strengthen bonds, especially when teammates provide support or first aid. A bond of 50% marks a close friend. Only witnesses react directly to a fall. Nearby sound can alert a soldier who was looking away. A death or medical retirement also costs close friends morale back at base.
 - **Recovery.** Open **Personnel** to check bonds and remaining rest days. After mandatory medical leave, a soldier on light duty can deploy with residual pain or impairment. Another deployment delays full recovery. Treatment reduces the residual penalty.
 
-The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.39.0.
+The percentages are game scales. Saved battles retain their original rules. To reproduce the 0.6.12 examples below, choose **Simulation → v0.6.12 — Physics** in Playground. Resetting the setup restores v0.40.0.
 
 ## Physical reality in 0.6.12
 
@@ -1449,7 +1467,7 @@ On **Contracts**, select **Dustfall**. Open **Background & pay** for the dispatc
 - View the report to settle the contract. Survivors keep their equipment and develop the skill selected in Training. Most injuries require days off. Surviving a limb loss leads to medical retirement. Deaths are permanent.
 - Each deployment or rest advances the calendar and charges the company for payroll and active training. Check available recruits every four days. Earn 120 reputation points to reach five stars. A client with at least 50% influence can then offer you the operation that decides the war. After victory, keep the company in free play.
 
-The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.29.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.39.0. Loading an older company writes a stable identity for each soldier from his service number. The journal starts with new events. Older reports keep their original decisions. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
+The campaign and last 30 reports are stored in this browser's local storage. A battle checkpoint stores the original team, scenario, seed, elapsed ticks and orders. New campaign checkpoints and reports also store the physics version. Unversioned campaign records use v0.6.5 rules and display **Legacy rules**. Versioned v0.6.6 through v0.29.0 records retain their original simulation rules. Records from builds before v0.6.5 can still play out differently. New campaign and Playground battles use v0.40.0. Loading an older company writes a stable identity for each soldier from his service number. The journal starts with new events. Older reports keep their original decisions. The sleep log starts with the first night under Barracks rules. Older companies keep their service histories. Outlook starts recording strain and memories with deployments from v0.9.5 onward. Field school records start with new classes and deployments. Older companies keep their existing trust, bonds, memories and relationships. Off-duty conversations and recognition progress start with new events. When loading a v0.9.1 company, the game reconstructs memories from recorded exchanges. Habits and after-action talks start with new deployments. The older Playground presets remain available under Simulation. Loading a v0.9.0 company creates stable initial personality scores. New interactions are recorded from that point forward. Older companies retain their totals and recover details from surviving reports, including Lifeline. A file identifies any gaps in its history. Moving between a hosted preview and a downloaded copy starts a separate save. Browser storage for local files varies.
 
 ## Run from source
 

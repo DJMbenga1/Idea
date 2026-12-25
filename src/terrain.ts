@@ -11,6 +11,7 @@ import {
   type Placement,
 } from './arena'
 import { outskirts } from './outskirts'
+import { generateBattlefield } from './battlefield'
 import { fieldBounds } from './bounds'
 import {
   campaignRules,
@@ -47,20 +48,28 @@ export function fieldSpec(
   inherited = false,
   site = 0,
   rules: Rules = campaignRules,
+  ground = 0,
 ): NonNullable<Plan['field']> {
   return {
-    seed: (seed ^ Math.imul(map + 1, 0x85ebca6b) ^ Math.imul(site, 0xc2b2ae35)) >>> 0,
+    seed:
+      (seed ^
+        Math.imul(map + 1, 0x85ebca6b) ^
+        Math.imul(site, 0xc2b2ae35) ^
+        Math.imul(ground, 0x27d4eb2f)) >>>
+      0,
     tier,
     inherited,
     ...(tier && expandedFields(rules) ? { expanded: true } : {}),
+    ...(tier && site && ground ? { ground } : {}),
   }
 }
 
 export function playable(plan: Plan) {
-  return fieldBounds(plan.mission.map, plan.field?.tier, plan.field?.expanded)
+  const { field } = plan
+  return fieldBounds(plan.mission.map, field?.tier, field?.expanded, !!field?.ground)
 }
 
-export function canBuild(boxes: Box[], box: Box, plan: Plan) {
+export function canBuild(boxes: Box[], box: Box, plan: Plan, land?: Landscape) {
   const { x, y, w, d } = box
   const bounds = playable(plan)
   return (
@@ -69,7 +78,10 @@ export function canBuild(boxes: Box[], box: Box, plan: Plan) {
     y >= bounds.top + 2 &&
     y + d <= bounds.bottom - 2 &&
     [27, 50].every((cx) => intersect({ x: cx, y: 35 }, 0, 0, box, 2) === Infinity) &&
-    separated(boxes, box)
+    separated(boxes, box) &&
+    ![...(land?.water ?? []), ...(land?.bridges ?? [])].some(
+      (o) => x < o.x + o.w && x + w > o.x && y < o.y + o.d && y + d > o.y,
+    )
   )
 }
 
@@ -84,6 +96,11 @@ export function terrainFor(
   const field = plan.field
   if (!field) return { boxes: arena(map, plan.placements, living), banks: undefined }
   const { expanded, seed } = field
+  if (field.ground && plan.mission.site) {
+    const survey = generateBattlefield(map, plan.mission.site, seed, playable(plan))
+    addPlacements(survey.boxes, plan, survey.land)
+    return survey
+  }
   const bounds = expanded ? fieldBounds(map, 6, true) : playable(plan)
   function finish(boxes: Box[], banks: Bank[], land?: Landscape) {
     const survey = expanded
@@ -93,7 +110,8 @@ export function terrainFor(
     return survey
   }
   if (plan.mission.site) {
-    const { boxes, banks, land } = generateSite(map, plan.mission.site, field.seed, bounds)
+    const site = plan.mission.site as 1 | 2 | 3
+    const { boxes, banks, land } = generateSite(map, site, field.seed, bounds)
     return finish(boxes, banks, land)
   }
   const rand = random(field.seed)
@@ -202,9 +220,9 @@ export function terrainFor(
   return finish(boxes, banks)
 }
 
-function addPlacements(boxes: Box[], plan: Plan) {
+function addPlacements(boxes: Box[], plan: Plan, land?: Landscape) {
   for (const entry of plan.placements?.slice(0, 16) ?? []) {
     const box = piece(entry)
-    if (canBuild(boxes, box, plan)) boxes.push(box)
+    if (canBuild(boxes, box, plan, land)) boxes.push(box)
   }
 }

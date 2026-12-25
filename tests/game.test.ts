@@ -13,7 +13,7 @@ import {
   payroll,
   settle,
 } from '../src/campaign'
-import { missions, soldier, type Plan, type RecordBattle } from '../src/model'
+import { finalCap, missions, soldier, type Plan, type RecordBattle } from '../src/model'
 import { clear, arena, Paths } from '../src/arena'
 
 function plan(level = 0, size = 2): Plan {
@@ -164,6 +164,8 @@ test('maximum engagement finishes on each map with all units in bounds', () => {
   for (const route of ['North', 'Center', 'South'] as const) {
     const p = plan(2, 12)
     p.mission = missions(route === 'North' ? 1 : route === 'Center' ? 2 : 3, 120, 42)[2]
+    // The largest patrol any order can send, met at the end of the campaign.
+    p.mission.count = finalCap
     p.route = route
     const b = run(new Battle(p))
     assert.equal(b.units.length, 26)

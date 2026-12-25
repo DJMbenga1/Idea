@@ -1,6 +1,8 @@
 import { timedDefense } from './operations'
 import { clear, distance, objective, sight, type Point } from './arena'
 import type { Plan } from './model'
+import { approachBy } from './deployment'
+import { pacedRoute } from './missionRoute'
 import type { Battle, Event, Unit } from './sim'
 
 type Side = Unit['side']
@@ -39,7 +41,12 @@ export function captured(b: Battle, u: Unit) {
 export class Warfare {
   phases: ReturnType<typeof phase>[]
   moments: Event[] = []
-  retreat?: { side: Side; until: number; reason: string }
+  retreat?: { side: Side; until: number; reason: string; rout?: boolean }
+  // A patrol that breaks during an operation leaves, but the work goes on.
+  routed = false
+  get closing() {
+    return this.retreat?.rout ? undefined : this.retreat
+  }
   private occupancy = [0, 0]
   private strained = [0, 0]
   private contestedSince?: number
@@ -67,8 +74,10 @@ export class Warfare {
     this.moments.push(event)
   }
   deploy(b: Battle, side: Side, reason: string) {
+    if (side && this.routed) return
     const waiting = b.units.filter((u) => u.side === side && u.reserve)
     if (!waiting.length) return
+    if (b.plan.field?.ground) approachBy(b, side, waiting)
     if (!side && reason === 'Taking over') b.net('Relief')
     if (!side && b.pending?.trigger) b.pending = undefined
     for (const u of waiting) {
@@ -85,9 +94,13 @@ export class Warfare {
     )
   }
   withdraw(b: Battle, side: Side, reason: string) {
-    if (this.retreat) return
+    if (this.closing) return
     this.retreat = { side, until: Math.min(b.duration, b.time + withdrawalSeconds), reason }
     b.pending = undefined
+    this.fallBack(b, side)
+    this.mark(b, 'Withdrawal', sideName(b, side) + ' withdrawing · ' + reason, b.commander(side))
+  }
+  private fallBack(b: Battle, side: Side) {
     for (const u of b.units) {
       if (u.side !== side || u.down || u.reserve) continue
       u.goal = {
@@ -99,19 +112,43 @@ export class Warfare {
       u.mind.perimeter = undefined
       u.nextThink = b.time
     }
-    this.mark(b, 'Withdrawal', sideName(b, side) + ' withdrawing · ' + reason, b.commander(side))
+  }
+  private rout(b: Battle, reason: string) {
+    this.routed = true
+    // A patrol on its way out no longer claims the stop.
+    b.progress[1] = 0
+    this.retreat = { side: 1, until: b.time + 30, reason, rout: true }
+    this.fallBack(b, 1)
+    this.mark(b, 'Withdrawal', sideName(b, 1) + ' breaking off · ' + reason, b.commander(1), 'good')
   }
   // A withdrawal concedes the objective. Keep ballistics, aid and prisoner
   // checks running while survivors move back to their own deployment strip.
   update(b: Battle, dt: number) {
     this.custody(b)
     if (
-      !this.retreat &&
+      !this.closing &&
       b.units.some((u) => u.side && !u.down) &&
       b.units.some((u) => !u.side && !u.down)
     )
       this.command(b, dt)
     if (!this.retreat) return false
+    if (this.retreat.rout) {
+      // Those who are still in somebody's sight walk off rather than vanish.
+      const late = b.time - this.retreat.until
+      const watched = (u: Unit) =>
+        b.allies.some((v) => !v.down && v.mind.contacts.some((c) => c.visible && c.id === u.s.id))
+      const gone = (u: Unit) => u.x >= b.bounds.right - 9 || (late >= 0 && !watched(u)) || late >= 30
+      for (const u of b.units)
+        if (u.side && !u.down && !u.reserve && gone(u)) {
+          u.reserve = true
+          u.state = 'Withdrawn'
+          u.path = []
+          // Nobody keeps watching the spot where he was last seen.
+          for (const v of b.units) v.mind.contacts = v.mind.contacts.filter((c) => c.id !== u.s.id)
+        }
+      if (!b.units.some((u) => u.side && !u.down && !u.reserve)) this.retreat = undefined
+      return false
+    }
     const { side, until } = this.retreat
     const clear = b.units.every(
       (u) =>
@@ -134,6 +171,7 @@ export class Warfare {
   // remain in force until the group breaks or the player orders a withdrawal.
   command(b: Battle, dt: number) {
     for (const side of [0, 1] as const) {
+      if (side && this.routed) continue
       const team = b.units.filter((u) => u.side === side)
       const field = team.filter((u) => !u.reserve && !u.down)
       const waiting = team.some((u) => u.reserve)
@@ -161,14 +199,33 @@ export class Warfare {
         continue
       }
       // A retreat must not award delivery, escort or observation credit.
-      if (b.plan.operation || (b.plan.mission.task && !timedDefense(b.plan.mission.task))) continue
+      const paced = side === 1 && !b.plan.adversary && pacedRoute(b.plan.operation)
+      if (!paced && (b.plan.operation || (b.plan.mission.task && !timedDefense(b.plan.mission.task))))
+        continue
       const dry = field.every((u) => !u.mag && !u.ammo)
+      // On a paced route a patrol that has lost half its people will not fight on
+      // to the last man.
+      const beaten = paced
+        ? field.length * 2 <= team.length &&
+          field.some((u) => u.pinned || u.human.fear > 40 || u.stress > 45)
+        : field.length * 3 <= team.length
       const broken =
-        field.length * 3 <= team.length &&
+        beaten &&
         field.every(
-          (u) => u.pinned || u.human.fear > 45 || u.blood < 75 || u.stress > 50 || (!u.mag && !u.ammo),
+          (u) =>
+            paced ||
+            u.pinned ||
+            u.human.fear > 45 ||
+            u.blood < 75 ||
+            u.stress > 50 ||
+            (!u.mag && !u.ammo),
         )
-      this.strained[side] = (dry || broken) && !b.progress[side] ? this.strained[side] + dt : 0
+      this.strained[side] =
+        (dry || broken) && (paced || !b.progress[side]) ? this.strained[side] + dt : 0
+      if (this.strained[side] >= 3 - 1e-8 && paced) {
+        this.rout(b, dry ? 'Out of ammunition' : 'Heavy losses')
+        return
+      }
       if (this.strained[side] >= 3 - 1e-8) {
         this.withdraw(b, side, dry ? 'Ammunition exhausted' : 'Heavy losses under pressure')
         return
@@ -228,6 +285,16 @@ export class Warfare {
   private alternate(b: Battle): Point | undefined {
     if (this.current.zone === 'B') return objective(false)
     const sign = b.plan.mission.seed % 2 ? 1 : -1
+    const { land } = b.environment ?? {}
+    if (b.plan.field?.ground && land?.places) {
+      // Fall back to the nearest landmark that both forces can walk to.
+      const from = { ...b.center }
+      const next = land.places
+        .filter((p) => distance(p, from) > 20 && distance(p, from) < 48 && p.x > 30)
+        .sort((p, q) => distance(p, from) - distance(q, from))
+        .find((p) => clear(b.boxes, p, p, 0, 1) && b.paths.find(from, p).length)
+      if (next) return { x: next.x, y: next.y }
+    }
     for (const offset of [19, -19, 23, -23]) {
       for (const x of [50, 47, 53]) {
         const p = { x, y: 35 + sign * offset }
@@ -323,7 +390,7 @@ export class Warfare {
 export function fieldReport(b: Battle) {
   if (!b.war) return
   const forces = ([0, 1] as const).map((side) => {
-    const field = b.units.filter((u) => u.side === side && !u.reserve)
+    const field = b.units.filter((u) => u.side === side && (!u.reserve || u.state === 'Withdrawn'))
     return {
       name: sideName(b, side),
       deployed: field.length,

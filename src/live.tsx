@@ -58,7 +58,16 @@ import {
   ScanEye,
   Brain,
 } from 'lucide-react'
-import { draw, collapseCamera, coverCamera, flightCamera, pick, screenY, type Camera } from './view'
+import {
+  scaleY,
+  draw,
+  collapseCamera,
+  coverCamera,
+  flightCamera,
+  pick,
+  screenY,
+  type Camera,
+} from './view'
 import { Battle, skipSeconds, hz, type Unit, type Event, tick, resume } from './sim'
 import { tunnelVision } from './human'
 import { partnerName } from './cooperation'
@@ -151,7 +160,7 @@ const finishTime = 1.55
 function objectiveTitle(b: Battle) {
   if (b.crew.length) return rescueTitle(b)
   if (b.plan.triageDrill) return drillResult(b)
-  const retreat = b.war?.retreat
+  const retreat = b.war?.closing
   if (retreat) {
     const name = b.plan.adversary ? (retreat.side ? 'Red' : 'Gold') : retreat.side ? 'Patrol' : 'PMC'
     return name + ' withdrawing · ' + Math.max(0, retreat.until - b.time).toFixed(1) + 's'
@@ -171,6 +180,30 @@ function objectiveTitle(b: Battle) {
 }
 
 const playbackSpeeds = [0.25, 0.5, 1, 2, 4]
+
+// Surveyed fields are wider than one useful view. Open on the squad and the
+// ground it is working. Zooming out still shows the whole field.
+function tacticalFrame(b: Battle): Camera {
+  const squad = b.allies.filter((u) => !u.reserve && u.evacuatedAt == null)
+  const points = [
+    ...squad.map((u) => ({ x: u.x, y: screenY(b, u) })),
+    { x: b.center.x, y: screenY(b, b.center) },
+  ]
+  const x = points.map((p) => p.x),
+    y = points.map((p) => p.y)
+  const left = Math.min(...x) - 14,
+    right = Math.max(...x) + 18,
+    top = Math.min(...y) - 10,
+    bottom = Math.max(...y) + 9
+  const zoom = Math.max(b.bounds.zoom, Math.min(1.3, 100 / (right - left), 50 / (bottom - top)))
+  const across = Math.min(50 / zoom, b.bounds.width / 2),
+    down = Math.min(25 / zoom, (b.bounds.height * scaleY) / 2)
+  return {
+    x: clamp((left + right) / 2, b.bounds.left + across, b.bounds.right - across),
+    y: clamp((top + bottom) / 2, b.bounds.top * scaleY + down, b.bounds.bottom * scaleY - down),
+    zoom,
+  }
+}
 
 export function Live({
   record,
@@ -496,7 +529,9 @@ export function Live({
           ? { x: 21, y: 25, zoom: 2.35 }
           : drill
             ? { x: 16, y: 24.5, zoom: 4.5 }
-            : { x: 50, y: 25, zoom: b.bounds.zoom }
+            : b.plan.field?.ground
+              ? tacticalFrame(b)
+              : { x: 50, y: 25, zoom: b.bounds.zoom }
   const canvas = useRef<HTMLCanvasElement>(null),
     camera = useRef<Camera>(focus ? { x: 50, y: 25, zoom: 10.5 } : overview())
   const initial = useRef(record)
@@ -719,7 +754,7 @@ export function Live({
     selectUnit(unit.s.id)
     inspect(unit.side)
     if (focus) track(unit)
-    else if (opening.current || camera.current.zoom > b.bounds.zoom + 0.01 || director) reset()
+    else if (opening.current || camera.current.zoom > overview().zoom + 0.01 || director) reset()
   }
   function showMap() {
     reset()
@@ -1047,7 +1082,11 @@ export function Live({
         return
       }
     }
-    if (!(found && medicalStops.includes(stop)) && !focus && camera.current.zoom > b.bounds.zoom + 0.01)
+    if (
+      !(found && medicalStops.includes(stop)) &&
+      !focus &&
+      camera.current.zoom > overview().zoom + 0.01
+    )
       reset()
     update()
   }
@@ -2231,7 +2270,7 @@ export function Live({
             <div className="intel">
               <section className="capture">
                 <label>{objectiveTitle(b)}</label>
-                {b.plan.operation && !b.war?.retreat && (
+                {b.plan.operation && !b.war?.closing && (
                   <>
                     <small className="routeHint">{routeHint(b)}</small>
                     {warning ? (
@@ -2471,7 +2510,7 @@ export function Live({
                   className={
                     'secondary ' + (order === b.order ? 'current' : order === 'Withdraw' ? 'red' : '')
                   }
-                  disabled={!!b.war?.retreat || !!b.pending || b.order === order}
+                  disabled={!!b.war?.closing || !!b.pending || b.order === order}
                   onClick={(e) => {
                     e.currentTarget.blur()
                     command(order)

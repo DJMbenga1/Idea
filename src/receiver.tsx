@@ -274,7 +274,7 @@ function DutyWatch({
                     ', plus wind and front forecasts across the district.'
                   : files.length
                     ? 'Patrol reports for ' + target + ' assignments.'
-                    : 'No contracts from this office during your current commitment.'}
+                    : 'No contracts from this office today.'}
               </p>
             )}
             {files.map((m) => (

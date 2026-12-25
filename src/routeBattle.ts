@@ -1,6 +1,15 @@
 import { clear, distance, radius, type Point } from './arena'
-import { letters, patrolOverruns, surveyedRoute, type Operation, type Stop } from './missionRoute'
-import { last } from './model'
+import {
+  letters,
+  march,
+  overrunSeconds,
+  pacedRoute,
+  patrolOverruns,
+  surveyedRoute,
+  type Operation,
+  type Stop,
+} from './missionRoute'
+import { last, type Plan } from './model'
 import type { Battle, Unit } from './sim'
 
 // Only corners within the capture radius can contribute to a short walk.
@@ -51,7 +60,8 @@ function countdown(seconds: number) {
 
 function worked(b: Battle, side: number) {
   const progress = Math.min(12, b.progress[side])
-  return side ? progress : (progress / 12) * currentStop(b).seconds
+  const patrol = pacedRoute(b.plan.operation) ? (progress / 12) * overrunSeconds : progress
+  return side ? patrol : (progress / 12) * currentStop(b).seconds
 }
 
 // Only show tenths already earned. Leaving even one tick early can reset a hold.
@@ -67,7 +77,7 @@ export function shortcutAvailable(b: Battle) {
     !!deadline &&
     !b.leg &&
     !b.outcome &&
-    b.time + currentStop(b).seconds - worked(b, 0) <= deadline + 1e-8
+    b.time + (currentStop(b).seconds - worked(b, 0)) / workPace(b) <= deadline + 1e-8
   )
 }
 
@@ -111,13 +121,26 @@ export function missionWindow(b: Battle, at = b.time) {
   }
 }
 
+// Work goes twice as fast once nobody is left to interrupt it. Men who broke
+// off and left the field do not come back.
+function workPace(b: Battle) {
+  if (!pacedRoute(b.plan.operation)) return 1
+  return b.units.some((u) => u.side && !u.down && !(u.reserve && b.war?.routed)) ? 1 : 2
+}
+
 // Check only hard deadlines. Movement, combat and possible interruptions
 // are up to the player, and finishing on the last tick is still a success.
 export function deadlineWarning(b: Battle) {
-  if (b.outcome || !b.plan.operation || b.war?.retreat) return
+  if (b.outcome || !b.plan.operation || b.war?.closing) return
   const { signal, traffic } = b.plan.operation
   const stop = currentStop(b)
-  const needed = stop.seconds - worked(b, 0)
+  const paced = pacedRoute(b.plan.operation)
+  const left = paced ? overrunLeft(b) : undefined
+  if (left != null && left < overrunSeconds - 0.5)
+    return 'Patrol holds ' + (b.war?.current.zone ?? 'A') + ' · Get inside within ' + countdown(left)
+  // Half the hold is enough to stop a car on a paced route.
+  const share = paced && stop.work === 'intercept' ? 0.5 : 1
+  const needed = Math.max(0, stop.seconds * share - worked(b, 0)) / workPace(b)
   const remaining = b.duration - b.time
   if (signal && stop.work === 'record') {
     let airtime = 0
@@ -131,7 +154,7 @@ export function deadlineWarning(b: Battle) {
     const arrival = missionWindow(b)!.left
     if (arrival > remaining + 1e-8) return 'Car arrives after mission ends'
     const missed = arrival + 1e-8 < needed
-    const fallback = b.leg === 1 && !traffic.twoCars
+    const fallback = b.leg === 1 && (paced || !traffic.twoCars)
     if (missed && !fallback) return 'Too late to stop the car'
     if (b.leg === 1 && (traffic.twoCars || missed) && arrival + traffic.travel[1] > remaining + 1e-8)
       return 'Second car arrives after mission ends'
@@ -142,9 +165,66 @@ export function deadlineWarning(b: Battle) {
   if (b.extractBy && b.time + needed > b.extractBy + 1e-8) return 'Too late to finish extraction'
 }
 
+// The envoy travels with the leader. On a paced route a deputy can take over once.
+export function envoyEscort(b: Battle) {
+  return b.deputy ?? b.units[0]
+}
+
+// Seconds before the patrol's clock can start at this stop. Someone inside the
+// circle ends the wait early.
+export function graceLeft(b: Battle) {
+  return b.arrived ? 0 : Math.max(0, b.graceUntil - b.time)
+}
+export function openStop(b: Battle) {
+  if (!pacedRoute(b.plan.operation)) return
+  const near = b.allies
+    .filter((u) => !u.down && !u.reserve && u.convoyIndex == null)
+    .reduce((n, u) => Math.min(n, distance(u, b.center)), Infinity)
+  b.arrived = false
+  b.graceUntil = b.time + 12 + (Number.isFinite(near) ? march(near) : 0)
+}
+// Seconds until the patrol takes the stop, while it holds the circle alone.
+export function overrunLeft(b: Battle) {
+  if (!b.plan.operation || !patrolOverruns(b.plan) || b.progress[1] <= 0) return
+  const seconds = pacedRoute(b.plan.operation) ? overrunSeconds : 12
+  return Math.max(0, (1 - b.progress[1] / 12) * seconds)
+}
+
+// Share of the fee earned by the stages that were finished. A squad that pulls
+// out after the second bus is still paid for two buses.
+export function routeShare(b: Battle) {
+  const op = b.plan.operation
+  if (!pacedRoute(op)) return b.outcome === 'Secured' ? 1 : 0
+  const { task, stops, signal } = op!
+  let share: number
+  if (b.outcome === 'Secured') share = b.missedCar ? 0.6 : 1
+  else if (task === 'Evacuation') share = 0.3 * b.worked
+  else {
+    const stages = stops.length > 2 ? [0, 0.25, 0.5] : [0, 0.4]
+    share = stages[Math.min(b.worked, stages.length - 1)]
+    // Half a recording is worth something to the signals section.
+    if (signal && currentStop(b).work === 'record' && b.progress[0] >= 6)
+      share += (1 - share) * (b.progress[0] / 12) * 0.8
+  }
+  // Leaving on the first good excuse should never be the best paid plan.
+  if (b.outcome === 'Withdrawn') share *= 0.5
+  if (b.deputy) share *= 0.8
+  return Math.round(share * 20) / 20
+}
+
+// What the client owes for part of the job, in one line for the briefing.
+export function stagePay(plan: Plan) {
+  const op = plan.operation
+  if (!pacedRoute(op) || plan.mission.finale || plan.elimination) return
+  const { task, stops } = op!
+  if (task === 'Evacuation') return 'Each bus pays 30% of the fee.'
+  if (stops.length < 3) return `${stops[0].name} alone pays 40% of the fee.`
+  return `Finishing A pays 25% of the fee and B 50%, even if the rest fails.`
+}
+
 function assigned(b: Battle, u: Unit, stop: Stop) {
   return (
-    (stop.work !== 'escort' || u === b.units[0]) &&
+    (stop.work !== 'escort' || u === envoyEscort(b)) &&
     (stop.work !== 'deliver' || u === b.carrier) &&
     (!b.raiders || b.raiders.includes(u))
   )
@@ -178,9 +258,23 @@ export function routeHint(b: Battle) {
   }
   if (bypassBy && shortcutAvailable(b)) return 'Skip B · Finish A in ' + countdown(bypassBy - b.time)
   if (b.carrier) return 'Film · ' + last(b.carrier.s)
-  if (currentStop(b).work === 'escort') return 'Leader · ' + last(b.units[0].s)
+  if (currentStop(b).work === 'escort')
+    return (b.deputy ? 'Deputy · ' : 'Leader · ') + last(envoyEscort(b).s)
   const next = stops[b.leg + 1]
   if (next) return 'Next ' + letters[b.leg + 1] + ' · ' + next.name
+  if (pacedRoute(b.plan.operation)) {
+    const wait = graceLeft(b)
+    if (wait > 1 && patrolOverruns(b.plan)) return 'Patrol cannot take it for ' + countdown(wait)
+    const paced = {
+      extract: 'Get anyone to the transport',
+      cargo: 'Cargo down · Hold the zone',
+      guard: 'Contest pauses the work',
+      board: 'Contest pauses boarding',
+      repair: 'Repairs decay when nobody is there',
+      escort: 'Protect the envoy',
+    }[currentStop(b).work as string]
+    if (paced) return paced
+  }
   return {
     intercept: 'Hold through arrival',
     record: 'Record the signal',
@@ -202,9 +296,12 @@ function redirect(b: Battle, message: string) {
   const zone = b.droppedFilm ? 'F' : letters[b.leg]
   b.center = { x: stop.x, y: stop.y }
   b.progress[0] = 0
-  if (b.plan.operation!.task !== 'Village defense') b.progress[1] = 0
+  if (b.plan.operation!.task !== 'Village defense' || pacedRoute(b.plan.operation)) b.progress[1] = 0
   b.war?.nextStop(b, zone, message + ' · ' + zone + ' / ' + stop.name)
+  openStop(b)
   for (const u of b.units) {
+    // A patrol that has already broken off keeps going.
+    if (u.side && b.war?.retreat?.rout) continue
     const p = { x: stop.x + (u.side ? 3 : -3), y: stop.y + ((u.slot % 5) - 2) * 2 }
     // A reachable slot behind a wall can leave both squads standing still
     // on opposite sides of a contested checkpoint.
@@ -266,9 +363,11 @@ function complete(b: Battle, worker: Unit, allies: Unit[]) {
     b.log('Bus ' + (b.leg + 1) + ' clear', 'good')
   }
   if (stop.work === 'intercept' && !b.plan.operation!.traffic!.twoCars) {
+    b.worked++
     b.finish('Secured')
     return
   }
+  b.worked++
   if (b.leg === stops.length - 1) {
     // The relief ledger counts completed buses even on a later withdrawal.
     if (task === 'Evacuation') b.leg++
@@ -303,10 +402,27 @@ export function updateRoute(b: Battle, present: Unit[], dt: number) {
     b.finish('Defeated')
     return
   }
-  if (task === 'VIP protection' && b.units[0].down) {
-    b.log('Protective detail lost its leader', 'bad')
-    b.finish('Defeated')
-    return
+  if (task === 'VIP protection' && envoyEscort(b).down) {
+    const heir =
+      pacedRoute(b.plan.operation) && !b.deputy
+        ? b.allies
+            .filter((u) => !u.down && !u.reserve)
+            .sort((a, c) => distance(a, b.units[0]) - distance(c, b.units[0]))[0]
+        : undefined
+    if (!heir) {
+      b.log(b.deputy ? 'The envoy has no escort left' : 'Protective detail lost its leader', 'bad')
+      b.finish('Defeated')
+      return
+    }
+    b.deputy = heir
+    b.progress[0] = 0
+    b.log(
+      last(heir.s) +
+        ' takes over the envoy' +
+        (b.plan.mission.finale || b.plan.adversary ? '' : ' · Fee down 20%'),
+      'bad',
+      heir,
+    )
   }
   if (b.carrier?.down) {
     b.droppedFilm = {
@@ -325,8 +441,24 @@ export function updateRoute(b: Battle, present: Unit[], dt: number) {
     b.log('Shortcut closed · ' + b.plan.operation!.stops[1].name + ' at B required', 'bad')
   const stop = currentStop(b)
   const allies = present.filter((u) => !u.side)
-  const enemy = present.some((u) => u.side)
-  if (enemy && !allies.length) {
+  const paced = pacedRoute(b.plan.operation)
+  // A pinned man or one bandaging a friend cannot dispute the ground.
+  const enemy = present.some((u) => u.side && (!paced || (!b.war?.routed && ready(b, u))))
+  if (allies.length) b.arrived = true
+  if (paced) {
+    if (enemy && !allies.length && patrolOverruns(b.plan)) {
+      if (!graceLeft(b)) {
+        const before = b.progress[1]
+        b.progress[1] = Math.min(12, before + (dt * 12) / overrunSeconds)
+        if (!before) b.net('Breach')
+        if (b.progress[1] >= 12 - 1e-8) {
+          b.log('Patrol overran ' + b.war?.current.zone, 'bad')
+          b.finish('Defeated')
+          return
+        }
+      }
+    } else b.progress[1] = Math.max(0, b.progress[1] - (dt * 12) / overrunSeconds / 2)
+  } else if (enemy && !allies.length) {
     if (patrolOverruns(b.plan)) {
       b.progress[1] += dt
       if (b.progress[1] >= 6 && b.progress[1] - dt < 6) b.net('Breach')
@@ -344,7 +476,7 @@ export function updateRoute(b: Battle, present: Unit[], dt: number) {
       assigned(b, u, stop) &&
       (!b.droppedFilm || (distance(u, b.center) <= 3 && canReachCase(b, u))),
   )
-  const rate = 12 / stop.seconds
+  const rate = workPace(b) * (12 / stop.seconds)
   if (b.dropAt && Math.abs(b.time - b.dropAt) < 1e-8) {
     b.net('Landed')
     b.log('Cargo down · Secure the crates')
@@ -367,11 +499,21 @@ export function updateRoute(b: Battle, present: Unit[], dt: number) {
     b.progress[0] = Math.min(12, b.progress[0] + dt * rate)
     if (b.progress[0] >= 12 - 1e-8 && (!window || window.kind !== 'car' || window.left <= dt + 1e-8))
       complete(b, worker, allies)
+  } else if (paced) {
+    // A contest holds the work where it is. Walking away loses it slowly.
+    if (!listening && stop.work !== 'secure' && !allies.length)
+      b.progress[0] = Math.max(0, b.progress[0] - (dt * rate) / (enemy ? 1 : 2))
   } else if (stop.work === 'repair') b.progress[0] = Math.max(0, b.progress[0] - (dt * rate) / 2)
   else if (!listening && stop.work !== 'secure') b.progress[0] = 0
   if (b.outcome) return
   if (window?.kind === 'car' && window.left <= dt + 1e-8 && currentStop(b) === stop) {
-    if (b.leg === 1 && !b.plan.operation!.traffic!.twoCars) {
+    // Half the hold with someone still on the road is enough to stop a car.
+    if (paced && worker && b.progress[0] >= 6) {
+      complete(b, worker, allies)
+      return
+    }
+    if (b.leg === 1 && (paced || !b.plan.operation!.traffic!.twoCars)) {
+      b.missedCar = b.plan.operation!.traffic!.twoCars
       b.leg++
       redirect(b, 'Car got through · Last chance')
       b.net('Missed')

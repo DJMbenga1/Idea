@@ -1,10 +1,15 @@
+import { stagePay } from './routeBattle'
+import { stanceNote } from './stance'
 import { DeadlineNotice, Muster, Deserters, MusterFlag } from './muster'
 import { CampaignGoal, Epilogue, WarBoard, WarReturn, Stakes } from './warBoard'
 import { reputationGain, territorial } from './war'
 import { reasonToIntervene } from './resolve'
 import { radioFix } from './deployment'
 import { clients, factions, groups } from './factions'
-import { sites } from './sites'
+import { groundNote, siteName } from './sites'
+import { bonusText } from './bonus'
+import { twists } from './twists'
+import { secondDayPay } from './world'
 import { PreparationPanel } from './preparation'
 import { circleBrief, routeRisk } from './missionRoute'
 import { DeploymentBoard, FieldBrief, RouteBrief } from './deploymentBoard'
@@ -23,7 +28,7 @@ import { forecast } from './environment'
 import { morning } from './broadcast'
 import { Recon } from './recon'
 import { Insignia, Telex } from './liaisonTelex'
-import { orders, timedDefense } from './operations'
+import { opening, orders, summary, timedDefense } from './operations'
 import { issued, kitProblem, roundCount } from './logistics'
 import { tired, debt } from './nights'
 import { priority } from './outlookFile'
@@ -38,6 +43,7 @@ import {
   sourceFor,
   stations as broadcasters,
   strengthLabel,
+  turning,
   type Station,
 } from './shortwave'
 import { changeFocus, eliteRequirement, ranks, suspended, trainingLimit } from './career'
@@ -96,7 +102,7 @@ import {
   afterContract,
   bulletin,
 } from './campaign'
-import { lifeline, rescueLimit } from './lifeline'
+import { lifeline, recoveryLimit } from './lifeline'
 import { captureTime, extendedCaptureTime, hz } from './sim'
 import { Preview } from './view'
 
@@ -405,7 +411,7 @@ function Register({
             ', ' +
             m.location +
             ', ' +
-            sites[m.map][m.site ?? 0][0] +
+            siteName(m) +
             ', ' +
             assignment(m) +
             ', ' +
@@ -446,7 +452,7 @@ function Register({
       ))}
       <div className="fileEnd">
         <button onClick={() => ui.brief(list[index])}>[Enter] Review</button>
-        {!ui.c.lifeline && !ui.c.world.commitment && (
+        {!ui.c.lifeline && (
           <button
             className="gold"
             onClick={() =>
@@ -512,7 +518,7 @@ export function Overview({ ui }: { ui: UI }) {
           )}
           <figcaption>
             <span>
-              {places[map]} · {sites[map][list[index].site ?? 0][0]}
+              {places[map]} · {siteName(list[index])}
             </span>
             <button
               onClick={() => {
@@ -622,7 +628,10 @@ export function Board({ ui }: { ui: UI }) {
         </p>
       )}
       {c.world.commitment && (
-        <p className="red">Second deployment due today. Resting breaks the contract.</p>
+        <p className="red">
+          {c.world.commitment.name}, day two, is due today. Resting or taking other work breaks the
+          agreement and costs 1 {c.world.commitment.client} standing.
+        </p>
       )}
       <table className="contractList">
         <caption>Today’s contracts</caption>
@@ -658,13 +667,24 @@ export function Board({ ui }: { ui: UI }) {
                     {territorial(m) && ' · Territory'}
                     {m.stage && ' · Day ' + m.stage + '/2'}
                   </small>
+                  <small className="jobLine">
+                    {summary(m)}
+                    {m.next && (
+                      <>
+                        {' '}
+                        <i>Leads to {m.next.toLowerCase()}.</i>
+                      </>
+                    )}
+                  </small>
                 </td>
                 <td>
                   {m.location}
-                  <small>{sites[m.map][m.site ?? 0][0]}</small>
+                  <small>{siteName(m)}</small>
                 </td>
                 <td>
                   {sky.light} · {sky.weather}
+                  {turning(m, sky) && <small>Changing</small>}
+                  {m.twist && <small className="extra">{m.twist}</small>}
                   {m.blackout && <small className="gold">Blackout {clock(m.blackout.cut)}</small>}
                   {m.front?.closedThrough && (
                     <small className="gold">Road blocked · +{cash(clearancePay)}</small>
@@ -684,6 +704,11 @@ export function Board({ ui }: { ui: UI }) {
                 <td>
                   {cash(m.pay)}
                   <small>+{reputationGain(m)} rep</small>
+                  {m.bonus && (
+                    <small className="extra" title={bonusText(m.bonus)}>
+                      {m.bonus.kind} +{cash(m.bonus.pay)}
+                    </small>
+                  )}
                 </td>
                 <td>
                   <ChevronRight aria-hidden="true" size={18} />
@@ -693,38 +718,50 @@ export function Board({ ui }: { ui: UI }) {
           })}
         </tbody>
       </table>
-      {!c.world.commitment && (
-        <section className="panel rescueOffer">
-          <HeartPulse size={24} />
-          <h2>Operation Lifeline</h2>
-          <span>
-            Belov Mill ·{' '}
-            {archive
-              ? date(archive.day) + ' · ' + archive.outcome + ' · ' + cash(archive.income)
-              : 'One-time rescue · ' + cash(rescue.pay / 2) + ' per survivor'}
-          </span>
-          {archive ? (
-            <button className="secondary" onClick={() => ui.report(archive)}>
-              Rescue report <ArrowRight />
-            </button>
-          ) : (
-            <button className="secondary" onClick={() => ui.brief(rescue)}>
-              Review rescue <ArrowRight />
-            </button>
-          )}
-        </section>
-      )}
+      <section className="panel rescueOffer">
+        <HeartPulse size={24} />
+        <h2>Operation Lifeline</h2>
+        <span>
+          Belov Mill ·{' '}
+          {archive
+            ? date(archive.day) + ' · ' + archive.outcome + ' · ' + cash(archive.income)
+            : 'One-time rescue · ' + cash(rescue.pay / 2) + ' per survivor'}
+        </span>
+        {archive ? (
+          <button className="secondary" onClick={() => ui.report(archive)}>
+            Rescue report <ArrowRight />
+          </button>
+        ) : (
+          <button className="secondary" onClick={() => ui.brief(rescue)}>
+            Review rescue <ArrowRight />
+          </button>
+        )}
+      </section>
     </div>
+  )
+}
+// Orders signed before 0.40.0 had only two possible second days.
+const secondTask = (m: Mission) => (m.task === 'Convoy escort' ? 'Facility protection' : 'Convoy escort')
+// The last thing to check before giving away an agreed day.
+function BrokenAgreement({ c, m }: { c: Company; m: Mission }) {
+  const job = c.world.commitment
+  if (!job || m.stage === 2) return null
+  return (
+    <p className="red">
+      {job.name} is due today. Deploying here breaks that agreement and costs 1 {job.client} standing.
+    </p>
   )
 }
 function ContractTerms({ m }: { m: Mission }) {
   return (
     <strong className="gold">
       {m.stage === 1
-        ? 'Victory commits you to ' +
-          (m.task === 'Convoy escort' ? 'facility protection' : 'convoy escort') +
-          ' tomorrow. Breaking the contract costs 1 standing.'
-        : 'Includes $1,600 completion bonus before standing.'}
+        ? 'A win leads to ' +
+          (m.next ?? secondTask(m)).toLowerCase() +
+          ' here tomorrow, at +' +
+          cash(secondDayPay) +
+          '. Skipping it costs 1 standing.'
+        : 'Second day. The fee includes ' + cash(secondDayPay) + ' for finishing the agreement.'}
     </strong>
   )
 }
@@ -830,6 +867,7 @@ export function Planning({
           finder={c.management.directionFinder}
           watch={!!source}
           close={() => deploy(false)}
+          history={groundNote(c, m)}
           start={(order) => launch(order, audio)}
         />
       )}
@@ -838,21 +876,25 @@ export function Planning({
           <Telex m={m} company={c.companyName} />
           <div className="padding flow">
             <Location m={m} c={c} />
+            {!m.finale && <p className="missionStory">{opening(m.story)}</p>}
             <p className="missionOrder">
               {m.rescue ? (
                 <>
-                  <b>Stabilize both casualties and bring them to the green cross in {rescueLimit}s.</b>{' '}
+                  <b>
+                    Stabilize both casualties and bring them to the green cross in {recoveryLimit(plan)}
+                    s.
+                  </b>{' '}
                   {cash(m.pay / 2)} per survivor. One rescue preserves standing and reputation.
                 </>
               ) : plan.operation ? (
                 <>
-                  <b>{routeRisk(plan.operation)}</b>{' '}
+                  <b>{routeRisk(plan.operation, m.finale)}</b>{' '}
                   {plan.operation.task === 'Reconnaissance'
                     ? 'Use an unpinned operator.'
                     : plan.operation.signal
                       ? 'Clear the first stop. Use an unpinned operator.'
                       : 'Clear each stop with an unpinned operator.'}{' '}
-                  {circleBrief(plan)}
+                  {circleBrief(plan)} {stagePay(plan)}
                 </>
               ) : m.task ? (
                 <>
@@ -866,13 +908,20 @@ export function Planning({
                 </b>
               ) : (
                 <b>
-                  Hold the middle circle alone for {extendedCaptureTime}s or defeat the patrol. No
-                  time limit.
+                  Hold the middle circle alone for {extendedCaptureTime}s or defeat the patrol. No time
+                  limit.
                 </b>
-              )}
+              )}{' '}
+              <span className="gold">{stanceNote(plan)}</span>
             </p>
+            {m.twist && (
+              <p className="twist">
+                <b>{m.twist}.</b> {twists[m.twist].note}
+              </p>
+            )}
             <Details m={m} source={source} />
-            <Stakes ui={ui} m={m} />
+            <Stakes ui={ui} m={m} plan={plan} />
+            <BrokenAgreement c={c} m={m} />
             {c.management.directionFinder && (
               <small className="gold">
                 {radioFix(plan, true)
@@ -985,7 +1034,7 @@ export function Planning({
               <p>{explanation[start]}</p>
               {m.rescue && <p>Medics work faster. [T] Change pickup or triage.</p>}
             </div>
-            <FieldBrief plan={plan} />
+            <FieldBrief plan={plan} history={groundNote(c, m)} />
             <div className="mapPreview">
               <Preview plan={plan} identified={!!source} />
             </div>
@@ -1655,6 +1704,12 @@ export function Debrief({
                   {fieldNote(m, r.record.rules ?? '0.6.5')}
                 </details>
               )}
+              {r.objective && (
+                <p className={r.objective.met ? 'green' : ''}>
+                  <b>Side goal · {r.objective.kind}</b> ·{' '}
+                  {r.objective.met ? 'Met · +' + cash(r.objective.pay) : 'Missed · No extra pay'}
+                </p>
+              )}
               {r.impact && (
                 <p>
                   <b>District report</b> · {r.impact}
@@ -1662,7 +1717,11 @@ export function Debrief({
               )}
             </div>
             <div className="details">
-              <Metric title="Payout">{cash(r.income)}</Metric>
+              <Metric
+                title={r.share ? 'Payout · ' + Math.round(r.share * 100) + '% of the fee' : 'Payout'}
+              >
+                {cash(r.income)}
+              </Metric>
               {!!r.cost && <Metric title="Field costs">{cash(r.cost)}</Metric>}
               <Metric title="Reputation">
                 {r.rep > 0 ? '+' : ''}
@@ -1701,7 +1760,7 @@ export function Debrief({
           <div>
             <label>
               {m.location}
-              {m.site != null && ' · ' + sites[m.map][m.site][0]} · Field return
+              {m.site != null && ' · ' + siteName(m)} · Field return
             </label>
             {r.aftermath && <p>{roadReport(r.aftermath)}</p>}
             {follow && (

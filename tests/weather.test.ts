@@ -4,7 +4,7 @@ import { soundPath, stepRange } from '../src/acoustics'
 import { inside, storey } from '../src/arena'
 import { createCompany, offers } from '../src/campaign'
 import { daylight, forecast, smokePosition } from '../src/environment'
-import type { Conditions } from '../src/model'
+import { clock, type Conditions } from '../src/model'
 import { occurred } from '../src/review'
 import { defaults, lifelineDrill, toPlan } from '../src/scenario'
 import { Battle, hz, resume } from '../src/sim'
@@ -175,16 +175,25 @@ test('earlier versions retain seed wind, steady conditions and their rescue dril
 
 test('campaign briefings give repeatable wind and distinct weather for each transition', () => {
   const m = offers(createCompany())[0]
-  const conditions = Array.from({ length: 80 }, (_, seed) => {
-    const mission = { ...m, seed }
-    const c = forecast(mission)
-    assert.deepEqual(c, forecast(mission))
-    if (c.front) {
-      assert.notEqual(c.weather, c.front.weather)
-      assert.ok(forecastText(c, seed).includes(c.front.weather + ' at ' + c.front.start + 's'))
-    }
-    return c
-  })
-  assert.ok(conditions.some((c) => !c.front) && conditions.some((c) => c.front))
-  assert.deepEqual(new Set(conditions.map((c) => c.wind)), new Set(windNames))
+  for (const sky of [undefined, 1] as const) {
+    const conditions = Array.from({ length: 80 }, (_, seed) => {
+      const mission = { ...m, seed, sky }
+      const c = forecast(mission)
+      assert.deepEqual(c, forecast(mission))
+      if (c.front) {
+        assert.notEqual(c.weather, c.front.weather)
+        const { start } = c.front
+        assert.ok(
+          forecastText(c, seed).includes(
+            c.front.weather + ' at ' + (start > 60 ? clock(start) : start + 's'),
+          ),
+        )
+        // Orders signed before 0.40.0 keep the front that crosses at the start.
+        assert.ok(sky ? start >= 40 && start <= 110 : start === 5 || start === 10)
+      }
+      return c
+    })
+    assert.ok(conditions.some((c) => !c.front) && conditions.some((c) => c.front))
+    assert.deepEqual(new Set(conditions.map((c) => c.wind)), new Set(windNames))
+  }
 })

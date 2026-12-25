@@ -39,7 +39,8 @@ export const finalOrders = {
 } as const
 
 export const finalRep = (maxRank - 1) * rankStep
-export const reputationGain = (m: Mission) => 10 + m.level * 5
+// Routine work keeps a company alive. Dangerous work is what makes its name.
+export const reputationGain = (m: Mission) => [8, 15, 24][m.level]
 export const territorial = (m: Mission) => !m.rescue && (!m.task || orders[m.task].territorial)
 const mandate = 0.5
 // Never display 50% for a share just below the threshold.

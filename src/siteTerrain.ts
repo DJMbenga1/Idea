@@ -1,14 +1,40 @@
 import { building, durability, intersect, separated, type Bank, type Box, type Point } from './arena'
 import { fieldBounds, type Bounds } from './bounds'
 import { random } from './model'
-import type { Site } from './sites'
 
-type Footprint = Pick<Box, 'x' | 'y' | 'w' | 'd'>
-type Road = { width: number; path: Point[] }
+export type Footprint = Pick<Box, 'x' | 'y' | 'w' | 'd'>
+export type Road = { width: number; path: Point[] }
+export interface Place extends Point {
+  kind:
+    | 'farm'
+    | 'hamlet'
+    | 'chapel'
+    | 'compound'
+    | 'checkpoint'
+    | 'freight'
+    | 'ruin'
+    | 'quarry'
+    | 'orchard'
+    | 'wood'
+    | 'hill'
+    | 'sawmill'
+    | 'gardens'
+    | 'boulders'
+  name: string
+  radius: number
+}
 export interface Landscape {
   roads: Road[]
   rails: number[]
-  plots: Footprint[]
+  plots: (Footprint & { crop?: 'orchard' | 'wheat' })[]
+  // Only surveyed battlefields have named places and water. The channel is
+  // painted from its course. Walkers and brush use the matching footprints.
+  places?: Place[]
+  // Standing crops and undergrowth that hide a crouching soldier.
+  thickets?: (Point & { radius: number })[]
+  river?: Road
+  water?: Footprint[]
+  bridges?: (Footprint & { along: 'x' | 'y'; kind: 'road' | 'rail' | 'foot' | 'ford' })[]
 }
 
 // The renderer, planting and building survey use the same right of way.
@@ -31,7 +57,7 @@ function protectedGround(o: Box) {
   return [12, 16, 35, 54, 58].some((y) => intersect({ x: 50, y }, 0, 0, o, 2) !== Infinity)
 }
 
-export function generateSite(map: number, site: Exclude<Site, 0>, seed: number, bounds: Bounds) {
+export function generateSite(map: number, site: 1 | 2 | 3, seed: number, bounds: Bounds) {
   const rand = random(seed)
   const roll = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1))
   const side = rand() < 0.5 ? -1 : 1

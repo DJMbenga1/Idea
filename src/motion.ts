@@ -1,3 +1,4 @@
+import { marchingEffort } from './momentum'
 import { footfall } from './footfalls'
 import { checkBump } from './attention'
 import { edge } from './attributes'
@@ -144,6 +145,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   const march = u.preparation?.pace
   const effort =
     (march === 'Conserve' ? 0.7 : march === 'Hustle' ? 1.3 : 1) *
+    marchingEffort(b, u) *
     (step * 0.45 + climb * 1.9 + change * fraction * 0.056) *
     (1 + load * 0.045) *
     (1 - edge(u.s, 'Stamina') * 0.024) *

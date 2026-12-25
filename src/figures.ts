@@ -30,7 +30,10 @@ import { wornKit, oldSkin, printed, type Kit } from './wardrobe'
 
 // The field monitor has a fixed signal resolution, even on high-DPI desktops.
 export const cameraScale = (width: number, height: number) => Math.min(0.75, 352 / width, 288 / height)
-export const figureScale = (zoom: number) => clamp(2.1 - zoom * 0.11, 1, 1.98)
+// Below the old overview, on the wide surveyed fields, people keep growing a
+// little so that they never shrink to specks.
+export const figureScale = (zoom: number) =>
+  zoom < 1 ? Math.min(2.8, 1.98 + (1 - zoom) * 1.37) : clamp(2.1 - zoom * 0.11, 1, 1.98)
 const up = new THREE.Vector3(0, 1, 0)
 const color = new THREE.Color()
 const fatigueBand = 0x525336,

@@ -16,7 +16,7 @@ const draft = (c: Company, m: Mission) => campaignPlan(c, m, c.team, orders)
 const structures = (boxes: Box[]) => boxes.filter((b) => b.kind !== 'tree')
 const variants = [1, 2, 3] as const
 
-test('campaign orders use all four sites in each district and do not reroll during review', () => {
+test('campaign orders use every surveyed site in each district and do not reroll during review', () => {
   const c = createCompany(55)
   const found = sites.map(() => new Set<Site>())
   for (let day = 1; day <= 96; day++) {
@@ -26,28 +26,32 @@ test('campaign orders use all four sites in each district and do not reroll duri
     for (const m of jobs) {
       assert.ok(sites[m.map][m.site])
       found[m.map].add(m.site)
-      if (day === 1 && !m.level) assert.equal(m.site, 0)
+      // Only the opening orders use the original, hand-made battlefields.
+      assert.equal(m.site === 0, day === 1 && !m.level)
+      assert.ok(m.site ? m.ground! >= 1 && m.ground! <= 4 : m.ground === undefined)
     }
   }
   assert.deepEqual(
     found.map((s) => s.size),
-    [4, 4, 4, 4],
+    [6, 5, 5, 6],
   )
   const m = offers(c)[0]
   for (const [task, preferred] of [
     ['Convoy escort', 1],
     ['Village defense', 2],
-    ['Reconnaissance', 3],
+    ['Reconnaissance', 5],
   ] as const) {
     let matches = 0
     for (let seed = 1; seed <= 500; seed++)
       if (missionSite(c, { ...m, seed, task }) === preferred) matches++
-    assert.ok(matches > 200, task + ' preferred site count ' + matches)
+    assert.ok(matches > 150, task + ' preferred site count ' + matches)
   }
 })
 
 test('regional layouts change with site and company but remain stable through growth and weather', () => {
-  for (const m of offers(createCompany(72))) {
+  // Districts drawn before the surveys. Campaign orders now carry a ground number.
+  for (const signed of offers(createCompany(72))) {
+    const m = { ...signed, ground: undefined }
     const c = createCompany(72)
     const forms = new Set<string>()
     for (const site of variants) {
@@ -107,7 +111,15 @@ test('every new site has open beacons, two-way access to both stops and reachabl
   for (const site of variants)
     for (const m of offers(createCompany(900 + site))) {
       const c = createCompany(900 + site)
-      const p = draft(c, { ...m, site, count: 12, rescue: false, task: 'Convoy escort', defend: true })
+      const p = draft(c, {
+        ...m,
+        site,
+        ground: undefined,
+        count: 12,
+        rescue: false,
+        task: 'Convoy escort',
+        defend: true,
+      })
       const b = new Battle(p, campaignRules)
       const label = sites[m.map][site][0]
       for (const x of [12, 20, 21, 22, 23, 24])
@@ -138,6 +150,7 @@ test('linked orders keep their site and opened doors after a save, unrelated sit
   const saved = play(c, p, 'Secured')
   const [second] = offers(saved)
   assert.equal(second.site, m.site)
+  assert.equal(second.ground, m.ground)
   const next = draft(saved, second)
   assert.equal(next.field.seed, p.field.seed)
   assert.equal(new Battle(next, campaignRules).environment!.open.length, 1)
@@ -158,6 +171,7 @@ test('road clearance returns to the actual blocked site and saved missions recon
   const job = offers(saved).find((v) => v.map === m.map)!
   assert.ok(job.front?.closedThrough)
   assert.equal(job.site, 3)
+  assert.equal(job.ground, m.ground)
   const fresh = missionSite(saved, { ...job, front: undefined, task: 'Village defense' })
   assert.notEqual(fresh, 3)
   const original = new Battle(p, campaignRules)

@@ -4,6 +4,7 @@ import type { Box, CoverState } from './arena'
 import type { Channel } from './channels'
 import { settledPiles, type Collapse, type Fragment } from './collapse'
 import type { Environment } from './environment'
+import type { Plan } from './model'
 import type { Battle } from './sim'
 
 // Keep a single state per original wall even when several remaining spans
@@ -27,6 +28,8 @@ type Stone = [
 type Pile = Pick<Collapse, 'cause' | 'area' | 'source' | 'section'> & { pieces: Stone[] }
 export type Divot = [x: number, y: number, angle: number]
 export interface Sector {
+  // The survey this damage belongs to. Absent on fields drawn before 0.40.0.
+  survey?: number
   inherited?: boolean
   flank?: { x: number; y: number }
   divots?: Divot[]
@@ -98,7 +101,9 @@ export function saveSector(b: Battle): Sector {
   // Bound the cosmetic history copied into future campaign reports.
   const divots = [...(b.plan.sector?.divots ?? [])]
   for (const e of b.effects) if (e.ground) divots.push([e.x, e.y, e.angle])
+  const { field } = b.plan
   return structuredClone({
+    ...(field?.ground ? { survey: field.seed } : {}),
     inherited: b.plan.field?.inherited ?? true,
     flank:
       b.war &&
@@ -120,7 +125,13 @@ export function saveSector(b: Battle): Sector {
   })
 }
 
+// Walls and roofs are matched by position and by number. Damage from a different
+// survey would open doors and drop roofs that were never touched.
+export const sameSurvey = (sector: Sector, field?: Plan['field']) =>
+  sector.survey === (field?.ground ? field.seed : undefined)
+
 export function restoreSector(env: Environment, sector: Sector) {
+  if (!sameSurvey(sector, env.field)) return
   const { walls, scars, doors, roofs } = structuredClone(sector)
   const states = walls.map((w) => ({ ...w, shed: w.shed && new Set(w.shed) }))
   for (const o of env.boxes) {
@@ -133,7 +144,8 @@ export function restoreSector(env: Environment, sector: Sector) {
   }
   env.boxes = env.boxes.filter((o) => !env.open.includes(o))
   for (const { index, holes, cracks, dropped } of roofs) {
-    const roof = env.homes[index].shell![0].roof!
+    const roof = env.homes[index]?.shell?.[0].roof
+    if (!roof) continue
     if (holes) roof.holes = new Map(holes)
     if (cracks) roof.cracks = new Map(cracks)
     for (const id of dropped) {

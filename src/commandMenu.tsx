@@ -239,7 +239,7 @@ export function CommandMenu({
           <kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm
           <span className="spacer" />{' '}
           <span>
-            Drevnik '86 &nbsp; / &nbsp; v0.11.13
+            Drevnik '86 &nbsp; / &nbsp; v0.12.0
             {desktopBuild && <> &nbsp; / &nbsp; Desktop build {desktopBuild}</>}
           </span>
         </footer>

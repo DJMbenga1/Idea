@@ -1,6 +1,7 @@
 import { combatRole } from './combatRoles'
 import { startDoor } from './doorMotion'
 import {
+  fileBoxes,
   clear,
   distance,
   inside,
@@ -333,6 +334,7 @@ export function openDoor(b: Battle, u: Unit, q: Point) {
         }
     }
     b.boxes.splice(b.boxes.indexOf(door), 1)
+    fileBoxes(b.boxes)
     startDoor(door, b.time, u)
     b.environment!.open.push(door)
     b.environment!.changed()
@@ -347,8 +349,7 @@ export function openDoor(b: Battle, u: Unit, q: Point) {
 // remainder of the route. No other movement can change a soldier's level.
 export function climb(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   if (!u.stair && p && !!p.lift !== !!u.lift) {
-    const lostLeg =
-      u.lost?.includes('leg') || u.wounds.some((w) => w.severed && w.limb?.includes('leg'))
+    const lostLeg = u.lost?.includes('leg') || u.wounds.some((w) => w.severed && w.limb?.includes('leg'))
     const blind =
       (u.eyes?.left ?? u.s.sight?.left ?? 0) >= 0.72 && (u.eyes?.right ?? u.s.sight?.right ?? 0) >= 0.72
     if (b.revision >= lastingRevision && (lostLeg || blind)) {

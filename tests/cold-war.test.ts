@@ -36,7 +36,7 @@ test('all three clients issue jobs daily, rotating districts and routine patrols
       assert.notEqual(m.client, groups[m.enemy].backer)
       assert.ok(m.enemy !== 'USA' && m.enemy !== 'USSR')
       sectors.add([m.name, m.client].join('/'))
-      if (m.level === 0 && m.count === 2) routine.add(m.client)
+      if (m.level === 0) routine.add(m.client)
     }
   }
   assert.equal(sectors.size, 36)
@@ -71,15 +71,23 @@ test('one settlement moves the front and rates once, then the PMC can change sid
   const restored: Company = JSON.parse(saved)
   settle(c, b)
   assert.equal(JSON.stringify(c), saved)
-  const low = offers(restored).filter((m) => m.level === 0)
-  assert.equal(low.find((m) => m.client === 'USA')?.pay, 2640)
-  const soviet = low.find((m) => m.client === 'USSR')!
-  assert.equal(soviet.pay, 2280)
-  assert.equal(soviet.map, 0)
+  const list = offers(restored)
+  for (const m of list)
+    assert.equal(m.adjustment, ((m.pay - m.adjustment) * restored.standing[m.client]) / 20)
+  // Later boards differ between companies, so send the other side's order here.
+  const soviet = {
+    ...list.find((m) => !m.level)!,
+    map: 0,
+    client: 'USSR',
+    enemy: 'Northstar',
+    task: undefined,
+    rescue: false,
+    bonus: undefined,
+  } as const
   play(restored, soviet, 'Secured')
   assert.equal(restored.control[0], 'USSR')
   assert.deepEqual(restored.standing, { USA: 1, USSR: 1, Drevnik: 0 })
-  assert.equal(restored.reports[0].income, 2280)
+  assert.equal(restored.reports[0].income, soviet.pay)
   assert.deepEqual(restored.reports[1].standing, { USA: 2, USSR: -1, Drevnik: 0 })
   advance(restored)
   assert.deepEqual(restored.standing, { USA: 1, USSR: 1, Drevnik: 0 })

@@ -1,3 +1,4 @@
+import { indispensable } from './momentum'
 import { fieldWeights } from './identity'
 import { relation, acted, rivalry } from './resolve'
 import { personalWeights, actingOn, practice, stoodBy } from './convictions'
@@ -57,7 +58,12 @@ function patrol(b: Battle, u: Unit) {
   const clue = contact ? searchPoint(b, u, contact) : m.recheck
   const lane = ((m.patrol + u.slot) % 3) - 1
   const x = [67, 87, 51, 28, 49][m.patrol % 5]
-  const sweep = { x: u.side ? 100 - x : x, y: 35 + lane * 12 }
+  // Sweep the whole of a surveyed field, not the district's old middle.
+  const { left, top, width, height } = b.bounds
+  const share = (u.side ? 100 - x : x) / 100
+  const sweep = b.plan.field?.ground
+    ? { x: left + width * share, y: top + height * (0.5 + lane * 0.28) }
+    : { x: u.side ? 100 - x : x, y: 35 + lane * 12 }
   const p =
     b.revision >= 63
       ? humanSearch(b, u, clue, sweep)
@@ -238,7 +244,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const waitForAmmo =
     lowAmmo &&
     (!b.plan.operation?.revision ||
-      !advance ||
+      (!advance && (b.revision < 65 || now - u.lastThreat < 8 || !indispensable(b, u))) ||
       !!seen ||
       !!u.target ||
       fresh ||
@@ -249,7 +255,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       !!u.drag ||
       !!u.reload ||
       !!u.jam ||
-      !!b.war?.retreat)
+      !!b.war?.closing)
   patrol(b, u)
   const arrived = distance(u, u.goal) < 0.2
   const formation = formationPoint(b, u)
@@ -588,7 +594,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
               'Weapon unavailable': u.reload || u.jam ? -22 : 0,
             }
           : {}),
-        ...(b.war && far && !danger && !u.pinned && !covering && !u.aid && !b.war.retreat
+        ...(b.war && far && !danger && !u.pinned && !covering && !u.aid && !b.war.closing
           ? b.progress[1 - u.side] >= 2
             ? { 'Deny capture': 22 }
             : b.war.phases.length > 1 || b.duration - now < 20
@@ -1128,7 +1134,9 @@ function unwilling(b: Battle, u: Unit) {
   return (
     b.revision >= 63 &&
     b.mode(u) !== 'Hold' &&
-    (u.fatigue > 72 || u.human.fear > 48 || u.human.exhaustion > 55)
+    ((u.fatigue > 72 && (b.revision < 65 || !!currentContact(u) || b.time - u.lastThreat < 6)) ||
+      u.human.fear > 48 ||
+      u.human.exhaustion > 55)
   )
 }
 

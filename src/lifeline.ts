@@ -1,5 +1,8 @@
 import { resistance, type Balance } from './factions'
-import { type Mission, type Route, rate, places, soldier } from './model'
+import { type Mission, type Plan, type Route, random, rate, places, soldier } from './model'
+import { clear, distance, Paths, type Point } from './arena'
+import { inWater } from './battlefield'
+import { terrainFor } from './terrain'
 import type { Battle, Unit } from './sim'
 import { careHistory } from './triage'
 
@@ -49,6 +52,44 @@ export function beacon(m: Mission, i: number) {
   const [x, y] = fixes[m.seed % fixes.length]
   return { x, y }
 }
+export type RecoveryPlan = { beacons: Point[]; limit: number }
+// Surveyed ground hides the crew somewhere different every time. The ambulance
+// waits for the walk out, both dressings and the carry back.
+export function planRecovery(plan: Plan): RecoveryPlan | undefined {
+  const { mission: m, field } = plan
+  if (!m.rescue || !m.task || !field?.ground) return
+  const { boxes, land } = terrainFor(plan)
+  const rng = random(Math.imul(m.seed ^ field.seed, 0x9e3779b1) ^ 0x51ed270b)
+  const pickup = pickupPoint('Center')
+  const paths = new Paths(boxes, undefined, undefined, { water: land?.water })
+  const free = (p: Point) =>
+    clear(boxes, p, p, 0, 1.2) && !inWater(land, p, 2) && paths.find(pickup, p).length > 0
+  let crash = { x: 38, y: 35 }
+  for (let i = 0; i < 60; i++) {
+    const angle = (rng() - 0.5) * 2.2
+    const far = 30 + rng() * 14
+    const p = { x: pickup.x + Math.cos(angle) * far, y: pickup.y + Math.sin(angle) * far }
+    if (!free(p)) continue
+    crash = p
+    break
+  }
+  const beacons = [crash]
+  for (let i = 0; i < 80 && beacons.length < 2; i++) {
+    const angle = rng() * Math.PI * 2
+    const far = 7 + rng() * 9
+    const p = { x: crash.x + Math.cos(angle) * far, y: crash.y + Math.sin(angle) * far }
+    if (p.x >= 24 && free(p)) beacons.push(p)
+  }
+  if (beacons.length < 2) return
+  const longest = Math.max(
+    ...beacons.map((p) => {
+      const path = paths.find(pickup, p)
+      return path.reduce((n, q, i) => n + distance(q, path[i - 1] ?? pickup), 0)
+    }),
+  )
+  return { beacons, limit: 5 * Math.ceil((60 + longest * 1.9) / 5) }
+}
+export const recoveryLimit = (plan: Plan) => plan.recovery?.limit ?? rescueLimit
 export function pickupPoint(route: Route) {
   return { x: 12, y: route === 'North' ? 24 : route === 'South' ? 46 : 35 }
 }

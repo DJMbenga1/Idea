@@ -234,7 +234,7 @@ test('a second-day detail only loses power in the alerted district, while shelte
     c.world.commitment = { due: c.day, client: 'USSR', map, name: 'Birch', task: 'Facility protection' }
     file(c, 'shelter')
     const list = offers(c)
-    assert.equal(list.length, 1)
+    assert.equal(list.length, 4)
     assert.equal(list[0].stage, 2)
     assert.equal(list[0].map, map)
     assert.equal(!!list[0].blackout, map === warning(c)!.map)

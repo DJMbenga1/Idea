@@ -7,7 +7,14 @@
     monospace;
   color: #abcfb1;
 }
+.fieldBrief small {
+  font:
+    12px Terminal,
+    monospace;
+  white-space: nowrap;
+}
 .fieldBrief strong {
+  white-space: nowrap;
   font: inherit;
   color: #ffe3a0;
 }
@@ -63,7 +70,7 @@
 }
 .deploymentHead h2 {
   font:
-    clamp(23px, 2vw, 34px) Display,
+    clamp(21px, 1.8vw, 34px) Display,
     monospace;
   letter-spacing: 0.5px;
   margin: 0 auto 0 0;
@@ -75,7 +82,7 @@
   padding: 0 8px;
 }
 .deploymentHead .fieldBrief {
-  font-size: 21px;
+  font-size: clamp(17px, 1.4vw, 21px);
 }
 .deploymentHead button {
   font-size: 13px;

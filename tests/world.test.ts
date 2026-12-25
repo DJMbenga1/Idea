@@ -41,7 +41,7 @@ test('rest alone moves the front, rivals, politics, population and economy deter
     assert.equal(new Set(jobs.map((m) => m.map)).size, 4)
     assert.equal(new Set(jobs.map((m) => m.task ?? m.name)).size, 4)
     assert.deepEqual(new Set(jobs.map((m) => m.client)), new Set(factions))
-    assert.equal(jobs.filter((m) => !m.level && m.count === 2).length, 2)
+    assert.ok(jobs.some((m) => !m.level && m.count <= 3))
     for (const m of jobs) if (m.task) tasks.add(m.task)
     advance(c)
     advance(other)
@@ -95,8 +95,9 @@ test('all three liaison offices issue distinct orders with stable map references
       )
       if (!m.task) continue
       const { story } = orders[m.task]
-      assert.ok(m.story.endsWith(story[m.client]))
-      assert.notEqual(story.USA, story.USSR)
+      // A shortage or a head count may follow the client's own account.
+      assert.ok(story[m.client].some((text) => m.story.startsWith(text)))
+      assert.equal(new Set(Object.values(story).flat()).size, 9)
       seen.add(m.client + m.task)
     }
     advance(c)
@@ -168,22 +169,27 @@ test('two deployments pay separately, survive a reload and can be broken by rest
   const wages = payroll(c)
   const b = play(c, m, 'Secured')
   assert.equal(c.day, 2)
-  assert.equal(c.funds, 8000 + m.pay - wages)
+  const { objective } = c.reports[0]
+  assert.equal(c.funds, 8000 + m.pay + objective!.pay - wages)
   const saved = JSON.stringify(c)
   settle(c, b)
   assert.equal(JSON.stringify(c), saved)
   const restored = loadCompany(saved)
+  // The second day leads the register but leaves the other three choices open.
   const [job] = offers(restored)
-  assert.equal(offers(restored).length, 1)
+  assert.equal(offers(restored).length, 4)
+  assert.deepEqual(new Set(offers(restored).map((o) => o.client)), new Set(factions))
+  assert.equal(offers(restored).filter((o) => o.stage === 2).length, 1)
   assert.equal(job.client, m.client)
   assert.equal(job.map, m.map)
   assert.equal(job.name, m.name)
   assert.equal(job.stage, 2)
+  assert.equal(job.task, m.next)
   assert.notEqual(job.task, m.task)
   assert.notEqual(job.seed, m.seed)
   play(restored, job, 'Secured')
   assert.equal(restored.day, 3)
-  assert.equal(restored.reports[0].income, job.pay)
+  assert.equal(restored.reports[0].income, job.pay + (restored.reports[0].objective?.pay ?? 0))
   assert.equal(offers(restored).length, 4)
   assert.ok(!restored.world.commitment)
   advance(c)
@@ -230,7 +236,9 @@ test('checkpoint moves, convoy and recovery run in opposite directions and repla
     ['Convoy escort', 'Center', '0.31.0', 'Secured'],
     ['Convoy escort', 'Center', '0.33.0', 'Defeated'],
     ['Convoy escort', 'Center', '0.38.0', 'Defeated'],
-    ['Convoy escort', 'Center', campaignRules, 'Defeated'],
+    ['Convoy escort', 'Center', '0.39.0', 'Defeated'],
+    // Nobody forgets the convoy after a fire or a quiet spell any more.
+    ['Convoy escort', 'Center', campaignRules, 'Secured'],
     ['Convoy escort', 'North', '0.38.0', 'Secured'],
     ['Convoy escort', 'North', campaignRules, 'Secured'],
     ['Recovery', 'Center', campaignRules, 'Secured'],

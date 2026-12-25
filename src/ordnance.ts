@@ -1,6 +1,6 @@
 import { alarm } from './human'
 import { note } from './psychology'
-import { altitude, clear, distance, sight, type Box, type Point } from './arena'
+import { fileBoxes, altitude, clear, distance, sight, type Box, type Point } from './arena'
 import { eyeHeight, gaze } from './body'
 import { clamp, weapons } from './model'
 import type { Wound } from './care'
@@ -322,16 +322,15 @@ function throwFrag(b: Battle, u: Unit) {
   const ready = u.pinned || rifleDry(u) || u.shots >= 3
   if (!ready || (!hardTarget && !u.pinned && !rifleDry(u))) return false
   if (!friendsClear(b, u, mark, 12)) return false
-  const why =
-    blocked
-      ? 'Shot blocked'
-      : grouped >= 2
-        ? 'Grouped contact'
-        : covered
-          ? 'Covered contact'
-          : u.pinned
-            ? 'Pinned, grenade out'
-            : 'Rifle cannot fire'
+  const why = blocked
+    ? 'Shot blocked'
+    : grouped >= 2
+      ? 'Grouped contact'
+      : covered
+        ? 'Covered contact'
+        : u.pinned
+          ? 'Pinned, grenade out'
+          : 'Rifle cannot fire'
   u.frags--
   throwAt(b, u, mark, 'frag')
   note(b, u, 'Judgment', 'Grenade', why + '. Teammates are clear of the burst.')
@@ -354,7 +353,11 @@ function blastWound(
   const modern = b.revision >= blastRevision && !burn && !!at
   const dist = at ? distance(u, at) : 99
   const part = severity > 0.85 ? 'torso' : severity > 0.45 ? 'abdomen' : 'leg'
-  const angle = at ? Math.atan2(u.y - at.y, u.x - at.x) : from ? Math.atan2(u.y - from.y, u.x - from.x) : 0
+  const angle = at
+    ? Math.atan2(u.y - at.y, u.x - at.x)
+    : from
+      ? Math.atan2(u.y - from.y, u.x - from.x)
+      : 0
   const wound: Wound = {
     part,
     time: b.time,
@@ -416,7 +419,10 @@ function blastWound(
       u.side ? 'bad' : 'good',
       u,
     )
-  } else if (!u.down && (u.conscious < 18 || severity > 0.72 || lost.some((limb) => limb.endsWith('leg')))) {
+  } else if (
+    !u.down &&
+    (u.conscious < 18 || severity > 0.72 || lost.some((limb) => limb.endsWith('leg')))
+  ) {
     u.down = true
     u.state = 'Blast casualty'
     b.log(
@@ -447,7 +453,10 @@ function tearLimbs(b: Battle, u: Unit, at: Point, severity: number, dist: number
   const count = dist < 1.2 && severity >= 1.05 ? 3 : dist < 1.8 && severity >= 0.9 ? 2 : 1
   const lost: Limb[] = []
   const order = blastLimbs
-    .map((limb, i) => ({ limb, rank: b.rng() + (limb.endsWith('leg') && dist < 1.5 ? -0.35 : 0) + i * 0.001 }))
+    .map((limb, i) => ({
+      limb,
+      rank: b.rng() + (limb.endsWith('leg') && dist < 1.5 ? -0.35 : 0) + i * 0.001,
+    }))
     .sort((a, c) => a.rank - c.rank)
   for (const { limb } of order) {
     if (lost.length >= count || missing(u, limb)) continue
@@ -572,6 +581,7 @@ function openShells(b: Battle, at: Point, radius: number) {
     const walls = house.shell
     if (b.revision >= 8) connectHouse(walls)
     b.boxes.splice(b.boxes.indexOf(house), 1, ...walls)
+    fileBoxes(b.boxes)
     b.dirty = true
   }
 }
@@ -583,6 +593,7 @@ function blowDoors(b: Battle, at: Point, radius: number) {
     const seat = { x: door.x + door.w / 2, y: door.y + door.d / 2 }
     if (distance(seat, at) > Math.min(4.4, radius * 0.72)) continue
     b.boxes.splice(b.boxes.indexOf(door), 1)
+    fileBoxes(b.boxes)
     startDoor(door, b.time, at)
     b.environment.open.push(door)
     b.environment.changed()
@@ -614,7 +625,8 @@ function strikeField(b: Battle, at: Point, from: Unit | undefined, radius: numbe
     if (!result) continue
     if (!result.fallen) {
       b.log(
-        (box.part === 'door' ? 'Door' : box.kind === 'wood' ? 'Crate' : 'Cover') + ' cracked by the blast',
+        (box.part === 'door' ? 'Door' : box.kind === 'wood' ? 'Crate' : 'Cover') +
+          ' cracked by the blast',
         'neutral',
       )
       continue
@@ -714,7 +726,7 @@ export function advanceOrdnance(b: Battle, dt: number) {
       u.pain = clamp(u.pain + dt * 14)
       u.burned = (u.burned ?? 0) + dt
       if (b.tick % 80 === 0 && !u.down) blastWound(b, u, undefined, 0.05, 0.22)
-      if (!u.down && !u.pinned && distance(u, fire) < fire.radius) {
+      if (b.revision < 65 && !u.down && !u.pinned && distance(u, fire) < fire.radius) {
         const away = Math.atan2(u.y - fire.y, u.x - fire.x)
         u.goal = { x: u.x + Math.cos(away) * 6, y: u.y + Math.sin(away) * 6 }
         u.path = []
