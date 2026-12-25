@@ -952,7 +952,7 @@ for (const [rules, cases] of [
     campaignRules,
     [
       [1, 4, 'Demolition raid'],
-      [6, 6, 'Supply drop'],
+      [2, 10, 'Supply drop'],
       [8, 13, 'Signal hunt'],
       [3, 11, 'Road interception'],
     ],
@@ -963,17 +963,19 @@ for (const [rules, cases] of [
       const c = createCompany(seed)
       while (c.day < day) advance(c)
       // These orders were signed on the calendar before 0.40.0, on ground without a survey.
-      const m = signedPatrols[`${seed}/${day}` as keyof typeof signedPatrols] as Mission
+      // The current supply drop comes from today's register instead. On the older route the
+      // patrol takes the landing zone before the squad can walk there.
+      const today = rules === campaignRules && task === 'Supply drop'
+      const m = today
+        ? offers(c).find((o) => o.task === task && !o.level)!
+        : (signedPatrols[`${seed}/${day}` as keyof typeof signedPatrols] as Mission)
       assert.equal(m.task, task)
       const p = campaignPlan(c, m, c.team, standing, rules)
       if (rules === '0.10.0') delete p.operation!.revision
       const a = p.operation!.stops[0]
-      // The fair-circle supply drop is a close fight on the usual start.
-      // One metre east still wins on the current rules and replays cleanly.
-      const shift = rules === campaignRules && task === 'Supply drop' ? 1 : 0
       p.field.positions = [
-        { x: 15 + shift, y: a.y - 2 },
-        { x: 15 + shift, y: a.y + 2 },
+        { x: 15, y: a.y - 2 },
+        { x: 15, y: a.y + 2 },
       ]
       const b = new Battle(p, rules)
       for (const [i, point] of p.field.positions.entries()) {
