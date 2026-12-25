@@ -31,7 +31,7 @@ export type Encounter = {
   routine?: Routine
   field?: { day: number; name: string; text: string; time: number; id: number }
 }
-type Change = { trust?: number; bond?: number; tension?: number; morale?: number; guilt?: number }
+export type Change = { trust?: number; bond?: number; tension?: number; morale?: number; guilt?: number }
 type Scene = Pick<Encounter, 'title' | 'context' | 'lines'> & {
   one: Change
   two: Change
@@ -43,7 +43,7 @@ type Scene = Pick<Encounter, 'title' | 'context' | 'lines'> & {
 export function together(e: Encounter, a: number, b: number) {
   return (e.a === a && e.b === b) || (e.a === b && e.b === a)
 }
-function apply(c: Company, s: Soldier, v: Soldier, change: Change) {
+export function apply(c: Company, s: Soldier, v: Soldier, change: Change) {
   const old = affinity(s, v.id),
     before = reputation(s, v.id),
     prior = strain(s, v)

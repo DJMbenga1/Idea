@@ -20,8 +20,8 @@ test('a closed file drops pages that only serve a working soldier', () => {
     for (const page of ['Kit', 'Development', 'Outlook', 'Debrief', 'Medical', 'Contract'] as const)
       assert.ok(!pages(at).includes(page), at + ' ' + page)
   assert.ok(pages('Fallen').includes('Career') && pages('Fallen').includes('Journal'))
-  assert.equal(pages('Serving').length, 13)
-  assert.deepEqual(pages('Candidate', false), ['Profile', 'Kit', 'Personality', 'Journal', 'Contract'])
+  assert.equal(pages('Serving').length, 14)
+  assert.deepEqual(pages('Candidate', false), ['Profile', 'Kit', 'Personality', 'Mind', 'Journal', 'Contract'])
   assert.ok(pages('Serving', false).includes('Debrief'))
 })
 

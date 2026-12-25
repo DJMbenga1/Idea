@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { openYard } from '../src/annals'
 import { test } from 'node:test'
 import {
   advance,
@@ -28,6 +29,8 @@ import { grudge } from '../src/loyalties'
 const reload = (c: Company) => loadCompany(JSON.stringify(c))
 function hearing(seed = 1986, size = 3) {
   const c = createCompany(seed)
+  // One grievance at a time. What an evening does to a dispute is tested in yard.test.ts.
+  openYard(c).still = true
   for (let i = 2; i < size; i++) hire(c, i)
   reply(c, openCase(c, 'pay', 1)!.dispatch!.serial, 'promise')
   for (let i = 0; i < 7; i++) advance(c)

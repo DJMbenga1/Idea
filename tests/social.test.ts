@@ -1,3 +1,4 @@
+import { openYard } from '../src/annals'
 import { millRules } from './fixtures'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -45,6 +46,12 @@ function win(c: Company, b = deploy(c)) {
   settle(c, b)
 }
 
+// Exact trust after one exchange. An evening in the yard would move it further.
+function settled(seed: number) {
+  const c = createCompany(seed)
+  openYard(c).still = true
+  return c
+}
 test('upgrading a 0.9.0 company creates stable assessments without rewriting a mission in progress', () => {
   const c = createCompany(1988)
   for (const s of [...c.pool, ...c.team]) {
@@ -158,7 +165,7 @@ test('speech and the spread of panic respect distance, floor, obstacles, trust a
 })
 
 test('fresh, independently verified reports earn limited trust from the observer alone', () => {
-  const c = createCompany(1988),
+  const c = settled(1988),
     b = deploy(c)
   const [u, v] = b.allies
   b.tick = 10 * hz
@@ -226,7 +233,7 @@ test('partnerships follow service numbers through reassignment, command order an
 })
 
 test('teaching needs healthy partners at base and a skill advantage, then improves learning and repairs a rivalry', () => {
-  const c = createCompany(1988),
+  const c = settled(1988),
     [mentor, pupil] = c.team
   assignPair(c, 0, 1)
   service(pupil).resentment[0] = 40
@@ -276,7 +283,7 @@ test('field lessons count distinct deployments, change the next battle and remai
   assert.match(serviceBook(c, c.team[0]), /A steady voice/)
 })
 test('aid and friendly fire change the recipient’s confidence in opposite directions across save and reload', () => {
-  const c = createCompany(1988)
+  const c = settled(1988)
   const b = deploy(c)
   careExchange(b, b.allies[0], b.allies[1])
   win(c, b)

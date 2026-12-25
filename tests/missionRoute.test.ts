@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { openYard } from '../src/annals'
 import { clear, distance, Paths, radius, type Point } from '../src/arena'
 import { advance, campaignPlan, createCompany, offers } from '../src/campaign'
 import { deploymentStrip, patrolSurvey, placementError } from '../src/deployment'
@@ -970,6 +971,8 @@ for (const [rules, cases] of [
   test(`v${rules} opening squads win timed contracts and replay through the final checkpoint`, () => {
     for (const [seed, day, task] of cases) {
       const c = createCompany(seed)
+      // These wins were recorded before the annals. Keep the evenings they grew from.
+      openYard(c).still = true
       while (c.day < day) advance(c)
       // These orders were signed on the calendar before 0.40.0, on ground without a survey.
       // Contracts with no signed copy come from today's register instead. On the older route the

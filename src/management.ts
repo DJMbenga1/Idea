@@ -1,4 +1,5 @@
 import { ruleOnFire, rulings, type Inquiry } from './inquiry'
+import { ruleOn, rulings as yardRulings } from './matters'
 import { wronged } from './mutiny'
 import {
   arsenalThresholds,
@@ -126,7 +127,9 @@ export type Kind =
   | 'drill'
   | 'leave'
   | 'cover'
+  | 'yard'
 export type Dispatch = {
+  matter?: import('./matters').Matter
   serial: number
   kind: Kind
   inquiry?: Inquiry
@@ -465,7 +468,7 @@ export function finish(m: Mail, answer: string) {
 }
 const treatmentRate = (c: Company) =>
   Math.round((c.management.staff.includes('Doctor') ? 300 : 500) * (insured(c) ? 0.3 : 1))
-interface Option {
+export interface Option {
   key: string
   label: string
   effect: string
@@ -485,6 +488,8 @@ export function options(c: Company, m: Mail): Option[] {
   switch (d.kind) {
     case 'inquiry':
       return s && d.inquiry ? rulings(c, s, d.inquiry, d.due) : []
+    case 'yard':
+      return yardRulings(c, m)
     case 'blackout':
       if (m.day === c.day) return generatorOptions(c)
       return []
@@ -753,6 +758,11 @@ export function reply(c: Company, serial: number, key: string, amount?: number) 
     return
   }
   if (a.cost) post(c, a.label, -a.cost)
+  if (d.kind === 'yard' && d.matter) {
+    d.choice = key
+    finish(m, ruleOn(c, m, key))
+    return
+  }
   let answer = a.label + ' · ' + a.effect
   switch (key) {
     case 'donate': {
@@ -1081,6 +1091,10 @@ export function morning(c: Company) {
       finish(m, 'Road reopened. Shipment returned to customs for the usual checks.')
       continue
     }
+    if (d.kind === 'yard' && d.matter?.other != null && !c.team.some((v) => v.id === d.matter!.other)) {
+      finish(m, 'Closed. Operator no longer on station.')
+      continue
+    }
     if ((d.person != null && !s) || (d.other != null && !c.team.some((v) => v.id === d.other))) {
       finish(m, 'Closed. Operator no longer on station.')
       continue
@@ -1105,6 +1119,7 @@ export function morning(c: Company) {
         retention: 'stand',
         parity: 'explain',
         rival: 'back',
+        ...(d.matter?.kind === 'home' ? { yard: 'refuse' } : { yard: 'leave' }),
       }
       const key = fallback[d.kind]
       if (key) reply(c, d.serial, key)

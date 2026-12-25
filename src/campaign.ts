@@ -1,6 +1,7 @@
 import { recoverFire, settleFire } from './friendlyFire'
 import { rollCall } from './mutiny'
 import { loyalties, reckon, recoverTies } from './loyalties'
+import { fieldDay, yardDay } from './yard'
 import { evenings, livedThrough, leaveBase, newLife } from './lives'
 import {
   finalOrders,
@@ -210,6 +211,7 @@ export interface Company {
   world: World
   stores: Stores
   encounters?: Encounter[]
+  yard?: import('./annals').Yard
   files: Record<number, File>
   captives?: Captive[]
   prisoners?: Prisoner[]
@@ -663,6 +665,7 @@ export function advance(
   }
   if (personal && social && nights)
     evenings(c, deployed, resting, new Set([...classroom.keys(), ...scheduledTraining]), ward, groups)
+  if (personal && social && nights && groups) yardDay(c, deployed)
   for (const entry of c.captives ?? []) if (c.day >= entry.returnDay) repatriate(c, entry)
   for (const prisoner of c.prisoners ?? [])
     if (c.day - prisoner.since >= 7) releasePrisoner(c, prisoner.id)
@@ -1233,6 +1236,7 @@ export function settle(c: Company, b: Battle) {
   if (b.revision >= 46) livedThrough(c, field, results)
   if (b.revision >= 48) reckon(c, field, results, b.revision >= 53)
   if (b.revision >= 53) settleFire(c, field, results, b.revision)
+  if (b.revision >= 61) fieldDay(c, field)
   // Keep the one-time rescue available after it ages out of the recent reports.
   if (m.rescue && !m.task) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)

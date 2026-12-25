@@ -182,6 +182,28 @@ export function refuse(b: Battle, u: Unit, from: number, hold: boolean) {
       'I meant what I said in the yard. I’m staying put.',
       'I’m done letting you set the pace.',
     ],
+    Theft: [
+      'You had your hand in my things. I’m staying where I can see you.',
+      'Count your money. Then count mine.',
+    ],
+    'False accusation': [
+      'You called me a thief in front of them all. I’m still here.',
+      'You owe me a sentence, and you know which one.',
+    ],
+    'Fist fight': ['We can finish it here if you like.', 'My jaw still clicks when I think about you.'],
+    'Unpaid debt': [
+      'I’ll stay until I’m paid, then.',
+      'You owe me money. You don’t get to give me orders as well.',
+    ],
+    'Gave him away': [
+      'I told you one thing. One. Everybody knows it now.',
+      'Go on, tell them about this as well.',
+    ],
+    'Made a fool of him': ['Have your laugh. I’m staying.', 'Is this one a joke too?'],
+    'Broke his work': [
+      'You burned it. I’m not going anywhere with you.',
+      'It took me nine nights. It took you a minute.',
+    ],
   }
   const line = joins
     ? '“' + back.name + ' has put his hand up. You’ll have to write both our names down.”'

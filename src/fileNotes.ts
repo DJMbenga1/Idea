@@ -17,16 +17,16 @@ export function standing(c: Company, s: Soldier): Standing {
 
 export const sections = [
   { name: 'Profile', pages: ['Profile', 'Kit', 'Development'] },
-  { name: 'Character', pages: ['Personality', 'Relationships', 'Outlook', 'Journal'] },
+  { name: 'Character', pages: ['Personality', 'Mind', 'Relationships', 'Outlook', 'Journal'] },
   { name: 'Service', pages: ['Career', 'Debrief', 'Field tapes', 'Statistics'] },
   { name: 'Medical', pages: ['Medical'] },
   { name: 'Contract', pages: ['Contract'] },
 ] as const
 export type Page = (typeof sections)[number]['pages'][number]
 const reports: Page[] = ['Career', 'Field tapes', 'Statistics']
-const former: Page[] = ['Profile', 'Relationships', 'Journal', ...reports]
+const former: Page[] = ['Profile', 'Mind', 'Relationships', 'Journal', ...reports]
 const open: Partial<Record<Standing, Page[]>> = {
-  Candidate: ['Profile', 'Kit', 'Personality', 'Journal', 'Contract', ...reports],
+  Candidate: ['Profile', 'Kit', 'Personality', 'Mind', 'Journal', 'Contract', ...reports],
   Captive: ['Personality', 'Medical', ...former],
 }
 // A man who has left keeps his record and his friendships. Kit, treatment, pay

@@ -11,6 +11,7 @@ import { tapesFor, type Playback, type Bookmark } from './tapes'
 import { SchoolSummary } from './fieldSchool'
 import { perspective, together } from './companyLife'
 import { PairRoutine, Transcript } from './offDuty'
+import { MindFile } from './mindFile'
 import { Recent } from './recent'
 import {
   capital,
@@ -1626,7 +1627,7 @@ export function Dossier({
   ui: UI
   s: Soldier
   close: () => void
-  initial?: 'Debrief' | 'Relationships' | 'Development' | 'Outlook' | 'Journal'
+  initial?: 'Debrief' | 'Relationships' | 'Development' | 'Outlook' | 'Journal' | 'Mind'
   play: (t: Playback) => void
   bookmark?: Bookmark
 }) {
@@ -1738,6 +1739,8 @@ export function Dossier({
             <OutlookFile {...p} />
           ) : tab === 'Personality' ? (
             <Temperament {...p} />
+          ) : tab === 'Mind' ? (
+            <MindFile s={s} ui={ui} active={p.active} />
           ) : tab === 'Debrief' ? (
             <AfterAction {...p} />
           ) : tab === 'Career' ? (

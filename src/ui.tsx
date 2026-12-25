@@ -42,6 +42,7 @@ import { opening, orders, summary, timedDefense } from './operations'
 import { issued, kitProblem, roundCount } from './logistics'
 import { tired, debt } from './nights'
 import { priority } from './outlookFile'
+import { newest } from './annals'
 import { FieldSchool, SchoolNav } from './fieldSchool'
 import { teaching } from './school'
 import { canReview } from './debrief'
@@ -140,9 +141,10 @@ export type UI = {
   rest: () => void
   barracks: (id?: number) => void
   offDuty: (a?: number, b?: number) => void
+  annals: (id?: number, person?: number) => void
   profile: (
     id: number,
-    tab?: 'Debrief' | 'Relationships' | 'Development' | 'Outlook' | 'Journal',
+    tab?: 'Debrief' | 'Relationships' | 'Development' | 'Outlook' | 'Journal' | 'Mind',
     withId?: number,
   ) => void
   brief: (m: Mission) => void
@@ -544,6 +546,11 @@ export function Overview({ ui }: { ui: UI }) {
             {(c.team.length >= 2 || !!c.encounters?.length) && (
               <button onClick={() => ui.offDuty()}>
                 [O] Off duty{c.encounters?.at(-1)?.day === c.day ? ' •' : ''}
+              </button>
+            )}
+            {!!c.yard && (
+              <button onClick={() => ui.annals()}>
+                [A] Annals{newest(c)?.day === c.day - 1 ? ' •' : ''}
               </button>
             )}
             {c.team.length > 2 && <button onClick={() => go('Personnel')}>All {c.team.length} ↗</button>}
@@ -1218,6 +1225,9 @@ export function Personnel({ ui }: { ui: UI }) {
             disabled={c.team.length < 2 && !c.encounters?.length}
           >
             [O] Off duty
+          </button>
+          <button className="secondary" onClick={() => ui.annals()} disabled={!c.yard}>
+            [A] Annals
           </button>
           <button className="primary" disabled={bankrupt(c)} onClick={() => ui.go('Recruitment')}>
             <UserPlus />

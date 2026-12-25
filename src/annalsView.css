@@ -1,0 +1,272 @@
+.annals {
+  width: min(1240px, 96vw);
+}
+.annalsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  border-bottom: 1px solid var(--rule);
+  background: #07150e;
+}
+.annalsBar button {
+  padding: 11px 16px;
+  font: 20px/1 var(--crt);
+}
+.annalsBar select {
+  margin: 6px 10px 6px auto;
+  max-width: 220px;
+}
+.annalsBar button:last-child {
+  border-left: 1px solid var(--rule);
+}
+.annalsBar [aria-pressed='true'],
+.annalsShelf nav [aria-pressed='true'] {
+  background: var(--lit);
+  color: var(--bg);
+}
+.annalsBar button[aria-pressed='false']:hover,
+.annalsShelf nav button[aria-pressed='false']:hover,
+.annalsList button:hover,
+button.annalsThread:hover:not(:disabled),
+.annalsRow:hover {
+  background: #193822;
+  color: var(--ink);
+}
+.annalsDesk {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 290px;
+  min-height: 0;
+  flex: 1;
+}
+.annalsList,
+.annalsEntry,
+.annalsShelf > div {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.annalsList {
+  background: #07150e;
+  border-right: 1px solid var(--rule);
+}
+.annalsList button {
+  display: block;
+  width: 100%;
+  padding: 7px 15px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--dim);
+}
+.annalsList b {
+  display: block;
+  font: 20px/1.1 var(--crt);
+}
+.annalsList [data-weight='2'] b {
+  color: var(--ink);
+}
+.annalsList [data-weight='3'] b {
+  color: var(--amber);
+}
+.annalsList time {
+  display: block;
+  font-size: 12px;
+  color: var(--dim);
+  margin: 9px 0 6px;
+  padding-top: 8px;
+  border-top: 1px solid #2d5039;
+}
+.annalsList button:first-child time {
+  border-top: 0;
+  margin-top: 0;
+}
+.annalsList [aria-pressed='true'] {
+  background: #1c422a;
+  box-shadow: inset 3px 0 var(--lit);
+}
+.annalsList p,
+.annalsShelf p {
+  padding: 14px 16px;
+  color: var(--dim);
+}
+.annalsEntry {
+  padding: 22px 28px 28px;
+}
+.annalsEntry article {
+  max-width: 62ch;
+}
+.annalsEntry article > small,
+.annalsThread small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.annalsEntry h2 {
+  font: 34px/1.05 var(--crt);
+  color: var(--ink);
+  margin: 6px 0 12px;
+}
+.annalsEntry article h3 {
+  margin: 28px 0 4px;
+}
+.annalsEntry p {
+  line-height: 1.6;
+}
+.annalsLine {
+  display: flex;
+  gap: 14px;
+  margin-top: 16px;
+  line-height: 1.55;
+}
+.annalsLine .avatar {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+.annalsLine strong {
+  display: block;
+  color: var(--ink);
+}
+.annalsFate,
+.annalsGap {
+  color: var(--dim);
+}
+.annalsPeople {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 20px;
+}
+.annalsPeople .fileLink {
+  padding-left: 0;
+}
+.annalsRow {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 6px;
+  align-items: baseline;
+  border-bottom: 1px solid #2d5039;
+}
+.annalsRow time {
+  color: var(--dim);
+  font-size: 12px;
+  width: 48px;
+  flex-shrink: 0;
+}
+.annalsRow b {
+  font: 20px/1.15 var(--crt);
+}
+.annalsShelf {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--rule);
+}
+.annalsShelf nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--rule);
+}
+.annalsShelf nav button {
+  padding: 11px 2px;
+  font: 19px/1 var(--crt);
+}
+.annalsThread {
+  display: block;
+  width: 100%;
+  padding: 11px 15px;
+  border-bottom: 1px solid #2d5039;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.annalsThread b {
+  display: block;
+  font: 21px/1.1 var(--crt);
+  color: var(--ink);
+}
+.annalsThread small {
+  display: block;
+  margin: 2px 0;
+}
+.annalsThread span {
+  font-size: 13px;
+}
+.annalsThread[aria-pressed='true'] {
+  background: #1c422a;
+  box-shadow: inset 3px 0 var(--lit);
+}
+
+/* The Mind page of a personnel file. */
+.mindPage .mindFeelings,
+.mindPage .mindCreeds {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.mindPage li {
+  display: flex;
+  gap: 14px;
+  padding: 7px 0;
+  border-bottom: 1px solid #2d5039;
+  line-height: 1.5;
+}
+.mindPage li time,
+.mindPage li small {
+  color: var(--dim);
+  font-size: 12px;
+  width: 58px;
+  flex-shrink: 0;
+  padding-top: 3px;
+}
+.mindPage li button {
+  text-align: left;
+  font-weight: 400;
+}
+.mindPage li button:hover {
+  color: var(--ink);
+}
+.mindPage h3:not(:first-child) {
+  margin-top: 24px;
+}
+.mindAside {
+  color: var(--dim);
+}
+
+/* Why each man sees the other as he does. */
+.messReasons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 24px;
+  margin-bottom: 20px;
+}
+.messReasons b {
+  color: var(--ink);
+  font: 21px/1.1 var(--crt);
+  display: block;
+  margin-bottom: 5px;
+}
+.messReasons div > span,
+.messReasons div > button {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 4px 0;
+  border-bottom: 1px solid #2d5039;
+}
+.messReasons div > button:hover {
+  color: var(--ink);
+}
+.messReasons i {
+  font-style: normal;
+  color: var(--lit);
+}
+.messReasons i[data-bad] {
+  color: var(--red);
+}
