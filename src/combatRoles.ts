@@ -101,4 +101,11 @@ export function suppressing(b: Battle, u: Unit, v: Unit) {
 }
 
 // A snapshot, never a reference to an unseen unit.
-export type Suppression = Point & { height: number; until: number; remaining: number }
+export type Suppression = Point & {
+  height: number
+  until: number
+  remaining: number
+  // Fired at a sound, or on a teammate's request.
+  heard?: boolean
+  agreed?: boolean
+}

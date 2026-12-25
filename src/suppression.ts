@@ -1,5 +1,5 @@
 import { hearSupport } from './crossing'
-import { weaponFamily } from './model'
+import { lifelike, weaponFamily } from './model'
 import { altitude, distance, sight, type Point } from './arena'
 import { knownDown } from './cooperation'
 import { launchPoint } from './posture'
@@ -84,7 +84,8 @@ export function recordFire(b: Battle, u: Unit, shot: Shot, area: boolean) {
   if (
     !fire ||
     (b.revision >= 52 && fire.rounds >= fire.budget) ||
-    fire.focus !== u.mind.primary ||
+    // Agreed fire down an empty lane counts, whoever he has in mind.
+    (fire.focus !== u.mind.primary && !(lifelike(b) && u.suppression?.agreed)) ||
     b.time >= call.until ||
     distance(shot.aim, call.point) > 6.5
   )

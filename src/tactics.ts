@@ -1,3 +1,5 @@
+import { gravity, kneels, unsettle } from './habits'
+import { fleeing, running } from './instinct'
 import { considerFlank, travelDirection } from './attention'
 import { incomingRecall, traumaReminder } from './outlook'
 import { nearbySupport } from './social'
@@ -8,7 +10,7 @@ import { observeFire, takeFire, underFire } from './firePressure'
 import { duckBack } from './duckBack'
 import { checkCover, shotHeight } from './posture'
 import { clear, distance, sight, type Point } from './arena'
-import { weaponFamily, clamp, last } from './model'
+import { weaponFamily, clamp, last, lifelike } from './model'
 import { eyeHeight } from './body'
 import { changeStance } from './care'
 import { blocked, experience, perceive, incoming, reaction, note } from './perception'
@@ -35,10 +37,26 @@ export function turn(u: Unit, point: Point | undefined, dt: number, scanning = f
     const m = u.mind
     const head = u.mind.headTurn
     const turnTo = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
-    const away = scanning && u.moving ? turnTo(desired - travelDirection(u)) : 0
+    // A sentry keeps his body on his front and lets the head do the looking.
+    const post = m.perimeter?.point
+    const still = m.lifelike && scanning && !u.moving
+    const front = !still
+      ? travelDirection(u)
+      : m.headOnly
+        ? u.face
+        : m.contacts.length
+          ? desired
+          : post
+            ? Math.atan2(post.y - u.y, post.x - u.x)
+            : u.side
+              ? Math.PI
+              : 0
+    const away = still || (scanning && u.moving) ? turnTo(desired - front) : 0
     // When looking straight back either shoulder works. Avoid switching
     // shoulders every time a step takes us across the +/- pi boundary.
-    const glance = clamp(away * 0.72, -limit, limit) * clamp((Math.PI - Math.abs(away)) / 0.65, 0, 1)
+    const glance = still
+      ? clamp(away, -limit, limit)
+      : clamp(away * 0.72, -limit, limit) * clamp((Math.PI - Math.abs(away)) / 0.65, 0, 1)
     const arc = turnTo(delta - glance)
     let body = clamp(arc, -step, step)
     if (scanning && dt > 0) {
@@ -60,6 +78,9 @@ export function turn(u: Unit, point: Point | undefined, dt: number, scanning = f
   u.face += clamp(delta, -step, step)
   return Math.abs(delta) <= step + 0.001
 }
+
+const watched = (b: Battle, u: Unit, seconds: number) =>
+  u.mind.contacts.some((c) => c.source === 'Sight' && b.time - c.at < seconds)
 
 export function think(b: Battle, u: Unit) {
   const now = b.time,
@@ -121,6 +142,7 @@ export function think(b: Battle, u: Unit) {
     (peek?.back != null && behind) ||
     (!!u.mind.refuge && !u.mind.refuge.moving) ||
     u.pinned ||
+    (u.mind.blastUntil > now && !running(b, u)) ||
     u.panickedUntil > now ||
     breakSight ||
     u.mind.options[0]?.title === 'Get low' ||
@@ -128,10 +150,16 @@ export function think(b: Battle, u: Unit) {
   const pause = b.revision >= 47 && !peek ? duckBack(b, u, shouldDuck || hurt) : undefined
   if (!peek) checkCover(b, u, behind, shouldDuck || hurt || !!pause)
   else u.mind.duckBack = undefined
-  const brace = (!u.advancing && !!best && !u.cover) || behind
+  const human = lifelike(b)
+  // Stay braced for a moment when the enemy ducks. He may come up again.
+  const lately = human && !u.moving && !u.advancing && watched(b, u, 4)
+  const brace = (!u.advancing && (!!best || lately) && !u.cover) || behind
   const treating = u.aid?.started
   let next: Unit['stance'] =
-    shouldDuck || (brace && weaponFamily(u.s.gun) === 3)
+    shouldDuck ||
+    (brace &&
+      weaponFamily(u.s.gun) === 3 &&
+      (!human || u.mind.contacts.length > 0 || now - u.lastThreat < 6))
       ? 'Prone'
       : brace || u.stress > 30
         ? 'Crouching'
@@ -150,19 +178,53 @@ export function think(b: Battle, u: Unit) {
     )
       next = 'Standing'
   }
+  if (human) {
+    const title = u.mind.options[0]?.title
+    if (next === 'Standing' && !best && (!u.cover || behind) && !peek && kneels(b, u)) next = 'Crouching'
+    if (next === 'Standing' && u.mind.wary > now) next = 'Crouching'
+    // Badly hurt men do not stand about.
+    if (next === 'Standing' && !u.moving && gravity(u) >= 0.3) next = 'Crouching'
+    if (title === 'Overwatch' && next === 'Standing') next = 'Crouching'
+    // Shooting back from where he lies.
+    if (
+      best &&
+      next !== 'Prone' &&
+      u.stance === 'Prone' &&
+      fire &&
+      !u.cover &&
+      shotHeight(b, u, best, 0.32) != null
+    )
+      next = 'Prone'
+    // A man struck still by fear stays as he was for a moment.
+    const shock = u.human.response
+    if (shock?.kind === 'Frozen' && now - shock.at < 1) next = u.stance
+    if (title === 'Stay down') next = now - u.lastThreat < 6 || watched(b, u, 6) ? 'Prone' : 'Crouching'
+  }
   if (!shouldDuck && (u.mind.peekUntil > now || u.mind.raisedUntil > now)) next = 'Standing'
   if (hurt && !shouldDuck)
     next = u.injury === 'leg' && !u.cover && now - u.woundTime < 1.6 ? 'Prone' : 'Crouching'
+  if (human) {
+    // Nobody hits the dirt before he has understood what that crack was.
+    if (next === 'Prone' && u.mind.startleUntil > now && !u.pinned && u.mind.blastUntil <= now)
+      next = u.stance === 'Prone' ? 'Prone' : now > u.lastThreat + 0.12 ? 'Crouching' : u.stance
+    if (running(b, u) && !(shouldDuck && behind)) next = 'Standing'
+    else if (fleeing(b, u) && !u.pinned) next = 'Standing'
+  }
   // Let a movement finish before reversing it on the next scan. A hit,
   // a duck for safety or a deliberate peek can interrupt the transition.
   const settle =
     b.revision >= 42 &&
-    u.previousStance &&
-    now - u.stanceAt < (u.trait === 'Methodical' ? 0.62 : 0.48) &&
+    (u.previousStance || human) &&
     !shouldDuck &&
     !hurt &&
-    u.mind.peekUntil <= now &&
-    u.mind.raisedUntil <= now
+    // Changing posture costs effort, so nobody bobs up and down for a look.
+    (human && u.suppression
+      ? !u.moving
+      : human && !peek && !running(b, u)
+        ? now - u.stanceAt < (u.stance === 'Prone' && !u.moving ? 1.5 : 1) && u.mind.raisedUntil <= now
+        : now - u.stanceAt < (u.trait === 'Methodical' ? 0.62 : 0.48) &&
+          u.mind.peekUntil <= now &&
+          u.mind.raisedUntil <= now)
   if (!treating && (!settle || pause)) changeStance(u, pause?.stance ?? next, now, b.terrain)
   if (u.pinned && !previousPin) b.log(b.name(u) + ' · Pinned down', u.side ? 'neutral' : 'bad', u)
 }
@@ -196,6 +258,7 @@ export function react(b: Battle, u: Unit, from: Unit, amount: number, angle?: nu
   }
   if (b.revision >= 50 && from.side !== u.side)
     takeFire(b, u, angle ?? Math.atan2(u.y - from.y, u.x - from.x), 'Incoming fire')
+  unsettle(b, u)
   incoming(b, u, from, angle)
 }
 

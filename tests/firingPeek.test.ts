@@ -31,7 +31,8 @@ for (const corner of [false, true])
       const peek = g.mind.firingPeek!
       assert.equal(!!peek.edge, corner)
       let during = 0
-      while (b.time < 11) {
+      // He runs across now. Once he has arrived the guard may move on too.
+      while (b.time < 10.5) {
         tick()
         assert.equal(g.cover, home)
         if (g.lastShot !== b.time) continue

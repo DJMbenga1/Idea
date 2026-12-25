@@ -4,7 +4,7 @@ import { coverMemory, strength } from './impressions'
 import { favour, rememberDuring, rapport, exchange, signed } from './social'
 import { sameLevel } from './evidence'
 import { clear, distance, sight, type Point } from './arena'
-import { weaponFamily, clamp, last } from './model'
+import { weaponFamily, clamp, last, lifelike } from './model'
 import { experience, note } from './psychology'
 import type { Battle, Unit } from './sim'
 import type { Contact } from './perception'
@@ -111,9 +111,15 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
     const firing = nearby && b.time - v.lastShot < (asking ? 1.6 : 1.2)
     const suitable = nearby
       ? asking
-        ? (v.moving ? -4 : 2) + (weaponFamily(v.s.gun) === 3 ? 3 : 0) + (firing ? 4 : 0)
+        ? (v.moving ? (lifelike(b) ? -8 : -4) : 2) +
+          (weaponFamily(v.s.gun) === 3 ? 3 : 0) +
+          (firing ? 4 : 0)
         : (v.moving ? 4 : 0) - (weaponFamily(v.s.gun) === 3 ? 4 : 0) - (firing ? 4 : 0)
       : 0
+    // Ask the man who can see down the lane before one with a wall in front of
+    // him. If there is nobody else, ask anyway.
+    const blind =
+      lifelike(b) && asking && nearby && !sight(b.boxes, b.terrain, v, c, 1.43, 1.3) ? -12 : 0
     const role = v.s.role === 'Guard' ? 1 : v.s.role === 'Mover' ? -1 : 0
     const specialty = nearby && !role ? combatRole(b, v) : undefined
     const preference = squad ? 0 : specialty === 'Assault' ? -4 : specialty === 'Marksman' ? 3 : 0
@@ -136,6 +142,7 @@ export function participant(b: Battle, u: Unit, c: Contact, asking: boolean) {
       (coverPush ? 5 : 0) +
       (shared ? 7 : 0) +
       suitable +
+      blind +
       previous +
       owed +
       link +

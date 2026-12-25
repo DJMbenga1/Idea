@@ -1,7 +1,7 @@
 import { soundPath } from './acoustics'
 import { distance } from './arena'
 import { alarm, reactToSquad } from './human'
-import { last, clamp } from './model'
+import { last, clamp, lifelike } from './model'
 import { hearCue, note, reaction } from './perception'
 import { strain } from './psychology'
 import { lines, type VoiceCue } from './voice'
@@ -21,15 +21,17 @@ function audible(b: Battle, listener: Unit, cue: VoiceCue) {
   return { d, muffled: path.muffled, rain: path.rain, length: path.length }
 }
 
-function glance(u: Unit, cue: VoiceCue, ally: boolean) {
+function glance(b: Battle, u: Unit, cue: VoiceCue, ally: boolean) {
+  const brief = lifelike(b) && ally && cue.line !== 'contact' && cue.line !== 'grenade'
   u.mind.heardVoice = {
     line: cue.line,
     x: cue.x,
     y: cue.y,
     at: cue.time,
-    until: cue.time + (ally ? 1.8 : 2.4),
+    until: cue.time + (brief ? 0.85 : ally ? 1.8 : 2.4),
     ally,
     from: cue.id,
+    ...(ally && cue.toward ? { toward: cue.toward } : {}),
   }
   u.nextThink = Math.min(u.nextThink, cue.time + reaction(u) * 0.45)
 }
@@ -39,6 +41,9 @@ function teammate(b: Battle, u: Unit, speaker: Unit | undefined, cue: VoiceCue) 
   if (cue.line === 'medic' || cue.line === 'hurt' || cue.line === 'cry') {
     alarm(u, cue.line === 'cry' ? 11 : 7)
     if (speaker && !speaker.dead) u.nextAid = Math.min(u.nextAid, b.time)
+    // He knows the voice and roughly where it came from.
+    if (lifelike(b) && speaker && cue.line !== 'cry')
+      u.mind.heardDown.set(speaker.s.id, { x: cue.x, y: cue.y, at: b.time })
     note(
       b,
       u,
@@ -85,6 +90,16 @@ function teammate(b: Battle, u: Unit, speaker: Unit | undefined, cue: VoiceCue) 
     note(b, u, 'Sound', 'Covering call', name + ' is covering. A short bound is more acceptable.')
     return
   }
+  if (cue.line === 'grenade') {
+    alarm(u, 9)
+    note(b, u, 'Sound', 'Grenade call', name + ' shouted a warning.')
+    return
+  }
+  if (cue.line === 'command' || cue.line === 'flank' || cue.line === 'back') {
+    u.stress = clamp(u.stress - 2)
+    note(b, u, 'Sound', 'Heard an order', name + ' · ' + lines[cue.line])
+    return
+  }
   if (cue.line === 'moving') {
     note(b, u, 'Sound', 'Moving call', name + ' is moving. Hold the lane if you can see it.')
   }
@@ -116,6 +131,7 @@ export function hearVoices(b: Battle, u: Unit) {
     if (!heard) continue
     const speaker = b.units.find((v) => v.s.id === cue.id)
     const ally = !!speaker && speaker.side === u.side
+    if (ally && cue.line !== 'hurt' && cue.line !== 'medic') u.mind.companyAt = b.time
     const miss =
       strain(u) * 0.22 +
       (heard.muffled ? 0.18 : 0) +
@@ -125,7 +141,7 @@ export function hearVoices(b: Battle, u: Unit) {
       ((Math.imul(b.plan.mission.seed ^ cue.id, 0x9e3779b1) ^ Math.imul(u.s.id + i + 1, 0x85ebca6b)) >>>
         0) /
       4294967296
-    glance(u, cue, ally)
+    glance(b, u, cue, ally)
     if (roll < miss) {
       note(
         b,
@@ -158,5 +174,8 @@ export function heardLook(u: Unit, now: number) {
     if (sound && now - sound.time < 3.2) return { x: sound.x, y: sound.y }
     return
   }
+  // First at the man who shouted, then where he is pointing.
+  if (heard.toward && now > heard.at + 0.4) return heard.toward
+  u.mind.headOnly = u.mind.lifelike
   return { x: heard.x, y: heard.y }
 }

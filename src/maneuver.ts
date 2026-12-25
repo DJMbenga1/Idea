@@ -1,4 +1,4 @@
-import { weaponFamily } from './model'
+import { lifelike, weaponFamily } from './model'
 import type { combatRole } from './combatRoles'
 import { clear, distance, radius, sight, type Point } from './arena'
 import { coverAt, stops } from './cover'
@@ -103,7 +103,11 @@ export function yieldToRoute(b: Battle, u: Unit, next: Point) {
   return false
 }
 
-export function planManeuver(b: Battle, u: Unit, call: TeamCall): Leg | undefined {
+export function planManeuver(
+  b: Battle,
+  u: Unit,
+  call: Pick<TeamCall, 'origin' | 'point' | 'until'>,
+): Leg | undefined {
   if (u.lift || u.stair || u.post || u.drag || u.aid) return
   const contact = call.point,
     axis = lane(call.origin, contact)
@@ -111,7 +115,10 @@ export function planManeuver(b: Battle, u: Unit, call: TeamCall): Leg | undefine
   if (!next) return
   const pace = crossingPace(u, b.revision)
   const speed = (2 + u.s.stats.Fitness * 0.06) * (1 - u.fatigue * 0.004) * (1 - u.pain * 0.003)
-  const reach = Math.min(5.5 + pace * 1.65, (call.until - b.time - 0.3) * speed * 0.83)
+  // Under covering fire he runs, and gets farther in the same few seconds.
+  // A careful man still picks a short bound.
+  const run = lifelike(b) && u.trait !== 'Cautious' ? 1.45 : 1
+  const reach = Math.min(5.5 * run + pace * 1.65, (call.until - b.time - 0.3) * speed * run * 0.83)
   if (reach < 1.6) return
   const mates = b.units.filter((v) => v !== u && v.side === u.side && !v.reserve && !v.down)
   const routes = u.mind.team.routes.filter((a) => a.until > b.time)
@@ -147,7 +154,9 @@ export function planManeuver(b: Battle, u: Unit, call: TeamCall): Leg | undefine
   for (const p of proposals) {
     const length = distance(u, p),
       d = distance(p, contact)
-    const gain = goal - distance(p, u.goal)
+    let gain = goal - distance(p, u.goal)
+    // The way round a wall can lead away from the objective at first.
+    if (lifelike(b) && next !== u.goal) gain = Math.max(gain, distance(u, next) - distance(p, next))
     if (
       length < 1.5 ||
       length > reach + 0.001 ||
@@ -167,7 +176,8 @@ export function planManeuver(b: Battle, u: Unit, call: TeamCall): Leg | undefine
     const separation = Math.atan2(offset, Math.sqrt(Math.max(0, d * d - offset * offset))) - startAngle
     const sheltered = !sight(b.boxes, b.terrain, p, contact, 0.73, 1.45)
     const protectedStop = b.revision >= 52 && sheltered && !!coverAt(b, p, contact)
-    if (fromCover && !protectedStop && (u.trait === 'Cautious' || u.s.ops < 4)) continue
+    if (fromCover && !protectedStop && (u.trait === 'Cautious' || (u.s.ops < 4 && !lifelike(b))))
+      continue
     const view = sight(b.boxes, b.terrain, p, contact, 1.43, 1.05)
     const flank =
       !urgent && view && offset - start >= 1.9 && separation >= 0.115

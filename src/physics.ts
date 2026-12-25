@@ -21,7 +21,8 @@ import { removeSection, checkSupport } from './collapse'
 import { strikePlate } from './armor'
 import { fileBoxes, storey, altitude, distance, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
-import { weaponFamily, clamp } from './model'
+import { weaponFamily, clamp, lifelike } from './model'
+import { roll } from './instinct'
 import { missing, tissuePath, bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
 import { noticeCasualty, observeFall } from './perception'
 import { coverStrike } from './firePressure'
@@ -35,7 +36,14 @@ import {
   woundControlRevision,
   woundDepthRevision,
 } from './wounds'
-import { applyEyeHit, keepsArmFight, lastingRevision, markUnnoticed, recoverCrawler } from './lasting'
+import {
+  applyEyeHit,
+  keepsArmFight,
+  lastingRevision,
+  lostLeg,
+  markUnnoticed,
+  recoverCrawler,
+} from './lasting'
 import type { Battle, Unit, Round } from './sim'
 
 export type Impact = Point & {
@@ -86,6 +94,25 @@ function casualty(b: Battle, u: Unit, killed: boolean, reason: string) {
   u.state = u.dead ? 'Killed' : u.bleeding > 0.05 ? 'Bleeding out' : 'Unconscious'
   b.log(b.name(u) + (u.dead ? ' killed' : ' down') + ' · ' + reason, u.side ? 'good' : 'bad', u)
 }
+// Not everyone who goes down goes quiet. He calls a few times, and the
+// calls stop when help comes or his strength runs out.
+function callForHelp(b: Battle, u: Unit) {
+  const m = u.mind
+  if (
+    !u.down ||
+    u.human.surrendered ||
+    m.calls >= 3 ||
+    u.conscious <= 12 ||
+    u.bleeding <= 0.05 ||
+    u.compression ||
+    b.time - u.fell < 1.6 + roll(b, u, 40) * 2 ||
+    (m.calls > 0 && b.time - u.spokeAt < 8 + roll(b, u, 41 + m.calls) * 4) ||
+    u.wounds.some((w) => w.part === 'head')
+  )
+    return
+  m.calls++
+  speak(b, u, m.calls === 1 ? 'hurt' : 'medic')
+}
 export function vitals(b: Battle, u: Unit, dt: number) {
   if (u.evacuatedAt != null || u.dead || !u.trauma) return
   const before = u.blood
@@ -95,7 +122,19 @@ export function vitals(b: Battle, u: Unit, dt: number) {
   u.pain = Math.max(floor, u.pain - dt * (u.moving ? 0.9 : 2))
   const shock =
     b.revision >= 12 ? circulation(u, dt) : u.bleeding * 1.15 + Math.max(0, 80 - u.blood) * 0.09
-  u.conscious = clamp(u.conscious + dt * ((u.down ? 0 : 0.86) - shock), 0, u.blood)
+  // A man who lost a leg can come round once the bleeding has stopped.
+  // He stays weak, but does not faint again unless something new happens.
+  const steadied =
+    lifelike(b) &&
+    lostLeg(u) &&
+    u.blood >= 62 &&
+    u.bleeding <= 0.18 &&
+    !u.wounds.some((w) => w.part === 'head')
+  const waking = steadied && u.down && u.conscious < 45
+  const awake = u.conscious
+  u.conscious = clamp(u.conscious + (waking ? dt * 0.8 : dt * ((u.down ? 0 : 0.86) - shock)), 0, u.blood)
+  if (steadied && !u.down) u.conscious = Math.max(u.conscious, Math.min(26, awake))
+  if (lifelike(b)) callForHelp(b, u)
   if (u.blood < criticalBlood) casualty(b, u, true, 'Blood loss')
   else if (
     b.battlefieldTrauma &&

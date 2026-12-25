@@ -2,6 +2,7 @@ import { distance, radius, sight } from './arena'
 import { eyeHeight } from './body'
 import { combatRole } from './combatRoles'
 import { knownDown } from './cooperation'
+import { lifelike } from './model'
 import type { Battle, Unit } from './sim'
 
 export function rifleman(b: Battle, u: Unit) {
@@ -37,6 +38,21 @@ export function rifleDuty(b: Battle, u: Unit, mates: Unit[]) {
   const front = Math.max(...visible.map(lead))
   const pushing = visible.some((v) => v.moving && combatRole(b, v) === 'Assault' && lead(v) >= 0)
   const covering = u.s.role !== 'Mover' && (pushing || (supportLost && visible.some((v) => v.moving)))
+  if (lifelike(b)) {
+    // Once watching, let the gap grow a little before following.
+    const duty = u.mind.duty
+    duty.watch = front < (duty.watch ? 10 : 6)
+    duty.regroup = front < (duty.regroup ? -2 : -6)
+    return {
+      guard,
+      covering,
+      supportLost,
+      assaultLost,
+      watch: covering && duty.watch,
+      follow: !duty.watch,
+      regroup: duty.regroup && visible.some((v) => v.moving),
+    }
+  }
   return {
     guard,
     covering,

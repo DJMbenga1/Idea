@@ -54,7 +54,11 @@ test('riflemen cover a visible advance, catch up, and wait for a lagging squad',
   decide(b, u, true)
   assert.equal(u.mind.options[0].title, 'Cover advance')
   assert.equal(u.advancing, false)
+  // He lets the gap open a little first, so one step does not end the watch.
   assault.x = 21
+  decide(b, u, true)
+  assert.equal(u.mind.options[0].title, 'Cover advance')
+  assault.x = 24
   decide(b, u, true)
   assert.ok(u.advancing)
   assert.ok(u.mind.options[0].factors['Rejoin formation'])
@@ -121,8 +125,9 @@ test('riflemen prefer to cover the assault soldier, respecting assigned preferen
 })
 
 test('riflemen guard an occupied zone and leave when the objective shifts', () => {
-  const { b, u } = sector()
+  const { b, u, assault } = sector()
   Object.assign(u, { x: b.center.x - 6, y: b.center.y })
+  Object.assign(assault, { x: u.x - 4, y: u.y + 4 })
   b.progress[0] = 1
   decide(b, u, true)
   assert.equal(u.mind.options[0].title, 'Guard objective')

@@ -1,4 +1,5 @@
 import { clear, distance, radius, type Point } from './arena'
+import { lifelike } from './model'
 import { envoyEscort, missionWindow } from './routeBattle'
 import type { Battle, Unit } from './sim'
 import { lying, patrolStance } from './stance'
@@ -129,7 +130,9 @@ export function springTrap(b: Battle) {
   // Those who dug in fight from there. Leave them to their own judgment.
   if (patrolStance(b.plan) === 'Ambush') for (const u of patrol) send(b, u, slot(b, u))
 }
-export const searching = (b: Battle) => b.lull.standoff != null && b.time - b.lull.standoff >= 8
+// From v0.41.0 one man per side goes to look for himself (habits.ts).
+export const searching = (b: Battle) =>
+  !lifelike(b) && b.lull.standoff != null && b.time - b.lull.standoff >= 8
 
 // Walking across a wide field tires people, but only a fight exhausts them.
 export function marchingEffort(b: Battle, u: Unit) {

@@ -1,4 +1,19 @@
+import { activePlay, baseIsFiring, beginPlay } from './plays'
+import { smokeBetween } from './ordnance'
+import {
+  gathering,
+  gravity,
+  keepsOverwatch,
+  lingers,
+  searches,
+  spent,
+  staysBack,
+  urged,
+  winded,
+} from './habits'
+import { running } from './instinct'
 import { indispensable } from './momentum'
+import { shortOfTime } from './routeBattle'
 import { fieldWeights } from './identity'
 import { relation, acted, rivalry } from './resolve'
 import { personalWeights, actingOn, practice, stoodBy } from './convictions'
@@ -25,7 +40,8 @@ import { retainPosition, waitForFire } from './crossing'
 import { coverAt, planCover } from './cover'
 import { searchPoint } from './memory'
 import { clear, distance, inside, radius, sight } from './arena'
-import { weaponFamily, clamp, last, weapons, type Temperament } from './model'
+import { weaponFamily, clamp, last, lifelike, weapons, type Temperament } from './model'
+import { shotHeight } from './posture'
 import { condition } from './care'
 import { rememberDuring, applyHabit, signed, rapport } from './social'
 import { bearing, certainty, currentContact, experience, note, tag, type Option } from './perception'
@@ -41,6 +57,8 @@ export const personalities: Record<Temperament, string> = {
   Assertive: 'Reacts quickly and favors closing the distance, even under pressure.',
   Watchful: 'Looks farther to the sides, checks uncertain sounds and prefers sheltered positions.',
 }
+
+const quietPlans = new Set(['Check contact', 'Hold position', 'Recheck sector'])
 
 function patrol(b: Battle, u: Unit) {
   const m = u.mind
@@ -169,7 +187,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const move = support?.fire && !danger && !u.pinned && !u.aid ? t.leg : undefined
   const gun = weapons[u.s.gun]
   const personal = b.revision >= 35
-  const urgent = b.progress[1 - u.side] >= 2 || b.duration - now < 20
+  const urgent = b.progress[1 - u.side] >= 2 || b.duration - now < 20 || shortOfTime(b, u)
   const prepare =
     personal &&
     u.trait === 'Methodical' &&
@@ -257,6 +275,39 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       !!u.jam ||
       !!b.war?.closing)
   patrol(b, u)
+  const human = lifelike(b)
+  if (human && m.threatSince < 0 && (contact || incoming)) m.threatSince = now
+  // Once he has decided he is on his own, a quiet spell does not undo it.
+  const lastMan = human && !!m.alone && !m.pressOn
+  const hurry = urgent || b.war?.retreat?.side === u.side
+  const play = human
+    ? activePlay(
+        b,
+        u,
+        urgent ||
+          !!support ||
+          covering ||
+          duty ||
+          !!u.aid ||
+          !!u.drag ||
+          !!u.post ||
+          !!u.lift ||
+          injured,
+      )
+    : undefined
+  const called = play && play.state !== 'Arrived' ? play : undefined
+  const falling = play?.intent === 'Break'
+  const bound = called && (falling || called.state || baseIsFiring(b, u)) ? called : undefined
+  // Thrown smoke is worth nothing until it has built, and little after that.
+  if (m.smoke && (now > m.smokeAt + 8 || distance(u, m.smoke) > 26)) m.smoke = undefined
+  const screened =
+    human &&
+    !!m.smoke &&
+    now >= m.smokeAt &&
+    !u.pinned &&
+    !fire &&
+    m.contacts.every((c) => now - c.at > 4 || c.cue === 'Fallen' || smokeBetween(b, u, c) < 0.55)
+  m.lingering = lingers(b, u, contact, hurry || screened || !!bound)
   const arrived = distance(u, u.goal) < 0.2
   const formation = formationPoint(b, u)
   const zone = b.war?.current.zone ?? 'A'
@@ -269,7 +320,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         fresh: !!fresh,
         danger,
         urgent,
-        lane: formation ?? u.goal,
+        lane: bound?.point ?? formation ?? u.goal,
       })
   const behind = !!u.cover && distance(u, u.cover) < 0.2
   const watchPlan =
@@ -279,6 +330,9 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const guarding = watchPlan?.ally != null
   const confidence = (m.confidence - 55) * 0.25
   const weights: Option[] = []
+  const exhausted = unwilling(b, u)
+  const urging = namedUrge(b, u)
+  const unready = exhausted && !urging
   const previous = m.options[0]?.title
   // Commitment resists tiny score changes, but cannot revive an unavailable
   // action. A new focus, incoming fire or a wound suspends it.
@@ -418,6 +472,41 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         if (bonus) factors[habit] = bonus
       }
     }
+    if (human) {
+      const harm = gravity(u),
+        hurt = staysBack(b, u)
+      // Watching and waiting are the same thing from the outside. No new
+      // thought is needed to go on with either.
+      if (previous === title && quietPlans.has(title) && !interrupted && now - m.chosenAt >= 1.8)
+        factors['Continue current plan'] = 7
+      if (title === 'Advance') {
+        if (hurt && b.progress[1 - u.side] < 2)
+          factors['Walking wounded'] = -Math.round(22 + harm * 25 + (u.conscious < 50 ? 15 : 0))
+        if (now < m.wary && !support && !urgent && !urging) factors.Shaken = -30
+      }
+      if (title === 'Hold position' && hurt && harm >= 0.45) factors['Too badly hurt'] = 28
+      const settled = title === 'Use cover' || title === 'Seek cover'
+      if (falling && title === 'Advance') factors['Called back'] = -80
+      if (play?.state === 'Arrived') {
+        if (title === 'Advance') factors['Hold where he was sent'] = -45
+        if (title === 'Hold position') factors['Hold where he was sent'] = 40
+      }
+      if (bound && (settled || title === 'Stay down')) factors['Leader intent'] = -90
+      if (bound?.state && (title.startsWith('Engage') || title === 'Advance'))
+        factors['Finish the move'] = -60
+      if (screened && !falling) {
+        if (title === 'Advance') factors['Behind the smoke'] = 38
+        if (settled) factors['Behind the smoke'] = -30
+      }
+      // Somebody is spending ammunition so that he can cross.
+      if (move && title.startsWith('Engage')) factors['His turn to move'] = -24
+      if (lastMan && (!urgent || m.alone !== 'Stand')) {
+        const stands = m.alone === 'Stand'
+        if (title === 'Advance') factors['Last man'] = stands ? -40 : -80
+        if (title === 'Hold position') factors['Last man'] = stands ? 20 : 45
+        if (title === 'Seek cover' || title === 'Use cover') factors['Last man'] = stands ? 10 : 25
+      }
+    }
     const sum = Object.values(factors).reduce((a, b) => a + b, 0)
     const option = { title, reason, factors, score: Math.round(clamp(sum, 1, 100)) }
     // At the score ceiling, prefer protection to engaging in the open.
@@ -444,7 +533,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !duty &&
     !lowAmmo &&
     b.war?.retreat?.side !== u.side
-  const post = b.revision >= 41 && free && !support ? planPerimeter(b, u, previousPost) : undefined
+  const search = searches(b, u, human && free && !support && !contact && !u.target && !t.requests.length)
+  if (search)
+    add('Search the zone', 'Somebody must still be hiding in here. Look behind the walls.', {
+      'Zone not secure': 100,
+    })
+  const post =
+    b.revision >= 41 && free && !support && !search ? planPerimeter(b, u, previousPost) : undefined
   if (post)
     add('Guard objective', post.reason, {
       'Secure the perimeter': 85,
@@ -460,6 +555,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const coverPush = rifle?.covering && !support
   const fillGap =
     rifle?.assaultLost &&
+    !(human && gravity(u) >= 0.45) &&
     !coverPush &&
     u.s.role !== 'Guard' &&
     !rifle.guard &&
@@ -476,7 +572,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !t.requests.length &&
     t.requesting == null
   ) {
-    if (rifle.guard && !post) {
+    if (rifle.guard && !post && !search) {
       add('Guard objective', 'Stay inside zone ' + zone + ' and watch the flank.', {
         'Secure the perimeter': 94,
       })
@@ -501,6 +597,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const push =
     role === 'Assault' &&
     free &&
+    !(human && gravity(u) >= 0.45) &&
     u.s.role !== 'Guard' &&
     !u.post &&
     u.fatigue < 70 &&
@@ -522,10 +619,38 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const green = b.revision >= 50 && u.s.ops < 4
   const exposure = opening && !green ? Math.max(0, exposed - 1) : exposed
   const marksman = role === 'Marksman' && u.s.role !== 'Mover' && !advance && !committed
-  if (marksman && free && !support && !u.target && !fresh && !u.cover && watchFromRear(b, u, mates))
+  const able = marksman && free && !support && !u.target && !fresh && !u.cover
+  const wants = able && watchFromRear(b, u, mates)
+  if (human ? keepsOverwatch(b, u, wants, able, mates) : wants)
     add('Overwatch', 'Let the squad move ahead and watch the approach from here.', {
       'Marksman spacing': 87,
     })
+  const quiet = !contact && !danger && !support && !covering && !duty && !u.pinned && !u.aid && !u.drag
+  const together = human ? gathering(b, u, quiet && !u.target) : undefined
+  if (together?.kind === 'Close up')
+    add('Close up', 'Catch up with ' + last(together.mate.s) + ' before going in.', {
+      'Keep together': 90,
+    })
+  else if (together)
+    add('Wait for the others', 'Let ' + last(together.mate.s) + ' catch up before going in.', {
+      'Keep together': 90,
+    })
+  if (bound)
+    add(
+      falling ? 'Fall back' : 'Flank',
+      falling
+        ? 'The leader called to break contact. Move back a bound.'
+        : 'The leader sent him round the side while the others keep firing.',
+      {
+        'Leader intent': falling ? 96 : 90,
+        'Already on the way': bound.state ? 12 : 0,
+        'Exposed advance': bound.state ? 0 : -exposure * (falling ? 4 : 14),
+        Unwilling: unready && !bound.state ? (falling ? -8 : -40) : 0,
+      },
+    )
+  // A canister is on its way to screen this ground. Give it time to bloom.
+  if (human && m.smoke && now < m.smokeAt && !urgent && (behind || u.stance === 'Prone'))
+    add('Wait for smoke', 'Let the smoke build before crossing.', { 'Smoke on the way': 100 })
   if (guarding) {
     add('Watch teammate', watchPlan.reason + ' to the ' + bearing(u, watchPlan.point) + '.', {
       'Teammate occupied': 78,
@@ -631,6 +756,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         'Settle and observe': t.settleUntil > now ? -36 : 0,
         'Covering teammate': covering ? -30 : 0,
         'Outside objective': far ? 3 : 0,
+        ...(m.lingering ? { 'Leaving shelter': -30 } : {}),
         'Incoming fire': incoming ? -13 : 0,
         Wounded: injured ? -25 : 0,
         'Paused to confirm':
@@ -648,11 +774,19 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
             ? 12
             : 0,
         'Leader intent': intentAdvance(b, u),
-        Unwilling: unwilling(b, u) && !namedUrge(b, u) ? -28 : 0,
+        Unwilling: unready ? -28 : 0,
       },
     )
   }
-  if (fire && !point && (!u.target || distance(u, u.target) > 8)) {
+  // Flat on the ground with a clear lane and a second to breathe: shoot back.
+  const fromGround =
+    human &&
+    u.stance === 'Prone' &&
+    !!u.target &&
+    !u.pinned &&
+    now - u.lastThreat > 1.2 &&
+    shotHeight(b, u, u.target, 0.32) != null
+  if (fire && !point && !fromGround && (!u.target || distance(u, u.target) > 8)) {
     add('Get low', 'No short route to shelter. Get down and watch the direction of fire.', {
       'Open ground under fire': 100,
     })
@@ -771,16 +905,19 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       { 'Earlier sighting': 50, [u.trait]: watch ? 13 : cautious ? 15 : bold ? -12 : 0 },
     )
   }
-  if (!u.target && u.fatigue > 64 && !incoming && !advance) {
+  if (human) {
+    if (winded(b, u, incoming || urgent))
+      add('Catch breath', 'Winded. Takes a knee until his breathing settles.', { Fatigue: 96 })
+  } else if (!u.target && u.fatigue > 64 && !incoming && !advance) {
     add('Catch breath', 'Fatigue is slowing movement. Rest while the sector is quiet.', {
       Fatigue: u.fatigue * 0.93,
     })
   }
-  if (unwilling(b, u) && !namedUrge(b, u) && !fire) {
+  if (unready && !fire && !(human && (u.target || urgent))) {
     const need = urgeName(b, u)
     m.unwillingUntil = now + 2.2
     add('Stay down', 'Too spent or frightened to bound. Waiting for ' + need + ' to call him forward.', {
-      Unwilling: 82,
+      Unwilling: human ? 90 : 82,
       Fatigue: u.fatigue * 0.2,
     })
   } else if (b.revision >= 63) m.unwillingUntil = 0
@@ -963,8 +1100,10 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
           'Checking from cover': settled && now < m.peekUntil ? 21 : 0,
           'Route and protection': -(candidate?.cost ?? 0) * 1.7,
           'Advance orders': advance && (!tactical || !danger) ? -12 : 0,
-          'No immediate threat': settled && !u.target && !fresh && !danger ? -43 : 0,
-          'Old evidence': !contact.visible && !fresh ? (u.cover && !settled ? -10 : -22) : 0,
+          'No immediate threat': settled && !u.target && !fresh && !danger && !m.lingering ? -43 : 0,
+          ...(m.lingering ? { 'Watch where he went down': 25 } : {}),
+          'Old evidence':
+            contact.visible || fresh || m.lingering ? 0 : u.cover && !settled ? (human ? 0 : -10) : -22,
         },
       )
   }
@@ -983,6 +1122,10 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       (!!u.target && distance(u, u.target) < 10),
   )
   const choice = weights[0].title
+  if (choice === 'Advance' && behind && contact)
+    m.leftCover = { at: now, number: contact.number, x: contact.x, y: contact.y }
+  if (choice === 'Get low') m.lowSince ??= now
+  else if (behind || (!fire && now - u.lastThreat > 4)) m.lowSince = undefined
   // Ask before abandoning a protected position on an exposed route.
   // Routine moves out of contact, emergencies and independent pairs continue.
   if (
@@ -1081,14 +1224,32 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       if (m.coverReview) m.coverReview.accepted = true
       u.path = candidate.via ? [candidate.via, candidate.point] : [candidate.point]
     }
-  } else if (u.cover && !u.pinned) {
+  } else if (u.cover && !u.pinned && choice !== 'Wait for smoke') {
     u.cover = undefined
     m.coverKind = ''
     m.shelter = undefined
     u.path = []
     u.nextCover = now + (tactical ? 0.6 : 1.3)
   }
-  u.advancing = choice === 'Advance'
+  u.advancing =
+    choice === 'Advance' ||
+    choice === 'Search the zone' ||
+    choice === 'Close up' ||
+    choice === 'Flank' ||
+    choice === 'Fall back'
+  m.going =
+    choice === 'Close up'
+      ? together?.point
+      : choice === 'Search the zone'
+        ? search
+        : choice === 'Flank' || choice === 'Fall back'
+          ? bound?.point
+          : undefined
+  if (bound && m.going === bound.point) beginPlay(b, u)
+  m.hustle =
+    human && ((!!bound && m.going === bound.point) || (choice === 'Advance' && (screened || !!move)))
+  if (choice === 'Wait for the others') m.gathered += now - (previous === choice ? m.waitedAt : now)
+  m.waitedAt = now
   if (
     b.revision >= 63 &&
     u.advancing &&
@@ -1100,6 +1261,13 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   if (!coverPush && !(rifle && t.returnTo)) requestCover(b, u, contact)
   if (now >= m.nextSweep) {
     m.nextSweep = now + 0.8 + b.rng() * 0.65
+    if (human) {
+      // Rest the eyes on one place, sometimes for a good while. Nerves cut
+      // every look short.
+      const r = b.rng()
+      const tense = u.stress > 25 || now - u.lastThreat < 8
+      m.nextSweep = now + (tense ? 0.6 + r * 0.8 : 0.9 + r * r * 2.6)
+    }
     m.sweep = (m.sweep <= 0 ? 1 : -1) * (0.32 + b.rng() * 0.36) * (watch ? 1.4 : bold ? 0.67 : 1)
     if (tactical) m.scanStep++
   }
@@ -1115,7 +1283,7 @@ function ownedSector(b: Battle, u: Unit, ahead: number) {
 }
 
 function sectorOffset(b: Battle, u: Unit, half: number) {
-  const beat = Math.floor(b.time * 2) + u.s.id * 3 + u.slot
+  const beat = (lifelike(b) ? u.mind.scanStep * 2 : Math.floor(b.time * 2)) + u.s.id * 3 + u.slot
   const pick = ((beat * 17) % 13) / 12
   const side = (beat + u.slot) % 2 ? 1 : -1
   // Most looks stay inside the owned sector. A staggered glance checks the
@@ -1125,6 +1293,7 @@ function sectorOffset(b: Battle, u: Unit, half: number) {
 }
 
 function unwilling(b: Battle, u: Unit) {
+  if (lifelike(b)) return spent(b, u)
   return (
     b.revision >= 63 &&
     b.mode(u) !== 'Hold' &&
@@ -1143,6 +1312,7 @@ function urgeName(b: Battle, u: Unit) {
 
 function namedUrge(b: Battle, u: Unit) {
   if (b.revision < 63) return false
+  if (lifelike(b)) return urged(b, u)
   return b.units.some((v) => {
     if (v === u || v.side !== u.side || v.down || v.reserve || distance(u, v) > 8) return false
     const known = distance(u, v) < 5 || u.mind.allies.some((a) => a.id === v.s.id)
@@ -1172,7 +1342,10 @@ function intentAdvance(b: Battle, u: Unit) {
 }
 
 export function lookAt(b: Battle, u: Unit) {
+  u.mind.headOnly = false
+  if (running(b, u) && u.path[0]) return u.path[0]
   if (u.target) return u.target
+  if (u.mind.glimpse && b.time < u.mind.glimpse.until && !currentContact(u)) return u.mind.glimpse
   if (
     b.revision >= 63 &&
     u.mind.doorCheck &&
@@ -1235,7 +1408,7 @@ export function lookAt(b: Battle, u: Unit) {
   if (c && (b.time - c.at < 3.2 || keepWatching)) {
     const estimate = searchPoint(b, u, c)
     angle = Math.atan2(estimate.y - u.y, estimate.x - u.x)
-    offset *= b.time - c.at < 0.6 ? 0 : 0.57
+    offset *= b.time - c.at < 0.6 || c.cue === 'Fallen' ? 0 : 0.57
   } else if (!c && u.mind.recheck) {
     const s = u.mind.recheck
     angle = Math.atan2(s.y - u.y, s.x - u.x)
@@ -1314,6 +1487,24 @@ export function intention(b: Battle, u: Unit) {
       title: 'Rally ' + u.human.rally.name,
       reason: 'Steady a squadmate within calling distance.',
     }
+  const scare = u.mind.grenade
+  if (scare)
+    return {
+      title:
+        scare.action === 'Run'
+          ? 'Run from grenade'
+          : scare.action === 'Drop'
+            ? 'Down for grenade'
+            : 'Froze at a grenade',
+      reason:
+        scare.action === 'Run'
+          ? 'A few steps can make the difference.'
+          : scare.action === 'Drop'
+            ? 'No time to get away. Flat on the ground.'
+            : 'He sees it and cannot move.',
+    }
+  if (u.mind.inFire)
+    return { title: 'Get out of the fire', reason: 'The ground is burning. Everything else waits.' }
   if (u.human.response?.kind === 'Frozen') return { title: 'Frozen', reason: u.human.response.detail }
   if (u.panickedUntil > b.time)
     return { title: 'Regain composure', reason: 'Overwhelmed by incoming fire.' }
@@ -1328,6 +1519,11 @@ export function intention(b: Battle, u: Unit) {
     return {
       title: 'Withdraw',
       reason: 'Fall back to the deployment line. ' + b.war.retreat.reason + '.',
+    }
+  if (u.mind.throwing)
+    return {
+      title: u.mind.throwing.kind === 'frag' ? 'Throw grenade' : 'Throw smoke',
+      reason: u.mind.throwing.why + '.',
     }
   if (u.breach)
     return {
@@ -1414,6 +1610,15 @@ export function intention(b: Battle, u: Unit) {
       title: 'Clear the obstacle',
       reason: 'Cover blocks the weapon. Adjust stance.',
     }
+  if (lifelike(b) && u.state === 'Suppressing')
+    return {
+      title: 'Suppress sector',
+      reason: u.suppression?.heard
+        ? 'Nobody in sight. Shoot back toward the sound.'
+        : 'He was there a moment ago. Keep his head down.',
+    }
+  if (u.state === 'Identifying')
+    return { title: 'Who is that?', reason: 'A shape in the dark. Make sure before firing.' }
   if (u.state === 'Suppressing')
     return { title: 'Suppress sector', reason: 'Finish a short burst at the last confirmed position.' }
   if (!u.target && u.mind.peekUntil > b.time && u.cover)

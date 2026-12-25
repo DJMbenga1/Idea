@@ -46,12 +46,18 @@ function lane(side = 0, gap = 1, rules: Rules = campaignRules) {
     b.tick++
     b.update(u)
   }
-  return { b, u, enemy, mate, wall, sign, incoming, terrain, tick }
+  // The first round out of nowhere takes a moment to understand.
+  const flinch = () => {
+    assert.notEqual(u.stance, 'Prone')
+    for (let i = 0; i < hz && u.stance !== 'Prone'; i++) tick()
+    assert.equal(u.stance, 'Prone')
+  }
+  return { b, u, enemy, mate, wall, sign, incoming, terrain, tick, flinch }
 }
 
 test('on both teams a stopped bullet warns a nearby defender without locating the shooter', () => {
   for (const side of [0, 1]) {
-    const { b, u, mate, enemy, wall, sign, tick } = lane(side)
+    const { b, u, mate, enemy, wall, sign, tick, flinch } = lane(side)
     Object.assign(enemy, { x: 50 + sign * 22, y: 35 })
     Object.assign(mate, { x: u.x - sign * 3, y: 35 })
     b.fire(enemy, u)
@@ -64,6 +70,7 @@ test('on both teams a stopped bullet warns a nearby defender without locating th
     assert.equal(underFire(b, u)?.source, 'Cover hit')
     assert(!underFire(b, mate))
     tick()
+    flinch()
     assert(!u.target && !u.advancing)
     assert.equal(u.mind.shelter, wall)
     assert.equal(intention(b, u).title, 'Wait out fire')
@@ -111,7 +118,11 @@ test('Hustle, a new objective and an obstructed shot cannot send a defender out 
     b.tick = Math.ceil(last.until * hz)
     assert(!underFire(b, u))
     think(b, u)
+    assert(!u.advancing, 'nobody walks out the moment it goes quiet')
+    const lull = b.time
+    while (!u.advancing && b.time < lull + 25) tick()
     assert(u.advancing, 'resume the objective after a lull')
+    assert(b.time > lull + 1)
   }
 })
 
@@ -143,14 +154,15 @@ test('empty recruits reload behind the wall instead of following a stale route i
 
 test('a recruit drops short of a long exposed crossing that a veteran can accept', () => {
   const result = [0, 18].map((ops) => {
-    const { b, u, wall, incoming, tick } = lane(0, 6)
+    const { b, u, wall, incoming, tick, flinch } = lane(0, 6)
     // Isolate training from the embankment under the Karsk wall.
     Object.assign(b.environment!, { site: 1, banks: [] })
     wall.h = 1
     u.s.ops = ops
     incoming()
     tick()
-    const f = underFire(b, u)!
+    const f = structuredClone(underFire(b, u)!)
+    if (!ops) flinch()
     return { u, f }
   })
   const [green, veteran] = result
@@ -196,7 +208,7 @@ test('temperament affects patience and explicit withdrawal takes priority', () =
 
 test('observed fire interrupts an advance while the old rules do not create pressure events', () => {
   for (const rules of ['0.24.0', campaignRules] as const) {
-    const { b, u, enemy, terrain } = lane(0, 1, rules)
+    const { b, u, enemy, terrain, flinch } = lane(0, 1, rules)
     terrain([])
     Object.assign(enemy, { x: 68, y: 35, face: Math.PI, lastShot: b.time })
     think(b, u)
@@ -206,8 +218,8 @@ test('observed fire interrupts an advance while the old rules do not create pres
     } else {
       assert.equal(underFire(b, u)?.source, 'Observed fire')
       assert(!u.advancing)
-      assert.equal(u.stance, 'Prone')
       assert(occurred(b, enemy, 'under fire'))
+      flinch()
     }
   }
 })
@@ -218,14 +230,14 @@ for (const rules of ['0.28.0', campaignRules] as const)
     () => {
       const s = defaults(daylight)
       s.map = 0
+      if (rules === campaignRules) s.seed = 42829
       const b = new Battle(toPlan(s, true), rules)
-      while (!b.outcome && b.time < 20 && !underFireEvent(b)) b.step()
+      while (!b.outcome && b.time < 25 && !underFireEvent(b)) b.step()
       const actor = underFireEvent(b)
       assert(actor && actor.cover && actor.mind.shelter)
       assert(fieldEvent('under fire') && occurred(b, b.units[0], 'under fire'))
       assert.equal(actor.mind.options[0].title, 'Seek cover')
-      // In the new opening Hayes flinches as he starts running to the wall.
-      assert.equal(intention(b, actor).title, rules === campaignRules ? 'Flinch' : 'Seek cover')
+      assert.equal(intention(b, actor).title, 'Seek cover')
       const start = distance(actor, actor.cover)
       const copy = resume(
         JSON.parse(

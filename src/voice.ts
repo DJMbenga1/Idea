@@ -1,3 +1,5 @@
+import type { Point } from './arena'
+import { lifelike } from './model'
 import type { Battle, Unit } from './sim'
 
 export const lines = {
@@ -14,6 +16,10 @@ export const lines = {
   reloading: 'Reloading!',
   covering: 'Covering!',
   moving: 'Moving!',
+  grenade: 'Grenade!',
+  command: "On me! I've got the squad!",
+  flank: 'Go round the side!',
+  back: 'Fall back! Fall back!',
 }
 export type VoiceCue = {
   line: keyof typeof lines
@@ -22,15 +28,27 @@ export type VoiceCue = {
   side: number
   x: number
   y: number
+  // A rough direction the shout pointed out.
+  toward?: Point
 }
 
 // The tape stores the original speaker position. From v0.38.0 nearby soldiers
 // hear the shout on their next scan. Hearing never copies a hidden identity.
-export function speak(b: Battle, u: Unit, line: VoiceCue['line']) {
-  if (b.revision < 13 || u.dead || u.reserve || (u.down && !u.human.surrendered)) return
-  if (line !== 'surrender' && b.time - u.spokeAt < 1.8) return
-  u.spokeAt = b.time
-  b.voices.push({ line, time: b.time, id: u.s.id, side: u.side, x: u.x, y: u.y })
+export function speak(b: Battle, u: Unit, line: VoiceCue['line'], toward?: Point) {
+  const calling = lifelike(b) && u.conscious > 12 && (line === 'medic' || line === 'hurt')
+  if (b.revision < 13 || u.dead || u.reserve || (u.down && !u.human.surrendered && !calling)) return
+  if (line !== 'surrender' && line !== 'grenade' && b.time - u.spokeAt < 1.8) return
+  // Pointing out a contact is one word. It never swallows a more useful call.
+  if (!toward) u.spokeAt = b.time
+  b.voices.push({
+    line,
+    time: b.time,
+    id: u.s.id,
+    side: u.side,
+    x: u.x,
+    y: u.y,
+    ...(toward ? { toward } : {}),
+  })
   if (b.revision < 63) return
   for (const v of b.units) {
     if (v === u || v.down || v.reserve) continue

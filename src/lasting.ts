@@ -1,6 +1,6 @@
 // Lasting wounds change what a soldier can still do in the fight and afterwards.
 // Older combat revisions leave these helpers unused so recorded battles stay intact.
-import { clamp, type Recovery, type Soldier } from './model'
+import { clamp, lifelike, type Recovery, type Soldier } from './model'
 import type { Wound } from './care'
 import type { Limb } from './body'
 import { distance } from './arena'
@@ -155,7 +155,7 @@ export function throwReach(u: Pick<Unit, 'lost' | 'wounds'>, reach: number) {
 
 export function recoverCrawler(b: Battle, u: Unit) {
   if (b.revision < lastingRevision || u.dead || !u.down || u.human.surrendered) return
-  if (!lostLeg(u) || u.conscious < 32 || u.blood < 62 || u.bleeding > 0.18) return
+  if (!lostLeg(u) || u.conscious < (lifelike(b) ? 28 : 32) || u.blood < 62 || u.bleeding > 0.18) return
   u.down = false
   u.stance = 'Prone'
   u.previousStance = 'Prone'

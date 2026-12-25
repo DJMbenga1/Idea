@@ -34,7 +34,10 @@ import {
 import { fix, sameLevel } from './evidence'
 import { inCommand } from './squad'
 import { distance, sight, type Point } from './arena'
-import { weaponFamily, last } from './model'
+import { lifelike, weaponFamily, last } from './model'
+import { areaLane } from './areaFire'
+import { underFire } from './firePressure'
+import { blockedPoint } from './perception'
 import { experience, note, reaction } from './psychology'
 import type { Contact, Message } from './perception'
 import { hz, type Battle, type Unit } from './sim'
@@ -133,6 +136,8 @@ export function station() {
     voiceUntil: 0,
     voiceMate: undefined as number | undefined,
     voicePoint: undefined as Point | undefined,
+    // Bursts fired down an agreed lane with nobody showing in it.
+    laneBursts: 0,
     bracedUntil: 0,
     support: undefined as number | undefined,
     pending: [] as number[],
@@ -156,7 +161,7 @@ function record(b: Battle, u: Unit, call: TeamCall) {
 export function transmit(
   b: Battle,
   u: Unit,
-  c: Contact,
+  c: Point & { number: number },
   kind: TeamCall['kind'],
   listeners: Unit[],
   task?: Task,
@@ -223,10 +228,33 @@ const delay = (from: Unit, to: Unit) =>
 export function radioMode(b: Battle, u: Unit) {
   return u.s.equipment?.radio === false ? 'Silent' : (b.plan.radio?.[u.side] ?? 'Full')
 }
+// The first man to see something shouts and points. Others who heard it do
+// not repeat it. A shout also tells the enemy, so it is used sparingly.
+function shoutContact(b: Battle, u: Unit, c: Contact) {
+  const near = (p: Point, reach: number) => distance(p, u) < reach
+  if (
+    !c.visible ||
+    b.time - u.mind.calledContact < 12 ||
+    !b.units.some((v) => v !== u && v.side === u.side && !v.down && !v.reserve && near(v, 20))
+  )
+    return
+  for (let i = b.voices.length - 1; i >= 0 && b.time - b.voices[i].time < 6; i--) {
+    const cue = b.voices[i]
+    if (cue.side === u.side && cue.line === 'contact' && near(cue, 36)) return
+  }
+  u.mind.calledContact = b.time
+  const step = Math.PI / 8
+  const angle = Math.round(Math.atan2(c.y - u.y, c.x - u.x) / step) * step
+  speak(b, u, 'contact', { x: u.x + Math.cos(angle) * 30, y: u.y + Math.sin(angle) * 30 })
+}
 export function contactCall(b: Battle, u: Unit, c: Contact) {
   if (u.nextCall > b.time) return
   if (radioMode(b, u) === 'Silent') {
-    if (b.revision >= 63) speak(b, u, 'contact')
+    // Without a working radio the voice is all he has, and one shout is enough.
+    if (lifelike(b)) {
+      shoutContact(b, u, c)
+      u.nextCall = b.time + 3.6
+    } else if (b.revision >= 63) speak(b, u, 'contact')
     return
   }
   // Avoid repeating a recent report in the same area. A new burst of fire
@@ -257,6 +285,7 @@ export function contactCall(b: Battle, u: Unit, c: Contact) {
       !v.reserve &&
       distance(u, v) <= reach,
   )
+  if (lifelike(b)) shoutContact(b, u, c)
   if (transmit(b, u, c, 'Contact', listeners)) t.lastReport = { ...fix(b, c), time: b.time, firing }
 }
 
@@ -638,6 +667,7 @@ function reply(b: Battle, u: Unit, call: TeamCall, reason: string, move = false)
   r.reason = reason
   r.result = move ? 'Moving' : 'Staying'
   if (move) {
+    if (lifelike(b)) speak(b, u, 'moving')
     if (b.revision >= 54 && call.fire) {
       r.departed = b.time
       r.departure = xy(u)
@@ -955,6 +985,29 @@ export function updateTeam(b: Battle, u: Unit) {
       call.fire.focus = focus.number
     const track = call.fire?.focus ?? call.track
     const current = u.mind.contacts.find((c) => c.number === track)
+    // Watching an empty lane is still covering it. That is the job.
+    const holding =
+      lifelike(b) &&
+      !!call.fire &&
+      (call.task === 'Move' || call.task === 'Rescue') &&
+      !u.target &&
+      currentlyOpen(b, u, call)
+    // Keep the enemy's head down until the mate is across.
+    if (
+      holding &&
+      !u.suppression &&
+      call.task === 'Move' &&
+      !call.recipients[0].stopped &&
+      (call.recipients[0].result === 'Moving' || call.recipients[0].readyAt != null) &&
+      t.laneBursts < 5 &&
+      u.cool <= 0 &&
+      u.mag >= 6 &&
+      !u.moving &&
+      !u.reload &&
+      now < call.until - 0.3 &&
+      areaLane(b, u, { ...call.point, height: 1.15 })
+    )
+      fireDownLane(b, u, call.point)
     const watch =
       call.fire &&
       call.task === 'Move' &&
@@ -983,7 +1036,11 @@ export function updateTeam(b: Battle, u: Unit) {
       (call.fire && knownDown(u, call.recipients[0].to) ? 'Teammate down' : undefined) ??
       (now >= call.until
         ? 'Time elapsed'
-        : !u.target && !brief && !watch && !(current?.source === 'Sight' && now < t.bracedUntil)
+        : !u.target &&
+            !brief &&
+            !watch &&
+            !holding &&
+            !(current?.source === 'Sight' && now < t.bracedUntil)
           ? 'Lost sight'
           : u.moving
             ? 'Changed position'
@@ -1076,7 +1133,7 @@ export function requestCover(
       u.bleeding > 0.18 ||
       distance(u, u.goal) < 3 ||
       u.moving ||
-      now - contact.at > 1.5 ||
+      now - contact.at > (lifelike(b) && u.mind.lanes.some((l) => now - l.at < 10) ? 7 : 1.5) ||
       now - u.lastThreat < 1.2 ||
       (!departing && now - u.mind.chosenAt < (u.s.role === 'Mover' ? 0.4 : 0.75)) ||
       (weaponFamily(u.s.gun) === 3 && u.s.role !== 'Mover') ||
@@ -1088,6 +1145,16 @@ export function requestCover(
   const pick = participant(b, u, contact, true)
   if (!pick) return
   const partner = pick.mate
+  // Know where to go before asking somebody to cover the way.
+  if (
+    task === 'Move' &&
+    lifelike(b) &&
+    squadPlay(b, u) &&
+    !planManeuver(b, u, { origin: xy(partner), point: contact, until: now + 4.2 })
+  ) {
+    t.nextRequest = now + 1.6
+    return
+  }
   const q = transmit(b, u, contact, 'Request', [partner], task)!
   q.candidates = pick.ranking
   t.requesting = q.id
@@ -1122,7 +1189,15 @@ function waitingForSupport(b: Battle, u: Unit, mate: Unit, q: TeamCall) {
   return mine.sent !== q.sent ? mine.sent < q.sent : u.slot < mate.slot
 }
 
-function refusal(b: Battle, u: Unit, mate: Unit, q: TeamCall, local?: Contact, focus?: Contact) {
+function refusal(
+  b: Battle,
+  u: Unit,
+  mate: Unit,
+  q: TeamCall,
+  local?: Contact,
+  focus?: Contact,
+  open = false,
+) {
   const t = u.mind.team
   if (q.task === 'Move' && u.squad.refusal?.from === mate.s.id && u.squad.refusal.until == null)
     return 'Rejecting his command'
@@ -1149,12 +1224,26 @@ function refusal(b: Battle, u: Unit, mate: Unit, q: TeamCall, local?: Contact, f
   )
     return 'Under pressure'
   if (t.requests.length) return 'Checking an earlier request'
-  if (!local?.visible) return 'No visual confirmation'
-  if (focus?.number !== local.number) return 'Watching another threat'
-  if (distance(u, local) < 10) return 'Threat too close'
+  if (!open && !local?.visible) return 'No visual confirmation'
+  // An empty lane can be held unless somebody is showing himself elsewhere.
+  if (local ? focus?.number !== local.number && (!open || !!focus?.visible) : focus?.visible)
+    return 'Watching another threat'
+  if (distance(u, local ?? q.point) < 10) return 'Threat too close'
   if (u.state === 'Checking fire' || u.state === 'Raising weapon') return 'Firing lane obstructed'
   if (u.cover && distance(u, u.cover) > 0.3 && !setAtEdge(u)) return 'Still moving to safety'
   if (waitingForSupport(b, u, mate, q)) return 'Waiting for my own support'
+}
+
+// Rounds down an agreed lane while a teammate crosses behind them.
+function fireDownLane(b: Battle, u: Unit, at: Point) {
+  u.mind.team.laneBursts++
+  u.suppression = {
+    ...fix(b, at),
+    height: 1.15,
+    until: b.time + 2.5,
+    remaining: weaponFamily(u.s.gun) === 3 ? 5 : 3,
+    agreed: true,
+  }
 }
 
 function answerRequests(b: Battle, u: Unit, focus?: Contact) {
@@ -1172,7 +1261,30 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
       focus?.visible && sameLevel(focus, q.point) && distance(focus, q.point) <= 6.5
         ? focus
         : matching(u, q.point, now)
-    const why = refusal(b, u, mate, q, local, focus)
+    // He can hold a lane he can see down, whether or not the enemy happens to
+    // be showing himself in it at this moment. A rescuer needs more: a man
+    // the guard has just seen there himself.
+    let open =
+      lifelike(b) &&
+      (q.task === 'Move' ||
+        (q.task === 'Rescue' && local?.source === 'Sight' && !local.visible && now - local.at < 4)) &&
+      !u.mind.firingPeek &&
+      distance(u, q.point) > 10 &&
+      sight(b.boxes, b.terrain, u, q.point, 1.43, local ? 1.45 : 1.2) &&
+      !blockedPoint(b, u, q.point, 1.2)
+    // Low behind something, he first has to bring the rifle over it. Nobody
+    // hears that he is covering before he is.
+    if (open && !areaLane(b, u, { ...q.point, height: 1.15 })) {
+      const asked = r.checking ?? now
+      if (now - asked < 1.8 && now < q.until - 0.6 && !u.pinned && !underFire(b, u) && !u.moving) {
+        r.checking = asked
+        u.mind.raisedUntil = Math.max(u.mind.raisedUntil, now + 0.8)
+        t.requests.push(q.id)
+        continue
+      }
+      open = false
+    }
+    const why = refusal(b, u, mate, q, local, focus, open)
     const peek = u.mind.firingPeek
     if (
       q.task === 'Move' &&
@@ -1218,6 +1330,26 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
           '.',
       )
     }
+    // Asked while walking in the open: stop and take up the lane.
+    if (
+      lifelike(b) &&
+      q.task === 'Move' &&
+      why === 'Cannot hold lane' &&
+      u.moving &&
+      u.advancing &&
+      !u.cover &&
+      !underFire(b, u) &&
+      t.support == null &&
+      u.mag >= 4 &&
+      now - r.arrived! < 1.6
+    ) {
+      u.advancing = false
+      u.path = []
+      t.settleUntil = now + 2.5
+      r.checking ??= now
+      t.requests.push(q.id)
+      continue
+    }
     // With a free moment, turn and check the sector before answering. A
     // single search at a time prevents bouncing between competing callers.
     if (
@@ -1245,6 +1377,7 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
     // A rescue needs a shot since the request, even for a radio pair.
     if (
       !why &&
+      !open &&
       ((q.task === 'Move' && squadPlay(b, u)) || q.task === 'Rescue') &&
       ((q.task === 'Rescue' && u.lastShot < q.sent) ||
         now - u.lastShot > 0.9 ||
@@ -1266,12 +1399,16 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
     stoodBy(b, u, mate.s.id, 'Agreed to cover him. Stress tolerance +5 for this request.')
     r.result = 'Agreed'
     r.reason = taskName(q.task) + ' support'
-    r.track = local!.number
-    const call = transmit(b, u, local!, 'Cover', [mate], q.task)!
+    // With no sighting of his own he works from the reported place alone.
+    const lane = local ?? { ...q.point, number: -1 }
+    r.track = lane.number
+    const call = transmit(b, u, lane, 'Cover', [mate], q.task)!
     q.response = call.id
     call.request = q.id
     call.reason = 'Requested by ' + last(mate.s)
     t.covering = call.id
+    t.laneBursts = 0
+    if (open && call.fire && !u.target) fireDownLane(b, u, q.point)
     if (b.revision >= 63) speak(b, u, 'covering')
     if (call.fire) u.advancing = false
     t.nextOffer = now + 5.4 - experience(u)

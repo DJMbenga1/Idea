@@ -1,3 +1,4 @@
+import { roll } from './instinct'
 import { searching } from './momentum'
 import type { Post, WatchReport } from './perimeter'
 import { observeAllies, personalPriority, threatenedAlly, type Ally, type Watch } from './temperament'
@@ -40,7 +41,7 @@ import {
 export { experience, reaction, note, type Entry } from './psychology'
 import { altitude, clear, distance, radius, sight, type Box, type Point } from './arena'
 import { eyeHeight, aimHeight, gaze } from './body'
-import { weaponFamily, clamp, last } from './model'
+import { lifelike, weaponFamily, clamp, last } from './model'
 import type { Battle, Unit } from './sim'
 
 // Tracks are local observations. Neither a sound nor a teammate's message carries
@@ -67,6 +68,9 @@ export type Contact = Point & {
   recognition: number
   cued: boolean
   lastLost?: number
+  // When and how clearly he last had a solid view of a man still in sight.
+  solidAt?: number
+  solidVisibility?: number
   vx: number
   vy: number
 }
@@ -175,6 +179,7 @@ export function createMind() {
           until: number
           ally: boolean
           from: number
+          toward?: Point
         }
       | undefined,
     doorCheck: undefined as
@@ -188,9 +193,87 @@ export function createMind() {
     sector: undefined as { angle: number; half: number } | undefined,
     nextFalse: 0,
     allyDoubt: new Map<number, number>(),
+
+    // Everything below belongs to v0.41.0 and stays unset under older rules.
+    // Set at the start for helpers that never see the battle itself.
+    lifelike: false,
+    runTo: undefined as Point | undefined,
+    // Moving for his life, away from a grenade or out of a fire.
+    rush: false,
+    // Crossing open ground on a call or behind smoke: do it at a run.
+    hustle: false,
+    movedAt: -9,
+    // The last few places he stopped behind on the way to one goal.
+    stops: [] as { x: number; y: number; at: number; goal: Point }[],
+    // The leg ahead of the present stop, and how much of it is open.
+    legFrom: -1,
+    legOpen: 0,
+    lingering: false,
+    leftCover: undefined as (Point & { at: number; number: number }) | undefined,
+    lowSince: undefined as number | undefined,
+    overwatch: undefined as { at: number } | undefined,
+    leftOverwatch: undefined as (Point & { at: number }) | undefined,
+    spentSince: undefined as number | undefined,
+    urgedUntil: 0,
+    urgeAgain: 0,
+    windedSince: undefined as number | undefined,
+    startleUntil: 0,
+    blastUntil: 0,
+    // After a close round he stays low for a while, even in a lull.
+    wary: 0,
+    grenade: undefined as import('./instinct').GrenadeScare | undefined,
+    inFire: false,
+    still: undefined as (Point & { at: number }) | undefined,
+    area: undefined as import('./areaFire').AreaPlan | undefined,
+    areaReady: 0,
+    snap: 1,
+    // Aim credited to a snap shot that has not been earned yet.
+    hurried: 0,
+    closeThreatAt: -9,
+    duty: { watch: false, regroup: false },
+    rejoin: undefined as Point | undefined,
+    // Seconds already given to waiting for the rest of the squad.
+    gathered: 0,
+    // Clearing the zone: where he is going to look and what he has seen.
+    search: undefined as (Point & { since: number }) | undefined,
+    searched: [] as (Point & { at: number })[],
+    // Directions he was recently shot at from.
+    lanes: [] as (Point & { at: number })[],
+    // First time anything was heard or seen of the enemy.
+    threatSince: -1,
+    // An angle that failed twice from the same stop is left alone a while.
+    blockedStop: undefined as (Point & { number: number; tries: number; until: number }) | undefined,
+    throwing: undefined as import('./ordnance').Throw | undefined,
+    // Where a leader's call or a gap in the squad is taking him.
+    going: undefined as Point | undefined,
+    waitedAt: 0,
+    // When the thrown smoke is thick enough to use, and where it lies.
+    smokeAt: 0,
+    smoke: undefined as Point | undefined,
+    // A shape he has noticed but not yet made out.
+    glimpse: undefined as (Point & { until: number }) | undefined,
+    // Look over with the head alone, without swinging the rifle round.
+    headOnly: false,
+    calls: 0,
+    // When he last saw one of his own go down.
+    lossAt: 0,
+    lossCount: 0,
+    calledContact: -99,
+    // Command is his. He says so once he knows it and somebody can hear him.
+    takingOver: undefined as { from: number; at: number } | undefined,
+    alone: undefined as 'Slip away' | 'Hide' | 'Stand' | undefined,
+    // Ordered on again after he found himself alone.
+    pressOn: false,
+    aloneAt: 0,
+    // Last sign of life from anybody on his side.
+    companyAt: 0,
+    // Voices calling for help, and where they came from.
+    heardDown: new Map<number, Point & { at: number }>(),
+    play: undefined as import('./squad').Play | undefined,
   }
 }
-export const tag = (c: Contact) => '#' + String(c.number).padStart(2, '0')
+export const tag = (c: { number: number }) =>
+  c.number < 0 ? 'the reported lane' : '#' + String(c.number).padStart(2, '0')
 export { certainty, spread } from './evidence'
 export const currentContact = (u: Unit) => u.mind.contacts.find((c) => c.number === u.mind.primary)
 export const compass = (angle: number) => {
@@ -355,6 +438,46 @@ function report(
   u.nextThink = Math.min(u.nextThink, b.time + reaction(u) * 0.55)
   return { track, result: matching ? 'Updated estimate' : 'New estimate' }
 }
+// A shot gives a fair direction and a poor distance. Each man errs his own
+// way for a while, so a second shot does not cure the first mistake.
+function estimateShot(b: Battle, u: Unit, from: Point, cue: string, muffled: boolean, rain: boolean) {
+  const d = Math.max(0.1, distance(u, from))
+  const blur =
+    (0.09 + (muffled ? 0.08 : 0) + (rain ? 0.04 : 0) + masking(u, b.time) * 0.05) *
+    (1.3 - 0.02 * u.s.stats.Awareness)
+  const angle = Math.atan2(from.y - u.y, from.x - u.x) + (b.rng() + b.rng() - 1) * blur * 1.6
+  const bias = roll(b, u, Math.floor(b.time / 15) + 500) * 2 - 1
+  let range = d * Math.exp(bias * (muffled ? 0.42 : 0.25) + (b.rng() - 0.5) * 0.1)
+  // The same noise from the same direction belongs to the estimate he has.
+  const earlier = u.mind.contacts.find(
+    (c) =>
+      c.source === 'Sound' &&
+      !c.visible &&
+      b.time - c.at < 15 &&
+      Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - angle) > 0.978,
+  )
+  if (earlier) range = distance(u, earlier) * 0.75 + range * 0.25
+  const point = {
+    x: clamp(u.x + Math.cos(angle) * range, b.bounds.left, b.bounds.right),
+    y: clamp(u.y + Math.sin(angle) * range, b.bounds.top, b.bounds.bottom),
+  }
+  const error = Math.max(2, d * (muffled ? 0.32 : 0.22))
+  const result = report(b, u, point, 'Sound', cue, error)
+  if (result.result === 'New estimate' || result.result === 'Updated estimate') {
+    u.mind.heard.unshift({ ...point, origin: fix(b, u), time: b.time, cue, error, muffled, rain })
+    if (u.mind.heard.length > 6) u.mind.heard.pop()
+  }
+}
+// Count failed shots over the same lip at the same man. After two, leave
+// that angle alone for a while.
+export function blockAngle(b: Battle, u: Unit) {
+  const m = u.mind,
+    old = m.blockedStop
+  if (old && old.number === m.primary && distance(old, u) < 0.8) {
+    old.tries++
+    if (old.tries >= 2) old.until = b.time + 8
+  } else m.blockedStop = { x: u.x, y: u.y, number: m.primary, tries: 1, until: 0 }
+}
 function noise(
   b: Battle,
   u: Unit,
@@ -364,6 +487,7 @@ function noise(
   muffled: boolean,
   rain = false,
 ) {
+  if (lifelike(b) && !/foot|door/i.test(cue)) return estimateShot(b, u, from, cue, muffled, rain)
   const error =
     Math.max(1.8, range * (muffled ? 0.26 : 0.14) * (1.32 - u.s.stats.Awareness * 0.025)) *
     (1 + masking(u, b.time) * 0.65 + (rain ? 0.35 : 0))
@@ -583,8 +707,35 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
       (v.stance === 'Prone' ? 15 : v.stance === 'Crouching' ? 6 : 0)) *
       visibility,
   )
+  if (lifelike(b) && known?.visible) {
+    // Once made out, a man is not lost to a blade of grass or because he
+    // knelt. Smoke or a real screen still hides him quickly.
+    if (d <= reach) {
+      known.solidAt = now
+      known.solidVisibility = visibility
+    } else {
+      const low = v.stance === 'Prone' ? 4.5 : v.stance === 'Crouching' ? 1.8 : 0
+      const eased =
+        (range + 9 + (now - v.lastShot < 4 ? 19 : 0) - low) *
+        Math.max(visibility, (known.solidVisibility ?? 0) * 0.6)
+      const veil = visibility < 0.12 || smokeBetween(b, u, v) < 0.5
+      const hold = veil ? 0.35 : u.target === v ? 1.2 + 0.03 * u.s.stats.Awareness : 0.7
+      return (
+        ((!veil && d <= eased) || now - (known.solidAt ?? -9) < hold) &&
+        sight(b.boxes, b.terrain, u, v, eyeHeight(u, now), eyeHeight(v, now))
+      )
+    }
+  }
   if (d > reach || !sight(b.boxes, b.terrain, u, v, eyeHeight(u, now), eyeHeight(v, now))) return false
-  if (known?.visible || d <= 3 || (d <= 20 && dot > 0.78 && v.stance === 'Standing')) return true
+  // In the dark a shape has to be worked out before it is an enemy.
+  const gloom =
+    lifelike(b) &&
+    !known?.visible &&
+    !firing &&
+    d > 6 &&
+    (b.environment?.illumination(v, now, b.units) ?? 1) < 0.45
+  if (known?.visible || d <= 3 || (d <= 20 && dot > 0.78 && v.stance === 'Standing' && !gloom))
+    return true
   const dusk =
     b.revision >= 63 &&
     (b.environment?.conditions.light === 'Dusk' ||
@@ -600,9 +751,10 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
     (alerted ? 1.35 : checking ? 1.2 : 1) *
     (v.stance === 'Prone' ? 0.62 : 1) *
     (1.25 - reaction(u) * 0.65) *
-    (dusk ? 0.92 : 1)
+    (gloom ? 0.45 : dusk ? 0.92 : 1)
   const value = (u.mind.exposure.get(v.s.id) ?? 0) + salience
   if (value >= 1) return true
+  if (gloom && value > 0.45) u.mind.glimpse = { x: v.x, y: v.y, until: now + 0.8 }
   u.mind.exposure.set(v.s.id, value)
   return undefined
 }
@@ -662,12 +814,41 @@ export function observeFall(b: Battle, u: Unit, v: Unit) {
     rank(b, u)
     return
   }
+  const left = u.target === v ? u.burst : 0
   if (u.target === v) {
     finishResponse(b, u, 'Saw fall')
     u.target = undefined
     u.aimed = u.burst = m.carryAim = 0
     u.nextThink = Math.min(u.nextThink, b.time + 0.1)
     if (u.state === 'Checking fire') u.state = 'Scanning'
+  }
+  if (lifelike(b) && !v.human.surrendered) {
+    // The finger is still on the trigger, and nobody trusts a body at once.
+    if (left > 0 && b.time - u.lastShot < 0.3)
+      u.suppression = {
+        x: v.x,
+        y: v.y,
+        lift: v.lift,
+        height: 0.6,
+        until: b.time + 0.35,
+        remaining: Math.min(2, left),
+      }
+    const others = m.contacts.some((t) => t !== c && t.visible)
+    c.visible = false
+    c.cue = 'Fallen'
+    c.lastLost = b.time
+    c.id = undefined
+    c.expires =
+      b.time +
+      (others ? 0.4 : v.dead && distance(u, v) < 15 ? 0.9 : 1.9) +
+      (u.trait === 'Cautious' ? 0.5 : 0) -
+      experience(u) * 0.3
+    c.clearedSince = undefined
+    m.observedFalls++
+    confirmKill(b, u, v)
+    note(b, u, 'Sight', 'Saw ' + tag(c) + ' fall', 'Keeps the rifle on him a moment longer.')
+    rank(b, u)
+    return
   }
   m.contacts = m.contacts.filter((t) => t !== c)
   m.observedFalls++
@@ -764,6 +945,11 @@ function prune(b: Battle, u: Unit) {
   const m = u.mind
   m.contacts = m.contacts.filter((c) => {
     if (c.visible) return true
+    if (c.cue === 'Fallen') {
+      if (c.expires > b.time) return true
+      closeTrack(b, u, c, 'Saw fall')
+      return false
+    }
     if (c.expires <= b.time) {
       closeTrack(b, u, c, 'Expired')
       note(b, u, c.source, 'Forgot ' + tag(c), 'The observation is too old to use.')

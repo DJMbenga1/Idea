@@ -1,4 +1,5 @@
 import { clear, distance, type Point } from './arena'
+import { lifelike } from './model'
 import type { Battle, Unit } from './sim'
 
 // The issued slot remains a snapshot. A receiver can adjust it to fit the
@@ -47,20 +48,42 @@ export function adjustSlot(b: Battle, u: Unit, slot: Point) {
   return best
 }
 
+const length = (from: Point, path: Point[]) =>
+  path.reduce((sum, p, i) => sum + distance(i ? path[i - 1] : from, p), 0)
+
+// Going by way of the slot must not cost more than a few extra steps. A
+// place that only looks closer, behind a wall or up a blind alley, is
+// refused before the first step and not after he has walked there.
+function onTheWay(b: Battle, u: Unit, slot: Point) {
+  // Nor does he turn on his heel for it.
+  const v = u.velocity,
+    pace = Math.hypot(v.x, v.y)
+  const d = distance(u, slot)
+  if (pace > 0.5 && ((slot.x - u.x) * v.x + (slot.y - u.y) * v.y) / (pace * d) < 0) return false
+  const direct = b.paths.find(u, u.goal)
+  const onward = b.paths.find(slot, u.goal)
+  if (!direct.length || !onward.length) return false
+  return distance(u, slot) + length(slot, onward) <= length(u, direct) + 2.5
+}
+
 // Recheck the short segment while moving. A supported move, cover choice,
 // treatment or immediate danger always takes precedence.
 export function formationPoint(b: Battle, u: Unit) {
   const order = u.squad.order
   const p = order?.adjusted ?? order?.point
-  if (
-    !p ||
-    u.target ||
-    u.pinned ||
-    b.mode(u) === 'Hold' ||
-    b.time - u.lastThreat < 2 ||
-    distance(u, u.goal) < 10 ||
-    !reachable(b, u, p)
-  )
-    return
+  if (!p || u.pinned || b.mode(u) === 'Hold' || distance(u, u.goal) < 10) return
+  const busy = !!u.target || b.time - u.lastThreat < 2
+  if (lifelike(b)) {
+    // A slot is taken up or turned down once. A glimpse of the enemy decides
+    // whether he moves, never which way.
+    if (order!.dropped || distance(u, p) < 0.8) return
+    if (!order!.taken) {
+      if (busy) return
+      if (reachable(b, u, p) && onTheWay(b, u, p)) order!.taken = true
+      else order!.dropped = true
+    } else if (!reachable(b, u, p)) order!.dropped = true
+    return order!.dropped ? undefined : p
+  }
+  if (busy || !reachable(b, u, p)) return
   return p
 }

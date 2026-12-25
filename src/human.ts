@@ -5,7 +5,9 @@ import { rememberDuring, affinity } from './social'
 import { edge } from './attributes'
 import { speak } from './voice'
 import { distance } from './arena'
-import { clamp, last, random } from './model'
+import { clamp, last, lifelike, random } from './model'
+import { alone, gravity } from './habits'
+import { roll } from './instinct'
 import { cancelAid, changeStance } from './care'
 import { experience, note } from './psychology'
 import type { Battle, Unit } from './sim'
@@ -21,6 +23,8 @@ export type Reaction =
   | 'Grieving'
   | 'Reckless attack'
 export interface Human {
+  // How far his fear can fall in the present situation.
+  dread?: number
   losses?: number[]
   concern?: { event: 'Panic' | 'Loss'; mate: number; detail: string; at: number; until: number }
   rally?: { mate: number; name: string; episode: number; at: number; due: number }
@@ -38,6 +42,31 @@ export interface Human {
   response?: { kind: Reaction; at: number; until: number; mate?: number; detail: string }
 }
 
+// A firefight is frightening before anything hits. What he can see and hear
+// sets how low his fear can sink. It never reaches the level of panic.
+function dread(b: Battle, u: Unit) {
+  const m = u.mind
+  if (m.witnessed.size !== m.lossCount) {
+    m.lossCount = m.witnessed.size
+    m.lossAt = b.time
+  }
+  const seen = m.contacts.filter((c) => c.visible)
+  const near = seen.reduce((low, c) => Math.min(low, distance(u, c)), 99)
+  const noise =
+    b.time - u.lastThreat < 6 ||
+    (!!m.heard[0] && b.time - m.heard[0].time < 6 && m.heard[0].cue !== 'Footsteps')
+  const lonely = !m.allies.length && (noise || seen.length > 0 || m.witnessed.size > 0)
+  // Quiet and a dressed wound let a man come down again, though never all
+  // the way for as long as he is out there.
+  const quiet = b.time - Math.max(u.lastThreat, u.woundTime, m.lossAt, m.contacts[0]?.at ?? 0)
+  const fade = seen.length ? 1 : clamp(1.33 - quiet / 60, 0.3, 1)
+  const raw =
+    (seen.length ? 5 + 5 * seen.length + (near < 20 ? 8 : 0) : 0) +
+    (noise ? 6 : 0) +
+    ((lonely ? 10 : 0) + Math.min(18, m.witnessed.size * 6) + gravity(u) * 22) * fade
+  const nerve = u.trait === 'Cautious' ? 1.15 : u.trait === 'Assertive' ? 0.85 : 1
+  return Math.min(40, raw * (1.25 - 0.55 * experience(u)) * nerve)
+}
 export function humanState(): Human {
   return { shock: 0, fear: 0, adrenaline: 0, exhaustion: 0, surrendered: false }
 }
@@ -91,7 +120,15 @@ export function recover(b: Battle, u: Unit, dt: number) {
   const contact = b.time - u.lastThreat < 2 || b.time - u.lastShot < 1.5
   const calm = !contact && !u.target && !u.moving
   h.adrenaline = clamp(h.adrenaline - dt * (contact ? 1 : 6))
-  h.fear = clamp(h.fear - dt * (contact ? 1.8 : 3 + u.s.stats.Composure * 0.15))
+  const relief = contact ? 1.8 : 3 + u.s.stats.Composure * 0.15
+  if (lifelike(b)) {
+    if (h.dread == null || (b.tick + u.slot) % 10 === 0) h.dread = dread(b, u)
+    const slow = contact ? 1 : 1 + u.s.stats.Composure * 0.08
+    h.fear =
+      h.fear < h.dread
+        ? Math.min(h.dread, h.fear + dt * 6)
+        : Math.max(h.dread, h.fear - dt * (h.fear > 42 ? relief : slow))
+  } else h.fear = clamp(h.fear - dt * relief)
   h.exhaustion = clamp(
     h.exhaustion + dt * ((contact ? 0.61 : calm ? -0.9 : 0) + h.adrenaline * 0.014 + h.fear * 0.006),
   )
@@ -385,10 +422,59 @@ export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
   }
 }
 
+// The last man decides once what to do with himself: get away, go to ground
+// or make a stand. He changes his mind only when he finds the others again.
+function lastStanding(b: Battle, u: Unit) {
+  const m = u.mind
+  if (u.down || u.reserve || u.convoyIndex != null || b.war?.retreat?.side === u.side) return
+  const left = alone(b, u)
+  if (m.alone && m.companyAt > m.aloneAt) {
+    m.alone = undefined
+    m.pressOn = false
+  }
+  // Nobody has come for him. After a while, or once he hears the enemy has
+  // gone, he gets up and finishes the job.
+  if (m.alone && !m.pressOn) {
+    const last = Math.max(m.aloneAt, u.lastThreat, u.lastShot, m.contacts[0]?.at ?? 0)
+    const gone = b.war?.routed || b.war?.retreat?.side === 1 - u.side
+    if (b.time - last > (gone ? 8 : 30)) {
+      m.pressOn = true
+      note(b, u, 'Judgment', 'Carries on', 'It has gone quiet. Somebody has to finish this.')
+    }
+  }
+  if (!left) return
+  if (m.alone || u.drag || u.stair || takingRefuge(u) || u.panickedUntil) return
+  const pull =
+    roll(b, u, 900) +
+    (u.trait === 'Assertive' ? 0.35 : u.trait === 'Cautious' ? -0.3 : 0) -
+    (u.blood < 80 ? 0.25 : 0) -
+    (u.human.fear > 35 ? 0.15 : 0) -
+    (!u.mag && !u.ammo ? 0.5 : 0)
+  m.aloneAt = b.time
+  m.alone = pull > 0.7 ? 'Stand' : pull > 0.35 ? 'Hide' : 'Slip away'
+  note(
+    b,
+    u,
+    'Judgment',
+    'Last man',
+    m.alone === 'Stand'
+      ? 'Nobody else is left. He stays and fights.'
+      : m.alone === 'Hide'
+        ? 'Nobody else is left. Get behind something and stay there.'
+        : 'Nobody else is left. Get away from here.',
+  )
+  if (m.alone === 'Slip away' && b.mode(u) !== 'Hold' && b.progress[1 - u.side] < 2) {
+    stop(b, u)
+    u.cover = m.shelter = undefined
+    respond(b, u, 'Fleeing', 9, 'Alone against all of them. Slipping away.')
+  }
+}
+
 // Executed after perception. Only currently visible opponents can prompt
 // surrender. The common down flag removes a soldier from active duty, while
 // surrender has its own pose, journal and campaign outcome.
 export function checkNerve(b: Battle, u: Unit) {
+  if (lifelike(b)) lastStanding(b, u)
   if (u.down || u.reserve || u.panickedUntil || takingRefuge(u) || b.time <= u.ralliedAt + 4) return
   const margin = pressure(u) - breakingPoint(u, b.revision)
   const outmatched =
@@ -421,7 +507,9 @@ export function checkNerve(b: Battle, u: Unit) {
     u.mind.witnessed.size > 0 &&
     u.human.fear >= 75 &&
     opponentWithin(u.breakdowns > 0 ? 30 : 18)
-  if (isolated && (cornered || overwhelmed || outmatched)) {
+  // Twice broken, nobody beside him and an enemy looking at him.
+  const finished = lifelike(b) && u.breakdowns >= 2 && u.human.fear >= 55 && opponentWithin(30)
+  if (isolated && (cornered || overwhelmed || outmatched || finished)) {
     stop(b, u)
     u.down = u.human.surrendered = true
     u.fell = b.time
@@ -453,6 +541,20 @@ export function checkNerve(b: Battle, u: Unit) {
     return
   }
   if (margin < 0) return
+  // Panic in the open runs. Only the timid and the very green lock up.
+  if (
+    lifelike(b) &&
+    !(u.cover && distance(u, u.cover) < 0.3) &&
+    !u.drag &&
+    !u.stair &&
+    !u.lift &&
+    b.time - u.woundTime > 1.2 &&
+    u.trait !== 'Cautious' &&
+    !(u.human.fear > 75 && experience(u) < 0.15 && u.breakdowns === 0)
+  ) {
+    breakAway(b, u, 'Pressure broke him in the open. Running for shelter.')
+    return
+  }
   loseComposure(
     b,
     u,

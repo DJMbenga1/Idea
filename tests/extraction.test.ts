@@ -11,7 +11,7 @@ import { vitals } from '../src/physics'
 import { rescueMarks } from '../src/rescue'
 import { occurred } from '../src/review'
 import { defaults, rescueDrill, toPlan } from '../src/scenario'
-import { Battle, hz, resume } from '../src/sim'
+import { Battle, hz, resume, type Unit } from '../src/sim'
 import { interruptSupport, updateTeam } from '../src/team'
 import { careHistory } from '../src/triage'
 
@@ -190,12 +190,24 @@ test('a guard without a firing lane cannot send the rescuer across', () => {
 })
 
 test('critical blood loss, shelter and blocked destinations rule out a pull', () => {
-  const { b, u, p, wall, observe } = lane()
+  const old = lane(0, '0.39.0')
+  old.observe()
+  old.p.blood = 37
+  assess(old.b, old.u)
+  assert.equal(old.u.aid?.patient, old.p)
+  const { b, u, p, e, wall, observe } = lane()
   observe()
   p.blood = 37
   assert(!planRescue(b, u, p))
   assess(b, u)
-  assert.equal(u.aid?.patient, p)
+  assert(!u.aid && !u.drag, 'nobody kneels in the open in front of a rifle')
+  Object.assign(e, { x: 90, y: 5 })
+  b.tick += 2 * hz
+  perceive(b, u)
+  assert(!u.mind.contacts.some((c) => c.visible))
+  u.nextAid = 0
+  assess(b, u)
+  assert.equal((u as Unit).aid?.patient, p)
   assert(!u.drag)
   u.aid = undefined
   p.blood = 85

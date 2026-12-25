@@ -9,7 +9,7 @@ import {
   type Operation,
   type Stop,
 } from './missionRoute'
-import { last, type Plan } from './model'
+import { last, lifelike, type Plan } from './model'
 import type { Battle, Unit } from './sim'
 
 // Only corners within the capture radius can contribute to a short walk.
@@ -119,6 +119,21 @@ export function missionWindow(b: Battle, at = b.time) {
     }
     return { kind: 'ended' as const, left: 0, label: 'Station silent' }
   }
+}
+
+// The whole squad was told when the station signs off and when the car is
+// due. Once the walk only just fits, nobody waits for a better moment.
+export function shortOfTime(b: Battle, u: Unit) {
+  const { operation } = b.plan
+  if (!lifelike(b) || u.side || !operation || b.war?.closing) return false
+  const window = missionWindow(b)
+  if (!window || window.kind === 'ended' || distance(u, b.center) < radius - 1) return false
+  const { signal } = operation
+  const left =
+    window.kind === 'car' || !signal
+      ? window.left
+      : burstStart(signal, signal.count - 1) + signal.length - (b.time - (b.war?.current.start ?? 0))
+  return left < distance(u, b.center) / 1.7 + 14
 }
 
 // Work goes twice as fast once nobody is left to interrupt it. Men who broke

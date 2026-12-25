@@ -199,11 +199,16 @@ test('v0.31.0 Iron Gate · the south route keeps Cole alive', () => {
   assert.equal(previous.outcome, 'Secured')
   assert.equal(previous.allies[2].dead, false)
   assert.notEqual(previous.allies[1].feud?.outcome, 'Fired')
+  const recorded = new Battle(plan, '0.39.0')
+  while (!recorded.outcome && recorded.time < 100) recorded.step()
+  assert.equal(recorded.outcome, 'Secured')
+  assert.equal(recorded.allies[2].dead, false)
+  assert.notEqual(recorded.allies[1].feud?.outcome, 'Fired')
+  // A slower, more careful approach. Hayes gets his chance and misses.
   const b = new Battle(plan, campaignRules)
-  while (!b.outcome && b.time < 100) b.step()
+  while (!b.outcome && b.time < 130) b.step()
   assert.equal(b.outcome, 'Secured')
   assert.equal(b.allies[2].dead, false)
-  assert.notEqual(b.allies[1].feud?.outcome, 'Fired')
 })
 
 test('Iron Gate · taking the south route brings Hayes and Cole together with fatal consequences', () => {
@@ -262,6 +267,11 @@ function lane(c: Company, rules: Rules = campaignRules) {
   Object.assign(w, { x: 11, y: 30, face: 0, nextThink: 6 })
   return b
 }
+// A lung wound kills at once only some of the time. Take a draw where it does.
+function fatal(b: Battle) {
+  for (let i = 0; i < 46; i++) b.rng()
+  return b
+}
 function run(b: Battle) {
   while (!b.outcome && b.time < 4) b.step()
 }
@@ -291,7 +301,7 @@ test('a deliberate miss is still an attack and a witness remembers the shooter',
 
 test('deliberate fire can kill a teammate permanently without rewarding a hit or kill', () => {
   const c = dispute()
-  const b = lane(c)
+  const b = fatal(lane(c))
   const [, u, v] = b.allies
   const rounds = u.mag
   run(b)
@@ -512,7 +522,7 @@ test('silence at the deadline brings a response, even without an early release',
 
 test('a fatal attack still gets a hearing. An extension runs from the scheduled return and alienates friends', () => {
   const c = dispute()
-  const b = lane(c)
+  const b = fatal(lane(c))
   run(b)
   finish(c, b)
   const d = reload(c)

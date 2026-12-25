@@ -949,11 +949,20 @@ for (const [rules, cases] of [
     ],
   ],
   [
-    campaignRules,
+    '0.40.0',
     [
       [1, 4, 'Demolition raid'],
       [2, 10, 'Supply drop'],
       [8, 13, 'Signal hunt'],
+      [3, 11, 'Road interception'],
+    ],
+  ],
+  [
+    campaignRules,
+    [
+      [1, 4, 'Demolition raid'],
+      [4, 5, 'Supply drop'],
+      [15, 8, 'Signal hunt'],
       [3, 11, 'Road interception'],
     ],
   ],
@@ -963,9 +972,10 @@ for (const [rules, cases] of [
       const c = createCompany(seed)
       while (c.day < day) advance(c)
       // These orders were signed on the calendar before 0.40.0, on ground without a survey.
-      // The current supply drop comes from today's register instead. On the older route the
-      // patrol takes the landing zone before the squad can walk there.
-      const today = rules === campaignRules && task === 'Supply drop'
+      // Contracts with no signed copy come from today's register instead. On the older route the
+      // patrol takes the landing zone before the squad can walk there, and careful men no
+      // longer reach the old station before it signs off.
+      const today = !(`${seed}/${day}` in signedPatrols)
       const m = today
         ? offers(c).find((o) => o.task === task && !o.level)!
         : (signedPatrols[`${seed}/${day}` as keyof typeof signedPatrols] as Mission)

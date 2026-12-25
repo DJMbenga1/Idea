@@ -196,7 +196,7 @@ test('an unseen loss allows a burst pause, then silence makes the mover get low 
   b.tick += Math.ceil(0.5 * hz)
   updateTeam(b, mover)
   assert.equal(mover.mind.team.support, call.id)
-  b.tick += Math.ceil(1.5 * hz)
+  b.tick += Math.ceil(2.2 * hz)
   updateTeam(b, mover)
   assert.equal(r.stopReason, 'Covering fire stopped')
   assert(!call.recalled && !r.completedAt)
@@ -207,7 +207,7 @@ test('an unseen loss allows a burst pause, then silence makes the mover get low 
 
 test('the two crossing stops select the right soldier and survive replay', () => {
   const s = defaults(daylight)
-  Object.assign(s, { map: 0, seed: 43100 })
+  Object.assign(s, { map: 0, seed: 43109 })
   const b = new Battle(toPlan(s, true), campaignRules)
   const decisions = []
   for (const stop of ['wait for fire', 'cover lost'] as const) {

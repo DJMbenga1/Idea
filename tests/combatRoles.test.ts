@@ -105,7 +105,7 @@ test('marksmen leave space for advancing teammates and rejoin when separated, al
   decide(b, u, true)
   assert.equal(u.mind.options[0].title, 'Overwatch')
   assert.equal(u.advancing, false)
-  mate.x = 23
+  mate.x = 28
   decide(b, u, true)
   assert.ok(u.advancing)
   mate.x = 14

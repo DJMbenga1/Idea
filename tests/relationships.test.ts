@@ -228,6 +228,8 @@ test('short calls change one listener’s queued report, never creating a contac
   contactCall(b, a, contact)
   assert.equal(b.signals.length, 0)
   b.plan.radio[0] = 'Full'
+  // Without the radio he shouted instead, and that takes a breath too.
+  a.nextCall = 0
   contactCall(b, a, contact)
   assert.ok(v.message!.at < t.message!.at)
   assert.equal(v.message!.seen, t.message!.seen)

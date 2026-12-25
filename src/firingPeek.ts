@@ -1,7 +1,9 @@
 import { clear, distance, sight, type Box, type Point } from './arena'
 import { protects } from './cover'
 import { underFire } from './firePressure'
+import { lifelike } from './model'
 import { blockedPoint, currentContact, experience, note, tag, type Contact } from './perception'
+import { reaction } from './psychology'
 import type { Battle, Unit } from './sim'
 
 // Keep the protected stop as the movement goal. Only the temporary firing
@@ -14,6 +16,8 @@ export type FiringPeek = {
   since: number
   until: number
   extended?: boolean
+  // When he turned to a second man from the same position.
+  switched?: number
   back?: number
   shots: number
   reason: string
@@ -152,6 +156,26 @@ export function updatePeek(b: Battle, u: Unit) {
       old.until = Math.max(old.until, Math.min(call.until, call.sent + hold))
     }
     const fired = u.shots > old.shots
+    if (lifelike(b) && old.back == null && !danger && !fire && c?.visible && c.number !== old.focus) {
+      // Already up with the rifle ready and somebody else appears. Take him
+      // if the lane is clear, or see that it is hopeless and go down.
+      if (
+        !old.switched &&
+        !fired &&
+        distance(u, c) >= 8 &&
+        c.cue !== 'Firing this way' &&
+        !(cautious && m.contacts.filter((k) => k.visible).length > 1) &&
+        lane(b, u, u, c)
+      ) {
+        old.focus = c.number
+        old.switched = now
+        old.until = Math.max(old.until, now + reaction(u) + Math.max(1.4, m.aimTime || 0) + 0.3)
+      } else if (!old.switched && distance(u, c) >= 8 && !u.burst) {
+        old.focus = c.number
+        old.switched = now
+        old.until = now + 0.4
+      }
+    }
     // Give an almost settled aim one short extension, never a new cycle of
     // reaction and aim. The usual exposure and safety checks still apply.
     if (
@@ -217,6 +241,7 @@ export function updatePeek(b: Battle, u: Unit) {
     distance(u, home) >= 0.2 ||
     distance(u, c) < 9 ||
     now - c.at > 4.5 ||
+    (m.blockedStop?.number === c.number && now < m.blockedStop.until) ||
     (!c.visible && c.source !== 'Sight' && !helping) ||
     !protects(b, box, home, c)
   )

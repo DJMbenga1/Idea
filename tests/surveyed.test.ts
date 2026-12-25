@@ -228,24 +228,27 @@ test('a rescue needs no medic, moves the crew every time and allows for the walk
 })
 
 test('a man who runs from a fire goes back to his job', () => {
-  const b = new Battle(contract('Recovery', 21, { count: 1 }), campaignRules)
-  const u = b.allies[0]
-  const goal = u.goal
-  b.ordnance.fires.push({
-    x: u.x + 0.4,
-    y: u.y,
-    radius: 2,
-    until: b.time + 6,
-    fuel: 1,
-    start: b.time,
-  } as (typeof b.ordnance.fires)[number])
-  b.step()
-  assert.ok(u.escape)
-  assert.equal(u.goal, goal)
-  run(b, 9)
-  assert.equal(u.escape, undefined)
-  assert.ok(b.ordnance.fires.every((f) => distance(u, f) > f.radius))
-  assert.ok(distance(u.goal, b.center) < radius + 6)
+  for (const rules of ['0.40.0', campaignRules] as const) {
+    const b = new Battle(contract('Recovery', 21, { count: 1 }), rules)
+    const u = b.allies[0]
+    const goal = u.goal
+    b.ordnance.fires.push({
+      x: u.x + 0.4,
+      y: u.y,
+      radius: 2,
+      until: b.time + 6,
+      fuel: 1,
+      start: b.time,
+    } as (typeof b.ordnance.fires)[number])
+    b.step()
+    // From v0.41.0 the legs decide before any plan does.
+    assert.equal(!!u.escape, rules === '0.40.0')
+    assert.equal(u.goal, goal)
+    run(b, 9)
+    assert.equal(u.escape, undefined)
+    assert.ok(b.ordnance.fires.every((f) => distance(u, f) > f.radius))
+    assert.ok(distance(u.goal, b.center) < radius + 6)
+  }
 })
 
 test('patrol plans differ between contracts and replay from the saved plan', () => {
@@ -271,7 +274,7 @@ test('patrol plans differ between contracts and replay from the saved plan', () 
 })
 
 test('guards who share a circle without seeing each other begin to search it', () => {
-  const b = new Battle(contract('Convoy escort', 5, { defend: true, count: 1 }), campaignRules)
+  const b = new Battle(contract('Convoy escort', 5, { defend: true, count: 1 }), '0.40.0')
   assert.equal(searching(b), false)
   b.lull.standoff = b.time - 9
   assert.equal(searching(b), true)

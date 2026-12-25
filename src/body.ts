@@ -47,13 +47,18 @@ const center = { Standing: 1.22, Crouching: 0.88, Prone: 0.27 }
 export function swapProgress(u: Unit) {
   return u.swap ? 1 - u.reload / u.swap.duration : 0
 }
+// Going down is quick. Getting a loaded man off the ground again is not.
+function changing(u: Unit) {
+  const ground = u.stance === 'Prone' || u.previousStance === 'Prone'
+  if (!u.mind.lifelike) return ground ? 0.38 : 0.25
+  if (u.stance === 'Prone') return 0.45
+  if (u.previousStance === 'Prone')
+    return (u.stance === 'Standing' ? 1.15 : 0.7) * (1 + u.fatigue * 0.003)
+  return u.stance === 'Standing' ? 0.45 : 0.3
+}
 export function stanceProgress(u: Unit, time: number) {
   if (!u.previousStance) return 1
-  const t = clamp(
-    (time - u.stanceAt) / (u.stance === 'Prone' || u.previousStance === 'Prone' ? 0.38 : 0.25),
-    0,
-    1,
-  )
+  const t = clamp((time - u.stanceAt) / changing(u), 0, 1)
   return t * t * (3 - 2 * t)
 }
 function height(u: Unit, time: number, levels: Record<Stance, number>) {
@@ -98,6 +103,7 @@ export function headPose(u: Unit, time: number) {
 export function weaponReady(u: Unit, time: number) {
   return (
     (u.target && !u.target.down) ||
+    (u.mind.lifelike && !u.moving && !u.pinned && (!!u.suppression || u.mind.areaReady > time)) ||
     (u.mind.team.bracedUntil > time &&
       !u.moving &&
       !u.pinned &&

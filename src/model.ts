@@ -620,7 +620,8 @@ export type Rules =
   | '0.38.0'
   | '0.39.0'
   | '0.40.0'
-export const campaignRules: Rules = '0.40.0'
+  | '0.41.0'
+export const campaignRules: Rules = '0.41.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -665,7 +666,12 @@ export const warfareVersions = {
   '0.38.0': { revision: 63, roles: 4 },
   '0.39.0': { revision: 64, roles: 4 },
   '0.40.0': { revision: 65, roles: 4 },
+  '0.41.0': { revision: 66, roles: 4 },
 } as const
+// From here on soldiers run, flinch, linger and shoot like frightened people.
+// Every behaviour behind this gate leaves earlier recordings untouched.
+export const humanRevision = 66
+export const lifelike = (b: { revision: number }) => b.revision >= humanRevision
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)
 export const expandedFields = (rules: Rules) =>

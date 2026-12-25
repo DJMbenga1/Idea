@@ -1,6 +1,5 @@
-import type { Suppression } from './combatRoles'
 import { altitude, elevation, distance, sight, type Point } from './arena'
-import { weapons } from './model'
+import { lifelike, weapons } from './model'
 import { aimHeight, eyeHeight, pose, stanceProgress } from './body'
 import { currentContact, note, tag } from './perception'
 import type { Battle, Unit } from './sim'
@@ -18,9 +17,32 @@ export function launchPoint(b: Battle, u: Unit, v: Point) {
     z: altitude(b.terrain, u) + p[2],
   }
 }
-export function shotHeight(b: Battle, u: Unit, v: Unit | Suppression, z?: number, origin: Point = u) {
+type Mark = Unit | (Point & { height: number })
+export function shotHeight(
+  b: Battle,
+  u: Unit,
+  v: Mark,
+  z?: number,
+  origin: Point = u,
+): number | undefined {
+  if (z == null && lifelike(b)) return lineHeight(b, u, v, 0) ?? lineHeight(b, u, v, shoulder(b, u, v))
+  return lineHeight(b, u, v, 0, z, origin)
+}
+// The sights sit close to the eye. If the low hold catches on the lip of
+// a crate, he lifts the rifle until he can fire over what he can see over.
+const shoulder = (b: Battle, u: Unit, v: Point) =>
+  u.moving
+    ? 0
+    : Math.max(0, altitude(b.terrain, u) + eyeHeight(u, b.time) - 0.09 - launchPoint(b, u, v).z)
+export function raisedBy(b: Battle, u: Unit, v: Mark) {
+  if (!lifelike(b) || lineHeight(b, u, v, 0) != null) return 0
+  const up = shoulder(b, u, v)
+  return lineHeight(b, u, v, up) != null ? up : 0
+}
+function lineHeight(b: Battle, u: Unit, v: Mark, up: number, z?: number, origin: Point = u) {
   if (z == null) {
     const p = launchPoint(b, u, v)
+    p.z += up
     // Leave room for the bottom of the barrel and breathing above the lip.
     z = p.z - elevation(b.terrain, p.x, p.y) - 0.04
     if (!sight(b.boxes, b.terrain, u, p, p.z - altitude(b.terrain, u) - 0.04, z)) return

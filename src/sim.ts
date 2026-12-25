@@ -1,3 +1,7 @@
+import { areaFire, areaLane } from './areaFire'
+import { dodgeGrenade, escapeFire, fleeing, running, skirtFire } from './instinct'
+import { blockAngle, currentContact } from './perception'
+import { raisedBy } from './posture'
 import { cancelPeek } from './firingPeek'
 import { resisting } from './resolve'
 import { aimedAtAlly, feudTarget, standDown, turnedOn } from './feud'
@@ -12,6 +16,7 @@ import {
   issueCarriedKit,
   issuePatrolKit,
   reloadSidearm,
+  pistolOut,
   rifleDry,
   sidearmOf,
 } from './ordnance'
@@ -22,7 +27,7 @@ import { recordStride } from './locomotion'
 import type { Stop } from './missionRoute'
 import { inObjective, openStop } from './routeBattle'
 import { lying, patrolStance } from './stance'
-import { escapeFire, quietStart, springTrap, watchLull } from './momentum'
+import { escapeFire as leaveFire, quietStart, springTrap, watchLull } from './momentum'
 import { duration, timedDefense, updateObjective } from './operations'
 import { direct, type Cut } from './director'
 import { knownDown } from './cooperation'
@@ -79,6 +84,7 @@ import { offerCover, radioMode, updateTeam, type TeamCall } from './team'
 import { launchPoint, shotHeight } from './posture'
 import { finishResponse, hesitating, recordResponse } from './psychology'
 import {
+  lifelike,
   clamp,
   last,
   random,
@@ -125,7 +131,7 @@ import { waitForFooting } from './fireDiscipline'
 import { createMind, maintain, note, reaction, type Message, type Source } from './perception'
 import { lookAt, recordIntent } from './judgment'
 import { think, turn, hear, blocked, sidestep } from './tactics'
-import { assess, impairment, treat, type Aid, type Wound } from './care'
+import { cancelAid, assess, exposedToEnemy, impairment, treat, type Aid, type Wound } from './care'
 import {
   markWound,
   slipDressings,
@@ -835,6 +841,7 @@ export class Battle {
       if (this.revision >= woundDepthRevision) u.blood = startingBlood(u.s)
       if (this.revision >= lastingRevision) startSight(u)
       if (this.revision >= 42) u.mind.headTurn = 0
+      u.mind.lifelike = lifelike(this)
       if (this.revision >= 22 && u.convoyIndex == null) {
         u.social = socialState(u.s, this.revision >= 24)
         if (this.revision >= 26) u.reflection = fieldOutlook()
@@ -1066,6 +1073,12 @@ export class Battle {
           }
     } else this.order = o
     this.net(o, this.leader)
+    // A new order ends whatever the leader had called before it.
+    if (lifelike(this) && o !== 'Reinforce')
+      for (const u of this.allies) {
+        u.squad.plan = u.mind.play = u.mind.intent = undefined
+        u.mind.pressOn = u.mind.alone != null
+      }
     if (!this.war || o !== 'Reinforce')
       this.log(o === 'Reinforce' ? 'Reserves deployed' : o + ' acknowledged', 'good')
     for (const u of this.allies) {
@@ -1124,7 +1137,11 @@ export class Battle {
     )
   }
   update(u: Unit) {
-    if (this.revision >= 65) escapeFire(this, u)
+    const human = lifelike(this)
+    if (human) {
+      // The body answers first. Everything else has to wait.
+      if (dodgeGrenade(this, u, 1 / hz) || escapeFire(this, u, 1 / hz)) return
+    } else if (this.revision >= 65) leaveFire(this, u)
     else if (this.revision >= 56) {
       const fire = this.ordnance.fires.find((f) => f.until > this.time && distance(u, f) < f.radius)
       if (fire) {
@@ -1199,6 +1216,13 @@ export class Battle {
       u.state = 'Frozen'
       return
     }
+    if (human && scanning && u.aid && !u.aid.started && u.aid.patient !== u) {
+      // He sees the man who did it. The casualty has to wait.
+      if (exposedToEnemy(this, u, u.aid.patient)) {
+        cancelAid(this, u)
+        u.nextAid = this.time + 4
+      }
+    }
     if (u.aid) {
       if (this.revision >= 38 && scanning) u.mind.weapon = chooseWeapon(this, u)
       if (u.aid.patient !== u) turn(u, u.aid.patient, dt)
@@ -1242,6 +1266,7 @@ export class Battle {
           watch?.stop ??
           post ??
           u.mind.team.leg?.point ??
+          u.mind.going ??
           formationPoint(this, u) ??
           u.goal))
     const approach = distance(u, destination) > 0.14 || !!u.lift !== !!destination.lift
@@ -1252,7 +1277,7 @@ export class Battle {
       !u.mind.refuge &&
       u.cover &&
       u.mind.shelter &&
-      distance(u, u.cover) <= 2.5 &&
+      distance(u, u.cover) <= (human ? 8 : 2.5) &&
       u.stance === 'Prone' &&
       underFire(this, u)
     const move =
@@ -1260,7 +1285,9 @@ export class Battle {
       (u.escape || u.aid || u.cover || !hesitating(u, this.time)) &&
       (!!u.escape || !u.pinned || !!crawl) &&
       push &&
-      u.panickedUntil <= this.time
+      u.panickedUntil <= this.time &&
+      // Stand still for the throw, unless he is on his way to a wall.
+      !(human && u.mind.throwing && !u.cover && this.time <= u.mind.throwing.due + 0.5)
     if (move && !u.stair) {
       if (!u.path.length || u.path.at(-1) !== destination) {
         u.path = this.paths.find(u, destination)
@@ -1272,7 +1299,8 @@ export class Battle {
         }
       }
     }
-    moveUnit(this, u, move ? u.path[0] : undefined, dt)
+    moveUnit(this, u, move ? skirtFire(this, u, u.path[0]) : undefined, dt)
+    if (u.moving) u.mind.movedAt = this.time
     if (u.stair) {
       u.state = u.stair.to.lift ? 'Climbing stairs' : 'Descending stairs'
       return
@@ -1293,7 +1321,7 @@ export class Battle {
         u.reload ||
         !u.mag ||
         u.panickedUntil > this.time ||
-        (u.mind.team.covering != null && !!this.signals[u.mind.team.covering].fire) ||
+        (!sector.agreed && u.mind.team.covering != null && !!this.signals[u.mind.team.covering].fire) ||
         u.mind.refuge ||
         takingRefuge(u) ||
         u.duckUntil > this.time)
@@ -1310,7 +1338,12 @@ export class Battle {
       !(this.revision >= 63 && u.mind.team.voiceUntil > this.time)
     const aligned =
       (!!against || !v || !!check || this.time >= u.mind.readyAt) &&
-      turn(u, against ?? check ?? u.suppression ?? lookAt(this, u), dt, scanningAhead || !!check)
+      turn(
+        u,
+        fleeing(this, u) ? u.path[0] : (against ?? check ?? u.suppression ?? lookAt(this, u)),
+        dt,
+        scanningAhead || !!check,
+      )
     if (
       previousLook != null &&
       u.moving &&
@@ -1337,6 +1370,12 @@ export class Battle {
       u.state = 'Rallying ' + u.human.rally.name
       return
     }
+    if (u.moving && running(this, u)) {
+      u.aimed = u.burst = 0
+      if (u.reload > 0) advanceReload(this, u, dt * 0.5)
+      u.state = u.cover ? 'Running to cover' : 'Running'
+      return
+    }
     if (this.revision >= 56 && considerKit(this, u)) return
     if (this.revision >= 56 && u.drawn === 'sidearm' && u.sidearm) {
       if (u.sideMag <= 0) reloadSidearm(u)
@@ -1348,14 +1387,22 @@ export class Battle {
       else {
         u.cool -= dt
         const foe = against ?? v
-        if (foe && aligned && u.cool <= 0 && !u.pinned && !takingRefuge(u)) {
+        if (human && foe && aligned && !u.pinned) u.aimed += dt
+        const ready =
+          !human ||
+          (!!foe &&
+            u.aimed > 0.4 &&
+            this.time >= u.duckUntil &&
+            !blocked(this, u, foe) &&
+            shotHeight(this, u, foe) != null)
+        if (foe && aligned && u.cool <= 0 && !u.pinned && !takingRefuge(u) && ready) {
           this.launch(u, foe, 1, foe)
           u.cool = sidearmOf(u.sidearm.model).interval
           u.state = 'Firing sidearm'
         } else if (foe && !aligned) u.state = 'Orienting'
         else if (!foe) u.state = u.pinned ? 'Pinned' : u.moving ? 'Moving' : 'Sidearm ready'
         else if (u.pinned) u.state = 'Pinned'
-        if (!rifleDry(u)) return
+        if (!rifleDry(u) || pistolOut(this, u)) return
       }
     }
     if (u.jam > 0) {
@@ -1417,11 +1464,15 @@ export class Battle {
       return
     }
     if (!v) {
+      if (human) areaFire(this, u)
       if (u.suppression) {
         const point = u.suppression
         u.state = 'Suppressing'
         if (!aligned || u.cool > 0) return
-        if (blocked(this, u, point) || shotHeight(this, u, point) == null) {
+        const shut = human
+          ? !areaLane(this, u, point)
+          : blocked(this, u, point) || shotHeight(this, u, point) == null
+        if (shut) {
           u.suppression = undefined
           u.state = 'Checking fire'
           return
@@ -1430,7 +1481,7 @@ export class Battle {
           u.suppression = undefined
           return
         }
-        this.launch(u, point, 1, undefined, point.height)
+        this.launch(u, point, point.heard ? 1.6 : 1, undefined, point.height)
         if (--point.remaining === 0) u.suppression = undefined
         u.cool = u.suppression ? 0.14 : 0.44 + gun.interval + this.rng() * 0.65
         return
@@ -1449,6 +1500,7 @@ export class Battle {
         }
       }
       if (!u.moving && (u.memory || u.mind.recheck)) u.state = 'Scanning'
+      if (!u.moving && u.mind.glimpse && this.time < u.mind.glimpse.until) u.state = 'Identifying'
       return
     }
     if (this.time < u.mind.readyAt) {
@@ -1504,6 +1556,32 @@ export class Battle {
       0.37,
       3.1,
     ))
+    // A close man, or one about to vanish or shoot, gets a hurried shot as
+    // soon as the rifle is roughly on him.
+    if (human && !u.burst) {
+      const focus = currentContact(u)
+      const m = u.mind
+      // The rifle is only roughly on him until real aim has caught up.
+      if (m.hurried && (u.aimed < m.hurried || u.aimed - m.hurried >= needed)) m.hurried = 0
+      m.snap = m.hurried ? 1.45 : 1
+      if (
+        focus?.visible &&
+        focus.id === v.s.id &&
+        !u.moving &&
+        u.aimed >= needed * 0.6 &&
+        u.aimed < needed &&
+        fire !== 'Deliberate' &&
+        (distance(u, v) < 22 ||
+          focus.cue === 'Firing this way' ||
+          focus.cue === 'Moving' ||
+          focus.lastLost != null) &&
+        !(u.trait === 'Methodical' && u.stress < 25)
+      ) {
+        m.hurried = (m.hurried || 0) + needed - u.aimed
+        u.aimed = needed
+        m.snap = 1.45
+      }
+    }
     if (!u.moving) u.state = u.aimed < needed ? 'Aiming' : u.cover ? 'In cover' : 'Engaging'
     if (u.aimed < needed || (u.cool > 0 && (this.revision < 36 || !followUp(this, u)))) return
     if (!sight(this.boxes, this.terrain, u, v, eyeHeight(u, this.time), eyeHeight(v, this.time))) {
@@ -1522,10 +1600,13 @@ export class Battle {
       if (m.laneSince < 0) m.laneSince = this.time
       m.laneReadyAt = 0
       if (obstruction) m.raisedUntil = this.time + 0.6
+      if (human && obstruction && m.laneSince === this.time) blockAngle(this, u)
       // Give a crossing teammate or an ongoing stance change time to clear.
       // Let the next scan try a protected angle before stepping into the open.
       const wait = obstruction ? (this.revision >= 47 && m.shelter ? 0.85 : 0.5) : 0.22
-      if (mode !== 'Hold' && this.time - m.laneSince > wait && !u.moving) sidestep(this, u, v)
+      // Trying the same shut angle again and again gets nobody anywhere.
+      const stale = human && !!m.blockedStop && this.time < m.blockedStop.until
+      if ((mode !== 'Hold' || stale) && this.time - m.laneSince > wait && !u.moving) sidestep(this, u, v)
       return
     }
     // A clear frame after a sustained obstruction is a cue to recheck
@@ -1556,7 +1637,7 @@ export class Battle {
         u.burst = Math.min(u.burst, u.trait === 'Assertive' ? 2 : 1)
     }
     const spread = fire === 'Deliberate' ? 0.85 : fire === 'Snap' ? 1.2 : 1
-    this.fire(u, v, shotFactor(this, u, steady) * (1 + haste * 0.27) * spread)
+    this.fire(u, v, shotFactor(this, u, steady) * (1 + haste * 0.27) * spread * u.mind.snap)
     u.burst--
     if (this.revision >= 52) spaceBurst(this, u)
     if (peek && !u.burst) u.nextThink = this.time
@@ -1589,6 +1670,7 @@ export class Battle {
     } else if (!u.chamber || !u.inserted || u.jam) return
     const gun = pistol ? sidearmOf(u.sidearm!.model) : weapons[u.s.gun]
     const muzzle = launchPoint(this, u, point)
+    muzzle.z += raisedBy(this, u, v ?? { ...point, height: height ?? 1.2 })
     const range = distance(muzzle, point)
     if (!pistol && weapons[u.s.gun].burst === 1 && range >= 18) witnessed(u, 'Fire discipline')
     const error =
@@ -1611,7 +1693,9 @@ export class Battle {
         impairment(u, 'arm') * 1.75 +
         (this.revision >= lastingRevision ? sightLoss(u) * 1.8 : 0) +
         u.pain * 0.006 +
-        (1 - u.balance) * 0.8)
+        (1 - u.balance) * 0.8) *
+      // A running man is hard to hit.
+      (lifelike(this) && v ? 1 + 0.22 * Math.min(5, Math.hypot(v.velocity.x, v.velocity.y)) : 1)
     const jitter = () => (this.rng() + this.rng() + this.rng() - 1.5) * 2
     const lateral = jitter() * error + u.drift
     const vertical = jitter() * error * 0.73 + u.rise

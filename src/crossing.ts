@@ -5,7 +5,7 @@ import { knownDown, xy } from './cooperation'
 import { masking } from './evidence'
 import { underFire } from './firePressure'
 import { cancelPeek } from './firingPeek'
-import { last } from './model'
+import { last, lifelike } from './model'
 import { lane } from './maneuver'
 import { experience, note } from './psychology'
 import type { Battle, Unit } from './sim'
@@ -57,7 +57,8 @@ export function lostSupport(b: Battle, u: Unit, call: TeamCall) {
         : u.trait === 'Assertive'
           ? 1.85
           : 1.5) +
-    experience(u) * 0.24
+    experience(u) * 0.24 +
+    (lifelike(b) ? 0.7 : 0)
   if (r.departed != null && b.time - (r.heard ?? r.departed) > gap) return 'Covering fire stopped'
 }
 

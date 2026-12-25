@@ -1,6 +1,6 @@
 import { timedDefense } from './operations'
 import { clear, distance, objective, sight, type Point } from './arena'
-import type { Plan } from './model'
+import { lifelike, type Plan } from './model'
 import { approachBy } from './deployment'
 import { pacedRoute } from './missionRoute'
 import type { Battle, Event, Unit } from './sim'
@@ -49,7 +49,7 @@ export class Warfare {
   }
   private occupancy = [0, 0]
   private strained = [0, 0]
-  private contestedSince?: number
+  contestedSince?: number
   private checked = false
   get current() {
     return this.phases[this.phases.length - 1]
@@ -220,8 +220,25 @@ export class Warfare {
             u.stress > 50 ||
             (!u.mag && !u.ammo),
         )
+      // One man left who has slipped away, or lies hurt, empty or hidden with
+      // nothing to do about it, is out of the fight. One who chose to stand,
+      // or was told to hold, is not.
+      const last = field.length === 1 && team.length >= 3 ? field[0] : undefined
+      const mind = last?.mind
+      const done = !!last && (last.blood < 78 || (!last.mag && !last.ammo) || last.human.fear > 48)
+      const finished =
+        lifelike(b) &&
+        !!last &&
+        !!mind?.alone &&
+        !mind.pressOn &&
+        b.mode(last) !== 'Hold' &&
+        (mind.alone === 'Slip away'
+          ? b.time - mind.aloneAt > 6
+          : done ||
+            (mind.alone === 'Hide' &&
+              b.time - Math.max(last.lastThreat, last.lastShot, mind.contacts[0]?.at ?? 0) > 20))
       this.strained[side] =
-        (dry || broken) && (paced || !b.progress[side]) ? this.strained[side] + dt : 0
+        (dry || broken || finished) && (paced || !b.progress[side]) ? this.strained[side] + dt : 0
       if (this.strained[side] >= 3 - 1e-8 && paced) {
         this.rout(b, dry ? 'Out of ammunition' : 'Heavy losses')
         return

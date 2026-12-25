@@ -43,7 +43,7 @@ test('both sides bound to cover, check the lane and continue without inventing c
     return u.cover
   })
   const settled = new Set<number>()
-  while (b.time < 8 && (b.units[0].x <= 20.5 || b.units[1].x >= 79.5)) {
+  while (b.time < 16 && (b.units[0].x <= 20.5 || b.units[1].x >= 79.5)) {
     b.step()
     for (const u of b.units) {
       if (u.mind.options[0].title === 'Use cover' && !u.moving) settled.add(u.side)
@@ -130,15 +130,22 @@ test('incoming fire interrupts the rush in open ground and a lull allows movemen
   react(b, u, v, 10)
   think(b, u)
   assert.equal(u.mind.options[0].title, 'Get low')
-  assert.equal(u.stance, 'Prone')
+  // The first round out of nowhere takes a moment to understand.
+  assert.notEqual(u.stance, 'Prone')
   assert(!u.target && !u.advancing && !u.cover)
+  for (let i = 0; i < hz && (u.stance as string) !== 'Prone'; i++) {
+    b.tick++
+    b.update(u)
+  }
+  assert.equal(u.stance, 'Prone')
   assert.equal(currentContact(u)?.id, undefined)
   for (let i = 0; i < 6 * hz; i++) {
     b.tick++
     b.update(u)
   }
   assert(u.x > 14 && u.advancing)
-  assert.equal(u.shots, 0)
+  // At most a round or two back along the line of the shots.
+  assert(u.shots <= 2 && !u.target)
 })
 
 test('a stationary guard physically turns and identifies a silent rear contact before firing', () => {
@@ -223,6 +230,8 @@ test('a manually deployed squad and a patrol can both use cover beyond the origi
   b.environment!.boxes = b.boxes = [wall(-14), wall(114)]
   b.paths = new Paths(b.boxes)
   for (const unit of b.units) {
+    // Far from the objective they move by cover once something has been heard.
+    unit.mind.threatSince = b.time
     decide(b, unit, true)
     assert(unit.cover && b.bounds.contains(unit.cover))
     assert(unit.side ? unit.cover.x > 100 : unit.cover.x < 0)

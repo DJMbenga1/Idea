@@ -7,12 +7,23 @@ import { adjustSlot } from './formation'
 export { formationPoint } from './formation'
 import { clear, distance, sight, type Point } from './arena'
 import { familiarity, knownDown } from './cooperation'
-import { clamp, last, random } from './model'
+import { clamp, last, lifelike, random, weaponFamily } from './model'
+import { stopNear } from './plays'
+import { speak } from './voice'
 import { experience, note, reaction, strain } from './psychology'
 import type { Battle, Unit } from './sim'
 
 type Formation = 'Column' | 'Wedge' | 'Line' | 'Hold'
 export type SquadIntent = 'Bound' | 'Base of fire' | 'Flank' | 'Hold' | 'Break'
+// A call the whole squad works to for a while, with a place for some men.
+export type Play = {
+  intent: SquadIntent
+  until: number
+  point?: Point
+  // How far this man has got with it.
+  state?: 'Started' | 'Arrived' | 'Dropped'
+  startedAt?: number
+}
 type Direction = {
   sent: number
   due: number
@@ -24,11 +35,17 @@ type Direction = {
   repeated?: boolean
   misheard: boolean
   intent?: SquadIntent
+  play?: Play
+  // The slot was accepted, or found to be no use from here.
+  taken?: boolean
+  dropped?: boolean
 }
 type Reply = { from: number; sent: number; due: number; repeat: boolean; declined?: boolean }
 type Listener = { id: number; point?: Point; reply?: 'Confirmed' | 'Repeated' | 'Declined'; at?: number }
 type Distress = { patient: number; from: string; sent: number; due: number }
 export interface SquadState {
+  // The leader's own running plan. He sticks to it unless something breaks.
+  plan?: Play & { losses: number; points: Map<number, Point> }
   commander: number
   ready: number
   nextCall: number
@@ -102,6 +119,7 @@ export function succeed(b: Battle, fallen: Unit) {
   if (!next) return
   b.net('Takeover', next, 'Relieved ' + last(fallen.s))
   b.log(b.name(next) + ' takes command', 'neutral', next)
+  if (lifelike(b)) next.mind.takingOver = { from: fallen.s.id, at: b.time }
   if (coordinated(b, next)) {
     const pause = next.squad.ready - b.time
     const prepared = b.plan.deputies?.[next.side] === next.s.id && !b.handovers.at(-1)?.bypassed
@@ -167,6 +185,77 @@ function chooseIntent(b: Battle, leader: Unit, threat: boolean): SquadIntent {
   return 'Base of fire'
 }
 
+// Stay with a call long enough for men to act on it. A new casualty, a
+// pinned leader or a lost enemy ends it early.
+function commitIntent(b: Battle, leader: Unit, threat: boolean): SquadIntent {
+  const s = leader.squad
+  const losses = s.casualties.size + leader.mind.witnessed.size
+  const contact = leader.mind.contacts.find((c) => b.time - c.at < 5)
+  const old = s.plan
+  if (
+    old &&
+    contact &&
+    b.time < old.until &&
+    losses === old.losses &&
+    b.mode(leader) !== 'Hold' &&
+    (old.intent === 'Break' ? b.mode(leader) !== 'Advance' : !leader.pinned)
+  )
+    return old.intent
+  const intent = chooseIntent(b, leader, threat)
+  s.plan = undefined
+  if (!threat || !contact || intent === 'Hold') return intent
+  const plan = {
+    intent,
+    until: b.time + (intent === 'Break' ? 10 : 14),
+    losses,
+    points: new Map<number, Point>(),
+  }
+  s.plan = plan
+  const away = Math.atan2(leader.y - contact.y, leader.x - contact.x)
+  const team = b.units.filter(
+    (v) =>
+      v.side === leader.side &&
+      !v.reserve &&
+      v.convoyIndex == null &&
+      !knownDown(leader, v.s.id) &&
+      distance(v, leader) < 24,
+  )
+  const send = (v: Unit, x: number, y: number, reach: number) => {
+    const p = stopNear(b, v, { x, y }, contact, plan.points.values())
+    if (!p || distance(v, p) > reach || distance(p, contact) < 9) return false
+    plan.points.set(v.s.id, p)
+    return true
+  }
+  if (intent === 'Break') {
+    for (const v of team) send(v, v.x + Math.cos(away) * 9, v.y + Math.sin(away) * 9, 16)
+    if (plan.points.size) speak(b, leader, 'back')
+  } else if (intent === 'Flank' && distance(leader, contact) > 16 && team.length >= 3) {
+    // Two men go wide on the side they already stand on. The rest shoot.
+    const side = (v: Unit) => Math.cos(away) * (v.y - leader.y) - Math.sin(away) * (v.x - leader.x)
+    const movers = team
+      .filter((v) => v !== leader && v.s.role !== 'Guard' && weaponFamily(v.s.gun) < 2 && !v.lift)
+      .sort((a, c) => Math.abs(side(c)) - Math.abs(side(a)) || a.slot - c.slot)
+    const hand = Math.sign(movers[0] ? side(movers[0]) : 0) || 1
+    const range = distance(leader, contact)
+    for (const [i, v] of movers.slice(0, 2).entries())
+      for (const [turned, share] of [
+        [0.95, 0.7],
+        [0.7, 0.8],
+        [0.7, 0.55],
+        [0.45, 0.75],
+      ]) {
+        const angle = away + hand * turned
+        const reach = Math.max(12, range * share) + i * 3
+        const x = contact.x + Math.cos(angle) * reach,
+          y = contact.y + Math.sin(angle) * reach
+        // A few steps is no manoeuvre, and half the map is too far.
+        if (distance(v, { x, y }) > 5 && send(v, x, y, 28)) break
+      }
+    if (plan.points.size) speak(b, leader, 'flank')
+  }
+  return intent
+}
+
 function dispatch(b: Battle, leader: Unit) {
   const s = leader.squad
   s.nextCall = b.time + 3.2 - leader.s.stats.Leadership * 0.04
@@ -194,7 +283,11 @@ function dispatch(b: Battle, leader: Unit) {
   const threat = leader.mind.contacts.some((c) => b.time - c.at < 3) || b.time - leader.lastThreat < 3
   const formation: Formation =
     b.mode(leader) === 'Hold' ? 'Hold' : narrow ? 'Column' : threat ? 'Line' : 'Wedge'
-  const intent = b.revision >= 63 ? chooseIntent(b, leader, threat) : undefined
+  const intent = lifelike(b)
+    ? commitIntent(b, leader, threat)
+    : b.revision >= 63
+      ? chooseIntent(b, leader, threat)
+      : undefined
   if (intent) leader.mind.intent = intent === 'Hold' ? undefined : intent
   const interval = formation === 'Column' ? 2 : formation === 'Hold' ? 0 : threat ? 4.6 : 3.4
   let addressed = false
@@ -241,6 +334,9 @@ function dispatch(b: Battle, leader: Unit) {
       point: slot,
       misheard: v !== leader && formation !== 'Hold' && roll < risk,
       intent,
+      ...(s.plan
+        ? { play: { intent: s.plan.intent, until: s.plan.until, point: s.plan.points.get(v.s.id) } }
+        : {}),
     }
   }
   if (addressed && s.pending) recordSignal(leader, b.time, s.pending, visual || s.listeners.length === 0)
@@ -313,6 +409,7 @@ function handleReplies(b: Battle, leader: Unit) {
       repeated: true,
       misheard: false,
       intent: order.intent,
+      play: order.play && { ...order.play, point: s.plan?.points.get(r.from) },
       due: b.time + 0.25 + d * 0.018 + leader.stress * 0.008 + reaction(v) * 0.5,
     }
   }
@@ -369,6 +466,13 @@ function receive(b: Battle, u: Unit, order: Direction) {
     s.status !== 'Linked' || s.order?.formation !== order.formation || s.order?.from !== order.from
   if (order.point) order.adjusted = adjustSlot(b, u, order.point)
   s.order = order
+  if (lifelike(b)) {
+    // The same call repeated is no new call. He carries on where he is.
+    const old = u.mind.play
+    const same = old && old.until === order.play?.until && old.intent === order.play.intent
+    // Nor does silence about it stop a man who is already on his way.
+    if (!same && !(old?.state === 'Started' && !order.play)) u.mind.play = order.play
+  }
   if (b.revision >= 63) {
     u.mind.intent =
       order.intent === 'Hold' || !order.intent
@@ -448,7 +552,27 @@ function followVeteran(b: Battle, u: Unit, nearby: Unit[]) {
   }
 }
 
+// The new man in charge says so once he knows the leader has fallen, has his
+// wits about him and has somebody near enough to hear it.
+function announceCommand(b: Battle, u: Unit) {
+  const news = u.mind.takingOver
+  if (!news) return
+  if (b.commander(u.side) !== u || b.time - news.at > 20) u.mind.takingOver = undefined
+  else if (
+    knownDown(u, news.from) &&
+    b.time >= u.squad.ready &&
+    b.time - u.lastThreat > 0.6 &&
+    b.units.some(
+      (v) => v !== u && v.side === u.side && !v.reserve && !knownDown(u, v.s.id) && distance(u, v) < 28,
+    )
+  ) {
+    u.mind.takingOver = undefined
+    speak(b, u, 'command')
+  }
+}
+
 export function updateSquad(b: Battle, u: Unit) {
+  if (lifelike(b)) announceCommand(b, u)
   if (!coordinated(b, u)) return
   const s = u.squad
   if (s.refusal && (!resisting(b, u) || knownDown(u, s.refusal.from))) {

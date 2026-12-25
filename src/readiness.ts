@@ -2,10 +2,11 @@ import { clear, distance, sight, type Point } from './arena'
 import { suppressing } from './combatRoles'
 import { impairment } from './care'
 import { underFire } from './firePressure'
-import { shelter, stops } from './cover'
+import { coverAt, shelter, stops } from './cover'
 import { beginReload, fullest } from './feed'
+import { pistolOut } from './ordnance'
 import { takingRefuge } from './human'
-import { weapons } from './model'
+import { lifelike, weapons } from './model'
 import { currentContact, type Contact } from './perception'
 import { note } from './psychology'
 import { interruptSupport, requestCover } from './team'
@@ -188,7 +189,7 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
     ? u.human.response?.kind === 'Fleeing'
       ? 'Flee'
       : 'Hide'
-    : u.reload || (needed && canSwap && !u.jam)
+    : u.reload || (needed && canSwap && !u.jam && !pistolOut(b, u))
       ? 'Reload'
       : !rounds && !u.ammo && c
         ? 'Empty'
@@ -225,7 +226,13 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
   }
   if (b.mode(u) === 'Hold') m.holdPoint ??= { x: u.x, y: u.y }
   else m.holdPoint = undefined
-  const run = purpose === 'Flee'
+  // A man who broke in the open runs, whether or not there is a wall to reach.
+  const run =
+    purpose === 'Flee' ||
+    (lifelike(b) &&
+      u.human.response?.kind === 'Broken' &&
+      !m.shelter &&
+      !coverAt(b, u, c ?? { x: u.x + (u.side ? -24 : 24), y: u.y }))
   const settled = !!u.cover && distance(u, u.cover) < 0.2
   // During a lull, judge nearby shelter from the direction of approach.
   // It is a terrain check only and never creates a sighting.
@@ -260,7 +267,7 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
       threat && !run
         ? shelter(b, u, true, c, false, fire?.exposedLimit ?? (purpose === 'Reload' ? 7 : 11), fire)
         : undefined
-    const point = stop?.point ?? (!fire && (escaping || !c) ? escape(b, u, c, run) : undefined)
+    const point = stop?.point ?? ((!fire || run) && (escaping || !c) ? escape(b, u, c, run) : undefined)
     if (point && (b.mode(u) !== 'Hold' || distance(m.holdPoint!, point) <= 5)) {
       u.cover = point
       u.path = stop?.via ? [stop.via, point] : [point]

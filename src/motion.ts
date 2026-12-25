@@ -1,8 +1,10 @@
+import { running } from './instinct'
 import { marchingEffort } from './momentum'
 import { footfall } from './footfalls'
 import { checkBump } from './attention'
 import { edge } from './attributes'
 import { climb as takeStairs, considerCorner, holdingDrill, openDoor } from './buildings'
+import { stanceProgress } from './body'
 import { onRubble } from './collapse'
 import { clear, distance, elevation, type Point } from './arena'
 import { impairment } from './care'
@@ -11,7 +13,7 @@ import { clamp } from './model'
 import { matchPace, spacedStep } from './spacing'
 import type { Battle, Unit } from './sim'
 
-function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
+function stride(b: Battle, u: Unit, p: Point, d: number, load: number, dash: boolean) {
   // Use the normal Advance pace for an assault push, including its fatigue cost.
   const mode = b.mode(u)
   const march = u.preparation?.pace
@@ -47,7 +49,10 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number) {
     ((u.eyes?.left ?? u.s.sight?.left ?? 0) >= 0.72 && (u.eyes?.right ?? u.s.sight?.right ?? 0) >= 0.72
       ? 0.55
       : 1) *
-    (u.stance === 'Prone' ? 0.2 : u.stance === 'Crouching' ? 0.62 : 1) *
+    (u.stance === 'Prone' ? 0.2 : u.stance === 'Crouching' ? 0.62 : dash ? 1.65 : 1) *
+    (u.mind.lifelike && u.previousStance === 'Prone' && u.stance !== 'Prone'
+      ? 0.15 + 0.85 * stanceProgress(u, b.time)
+      : 1) *
     (1 - clamp(grade, 0, 0.4)) *
     (mode === 'Advance' || pressing ? 1.23 : 1) *
     pace *
@@ -74,15 +79,20 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
     (0.65 + 0.35 * u.balance) *
     (1 - impairment(u, 'leg') * 0.4)
   const d = p ? distance(u, p) : 0
-  let speed = p && d > 0.001 ? Math.min(stride(b, u, p, d, load), Math.sqrt(2 * acceleration * d)) : 0
-  if (b.revision >= 42 && p && speed) {
+  const rush = u.mind.rush || running(b, u)
+  let speed =
+    p && d > 0.001
+      ? Math.min(stride(b, u, p, d, load, rush), Math.sqrt(2 * acceleration * d), rush ? 4.6 : Infinity)
+      : 0
+  if (b.revision >= 42 && p && speed && !rush) {
     // Backpedal to keep a threat in sight. Looking aside with the head alone
     // costs no speed. Braking still uses the normal acceleration budget.
     const forward = ((p.x - u.x) * Math.cos(u.face) + (p.y - u.y) * Math.sin(u.face)) / d
     const back = 1.05 + u.s.stats.Fitness * 0.025
     speed = Math.min(speed, back + Math.max(0, forward + 0.65) * 1.8)
   }
-  if (b.revision >= 44) {
+  if (b.revision >= 44 && rush) u.mind.pace = undefined
+  else if (b.revision >= 44) {
     u.mind.pace = p && speed ? matchPace(b, u, p, d, speed) : undefined
     if (u.mind.pace) speed = u.mind.pace.speed
   }
@@ -149,6 +159,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   const march = u.preparation?.pace
   const effort =
     (march === 'Conserve' ? 0.7 : march === 'Hustle' ? 1.3 : 1) *
+    (rush ? 2.2 : 1) *
     marchingEffort(b, u) *
     (step * 0.45 + climb * 1.9 + change * fraction * 0.056) *
     (1 + load * 0.045) *

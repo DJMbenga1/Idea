@@ -96,6 +96,8 @@ export function shareMagazine(b: Battle, u: Unit) {
 }
 
 export function beginReload(b: Battle, u: Unit, duration: number) {
+  // One pair of hands. The grenade goes first.
+  if (u.mind.throwing) return false
   if (u.reload || u.jam || u.down || u.reserve || (!u.inserted && b.revision < 38)) return false
   const next = fullest(u)
   if (!next || next.rounds <= (u.inserted?.rounds ?? 0)) return false

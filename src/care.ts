@@ -1,5 +1,8 @@
 import { fieldAid } from './identity'
+import { alone } from './habits'
 import { bond, takingRefuge } from './human'
+import { coverAt } from './cover'
+import { smokeBetween } from './ordnance'
 import { hazard, loyalty } from './resolve'
 import { stoodBy } from './convictions'
 import { rifleman, lostRole } from './rifleman'
@@ -14,8 +17,8 @@ import { collect, type Drag } from './evacuation'
 import { beginRescue, planRescue } from './extraction'
 import { speak } from './voice'
 import { note } from './psychology'
-import { clear, distance, type Point, type Terrain } from './arena'
-import { last, clamp } from './model'
+import { clear, distance, sight, type Point, type Terrain } from './arena'
+import { last, clamp, lifelike } from './model'
 import type { Limb, Part, Stance } from './body'
 import type { Unit, Battle } from './sim'
 import {
@@ -148,6 +151,29 @@ export function cancelAid(b: Battle, u: Unit) {
   u.nextAid = b.time + 2
   u.path = []
 }
+// Can he afford to turn his back? An enemy in plain view comes first, unless
+// a teammate, smoke or a wall takes care of him. Too much fear also decides it.
+export function exposedToEnemy(b: Battle, u: Unit, patient: Unit) {
+  if (
+    !lifelike(b) ||
+    b.plan.triageDrill ||
+    b.plan.mission.rescue ||
+    patient.convoyIndex != null ||
+    patient === u
+  )
+    return false
+  if (u.human.fear > (u.medic || u.trait === 'Protective' ? 60 : 55)) return true
+  if (u.mind.alone || alone(b, u)) return true
+  const support = u.mind.team.support
+  if (support != null && b.signals[support].task === 'Aid') return false
+  return u.mind.contacts.some(
+    (c) =>
+      c.visible &&
+      distance(u, c) < 40 &&
+      smokeBetween(b, u, c) > 0.5 &&
+      !(distance(u, patient) < 1.5 && coverAt(b, u, c)),
+  )
+}
 // Only a single volunteer may commit to a given patient. A kit is spent on completion.
 export function assess(b: Battle, u: Unit) {
   const now = b.time
@@ -183,7 +209,19 @@ export function assess(b: Battle, u: Unit) {
       : b.revision >= woundCareRevision
         ? helperNeedsCare(u, u.medic, u.traumaBag)
         : u.bleeding > 0.15
-  const self = hasDressing(u) && selfCare && now - u.woundTime > 1.65
+  // Nobody unpacks a dressing in front of a man with a rifle unless he is
+  // bleeding to death. First he wants something to hide behind.
+  const human = lifelike(b)
+  const seen = human && u.mind.contacts.some((c) => c.visible)
+  const watched =
+    human &&
+    (seen ||
+      u.mind.contacts.some(
+        (c) => now - c.at < 8 && c.cue !== 'Fallen' && sight(b.boxes, b.terrain, u, c, 0.6, 1.45),
+      ))
+  const wanted = hasDressing(u) && selfCare && now - u.woundTime > 1.65
+  const self = wanted && (!watched || u.blood < (seen ? 70 : 78))
+  if (wanted && !self && !u.cover) u.nextCover = Math.min(u.nextCover, now)
   const unsafe =
     danger < (protective ? 1.1 : 1.45) ||
     (u.target && distance(u, u.target) < (self ? 12 : protective ? 15 : 19))
@@ -207,7 +245,12 @@ export function assess(b: Battle, u: Unit) {
   } else if (canPull || canTreat) {
     for (const mate of b.units) {
       const crew = mate.convoyIndex != null
-      const reported = crew || now - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < 10
+      // A voice calling from behind a wall is enough to go and look.
+      const called = human && mate.down ? u.mind.heardDown.get(mate.s.id) : undefined
+      const reported =
+        crew ||
+        now - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < 10 ||
+        (!!called && now - called.at < 20 && distance(called, mate) < 3)
       if (
         mate.side !== u.side ||
         (!canPull && !hasDressing(u) && !hasDressing(mate)) ||
@@ -236,6 +279,7 @@ export function assess(b: Battle, u: Unit) {
       const d = distance(u, mate)
       if (b.units.some((v) => !v.down && v.aid?.patient === mate)) continue
       const pull = canPull && !crew ? planRescue(b, u, mate) : undefined
+      if (!pull && !crew && exposedToEnemy(b, u, mate)) continue
       if (!pull && (!canTreat || (!hasDressing(u) && !hasDressing(mate)))) continue
       if (
         !pull &&
@@ -375,7 +419,8 @@ export function treat(b: Battle, u: Unit, dt: number) {
     u.stress > 58 ||
     u.stunnedUntil > b.time ||
     b.time - u.lastThreat < 0.55 ||
-    (u.target && distance(u, u.target) < 9)
+    (u.target && distance(u, u.target) < 9) ||
+    (patient !== u && exposedToEnemy(b, u, patient))
   ) {
     cancelAid(b, u)
     return false
@@ -412,7 +457,12 @@ export function treat(b: Battle, u: Unit, dt: number) {
   u.moving = false
   u.velocity.x = u.velocity.y = 0
   u.state = self ? 'Self-aid' : 'Treating ' + last(patient.s)
-  changeStance(u, self && u.stance === 'Prone' ? 'Prone' : 'Crouching', b.time, b.terrain)
+  changeStance(
+    u,
+    self && (u.stance === 'Prone' || (lifelike(b) && !u.cover)) ? 'Prone' : 'Crouching',
+    b.time,
+    b.terrain,
+  )
   aid.elapsed += dt
   if (b.revision >= 14 && aid.elapsed >= (aid.pressureDelay ?? 0.4) && !patient.compression) {
     patient.compression = u

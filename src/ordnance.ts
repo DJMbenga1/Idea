@@ -1,8 +1,9 @@
+import { roll } from './instinct'
 import { alarm } from './human'
-import { note } from './psychology'
+import { experience, note } from './psychology'
 import { fileBoxes, altitude, clear, distance, sight, type Box, type Point } from './arena'
 import { eyeHeight, gaze } from './body'
-import { clamp, weapons } from './model'
+import { lifelike, clamp, weapons } from './model'
 import type { Wound } from './care'
 import type { Limb } from './body'
 import { missing } from './body'
@@ -93,7 +94,14 @@ export type Flying = {
   kind: 'frag' | 'smoke'
   from: number
   side: number
+  // When it left the hand, when each man could first understand it, and the
+  // first shout on either side.
+  born?: number
+  seen?: Map<number, number>
+  called?: ((Point & { at: number }) | undefined)[]
 }
+// An arm going back. The throw comes at the end of it.
+export type Throw = { at: Point; kind: 'frag' | 'smoke'; since: number; due: number; why: string }
 
 export type BlastMark = Point & { time: number; radius: number }
 export type SmokeCloud = Point & { radius: number; until: number }
@@ -129,6 +137,10 @@ export function drawSidearm(b: Battle, u: Unit) {
   u.drawn = 'sidearm'
   u.reload = 0
   u.burst = 0
+  if (lifelike(b)) {
+    u.aimed = 0
+    u.cool = Math.max(u.cool, 0.9)
+  }
   if (u.sideMag <= 0) reloadSidearm(u)
   note(
     b,
@@ -140,6 +152,11 @@ export function drawSidearm(b: Battle, u: Unit) {
   b.log(b.name(u) + ' · Sidearm drawn · ' + sidearmOf(u.sidearm!.model).name, 'neutral', u)
   u.state = 'Drawing sidearm'
   return true
+}
+
+// Both hands are on the pistol and the danger is close. The rifle waits.
+export function pistolOut(b: Battle, u: Unit) {
+  return lifelike(b) && u.drawn === 'sidearm' && sidearmReady(u) && b.time - u.mind.closeThreatAt < 1.5
 }
 
 export function holsterSidearm(u: Unit) {
@@ -164,6 +181,9 @@ export function activeWeapon(u: Unit) {
   }
   return undefined
 }
+
+// Typical error of a throw, in metres.
+const throwSpread = (range: number) => 0.3 + 0.035 * range
 
 function knownMate(b: Battle, u: Unit, v: Unit) {
   if (u.mind.allies.some((a) => a.id === v.s.id)) return true
@@ -205,8 +225,23 @@ function throwAt(b: Battle, u: Unit, target: Point, kind: 'frag' | 'smoke') {
     (kind === 'frag' ? 2.4 : 1.6) *
     (1.15 - u.s.stats.Marksmanship * 0.02) *
     (b.revision >= lastingRevision && lostArm(u) ? 1.55 : 1)
-  const tx = target.x + scatter
-  const ty = target.y + (b.rng() - 0.5) * 1.8
+  let tx = target.x + scatter
+  let ty = target.y + (b.rng() - 0.5) * 1.8
+  if (lifelike(b)) {
+    // Misses grow with the distance, mostly long or short, and the thing
+    // rolls on a little after it lands.
+    const angle = Math.atan2(target.y - u.y, target.x - u.x)
+    const spread =
+      throwSpread(distance(u, target)) *
+      (u.stress > 45 || !u.target ? 1.3 : 1) *
+      (u.stance === 'Prone' ? 1.5 : 1) *
+      (b.revision >= lastingRevision && lostArm(u) ? 1.55 : 1)
+    const wobble = () => (b.rng() + b.rng() + b.rng() - 1.5) * 2 * spread
+    const long = wobble() + 0.5 + b.rng(),
+      wide = wobble() * 0.6
+    tx = target.x + Math.cos(angle) * long - Math.sin(angle) * wide
+    ty = target.y + Math.sin(angle) * long + Math.cos(angle) * wide
+  }
   const flight = 0.85 + distance(u, { x: tx, y: ty }) * 0.035
   b.ordnance.flying.push({
     x: u.x,
@@ -217,6 +252,7 @@ function throwAt(b: Battle, u: Unit, target: Point, kind: 'frag' | 'smoke') {
     kind,
     from: u.s.id,
     side: u.side,
+    ...(lifelike(b) ? { born: b.time, seen: new Map<number, number>() } : {}),
   })
   u.nextThrow = b.time + 4.5
   u.lastThrow = b.time
@@ -240,13 +276,43 @@ export function considerKit(b: Battle, u: Unit) {
   const target = u.target && !u.target.down ? u.target : undefined
   const range = target ? distance(u, target) : Infinity
 
-  if (rifleDry(u) && sidearmReady(u) && (target || b.time - u.lastThreat < 3)) drawSidearm(b, u)
+  if (lifelike(b)) {
+    // The pistol is for a dead rifle and a close enemy. The rifle is seen to
+    // when the danger has passed, and a working rifle always comes first.
+    let threat = range
+    for (const c of u.mind.contacts)
+      if ((c.visible || b.time - c.at < 2) && c.cue !== 'Fallen')
+        threat = Math.min(threat, distance(u, c))
+    if (threat < 15) u.mind.closeThreatAt = b.time
+    const nearlyLoaded = u.reload > 0 && u.reload < (threat < 8 ? 0.8 : 1.4)
+    if (rifleDry(u) && sidearmReady(u) && threat < 15 && !nearlyLoaded) {
+      if (u.drawn !== 'sidearm' || u.reload) u.swap = undefined
+      u.reload = 0
+      drawSidearm(b, u)
+    } else if (u.drawn === 'sidearm' && !rifleDry(u)) {
+      holsterSidearm(u)
+      u.cool = Math.max(u.cool, 0.6)
+    }
+  } else if (rifleDry(u) && sidearmReady(u) && (target || b.time - u.lastThreat < 3)) drawSidearm(b, u)
   else if (target && range < 8 && sidearmReady(u)) drawSidearm(b, u)
   else if (u.drawn === 'sidearm' && !rifleDry(u) && range > 14) holsterSidearm(u)
+
+  if (u.mind.throwing) return finishThrow(b, u, u.mind.throwing)
+
+  // Finish the burst first. One pair of hands.
+  if (lifelike(b) && (u.suppression || u.burst || u.reload > 0)) return false
 
   const modern = b.revision >= blastRevision
   if (b.time < u.nextThrow || u.stress > (modern ? 84 : 62)) return false
   if (b.units.some((v) => v.side === u.side && v !== u && b.time - v.lastThrow < (modern ? 4 : 8)))
+    return false
+  // Somebody close by already has his arm back.
+  if (
+    lifelike(b) &&
+    b.units.some(
+      (v) => v.side === u.side && v !== u && !v.down && v.mind.throwing && distance(u, v) < 30,
+    )
+  )
     return false
 
   if (modern && throwFrag(b, u)) return true
@@ -256,10 +322,13 @@ export function considerKit(b: Battle, u: Unit) {
     target &&
     range > 11 &&
     range < (b.revision >= lastingRevision ? throwReach(u, 36) : 36) &&
-    (u.pinned || b.mode(u) === 'Withdraw' || (u.advancing && range > 16)) &&
+    (lifelike(b)
+      ? smokeHelps(b, u, target)
+      : u.pinned || b.mode(u) === 'Withdraw' || (u.advancing && range > 16)) &&
     friendsClear(b, u, target, 3)
   ) {
     const mid = { x: (u.x + target.x) / 2, y: (u.y + target.y) / 2 }
+    if (lifelike(b)) return windUp(b, u, mid, 'smoke', 'Screen the crossing')
     u.smokes--
     throwAt(b, u, mid, 'smoke')
     return true
@@ -298,12 +367,83 @@ export function considerKit(b: Battle, u: Unit) {
 // tried, or at once when the thrower is pinned or the rifle cannot fire.
 // The landing point stays clear of teammates, including throw scatter.
 function knownBurst(b: Battle, u: Unit) {
+  // Throw at what he saw and where he saw it. The man may have moved on.
+  if (lifelike(b))
+    return u.mind.contacts
+      .filter((c) => c.expires > b.time && b.time - c.at < 4.5 && c.id != null && c.cue !== 'Fallen')
+      .sort((a, c) => distance(u, a) - distance(u, c))[0]
   if (u.target && !u.target.down && !u.target.reserve) return u.target
   const seen = u.mind.contacts
     .filter((c) => c.expires > b.time && b.time - c.at < 6 && c.id != null)
     .sort((a, c) => distance(u, a) - distance(u, c))[0]
   if (!seen) return
   return b.units.find((v) => v.s.id === seen.id && !v.down && !v.reserve) ?? seen
+}
+
+// Pull the pin, get the arm back, throw. The rifle is out of the fight for
+// that long, and a hit or a duck ends it.
+function windUp(b: Battle, u: Unit, at: Point, kind: Throw['kind'], why: string) {
+  const time = 0.9 + 0.3 * roll(b, u, b.tick) + (1 - experience(u)) * 0.2
+  u.mind.throwing = {
+    at: { x: at.x, y: at.y, lift: at.lift },
+    kind,
+    since: b.time,
+    due: b.time + time,
+    why,
+  }
+  u.burst = u.aimed = 0
+  u.path = []
+  u.state = kind === 'frag' ? 'Readying grenade' : 'Readying smoke'
+  return true
+}
+
+function finishThrow(b: Battle, u: Unit, act: Throw) {
+  const frag = act.kind === 'frag'
+  if (u.woundTime >= act.since || b.time - act.due > 0.5 || !(frag ? u.frags : u.smokes)) {
+    u.mind.throwing = undefined
+    u.nextThrow = Math.max(u.nextThrow, b.time + 2)
+    return false
+  }
+  u.state = frag ? 'Readying grenade' : 'Readying smoke'
+  if (b.time < act.due) return true
+  u.mind.throwing = undefined
+  if (!friendsClear(b, u, act.at, frag ? 12 : 3)) return false
+  if (frag) u.frags--
+  else u.smokes--
+  throwAt(b, u, act.at, act.kind)
+  if (!frag) awaitSmoke(b, u, act.at)
+  if (frag) note(b, u, 'Judgment', 'Grenade', act.why + '. Teammates are clear of the burst.')
+  return true
+}
+
+// The thrower and the men who saw it go wait for it to build, then use it.
+function awaitSmoke(b: Battle, u: Unit, at: Point) {
+  const due = b.ordnance.flying.at(-1)?.due ?? b.time
+  for (const v of b.units) {
+    if (v.side !== u.side || v.down || v.reserve) continue
+    if (v !== u && (distance(v, u) > 22 || !knownMate(b, v, u))) continue
+    v.mind.smokeAt = due + 1.2
+    v.mind.smoke = { x: at.x, y: at.y }
+  }
+}
+
+// Smoke is worth throwing when somebody is shooting and there is ground to
+// cross behind it.
+function smokeHelps(b: Battle, u: Unit, target: Point) {
+  if (!u.pinned && b.time - u.lastThreat > 6) return false
+  const way = u.path[0] ?? u.goal
+  const length = Math.max(0.1, distance(u, way))
+  const step = Math.min(1, 7 / length)
+  const p = { x: u.x + (way.x - u.x) * step, y: u.y + (way.y - u.y) * step }
+  const cloud = { x: (u.x + target.x) / 2, y: (u.y + target.y) / 2 }
+  const dx = p.x - target.x,
+    dy = p.y - target.y
+  const t = clamp(
+    ((cloud.x - target.x) * dx + (cloud.y - target.y) * dy) / Math.max(0.01, dx * dx + dy * dy),
+    0,
+    1,
+  )
+  return Math.hypot(target.x + dx * t - cloud.x, target.y + dy * t - cloud.y) < 7
 }
 
 function throwFrag(b: Battle, u: Unit) {
@@ -316,12 +456,15 @@ function throwFrag(b: Battle, u: Unit) {
   // Stopping in the open to throw makes the thrower an easy shot.
   if (u.moving && !u.cover && !u.pinned) return false
   const grouped = groupedContacts(u, mark)
-  const covered = 'cover' in mark && !!mark.cover
   const blocked = !sight(b.boxes, b.terrain, u, mark, 1.4, 1.1)
+  // Head and shoulders over a wall: only his own eyes can tell.
+  const covered = lifelike(b)
+    ? !blocked && !sight(b.boxes, b.terrain, u, mark, 1.4, 0.4)
+    : 'cover' in mark && !!mark.cover
   const hardTarget = grouped >= 2 || covered || blocked
   const ready = u.pinned || rifleDry(u) || u.shots >= 3
   if (!ready || (!hardTarget && !u.pinned && !rifleDry(u))) return false
-  if (!friendsClear(b, u, mark, 12)) return false
+  if (!friendsClear(b, u, mark, lifelike(b) ? 12 + throwSpread(range) * 2 : 12)) return false
   const why = blocked
     ? 'Shot blocked'
     : grouped >= 2
@@ -331,6 +474,7 @@ function throwFrag(b: Battle, u: Unit) {
         : u.pinned
           ? 'Pinned, grenade out'
           : 'Rifle cannot fire'
+  if (lifelike(b)) return windUp(b, u, mark, 'frag', why)
   u.frags--
   throwAt(b, u, mark, 'frag')
   note(b, u, 'Judgment', 'Grenade', why + '. Teammates are clear of the burst.')
@@ -515,6 +659,16 @@ export function detonate(b: Battle, at: Point, from: Unit | undefined, radius: n
       if (d < radius + 10) {
         u.stress = clamp(u.stress + (radius + 10 - d) * 1.6)
         alarm(u, 8)
+      }
+      if (lifelike(b) && d < radius + 14 && !u.down) {
+        // Everybody near an explosion ducks, though not all at once.
+        const near = 1 - (d - radius) / 14
+        const down = b.time + (0.5 + 1.1 * near) * (1.2 - 0.5 * experience(u))
+        u.duckUntil = Math.max(u.duckUntil, down)
+        if (d < radius + 6 || sight(b.boxes, b.terrain, u, at, 1.4, 0.4)) u.mind.blastUntil = down
+        u.burst = 0
+        u.aimed *= 0.3
+        u.nextThink = Math.min(u.nextThink, b.time + 0.12 + 0.25 * roll(b, u, b.tick))
       }
       continue
     }
@@ -704,7 +858,9 @@ export function advanceOrdnance(b: Battle, dt: number) {
       b.ordnance.smoke.push({ x: shot.tx, y: shot.ty, radius: 7.5, until: b.time + 18 })
       b.log('Smoke · screen laid', 'neutral')
     } else {
-      detonate(b, { x: shot.tx, y: shot.ty }, thrower, 6.5, 1.55)
+      // Throws scatter and men dodge, so the burst itself carries farther.
+      if (lifelike(b)) detonate(b, { x: shot.tx, y: shot.ty }, thrower, 7.4, 1.75)
+      else detonate(b, { x: shot.tx, y: shot.ty }, thrower, 6.5, 1.55)
     }
   }
   b.ordnance.flying = b.ordnance.flying.filter((g) => g.due > b.time)
@@ -719,6 +875,8 @@ export function advanceOrdnance(b: Battle, dt: number) {
     for (const u of b.units) {
       if (u.dead || u.reserve || u.evacuatedAt != null) continue
       if (distance(u, fire) > fire.radius) continue
+      // The floor between keeps him out of the flames.
+      if (lifelike(b) && !!u.lift !== !!fire.lift) continue
       if (burned?.has(u.s.id)) continue
       burned?.add(u.s.id)
       u.stress = clamp(u.stress + dt * 9)

@@ -1,3 +1,13 @@
+import {
+  alreadyWeighed,
+  beenThere,
+  desperation,
+  pauseBeforeLeg,
+  rememberStop,
+  stepsBack,
+  waitsForPartner,
+} from './habits'
+import { lifelike } from './model'
 import { underFire, type FirePressure } from './firePressure'
 import { stuckBarrel } from './posture'
 import { breachAvailable } from './demolition'
@@ -6,6 +16,7 @@ import { integrityAt } from './destruction'
 import { clear, distance, radius, sight, inside, type Box, type Point } from './arena'
 import { certainty, currentContact, experience } from './perception'
 import { projected, relevance } from './memory'
+import { smokeBetween } from './ordnance'
 import type { Battle, Unit } from './sim'
 
 export const coverNames = {
@@ -63,6 +74,10 @@ export function stops(u: Unit, box: Box, primary: Point, reach: number): Point[]
   ]
 }
 
+// Nobody takes shelter beside a blaze.
+const burning = (b: Battle, p: Point) =>
+  lifelike(b) && b.ordnance.fires.some((f) => f.until > b.time && distance(f, p) < f.radius + 1.2)
+
 // Before contact, bound toward the assigned lane. A line from the far side
 // of the objective is a terrain test only. It never enters sensory memory.
 function approachCover(b: Battle, u: Unit, lane: Point) {
@@ -79,6 +94,7 @@ function approachCover(b: Battle, u: Unit, lane: Point) {
       const progress = remaining - distance(p, u.goal)
       if (
         length > reach ||
+        burning(b, p) ||
         progress < 2 ||
         length - progress > 2.8 ||
         !b.bounds.contains(p) ||
@@ -95,12 +111,13 @@ function approachCover(b: Battle, u: Unit, lane: Point) {
       // Rounding a wall can increase straight-line distance to the checkpoint.
       // Don't scout the same stop again on the way out of that dead end.
       if (
-        b.plan.operation?.revision &&
+        (b.plan.operation?.revision || lifelike(b)) &&
         u.mind.coverGoal === u.goal &&
         u.mind.lastStop &&
         distance(p, u.mind.lastStop) < 2.5
       )
         continue
+      if (beenThere(b, u, p)) continue
       const weak = box.kind === 'wood' || box.kind === 'tree' || (integrityAt(box, p) ?? Infinity) < 1
       const view = sight(b.boxes, b.terrain, p, axis, 1.64, 1.3)
       const factors = {
@@ -157,11 +174,26 @@ function exposedAdvance(b: Battle, u: Unit, destination: Point) {
     if (!c.visible && b.time - c.at > 2.5) continue
     const weight = certainty(c, b.time)
     for (const t of [0.25, 0.6, 1]) {
-      if (sight(b.boxes, b.terrain, along(u, next, end * t), c, 1.35, 1.45)) exposure += weight / 3
+      const p = along(u, next, end * t)
+      if (sight(b.boxes, b.terrain, p, c, 1.35, 1.45))
+        exposure += (weight / 3) * (lifelike(b) ? smokeBetween(b, p, c) : 1)
     }
     if (exposure >= 1.5) return 1.5
   }
-  return exposure
+  if (!lifelike(b)) return exposure
+  // He was shot at along this line a moment ago. Nobody has to be in sight
+  // for it to matter.
+  const memory = b.mode(u) === 'Advance' ? 5 : 10
+  let warned = 0
+  for (const lane of u.mind.lanes) {
+    const fade = 1 - (b.time - lane.at) / memory
+    if (fade <= 0) continue
+    const seen = [0.25, 0.6, 1].filter((t) =>
+      sight(b.boxes, b.terrain, along(u, next, end * t), lane, 1.35, 1.45),
+    ).length
+    warned = Math.max(warned, (fade * seen) / 3)
+  }
+  return Math.min(1.5, Math.max(exposure, warned))
 }
 
 type Approach = { fresh: boolean; danger: boolean; urgent: boolean; lane: Point }
@@ -210,7 +242,10 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     if (mode === 'Hold') m.holdPoint ??= { x: u.x, y: u.y }
     else m.holdPoint = undefined
     if (threat && m.primary !== m.lastFocus) u.nextCover = now
-    if (u.cover && m.shelter && distance(u, u.cover) < 0.2) m.lastStop = { ...u.cover, at: now }
+    if (u.cover && m.shelter && distance(u, u.cover) < 0.2) {
+      m.lastStop = { ...u.cover, at: now }
+      rememberStop(b, u)
+    }
   }
   if (fire) {
     const safe = coverAt(b, u, fire.bearing)
@@ -245,12 +280,15 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     !t.requests.length &&
     !b.plan.triageDrill &&
     !b.plan.mission.rescue &&
+    !(m.alone && !m.pressOn) &&
     !breachAvailable(b, u)
   if (u.cover) {
     const normal = (mode === 'Advance' ? 0.55 : 1.15) + (u.slot % 3) * 0.18
     const pause = b.revision >= 35 ? observationTime(u, normal, b.revision) : normal
     const busy = b.revision >= 35 && (u.reload > 0 || (m.watch?.ally != null && m.watch.until > now))
-    const checked = !busy && m.settledAt >= 0 && now - m.settledAt >= pause
+    const looked = lifelike(b) && scout ? pauseBeforeLeg(b, u, pause, urgent) : pause
+    const waiting = lifelike(b) && scout && waitsForPartner(b, u, urgent)
+    const checked = !busy && !waiting && m.settledAt >= 0 && now - m.settledAt >= looked
     const changed = tactical && (retiring || (m.coverGoal && m.coverGoal !== u.goal))
     const invalid =
       m.shelter &&
@@ -260,12 +298,12 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     if (
       (fire &&
         (!m.shelter ||
-          (u.pinned && distance(u, u.cover) > 2.5) ||
+          (u.pinned && distance(u, u.cover) > (lifelike(b) ? 8 : 2.5)) ||
           (distance(u, u.cover) > fire.exposedLimit && fire.at >= m.evaluatedAt))) ||
       (!axis && (!scout || !m.shelter || checked)) ||
       changed ||
       invalid ||
-      now >= u.leaveAt ||
+      (now >= u.leaveAt && !m.lingering) ||
       !clear(b.boxes, u.cover, u.cover, 0, 0.38)
     ) {
       u.cover = undefined
@@ -284,12 +322,20 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
   if (!committed && !u.aid && (!u.pinned || fire) && !u.cover && now >= u.nextCover) {
     if (fire) {
       u.nextCover = now + 0.45
-      candidate = shelter(b, u, true, threat, false, u.pinned ? 2.5 : 9, fire)
+      const low = desperation(b, u)
+      if (low) fire.exposedLimit = Math.max(fire.exposedLimit, Math.min(12, 5 + low))
+      const reach = u.pinned ? Math.min(8, 2.5 + low) : Math.min(14, 9 + low)
+      candidate = shelter(b, u, true, threat, false, reach, fire)
+    } else if (threat && !danger && alreadyWeighed(b, u, threat)) {
+      u.nextCover = now + 0.5
     } else if (threat && (!tactical || (!retiring && (threat.visible || fresh || danger)))) {
       u.nextCover = now + (danger ? 0.52 : 1.05)
       candidate = shelter(b, u, danger, threat)
+      if (candidate && stepsBack(b, u, threat, candidate.point)) candidate = undefined
     } else if (
       scout &&
+      // Far out and nothing heard yet: walk on in file.
+      !(lifelike(b) && m.threatSince < 0 && distance(u, b.center) > 45) &&
       (distance(u, b.center) > radius || b.plan.elimination) &&
       distance(u, u.goal) > 4
     ) {
@@ -333,7 +379,10 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     candidate = shelter(b, u, false, threat, true)
   }
   const exposed =
-    tactical && mode !== 'Hold' && threat && (threat.visible || fresh || now - u.lastThreat < 2.3)
+    tactical &&
+    mode !== 'Hold' &&
+    ((threat && (threat.visible || fresh || now - u.lastThreat < 2.3)) ||
+      (!urgent && lifelike(b) && m.lanes.some((l) => now - l.at < 10)))
       ? exposedAdvance(b, u, t.leg?.point ?? lane)
       : 0
   return { point: candidate?.point ?? u.cover, candidate, exposed, scout, threat }
@@ -416,6 +465,7 @@ export function shelter(
         p.lift = u.lift
       }
       if (distance(u, p) > reach || !b.bounds.contains(p)) continue
+      if (burning(b, p)) continue
       if (tactical) {
         const { holdPoint, lastStop } = u.mind
         if (holdPoint && distance(holdPoint, p) > 5) continue
