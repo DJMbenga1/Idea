@@ -5,7 +5,7 @@ import { stations } from './liaison'
 import { Insignia } from './liaisonTelex'
 import { buildingCost, bunks, finderCost } from './management'
 import { bonusText } from './bonus'
-import { cash, date, last, rank, type Mission, type Plan } from './model'
+import { cash, date, last, rank, rate, type Mission, type Plan } from './model'
 import type { UI } from './ui'
 import { finalMission } from './world'
 import {
@@ -37,7 +37,7 @@ export function CampaignGoal({ ui }: { ui: UI }) {
           ? '[9] Campaign record · Free play'
           : side
             ? '[3] Review ' + finalOrders[side].name
-            : '[3] Final operation · Rank 5 + 50% influence for one client'}{' '}
+            : '[3] Rank 5 + 50% influence for one client'}{' '}
         ↗
       </span>
     </button>
@@ -51,29 +51,29 @@ export function WarBoard({ ui }: { ui: UI }) {
   const members = strength(c)
   const cost = payroll(c)
   const trainees = c.team.filter((s) => !c.files[s.id].elite).sort((a, b) => b.ops - a.ops)
-  const candidate = trainees.find((s) => !eliteRequirement(s, c.files[s.id])) ?? trainees[0]
+  const candidate = trainees.find((s) => !eliteRequirement(s, c.files[s.id]))
+  const ready = rank(c.rep) >= 3 && !c.management.directionFinder
+  const tasks = members < maxTeam || c.funds < cost || candidate || ready
   return (
     <section className="panel warBoard" aria-label="Campaign progress">
       <div className="warHeadline">
         {c.verdict ? (
           <button onClick={() => ui.go('Reports')}>Free play · {c.verdict.winner} won the war ↗</button>
         ) : (
-          <strong>Decide who governs Drevnik · Win a final operation</strong>
+          <strong>Decide who governs Drevnik</strong>
         )}
         <span>
-          {c.rep} rep · {nextRank(c.rep)}
+          {c.rep} rep{c.rep < finalRep && ' · ' + nextRank(c.rep)}
         </span>
       </div>
-      {!c.verdict && (
-        <p>
-          Reach rank 5 ({finalRep} rep) and 50% influence for one client. Each district they hold removes
-          one opponent from the final battle.
-        </p>
+      {!c.verdict && !final && (
+        <p>The final operation needs {c.rep < finalRep && 'rank 5 and '}50% influence for one client.</p>
       )}
       <div className="warSides">
         {factions.map((side) => {
           const { influence, tier, held, arsenal } = progressAt(c, side)
           const next = gearNames(side, tier, tier + 1)[0]
+          const pay = rate(c.standing[side])
           return (
             <div key={side}>
               <div className="warSide" style={{ color: stations[side].color }}>
@@ -81,12 +81,19 @@ export function WarBoard({ ui }: { ui: UI }) {
                 <strong>
                   {side} · {share(influence)}
                 </strong>
-                <span>{held}/4 districts</span>
+                <span title="Each removes one opponent from the final battle">{held}/4 districts</span>
               </div>
-              {!c.verdict && <p>{finalOrders[side].aim}</p>}
-              <button onClick={() => ui.gear(side)}>
-                Gear {tier}/4 · {next ? 'Next ' + next + ' ' + gearProgress(arsenal) : 'Full access'} ↗
-              </button>
+              <div className="warTerms">
+                <button onClick={() => ui.gear(side)}>
+                  Gear {tier}/4 · {next ? 'Next ' + next + ' ' + gearProgress(arsenal) : 'Full access'} ↗
+                </button>
+                {pay !== 0 && (
+                  <span className={pay > 0 ? 'green' : 'red'}>
+                    {pay > 0 ? '+' : '−'}
+                    {Math.abs(pay)}% pay
+                  </span>
+                )}
+              </div>
             </div>
           )
         })}
@@ -98,8 +105,7 @@ export function WarBoard({ ui }: { ui: UI }) {
               Final operation · {final.client} / {final.name}
             </b>
             <p>
-              {final.task} · {final.location} · {cash(final.pay)}. Win for {final.client} or keep taking
-              other contracts.
+              {finalOrders[final.client].aim} {final.location} · {cash(final.pay)}
             </p>
           </div>
           <button className="primary" onClick={() => ui.brief(final)}>
@@ -107,65 +113,57 @@ export function WarBoard({ ui }: { ui: UI }) {
           </button>
         </div>
       )}
-      <div className="warCompany">
-        <button onClick={() => ui.go(members < beds ? 'Recruitment' : 'Personnel')}>
-          {members}/{beds} bunks · {members < beds ? 'Recruit' : 'View roster'} ↗
-        </button>
-        {beds < maxTeam && (
-          <button onClick={ui.depot}>
-            Expand to {Math.min(beds + 4, maxTeam)} · {cash(buildingCost(c, 'Quarters'))} ↗
-          </button>
-        )}
-        <button onClick={() => ui.go('Finances')} title="See the seven-day forecast without deployments">
-          {c.funds < cost ? (
-            <span className="red">Rest day · Short {cash(cost - c.funds)}</span>
+      {tasks && (
+        <div className="warCompany">
+          {members < beds ? (
+            <button onClick={() => ui.go('Recruitment')}>
+              {members}/{beds} bunks · Recruit ↗
+            </button>
           ) : (
-            'Payroll ' + cash(cost) + '/day'
-          )}{' '}
-          ↗
-        </button>
-        <button
-          onClick={() => (candidate ? ui.profile(candidate.id, 'Development') : ui.go('Personnel'))}
-        >
-          {c.team.length - trainees.length} elite ·{' '}
-          {candidate
-            ? last(candidate) +
-              ' · ' +
-              (eliteRequirement(candidate, c.files[candidate.id]) || 'Designate elite')
-            : 'Personnel'}{' '}
-          ↗
-        </button>
-        <button onClick={() => (c.management.directionFinder ? ui.armory() : ui.depot())}>
-          {c.management.directionFinder
-            ? 'Direction finder · Issue two radios'
-            : 'Direction finder · ' + (rank(c.rep) < 3 ? 'Rank 3' : cash(finderCost))}{' '}
-          ↗
-        </button>
-      </div>
+            beds < maxTeam && (
+              <button onClick={ui.depot}>
+                Bunks full · Expand · {cash(buildingCost(c, 'Quarters'))} ↗
+              </button>
+            )
+          )}
+          {c.funds < cost && (
+            <button onClick={() => ui.go('Finances')}>
+              <span className="red">Payroll short {cash(cost - c.funds)} ↗</span>
+            </button>
+          )}
+          {candidate && (
+            <button onClick={() => ui.profile(candidate.id, 'Development')}>
+              Designate {last(candidate)} elite ↗
+            </button>
+          )}
+          {ready && <button onClick={ui.depot}>Direction finder · {cash(finderCost)} ↗</button>}
+        </div>
+      )}
     </section>
   )
 }
 
 export function Stakes({ ui, m, plan }: { ui: UI; m: Mission; plan?: Plan }) {
   const { c } = ui
+  if (m.finale)
+    return (
+      <div className="stakes">
+        <p className="gold">
+          <b>Win the war for {m.client}.</b> {m.story} Defeat leaves the war open.
+        </p>
+      </div>
+    )
   const win = forecastWin(c, m)
   const before = progressAt(c, m.client)
-  const next = gearNames(m.client, before.tier, before.tier + 1)[0]
   return (
     <div className="stakes">
-      {m.finale && (
-        <p className="gold">
-          <b>Final operation · Win the war for {m.client}.</b> {m.story} Defeat leaves the war open.
-        </p>
-      )}
       <b style={{ color: stations[m.client].color }}>
         On victory · {m.client} {share(before.influence)} → at least {share(win.influence)}
       </b>
       <p>
-        +{win.rep} rep · {win.territorial ? win.held + '/4 districts held' : 'Control unchanged'}
-        {win.unlocks.length > 0
-          ? ' · Unlock ' + win.unlocks.join(', ')
-          : next && ' · ' + next + ' ≥ ' + gearProgress(win.arsenal)}
+        +{win.rep} rep
+        {win.held > before.held && ' · ' + win.held + '/4 districts held'}
+        {win.unlocks.length > 0 && ' · Unlock ' + win.unlocks.join(', ')}
       </p>
       {m.bonus && (
         <p>
@@ -187,15 +185,17 @@ export function WarReturn({ ui, report }: { ui: UI; report: Report }) {
   const unlocked = gearNames(m.client, before.tier, after.tier)
   const next = gearNames(m.client, after.tier, after.tier + 1)[0]
   const current = ui.c.day === report.day + 1
+  const changes = [
+    before.held !== after.held && 'Districts ' + before.held + ' → ' + after.held,
+    after.rep < finalRep && nextRank(after.rep),
+  ].filter(Boolean)
   return (
     <section className="panel warReturn">
       <div>
         <b style={{ color: stations[m.client].color }}>
           {m.client} influence · {share(before.influence)} → {share(after.influence)}
         </b>
-        <span>
-          Districts {before.held} → {after.held} · {after.rep} rep · {nextRank(after.rep)}
-        </span>
+        {changes.length > 0 && <span>{changes.join(' · ')}</span>}
         {m.finale && current && report.outcome !== 'Secured' && (
           <p className="gold">
             The war continues.{' '}
@@ -240,15 +240,14 @@ export function Epilogue({ ui }: { ui: UI }) {
           residents were displaced.
         </p>
         <div className="warLedger" aria-label="Paid contracts by client">
-          {factions.map((side) => (
-            <span key={side} style={{ color: stations[side].color }}>
-              {side} · {v.paid[side]} paid
-            </span>
-          ))}
+          {factions
+            .filter((side) => v.paid[side])
+            .map((side) => (
+              <span key={side} style={{ color: stations[side].color }}>
+                {side} · {v.paid[side]} paid
+              </span>
+            ))}
         </div>
-        <small>
-          The result is permanent. You can keep this company and take contracts in free play.
-        </small>
       </div>
       <div>
         <label>Service roll · Deployments at ceasefire</label>

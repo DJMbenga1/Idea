@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { counsel, counsellingCost, type Company } from './campaign'
 import { hasBurden, listener, rest, talk } from './aftercare'
 import { memberById, personality, type File, type Tour } from './career'
-import { personalVoice } from './personalVoices'
 import {
   nameOf,
   responseToFire,
@@ -17,7 +16,9 @@ import {
 } from './outlook'
 import { distressManner } from './identity'
 import { cash, date, last, timecode, type Soldier } from './model'
-import { dimensions, reputation, signed } from './social'
+import { reputation } from './social'
+import { outlookNotes, plain, said } from './fileNotes'
+import { Recent } from './recent'
 import type { UI } from './ui'
 import './outlookFile.css'
 
@@ -42,7 +43,7 @@ function Watch({ ui, s, t, e }: { ui: UI; s: Soldier; t: Tour; e: Recall }) {
   )
 }
 
-function Recovery({ s, ui, f, active, topic }: Props & { topic?: Trace }) {
+function Recovery({ s, ui, f, topic }: Props & { topic?: Trace }) {
   const c = ui.c,
     peers = c.team.filter((v) => v !== s).sort((a, b) => reputation(s, b.id) - reputation(s, a.id))
   const [peer, select] = useState<number>()
@@ -59,98 +60,91 @@ function Recovery({ s, ui, f, active, topic }: Props & { topic?: Trace }) {
   const counselled = s.history?.counselledDay === c.day
   return (
     <section className="outlookCare">
-      <h3>
-        Recovery<span>{active ? date(c.day) : 'Archive'}</span>
-      </h3>
-      {!active ? (
-        <p>Support is available to serving members at base.</p>
-      ) : (
+      <h3>Recovery</h3>
+      {!!s.sleep?.debt && (
+        <button className="fileLink" onClick={() => ui.barracks(s.id)}>
+          [B] Barracks · {s.sleep.debt} h owed ↗
+        </button>
+      )}
+      <button
+        className="careAction"
+        aria-pressed={!!s.restDay}
+        onClick={() => ui.change((d) => rest(d, s.id))}
+      >
+        {s.restDay ? 'Cancel protected rest' : 'Give protected rest'} <span>1 day</span>
+      </button>
+      <small>
+        {s.restDay
+          ? 'Off the roster until tomorrow. Training fees paused.'
+          : 'Off the roster, no classes.'}
+      </small>
+      {(burden || counselled) && (
         <>
-          <button className="fileLink" onClick={() => ui.barracks(s.id)}>
-            [B] Barracks · {s.sleep ? s.sleep.debt + ' h owed' : 'Sleep record'} ↗
-          </button>
           <button
             className="careAction"
-            aria-pressed={!!s.restDay}
-            onClick={() => ui.change((d) => rest(d, s.id))}
+            disabled={!burden || c.funds < counsellingCost || counselled}
+            title="Eases strain, difficult memories and older trauma. Once a day."
+            onClick={() => ui.change((d) => counsel(d, s.id))}
           >
-            {s.restDay ? 'Cancel protected rest' : 'Give protected rest'} <span>1 day</span>
+            {counselled ? 'Attended counselling' : 'Counselling'}
+            <span>{cash(counsellingCost)}</span>
           </button>
-          <small>
-            {s.restDay
-              ? 'Off the roster until tomorrow. Training fees paused.'
-              : 'Skip deployment and classes for faster recovery.'}
-          </small>
-          {(burden || counselled) && (
+          {counselled && (
+            <small>{f.events.findLast((e) => e.title === 'Attended counselling')?.detail}</small>
+          )}
+        </>
+      )}
+      {(met || burden) && (
+        <>
+          <h3>Peer support</h3>
+          {met ? (
+            <div className="supportTalk">
+              <b>{met.title}</b>
+              <small>{met.context}</small>
+              {met.lines.map((line, i) => (
+                <p key={line}>
+                  {last(memberById(c, i ? met.b : met.a)!)} · “{line}”
+                </p>
+              ))}
+              <small>{met.changes[0]}</small>
+            </div>
+          ) : v && chat ? (
             <>
+              <select
+                id="listener"
+                aria-label="Choose a listener"
+                value={v.id}
+                onChange={(e) => select(+e.target.value)}
+              >
+                {peers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · Trust {reputation(s, p.id)}%
+                  </option>
+                ))}
+              </select>
+              <small>
+                {chat.reason ||
+                  [
+                    chat.ready ? chat.concern && nameOf(chat.concern) : 'He may prefer space',
+                    'Uses today’s off-duty meeting',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+              </small>
               <button
                 className="careAction"
-                disabled={!burden || c.funds < counsellingCost || counselled}
-                onClick={() => ui.change((d) => counsel(d, s.id))}
+                disabled={!!chat.reason}
+                onClick={(event) => {
+                  // The meeting replaces this button. Keep roster shortcuts inside the file.
+                  event.currentTarget.closest('dialog')?.focus({ preventScroll: true })
+                  ui.change((d) => talk(d, s.id, v.id, c.day, topic))
+                }}
               >
-                {counselled ? 'Attended counselling' : 'Counselling'}
-                <span>{cash(counsellingCost)}</span>
+                Talk with {last(v)} <span>↗</span>
               </button>
-              <small>
-                {counselled
-                  ? f.events.findLast((e) => e.title === 'Attended counselling')?.detail
-                  : 'Eases strain, difficult memories and older trauma. Once a day.'}
-              </small>
             </>
-          )}
-          {(met || burden) && (
-            <>
-              <h3>
-                Peer support<span>Off duty</span>
-              </h3>
-              {met ? (
-                <div className="supportTalk">
-                  <b>{met.title}</b>
-                  <small>{met.context}</small>
-                  {met.lines.map((line, i) => (
-                    <p key={line}>
-                      {last(memberById(c, i ? met.b : met.a)!)} · “{line}”
-                    </p>
-                  ))}
-                  <small>{met.changes[0]}</small>
-                </div>
-              ) : v && chat ? (
-                <>
-                  <select
-                    id="listener"
-                    aria-label="Choose a listener"
-                    value={v.id}
-                    onChange={(e) => select(+e.target.value)}
-                  >
-                    {peers.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} · Trust {reputation(s, p.id)}%
-                      </option>
-                    ))}
-                  </select>
-                  <small>
-                    {chat.reason ||
-                      (!chat.ready
-                        ? 'He may prefer space. Trust, tension or his listener’s strain could prevent a conversation.'
-                        : (chat.concern ? nameOf(chat.concern) + ' · ' : '') +
-                          'Uses today’s off-duty meeting. A trusted listener can help.')}
-                  </small>
-                  <button
-                    className="careAction"
-                    disabled={!!chat.reason}
-                    onClick={(event) => {
-                      // The meeting replaces this button. Keep roster shortcuts inside the file.
-                      event.currentTarget.closest('dialog')?.focus({ preventScroll: true })
-                      ui.change((d) => talk(d, s.id, v.id, c.day, topic))
-                    }}
-                  >
-                    Talk with {last(v)} <span>↗</span>
-                  </button>
-                </>
-              ) : (
-                <small>No teammate available.</small>
-              )}
-            </>
+          ) : (
+            <small>No teammate available.</small>
           )}
         </>
       )}
@@ -159,7 +153,7 @@ function Recovery({ s, ui, f, active, topic }: Props & { topic?: Trace }) {
 }
 
 export function OutlookFile(props: Props) {
-  const { ui, s, f } = props
+  const { ui, s, f, active } = props
   const strain = s.outlook?.strain ?? 0,
     traces = s.outlook?.traces ?? []
   const [focus, choose] = useState<Reminder | undefined>(ui.reminder)
@@ -167,12 +161,9 @@ export function OutlookFile(props: Props) {
   const friend =
     selected?.listener == null ? undefined : ui.c.team.find((v) => v.id === selected.listener)
   const [day, view] = useState<number>()
-  const [all, expand] = useState(false)
   const tours = f.tours.filter((t) => t.reflection).reverse()
   const chart = tours.slice(0, 18).reverse()
   const scale = Math.max(20, Math.ceil(Math.max(0, ...chart.map((t) => t.reflection!.after)) / 10) * 10)
-  const base = f.growth?.initial
-  const changed = dimensions.filter((k) => base && s.character && s.character[k] !== base[k])
   const lastEvent =
     selected && tours.find((t) => t.reflection!.events.some((e) => sameReminder(e, selected)))
   const recall = lastEvent?.reflection?.events.find((e) => sameReminder(e, selected))
@@ -181,33 +172,28 @@ export function OutlookFile(props: Props) {
     : tours.filter(
         (t) =>
           t.reflection!.events.length ||
-          t.reflection!.notes.length ||
+          outlookNotes(t.reflection!.notes).length ||
           t.reflection!.before !== t.reflection!.after,
       )
-  const filtered = all || day ? rows : rows.slice(0, 5)
   return (
     <div className="outlookFile">
       <div className="outlookColumns">
         <section className="outlookState">
-          <h3>
-            Combat strain<span>Current</span>
-          </h3>
+          <h3>Combat strain</h3>
           <div className="outlookScore" data-high={strain >= 35}>
             <strong>
               {strain}
               <small>/100</small>
             </strong>
-            <b>{pressureLabel(strain)}</b>
+            <b
+              title={
+                strain >= 5 ? 'Nerve −' + Math.round(strain * 0.105) + ' under pressure' : undefined
+              }
+            >
+              {pressureLabel(strain)}
+            </b>
           </div>
-          <div className="outlookMeter">
-            <i style={{ width: strain + '%' }} />
-          </div>
-          {strain >= 5 && <small>Nerve −{Math.round(strain * 0.105)} under pressure.</small>}
           <p>{distressManner(s, ui.c.seed)}</p>
-          <h3>
-            On the war<span>On joining</span>
-          </h3>
-          <p>“{personalVoice(s).war}”</p>
           {chart.length > 0 && (
             <>
               <h3>
@@ -237,25 +223,9 @@ export function OutlookFile(props: Props) {
               )}
             </>
           )}
-          {base && s.character && changed.length > 0 && (
-            <>
-              <h3>
-                Personality<span>Since joining</span>
-              </h3>
-              {changed.map((k) => (
-                <div className="outlookTrait" key={k}>
-                  {k}
-                  <span>
-                    {base[k]} → {s.character![k]}
-                  </span>
-                  <b>{signed(s.character![k] - base[k])}</b>
-                </div>
-              ))}
-            </>
-          )}
         </section>
         <section className="outlookMemories">
-          <h3>What stayed with him{traces.length > 0 && <span>{traces.length} active</span>}</h3>
+          <h3>What stayed with him</h3>
           {!selected ? (
             <p>{tours.length ? 'No active reminders.' : 'Awaiting first deployment.'}</p>
           ) : (
@@ -269,35 +239,25 @@ export function OutlookFile(props: Props) {
                     onClick={() => choose(tr)}
                   >
                     <b>{nameOf(tr)}</b>
-                    <span className="outlookMeter">
+                    <span className="outlookMeter" title={'Strength ' + tr.strength + '/100'}>
                       <i style={{ width: tr.strength + '%' }} />
                     </span>
-                    <span>{tr.strength}</span>
                   </button>
                 ))}
               </div>
               <div className="outlookDetail">
                 <b>{source(selected)}</b>
                 <p>{selected.detail}</p>
-                <small>
-                  {selected.count === 1 ? 'One incident' : selected.count + ' incidents · Latest shown'}{' '}
-                  · Strength {selected.strength}/100
-                </small>
+                {selected.count > 1 && <small>Latest of {selected.count} incidents</small>}
               </div>
               <h3>In the field</h3>
               <p>
                 {responses[selected.kind]}
-                {selected.kind === 'Under fire' &&
-                  ' ' + responseToFire(personality(s)) + ' for up to five seconds.'}
+                {selected.kind === 'Under fire' && ' ' + responseToFire(personality(s)) + '.'}
                 {(selected.incident === 'breach' || selected.incident === 'stopped') &&
                   ' Without a vest at 60% or better he stays down longer.'}
               </p>
-              {friend && (
-                <small>
-                  After their talk, seeing {last(friend)} free within 8 m can soften this reaction while
-                  trust holds.
-                </small>
-              )}
+              {friend && <small>Seeing {last(friend)} nearby can soften this.</small>}
               {recall && lastEvent && (
                 <div className="outlookLast">
                   <small>
@@ -314,61 +274,48 @@ export function OutlookFile(props: Props) {
             </>
           )}
         </section>
-        <Recovery {...props} key={selected ? nameOf(selected) : 'base'} topic={selected} />
+        {active && <Recovery {...props} key={selected ? nameOf(selected) : 'base'} topic={selected} />}
       </div>
       {rows.length > 0 && (
         <section className="outlookRecord">
-          <h3>
-            Field record
-            <span>
-              {day
-                ? 'Selected operation'
-                : rows.length === 1
-                  ? 'One operation with changes'
-                  : rows.length + ' operations with changes'}
-            </span>
-          </h3>
-
+          <h3>Field record</h3>
           {day && (
             <button className="fileLink" onClick={() => view(undefined)}>
               Show recent operations ↗
             </button>
           )}
-          {filtered.map((t) => {
-            const info = t.reflection!
-            return (
-              <article key={t.day}>
-                <div>
-                  <b>{t.name}</b>
-                  <small>{date(t.day)}</small>
-                  <small>
-                    Strain {info.before} → {info.after}
-                  </small>
-                </div>
-                <div>
-                  {info.events.map((e, i) => (
-                    <div key={i} className="outlookEvent">
-                      <p>
-                        <b>{e.kind}</b> · {e.detail}
-                      </p>
-                      <Watch ui={ui} s={s} t={t} e={e} />
-                    </div>
-                  ))}
-                  {info.notes.map((n, i) => (
-                    <p key={i}>{n}</p>
-                  ))}
-                  <small>
-                    Peak stress {info.peak} · Pinned {info.pinned} s · {t.status}
-                  </small>
-                </div>
-              </article>
-            )
-          })}
-          {!day && rows.length > 5 && (
-            <button className="fileLink" onClick={() => expand(!all)}>
-              {all ? 'Show recent' : 'All ' + rows.length + ' operations'} ↗
-            </button>
-          )}
+          <Recent
+            limit={1}
+            rows={rows.map((t) => {
+              const info = t.reflection!
+              return (
+                <article key={t.day}>
+                  <div>
+                    <b>{t.name}</b>
+                    <small>{date(t.day)}</small>
+                    {info.before !== info.after && (
+                      <small>
+                        Strain {info.before} → {info.after}
+                      </small>
+                    )}
+                  </div>
+                  <div>
+                    {info.events.map((e, i) => (
+                      <div key={i} className="outlookEvent">
+                        <p>
+                          <b>{e.kind}</b> · {said(e.detail)}
+                        </p>
+                        <Watch ui={ui} s={s} t={t} e={e} />
+                      </div>
+                    ))}
+                    {outlookNotes(info.notes).map((n, i) => (
+                      <p key={i}>{plain(n)}</p>
+                    ))}
+                  </div>
+                </article>
+              )
+            })}
+          />
         </section>
       )}
     </div>

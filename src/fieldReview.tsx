@@ -1,6 +1,8 @@
 import { Play } from 'lucide-react'
 import { captureTime } from './sim'
-import { timecode } from './model'
+import { clock } from './model'
+import { timeOfDeath } from './brevity'
+import type { Report } from './campaign'
 import type { Event } from './sim'
 import type { fieldReport } from './warfare'
 import './fieldReview.css'
@@ -8,19 +10,35 @@ import './fieldReview.css'
 export function FieldReview({
   report,
   review,
+  results = [],
 }: {
+  results?: Report['results']
   report: ReturnType<typeof fieldReport>
   review: (moment: Event) => void
 }) {
   if (!report) return null
+  const surrendered = report.forces.some((s) => s.surrendered)
+  const phases = report.phases.filter((p) => Math.max(...p.best) >= 1)
+  // Control events can repeat within a second. Replay starts at the first one.
+  // Older reports time a blast death at zero. The squad list has the real time.
+  const timed = report.moments
+    .flatMap((e) => {
+      if (e.time > 0 || !e.text.endsWith(' down')) return e
+      const at = timeOfDeath(results.find((s) => s.id === e.subject)?.notes)
+      if (!at) return []
+      const [minutes, seconds] = at.split(':').map(Number)
+      return { ...e, time: minutes * 60 + seconds, text: e.text.replace(/down$/, 'killed') }
+    })
+    .sort((a, b) => a.time - b.time)
+  const moments = timed.reduce<{ event: Event; count: number }[]>((list, event) => {
+    const last = list.at(-1)
+    if (last?.event.text === event.text && last.event.subject === event.subject) last.count++
+    else list.push({ event, count: 1 })
+    return list
+  }, [])
   return (
     <section className="panel fieldReview">
-      <div className="panelTitle">
-        <h3>Field analysis</h3>
-        <span className="spacer" />
-        <small>Down includes fatalities · POWs are counted among surrenders</small>
-      </div>
-      <div className="fieldColumns">
+      <div className={'fieldColumns' + (moments.length ? '' : ' alone')}>
         <div>
           <table>
             <thead>
@@ -29,8 +47,12 @@ export function FieldReview({
                 <th>In field</th>
                 <th>Hits / shots</th>
                 <th>Down</th>
-                <th>Surrender</th>
-                <th>POW</th>
+                {surrendered && (
+                  <>
+                    <th>Surrendered</th>
+                    <th>Captured</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -42,16 +64,21 @@ export function FieldReview({
                     {s.hits} / {s.shots}
                   </td>
                   <td>{s.down}</td>
-                  <td>{s.surrendered}</td>
-                  <td>{s.prisoners}</td>
+                  {surrendered && (
+                    <>
+                      <td>{s.surrendered}</td>
+                      <td>{s.prisoners}</td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
-          {report.phases.map((p, i) => (
+          {phases.map((p, i) => (
             <div className="fieldPhase" key={i}>
               <label>
-                Zone {p.zone} · {timecode(p.start)} · contested {p.contested.toFixed(1)}s
+                Zone {p.zone}
+                {p.start > 0 && ' · From ' + clock(p.start)} · Longest hold
               </label>
               {report.forces.map((s, i) => (
                 <div key={s.name} className={i ? 'red' : 'gold'}>
@@ -59,26 +86,27 @@ export function FieldReview({
                   <span className="meter">
                     <i style={{ width: Math.min(100, (p.best[i] / captureTime) * 100) + '%' }} />
                   </span>
-                  <span>
-                    {p.alone[i].toFixed(1)}s alone · {p.best[i].toFixed(1)}s best claim · {p.breaks[i]}{' '}
-                    interrupted
-                  </span>
+                  <span>{Math.floor(p.best[i])}s</span>
                 </div>
               ))}
             </div>
           ))}
         </div>
-        <div className="fieldMoments">
-          <label>Turning points · replay at 0.5×</label>
-          {!report.moments.length && <small>No shifts in control or deployments.</small>}
-          {report.moments.map((e, i) => (
-            <button key={i} onClick={() => review(e)}>
-              <Play size={12} />
-              <time>{timecode(e.time)}</time>
-              <span>{e.text}</span>
-            </button>
-          ))}
-        </div>
+        {moments.length > 0 && (
+          <div className="fieldMoments">
+            <label>Turning points</label>
+            {moments.map(({ event, count }, i) => (
+              <button key={i} onClick={() => review(event)} title="Replay">
+                <Play size={12} />
+                <time>{clock(event.time)}</time>
+                <span>
+                  {event.text.replace(/(\d+)\.\d+s/g, '$1s')}
+                  {count > 1 && ' ×' + count}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   )

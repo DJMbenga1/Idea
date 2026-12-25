@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, ArrowRight, Check, Crosshair, Radio, Users, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Crosshair, Users, ZoomIn, ZoomOut } from 'lucide-react'
 import { distance, type Point } from './arena'
 import {
   deploymentStrip,
@@ -25,7 +25,7 @@ import {
   type Rules,
 } from './model'
 import { Battle } from './sim'
-import { siteName, sites } from './sites'
+import { siteName } from './sites'
 import { markedPositions } from './twists'
 import { playable } from './terrain'
 import { Preview } from './view'
@@ -40,15 +40,12 @@ export function RouteBrief({
 }) {
   return (
     <div className="routeBrief" aria-label="Mission route">
-      <header>
-        Checkpoints <time>{openBattles(rules) ? 'No overall limit' : clock(operation.limit)}</time>
-      </header>
+      <header>Checkpoints {!openBattles(rules) && <time>{clock(operation.limit)}</time>}</header>
       {operation.stops.map((p, i) => (
         <div key={i} className={conditionalStop(operation, i) ? 'conditional' : ''}>
           <strong>{letters[i]}</strong>
           <span>{p.name}</span>
-          <small>{p.landmark}</small>
-          <time>{p.seconds}s</time>
+          <time title="Hold time">{p.seconds}s</time>
         </div>
       ))}
       {operation.traffic && (
@@ -80,15 +77,12 @@ export function RouteBrief({
 
 export function FieldBrief({ plan, history }: { plan: Plan; history?: string }) {
   const { width, height } = playable(plan)
-  const [, description] = sites[plan.mission.map][plan.mission.site ?? 0]
   return (
     <div className="fieldBrief">
       <strong>
         {width} × {height} m
       </strong>
-      <span>
-        {siteName(plan.mission)} · {description}
-      </span>
+      <span>{siteName(plan.mission)}</span>
       {history && <small>{history}</small>}
     </div>
   )
@@ -470,13 +464,23 @@ export function DeploymentBoard({
               <span>
                 {s.name}
                 <small>
-                  {weapons[s.gun].name} · {i === 0 && 'Leader · '}
-                  {soldierRole(s)}
-                  {s.role && s.role !== 'Flexible' && ' · ' + s.role}
+                  {[
+                    weapons[s.gun].name,
+                    i === 0 && 'Leader',
+                    (s.medic || s.demolition) && soldierRole(s),
+                    s.role && s.role !== 'Flexible' && s.role,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </small>
-                {preparation && (
+                {preparation && (preparation.pace !== 'Normal' || preparation.fire !== 'Adaptive') && (
                   <small>
-                    {preparation.pace} pace · {preparation.fire} fire
+                    {[
+                      preparation.pace !== 'Normal' && preparation.pace + ' pace',
+                      preparation.fire !== 'Adaptive' && preparation.fire + ' fire',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </small>
                 )}
               </span>
@@ -508,19 +512,18 @@ export function DeploymentBoard({
             Clear all
           </button>
         </div>
-        <div className="surveyIntel">
-          <b>
-            <Radio size={16} /> {['No patrol fixes', 'Reported areas', 'Confirmed positions'][intel]}
-          </b>
-          <small>
-            {
-              [
-                'Use a local source, Shortwave watch or direction finder.',
-                'Red squares · 20 m patrol areas',
-                'Red diamonds · Starting positions, excluding reserves',
-              ][intel]
-            }
-          </small>
+        <div
+          className="surveyIntel"
+          title={
+            [
+              'A local source, Shortwave watch or direction finder locates patrols',
+              'A patrol starts somewhere inside each square',
+              'Reserves are not shown',
+            ][intel]
+          }
+        >
+          {intel > 0 && <i className={intel === 2 ? 'fix' : ''} />}
+          <b>{['No patrol reports', 'Patrol areas', 'Patrol positions'][intel]}</b>
         </div>
         <button
           className="deployStart"

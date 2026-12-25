@@ -7,12 +7,14 @@ import { useState } from 'react'
 import { Crosshair, Timer, Map as MapIcon, ArrowRight, List } from 'lucide-react'
 import { timecode } from './analysis'
 import { elevation } from './arena'
-import { sampleFlight, type MapShot, type FlightReview, type Shot } from './ballistics'
+import { sampleFlight, type MapShot, type Contact, type FlightReview, type Shot } from './ballistics'
+import { capital } from './fate'
 import { loadKg } from './handling'
-import { weapons } from './model'
 import { hz, type Unit, type Battle } from './sim'
 
 const percent = (n: number) => Math.round(n * 100) + '%'
+const ending = (c?: Contact) =>
+  !c ? 'No contact' : c.surface === 'Boundary' ? c.result : c.result + ' · ' + capital(c.surface)
 const degrees = (n: number) => ((n * 180) / Math.PI).toFixed(2) + '°'
 
 function offset(horizontal: number, vertical: number) {
@@ -148,35 +150,11 @@ export function Shots({
       </button>
     </div>
   )
-  const equipment = (
+  const equipment = !u.down && (
     <div className="mindSection">
       <div className="mindLine">
         <label>Carried load</label>
-        <span>
-          {loadKg(u).toFixed(1)} kg · {Math.hypot(u.velocity.x, u.velocity.y).toFixed(1)} m/s
-        </span>
-      </div>
-      <div className="vitals">
-        <span>
-          Balance <b>{percent(u.balance)}</b>
-        </span>
-        <span>
-          Fatigue <b>{Math.round(u.fatigue)}%</b>
-        </span>
-      </div>
-      <div className="vitals">
-        {u.s.plates ? (
-          <>
-            <span>
-              Front minimum <b>{percent(u.plates.front)}</b>
-            </span>
-            <span>
-              Back minimum <b>{percent(u.plates.back)}</b>
-            </span>
-          </>
-        ) : (
-          <span>No plates</span>
-        )}
+        <span>{loadKg(u).toFixed(1)} kg</span>
       </div>
       {u.s.plates && <PlateStatus armor={u.armor} />}
     </div>
@@ -198,7 +176,6 @@ export function Shots({
       ),
     )
     .sort((a, b) => (b.launch - a.launch) / hz + (b.end.seconds - a.end.seconds))
-  const gun = weapons[u.s.gun]
   const list = u.shotLog
   const index = locked != null && locked < list.length ? locked : list.length - 1
   const shot = list[index]
@@ -254,7 +231,7 @@ export function Shots({
             Shot review
           </label>
           <span>
-            {u.hits} {u.hits === 1 ? 'hit' : 'hits'} · {u.shots} fired
+            {u.shots > 0 && u.hits + (u.hits === 1 ? ' hit · ' : ' hits · ') + u.shots + ' fired'}
           </span>
         </div>
         <div className="reviewLinks">
@@ -355,19 +332,17 @@ export function Shots({
                 .map((s, i) => (
                   <option key={i} value={i}>
                     #{i + 1} · {timecode(s.tick / hz)} ·{' '}
-                    {s.endTick == null
-                      ? 'In flight'
-                      : s.contacts.at(-1)?.result + ' · ' + s.contacts.at(-1)?.surface}
+                    {s.endTick == null ? 'In flight' : ending(s.contacts.at(-1))}
                   </option>
                 ))
                 .reverse()}
             </select>
             <h2>
               {close
-                ? `Contact ${shot.contacts.indexOf(close) + 1} · ${close.result} · ${close.surface}`
+                ? `#${shot.contacts.indexOf(close) + 1} · ${ending(close)}`
                 : shot.endTick == null
                   ? 'In flight'
-                  : finish?.result + ' · ' + finish?.surface}
+                  : ending(finish)}
             </h2>
             <p>
               {shot.coverCall != null ? 'Covering fire · ' : 'Aimed at '}
@@ -388,7 +363,7 @@ export function Shots({
                     <div className="mindLine">
                       <b>{(cursor.seconds * 1000).toFixed(1)} ms</b>
                       <span>
-                        {cursor.meters.toFixed(2)} m · {percent(cursor.energy)} energy
+                        {cursor.meters.toFixed(1)} m · {percent(cursor.energy)} energy
                       </span>
                     </div>
                     <input
@@ -406,27 +381,20 @@ export function Shots({
                       <span>Flight</span>
                       <span>Contacts</span>
                     </div>
-                    <small>
-                      {flight?.layer != null && current && 'surface' in current
-                        ? 'After contact ' + (flight.layer + 1) + ' · ' + current.surface
-                        : 'Battle paused at ' + timecode(b.time) + ' · Slide to trace the round'}
-                    </small>
+                    {flight?.layer != null && current && 'surface' in current && (
+                      <small>
+                        After contact {flight.layer + 1} · {capital(current.surface)}
+                      </small>
+                    )}
                   </div>
-                ) : (
-                  <div className="mindLine">
-                    <span>Flight · {Math.round(shot.seconds * 1000)} ms</span>
-                    <span>{gun.speed} m/s at muzzle</span>
-                  </div>
-                )}
+                ) : null}
               </>
             )}
             {shot.pass && (
               <p>
-                Passed {shot.pass.gap.toFixed(2)} m{' '}
-                {shot.pass.side > 0 ? 'right' : shot.pass.side < 0 ? 'left' : 'off center'} at{' '}
-                {shot.pass.height.toFixed(2)} m above ground.{' '}
-                {shot.pass.movement >= 0.005 &&
-                  `The target moved ${shot.pass.movement.toFixed(2)} m since launch.`}
+                Passed {shot.pass.gap.toFixed(1)} m{' '}
+                {shot.pass.side > 0 ? 'right' : shot.pass.side < 0 ? 'left' : 'off center'}
+                {shot.pass.movement >= 0.05 && ` · Target moved ${shot.pass.movement.toFixed(1)} m`}
               </p>
             )}
             {finish?.outcome && <p>{finish.outcome}</p>}
@@ -489,11 +457,8 @@ export function Shots({
         />
       )}
       {shot && (
-        <div className="mindSection">
-          <div className="mindLine">
-            <label>Flight log</label>
-            <span>Energy from launch</span>
-          </div>
+        <details className="mindSection fieldNotes">
+          <summary>Flight log</summary>
           <button className="launchRound" onClick={() => reviewWeapon(u.s.id, shot.tick)}>
             {cartridgeName(shot.feed.round)}{' '}
             <small>
@@ -501,17 +466,11 @@ export function Shots({
             </small>
           </button>
           <p className="launchDetail">
-            {shot.feed.inserted} inserted · {shot.feed.rounds} in magazine · 1 in chamber
-            <br />
-            {shot.feed.load.toFixed(2)} kg load · {percent(shot.feed.heat)} heat at launch
-            <br />
             {shot.stance}
             {shot.moving ? ' in motion' : ''} · {percent(shot.balance)} balance ·{' '}
             {Math.round(shot.fatigue)}% fatigue
             <br />
             Aim offset · {offset(shot.lateral, shot.vertical)}
-            <br />
-            Includes recoil · {offset(shot.drift, shot.rise)}
           </p>
           {events.map((c, i) => (
             <button
@@ -530,11 +489,9 @@ export function Shots({
               </span>
               {'surface' in c ? (
                 <div>
-                  <b>
-                    {c.result} · {c.surface}
-                  </b>
+                  <b>{ending(c)}</b>
                   <small>
-                    {c.meters.toFixed(2)} m · {Math.round(c.speed)} m/s on arrival
+                    {c.meters.toFixed(1)} m · {Math.round(c.speed)} m/s
                   </small>
                   <small>
                     {percent(c.before)} → {percent(c.after)} energy
@@ -556,35 +513,22 @@ export function Shots({
                             .filter((l) => l.absorbed > 0)
                             .map((l) => l.name)
                             .join(' → ')}
-                      {' · '}
-                      {Math.round(c.material.strength * 100)}% resistance
                     </small>
                   )}
-                  {c.roof &&
-                    c.material?.layers.map((l) => (
-                      <small key={l.name}>
-                        {l.name} · {(100 * l.traveled).toFixed(1)} cm traveled · {percent(l.absorbed)}{' '}
-                        absorbed
-                      </small>
-                    ))}
                   {c.incidence != null && (
-                    <small>
-                      {c.thickness?.toFixed(2)} m in line of fire ·{' '}
-                      {Math.round((Math.acos(c.incidence) * 180) / Math.PI)}° from normal
-                    </small>
+                    <small>{Math.round((Math.acos(c.incidence) * 180) / Math.PI)}° from normal</small>
                   )}
                 </div>
               ) : (
                 <div>
                   <b>Close pass · {c.name}</b>
-                  <small>{c.gap.toFixed(2)} m clearance · Stress response</small>
+                  <small>{c.gap.toFixed(1)} m away</small>
                 </div>
               )}
             </button>
           ))}
-        </div>
+        </details>
       )}
-      {equipment}
     </>
   )
 }

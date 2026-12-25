@@ -1,6 +1,6 @@
 import { clients } from './factions'
 import { type Faction, type Mission } from './model'
-import { cable, gridRef, stations } from './liaison'
+import { cable, stations } from './liaison'
 
 // These symbols identify the sender, independent of the colours used for
 // friendly and opposing units in the field monitor.
@@ -54,7 +54,8 @@ export function Telex({
           {filing ? 'To' : 'From'} {desk.officer} · {clients[m.client]}
         </b>
         <span>
-          {filing ? company + ' field return' : 'To ' + company} / {m.location} · Grid {gridRef(m.map)}
+          {filing && company + ' field return · '}
+          {m.location}
         </span>
       </div>
       <strong>{cable(m)}</strong>

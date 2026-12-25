@@ -27,7 +27,6 @@
 .freightLine,
 .clearance,
 .manifestHead,
-.freightFoot,
 .emptyFreight {
   display: flex;
   gap: 14px;
@@ -87,7 +86,7 @@
 }
 .timetable {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 0.85fr;
+  grid-template-columns: 1fr 1fr;
   padding: 0 18px 14px;
   font: 21px var(--crt);
   text-transform: uppercase;
@@ -107,8 +106,7 @@
   text-transform: uppercase;
 }
 .clearance span,
-.manifestHead span,
-.freightFoot p {
+.manifestHead span {
   color: var(--muted);
   font-size: 12px;
 }
@@ -118,8 +116,7 @@
 .manifestHead {
   padding-block: 9px;
 }
-.manifestHead button,
-.freightFoot button {
+.manifestHead button {
   gap: 5px;
 }
 .emptyFreight {
@@ -158,9 +155,6 @@
 }
 .manifestRow .cause {
   grid-column: 2/-1;
-}
-.freightFoot {
-  justify-content: space-between;
 }
 @media (max-height: 790px) {
   .freight {

@@ -27,18 +27,13 @@ function LayerReport({ contact }: { contact: Contact }) {
   const last = layers.findLast((l) => l.traveled > 0)
   const bounce = contact.result === 'Deflected'
   return (
-    <section className="layerReport" aria-label="Material resistance">
-      <div>
-        <b>Resistance</b>
-        <span>{Math.round(strength * 100)}% of intact</span>
-      </div>
-      {chipping >= 0.005 && (
-        <p>Earlier chip · {Math.round(chipping * 100)}% less resistance at the entry face</p>
-      )}
+    <details className="layerReport fieldNotes">
+      <summary>Resistance · {Math.round(strength * 100)}%</summary>
+      {chipping >= 0.005 && <p>Earlier chip · −{Math.round(chipping * 100)}% at the entry face</p>}
       {bounce ? (
         <p>
           Glanced off {layers[0].name.toLowerCase()} at{' '}
-          {Math.round((Math.asin(contact.incidence!) * 180) / Math.PI)}° to the surface.
+          {Math.round((Math.asin(contact.incidence!) * 180) / Math.PI)}°
         </p>
       ) : (
         <>
@@ -65,13 +60,12 @@ function LayerReport({ contact }: { contact: Contact }) {
           ))}
           {contact.result === 'Stopped' && last && (
             <p>
-              <b>Stopped in {last.name.toLowerCase()}</b> · {(100 * depth).toFixed(1)} cm into cover
+              Stopped in {last.name.toLowerCase()} · {Math.round(100 * depth)} cm in
             </p>
           )}
-          <p>Gold shows depth reached along the shot line. Losses use launch energy.</p>
         </>
       )}
-    </section>
+    </details>
   )
 }
 
@@ -97,7 +91,6 @@ export function CoverImpact({
   const wood = contact.surface === 'wood'
   const visible = before ? d.marks.slice(0, -1) : d.marks
   const width = 264 / count
-  const z = contact.z - d.base
   return (
     <div className="coverImpact">
       <div className="mindLine">
@@ -188,7 +181,7 @@ export function CoverImpact({
             {vertical ? 'North' : 'West'}
           </text>
           <text x="144" y="105" textAnchor="middle">
-            {visible.length} {visible.length === 1 ? 'strike' : 'strikes'} · Integrity
+            {visible.length} {visible.length === 1 ? 'strike' : 'strikes'}
           </text>
           <text x="276" y="105" textAnchor="end">
             {vertical ? 'South' : 'East'}
@@ -199,13 +192,12 @@ export function CoverImpact({
         {after === 0
           ? wood
             ? 'Crate shattered'
-            : part.toFixed(2) + ' m section collapsed'
+            : part.toFixed(1) + ' m section collapsed'
           : 'Cover held'}{' '}
         · {remaining(d.before)} → {remaining(after)}
       </b>
       <p>
-        {contact.result} at {Math.abs(z).toFixed(2)} m {z < 0 ? 'below' : 'above'} the base ·{' '}
-        {Math.round(contact.before * 100)}% → {Math.round(contact.after * 100)}% energy
+        Round energy {Math.round(contact.before * 100)}% → {Math.round(contact.after * 100)}%
       </p>
       {follow && (
         <button className="openFlight" onClick={follow}>

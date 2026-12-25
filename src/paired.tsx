@@ -5,9 +5,11 @@ import { useFigures } from './useFigures'
 import { draw } from './view'
 import { weaponStatus } from './weaponMotion'
 import { signalLabel, signals } from './signals'
-import { confidenceIn, signed } from './social'
+import { signed } from './social'
 import { flybys } from './experience'
-import { last, weapons } from './model'
+import { weapons } from './model'
+import { condition } from './care'
+import { stressed } from './unitText'
 import { teammates } from './partners'
 import type { Angles } from './orbit'
 import type { Battle, Unit } from './sim'
@@ -82,22 +84,18 @@ function updateLine(b: Battle, u: Unit, other: Unit) {
   if (u.reserve) return 'Awaiting deployment'
   if (u.evacuatedAt != null) return 'Evacuated'
   if (u.dead) return 'Killed'
-  if (u.down) return u.state
+  if (u.down) return condition(u)
   const event = u.social?.events.findLast((e) => e.peer === other.s.id)
   const call = signals(u).at(-1)
   const miss = flybys(u).at(-1)
   if (miss && b.time - miss.time < 0.84) return 'Near miss · ' + miss.side
   if (event && b.time - event.time < 2.7 && event.time >= (call?.at ?? -1))
     return event.kind + (event.delta ? ' · Trust ' + signed(event.delta) : '')
-  if (call && b.time - call.at < 1.65)
-    return (
-      signalLabel(u, call) +
-      (call.from !== u.s.id ? ' · ' + (call.at - call.sent).toFixed(2) + ' s' : '')
-    )
+  if (call && b.time - call.at < 1.65) return signalLabel(u, call)
   const cue = u.mind.journal.findLast(
     (e) => e.kind === 'Radio' || e.kind === 'Sight' || e.kind === 'Sound',
   )
-  return cue && b.time - cue.time < 2.5 ? cue.title : u.state + ' · ' + u.stance
+  return cue && b.time - cue.time < 2.5 ? cue.title : u.state
 }
 
 export function Channel({
@@ -156,17 +154,14 @@ export function Channel({
       </header>
       <div className="channelLog">
         <strong>{updateLine(b, u, other)}</strong>
-        <div>
-          <span>
-            {weapons[u.s.gun].name} · {weaponStatus(u)}
-          </span>
-          <span>Stress {Math.round(u.stress)}%</span>
-          {u.social && (
+        {!u.down && !u.reserve && (
+          <div>
             <span>
-              Trust in {last(other.s)} {confidenceIn(u, other.s.id)}%
+              {weapons[u.s.gun].name} · {weaponStatus(u)}
             </span>
-          )}
-        </div>
+            {stressed(u) && <span>Stress {Math.round(u.stress)}%</span>}
+          </div>
+        )}
       </div>
     </section>
   )

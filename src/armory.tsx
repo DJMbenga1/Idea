@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { Avatar, type UI } from './ui'
 import { Inspection } from './inspection'
-import { cash, date, weapons, last, places, soldierRole } from './model'
+import { cash, date, weapons, last, places } from './model'
 import {
   caliber,
   calibers,
@@ -46,6 +46,7 @@ import {
   topUp,
   weight,
   type Asset,
+  type Product,
 } from './logistics'
 import { clearance } from './freight'
 import {
@@ -59,6 +60,8 @@ import {
   supplier,
   supplyTerms,
 } from './market'
+import { weaponMemory } from './outlook'
+import { signed } from './social'
 import './armory.css'
 
 const icons = {
@@ -82,16 +85,39 @@ type View = (typeof views)[number]
 const networks = factions.map((side) => ({ side, n: dealers.findIndex((_, i) => supplier(i) === side) }))
 type Filter = Slot | 'All' | 'Ammo'
 function condition(i: Asset) {
-  return ['Weapon', 'Helmet', 'Vest', 'Sidearm'].includes(i.slot) ? i.condition + '%' : ''
+  return ['Weapon', 'Helmet', 'Vest', 'Sidearm'].includes(i.slot) && i.condition < 100
+    ? i.condition + '%'
+    : ''
 }
-// Only combine interchangeable stock. Issued gear, damaged items and plates
-// keep their own rows so the holder and repair condition stay in view.
+const kilos = (n: number) => Number(n.toFixed(2)) + ' kg'
+// The two or three facts worth comparing. The full sheet stays in the tooltip.
+function brief(product: Product, detail: string) {
+  const facts = detail.split(' · ')
+  switch (product.slot) {
+    case 'Weapon':
+      return facts
+        .slice(1)
+        .filter((f) => !/ m\/s$|burst$|^Single shot$/.test(f))
+        .join(' · ')
+    case 'Sidearm':
+      return facts.slice(1, 3).join(' · ')
+    case 'Magazine':
+      return facts.slice(1).join(' · ')
+    case 'Vest':
+      return product.issue ? facts.at(-1)! : detail
+    default:
+      return detail
+  }
+}
+// Combine interchangeable stock held by the same soldier or in stores. Vests
+// with plate damage and memorial items keep their own rows. So do weapons,
+// because a soldier's doubt follows the serial number.
 function stockGroups(items: Asset[]) {
   const groups = new Map<string, Asset[]>()
   for (const item of items) {
     const key =
-      item.holder == null && item.condition === 100 && !item.armor && !item.formerOwners
-        ? JSON.stringify([item.slot, item.model, item.rounds, item.source, item.issue])
+      item.slot !== 'Weapon' && (item.condition === 100 || !item.armor) && !item.formerOwners
+        ? JSON.stringify([item.slot, item.model, item.rounds, item.condition, item.issue, item.holder])
         : item.id
     const group = groups.get(key)
     if (group) group.push(item)
@@ -111,8 +137,7 @@ function AssetRow({
   select: (id: number) => void
 }) {
   const { c, change } = ui
-  const [serial, choose] = useState<string>()
-  const i = items.find((v) => v.id === serial) ?? items[0]
+  const i = items[0]
   const [confirm, ask] = useState(false)
   const data = spec(i)
   const owner = c.team.find((v) => v.id === i.holder)
@@ -121,67 +146,61 @@ function AssetRow({
   const reason = typeof result === 'string' ? result : ''
   const mag = i.slot === 'Magazine'
   const fee = repairCost(i)
+  const doubters = i.slot === 'Weapon' ? c.team.filter((v) => weaponMemory(v, i.id)) : []
+  const facts = [
+    i.slot === 'Weapon' && i.id,
+    owner && owner.id !== id && 'Held by ' + last(owner),
+    mag
+      ? caliber(i.model) + ' · ' + i.rounds + '/' + weapons[i.model].mag + ' rd'
+      : (i.slot === 'Weapon' || i.slot === 'Sidearm') && brief(i, data.detail),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <article className="supplyRow">
       <div className="stockName">
-        <b>
+        <b title={data.detail}>
           {data.name}
           {items.length > 1 && ' × ' + items.length}
         </b>
         <span className={i.condition < 60 ? 'red' : ''}>{condition(i)}</span>
-        <span>{mass(i).toFixed(2)} kg</span>
+        <span>{kilos(mass(i))}</span>
       </div>
-      <small>
-        {items.length === 1 ? (
-          i.id
-        ) : (
-          <select
-            aria-label={data.name + ' serial'}
-            value={i.id}
-            onChange={(e) => {
-              choose(e.target.value)
-              ask(false)
-            }}
-          >
-            {items.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.id}
-              </option>
-            ))}
-          </select>
-        )}{' '}
-        · {owner ? last(owner) : i.source}
-        {i.formerOwners && (
-          <span
-            className="gold"
-            title={i.formerOwners
-              .map((o) => o.name + ' · ' + o.operation + ' · Day ' + o.day)
-              .join(' → ')}
-          >
-            {' '}
-            · In memory of {i.formerOwners.at(-1)!.name}
-          </span>
-        )}
-        {mag ? ' · ' + i.rounds + '/' + weapons[i.model].mag + ' rd' : ''}
-      </small>
-      <small>{mag ? caliber(i.model) : data.detail}</small>
+      {facts && <small>{facts}</small>}
+      {doubters.length > 0 && <small className="gold">Doubted by {doubters.map(last).join(', ')}</small>}
+      {i.formerOwners && (
+        <small
+          className="gold"
+          title={i.formerOwners.map((o) => o.name + ' · ' + o.operation + ' · Day ' + o.day).join(' → ')}
+        >
+          In memory of {i.formerOwners.at(-1)!.name}
+        </small>
+      )}
       <div className="stockActions">
         {owner && owner.id !== id && (
           <button onClick={() => select(owner.id)}>View {last(owner)} ↗</button>
         )}
-        {(free || owner?.id === id) && (
-          <button disabled={!!reason} onClick={() => change((d) => toggleIssue(d, id!, i.id))}>
-            {reason || (free ? 'Issue' : 'Return')}
-          </button>
+        {free && reason ? (
+          <span>{reason}</span>
+        ) : (
+          (free || owner?.id === id) && (
+            <button
+              className="issue"
+              disabled={!!reason}
+              onClick={() => change((d) => toggleIssue(d, id!, i.id))}
+            >
+              {reason || (free ? 'Issue' : 'Return')}
+            </button>
+          )
         )}
         {mag && (free || owner?.id === id) && (
           <>
-            <button disabled={!loadable(c, i)} onClick={() => change((d) => loadRounds(d, i.id))}>
-              {loadable(c, i) ? 'Fill +' + loadable(c, i) : 'Fill'}
-            </button>
-            <button disabled={!i.rounds} onClick={() => change((d) => loadRounds(d, i.id, true))}>
-              Unload
-            </button>
+            {loadable(c, i) > 0 && (
+              <button onClick={() => change((d) => loadRounds(d, i.id))}>Fill +{loadable(c, i)}</button>
+            )}
+            {i.rounds > 0 && (
+              <button onClick={() => change((d) => loadRounds(d, i.id, true))}>Unload</button>
+            )}
           </>
         )}
         {fee > 0 && (
@@ -269,9 +288,7 @@ export function Armory({ ui }: { ui: UI }) {
           <div className="kitPerson">
             <Avatar s={s} />
             <div>
-              <label htmlFor="operator">
-                Issue to · {c.team.indexOf(s) + 1} / {c.team.length}
-              </label>
+              <label htmlFor="operator">Issue to</label>
               <select
                 id="operator"
                 value={s.id}
@@ -293,26 +310,12 @@ export function Armory({ ui }: { ui: UI }) {
             <div>
               <span className={problem ? 'red' : ''}>{problem || 'Carried load'}</span>
               <b>
-                {kg.toFixed(2)} / {limit} kg
+                {Number(kg.toFixed(1))} / {limit} kg
               </b>
             </div>
-            {!s.medic && !s.demolition && actor?.equipment?.serial != null && (
-              <small>
-                {soldierRole(actor)} · {weapons[actor.gun].name}
-              </small>
-            )}
-            {s.medic && (
-              <small>
-                Medic ·{' '}
-                {items.some((i) => i.slot === 'Dressing') ? 'Dressings issued' : 'Needs dressings'} ·{' '}
-                {items.some((i) => i.slot === 'Trauma bag') ? 'Bag ready' : 'Bag optional'}
-              </small>
-            )}
-            {s.demolition && (
-              <small>
-                Demolition ·{' '}
-                {items.some((i) => i.slot === 'Charge') ? 'Charges ready' : 'Needs breach charges'}
-              </small>
+            {s.medic && !items.some((i) => i.slot === 'Dressing') && <small>Needs dressings</small>}
+            {s.demolition && !items.some((i) => i.slot === 'Charge') && (
+              <small>Needs breach charges</small>
             )}
             <div className="loadBar">
               <div style={{ width: (100 * kg) / limit + '%' }} />
@@ -328,20 +331,19 @@ export function Armory({ ui }: { ui: UI }) {
       <section className="panel kitList">
         <div className="kitTitle">
           <h3>{s?.medic ? 'Medic' : s?.demolition ? 'Demolition' : 'Loadout'}</h3>
-          <span>{items.length} items</span>
         </div>
         {slots.map((slot) => {
           const group = items.filter((i) => i.slot === slot)
           const i = group[0]
           const Icon = icons[slot]
           const detail = !i
-            ? '—'
+            ? '–'
             : slot === 'Magazine'
               ? group.length + ' mags · ' + roundCount(group) + ' rd'
               : slot === 'Dressing'
-                ? group.length + ' × dressing'
+                ? group.length
                 : slot === 'Charge'
-                  ? group.length + ' × charge'
+                  ? group.length
                   : slot === 'Sidearm magazine'
                     ? group.length + ' mags · ' + group.reduce((n, m) => n + m.rounds, 0) + ' rd'
                     : slot === 'Grenade'
@@ -359,6 +361,7 @@ export function Armory({ ui }: { ui: UI }) {
               key={slot}
               aria-label={!i ? slot + ' · Empty' : undefined}
               aria-pressed={filter === slot}
+              title={slot === 'Weapon' && i ? 'Serial ' + i.id : undefined}
               onClick={() => show('Stores', view === 'Stores' && filter === slot ? 'All' : slot)}
               disabled={!s}
             >
@@ -372,52 +375,36 @@ export function Armory({ ui }: { ui: UI }) {
                   </span>
                 )}
                 {i && condition(i)}
-                {slot === 'Weapon' && i && (
-                  <small>
-                    {i.id} · {caliber(i.model)}
-                  </small>
-                )}
               </b>
               <ChevronRight size={14} />
             </button>
           )
         })}
-        <div className="kitSupply">
-          <div className="magStrip">
-            {mags.map((m) => (
+        {mags.some((m) => m.rounds < weapons[m.model].mag) && (
+          <div className="kitSupply">
+            <div className="magStrip">
+              {mags.map((m) => (
+                <button
+                  key={m.id}
+                  title={m.rounds + '/' + weapons[m.model].mag + ' rounds'}
+                  onClick={() => show('Stores', 'Magazine')}
+                  style={{ backgroundSize: (100 * m.rounds) / weapons[m.model].mag + '% 100%' }}
+                >
+                  {m.rounds}
+                </button>
+              ))}
+            </div>
+            <div className="stockActions">
               <button
-                key={m.id}
-                title={
-                  m.id +
-                  ' · ' +
-                  weapons[m.model].name +
-                  ' · ' +
-                  m.rounds +
-                  '/' +
-                  weapons[m.model].mag +
-                  ' rounds'
-                }
-                onClick={() => show('Stores', 'Magazine')}
-                style={{ backgroundSize: (100 * m.rounds) / weapons[m.model].mag + '% 100%' }}
+                disabled={!mags.some((i) => loadable(c, i))}
+                onClick={() => change((d) => topUp(d, s.id))}
               >
-                {m.rounds}
+                Top up
               </button>
-            ))}
+              {!mags.some((i) => c.stores.loose[caliber(i.model)]) && <span>No loose rounds</span>}
+            </div>
           </div>
-          <div className="stockActions">
-            <button
-              disabled={!mags.some((i) => loadable(c, i))}
-              onClick={() => change((d) => topUp(d, s.id))}
-            >
-              Top up
-            </button>
-            <span>
-              {s?.guns.length
-                ? c.stores.loose[caliber(s.gun)] + ' loose rounds'
-                : 'Select a slot to issue'}
-            </span>
-          </div>
-        </div>
+        )}
       </section>
       <section className="panel kitStock">
         <div className="stockTabs">
@@ -500,11 +487,16 @@ export function Armory({ ui }: { ui: UI }) {
               )}
             </div>
             <div className="looseRounds">
-              {calibers.map((a) => (
-                <span key={a}>
-                  {a} <b>{c.stores.loose[a]}</b>
-                </span>
-              ))}
+              <span>Loose rounds</span>
+              {calibers.map(
+                (a) =>
+                  c.stores.loose[a] > 0 && (
+                    <span key={a}>
+                      {a} <b>{c.stores.loose[a]}</b>
+                    </span>
+                  ),
+              )}
+              {calibers.every((a) => !c.stores.loose[a]) && <b>0</b>}
             </div>
           </>
         )}
@@ -542,12 +534,7 @@ export function Armory({ ui }: { ui: UI }) {
                           )}
                         </div>
                         {terms && (
-                          <div className="supplyBenefit">
-                            {terms.discount}% off · Extra stock ·{' '}
-                            {terms.issue.faction === 'Drevnik'
-                              ? 'Civil Guard issue'
-                              : 'Priority allocation'}
-                          </div>
+                          <div className="supplyBenefit">{terms.discount}% off · Extra stock</div>
                         )}
                         {rival && (
                           <div className="supplyBenefit red">
@@ -555,26 +542,19 @@ export function Armory({ ui }: { ui: UI }) {
                           </div>
                         )}
                         {exclusive && nextTier <= arsenalThresholds.length && (
-                          <small>
-                            Paid work builds access. Bigger fights, higher risk, more kills and larger
-                            fees fill the bar faster.
-                          </small>
+                          <small>Paid work builds access.</small>
                         )}
-                        {!exclusive && (
+                        {!exclusive && freight(c, n) !== 0 && (
                           <small>
-                            {dealer.note} · {places[supplyRoute[n]]} freight {freight(c, n)}%
+                            {places[supplyRoute[n]]} freight {signed(freight(c, n))}%
                           </small>
                         )}
                         {'faction' in dealer && (!exclusive || hold) && (
                           <div className="importNote">
-                            {!exclusive &&
-                              (c.day === 1
-                                ? 'Buy local stock now or order at 20% off. '
-                                : 'Prepaid imports. ')}
                             {hold ? (
                               <span className="red">Hold likely · {hold}</span>
                             ) : (
-                              'Opposing paid work will delay orders.'
+                              'Opposing paid work delays orders.'
                             )}
                           </div>
                         )}
@@ -582,7 +562,9 @@ export function Armory({ ui }: { ui: UI }) {
                     )}
                     <article className="supplyRow">
                       <div className="stockName">
-                        <b>{product.name}</b>
+                        <b title={product.detail}>
+                          {terms && o.issue ? spec({ slot: o.slot, model: o.model }).name : product.name}
+                        </b>
                         <span>{o.condition < 100 ? o.condition + '%' : ''}</span>
                         {o.locked ? (
                           <span className="gearLock">
@@ -592,12 +574,12 @@ export function Armory({ ui }: { ui: UI }) {
                         ) : o.withheld ? (
                           <span className="red">Withheld today</span>
                         ) : (
-                          <span>{o.left} left</span>
+                          o.left > 0 && <span>{o.left} left</span>
                         )}
                       </div>
                       <small>
-                        {product.detail}
-                        {o.slot === 'Weapon' ? ' · includes 3 full mags' : ''}
+                        {brief(o, product.detail)}
+                        {o.slot === 'Weapon' && ' · 3 full mags'}
                         {o.locked && ' · ' + product.kg + ' kg'}
                       </small>
                       {!o.locked && (
@@ -607,6 +589,7 @@ export function Armory({ ui }: { ui: UI }) {
                             return (
                               <button
                                 key={delivery}
+                                className={scheduled ? '' : 'buy'}
                                 disabled={!fits(c, o.slot) || !o.left || price > c.funds}
                                 onClick={() => {
                                   change((d) => {
@@ -633,7 +616,6 @@ export function Armory({ ui }: { ui: UI }) {
                               </button>
                             )
                           })}
-                          {!!o.required && !exclusive && <span>Faction gear</span>}
                           {o.slot !== 'Ammo' && <span>{product.kg} kg</span>}
                         </div>
                       )}
@@ -647,7 +629,7 @@ export function Armory({ ui }: { ui: UI }) {
               {!visible.length && (
                 <p>
                   {view === 'Service'
-                    ? 'No repairs needed for this selection.'
+                    ? 'Nothing to repair.'
                     : filter === 'Ammo'
                       ? 'Select Magazine to fill or unload.'
                       : 'No matching items. Check Dealers.'}

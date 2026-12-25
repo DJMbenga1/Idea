@@ -59,16 +59,9 @@
   overflow: auto;
 }
 .plotRoster small {
-  color: var(--muted);
-  border-bottom: 1px dashed var(--line);
-  padding-bottom: 7px;
-  margin-bottom: 4px;
   font: 17px/1 var(--crt);
-}
-.plotRoster small:not(:first-child) {
   margin: 5px 0 0;
   padding: 8px 0 0;
-  border: 0;
   border-top: 1px dashed var(--line);
   color: #ffcd84;
 }

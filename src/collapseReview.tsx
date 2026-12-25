@@ -86,57 +86,58 @@ export function CollapseReview({
     <div className="mindSection timing shotReview fallReview">
       <div className="mindLine">
         <label>Collapse · {timecode(event.tick / hz)}</label>
-        <span>+{elapsed.toFixed(2)} s</span>
+        <span>+{elapsed.toFixed(1)} s</span>
       </div>
       <h2>
         {fallLabel(event)} · Section {event.section + 1}
       </h2>
       <p>
         {support
-          ? 'Loss of support raised the load to ' +
+          ? 'Overloaded after losing support · ' +
             Math.round(support.load * 100) +
-            '% of original capacity. Only ' +
+            '% load on ' +
             Math.round(support.before * 100) +
-            '% remained.'
+            '% strength'
           : cause === 'Header'
-            ? 'The header lost its last support. A ' +
-              Math.max(area.w, area.d).toFixed(2) +
-              ' m length fell free.'
+            ? Math.max(area.w, area.d).toFixed(1) + ' m fell after losing its last support'
             : cause === 'Roof'
-              ? 'The ' +
-                area.face!.toLowerCase() +
-                ' wall gave way. The roof strip lost one end support.'
-              : 'Shot #' +
-                (event.source.shot + 1) +
-                ' broke this section. The opening is clear for movement and fire.'}
+              ? area.face + ' wall gave way below it'
+              : 'Broken by shot #' + (event.source.shot + 1)}
       </p>
-      {event.loads && <Loads key={index} event={event} />}
+      {event.loads && (
+        <details className="fieldNotes">
+          <summary>Wall loads</summary>
+          <Loads key={index} event={event} />
+        </details>
+      )}
       {b.revision >= 11 && <SpanTrial localized={b.physicsRevision >= 12} />}
       <div className="fallStats">
-        <span>
-          <b>{airborne.length}</b>Airborne
-        </span>
-        <span>
-          <b>{fragments.length - airborne.length}</b>Settled
-        </span>
-        <span>
-          <b>{highest.toFixed(1)} m</b>Highest
-        </span>
-        {b.revision >= 7 && (
+        {airborne.length > 0 && (
+          <span>
+            <b>{airborne.length}</b>Airborne
+          </span>
+        )}
+        {fragments.length > airborne.length && (
+          <span>
+            <b>{fragments.length - airborne.length}</b>Settled
+          </span>
+        )}
+        {airborne.length > 0 && (
+          <span>
+            <b>{highest.toFixed(1)} m</b>Highest
+          </span>
+        )}
+        {b.revision >= 7 && event.contacts > 0 && (
           <span>
             <b>{event.contacts}</b>Collisions
           </span>
         )}
       </div>
-      {event.shotHits != null && <p>Projectile contacts with these fragments · {event.shotHits}</p>}
-      {event.splits && <p>Fragments split by shots · {event.splits}</p>}
       {strikes.map((s) => (
         <p key={s.unit}>
-          {timecode(s.tick / hz)} · {b.name(b.units.find((v) => v.s.id === s.unit)!)} · {s.region} struck
-          at {s.speed.toFixed(1)} m/s
+          {timecode(s.tick / hz)} · {b.name(b.units.find((v) => v.s.id === s.unit)!)} struck · {s.region}
         </p>
       ))}
-      {b.outcome && airborne.length > 0 && <p>Battle ended with debris in flight.</p>}
       <div className="coverLinks">
         {[0, 0.4, 0.8, 1.6].map((t) => (
           <button key={t} aria-pressed={elapsed === t} onClick={() => review(index, t)}>

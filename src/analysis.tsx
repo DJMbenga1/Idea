@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Timer, Shield, TriangleAlert, CornerUpLeft, ChevronRight, MapPin } from 'lucide-react'
+import { capital, history } from './fate'
 import { hz, type Unit } from './sim'
 import { bearing } from './perception'
 import { timecode } from './model'
@@ -19,37 +20,16 @@ const colors: Record<string, string> = {
   Cooldown: '#abb6bf',
   'No ammo': '#d7b8a1',
 }
+const count = (n: number, name: string) => n > 0 && n + ' ' + name + (n === 1 ? '' : 's')
 export const judgmentCount = (u: Unit) =>
-  u.mind.hesitations +
-  ' hesitation' +
-  (u.mind.hesitations === 1 ? '' : 's') +
-  ' · ' +
-  u.mind.mistakes +
-  ' error' +
-  (u.mind.mistakes === 1 ? '' : 's')
+  [count(u.mind.hesitations, 'hesitation'), count(u.mind.mistakes, 'error')].filter(Boolean).join(' · ')
 type Review = { u: Unit; seek: (tick: number) => void }
 function Timing({ u, seek }: Review) {
   // Lock a chosen response by time so new contacts cannot change its identity.
   const [chosen, select] = useState<number>()
   const list = u.mind.responses
   const r = list.find((r) => r.at === chosen) ?? list[0]
-  const recognizing = !u.down && u.mind.glimpseAt.size > 0 && !u.target
-  const checking = 'Checking a possible sighting.'
-  if (!r)
-    return (
-      <div className="mindSection">
-        <label>
-          <Timer size={14} /> Response time
-        </label>
-        <p className="explain">
-          {recognizing
-            ? checking
-            : u.down
-              ? 'No visual contact before going down.'
-              : 'Waiting for visual contact.'}
-        </p>
-      </div>
-    )
+  if (!r) return null
   const jump = (s: number) => seek(Math.round(s * hz))
   const start = r.at - r.recognition
   const total = r.updated - start
@@ -62,9 +42,8 @@ function Timing({ u, seek }: Review) {
         <label>
           <Timer size={14} /> Response time
         </label>
-        <span>Last {list.length}</span>
+        <span>{r.reason}</span>
       </div>
-      {recognizing && <p className="explain">{checking}</p>}
       <select
         aria-label="Review response"
         value={r.at}
@@ -97,17 +76,6 @@ function Timing({ u, seek }: Review) {
           Revisit
         </button>
       </div>
-      <p className="explain">
-        {r.reason} ·{' '}
-        {r.recognition
-          ? 'Multiple scans'
-          : r.reason === 'Changed focus'
-            ? 'Already visible'
-            : 'Single scan'}
-      </p>
-      {r.retained > 0 && (
-        <p className="explain">A brief loss of sight preserved {r.retained.toFixed(2)}s of aim.</p>
-      )}
       <div className="timeStack">
         {timeline.map((step, i) => {
           const seconds = (timeline[i + 1]?.at ?? r.updated) - step.at
@@ -148,11 +116,19 @@ export function Analysis({
 }: Review & { showRoute: (index: number) => void; marked?: number }) {
   const m = u.mind,
     review = m.coverReview
+  const threatened = review?.choices.some((o) => o.threats)
   const route = marked != null ? review?.choices[marked] : undefined
-  const moments = m.journal
+  const moments = history(u)
     .filter((e) => e.kind === 'Judgment')
     .slice(-6)
     .reverse()
+  const judged = moments.length > 0 || m.hesitations > 0 || m.mistakes > 0
+  if (!m.responses.length && !review && !judged)
+    return (
+      <div className="mindSection">
+        <p className="explain">Nothing to review yet.</p>
+      </div>
+    )
   return (
     <>
       <Timing u={u} seek={seek} />
@@ -163,47 +139,62 @@ export function Analysis({
               <Shield size={14} />
               Cover comparison
             </label>
-            <span>{timecode(review.at)}</span>
+            <span>
+              {!review.choices.length
+                ? 'None in reach'
+                : review.accepted
+                  ? 'Chose A'
+                  : 'Passed up cover'}
+            </span>
           </div>
-          {!review.choices.length ? (
-            <p className="explain">No reachable shelter met the current constraints.</p>
-          ) : (
+          {review.choices.length > 0 && (
             <>
-              <p className="explain">{review.accepted ? 'Chose A.' : 'Passed up cover.'}</p>
-              <div className="coverGrid headings">
+              <div className={'coverGrid headings' + (threatened ? '' : ' short')}>
                 <span>Route</span>
                 <span>Length</span>
-                <span>Exposed</span>
-                <span>Blocks</span>
+                {threatened && (
+                  <>
+                    <span>Exposed</span>
+                    <span>Blocks</span>
+                  </>
+                )}
               </div>
               {review.choices.map((o, i) => (
                 <button
-                  className={'coverGrid ' + (!i && review.accepted ? 'usedRoute' : '')}
+                  className={
+                    'coverGrid' +
+                    (threatened ? '' : ' short') +
+                    (!i && review.accepted ? ' usedRoute' : '')
+                  }
                   key={i}
                   onClick={() => showRoute(i)}
                   aria-pressed={marked === i}
                   aria-label={'Show route ' + 'ABC'[i] + ' on map'}
                 >
                   <span>
-                    <b>{'ABC'[i]}</b> {o.kind}
+                    <b>{'ABC'[i]}</b> {capital(o.kind)}
                   </span>
-                  <span>{o.length.toFixed(1)} m</span>
-                  <span>{o.threats ? Math.round(o.exposure * 100) + '%' : '—'}</span>
-                  <span>{o.threats ? o.protectedFrom + '/' + o.threats : '—'}</span>
+                  <span>{Math.round(o.length)} m</span>
+                  {threatened && (
+                    <>
+                      <span>{o.threats ? Math.round(o.exposure * 100) + '%' : '—'}</span>
+                      <span>{o.threats ? o.protectedFrom + '/' + o.threats : '—'}</span>
+                    </>
+                  )}
                 </button>
               ))}
               {marked != null && review.choices[marked] && (
                 <div className="markedRoute">
                   <MapPin size={13} />
-                  {'ABC'[marked]} · {bearing(review.origin, review.choices[marked].point)} ·{' '}
-                  {review.choices[marked].via ? 'Around a corner' : 'Direct route'}
+                  {'ABC'[marked]} · {bearing(review.origin, review.choices[marked].point)}
+                  {review.choices[marked].via ? ' · Around a corner' : ''}
                   {review.choices[marked].weak ? ' · Fragile' : ''}
                   {review.choices[marked].changing ? ' · Moving threat' : ''}
                 </div>
               )}
               {route && (
                 <details className="routeCost">
-                  <summary>Route cost · {route.cost.toFixed(1)} points</summary>
+                  <summary>Route cost</summary>
                   <div className="reasonDetail">
                     {Object.entries(route.factors)
                       .filter(([, v]) => Math.abs(v) >= 0.05)
@@ -223,7 +214,7 @@ export function Analysis({
           )}
         </div>
       )}
-      {(moments.length > 0 || u.mind.hesitations > 0 || u.mind.mistakes > 0) && (
+      {judged && (
         <div className="mindSection judgments">
           <div className="mindLine">
             <label>
@@ -238,7 +229,7 @@ export function Analysis({
               <time>{timecode(e.time)}</time>
               <div>
                 <b>{e.title}</b>
-                <p>{e.detail}</p>
+                {e.detail && <p>{e.detail}</p>}
               </div>
               <ChevronRight size={14} />
             </button>

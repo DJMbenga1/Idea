@@ -1490,7 +1490,9 @@ export function draw(
     const edge = radius * scaleY
     overlay.translate(b.center.x, centerY)
     overlay.scale(1 / scale, 1 / scale)
-    const caption = objectiveLabel(b).toUpperCase()
+    // The counter in the rail runs over both legs, so a time here would contradict it.
+    const label = objectiveLabel(b)
+    const caption = (b.plan.operation ? label : label.replace(/ · \d+s$/, '')).toUpperCase()
     overlay.font = '600 12px Terminal, monospace'
     overlay.textAlign = 'center'
     const clock = window?.label.toUpperCase() ?? ''

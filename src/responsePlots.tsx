@@ -61,16 +61,12 @@ export function TissueResponse({ response: r }: { response: Response }) {
         <span>+{Math.round(t * 1000)} ms</span>
         <b>{mm(stroke)} compression</b>
       </div>
-      <p>
-        The dashed outline shows the resting shape. A later shot can meet the compressed region as it
-        recovers.
-      </p>
     </details>
   )
 }
 
 export function HeaderBend({ beam }: { beam: Bending }) {
-  const { sag, slope, moment, step } = beam
+  const { sag, slope, step } = beam
   const permanent = beam.plasticRotation?.map(Math.abs)
   const angle = permanent ? Math.max(...permanent) : 0
   const peak = Math.max(...sag)
@@ -137,10 +133,6 @@ export function HeaderBend({ beam }: { beam: Bending }) {
           </g>
         ))}
       </svg>
-      <div>
-        <span>Peak bending moment</span>
-        <span>{Math.max(...moment.map(Math.abs)).toFixed(3)} load · m</span>
-      </div>
       {beam.fractures?.map((f) => (
         <div key={f.span}>
           <span>

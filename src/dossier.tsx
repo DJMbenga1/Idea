@@ -9,9 +9,31 @@ import { hasBurden } from './aftercare'
 import { FieldTapes } from './fieldTapes'
 import { tapesFor, type Playback, type Bookmark } from './tapes'
 import { SchoolSummary } from './fieldSchool'
-import { timecode } from './model'
 import { perspective, together } from './companyLife'
 import { PairRoutine, Transcript } from './offDuty'
+import { Recent } from './recent'
+import {
+  capital,
+  departure,
+  entryTitle,
+  hasLeft,
+  phrases,
+  fileSections,
+  injuryRows,
+  isCarePlan,
+  isMilestone,
+  isShift,
+  plain,
+  deathNote,
+  runs,
+  standing,
+  times,
+  tourNotes,
+  uncharted,
+  woundTitle,
+  type Page,
+  type Standing,
+} from './fileNotes'
 import { AfterAction, MemoryCard } from './afterAction'
 import { canReview } from './debrief'
 import { answer } from './conversations'
@@ -30,11 +52,7 @@ import {
   describeImpression,
   facetLabels,
   facets,
-  distressManner,
   identityOf,
-  identityText,
-  innerLife,
-  needNote,
   sharedHabit,
   sharedTaste,
   sharedValue,
@@ -57,8 +75,8 @@ import {
   renameSoldier,
   strength,
 } from './campaign'
-import { cash, clock, date, last, places, role, weapons, type Soldier } from './model'
-import { campaignHealth, fieldCareLabel, recoveryCareLabel } from './wounds'
+import { cash, clock, date, last, places, role, timecode, weapons, type Soldier } from './model'
+import { campaignHealth } from './wounds'
 import { lastingNote } from './lasting'
 import {
   biography,
@@ -76,7 +94,6 @@ import {
   designateElite,
   eliteRequirement,
   eliteCoaching,
-  eliteTours,
   nominate,
   everyone,
   hasRelationship,
@@ -98,24 +115,17 @@ import {
   type Entry,
 } from './career'
 
-const sections = [
-  { name: 'Profile', pages: ['Profile', 'Kit', 'Development'] },
-  { name: 'Character', pages: ['Personality', 'Relationships', 'Outlook', 'Journal'] },
-  { name: 'Service', pages: ['Career', 'Debrief', 'Field tapes', 'Statistics'] },
-  { name: 'Medical', pages: ['Medical'] },
-  { name: 'Contract', pages: ['Contract'] },
-] as const
-type Section = (typeof sections)[number]['pages'][number]
 type Props = {
   ui: UI
   s: Soldier
   f: File
   active: boolean
   candidate: boolean
-  open: (tab: Section, day?: number) => void
+  at: Standing
+  open: (tab: Page, day?: number) => void
 }
-const pct = (a: number, b: number) => (b ? Math.round((a * 100) / b) + '%' : '—')
-const avg = (t: Tour[]) => (t.length ? (t.reduce((a, v) => a + v.grade, 0) / t.length).toFixed(1) : '—')
+const pct = (a: number, b: number) => (b ? Math.round((a * 100) / b) + '%' : '–')
+const avg = (t: Tour[]) => (t.length ? (t.reduce((a, v) => a + v.grade, 0) / t.length).toFixed(1) : '–')
 const idCode = (s: Soldier) => 'HQ–' + String(s.id + 1).padStart(4, '0')
 const ribbons = Object.keys(medals) as Medal[]
 function Ribbon({ medal }: { medal: Medal }) {
@@ -137,23 +147,34 @@ function Stat({ name, value }: { name: string; value: ReactNode }) {
     </div>
   )
 }
-function group(ui: UI, s: Soldier) {
-  const c = ui.c
-  return c.team.includes(s)
-    ? 'Serving'
-    : c.deserted?.includes(s)
-      ? 'Deserted'
-      : c.pool.includes(s)
-        ? 'Candidate'
-        : c.fallen.includes(s)
-          ? 'Killed in action'
-          : c.retired?.includes(s)
-            ? 'Retired'
-            : 'Prisoner of war'
+const labels: Record<Standing, string> = {
+  Serving: 'Serving',
+  Candidate: 'Candidate',
+  Captive: 'Prisoner of war',
+  Fallen: 'Killed in action',
+  Retired: 'Retired',
+  Deserted: 'Deserted',
+}
+const group = (ui: UI, s: Soldier) => labels[standing(ui.c, s)]
+function Events({ rows, limit }: { rows: Entry[]; limit?: number }) {
+  return (
+    <Recent
+      limit={limit}
+      rows={runs(rows, (e) => e.day + e.title + e.detail).map(({ row: e, count }, i) => (
+        <div className="fileItem" key={i}>
+          <time>{date(e.day)}</time>
+          <b>
+            {entryTitle(e.title)}
+            {times(count)}
+          </b>
+          <small>{capital(e.detail)}</small>
+        </div>
+      ))}
+    />
+  )
 }
 function Identity(p: Props) {
-  const { ui, s, f, active, candidate, open } = p
-  const empty = !f.tours.length
+  const { ui, s, f, active, candidate, at, open } = p
   const status = active
     ? s.strike != null
       ? 'Refusing duty'
@@ -168,7 +189,9 @@ function Identity(p: Props) {
               : s.recovery
                 ? 'Light duty'
                 : 'Ready'
-    : group(ui, s)
+    : labels[at]
+  const left = active || candidate || at === 'Serving' ? undefined : departure(f, at)
+  const held = ui.c.captives?.find((v) => v.soldier.id === s.id)
   return (
     <header className="fileHead">
       <Avatar s={s} />
@@ -186,11 +209,11 @@ function Identity(p: Props) {
           {s.origin} · Age {s.age} · {personality(s)}
         </p>
       </div>
-      <div className="fileBars">
-        <b>{status}</b>
-        {active ? (
-          <>
-            {[
+      {!candidate && (
+        <div className="fileBars">
+          <b>{status}</b>
+          {active ? (
+            [
               ['Fitness', s.fitness],
               ['Morale', s.morale],
             ].map(([n, v]) => (
@@ -201,41 +224,69 @@ function Identity(p: Props) {
                 </i>
                 {Math.round(+v)}%
               </div>
-            ))}
-          </>
-        ) : (
-          <small>{f.joined ? 'Joined ' + date(f.joined) : biography(s).posting}</small>
-        )}
-      </div>
+            ))
+          ) : held ? (
+            <small>
+              Held by {held.by} · Returns {date(held.returnDay)}
+            </small>
+          ) : (
+            left && <small>{(left.place ? left.place + ' · ' : '') + date(left.day)}</small>
+          )}
+          {at === 'Retired' && s.injury && <small>{capital(s.injury)}</small>}
+        </div>
+      )}
       <div className="fileSummary">
         {s.ops > 0 && (
           <button onClick={() => open('Career')}>
             <Stat name={s.ops === 1 ? 'Deployment' : 'Deployments'} value={s.ops} />
           </button>
         )}
-        {!empty && (
+        {!!f.tours.length && (
           <button onClick={() => open('Statistics')}>
             <Stat name="Avg rating" value={avg(f.tours)} />
           </button>
         )}
-        <button onClick={() => open('Contract')}>
-          <Stat
-            name={active && s.ops >= f.contract.due ? 'Review due' : 'Daily pay'}
-            value={cash(s.pay)}
-          />
-        </button>
+        {(at === 'Serving' || candidate) && (
+          <button onClick={() => open('Contract')}>
+            <Stat
+              name={active && s.ops >= f.contract.due ? 'Review due' : 'Daily pay'}
+              value={cash(s.pay)}
+            />
+          </button>
+        )}
       </div>
     </header>
   )
 }
-function Overview({ s, f, ui, active, candidate, open }: Props) {
+function Citations({ f, open }: Pick<Props, 'f' | 'open'>) {
+  if (!f.ribbons.length) return null
+  return (
+    <div className="ribbonRow">
+      {f.ribbons.map((m) => (
+        <Ribbon key={m} medal={m} />
+      ))}
+      <button className="fileLink" onClick={() => open('Career')}>
+        Citations <ChevronRight size={14} />
+      </button>
+    </div>
+  )
+}
+function Overview({ s, f, ui, active, candidate, at, open }: Props) {
   const [selection, select] = useState<Attribute>()
   const [all, showAll] = useState(false)
   const bg = biography(s)
   const letters = f.events.filter((e) => e.title.startsWith('Field letter · '))
   const capped = rating(s, s.focus) >= trainingLimit(f, s.focus)
+  // A captive is still on the books. His skills help decide what his release is worth.
+  const left = hasLeft(at)
+  const final = left && f.tours.at(-1)
+  const mail = letters.map((letter) => (
+    <p key={letter.day}>
+      <b>{date(letter.day)}</b> · “{letter.detail}”
+    </p>
+  ))
   return (
-    <div className="fileIntro">
+    <div className="fileIntro" data-closed={left || undefined}>
       <div className="fileColumns">
         <section>
           <h3>
@@ -244,163 +295,172 @@ function Overview({ s, f, ui, active, candidate, open }: Props) {
           <b>{bg.posting}</b>
           <p>{bg.bio}</p>
           <p className="gold">“{personalVoice(s).war}”</p>
-          <button className="fileLink" onClick={() => open('Journal')}>
-            Personal journal ↗
-          </button>
-          {letters.length > 0 && (
-            <details className="fieldNotes">
-              <summary>Field letters · {letters.length}</summary>
-              {letters.map((letter) => (
-                <p key={letter.day}>
-                  <b>{date(letter.day)}</b> · “{letter.detail}”
-                </p>
-              ))}
-            </details>
-          )}
-          {!candidate && (
-            <button className="fileLink" onClick={() => open('Development')}>
-              {f.elite
-                ? '★ Elite ' + f.elite
-                : 'Elite path · ' + (eliteRequirement(s, f) || 'Select specialty')}{' '}
-              ↗
-            </button>
-          )}
-          {!candidate && (
-            <button className="fileLink" onClick={() => open('Relationships')}>
-              Relationships ↗
-            </button>
-          )}
-        </section>
-        <section>
-          <h3>
-            Staff assessment<span>{f.track}</span>
-          </h3>
-          <p>{recommend(ui.c, s)}</p>
-          {!!s.outlook?.strain && (
-            <button className="fileLink" onClick={() => open('Outlook')}>
-              Strain {s.outlook.strain} ↗
-            </button>
-          )}
-          {f.request && (
-            <button className="fileLink" onClick={() => open('Personality')}>
-              {f.request.promised ? 'Promise due' : 'Wants a word'} · {date(f.request.deadline)} ↗
-            </button>
-          )}
-          {active && canReview(s, f) && (
-            <button className="fileLink" onClick={() => open('Debrief')}>
-              Feedback available ↗
-            </button>
-          )}
-          <div className="ribbonRow">
-            {f.ribbons.map((m) => (
-              <Ribbon key={m} medal={m} />
+          {letters.length > 0 &&
+            (left ? (
+              <>
+                <h3>Field letters</h3>
+                {mail}
+              </>
+            ) : (
+              <details className="fieldNotes">
+                <summary>Field letters · {letters.length}</summary>
+                {mail}
+              </details>
             ))}
-            {!!f.ribbons.length && (
-              <button className="fileLink" onClick={() => open('Career')}>
-                Citations <ChevronRight size={14} />
+        </section>
+        {at === 'Serving' || at === 'Candidate' ? (
+          <section>
+            <h3>Staff assessment</h3>
+            <p>{recommend(ui.c, s)}</p>
+            {(s.outlook?.strain ?? 0) >= 35 && active && (
+              <button className="fileLink" onClick={() => open('Outlook')}>
+                Strain {s.outlook!.strain} ↗
               </button>
             )}
-          </div>
-        </section>
-      </div>
-      <div className="skillHeader">
-        <h3>{all ? 'Skills' : 'Strengths'}</h3>
-        <button
-          className="fileLink"
-          aria-expanded={all}
-          onClick={() => {
-            showAll(!all)
-            select(undefined)
-          }}
-        >
-          {all ? 'Show strengths' : 'All skills'}{' '}
-          {all ? <ChevronUp size={16} /> : <ChevronRight size={16} />}
-        </button>
-      </div>
-      <section className="matrix">
-        {Object.entries(disciplines).map(([group, keys]) => (
-          <div className="skillColumn" key={group}>
-            <h3>
-              {group}
-              <span>/ 20</span>
-            </h3>
-            {(all ? keys : [...keys].sort((a, b) => rating(s, b) - rating(s, a)).slice(0, 3)).map(
-              (k) => {
-                const score = rating(s, k)
-                const change = f.events
-                  .filter((e) => e.skill === k)
-                  .reduce((a, e) => a + (e.delta ?? 0), 0)
-                return (
-                  <button
-                    key={k}
-                    aria-pressed={selection === k}
-                    onClick={() => select(k)}
-                    onFocus={() => select(k)}
-                    title={effects[k]}
-                  >
-                    <span>{labelOf(k)}</span>
-                    <em>{change > 0 ? '+' + change : change || ''}</em>
-                    <i>
-                      <i style={{ width: score * 5 + '%' }} />
-                    </i>
-                    <b data-level={score >= 15 ? 'high' : score < 10 ? 'low' : 'base'}>{score}</b>
-                  </button>
-                )
-              },
+            {candidate && (
+              <button className="fileLink" onClick={() => open('Kit')}>
+                Kit · {s.guns.length ? weapons[s.gun].name : 'Unarmed'}
+                {s.plates && ' · Ballistic vest'} ↗
+              </button>
             )}
-          </div>
-        ))}
-      </section>
-      {selection && (
-        <div className="effectLine">
-          <b>{labelOf(selection)}</b>
-          {effects[selection]}
-          <span>
-            {s.focus === selection && active
-              ? capped
-                ? 'Training limit reached'
-                : 'Training focus · ' + s.progress + '%'
-              : ''}
-          </span>
-        </div>
-      )}
-      <div className="fileActions">
-        {active ? (
-          <>
-            <button
-              onClick={() => ui.change((d) => nominate(d, s.id, 'medic'))}
-              aria-pressed={!!s.medic}
-            >
-              {s.medic ? 'Stand down as medic' : 'Assign as medic'}
-            </button>
-            <button
-              onClick={() => ui.change((d) => nominate(d, s.id, 'demolition'))}
-              aria-pressed={!!s.demolition}
-            >
-              {s.demolition ? 'Stand down from demolition' : 'Assign demolition'}
-            </button>
-            {s.id !== ui.c.leader && (
-              <button onClick={() => ui.change((d) => nominate(d, s.id))}>Appoint squad leader</button>
+            {active && f.request && (
+              <button className="fileLink" onClick={() => open('Personality')}>
+                {f.request.promised ? 'Promise due' : 'Wants a word'} · {date(f.request.deadline)} ↗
+              </button>
             )}
-            <button onClick={() => ui.armory(s.id)}>
-              Armory · {s.guns.length ? weapons[s.gun].name : 'Unarmed'}
-            </button>
-            <button onClick={() => open('Development')}>
-              Development · {capped ? 'Choose a new focus' : labelOf(s.focus) + ' ' + s.progress + '%'}
-            </button>
-            {s.ops >= f.contract.due && <button onClick={() => open('Contract')}>Pay review due</button>}
-          </>
-        ) : candidate ? (
-          <button onClick={() => open('Contract')}>Discuss terms · {cash(s.pay)}/day</button>
+            {active && canReview(s, f) && (
+              <button className="fileLink" onClick={() => open('Debrief')}>
+                Feedback available ↗
+              </button>
+            )}
+            {active && !f.elite && !eliteRequirement(s, f) && (
+              <button className="fileLink" onClick={() => open('Development')}>
+                Elite specialty available ↗
+              </button>
+            )}
+            <Citations f={f} open={open} />
+          </section>
         ) : (
-          <button onClick={() => open('Career')}>Read service record</button>
+          <section>
+            <h3>Service{f.joined && <span>Joined {date(f.joined)}</span>}</h3>
+            <p>{historyText(s, f, ui.c.companyName)}</p>
+            {(at === 'Retired' || at === 'Deserted') && <p>{tastes(identityOf(s, ui.c.seed))}</p>}
+            <Citations f={f} open={open} />
+            {final && (
+              <>
+                <h3>Last operation</h3>
+                <button className="fieldMemory" onClick={() => open('Career', final.day)}>
+                  <b>{final.name} ↗</b>
+                  <small>
+                    {places[final.map]} · {clients[final.client]} · {final.outcome}
+                  </small>
+                  <small>{duty(final)}</small>
+                </button>
+              </>
+            )}
+          </section>
         )}
       </div>
+      {!left && (
+        <>
+          <div className="skillHeader">
+            <h3>
+              {all ? 'Skills' : 'Strengths'}
+              <span>/ 20</span>
+            </h3>
+            <button
+              className="fileLink"
+              aria-expanded={all}
+              onClick={() => {
+                showAll(!all)
+                select(undefined)
+              }}
+            >
+              {all ? 'Show strengths' : 'All skills'}{' '}
+              {all ? <ChevronUp size={16} /> : <ChevronRight size={16} />}
+            </button>
+          </div>
+          <section className="matrix">
+            {Object.entries(disciplines).map(([group, keys]) => (
+              <div className="skillColumn" key={group}>
+                <h3>{group}</h3>
+                {(all ? keys : [...keys].sort((a, b) => rating(s, b) - rating(s, a)).slice(0, 3)).map(
+                  (k) => {
+                    const score = rating(s, k)
+                    const change = f.events
+                      .filter((e) => e.skill === k)
+                      .reduce((a, e) => a + (e.delta ?? 0), 0)
+                    return (
+                      <button
+                        key={k}
+                        aria-pressed={selection === k}
+                        onClick={() => select(k)}
+                        onFocus={() => select(k)}
+                        title={effects[k]}
+                      >
+                        <span>{labelOf(k)}</span>
+                        <em>{change > 0 ? '+' + change : change || ''}</em>
+                        <i>
+                          <i style={{ width: score * 5 + '%' }} />
+                        </i>
+                        <b data-level={score >= 15 ? 'high' : score < 10 ? 'low' : 'base'}>{score}</b>
+                      </button>
+                    )
+                  },
+                )}
+              </div>
+            ))}
+          </section>
+          {selection && (
+            <div className="effectLine">
+              <b>{labelOf(selection)}</b>
+              {effects[selection]}
+            </div>
+          )}
+        </>
+      )}
+      {active ? (
+        <div className="fileActions">
+          <button onClick={() => ui.change((d) => nominate(d, s.id, 'medic'))} aria-pressed={!!s.medic}>
+            {s.medic ? 'Stand down as medic' : 'Assign as medic'}
+          </button>
+          <button
+            onClick={() => ui.change((d) => nominate(d, s.id, 'demolition'))}
+            aria-pressed={!!s.demolition}
+          >
+            {s.demolition ? 'Stand down from demolition' : 'Assign demolition'}
+          </button>
+          {s.id !== ui.c.leader && (
+            <button onClick={() => ui.change((d) => nominate(d, s.id))}>Appoint squad leader</button>
+          )}
+          <button onClick={() => ui.armory(s.id)}>
+            Armory · {s.guns.length ? weapons[s.gun].name : 'Unarmed'}
+          </button>
+          {(s.training || capped) && (
+            <button onClick={() => open('Development')}>
+              Training · {capped ? 'Choose a new focus' : labelOf(s.focus) + ' ' + s.progress + '%'}
+            </button>
+          )}
+        </div>
+      ) : (
+        candidate && (
+          <div className="fileActions">
+            <button onClick={() => open('Contract')}>Discuss terms · {cash(s.pay)}/day</button>
+          </div>
+        )
+      )}
     </div>
   )
 }
+const duty = (t: Tour) =>
+  (t.led ? 'Led the detail' : 'Deployed') +
+  (/^[AMO]/.test(weapons[t.gun].name) ? ' with an ' : ' with a ') +
+  weapons[t.gun].name +
+  ' · ' +
+  phrases((t.status === 'Killed' && deathNote(t)) || t.status)
 type Moment = { day: number; title: string; kind: string; key: string; t?: Tour; e?: Entry }
-function chronicle(f: File) {
+function chronicle(f: File, killed: boolean) {
+  const end = killed ? departure(f, 'Fallen')?.day : undefined
   const list: Moment[] = f.tours.map((t) => ({
     day: t.day,
     title: t.name,
@@ -408,7 +468,10 @@ function chronicle(f: File) {
     t,
     key: 't' + t.day,
   }))
-  f.events.forEach((e, i) => list.push({ e, day: e.day, title: e.title, kind: e.kind, key: 'e' + i }))
+  f.events.forEach((e, i) => {
+    if (e.day === end && isCarePlan(e)) return
+    list.push({ e, day: e.day, title: entryTitle(e.title), kind: e.kind, key: 'e' + i })
+  })
   return list.sort((a, b) => b.day - a.day)
 }
 function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) => void }) {
@@ -420,6 +483,14 @@ function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) =>
   const recorded = r && tapesFor(c, s.id).some((tape) => tape.report === r)
   const peers = everyone(c).filter((v) => t.peers.includes(v.id))
   const field = t.field
+  const outlook = t.reflection
+  const exchanges = runs(t.exchanges ?? [], (e) => e.kind + e.peer)
+  const notes = tourNotes(t, t.status === 'Killed').filter((n) => !outlook?.notes.includes(n))
+  const account =
+    exchanges.length +
+    notes.length +
+    (outlook ? outlook.events.length + outlook.notes.length : 0) +
+    (t.lessons?.length ?? 0)
   return (
     <>
       <div className="eventBy">
@@ -430,83 +501,21 @@ function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) =>
       <p>
         {places[t.map]} · {clients[t.client]} · {t.outcome}
       </p>
-      <div className="fileNumbers">
-        <Stat name="Rating" value={t.grade.toFixed(1)} />
-        {t.shots > 0 && <Stat name="Hits / shots" value={t.hits + ' / ' + t.shots} />}
-        {t.kills > 0 && <Stat name="Kills" value={t.kills} />}
-        {!!field?.aid && <Stat name="Treated" value={field.aid} />}
-        {!!field?.evacs && <Stat name="Evacuated" value={field.evacs} />}
-      </div>
-      <p>
-        {last(s)} {t.led ? 'led the detail' : 'deployed'} with{' '}
-        {/^[AMO]/.test(weapons[t.gun].name) ? 'an' : 'a'} {weapons[t.gun].name}.{' '}
-        {t.status === 'Unhurt' ? 'Returned without injury.' : 'Field status · ' + t.status + '.'}
-      </p>
-      {field && (
-        <small>
-          {field.seconds}s in battle
-          {field.metres > 0 && ' · ' + field.metres + ' m travelled'}
-          {field.hold > 0 && ' · ' + field.hold + 's on objective'}
-          {field.support > 0 && ' · Support exchanges ' + field.support}
-        </small>
+      {(t.shots > 0 || t.kills > 0 || !!field?.aid || !!field?.evacs) && (
+        <div className="fileNumbers">
+          <Stat name="Rating" value={t.grade.toFixed(1)} />
+          {t.shots > 0 && <Stat name="Hits / shots" value={t.hits + ' / ' + t.shots} />}
+          {t.kills > 0 && <Stat name="Kills" value={t.kills} />}
+          {!!field?.aid && <Stat name="Treated" value={field.aid} />}
+          {!!field?.evacs && <Stat name="Evacuated" value={field.evacs} />}
+        </div>
       )}
-      {!!t.review?.practice.length && <p>Practised · {t.review.practice.join(' / ')}</p>}
+      <p>{duty(t)}</p>
       {t.review?.feedback && (
         <p>
           Feedback · {t.review.feedback} {t.review.reply}
         </p>
       )}
-      {t.reflection &&
-        !!(
-          t.reflection.before ||
-          t.reflection.after ||
-          t.reflection.events.length ||
-          t.reflection.notes.length
-        ) && (
-          <div className="fileNote">
-            <b>
-              Outlook · Strain {t.reflection.before} → {t.reflection.after}
-            </b>
-            {t.reflection.events.map((e, i) => (
-              <p key={i}>
-                {timecode(e.time)} · {e.kind} · {e.detail}
-              </p>
-            ))}
-            {t.reflection.notes.map((n, i) => (
-              <p key={i}>{n}</p>
-            ))}
-          </div>
-        )}
-      {t.lessons?.map((e, i) => (
-        <p className="fileNote" key={'lesson' + i}>
-          <b>
-            {timecode(e.time)} · {e.kind} · {e.drill}
-          </b>
-          <br />
-          {e.detail}
-        </p>
-      ))}
-      {t.exchanges?.map((e, i) => (
-        <p className="fileNote" key={i}>
-          <b>
-            {clock(e.time)} · {e.kind}
-          </b>
-          <br />
-          {e.text}
-          {e.sourceDay != null && e.sourceDay > 0 && (
-            <button className="fileLink" onClick={() => visit(e.sourceDay!)}>
-              Original incident ↗
-            </button>
-          )}
-        </p>
-      ))}
-      {t.notes
-        .filter((n) => !t.exchanges?.some((e) => e.text === n))
-        .map((n, i) => (
-          <p key={i} className="fileNote">
-            {n}
-          </p>
-        ))}
       {!!peers.length && (
         <div className="peerList">
           <span>Alongside</span>
@@ -516,6 +525,48 @@ function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) =>
             </button>
           ))}
         </div>
+      )}
+      {account > 0 && (
+        <details className="fieldNotes">
+          <summary>Field account · {account}</summary>
+          {outlook && outlook.before !== outlook.after && (
+            <p>
+              Strain {outlook.before} → {outlook.after}
+            </p>
+          )}
+          {outlook?.events.map((e, i) => (
+            <p key={'event' + i}>
+              {timecode(e.time)} · {e.kind} · {plain(e.detail)}
+            </p>
+          ))}
+          {exchanges.map(({ row: e, count }, i) => (
+            <p key={i}>
+              <b>
+                {clock(e.time)} · {e.kind}
+                {times(count)}
+              </b>
+              <br />
+              {plain(e.text)}
+              {e.sourceDay != null && e.sourceDay > 0 && (
+                <button className="fileLink" onClick={() => visit(e.sourceDay!)}>
+                  Original incident ↗
+                </button>
+              )}
+            </p>
+          ))}
+          {t.lessons?.map((e, i) => (
+            <p key={'lesson' + i}>
+              <b>
+                {timecode(e.time)} · {e.kind} · {e.drill}
+              </b>
+              <br />
+              {e.detail}
+            </p>
+          ))}
+          {[...(outlook?.notes ?? []), ...notes].map((n, i) => (
+            <p key={'note' + i}>{plain(n)}</p>
+          ))}
+        </details>
       )}
       {recorded && (
         <button className="fileButton playTour" onClick={() => p.open('Field tapes', t.day)}>
@@ -533,21 +584,26 @@ function Operation({ t, p, visit }: { t: Tour; p: Props; visit: (day: number) =>
           Open report and replay <ArrowUpRight size={15} />
         </button>
       ) : (
-        <small>Field report archived · Replay expired</small>
+        <small>Replay expired</small>
       )}
     </>
   )
 }
 function Career(p: Props & { day?: number }) {
-  const { s, f, day } = p
-  const list = chronicle(f)
-  const [filter, setFilter] = useState('All')
+  const { s, f, day, at } = p
+  const list = chronicle(f, at === 'Fallen')
+  const [filter, setFilter] = useState('Key')
   const [query, setQuery] = useState('')
   const [key, choose] = useState(day ? 't' + day : '')
   const names = new Map(everyone(p.ui.c).map((v) => [v.id, v.name]))
   const periods = chapters(f, s, names)
   const shown = list.filter((m) => {
-    if (filter !== 'All' && filter !== m.kind) return false
+    if (
+      filter === 'Key'
+        ? !query.trim() && m.e && !isMilestone(m.e, hasLeft(at))
+        : filter !== 'All' && filter !== m.kind
+    )
+      return false
     const t = m.t
     const corpus = [
       m.title,
@@ -567,11 +623,11 @@ function Career(p: Props & { day?: number }) {
     return corpus.toLowerCase().includes(query.toLowerCase().trim())
   })
   const current = shown.find((m) => m.key === key) ?? shown[0]
-  const at = current?.t ? f.tours.indexOf(current.t) : -1
-  const earlier = f.tours[at - 1],
-    later = f.tours[at + 1]
+  const place = current?.t ? f.tours.indexOf(current.t) : -1
+  const earlier = f.tours[place - 1],
+    later = f.tours[place + 1]
   const pick = (key: string) => {
-    setFilter('All')
+    if (!shown.some((m) => m.key === key)) setFilter('All')
     setQuery('')
     choose(key)
   }
@@ -605,6 +661,7 @@ function Career(p: Props & { day?: number }) {
               }}
             >
               {[
+                'Key',
                 'All',
                 'Deployment',
                 'Decoration',
@@ -617,7 +674,7 @@ function Career(p: Props & { day?: number }) {
                 'Service',
               ].map((k) => (
                 <option key={k} value={k}>
-                  {k === 'All' ? 'All events' : k}
+                  {k === 'Key' ? 'Key events' : k === 'All' ? 'All events' : k}
                 </option>
               ))}
             </select>
@@ -645,14 +702,12 @@ function Career(p: Props & { day?: number }) {
               {m.t ? <strong>{m.t.grade.toFixed(1)}</strong> : <ChevronRight size={14} />}
             </button>
           ))}
-          {!shown.length && <p>{list.length ? 'No matching entries.' : 'Awaiting first contract.'}</p>}
+          {!shown.length && <p>No matching entries.</p>}
         </div>
       </section>
       <section className="fileStory" key={current?.key}>
-        <h3>
-          Service history<span>{idCode(s)}</span>
-        </h3>
-        <p>{historyText(s, f, p.ui.c.companyName)}</p>
+        <h3>Service history</h3>
+        {(at === 'Serving' || at === 'Candidate') && <p>{historyText(s, f, p.ui.c.companyName)}</p>}
         {f.tours.length < s.ops && (
           <p className="fileNote">
             Details survive for {f.tours.length} of {s.ops} deployments in the previous save.
@@ -705,7 +760,7 @@ function Career(p: Props & { day?: number }) {
               {date(current.day)} / {current.kind}
             </div>
             <h2>{current.title}</h2>
-            <p>{current.e.detail}</p>
+            <p>{capital(current.e.detail)}</p>
             {f.tours.some((t) => t.day === current.day) && (
               <button className="fileLink" onClick={() => pick('t' + current.day)}>
                 Read the deployment entry <ChevronRight size={14} />
@@ -717,7 +772,7 @@ function Career(p: Props & { day?: number }) {
     </div>
   )
 }
-function Statistics({ s, f, open }: Props) {
+function Statistics({ s, f, at, open }: Props) {
   const tours = f.tours,
     ops = tours.length
   const wins = tours.filter((t) => t.outcome === 'Secured').length
@@ -729,7 +784,7 @@ function Statistics({ s, f, open }: Props) {
     ['Support exchanges', count('support')],
     ['Objective time', count('hold'), 's'],
     ['Distance', count('metres'), ' m'],
-    ['Wounds', count('wounds')],
+    ['Wounds', hasLeft(at) ? 0 : count('wounds')],
     ['Weapon stoppages', count('jams')],
     ['Breakdowns', count('breaks')],
   ].filter(([, n]) => n)
@@ -767,52 +822,49 @@ function Statistics({ s, f, open }: Props) {
         <Stat name="Wins" value={wins + ' / ' + ops} />
         {led > 0 && <Stat name="Led" value={led} />}
         {s.kills > 0 && <Stat name="Career kills" value={s.kills} />}
-        {shots > 0 && (
-          <>
-            <Stat name="Hits / shots" value={hits + ' / ' + shots} />
-            <Stat name="Accuracy" value={pct(hits, shots)} />
-          </>
-        )}
+        {shots > 0 && <Stat name="Hits / shots" value={hits + ' / ' + shots} />}
         {ops > 1 && <Stat name="Best" value={Math.max(...tours.map((t) => t.grade)).toFixed(1)} />}
       </div>
       <div className="fileColumns">
-        <section>
-          <h3>Weapon record</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Weapon</th>
-                <th>Ops</th>
-                <th>Hits</th>
-                <th>Rate</th>
-                <th>Kills</th>
-                <th>Avg</th>
-              </tr>
-            </thead>
-            <tbody>
-              {weapons.map((gun, id) => {
-                const list = tours.filter((t) => t.gun === id)
-                if (!list.length) return null
-                const hits = list.reduce((a, v) => a + v.hits, 0)
-                return (
-                  <tr key={gun.name}>
-                    <td>{gun.name}</td>
-                    <td>{list.length}</td>
-                    <td>{hits}</td>
-                    <td>
-                      {pct(
-                        hits,
-                        list.reduce((a, v) => a + v.shots, 0),
-                      )}
-                    </td>
-                    <td>{list.reduce((a, v) => a + v.kills, 0)}</td>
-                    <td>{avg(list)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </section>
+        {new Set(tours.map((t) => t.gun)).size > 1 && (
+          <section>
+            <h3>Weapon record</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Weapon</th>
+                  <th>Ops</th>
+                  <th>Hits</th>
+                  <th>Rate</th>
+                  <th>Kills</th>
+                  <th>Avg</th>
+                </tr>
+              </thead>
+              <tbody>
+                {weapons.map((gun, id) => {
+                  const list = tours.filter((t) => t.gun === id)
+                  if (!list.length) return null
+                  const hits = list.reduce((a, v) => a + v.hits, 0)
+                  return (
+                    <tr key={gun.name}>
+                      <td>{gun.name}</td>
+                      <td>{list.length}</td>
+                      <td>{hits}</td>
+                      <td>
+                        {pct(
+                          hits,
+                          list.reduce((a, v) => a + v.shots, 0),
+                        )}
+                      </td>
+                      <td>{list.reduce((a, v) => a + v.kills, 0)}</td>
+                      <td>{avg(list)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </section>
+        )}
         {contributions.length > 0 && (
           <section>
             <h3>Field contributions</h3>
@@ -832,28 +884,71 @@ function Statistics({ s, f, open }: Props) {
       </div>
       {ops !== s.ops && (
         <small>
-          Career kills include earlier service. Other figures cover the reports retained in this file.
+          Figures cover {ops} of {s.ops} deployments.
         </small>
       )}
     </div>
   )
 }
-function Temperament({ s, f, open, ui, active }: Props) {
+const tastes = (id: ReturnType<typeof identityOf>) =>
+  id.values.map((v) => valueText[v]).join(' ') +
+  ' Likes ' +
+  id.likes.join(' and ') +
+  '.' +
+  (id.habits ? ' Keeps ' + id.habits.join(' and ') + '.' : '') +
+  ' Little patience for ' +
+  id.dislike +
+  '.'
+function Scale({
+  name,
+  value,
+  initial,
+  text: [low, high, explanation],
+}: {
+  name: string
+  value: number
+  initial: number
+  text: readonly [string, string, string]
+}) {
+  return (
+    <div className="characterScale" title={explanation + ' ' + value + ' of 100.'}>
+      <b>{name}</b>
+      <span>{low}</span>
+      <i>
+        <i style={{ left: value + '%' }} />
+        {initial !== value && <em style={{ left: initial + '%' }} />}
+      </i>
+      <span>{high}</span>
+      {initial !== value && <strong title="Since joining">{signed(value - initial)}</strong>}
+    </div>
+  )
+}
+function Temperament({ s, f, ui, active }: Props) {
   const values = s.character ?? disposition(s)
   const objective = ambition(s, f)
-  const recent = f.events.filter((e) => e.kind === 'Character').reverse()
-  const partner = everyone(ui.c).find((p) => p.id === s.partner)
+  const id = identityOf(s, ui.c.seed)
+  const changes = f.events.filter(isShift).reverse()
+  const manner = (
+    <>
+      <h3>Manner and tastes</h3>
+      <p>{tastes(id)}</p>
+      {facets.map((k) => (
+        <Scale
+          key={k}
+          name={k}
+          value={id.facets[k]}
+          initial={id.initial?.[k] ?? id.facets[k]}
+          text={facetLabels[k]}
+        />
+      ))}
+    </>
+  )
   return (
     <div className="fileColumns personalityPage">
       <section>
         {active && s.promiseEffect && (
           <div className="fileGoal">
             <b>{promiseSummary(s.promiseEffect)}</b>
-            <p>
-              {s.promiseEffect.nerve > 0
-                ? 'He trusts your word and can take more pressure in the field.'
-                : 'He doubts your word and is more likely to break under pressure.'}
-            </p>
           </div>
         )}
         {active && f.request && (
@@ -863,9 +958,7 @@ function Temperament({ s, f, open, ui, active }: Props) {
             </strong>
             <p>“{f.request.quote}”</p>
             <b>{f.request.terms}</b>
-            {f.request.promised ? (
-              <small>Affects morale and stress tolerance for two deployments.</small>
-            ) : (
+            {!f.request.promised && (
               <>
                 <small>A promise lasts four days and affects morale for two deployments.</small>
                 <div>
@@ -880,138 +973,62 @@ function Temperament({ s, f, open, ui, active }: Props) {
             )}
           </div>
         )}
-        <h3>
-          Behavioural assessment<span>{personality(s)}</span>
-        </h3>
+        <h3>Behaviour</h3>
         <p>{dispositionText(values)}</p>
-        <p>{identityText(identityOf(s, ui.c.seed))}</p>
-        {dimensions.map((k) => {
-          const n = values[k],
-            initial = f.growth?.initial[k] ?? n
-          const [low, high, explanation] = qualities[k]
-          return (
-            <div className="characterScale" key={k} title={explanation}>
-              <div>
-                <b>{k}</b>
-                <span>{low}</span>
-                <i>
-                  <i style={{ left: n + '%' }} />
-                  <em style={{ left: initial + '%' }} />
-                </i>
-                <span>{high}</span>
-                <strong>{n}</strong>
-              </div>
-              {initial !== n && <small>Change {signed(n - initial)}</small>}
-            </div>
-          )
-        })}
-        {dimensions.some((k) => f.growth && f.growth.initial[k] !== values[k]) && (
-          <small>Gold marks the initial assessment.</small>
-        )}
-        <h3>Manner, values and tastes</h3>
-        {facets.map((k) => {
-          const id = identityOf(s, ui.c.seed)
-          const n = id.facets[k]
-          const initial = id.initial?.[k] ?? n
-          const [low, high, explanation] = facetLabels[k]
-          return (
-            <div className="characterScale" key={k} title={explanation}>
-              <div>
-                <b>{k}</b>
-                <span>{low}</span>
-                <i>
-                  <i style={{ left: n + '%' }} />
-                  {initial !== n && <em style={{ left: initial + '%' }} />}
-                </i>
-                <span>{high}</span>
-                <strong>{n}</strong>
-              </div>
-              {initial !== n && <small>Change {signed(n - initial)}</small>}
-            </div>
-          )
-        })}
-        {facets.some((k) => {
-          const id = identityOf(s, ui.c.seed)
-          return (id.initial?.[k] ?? id.facets[k]) !== id.facets[k]
-        }) && <small>Gold marks the manner he arrived with.</small>}
-        <p className="identityTastes">
-          Holds {identityOf(s, ui.c.seed).values.join(' and ').toLowerCase()}. Likes{' '}
-          {identityOf(s, ui.c.seed).likes.join(' and ')}.
-          {identityOf(s, ui.c.seed).habits
-            ? ' Keeps ' + identityOf(s, ui.c.seed).habits!.join(' and ') + '.'
-            : ''}{' '}
-          Little patience for {identityOf(s, ui.c.seed).dislike}.
-        </p>
-        <p className="identityTastes">
-          {valueText[identityOf(s, ui.c.seed).values[0]]} {valueText[identityOf(s, ui.c.seed).values[1]]}
-        </p>
-        {needNote(s, ui.c.seed) && <p className="identityTastes">{needNote(s, ui.c.seed)}</p>}
-        <p className="identityTastes">{innerLife(s, ui.c.seed)}</p>
-        <p className="identityTastes">{distressManner(s, ui.c.seed)}</p>
-        <button className="fileLink" onClick={() => open('Relationships')}>
-          {partner ? 'Partner · ' + partner.name : 'View relationships'} ↗
-        </button>
-        {recent.length > 0 && (
-          <>
-            <h3>How he changed</h3>
-            {recent.map((e, i) => (
-              <div className="fileItem" key={i}>
-                <time>{date(e.day)}</time>
-                <b>{e.title}</b>
-                <small>{e.detail}</small>
-              </div>
-            ))}
-          </>
-        )}
+        {dimensions.map((k) => (
+          <Scale
+            key={k}
+            name={k}
+            value={values[k]}
+            initial={f.growth?.initial[k] ?? values[k]}
+            text={qualities[k]}
+          />
+        ))}
+        {active && manner}
       </section>
       <section>
-        <h3>
-          Field learning
-          <span>
-            {lessons.filter((t) => f.growth?.practice[t.kind] === t.count).length} / {lessons.length}{' '}
-            learned
-          </span>
-        </h3>
-        {objective ? (
-          <div className="fileGoal">
-            <strong>Personal goal · {objective.name}</strong>
-            <p>
-              {objective.action} on {objective.count} separate days.
-            </p>
-          </div>
+        {active ? (
+          <>
+            <h3>Field learning</h3>
+            {lessons.map((l) => {
+              const n = f.growth?.practice[l.kind] ?? 0
+              return (
+                <div className="lessonRow" key={l.kind} title={l.count + ' separate days'}>
+                  <div>
+                    <b>{l.name}</b>
+                    <span>{n === l.count ? '★ Learned' : '+1 ' + labelOf(l.skill)}</span>
+                  </div>
+                  <div>
+                    <small>
+                      {objective === l && <span>Personal goal · </span>}
+                      {l.action}
+                    </small>
+                    <strong role="img" aria-label={n + ' of ' + l.count}>
+                      {Array.from({ length: l.count }, (_, i) => (
+                        <i key={i} className={i < n ? 'done' : ''} />
+                      ))}
+                    </strong>
+                  </div>
+                </div>
+              )
+            })}
+          </>
         ) : (
-          <p>All field lessons completed.</p>
+          manner
         )}
-        {lessons.map((l) => {
-          const n = f.growth?.practice[l.kind] ?? 0
-          return (
-            <div className="lessonRow" key={l.kind}>
-              <div>
-                <b>{l.name}</b>
-                <span>{n === l.count ? '★ Learned' : '+1 ' + labelOf(l.skill)}</span>
-              </div>
-              <div>
-                <small>{l.action}</small>
-                <strong>
-                  {Array.from({ length: l.count }, (_, i) => (
-                    <i key={i} className={i < n ? 'done' : ''} />
-                  ))}
-                  {n}/{l.count}
-                </strong>
-              </div>
-            </div>
-          )
-        })}
-
-        <button className="fileLink" onClick={() => open('Development')}>
-          View development ↗
-        </button>
+        {changes.length > 0 && (
+          <>
+            <h3>How he changed</h3>
+            <Events rows={changes} />
+          </>
+        )}
       </section>
     </div>
   )
 }
-function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) {
+function Relations({ s, f, ui, active, at, open, peer }: Props & { peer?: number }) {
   const c = ui.c
+  const living = at === 'Serving' || at === 'Captive'
   const peers = everyone(c)
     .filter((v) => v.id !== s.id && !c.pool.includes(v))
     .map((v) => {
@@ -1048,9 +1065,31 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
   const focus = peers.find((p) => p.v.id === id) ?? peers[0]
   const v = focus?.v
   const linked = !!v && s.partner === v.id
+  // Trust, bond and routine describe two men who still serve.
+  const gone = hasLeft(at) || (!!v && hasLeft(standing(c, v)))
+  const views =
+    v && !gone
+      ? [
+          [s, v],
+          [v, s],
+        ].map(([a, b]) => ({
+          a,
+          b,
+          values: [reputation(a, b.id), affinity(a, b.id), a.history?.resentment[b.id] ?? 0],
+        }))
+      : []
+  const calm = views.every(({ values }) => !values[2])
   const visits = v ? (c.encounters?.filter((e) => together(e, s.id, v.id)) ?? []) : []
   const lessonsGiven = v ? (c.files[v.id]?.growth?.sessions[s.id] ?? 0) : 0
   const lessonsTaken = v ? (f.growth?.sessions[v.id] ?? 0) : 0
+  const history = f.events.filter((e) => e.kind === 'Relationship').reverse()
+  if (s.id < 2)
+    history.push({
+      day: 1,
+      kind: 'Relationship',
+      title: 'Founding partners',
+      detail: 'Arrived as close friends.',
+    })
   return (
     <div className="fileColumns relations">
       <section>
@@ -1078,34 +1117,20 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                         : shared.length
                           ? 'Teammate'
                           : 'New acquaintance'}
-                  {!!shared.length && ' · ' + shared.length + ' ops'}
+                  {!!shared.length && ' · ' + shared.length + (shared.length === 1 ? ' op' : ' ops')}
                 </small>
               </div>
-              <span>
-                Trust {trust}%<small>Bond {bond}%</small>
-              </span>
+              <span>{!hasLeft(at) && !hasLeft(standing(c, v)) && 'Trust ' + trust + '%'}</span>
               <ChevronRight size={15} />
             </button>
           )
         })}
         {!peers.length && <p>No shared service yet.</p>}
-        {(s.id < 2 || f.events.some((e) => e.kind === 'Relationship')) && <h3>Personal history</h3>}
-        {f.events
-          .filter((e) => e.kind === 'Relationship')
-          .reverse()
-          .map((e, i) => (
-            <div className="fileItem" key={i}>
-              <time>{date(e.day)}</time>
-              <b>{e.title}</b>
-              <small>{e.detail}</small>
-            </div>
-          ))}
-        {s.id < 2 && (
-          <div className="fileItem">
-            <time>{date(1)}</time>
-            <b>Founding partners</b>
-            <small>The founding partners arrived in Drevnik as close friends.</small>
-          </div>
+        {history.length > 0 && (
+          <>
+            <h3>Personal history</h3>
+            <Events rows={history} />
+          </>
         )}
       </section>
       <section>
@@ -1117,56 +1142,50 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                 Open file ↗
               </button>
             </h3>
-            {(!active || !c.team.includes(v)) && <p>Last recorded relationship.</p>}
-            <div className="trustTable">
-              <small>Perspective</small>
-              <small>Trust</small>
-              <small>Bond</small>
-              <small>Tension</small>
-              {[
-                [s, v],
-                [v, s],
-              ].map(([a, b]) => (
-                <div key={a.id}>
-                  <b>
-                    {last(a)} → {last(b)}
-                  </b>
-                  {[reputation(a, b.id), affinity(a, b.id), a.history?.resentment[b.id] ?? 0].map(
-                    (val, i) => (
+            {!gone && (
+              <div className="trustTable" data-calm={calm || undefined}>
+                <small>Perspective</small>
+                <small>Trust</small>
+                <small>Bond</small>
+                {!calm && <small>Tension</small>}
+                {views.map(({ a, b, values }) => (
+                  <div key={a.id}>
+                    <b>
+                      {last(a)} → {last(b)}
+                    </b>
+                    {values.slice(0, calm ? 2 : 3).map((val, i) => (
                       <span key={i}>
                         {val}%<i style={{ width: val + '%' }} />
                       </span>
-                    ),
-                  )}
-                </div>
-              ))}
-            </div>
-            {inClique(c, s, v.id) && (
-              <p className="gold">Share a clique · More likely to back each other in the field.</p>
+                    ))}
+                  </div>
+                ))}
+              </div>
             )}
             {(() => {
               const fit = compatibility(s, v, c.seed)
-              const taste = sharedTaste(identityOf(s, c.seed), identityOf(v, c.seed))
-              const habit = sharedHabit(identityOf(s, c.seed), identityOf(v, c.seed))
-              const value = sharedValue(identityOf(s, c.seed), identityOf(v, c.seed))
-              return (
-                <p className="identityFit">
-                  Compatibility {fit > 0 ? '+' : ''}
-                  {fit}.{' '}
-                  {fit >= 8
-                    ? 'They get on easily'
-                    : fit <= -6
-                      ? 'Their manners sit badly together'
-                      : 'They can work in the same room'}
-                  {taste ? ' · both like ' + taste : ''}
-                  {habit ? ' · both keep ' + habit : ''}
-                  {value ? ' · both hold ' + value.toLowerCase() : ''}.
-                </p>
-              )
+              const one = identityOf(s, c.seed),
+                other = identityOf(v, c.seed)
+              const likes = [sharedTaste(one, other), sharedHabit(one, other)].filter(Boolean)
+              const value = sharedValue(one, other)
+              const common = [
+                !gone && inClique(c, s, v.id) && 'Share a clique',
+                fit >= 8
+                  ? gone
+                    ? 'They got on easily'
+                    : 'They get on easily'
+                  : fit <= -6 &&
+                    (gone ? 'Their manners sat badly together' : 'Their manners sit badly together'),
+                likes.length && (gone ? 'Both liked ' : 'Both like ') + likes.join(' and '),
+                value && (gone ? 'Both valued ' : 'Both value ') + value.toLowerCase(),
+              ]
+                .filter(Boolean)
+                .slice(0, 3)
+              return common.length ? <p className="identityFit">{common.join(' · ')}</p> : null
             })()}
             {(() => {
-              const heard = c.files[s.id]?.life?.impressions?.find((row) => row.peer === v.id)
-              if (!heard) return null
+              const heard = f.life?.impressions?.find((row) => row.peer === v.id)
+              if (!heard || gone) return null
               return (
                 <p className="identityFit">
                   {heard.via.length > 1 ? 'Heard' : 'Noticed'} ·{' '}
@@ -1174,30 +1193,30 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                 </p>
               )
             })()}
-            {(c.files[s.id]?.life?.keepsakes ?? [])
-              .filter((row) => row.peer === v.id)
-              .map((row) => (
-                <p className="identityFit" key={row.kind}>
-                  Kept · {row.detail}
-                </p>
-              ))}
+            {(() => {
+              // What the two share is already on the line above. The newest memory comes first.
+              const kept = f.life?.keepsakes?.find(
+                (row) => row.peer === v.id && (row.kind === 'Field act' || row.kind === 'Soured taste'),
+              )
+              return kept ? <p className="identityFit">“{kept.detail}”</p> : null
+            })()}
             {[
               [s, v],
               [v, s],
             ].map(([a, b]) => {
               const r = ties(c, a),
                 g = r?.ties[b.id]?.grudge,
-                rival = r?.contest?.peer === b.id
+                rival = !gone && r?.contest?.peer === b.id
               return g || rival ? (
                 <button className="fileLink" key={a.id} onClick={() => ui.profile(a.id, 'Journal')}>
                   {last(a)} → {last(b)} · {rival ? 'Rivalry ' : ''}
-                  {g ? 'Grudge ' + g.heat + ' · ' + g.cause : ''} ↗
+                  {g ? 'Grudge ' + (gone ? '' : g.heat + ' ') + '· ' + g.cause : ''} ↗
                 </button>
               ) : null
             })}
             {((active && c.team.includes(v)) || !!visits.length) && (
               <button className="fileLink messArchive" onClick={() => ui.offDuty(s.id, v.id)}>
-                Off duty · {perspective(s, v)} ↗
+                Off duty{active && c.team.includes(v) && ' · ' + perspective(s, v)} ↗
               </button>
             )}
             {active && c.team.includes(v) && (
@@ -1209,23 +1228,20 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
                   >
                     {linked ? 'End partnership' : 'Pair with ' + last(v)}
                   </button>
-                  <span>
-                    {linked
-                      ? 'Field partners'
-                      : s.partner != null || v.partner != null
-                        ? 'Replaces existing pairs'
-                        : 'Available'}
-                  </span>
+                  {!linked && (s.partner != null || v.partner != null) && (
+                    <span>Replaces existing pairs</span>
+                  )}
                 </div>
                 {(lessonsTaken > 0 || lessonsGiven > 0) && (
                   <small>
-                    Coaching · {last(v)} taught {lessonsTaken} sessions, {last(s)} taught {lessonsGiven}.
+                    Coaching ·{' '}
+                    {[
+                      lessonsTaken > 0 && last(v) + ' taught ' + lessonsTaken,
+                      lessonsGiven > 0 && last(s) + ' taught ' + lessonsGiven,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </small>
-                )}
-                {linked && (
-                  <button className="fileLink" onClick={() => open('Development')}>
-                    Set training focus ↗
-                  </button>
                 )}
               </>
             )}
@@ -1236,26 +1252,37 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
             )}
             {active && c.team.includes(v) && (
               <>
-                <PairRoutine s={s} v={v} />
-                <PairRoutine s={v} v={s} />
+                {s.links?.[v.id] && <PairRoutine s={s} v={v} />}
+                {v.links?.[s.id] && <PairRoutine s={v} v={s} />}
               </>
             )}
             {visits.length > 0 && <Transcript ui={ui} e={visits.at(-1)!} />}
             {s.recollections
               ?.filter((m) => m.peer === v.id)
               .map((m) => (
-                <MemoryCard key={m.kind} ui={ui} m={m} visit={(day) => open('Career', day)} />
+                <MemoryCard
+                  key={m.kind}
+                  ui={ui}
+                  m={m}
+                  past={!living}
+                  visit={(day) => open('Career', day)}
+                />
               ))}
             {!!focus.memories.length && <h3 className="recentTitle">In the field</h3>}
-            {focus.memories.map(({ e, t }, i) => (
-              <button key={i} className="fieldMemory" onClick={() => open('Career', t.day)}>
-                <span>
-                  {date(t.day)} · {t.name} / {clock(e.time)} ↗
-                </span>
-                <b>{e.kind}</b>
-                <small>{e.text}</small>
-              </button>
-            ))}
+            <Recent
+              rows={runs(focus.memories, ({ e }) => e.kind).map(({ row: { e, t }, count }, i) => (
+                <button key={i} className="fieldMemory" onClick={() => open('Career', t.day)}>
+                  <span>
+                    {date(t.day)} · {t.name} ↗
+                  </span>
+                  <b>
+                    {e.kind}
+                    {times(count)}
+                  </b>
+                  <small>{plain(e.text)}</small>
+                </button>
+              ))}
+            />
           </>
         ) : null}
       </section>
@@ -1264,91 +1291,89 @@ function Relations({ s, f, ui, active, open, peer }: Props & { peer?: number }) 
 }
 function Medical({ s, f, ui, active }: Props) {
   const h = s.history
+  const { open, healed } = injuryRows(f)
+  const legacy = s.recovery?.filter((w) => !open.some((v) => v.name === w.name && v.day === w.day)) ?? []
+  const earlier = uncharted(f)
+  const health = Math.round(campaignHealth(s))
+  const marks = [
+    ...new Set(f.scars.map((v) => v.location + (v.penalty ? ' (−1 ' + labelOf(v.penalty) + ')' : ''))),
+  ]
+  const past = healed.length + earlier.length
+  const burdened = !!(h && (h.trauma || h.guilt || h.ptsd || h.lastLoss))
+  const counselling = active && (hasBurden(s) || h?.counselledDay === ui.c.day)
   return (
     <div className="fileColumns">
       <section>
-        <h3>Medical register{!!f.scars.length && <span>{f.scars.length} permanent records</span>}</h3>
+        <h3>Medical register{health !== Math.round(s.fitness) && <span>Health {health}%</span>}</h3>
         <p>
           {s.days
-            ? s.injury + ' · ' + s.days + ' days of medical leave'
+            ? capital(s.injury) +
+              ' · ' +
+              s.days +
+              (s.days === 1 ? ' day' : ' days') +
+              ' of medical leave'
             : s.recovery?.length
               ? 'Cleared for light duty.'
-              : active
-                ? 'No current medical restrictions.'
-                : s.injury || group(ui, s)}
+              : 'Fit for duty.'}
         </p>
-        <p className="fileNote">Health {Math.round(campaignHealth(s))}%</p>
-        {lastingNote(s) && <p className="fileNote">{lastingNote(s)}</p>}
-        {s.recovery?.map((w, i) => (
-          <p className="fileNote" key={i}>
-            {w.name}
-            {w.kind ? ' · ' + w.kind : ''}
-            {recoveryCareLabel(w) ? ' · ' + recoveryCareLabel(w) : ''}
-            {w.infection ? ' · infected' : ''}
-            {w.aggravated ? ' · aggravated' : ''}
-            {' · '}
-            {w.need ?? 'Recovery'} · {w.days} days of care remaining
-          </p>
-        ))}
-        {!!f.injuries?.length && <h3>Injury chart</h3>}
-        {f.injuries
-          ?.slice()
-          .reverse()
-          .map((w, i) => (
-            <div className="fileItem" key={i}>
-              <time>{date(w.day)}</time>
-              <b>
-                {w.name} · {w.kind}
-              </b>
-              <small>
-                {w.operation} · {fieldCareLabel(w.fieldCare, w.splinted, w.late, w.tourniquet)}
-                {w.pressure ? ' · pressure dressing' : ''}
-                {w.kind === 'fracture' && !w.splinted ? ' · unsplinted' : ''}
-                {' · '}
-                {w.care === 'healed' ? 'Healed' : w.need + ' · ' + w.days + ' days left'}
-                {w.infection ? ' · Infection recorded' : ''}
-                {w.aggravated ? ' · Aggravated later' : ''}
-              </small>
-              {w.course?.map((step, n) => (
+        {open.map((w, i) => (
+          <div className="fileItem" key={i}>
+            <time>{date(w.day)}</time>
+            <b>{woundTitle(w)}</b>
+            <small>
+              {w.need} · {w.days} {w.days === 1 ? 'day' : 'days'} left
+            </small>
+            {w.course
+              ?.slice(1)
+              .filter((step) => step.text !== w.need)
+              .map((step, n) => (
                 <small key={n}>
                   {date(step.day)} · {step.text}
                 </small>
               ))}
-            </div>
-          ))}
-        {f.events
-          .filter((e) => e.kind === 'Medical')
-          .reverse()
-          .map((e, i) => (
-            <div className="fileItem" key={i}>
-              <time>{date(e.day)}</time>
-              <b>{e.title}</b>
-              <small>{e.detail}</small>
-            </div>
-          ))}
-      </section>
-      <section>
-        <h3>
-          Wellbeing<span>{personality(s)}</span>
-        </h3>
-        {h && (h.trauma || h.guilt || h.exposures) ? (
-          <div className="fileNumbers">
-            <Stat name="Trauma" value={(h?.trauma ?? 0) + '%'} />
-            <Stat name="Survivor’s guilt" value={(h?.guilt ?? 0) + '%'} />
-            <Stat name="Exposures" value={h?.exposures ?? 0} />
           </div>
-        ) : (
-          <p>No trauma reported.</p>
-        )}
-        {h?.ptsd && <p className="fileNote">PTSD symptoms · Sudden fire can interrupt aim.</p>}
-        {h?.lastLoss && <p>Last witnessed loss · {h.lastLoss}</p>}
-        {h?.shift && (
-          <p>
-            {h.shift.from} → {personality(s)} · {h.shift.reason} on {date(h.shift.day)}
+        ))}
+        {legacy.map((w, i) => (
+          <p className="fileNote" key={i}>
+            {capital(w.name)} · {w.need ?? 'Recovery'} · {w.days} {w.days === 1 ? 'day' : 'days'} left
+          </p>
+        ))}
+        {(marks.length > 0 || lastingNote(s)) && (
+          <p className="fileNote">
+            {[marks.length > 0 && 'Scars · ' + capital(marks.join(', ')), lastingNote(s)]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         )}
-        {active && (hasBurden(s) || h?.counselledDay === ui.c.day) && (
-          <>
+        {past > 0 && (
+          <details className="fieldNotes">
+            <summary>Past injuries · {past}</summary>
+            {healed.map((w, i) => (
+              <div className="fileItem" key={i}>
+                <time>{date(w.day)}</time>
+                <b>{woundTitle(w)}</b>
+                <small>
+                  {w.operation}
+                  {w.course?.length ? ' · Healed ' + date(w.course.at(-1)!.day) : ''}
+                </small>
+              </div>
+            ))}
+            <Events rows={earlier} limit={earlier.length} />
+          </details>
+        )}
+      </section>
+      {(burdened || counselling) && (
+        <section>
+          <h3>Wellbeing</h3>
+          {!!(h?.trauma || h?.guilt) && (
+            <div className="fileNumbers">
+              {!!h.trauma && <Stat name="Trauma" value={h.trauma + '%'} />}
+              {!!h.guilt && <Stat name="Survivor’s guilt" value={h.guilt + '%'} />}
+            </div>
+          )}
+          {h?.ptsd && <p className="fileNote">PTSD symptoms · Sudden fire can interrupt aim.</p>}
+          {h?.lastLoss && <p>Last witnessed loss · {h.lastLoss}</p>}
+          {counselling && (
             <button
               className="fileButton"
               disabled={!hasBurden(s) || ui.c.funds < counsellingCost || h?.counselledDay === ui.c.day}
@@ -1358,19 +1383,9 @@ function Medical({ s, f, ui, active }: Props) {
                 ? 'Counselled today'
                 : 'Counselling · ' + cash(counsellingCost)}
             </button>
-          </>
-        )}
-        {f.events
-          .filter((e) => e.kind === 'Character')
-          .reverse()
-          .map((e, i) => (
-            <div key={i} className="fileItem">
-              <time>{date(e.day)}</time>
-              <b>{e.title}</b>
-              <small>{e.detail}</small>
-            </div>
-          ))}
-      </section>
+          )}
+        </section>
+      )}
     </div>
   )
 }
@@ -1384,9 +1399,9 @@ function Development({ s, f, ui, active }: Props) {
       <section>
         <SchoolSummary ui={ui} s={s} />
         <h3>
-          Qualification board{!!f.qualifications.length && <span>{f.qualifications.length} earned</span>}
+          Qualification board
+          <span>{s.ops < 3 && '3 deployments · '}Both skills 14+</span>
         </h3>
-        <p>Requires 3 deployments and both skills at 14+.</p>
         {specialties.map((path) => {
           const [a, b] = paths[path]
           return (
@@ -1408,9 +1423,7 @@ function Development({ s, f, ui, active }: Props) {
         })}
       </section>
       <section>
-        <h3>
-          Company rank<span>{ranks[f.grade]}</span>
-        </h3>
+        <h3>Company rank{next && <span>Next · {next}</span>}</h3>
         <div className="rankPath">
           {ranks.map((r, i) => (
             <div
@@ -1423,11 +1436,6 @@ function Development({ s, f, ui, active }: Props) {
             </div>
           ))}
         </div>
-        {next && (
-          <p>
-            Next rank · {next} / {thresholds[f.grade + 1]} deployments
-          </p>
-        )}
         {active && next && (
           <button
             className="fileButton"
@@ -1438,20 +1446,12 @@ function Development({ s, f, ui, active }: Props) {
           </button>
         )}
 
-        <h3>
-          Elite specialist<span>{requirement || 'Eligible'}</span>
-        </h3>
+        <h3>Elite specialist{!f.elite && requirement && <span>{requirement}</span>}</h3>
         {f.elite ? (
-          <p>
-            “{fieldLetter(s, 2)}”<br />+{eliteCoaching} coaching points per lesson as a mentor.
-          </p>
+          <p>“{fieldLetter(s, 2)}”</p>
         ) : (
           <>
-            <p>
-              Complete {eliteTours} deployments, make Corporal and qualify in a specialty. Choose once
-              for +1 to both skills up to their limits and +{eliteCoaching} coaching points per lesson as
-              a mentor.
-            </p>
+            <p>Choose once · +1 to both skills, +{eliteCoaching} coaching per lesson as a mentor.</p>
             {active &&
               !requirement &&
               f.qualifications.map((path) => (
@@ -1466,9 +1466,7 @@ function Development({ s, f, ui, active }: Props) {
           </>
         )}
 
-        <h3>
-          Attribute training<span>{s.training ? 'Enrolled' : 'Inactive'}</span>
-        </h3>
+        <h3>Attribute training</h3>
         {active ? (
           <Focus s={s} ui={ui} />
         ) : (
@@ -1479,15 +1477,10 @@ function Development({ s, f, ui, active }: Props) {
         {active && coach && (
           <div className="coachNote">
             <b>Coach · {coach.mentor.name}</b>
-            <p>
-              {coach.reason ||
-                '+' +
-                  coach.bonus +
-                  ' base progress on healthy days together. Both partners must stay at base.'}
-            </p>
+            <p>{coach.reason || '+' + coach.bonus + ' progress on healthy days together at base.'}</p>
           </div>
         )}
-        {active && <small>Paid training on healthy rest days slows fitness recovery.</small>}
+        {active && <small>Slows fitness recovery.</small>}
       </section>
     </div>
   )
@@ -1501,6 +1494,7 @@ function Contract({ s, f, ui, active, candidate }: Props) {
   const due = candidate || !!wire || s.ops >= terms.due
   const locked = candidate && !available(c).includes(s)
   const wanted = asking(s, f, candidate)
+  const answered = f.events.some((e) => e.kind === 'Contract' && e.day === c.day)
   const [amount, setAmount] = useState(String(wanted))
   const disabled = !due || terms.until > c.day || locked
   const valid =
@@ -1508,119 +1502,114 @@ function Contract({ s, f, ui, active, candidate }: Props) {
     +amount % 5 === 0 &&
     +amount >= (candidate ? 5 : s.pay) &&
     +amount <= wanted + 25
+  const history = f.events
+    .filter(
+      (e) =>
+        e.kind === 'Contract' ||
+        e.kind === 'Promotion' ||
+        e.title === 'Signed with the company' ||
+        e.title === 'Founded the company',
+    )
+    .reverse()
   const daily = payroll(c) + (candidate ? 0 : -s.pay) + Number(amount)
   return (
     <div className="fileColumns contractFile">
-      <section>
-        <h3>
-          {candidate ? 'Proposed terms' : active ? 'Pay review' : 'Final terms'}
-          <span>{idCode(s)}</span>
-        </h3>
-        <div className="fileNumbers">
-          <Stat name="Daily pay" value={cash(s.pay)} />
-          {candidate && <Stat name="Signing fee" value={cash(s.fee)} />}
-          {(candidate || active) && <Stat name="Company funds" value={cash(c.funds)} />}
-        </div>
-        {active && (
-          <button className="secondary" onClick={() => ui.go('HQ')}>
-            Service papers · HQ ↗
-          </button>
-        )}
-        {(active || candidate) && (
-          <>
-            {terms.message && (
-              <p role="status" className="fileNote">
-                {terms.message}
-              </p>
-            )}
-            {locked ? (
-              <p>Reach company rank 2 to negotiate.</p>
-            ) : terms.until > c.day ? (
-              <p>Terms locked through {date(terms.until - 1)}.</p>
-            ) : !due ? (
-              <p>Next review at {terms.due} deployments or after promotion.</p>
-            ) : (
-              <>
-                <p>
-                  {last(s)} requests <b>{cash(wanted)} per day</b>. {terms.counter && 'Final round.'}
-                </p>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    if (valid) ui.change((d) => submit(d, +amount))
-                  }}
-                >
-                  <label htmlFor="newWage">Daily offer ($)</label>
-                  <input
-                    type="number"
-                    id="newWage"
-                    min={candidate ? 5 : s.pay}
-                    step="5"
-                    max={wanted + 25}
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                  />
-                  <button className="fileButton" disabled={!valid || disabled}>
-                    Submit offer
-                  </button>
-                </form>
-                {valid ? (
-                  <p>New daily payroll · {cash(daily)} including training.</p>
-                ) : (
-                  <p>
-                    Offer {cash(candidate ? 5 : s.pay)} to {cash(wanted + 25)} in $5 increments.
-                  </p>
-                )}
-                {terms.counter != null && (
-                  <button className="fileLink" onClick={() => ui.change((d) => submit(d, wanted))}>
-                    Accept counteroffer · {cash(wanted)} / day
-                  </button>
-                )}
-              </>
-            )}
-            {candidate && (
-              <button
-                className="fileButton"
-                disabled={locked || suspended(f, c.day) || c.funds < s.fee || strength(c) >= bunks(c)}
-                onClick={() => ui.change((d) => hire(d, s.id))}
-              >
-                {suspended(f, c.day)
-                  ? 'Talks suspended'
-                  : strength(c) >= bunks(c)
-                    ? 'Roster full'
-                    : c.funds < s.fee
-                      ? 'Insufficient funds'
-                      : 'Sign operator · ' + cash(s.fee)}
-              </button>
-            )}
-            {!disabled && (
-              <p>
-                Two refusals suspend talks for three days.{active && ' Overdue reviews cost morale.'}
-              </p>
-            )}
-          </>
-        )}
-      </section>
-      <section>
-        <h3>Terms and appointments</h3>
-        {candidate && <p>{recommend(c, s)}</p>}
-        {f.events
-          .filter(
-            (e) =>
-              e.kind === 'Contract' ||
-              e.kind === 'Promotion' ||
-              e.title === 'Signed with the company' ||
-              e.title === 'Founded the company',
-          )
-          .reverse()
-          .map((e, i) => (
-            <div className="fileItem" key={i}>
-              <time>{date(e.day)}</time>
-              <b>{e.title}</b>
-              <small>{e.detail}</small>
+      {(active || candidate) && (
+        <section>
+          <h3>{candidate ? 'Proposed terms' : 'Pay review'}</h3>
+          {(candidate || (active && due)) && (
+            <div className="fileNumbers">
+              {candidate && <Stat name="Signing fee" value={cash(s.fee)} />}
+              <Stat name="Company funds" value={cash(c.funds)} />
             </div>
-          ))}
-      </section>
+          )}
+          {active && (
+            <button className="secondary" onClick={() => ui.go('HQ')}>
+              Service papers · HQ ↗
+            </button>
+          )}
+          {(active || candidate) && (
+            <>
+              {terms.message && (due || terms.until > c.day || answered) && (
+                <p role="status" className="fileNote">
+                  {terms.message}
+                </p>
+              )}
+              {locked ? (
+                <p>Reach company rank 2 to negotiate.</p>
+              ) : terms.until > c.day ? (
+                <p>Terms locked through {date(terms.until - 1)}.</p>
+              ) : !due ? (
+                <p>Next review at {terms.due} deployments or after promotion.</p>
+              ) : (
+                <>
+                  <p>
+                    {last(s)} requests <b>{cash(wanted)} per day</b>. {terms.counter && 'Final round.'}
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (valid) ui.change((d) => submit(d, +amount))
+                    }}
+                  >
+                    <label htmlFor="newWage">Daily offer ($)</label>
+                    <input
+                      type="number"
+                      id="newWage"
+                      min={candidate ? 5 : s.pay}
+                      step="5"
+                      max={wanted + 25}
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                    />
+                    <button className="fileButton" disabled={!valid || disabled}>
+                      Submit offer
+                    </button>
+                  </form>
+                  {valid ? (
+                    <p>New daily payroll · {cash(daily)}</p>
+                  ) : (
+                    <p>
+                      Offer {cash(candidate ? 5 : s.pay)} to {cash(wanted + 25)} in $5 increments.
+                    </p>
+                  )}
+                  {terms.counter != null && (
+                    <button className="fileLink" onClick={() => ui.change((d) => submit(d, wanted))}>
+                      Accept counteroffer · {cash(wanted)} / day
+                    </button>
+                  )}
+                </>
+              )}
+              {candidate && (
+                <button
+                  className="fileButton"
+                  disabled={locked || suspended(f, c.day) || c.funds < s.fee || strength(c) >= bunks(c)}
+                  onClick={() => ui.change((d) => hire(d, s.id))}
+                >
+                  {suspended(f, c.day)
+                    ? 'Talks suspended'
+                    : strength(c) >= bunks(c)
+                      ? 'Roster full'
+                      : c.funds < s.fee
+                        ? 'Insufficient funds'
+                        : 'Sign operator · ' + cash(s.fee)}
+                </button>
+              )}
+              {!disabled && (
+                <p>
+                  Two refusals suspend talks for three days.{active && ' Overdue reviews cost morale.'}
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      )}
+      {history.length > 0 && (
+        <section>
+          <h3>Terms and appointments</h3>
+          <Events rows={history} />
+        </section>
+      )}
     </div>
   )
 }
@@ -1643,19 +1632,23 @@ export function Dossier({
 }) {
   const c = ui.c,
     f = c.files[s.id]
-  const [tab, view] = useState<Section>(bookmark ? 'Field tapes' : (initial ?? 'Profile'))
-  const section = sections.find((group) => group.pages.some((page) => page === tab))!
+  const [wanted, view] = useState<Page>(bookmark ? 'Field tapes' : (initial ?? 'Profile'))
   const [day, jump] = useState<number | undefined>(bookmark?.day)
   const tapes = tapesFor(c, s.id)
+  const at = standing(c, s)
+  const sections = fileSections(at, !!f.tours.length || !!tapes.length)
+  // Some pages close when a man leaves the company.
+  const tab = sections.some((group) => group.pages.includes(wanted)) ? wanted : 'Profile'
+  const section = sections.find((group) => group.pages.includes(tab))!
   const ref = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const pool = everyone(c)
   const shift = (by: number) =>
     ui.profile(
       pool[(pool.indexOf(s) + by + pool.length) % pool.length].id,
-      tab === 'Outlook' || tab === 'Journal' ? tab : undefined,
+      wanted === 'Outlook' || wanted === 'Journal' ? wanted : undefined,
     )
-  const open = (name: Section, when?: number) => {
+  const open = (name: Page, when?: number) => {
     view(name)
     jump(when)
     if (body.current) body.current.scrollTop = 0
@@ -1666,6 +1659,7 @@ export function Dossier({
     f,
     active: c.team.includes(s) && !bankrupt(c),
     candidate: c.pool.includes(s) && !bankrupt(c),
+    at,
     open,
   }
   useEffect(() => {
@@ -1739,7 +1733,7 @@ export function Dossier({
           ) : tab === 'Kit' ? (
             <Inspection operator={s} leader={s.id === c.leader} side={0} />
           ) : tab === 'Journal' ? (
-            <Journal {...p} />
+            <Journal {...p} living={at === 'Serving' || at === 'Candidate'} />
           ) : tab === 'Outlook' ? (
             <OutlookFile {...p} />
           ) : tab === 'Personality' ? (

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { cash, clamp, date, places, random } from './model'
 import { offers, type Company } from './campaign'
-import { stations, gridRef, fixes, ornaBridge, easting, northing } from './liaison'
+import { stations, fixes, ornaBridge, easting, northing } from './liaison'
 import { Insignia } from './liaisonTelex'
 import type { Mission } from './model'
 import { districts, freight, policyText, recruitSource, sourceCost, supplyRoute } from './world'
 import { dealers } from './market'
+import { wireEntries } from './districtWire'
 import type { UI } from './ui'
 import './campaignMap.css'
 
@@ -253,9 +254,9 @@ function Chart({
                 <text textAnchor="middle" y="56" fill={color}>
                   {jobs
                     ? offer
-                      ? stations[offer.client].call + ' · ' + cash(offer.pay)
+                      ? offer.client.toUpperCase() + ' · ' + cash(offer.pay)
                       : 'NO ORDER'
-                    : (held ?? 'CONTESTED') + (intel ? ' · INTEL' : '')}
+                    : (held ?? 'Contested').toUpperCase() + (intel ? ' · INTEL' : '')}
                 </text>
               </g>
             </g>
@@ -293,6 +294,23 @@ export function CampaignMap({ ui }: { ui: UI }) {
   const jobs = offers(c)
   const m = jobs.find((j) => j.map === map)!
   const rivals = w.rivals.filter((v) => v.map === map)
+  const quote = freight(c, network)
+  const wire = wireEntries(w)
+  const recent = 6
+  const entry = (i: number) => {
+    const { day, map, from, text, count } = wire[i]
+    return (
+      <div className="wireEntry" key={i}>
+        <time>{(!i || i === recent || wire[i - 1].day !== day) && date(day).slice(0, 6)}</time>
+        <span>
+          {from && <strong>{from.toUpperCase()} / </strong>}
+          {map != null && <b>{places[map]} · </b>}
+          {text}
+          {count > 1 && ' ×' + count}
+        </span>
+      </div>
+    )
+  }
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.altKey || e.metaKey || e.ctrlKey || document.querySelector('[role=dialog]')) return
@@ -325,7 +343,7 @@ export function CampaignMap({ ui }: { ui: UI }) {
         <Chart c={c} map={map} select={select} jobs={traffic ? jobs : undefined} />
         <div className="politics">
           <strong>
-            {w.policy} · Until {date(w.until)}
+            {w.policy} · Until {date(w.until).slice(0, 6)}
           </strong>{' '}
           {policyText(w)}
           <div>
@@ -337,8 +355,7 @@ export function CampaignMap({ ui }: { ui: UI }) {
       </section>
       <section className="sectorFile">
         <header>
-          {places[map]} / {gridRef(map)}{' '}
-          <span>{c.control[map] ? c.control[map] + ' control' : 'Contested'}</span>
+          {places[map]} <span>{c.control[map] ? c.control[map] + ' control' : 'Contested'}</span>
         </header>
         <div className="sectorBody">
           <div
@@ -360,9 +377,6 @@ export function CampaignMap({ ui }: { ui: UI }) {
           </div>
           <div className="figures">
             <div>
-              Population<b>{d.population.toLocaleString('en-US')}</b>
-            </div>
-            <div>
               Displaced
               <b>
                 {r.displaced.toLocaleString('en-US')}
@@ -383,24 +397,22 @@ export function CampaignMap({ ui }: { ui: UI }) {
             </div>
           </div>
           <button className="routeQuote" onClick={() => ui.go('Armory', network)}>
-            {dealers[network].name} · Freight {freight(c, network)}% ↗
+            {dealers[network].name}
+            {quote !== 0 && ' · Freight ' + (quote > 0 ? '+' : '') + quote + '%'} ↗
           </button>
           <div className="source">
             <strong>{d.source}</strong>
-            <span className="mapCash">{cash(c.funds)}</span>
             {r.intel ? (
               <>
-                <span> · Net active {r.intel}d</span>
+                <span> · {r.intel}d left</span>
                 <p>
-                  {rivals.length
-                    ? rivals.map((v) => v.name).join(' & ') + ' inbound tonight.'
-                    : 'No rival movement tonight.'}{' '}
-                  One fewer hostile on larger contracts.
+                  {rivals.length ? rivals.map((v) => v.name).join(' & ') : 'No rivals'} inbound tonight.
                 </p>
               </>
             ) : (
               <>
-                <p>Five days of patrol reports · One fewer sentry on larger jobs.</p>
+                <span className="mapCash">{cash(c.funds)}</span>
+                <p>5 days of reports · One fewer sentry on larger jobs</p>
                 <button
                   disabled={c.funds < sourceCost(r)}
                   onClick={() => ui.change((draft) => recruitSource(draft, map))}
@@ -412,7 +424,7 @@ export function CampaignMap({ ui }: { ui: UI }) {
           </div>
           <button className="mapJob" onClick={() => ui.brief(m)}>
             <span>
-              {stations[m.client].call} / {m.client} · {m.task ?? 'Capture'}
+              {m.client} · {m.task ?? 'Capture'}
               {m.stage && ' · ' + m.stage + '/2'}
               {m.stage === 2 && ' · Due today'}
             </span>
@@ -425,18 +437,13 @@ export function CampaignMap({ ui }: { ui: UI }) {
       <section className="wireLog">
         <header>District wire</header>
         <div tabIndex={0}>
-          {w.dispatches.map((entry, i) => (
-            <div key={i}>
-              <time>{date(entry.day).slice(0, 6)}</time>
-              <span>
-                {entry.from && (
-                  <strong>{(entry.from === 'HQ' ? c.companyName : entry.from).toUpperCase()} / </strong>
-                )}
-                {entry.map != null && <b>{places[entry.map]} · </b>}
-                {entry.text}
-              </span>
-            </div>
-          ))}
+          {wire.slice(0, recent).map((_, i) => entry(i))}
+          {wire.length > recent && (
+            <details className="fieldNotes">
+              <summary>Earlier · {wire.length - recent}</summary>
+              {wire.slice(recent).map((_, i) => entry(i + recent))}
+            </details>
+          )}
         </div>
       </section>
       <section className="competition">

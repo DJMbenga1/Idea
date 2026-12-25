@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Radio } from 'lucide-react'
 import { fieldClip, fieldLines, liaisonCall, sender, type FieldCall } from './fieldNet'
 import { stations } from './liaison'
-import { clock, type Plan } from './model'
+import { type Plan } from './model'
 import { receive } from './fieldAudio'
-import { hz } from './sim'
 import { Insignia } from './liaisonTelex'
 import { Avatar } from './ui'
 import './fieldRadio.css'
@@ -49,10 +48,9 @@ export function FieldRadio({
       )}
       <div>
         <header>
-          <b>RX · {sender(mission, call, team)}</b>
+          <b>{sender(mission, call, team)}</b>
           {call.detail && <span>{call.detail}</span>}
           {ctx && <i ref={level} className="signalBars" aria-hidden="true" />}
-          <time>{clock(call.tick / hz)}</time>
         </header>
         <div>{fieldLines[call.cue][1]}</div>
       </div>

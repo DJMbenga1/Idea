@@ -1,15 +1,5 @@
 import { useState } from 'react'
-import {
-  MapPin,
-  ArrowLeftRight,
-  ChevronDown,
-  Crosshair,
-  Eye,
-  Ear,
-  Radio,
-  History,
-  X,
-} from 'lucide-react'
+import { MapPin, ArrowLeftRight, ChevronDown, Crosshair, Eye, Ear, Radio, X } from 'lucide-react'
 import { distance } from './arena'
 import { last } from './model'
 import { bearing, certainty, currentContact, spread, tag, type Contact } from './perception'
@@ -20,11 +10,28 @@ import { hz, type Unit, type Battle } from './sim'
 
 type Seek = (tick: number) => void
 const icons = { Radio, Sound: Ear, Sight: Eye }
+const recentSounds = 2
 export function Listening({ b, u, now, seek }: { b: Battle; u: Unit; now: number; seek: Seek }) {
   const env = b.revision >= 18 ? b.environment : undefined
   const wet = env?.exposedRain(u) ?? 0
   const loss = masking(u, now)
-  const hearing = env ? stepRange(env, u, now) : footRange(u, now)
+  const range = Math.round(env ? stepRange(env, u, now) : footRange(u, now))
+  const masked = loss > 0.01 ? (wet ? 'Gunfire + rain' : 'Masked by gunfire') : wet ? 'Rain' : ''
+  const sound = (s: Unit['mind']['heard'][number], i: number) => (
+    <button key={i} title="Replay this sound estimate" onClick={() => seek(Math.round(s.time * hz))}>
+      <time>{timecode(s.time)}</time>
+      <Ear size={14} />
+      <span>
+        <b>
+          {s.cue} · {bearing(s.origin, s)}
+        </b>
+        <small>
+          ~{Math.round(distance(s.origin, s))} m
+          {s.muffled && s.cue !== 'Muffled shots' ? ' · Muffled' : ''}
+        </small>
+      </span>
+    </button>
+  )
   return (
     <div className="hearing">
       <div className="mindLine">
@@ -33,47 +40,21 @@ export function Listening({ b, u, now, seek }: { b: Battle; u: Unit; now: number
           Hearing
         </label>
         <span>
-          {loss > 0.01 ? (wet ? 'Gunfire + rain' : 'Masked by gunfire') : wet ? 'Rain masking' : 'Clear'}
+          {[masked, (range > 0 || !masked) && 'Footsteps to ~' + range + ' m']
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </div>
-      <div className="earScale">
-        {Array.from({ length: 24 }, (_, i) => (
-          <i key={i} className={i < Math.round(24 * (1 - loss) * (1 - 0.32 * wet)) ? 'audible' : ''} />
-        ))}
-      </div>
-      <div className="mindLine">
-        <span>Standing footsteps · {env ? 'unobstructed' : 'open ground'}</span>
-        <b>~{hearing.toFixed(1)} m</b>
-      </div>
-      {env && (
-        <>
-          <p className="explain">[H] Footstep range on this floor</p>
-          {u.mind.heard.length > 0 && (
-            <div className="soundLog">
-              <label>Recent sounds</label>
-              {u.mind.heard.map((s, i) => (
-                <button
-                  key={i}
-                  title="Replay this sound estimate"
-                  onClick={() => seek(Math.round(s.time * hz))}
-                >
-                  <time>{timecode(s.time)}</time>
-                  <Ear size={14} />
-                  <span>
-                    <b>
-                      {s.cue} · {bearing(s.origin, s)}
-                    </b>
-                    <small>
-                      ~{Math.round(distance(s.origin, s))} m · ±{s.error.toFixed(1)} m
-                      {s.muffled && s.cue !== 'Muffled shots' ? ' · muffled' : ''}
-                      {s.rain ? ' · rain' : ''}
-                    </small>
-                  </span>
-                </button>
-              ))}
-            </div>
+      {env && u.mind.heard.length > 0 && (
+        <div className="soundLog">
+          {u.mind.heard.slice(0, recentSounds).map(sound)}
+          {u.mind.heard.length > recentSounds && (
+            <details className="fieldNotes">
+              <summary>Earlier sounds</summary>
+              {u.mind.heard.slice(recentSounds).map(sound)}
+            </details>
           )}
-        </>
+        </div>
       )}
     </div>
   )
@@ -121,7 +102,7 @@ function Trail({
 function Priority({ c }: { c: Contact }) {
   return (
     <details className="weightDetail">
-      <summary>Threat priority · {c.priority.toFixed(1)}</summary>
+      <summary>Threat priority</summary>
       <div className="reasonDetail">
         {Object.entries(c.reasons)
           .filter(([, v]) => Math.abs(v) > 0.01)
@@ -134,7 +115,6 @@ function Priority({ c }: { c: Contact }) {
               </b>
             </div>
           ))}
-        <small>Scores at the last assessment. Visible contacts take priority.</small>
       </div>
     </details>
   )
@@ -155,6 +135,7 @@ export function ContactBook({
   plot: (n: number) => void
 }) {
   const [opened, open] = useState<number>()
+  const [showClosed, setShowClosed] = useState(false)
   const archive = u.mind.archive
   const toggle = (n: number) => {
     if (plotted != null) plot(plotted)
@@ -172,16 +153,11 @@ export function ContactBook({
   }
   return (
     <>
-      <div className="mindSection">
-        <div className="mindLine">
-          <label>{u.down ? 'Last observations' : 'Contact memory'}</label>
-          <span>
-            {list.length ? list.length + (list.length === 1 ? ' track' : ' tracks') : 'No tracks'}
-          </span>
-        </div>
+      <div className={'mindSection contactList' + (list.length || archive.length ? '' : ' empty')}>
+        {!list.length && <p className="explain">No contacts</p>}
         {list.map((c) => {
           const Icon = icons[c.source],
-            visual = c.visible,
+            visual = c.visible && !u.down,
             conf = certainty(c, now)
           const active = c.number === u.mind.primary,
             expanded = opened === c.number
@@ -197,29 +173,33 @@ export function ContactBook({
                   <Icon size={15} />
                   <strong>{tag(c)}</strong>
                   <b>{c.cue}</b>
-                  {active && <Crosshair size={14} aria-label="Focus" />}
+                  {active && !u.down && <Crosshair size={14} aria-label="Focus" />}
                   <span className="spacer" />
-                  <span>{visual ? 'In sight' : (now - c.at).toFixed(1) + 's ago'}</span>
+                  <span>
+                    {visual ? 'In sight' : u.down ? timecode(c.at) : Math.round(now - c.at) + 's ago'}
+                  </span>
                   <ChevronDown size={13} />
                 </span>
                 <span className="contactInfo">
                   <span>
-                    {c.source === 'Sight' && !visual ? 'Last seen' : c.source} · {bearing(u, c)} ·{' '}
-                    {visual ? '' : '~'}
+                    {visual ? '' : c.source === 'Sight' ? 'Last seen · ' : c.source + ' · '}
+                    {bearing(u, c)} · {visual ? '' : '~'}
                     {Math.round(distance(u, c))} m{levelLabel(c)}
                   </span>
-                  <span>{visual ? 'Confirmed' : '±' + spread(c, now).toFixed(1) + ' m'}</span>
+                  {!visual && !u.down && <span>±{Math.max(1, Math.round(spread(c, now)))} m</span>}
                 </span>
-                <span className="trackCertainty">
-                  <span>
-                    <i style={{ width: 100 * conf + '%' }} />
+                {!visual && !u.down && (
+                  <span className="trackCertainty">
+                    <span>
+                      <i style={{ width: 100 * conf + '%' }} />
+                    </span>
+                    {Math.round(conf * 100)}% certain
                   </span>
-                  {Math.round(conf * 100)}% certainty
-                </span>
+                )}
               </button>
               {expanded && (
                 <div className="trackInfo">
-                  <Priority c={c} />
+                  {!u.down && <Priority c={c} />}
                   {map(c.number)}
                   <Trail events={c.trail} seek={review} />
                 </div>
@@ -229,14 +209,12 @@ export function ContactBook({
         })}
       </div>
       {!!archive.length && (
-        <div className="mindSection closedTracks">
-          <div className="mindLine">
-            <label>
-              <History size={14} />
-              Closed tracks
-            </label>
-            <span>Last {archive.length}</span>
-          </div>
+        <details
+          className="mindSection fieldNotes closedTracks"
+          open={showClosed || archive.some((a) => a.number === opened)}
+          onToggle={(e) => setShowClosed(e.currentTarget.open)}
+        >
+          <summary>Closed tracks · {archive.length}</summary>
           {archive.map((a) => (
             <div key={a.number}>
               <button
@@ -261,7 +239,7 @@ export function ContactBook({
               )}
             </div>
           ))}
-        </div>
+        </details>
       )}
     </>
   )
@@ -311,7 +289,7 @@ export function Compare({
         >
           <option value="">Select soldier</option>
           {b.units.map((v) =>
-            v === u ? null : (
+            v === u || (v.down && v !== other) ? null : (
               <option key={v.s.id} value={v.s.id}>
                 {v.side ? 'Red' : 'Gold'} · {v.s.name}
               </option>

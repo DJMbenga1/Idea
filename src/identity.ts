@@ -412,33 +412,6 @@ export function tasteLine(taste: Taste) {
   return tasteLines[taste]
 }
 
-export function innerLife(s: Soldier, seed = 0) {
-  const id = identityOf(s, seed)
-  const notes: string[] = []
-  if (id.facets.Warmth >= 62) notes.push('He notices who is eating alone and will cross a room for it.')
-  else if (id.facets.Warmth <= 38) notes.push('He keeps a little distance, even from men he trusts.')
-  if (id.facets.Candor >= 62) notes.push('He says the awkward thing and then waits to see who flinches.')
-  else if (id.facets.Candor <= 38) notes.push('He softens bad news until it is almost a kindness.')
-  if (id.facets.Pride >= 62)
-    notes.push('He keeps a private score of credit, slights and who was asked first.')
-  else if (id.facets.Pride <= 38) notes.push('He lets another man take the credit if the work got done.')
-  if (id.facets.Steadfastness >= 62)
-    notes.push('A promise stays in view long after the others have moved on.')
-  else if (id.facets.Steadfastness <= 38)
-    notes.push('He can put a slight down if the next day asks something useful of him.')
-  if (id.facets.Curiosity >= 62)
-    notes.push('He asks after other people’s work, homes and unfinished stories.')
-  else if (id.facets.Curiosity <= 38) notes.push('He does not press a man for more than he offers.')
-  notes.push('When the day is hard, he reaches first for ' + id.likes[0] + '.')
-  if (id.habits)
-    notes.push('In quieter hours he keeps to ' + id.habits[0] + ' and ' + id.habits[1] + '.')
-  if (id.facets.Warmth >= 50 && id.facets.Warmth < 62)
-    notes.push('He will sit with a man he knows, and wait to be asked by a stranger.')
-  if (id.facets.Pride >= 50 && id.facets.Pride < 62)
-    notes.push('He notices credit, then usually lets the matter drop.')
-  return notes.join(' ')
-}
-
 export function distressManner(s: Soldier, seed = 0) {
   const id = identityOf(s, seed)
   const held =
@@ -575,20 +548,4 @@ export function fieldRoom(revision: number, s: Soldier) {
   const id = revision >= 61 ? s.identity : undefined
   if (!id) return 0
   return id.facets.Warmth <= 36 || id.values.includes('Privacy') ? 0.14 : 0
-}
-
-export function needNote(s: Soldier, seed = 0) {
-  const bits = (['Company', 'Quiet', 'Mastery', 'Purpose'] as const)
-    .map((need) => {
-      const n = needBias(s, need, seed)
-      return n > 0
-        ? need.toLowerCase() + ' pulls harder'
-        : n < 0
-          ? need.toLowerCase() + ' pulls less'
-          : ''
-    })
-    .filter(Boolean)
-  if (!bits.length) return ''
-  const text = bits[0][0].toUpperCase() + bits[0].slice(1)
-  return text + (bits.length > 1 ? '; ' + bits.slice(1).join('; ') : '') + '.'
 }

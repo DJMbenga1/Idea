@@ -75,7 +75,7 @@ const routes: Record<Assignment, RouteOrders> = {
     first: ['Recover film', 'cover', 'collect', 5],
     diversion: ['Clear retreat', 'ridge', 'secure', 5],
     last: ['Deliver film', 'road', 'deliver', 5],
-    risk: 'Return the film west. If the carrier falls, recover it at F.',
+    risk: 'Return the film west. If the carrier falls, pick it up where he fell.',
   },
   'VIP protection': {
     first: ['Meet envoy', 'cover', 'escort', 5],

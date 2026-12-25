@@ -15,11 +15,11 @@ import {
 import { highlights, filmEvents } from '../src/cinema'
 import { daylight } from '../src/environment'
 import { arrivals, book, clearance } from '../src/freight'
-import { briefFront, clearancePay, clearanceTeam, roadClosure } from '../src/frontline'
+import { briefFront, clearancePay, clearanceTeam, roadClosure, roadReport } from '../src/frontline'
 import { groups } from '../src/factions'
 import { decide } from '../src/judgment'
 import { campaignRules, type Plan } from '../src/model'
-import { fieldNote, previous } from '../src/shortwave'
+import { fieldNote } from '../src/shortwave'
 import { Battle, hz, resume } from '../src/sim'
 import { territorial } from '../src/war'
 import { fieldReport } from '../src/warfare'
@@ -96,7 +96,7 @@ test('patrol withdrawal changes the next opening orders and arrival deadline, ne
     const next = mission(c, 1)
     return !next.rescue && next.client === 'Drevnik' && { c, b }
   })
-  assert.match(previous(c), /withdrew/)
+  assert.equal(c.reports[0].field?.retreat?.side, 1)
   assert.equal(c.reports[0].record.plan.mission.front, undefined)
   const other = mission(c, 1)
   // Drevnik now targets the checkpoint's new occupants. Only Vympel withdrew.
@@ -164,7 +164,7 @@ test('road clearance checks the final zone, pays once and appears in the ledger,
   assert.equal(roadClosure(c, 0), 4)
   assert.match(clearance(c, 'USA'), /road closed/)
   assert.equal(clearance(c, 'USSR'), '')
-  assert.match(previous(c), /Road closed/)
+  assert.match(roadReport(c.reports[0].aftermath), /Road closed/)
   const d = reload(c)
   const b = deploy(d, 0, { mission: { ...mission(d), task: undefined, defend: false, rescue: false } })
   const u = b.allies[0]

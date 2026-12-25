@@ -126,7 +126,7 @@
   font-size: 10px;
 }
 .squad {
-  max-height: 56%;
+  max-height: 62%;
   overflow: auto;
   min-height: 96px;
 }
@@ -146,6 +146,18 @@
 }
 .squad small {
   font-size: 10.5px;
+}
+.squad .name {
+  min-width: 0;
+}
+.squad .name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.squad .ammo {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .ammo {
   text-align: right;
@@ -280,7 +292,6 @@
   max-width: 295px;
 }
 .careReadout span {
-  text-transform: capitalize;
   color: #ddd;
 }
 .aidProgress .meter {
@@ -337,7 +348,6 @@
   font-size: 12px;
 }
 .triageRow,
-.triageTotals,
 .triageTrack,
 .triageFoot b,
 .triageFoot label {
@@ -368,21 +378,6 @@
   font-size: 12px;
   line-height: 1.5;
   margin-top: 8px;
-}
-.triageTotals {
-  margin-top: 12px;
-  text-align: center;
-  gap: 0;
-}
-.triageTotals > div {
-  flex: 1;
-  border-left: 1px solid var(--line);
-}
-.triageTotals > div:first-child {
-  border-left: none;
-}
-.triageTotals b {
-  font: 24px Display;
 }
 .triagePanel label {
   font-size: 10px;
@@ -917,7 +912,7 @@ button.frontTracker:hover {
   text-transform: uppercase;
 }
 .routeToggle span:last-child,
-.passAlert strong {
+.personalReport .passAlert {
   color: #ffbf79;
 }
 .routePlot {
@@ -956,8 +951,7 @@ button.frontTracker:hover {
   height: 9px;
 }
 .cinema .outcome {
-  bottom: 14px;
-  right: 50%;
+  inset: 22px 50% auto auto;
   transform: translateX(50%);
   padding: 6px 10px;
   pointer-events: none;
@@ -965,9 +959,6 @@ button.frontTracker:hover {
 .cinema .outcome h2 {
   font: 22px/1 var(--crt);
   text-transform: uppercase;
-}
-.cinema .outcome button {
-  display: none;
 }
 
 .orbitControls {
@@ -988,12 +979,6 @@ button.frontTracker:hover {
 .orbitControls button:is(:hover, [aria-pressed='true']) {
   color: #171510;
   background: #ffd695;
-}
-.orbitControls div {
-  color: var(--trace);
-  font-size: 16px;
-  grid-column: 1/-1;
-  padding-block: 3px;
 }
 .cleanFilm :is(.liveHead, .orders),
 .cleanFilm .viewport > :not(canvas, .viewfinder, .restoreFilm) {
@@ -1145,6 +1130,9 @@ button.frontTracker:hover {
 .paired .filmControls select {
   width: 160px;
 }
+.paired .outcome {
+  top: 76px;
+}
 .paired .viewport .battleCaption {
   bottom: 150px;
 }
@@ -1198,9 +1186,6 @@ button.frontTracker:hover {
   display: block;
   height: 100%;
   background: repeating-linear-gradient(90deg, #8bc799 0 6px, transparent 6px 8px);
-}
-.careMeter.bloodMeter i {
-  background: repeating-linear-gradient(90deg, #dfab77 0 6px, transparent 6px 8px);
 }
 .rescueMonitor select {
   color: #bde5c6;

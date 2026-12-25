@@ -70,7 +70,6 @@
   color: var(--bright);
 }
 .signatures strong,
-.roster .musterFlag,
 .shortcuts .musterFlag,
 .musterWarning {
   color: var(--amber, #f0c77a);
@@ -91,8 +90,4 @@
 .muster.archive button {
   gap: 20px;
   overflow-wrap: anywhere;
-}
-.roster .musterFlag {
-  font: 18px var(--crt);
-  text-transform: uppercase;
 }

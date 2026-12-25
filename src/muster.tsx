@@ -34,9 +34,9 @@ export function DeadlineNotice({ ui }: { ui: UI }) {
               walkers(c, p)
                 .map((id) => who(c, id))
                 .join(', ') +
-              ' may desert at next roll call.'
-            : 'Respond before ' + date(p.due) + '.'}{' '}
-          Review in Personnel ↗
+              ' may desert.'
+            : 'Respond before ' + date(p.due)}{' '}
+          ↗
         </span>
       ))}
     </button>
@@ -54,46 +54,45 @@ function Case({ ui, p }: { ui: UI; p: Challenge }) {
     <section className="panel muster" aria-label={label(p) + ' led by ' + who(c, p.origin)}>
       <header>
         <h3>
-          {label(p)} · {count} off the roster
+          {label(p)}
+          {count > 1 && ' · ' + count + ' off the roster'}
         </h3>
         <span>{days === 1 ? 'Last day to act' : 'Respond before ' + date(p.due)}</span>
       </header>
       <div className="musterGrid">
         <section>
-          <h4>Statement · {date(p.since)}</h4>
+          <h4>Statement</h4>
           <p>{p.reason}</p>
           <div className="signatures">
             {p.members.map((m) => (
               <button key={m.id} onClick={() => ui.profile(m.id, 'Journal')}>
                 <b>{who(c, m.id)} ↗</b>
                 <span>
-                  {m.id === p.origin
-                    ? 'Organizer'
-                    : m.field
-                      ? 'In the field'
-                      : m.via == null
-                        ? 'Own complaint'
-                        : 'Backs ' + who(c, m.via)}
+                  {count === 1
+                    ? ''
+                    : m.id === p.origin
+                      ? 'Organizer'
+                      : m.field
+                        ? 'In the field'
+                        : m.via == null
+                          ? 'Own complaint'
+                          : 'Backs ' + who(c, m.via)}
                 </span>
-                <strong>{risk.includes(m.id) ? 'Ready to leave' : 'Undecided'}</strong>
+                <strong>{risk.includes(m.id) && 'Ready to leave'}</strong>
               </button>
             ))}
           </div>
-          <p>
-            At roll call on {date(p.due)}, anyone still committed deserts permanently. Friends can join
-            before then. Wages continue until departure.
-          </p>
+          <p>Anyone still committed on {date(p.due)} deserts for good.</p>
         </section>
         <section>
           <h4>Demand</h4>
           <strong>{demands(c, p)}</strong>
           <p>
             {against != null
-              ? who(c, against) +
-                ' loses 12 morale and confidence in management. The dispute ends. Personal grudges may remain.'
+              ? who(c, against) + ' loses 12 morale and confidence in management.'
               : p.raise
-                ? 'The increase is permanent. Supporting soldiers return at their existing rates.'
-                : 'Keep paying the group while they recover. Nobody who signed can deploy during the break.'}
+                ? 'The increase is permanent.'
+                : 'Paid leave. Nobody who signed can deploy during the break.'}
           </p>
           <button
             className="primary"
@@ -103,9 +102,7 @@ function Case({ ui, p }: { ui: UI; p: Challenge }) {
           </button>
           <h4>Private hearing</h4>
           {p.mediated != null ? (
-            <p>
-              {who(c, p.mediated)} has already intervened. The remaining signers stand by their demand.
-            </p>
+            <p>{who(c, p.mediated)} has already intervened.</p>
           ) : offer.length ? (
             <>
               {offer.map(({ s, returns }) => (
@@ -117,17 +114,10 @@ function Case({ ui, p }: { ui: UI; p: Challenge }) {
                   Send {last(s)} · brings back {group(c, returns)}
                 </button>
               ))}
-              <p>
-                The mediator sits out today. A supporter who withdraws loses 4 morale. The deadline stays
-                in place.
-              </p>
+              <p>The mediator sits out today. Each man he brings back loses 4 morale.</p>
             </>
           ) : (
-            <p>
-              No free colleague has enough influence to bring anyone back.
-              {p.members.some((m) => m.field) &&
-                ' Those who joined the refusal in the field will stand by it.'}
-            </p>
+            <p>Nobody free can bring them back.</p>
           )}
         </section>
       </div>
@@ -150,7 +140,6 @@ export function Deserters({ ui }: { ui: UI }) {
     <section className="panel muster archive">
       <header>
         <h3>Deserters · {c.deserted.length}</h3>
-        <span>Permanent departures</span>
       </header>
       {c.deserted.map((s) => {
         const d = c.files[s.id].dissent!.departure!
@@ -158,9 +147,7 @@ export function Deserters({ ui }: { ui: UI }) {
           <button className="row archiveName" key={s.id} onClick={() => ui.profile(s.id, 'Journal')}>
             <b>{s.name} ↗</b>
             <span>{date(d.day)}</span>
-            <span>{d.with.length ? 'Left with ' + group(c, d.with) : 'Left alone'}</span>
-            <span className="spacer" />
-            <small>{s.ops} operations</small>
+            {d.with.length > 0 && <span>Left with {group(c, d.with)}</span>}
           </button>
         )
       })}

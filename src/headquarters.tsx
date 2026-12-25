@@ -3,8 +3,6 @@ import { useState } from 'react'
 import { Avatar, PanelTitle, type UI } from './ui'
 import { payroll, strength, projection } from './campaign'
 import { cash, date, last, rank, type Soldier } from './model'
-import { campaignHealth, recoveryCareLabel } from './wounds'
-import { lastingNote } from './lasting'
 import { labelOf } from './attributes'
 import { ranks } from './career'
 import {
@@ -33,6 +31,7 @@ import {
 } from './management'
 
 type Desk = { ui: UI }
+const sentence = (text: string) => text[0].toUpperCase() + text.slice(1)
 function RecordCard({ ui, s }: Desk & { s: Soldier }) {
   const { c, change } = ui,
     t = c.management.terms[s.id],
@@ -71,7 +70,8 @@ function RecordCard({ ui, s }: Desk & { s: Soldier }) {
           {s.name} ↗
           <small>
             {ranks[f.grade]}
-            {t.billet ? ' · Deputy' : ''} · {cash(s.pay)}/day
+            {t.billet ? ' · Deputy' : ''} · {cash(s.pay)}/day ·{' '}
+            {t.expires ? 'Expires ' + date(t.expires).slice(0, 6) : 'Casual rate'}
           </small>
         </div>
       </button>
@@ -104,30 +104,35 @@ function RecordCard({ ui, s }: Desk & { s: Soldier }) {
       >
         {filed || 'Sign · ' + cash(term * 5)}
       </button>
-      <div className="hqNote">
-        <span>
-          {t.expires ? 'Expires ' + date(t.expires) : 'Casual rate'} · Current allowances {cash(t.bonus)}{' '}
-          / {cash(t.hazard)} {t.review ? ' · Review ' + date(t.review) : ''}
-        </span>
-        {pending >= 0 && <button onClick={() => ui.read(pending)}>► {c.inbox[pending].title}</button>}
-      </div>
+      {(!!t.review || pending >= 0) && (
+        <div className="hqNote">
+          {!!t.review && <span>Pay review {date(t.review).slice(0, 6)}</span>}
+          {pending >= 0 && (
+            <button onClick={() => ui.read(pending)}>
+              ► {c.inbox[pending].title.replace(' — ' + s.name, '')}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
 function Ward({ ui }: { ui: UI }) {
   const { c } = ui
-  const patients = c.team.filter(
-    (s) => s.days || s.recovery || s.sight || s.limits || c.files[s.id].scars.length,
-  )
+  const referral = (s: Soldier) =>
+    c.inbox.findIndex(
+      (m) => active(m) && m.dispatch!.person === s.id && m.dispatch?.kind === 'treatment',
+    )
+  const rehab = (s: Soldier) => (c.management.terms[s.id].rehab ?? 0) > c.day
+  // Healed scars and lasting injuries stay on the medical page of each file.
+  const patients = c.team.filter((s) => s.days || s.recovery?.length || rehab(s) || referral(s) >= 0)
   return (
     <section className="panel">
       <PanelTitle title="Orna field hospital" link="Insurance" click={() => ui.go('Finances')} />
       <div className="padding flow">
         <p>{insured(c) ? 'War risk cover · 70%' : 'No war risk cover'}</p>
         {patients.map((s) => {
-          const i = c.inbox.findIndex(
-            (m) => active(m) && m.dispatch!.person === s.id && m.dispatch?.kind === 'treatment',
-          )
+          const i = referral(s)
           return (
             <div className="caseRow" key={s.id}>
               <button className="hqIdentity" onClick={() => ui.profile(s.id)}>
@@ -135,23 +140,23 @@ function Ward({ ui }: { ui: UI }) {
                 {s.name} ↗
               </button>
               <div>
-                <b>{s.days ? s.injury + ' · until ' + date(s.days + c.day) : 'Cleared for duty'}</b>
-                <small>Health {Math.round(campaignHealth(s))}%</small>
-                {lastingNote(s) && <small>{lastingNote(s)}</small>}
+                <b>
+                  {s.days
+                    ? 'Unfit until ' + date(s.days + c.day).slice(0, 6)
+                    : s.recovery?.length
+                      ? 'Light duty'
+                      : 'Fit for duty'}
+                </b>
+                {!!s.days && !s.recovery?.length && s.injury && <small>{sentence(s.injury)}</small>}
                 {s.recovery?.map((w, i) => (
-                  <small key={i}>
-                    {w.name}
-                    {w.kind ? ' · ' + w.kind : ''}
-                    {recoveryCareLabel(w) ? ' · ' + recoveryCareLabel(w) : ''}
-                    {w.infection ? ' · infected' : ''}
-                    {w.aggravated ? ' · aggravated' : ''}
-                    {' · '}
-                    {w.need ?? 'Residual'} · {w.days} days
-                  </small>
-                ))}
-                {c.files[s.id].scars.map((w, i) => (
-                  <small key={i}>
-                    {w.location} · {w.penalty ? 'permanent −1 ' + labelOf(w.penalty) : 'scar'}
+                  <small key={i} className={w.infection ? 'red' : ''}>
+                    {sentence(w.name)}
+                    {w.infection
+                      ? ' · Infected'
+                      : w.need && ' · ' + w.need.replace(' by another deployment', '')}
+                    {w.infection && w.fieldCare === 'untreated'
+                      ? ' · Recovery on hold'
+                      : ' · Healed by ' + date(w.days + c.day).slice(0, 6)}
                   </small>
                 ))}
               </div>
@@ -160,19 +165,15 @@ function Ward({ ui }: { ui: UI }) {
                   Choose treatment
                 </button>
               ) : (
-                <small>
-                  {(c.management.terms[s.id].rehab ?? 0) > c.day
-                    ? 'Supervised rehabilitation'
-                    : 'On file'}
-                </small>
+                rehab(s) && <small>In rehabilitation</small>
               )}
             </div>
           )
         })}
-        {!patients.length && <small>No injuries on the active roster.</small>}
+        {!patients.length && <small>No patients.</small>}
         {c.retired?.map((s) => (
           <button className="secondary" key={s.id} onClick={() => ui.profile(s.id)}>
-            {s.name} · medically retired · {s.injury} ↗
+            {s.name} · Medically retired ↗
           </button>
         ))}
       </div>
@@ -200,8 +201,7 @@ export function Headquarters({ ui }: Desk) {
         <section className="panel">
           <PanelTitle title="Company register" link="Recruitment" click={() => go('Recruitment')} />
           <p className="hqIntro">
-            $5 per day up front · Expired contracts cost +$10/day and −10 loyalty. High-risk pay applies
-            even on failure.
+            Expired contracts cost +$10/day and −10 loyalty. High-risk pay is due even on failure.
           </p>
           {c.team.map((s) => (
             <RecordCard key={s.id} ui={ui} s={s} />
@@ -218,7 +218,8 @@ export function Headquarters({ ui }: Desk) {
             return (
               <section className="panel padding flow" key={k}>
                 <label>
-                  {on ? 'On payroll' : 'Available'} / {cash(pay)} per day
+                  {on && 'On payroll · '}
+                  {cash(pay)}/day
                 </label>
                 <h3>
                   {k} · {name}
@@ -243,18 +244,21 @@ export function Headquarters({ ui }: Desk) {
               price = buildingCost(c, k)
             return (
               <section className="panel padding flow" key={k}>
-                <label>Orna depot / Level {n + 1} of 3</label>
+                <label>Level {n + 1}/3</label>
                 <h3>
-                  {k}{' '}
-                  {k === 'Depot'
-                    ? stored(c) + ' held + ' + reserved(c) + ' reserved / ' + storage(c) + ' slots'
-                    : k === 'Quarters'
-                      ? strength(c) + ' / ' + bunks(c) + ' beds'
-                      : ''}
+                  {k}
+                  {k === 'Depot' &&
+                    ' · ' +
+                      stored(c) +
+                      (reserved(c) ? ' + ' + reserved(c) + ' reserved' : '') +
+                      ' / ' +
+                      storage(c) +
+                      ' slots'}
+                  {k === 'Quarters' && ' · ' + strength(c) + ' / ' + bunks(c) + ' beds'}
                 </h3>
                 <p>
                   {facilities[k][1]}
-                  {n < 2 && ' · Upkeep +$10/day'}
+                  {n < 2 && ' Upkeep +$10/day.'}
                 </p>
                 <button
                   disabled={n === 2 || c.funds < price}
@@ -267,11 +271,11 @@ export function Headquarters({ ui }: Desk) {
             )
           })}
           <section className="panel padding flow">
-            <label>Signals · Rank 3</label>
+            <label>Signals</label>
             <h3>Radio direction finder</h3>
             <p>
-              Put field radios on two starting operators to locate patrols within 20 m squares. Add a
-              local source or Shortwave watch for exact positions.
+              Two radios on starting operators locate patrols within 20 m. Add a local source or
+              Shortwave watch for exact positions.
             </p>
             <button
               className="secondary"
@@ -332,7 +336,7 @@ export function Rota({ ui }: Desk) {
       {c.team.map((s) => (
         <div className="caseRow" key={s.id}>
           <b>{last(s)}</b>
-          <small>{s.training ? labelOf(s.focus) : (s.course?.drill ?? 'Not enrolled')}</small>
+          <small>{s.training ? labelOf(s.focus) : s.course?.drill}</small>
           <div className="weekDays">
             {days.map((day, i) => (
               <button
@@ -359,7 +363,8 @@ export function FinanceDesk({ ui }: Desk) {
   const { c, change } = ui,
     h = c.management
   const rows = projection(c),
-    total = c.funds - rows.at(-1)!.balance
+    total = c.funds - rows.at(-1)!.balance,
+    fixed = overhead(c) - (insured(c) ? 25 : 0) - (h.loan ? 220 : 0)
   return (
     <div className="grid financeDesk">
       <section className="panel padding flow">
@@ -399,22 +404,22 @@ export function FinanceDesk({ ui }: Desk) {
             <b className={r.balance < 0 ? 'red' : ''}>{cash(r.balance)}</b>
           </div>
         ))}
-        <small>
-          Estimate for the current roster and schedule, excluding deployments and new orders.
-        </small>
+        <small>Excludes deployments and new orders.</small>
       </section>
       <section className="panel padding flow">
         <h3>Daily commitments</h3>
         <div className="ledgerLine">
           Wages & training <b>{cash(payroll(c) - overhead(c))}</b>
         </div>
-        <div className="ledgerLine">
-          Staff & facilities <b>{cash(overhead(c) - (insured(c) ? 25 : 0) - (h.loan ? 220 : 0))}</b>
-        </div>
+        {fixed > 0 && (
+          <div className="ledgerLine">
+            Staff & facilities <b>{cash(fixed)}</b>
+          </div>
+        )}
         <h3>War risk insurance</h3>
         <p>
-          70% of field hospital bills and surgical referrals.{' '}
-          {insured(c) ? 'Covered until ' + date(h.insuredUntil) + '.' : 'No active policy.'}
+          Pays 70% of field hospital bills and surgical referrals
+          {insured(c) && ' until ' + date(h.insuredUntil)}.
         </p>
         <button
           className="secondary"
@@ -424,11 +429,7 @@ export function FinanceDesk({ ui }: Desk) {
           {insured(c) ? 'Insured · $25/day' : 'Bind for 14 days · $25/day'}
         </button>
         <h3>Orna Commercial Bank</h3>
-        <p>
-          {h.loan
-            ? h.loan + ' payments of $220 remaining.'
-            : 'Receive $4,000 today. Repay $220 daily for 20 days, including $400 interest.'}
-        </p>
+        <p>{h.loan ? h.loan + ' payments of $220 remaining.' : 'Repay $220 daily for 20 days.'}</p>
         <button
           className="secondary"
           disabled={c.funds < h.loan * 220}

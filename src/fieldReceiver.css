@@ -82,15 +82,11 @@ body:has(.fieldReceiver[open]) {
   box-shadow: 0 1px #67725c;
 }
 .receiverCase > header b {
+  margin-right: auto;
   text-shadow: 1px 1px #151811;
   font-weight: 400;
   font-size: 23px;
   letter-spacing: 1.4px;
-}
-.receiverCase > header span {
-  margin-right: auto;
-  color: #c8cbb9;
-  font-size: 17px;
 }
 .fieldReceiver button {
   font: inherit;
@@ -310,14 +306,8 @@ body:has(.fieldReceiver[open]) {
   color: var(--bg);
 }
 .fieldReceiver footer {
-  justify-content: space-between;
   color: #c5c8b8;
   font-size: 17px;
-}
-.fieldReceiver footer span {
-  color: #acb198;
-  font: 600 12px Terminal;
-  letter-spacing: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .dialPointer,

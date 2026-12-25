@@ -281,19 +281,27 @@
   font-size: 13px;
 }
 .surveyIntel {
-  padding: 15px 17px 6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 17px 0;
   border-top: 1px solid #3f6149;
 }
-.surveyIntel b {
-  color: #ffb69b;
+/* The same marks as the patrol reports on the map. */
+.surveyIntel i {
+  flex: none;
+  width: 16px;
+  height: 12px;
+  background: #ff513c42;
+  border: 1px dashed #ff9982;
 }
-.surveyIntel small {
-  display: block;
-  font:
-    12px/1.5 Terminal,
-    monospace;
-  margin: 7px 0;
-  color: #a4c3a8;
+.surveyIntel i.fix {
+  width: 11px;
+  height: 11px;
+  margin-inline: 3px;
+  background: #972711;
+  border: 2px solid #ffad92;
+  transform: rotate(45deg);
 }
 .deployStart {
   padding: 11px;
@@ -348,14 +356,8 @@
   width: 21px;
   height: 21px;
 }
-.routeBrief small {
-  margin-left: auto;
-  font:
-    12px Terminal,
-    monospace;
-  color: #9abb9f;
-}
 .routeBrief time {
+  margin-left: auto;
   min-width: 28px;
   text-align: right;
   color: #ffda83;
@@ -406,9 +408,6 @@
 .deploymentPanel .routeBrief div {
   gap: 6px;
 }
-.deploymentPanel .routeBrief small {
-  font-size: 11px;
-}
 @media (max-height: 810px) {
   .deploymentPanel .routeBrief {
     padding-block: 6px;
@@ -426,10 +425,6 @@
     padding-block: 8px;
   }
   .surveyIntel {
-    min-height: auto;
-    padding-block: 9px 0;
-  }
-  .surveyIntel small {
-    margin-block: 4px;
+    padding-top: 9px;
   }
 }

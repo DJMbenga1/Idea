@@ -11,8 +11,7 @@ export function CompanyMap({ ui, s }: { ui: UI; s: Soldier }) {
   const team = c.team.slice().sort((a, b) => a.id - b.id)
   const [selected, pick] = useState<number>()
   const original = team.find((v) => v.id === s.id) ?? team[0]
-  if (!original || team.length < 2)
-    return <p>Two active members are needed to compare their accounts.</p>
+  if (!original || team.length < 2) return <p>Needs two active members.</p>
   const rival = (a: Soldier, b: Soldier) => ties(c, a)?.contest?.peer === b.id
   const risk = (a: Soldier, b: Soldier) => ties(c, a)?.ties[b.id]?.rescued
   const links = (a: Soldier, b: Soldier) =>
@@ -25,6 +24,8 @@ export function CompanyMap({ ui, s }: { ui: UI; s: Soldier }) {
   const peers = team.filter((v) => v !== original)
   const other =
     peers.find((v) => v.id === selected) ?? peers.find((v) => links(original, v).length) ?? peers[0]
+  const clique = together(c, original, other.id)
+  const days = ties(c, original)?.ties[other.id]?.days
   const radius = Math.max(76, team.length * 10)
   const height = radius * 2 + 40
   const nodes = team.map((v, i) => {
@@ -51,13 +52,17 @@ export function CompanyMap({ ui, s }: { ui: UI; s: Soldier }) {
     .sort((a, b) => Number(a.active) - Number(b.active))
   return (
     <div className="lifeRows companyMap">
-      <div className="mapKey">
-        {['Clique', 'Rescue', 'Rivalry', 'Grudge'].map((kind) => (
-          <span key={kind} data-link={kind}>
-            {kind}
-          </span>
-        ))}
-      </div>
+      {edges.length > 0 && (
+        <div className="mapKey">
+          {['Clique', 'Rescue', 'Rivalry', 'Grudge']
+            .filter((kind) => edges.some((edge) => edge.kind === kind))
+            .map((kind) => (
+              <span key={kind} data-link={kind}>
+                {kind}
+              </span>
+            ))}
+        </div>
+      )}
       <div className="mapCanvas" style={{ aspectRatio: '420 / ' + height }}>
         <svg viewBox={'0 0 420 ' + height} aria-hidden="true">
           {edges.map(({ a, b, active, x, y, x2, y2, kind, shift }) => {
@@ -91,7 +96,6 @@ export function CompanyMap({ ui, s }: { ui: UI; s: Soldier }) {
           </button>
         ))}
       </div>
-      <small>Pick a name to compare both accounts with {last(original)}’s.</small>
       {[
         [original, other],
         [other, original],
@@ -119,25 +123,22 @@ export function CompanyMap({ ui, s }: { ui: UI; s: Soldier }) {
                 {g.cause} · {g.place} · Grudge {g.heat}/100
               </p>
             )}
-            {rival(a, b) && <p>Competes with {last(b)} on shared deployments.</p>}
+            {rival(a, b) && <p>Competes with {last(b)}.</p>}
             {saved && (
               <p>
                 {last(b)} rescued him at {saved.place}.
               </p>
             )}
-            {together(c, a, b.id) && (
-              <p>Same clique · {t?.days} days spent helping each other or meeting off duty.</p>
-            )}
-            {!t?.fire && !g && !saved && !rival(a, b) && !together(c, a, b.id) && (
-              <p>
-                {t?.days
-                  ? 'Shared time on ' + t.days + (t.days === 1 ? ' day.' : ' days.')
-                  : 'No close tie recorded.'}
-              </p>
-            )}
           </article>
         )
       })}
+      {(clique || !!days) && (
+        <small>
+          {[clique && 'Same clique', days && days + (days === 1 ? ' day' : ' days') + ' together']
+            .filter(Boolean)
+            .join(' · ')}
+        </small>
+      )}
       <button className="lifeName" onClick={() => ui.profile(other.id, 'Journal')}>
         Read {other.name}’s journal ↗
       </button>

@@ -40,8 +40,7 @@
 .fieldRadio header b {
   font-weight: 400;
 }
-.fieldRadio header span,
-.fieldRadio time {
+.fieldRadio header span {
   font-size: 16px;
   color: #bfd4c9;
 }
@@ -52,12 +51,6 @@
   margin-left: auto;
   background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px);
   clip-path: inset(0 var(--cut, 100%) 0 0);
-}
-.fieldRadio time {
-  margin-left: auto;
-}
-.fieldRadio .signalBars + time {
-  margin-left: 0;
 }
 .fieldRadio div div {
   color: #f2f7e6;

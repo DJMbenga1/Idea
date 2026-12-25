@@ -1,11 +1,20 @@
 import { Crosshair, HeartPulse } from 'lucide-react'
 import { rescueTitle } from './lifeline'
-import { last, type Route } from './model'
+import { clock, last, type Route } from './model'
 import type { Battle, Unit } from './sim'
-import { condition, bloodLossRate, injuryName } from './care'
-import { openWounds, woundSummary } from './wounds'
-import { careHistory, needsAid, untreatedSeconds, urgency, drillResult } from './triage'
+import { condition } from './care'
+import { careHistory, criticalBlood, needsAid, untreatedSeconds, urgency, drillResult } from './triage'
+import { pressingWound } from './unitText'
 import { Avatar } from './ui'
+
+// The last thing that happened to a casualty who is no longer waiting for care.
+function lastCare(p: Unit, team: Unit[]) {
+  if (p.dead)
+    return p.deathAt == null ? '' : (p.blood < criticalBlood ? 'Blood loss · ' : '') + clock(p.deathAt)
+  return careHistory(p, team)
+    .at(-1)
+    ?.replace(/^(\d+:\d+)\.\d+ · (.+)$/, '$2 · $1')
+}
 
 export function TriagePanel({
   b,
@@ -31,82 +40,63 @@ export function TriagePanel({
     .filter((p) => p.down && !p.human.surrendered)
     .sort((a, d) => untreatedSeconds(a) - untreatedSeconds(d) || Number(a.dead) - Number(d.dead))
   const medics = team.filter((v) => v.medic && !v.down)
-  const waiting = patients.filter(needsAid)
   const rescue = !!b.crew.length && !side
   const drill = b.plan.triageDrill
   const live = !b.outcome
   return (
     <div className={rescue ? 'triagePanel lifeline' : 'triagePanel'}>
-      <div className="triageHead">
-        <div className="triageRow">
-          <h3>{rescue ? b.plan.mission.name : drill ? 'Field exercise' : 'Casualty board'}</h3>
-          {!drill && b.plan.adversary && (
-            <select aria-label="Triage team" value={side} onChange={(e) => switchTeam(+e.target.value)}>
-              <option value={0}>Gold</option>
-              <option value={1}>Red</option>
-            </select>
-          )}
-          {rescue && <b>{rescueTitle(b)}</b>}
-          {drill && <b>{drillResult(b)}</b>}
-        </div>
-        {drill && (
-          <p>
-            {live
-              ? b.tick === 0
-                ? 'Evacuate both men in 60 seconds. Choose who goes first or let Voss decide, then press Play.'
-                : 'Stabilize both casualties and drag them to safety before time runs out.'
-              : b.outcome === 'Secured'
-                ? 'Both casualties reached field care. Try treating Hayes first to compare outcomes.'
-                : 'Cole needed care first. Try a rematch and compare when Voss reached him.'}
-          </p>
-        )}
-        {rescue ? (
-          <div className="pickupControl">
-            <p>{live ? 'Bring both crew to the marked post by 01:15.' : 'Final pickup · ' + b.pickup}</p>
-            {live && (
-              <div className="segments" role="group" aria-label="Pickup point">
-                {(['North', 'Center', 'South'] as const).map((route) => (
-                  <button
-                    key={route}
-                    disabled={!divert}
-                    aria-pressed={b.pickup === route}
-                    className={b.pickup === route ? 'on' : ''}
-                    onClick={(e) => {
-                      e.currentTarget.blur()
-                      divert?.(route)
-                    }}
-                  >
-                    {route}
-                  </button>
-                ))}
-              </div>
+      {(rescue || drill || b.plan.adversary) && (
+        <div className="triageHead">
+          <div className="triageRow">
+            <h3>{rescue ? b.plan.mission.name : drill ? 'Field exercise' : 'Casualties'}</h3>
+            {!drill && b.plan.adversary && (
+              <select
+                aria-label="Triage team"
+                value={side}
+                onChange={(e) => switchTeam(+e.target.value)}
+              >
+                <option value={0}>Gold</option>
+                <option value={1}>Red</option>
+              </select>
             )}
+            {rescue && <b>{rescueTitle(b)}</b>}
+            {drill && <b>{drillResult(b)}</b>}
           </div>
-        ) : (
-          <div className="triageTotals">
-            <div>
-              <b className={waiting.length ? 'red' : ''}>{waiting.length}</b>
-              <label>Bleeding</label>
+          {rescue && (
+            <div className="pickupControl">
+              <p>{live ? 'Both crew to the pickup by 01:15' : 'Pickup · ' + b.pickup}</p>
+              {live && (
+                <div className="segments" role="group" aria-label="Pickup point">
+                  {(['North', 'Center', 'South'] as const).map((route) => (
+                    <button
+                      key={route}
+                      disabled={!divert}
+                      aria-pressed={b.pickup === route}
+                      className={b.pickup === route ? 'on' : ''}
+                      onClick={(e) => {
+                        e.currentTarget.blur()
+                        divert?.(route)
+                      }}
+                    >
+                      {route}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <div>
-              <b>{patients.filter((p) => !needsAid(p) && !p.dead && p.evacuatedAt == null).length}</b>
-              <label>Stable</label>
-            </div>
-            <div>
-              <b>{patients.filter((p) => p.evacuatedAt != null).length}</b>
-              <label>Evacuated</label>
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
       <div className="triageList">
         {patients.length === 0 && <p className="triageEmpty">No casualties.</p>}
         {patients.map((p) => {
-          const helper = team.find((v) => v.aid?.patient === p) ?? p.draggedBy
-          const aid = helper?.aid
-
           const marked = !side && b.priority === p.s.id
           const bleeding = needsAid(p)
+          const helper = p.dead ? undefined : (team.find((v) => v.aid?.patient === p) ?? p.draggedBy)
+          const aid = helper?.aid
+          const settled = p.dead || p.evacuatedAt != null
+          const line = settled ? lastCare(p, team) : pressingWound(p)
+          const care = !settled && !bleeding && !helper && lastCare(p, team)
           const category = bleeding ? urgency(p) : condition(p)
           const color = category === 'Immediate' || p.dead ? 'red' : bleeding ? 'gold' : 'green'
           return (
@@ -122,14 +112,11 @@ export function TriagePanel({
                   <span>
                     <b>{p.s.name}</b>
                     <small>
-                      {p.convoyIndex != null ? (b.plan.mission.task ? 'Aircrew · ' : 'Convoy · ') : ''}
-                      {p.wounds.length
-                        ? b.revision >= 58
-                          ? openWounds(p)[0]
-                            ? woundSummary(openWounds(p)[0])
-                            : woundSummary(p.wounds.at(-1)!)
-                          : injuryName(p.wounds.at(-1)!)
-                        : p.injury}
+                      {!settled &&
+                        p.convoyIndex != null &&
+                        patients.some((v) => v.convoyIndex == null) &&
+                        (b.plan.mission.task ? 'Aircrew' : 'Convoy') + (line ? ' · ' : '')}
+                      {line}
                     </small>
                   </span>
                   {p.evacuatedAt == null && <Crosshair size={13} />}
@@ -137,19 +124,12 @@ export function TriagePanel({
                 <label className={color}>{category}</label>
               </div>
               {bleeding && (
-                <>
-                  <div className="triageRow">
-                    <span>Blood {Math.round(p.blood)}%</span>
-                    <b className={color}>~{Math.ceil(untreatedSeconds(p))}s untreated</b>
-                  </div>
-                  <div className={'triageBar ' + color}>
-                    <i style={{ width: p.blood + '%' }} />
-                  </div>
-                  <div className="triageRow">
-                    <small>Loss {bloodLossRate(p).toFixed(2)}%/s</small>
-                    <small>Shock {Math.round(p.human.shock)}%</small>
-                  </div>
-                </>
+                <div className="triageRow">
+                  <span>Blood {Math.round(p.blood)}%</span>
+                  <b className={color} title="Time left without care">
+                    ~{Math.ceil(untreatedSeconds(p))}s left
+                  </b>
+                </div>
               )}
               {helper && (
                 <div className="triageWork">
@@ -168,15 +148,12 @@ export function TriagePanel({
                         : helper.drag?.linked
                           ? 'Evacuating'
                           : 'Collecting'}
-                    {aid?.started && <b>{(aid.duration - aid.elapsed).toFixed(1)}s</b>}
                   </div>
                   {aid?.started && (
                     <div className="triageBar">
                       <i style={{ width: (100 * aid.elapsed) / aid.duration + '%' }} />
                     </div>
                   )}
-                  {helper?.traumaBag && helper.medic && aid && <small>Trauma bag in use</small>}
-                  {aid?.usePatientKit && <small>Using casualty’s dressing</small>}
                 </div>
               )}
               {bleeding &&
@@ -193,11 +170,9 @@ export function TriagePanel({
                     {marked ? 'Clear priority' : 'Prioritize ' + last(p.s)}
                   </button>
                 ) : (
-                  <small>{marked ? 'Marked for priority' : 'Waiting for help'}</small>
+                  marked && <small>Priority</small>
                 ))}
-              {careHistory(p, team).map((item) => (
-                <small key={item}>{item}</small>
-              ))}
+              {care && <small>{care}</small>}
             </section>
           )
         })}
@@ -206,16 +181,17 @@ export function TriagePanel({
         <div className="triageRow">
           <b>
             <HeartPulse size={15} />{' '}
-            {medics.length === 1 ? 'Medic · ' + last(medics[0].s) : medics.length + ' medics'}
+            {medics.length > 1
+              ? medics.length + ' medics'
+              : medics.length
+                ? 'Medic · ' + last(medics[0].s)
+                : 'No medic'}
           </b>
           <span>
             {team.reduce((sum, v) => sum + Number(!v.down) * (Number(v.kit) + v.sparesMedical), 0)}{' '}
             dressings
           </span>
         </div>
-        {live && patients.length > 0 && (
-          <small>Time left without care · Priority applies when safe.</small>
-        )}
         {!drill && live && (
           <label>
             <input

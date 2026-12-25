@@ -66,15 +66,6 @@
   left: 6px;
   right: 6px;
 }
-.kitFigure .inspection small {
-  left: 6px;
-  bottom: 6px;
-  color: var(--bright);
-}
-.kitFigure .inspectActions span:first-child,
-.kitFigure .inspection small {
-  background: #08110cbd;
-}
 .loadBar {
   height: 7px;
   margin-top: 9px;
@@ -109,9 +100,6 @@
   padding: 0 11px;
   gap: 8px;
 }
-.kitList > button:first-of-type {
-  flex: 1.46;
-}
 .kitList > button b {
   text-align: right;
   margin-left: auto;
@@ -126,7 +114,7 @@
 }
 .kitList > button span,
 .kitList > button svg,
-.kitSupply span,
+.stockActions > span,
 .looseRounds span,
 .stockHint {
   color: var(--muted);
@@ -171,6 +159,9 @@
 .stockFilters button:hover {
   background: var(--screen);
   color: var(--bg);
+}
+.stockActions button.red:hover:enabled {
+  background: #3a1a14;
 }
 .factionSuppliers {
   display: flex;
@@ -264,12 +255,6 @@
 .supplyRow {
   border-bottom: 1px solid #294534;
 }
-.supplyRow small select {
-  min-height: 22px;
-  font-size: inherit;
-  padding: 0 4px;
-  color: var(--light);
-}
 .supplyBenefit {
   color: var(--screen);
   font-size: 12px;
@@ -296,11 +281,15 @@
 .kitSupply .stockActions {
   justify-content: space-between;
 }
-.stockActions button:first-child:enabled {
+.kitSupply .stockActions button:enabled,
+.stockActions .issue:enabled,
+.stockActions .buy:enabled {
   background: var(--screen);
   color: var(--bg);
 }
-.stockActions button:first-child:hover:enabled {
+.kitSupply .stockActions button:hover:enabled,
+.stockActions .issue:hover:enabled,
+.stockActions .buy:hover:enabled {
   background: var(--bright);
 }
 .stockHint {

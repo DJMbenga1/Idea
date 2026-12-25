@@ -3,7 +3,7 @@ import { ArrowUpRight, Moon, X } from 'lucide-react'
 import { rest } from './aftercare'
 import { sleepDelay } from './alertness'
 import { memberById } from './career'
-import { date, last, timecode, type Soldier } from './model'
+import { date, last, ready, clock, type Soldier } from './model'
 import { debt, relief, stateOf, takeShift, tired, type Night } from './nights'
 import { reputation } from './social'
 import { Avatar, type UI } from './ui'
@@ -33,8 +33,15 @@ function Log({ ui, s }: { ui: UI; s: Soldier }) {
     .flatMap((t) =>
       (t.reflection?.events ?? [])
         .filter((e) => e.kind === 'Sleep loss' || e.kind === 'Watch partner')
-        .map((e) => ({ t, e })),
+        .map((e) => ({
+          t,
+          e,
+          report:
+            ui.c.reports.find((r) => r.day === t.day) ??
+            (ui.c.lifeline?.day === t.day ? ui.c.lifeline : undefined),
+        })),
     )
+    .filter((x) => x.report)
   const [selection, select] = useState(() =>
     recent.findIndex(
       ({ e }) =>
@@ -42,39 +49,31 @@ function Log({ ui, s }: { ui: UI; s: Soldier }) {
     ),
   )
   const lastEvent = recent[Math.max(0, selection)]
-  const report =
-    lastEvent &&
-    (ui.c.reports.find((r) => r.day === lastEvent.t.day) ??
-      (ui.c.lifeline?.day === lastEvent.t.day ? ui.c.lifeline : undefined))
   const peer = n?.relief && memberById(ui.c, n.relief.peer)
   return (
     <section className="nightHistory">
       <div className="nightTitle">
-        <h3>{s.name}</h3>
+        <div>
+          <h3>{s.name}</h3>
+          {!!s.outlook?.strain && <small>Strain {s.outlook.strain}/100</small>}
+        </div>
         <button className="fileLink" onClick={() => ui.profile(s.id, 'Outlook')}>
           Outlook <ArrowUpRight size={15} />
         </button>
       </div>
-      <div className="nightStats">
-        <div>
-          Sleep debt<strong data-tired={tired(s)}>{debt(s)} h</strong>
-        </div>
-        <div>
-          Strain<strong>{s.outlook?.strain ?? 0}/100</strong>
-        </div>
-        <div>
-          Base delay<strong>{sleepDelay(s) ? '+' + sleepDelay(s).toFixed(2) + ' s' : 'Normal'}</strong>
-        </div>
-      </div>
       <div className="nightKey">
-        <b>Morning log{rows.length > 0 ? ' · ' + rows.length : ''}</b>
-        <span>Asleep</span>
-        <span>Awake</span>
+        <b>Morning log</b>
+        {n && (
+          <>
+            <span>Asleep</span>
+            <span>Awake</span>
+          </>
+        )}
       </div>
       {!n ? (
         <div className="nightEmpty">
           <Moon size={28} />
-          <h3>First night ahead</h3>
+          <p>First night ahead</p>
         </div>
       ) : (
         <>
@@ -108,7 +107,8 @@ function Log({ ui, s }: { ui: UI; s: Soldier }) {
           </div>
           <div className="nightNote">
             <small>
-              {date(n.day)} · {n.duty} · Debt {n.before} → {n.after} h
+              {n.duty} · Sleep owed {n.before === n.after ? '' : n.before + ' → '}
+              {n.after} h
             </small>
             <b>{n.cause}</b>
             <p>“{n.quote}”</p>
@@ -139,32 +139,15 @@ function Log({ ui, s }: { ui: UI; s: Soldier }) {
                 </option>
               ))}
             </select>
-            {report ? (
-              <button className="fileLink" onClick={() => ui.watchOutlook(report, s.id, lastEvent.e)}>
-                Watch {timecode(lastEvent.e.time)} ↗
-              </button>
-            ) : (
-              <small>Archived</small>
-            )}
+            <button
+              className="fileLink"
+              title={lastEvent.e.detail}
+              onClick={() => ui.watchOutlook(lastEvent.report!, s.id, lastEvent.e)}
+            >
+              Watch {clock(lastEvent.e.time)} ↗
+            </button>
           </div>
-          <p>{lastEvent.e.detail}</p>
         </div>
-      )}
-      {f.mornings && (
-        <small className="nightTotals">
-          {f.mornings.tired} of {f.mornings.count} mornings tired · {f.mornings.lost} h lost
-        </small>
-      )}
-      {day && (
-        <button
-          className="fileLink"
-          onClick={() => {
-            choose(undefined)
-            select(0)
-          }}
-        >
-          Return to latest ↗
-        </button>
       )}
     </section>
   )
@@ -176,12 +159,12 @@ function Plans({ ui, s }: { ui: UI; s: Soldier }) {
     (e) => e.day === c.day && e.title === 'Took the morning watch' && (e.a === s.id || e.b === s.id),
   )
   const volunteer = exchange && memberById(c, exchange.a)
+  const short = tired(s) && ready(s)
   return (
     <section className="nightPlan">
-      <h3>Morning watch</h3>
+      {(exchange || offer || short) && <h3>Morning watch</h3>}
       {exchange && volunteer ? (
         <div className="nightOffer">
-          <b>Watch covered</b>
           <p>{exchange.context}</p>
           <p>
             {last(volunteer)} · “{exchange.lines[0]}”
@@ -222,22 +205,10 @@ function Plans({ ui, s }: { ui: UI; s: Soldier }) {
           >
             Accept {last(offer.v)}’s offer ↗
           </button>
-          <small>{offer.blocked || 'Uses today’s off-duty meeting. Both can deploy.'}</small>
+          <small>{offer.blocked || 'Uses today’s off-duty meeting.'}</small>
         </div>
       ) : (
-        <div className="nightOffer">
-          <b>
-            {s.restDay
-              ? 'Off the duty roster'
-              : s.days
-                ? 'On medical leave'
-                : s.fitness < 35
-                  ? 'Recovering at base'
-                  : tired(s)
-                    ? 'No volunteer'
-                    : 'No relief needed'}
-          </b>
-        </div>
+        short && <p>No volunteer today.</p>
       )}
       <h3>Duty status</h3>
       <button
@@ -249,14 +220,15 @@ function Plans({ ui, s }: { ui: UI; s: Soldier }) {
         {s.restDay ? 'Cancel protected rest' : 'Give protected rest'}
         <span>1 day</span>
       </button>
-      <small>Skip deployment and training. Wages continue. Recover up to 7 h.</small>
-      {tired(s) && (
+      <small>Misses deployment and training. Recovers up to 7 h.</small>
+      {tired(s) && ready(s) && (
         <>
           <h3>On deployment</h3>
-          <p>Slower response{debt(s) >= 5 ? ' · Risk of further lapses' : ''}</p>
+          <p title={'Recognition +' + sleepDelay(s).toFixed(2) + ' s'}>
+            Slower response{debt(s) >= 5 ? ' · Risk of further lapses' : ''}
+          </p>
         </>
       )}
-      {s.sleep?.cover != null && <p>A nearby volunteer can prompt him if both spot the same target.</p>}
     </section>
   )
 }
@@ -307,7 +279,7 @@ export function Barracks({ ui, initial, close }: { ui: UI; initial: number; clos
           <aside className="nightRoster">
             <div className="nightTitle">
               <h3>Roll call</h3>
-              <small>{roster.filter(tired).length} tired</small>
+              {roster.some((v) => debt(v) > 0) && <small>Sleep owed</small>}
             </div>
             <div>
               {roster.map((v) => (
@@ -317,7 +289,7 @@ export function Barracks({ ui, initial, close }: { ui: UI; initial: number; clos
                     <b>{last(v)}</b>
                     <small>{v.restDay ? 'Protected rest' : v.days ? 'Medical leave' : stateOf(v)}</small>
                   </div>
-                  <strong data-tired={tired(v)}>{debt(v)} h</strong>
+                  {debt(v) > 0 && <strong data-tired={tired(v)}>{debt(v)} h</strong>}
                 </button>
               ))}
             </div>

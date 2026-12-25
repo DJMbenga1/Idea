@@ -6,6 +6,7 @@ import { active } from './management'
 import { fieldLines } from './fieldNet'
 import { Receiver } from './fieldReceiver'
 import { finalMission } from './world'
+import { onAir } from './shortwave'
 import { CampaignMap } from './campaignMap'
 import { Barracks } from './barracks'
 import { tired } from './nights'
@@ -284,6 +285,7 @@ function App({
     },
   }
   const end = bankrupt(c)
+  const station = onAir(c)
   useEffect(() => {
     if (c.battle || replay || tape || (modal && modal !== 'directory')) return
     const keydown = (e: KeyboardEvent) => {
@@ -417,12 +419,7 @@ function App({
           <Alignment influence={influence} open={() => go('Contracts')} />
           <span className="spacer" />
           {!end && (
-            <button
-              className="tuneIn"
-              aria-keyshortcuts="R"
-              onClick={ui.radio}
-              title="Open field radio · Spoken bulletins with captions"
-            >
+            <button className="tuneIn" aria-keyshortcuts="R" onClick={ui.radio} title="Spoken bulletins">
               <i aria-hidden="true" /> [R] Field radio
             </button>
           )}
@@ -467,9 +464,16 @@ function App({
               )}
               <h2>{job ? 'Operation ' + job.name : r ? 'After-action report' : page}</h2>
               <span className="spacer" />
-              <small className="tablet">
-                {cash(c.funds)} · Rank {rank(c.rep)}
-              </small>
+              {current !== 'Finances' && (
+                <small className="tablet">
+                  {cash(c.funds)} · Rank {rank(c.rep)}
+                </small>
+              )}
+              {page === 'Contracts' && !job && !r && !end && (
+                <button className="secondary" onClick={() => go('Shortwave')}>
+                  [T] Shortwave{station && ' · ' + station} ↗
+                </button>
+              )}
             </div>
           )}
           {end && !r && page !== 'Personnel' ? (
@@ -525,6 +529,8 @@ function App({
             />
           ) : r ? (
             <Debrief
+              // Every settlement ends the day, so no two reports share one.
+              key={r.day}
               ui={ui}
               r={r}
               replay={(moment) =>
@@ -603,8 +609,7 @@ function App({
           close={close}
         />
       )}
-      {modal === 'civil' &&
-        dialog('Civil defence · District exchange', <CivilDesk ui={ui} job={job} close={close} />)}
+      {modal === 'civil' && dialog('Civil defence', <CivilDesk ui={ui} job={job} close={close} />)}
       {modal === 'shortwave' &&
         job &&
         dialog(
@@ -676,8 +681,6 @@ function App({
           <>
             <h3 className="slotName">{c.companyName}</h3>
             <p>
-              Day {c.day} · Rank {rank(c.rep)} · {c.victories} victories
-              <br />
               {saved
                 ? 'Autosave on · Ctrl+S saves a separate copy.'
                 : 'Progress is kept only in this tab.'}
@@ -723,7 +726,7 @@ function App({
           'Advance to ' + date(c.day + 1) + '?',
           <>
             <p>
-              Rest one day. The front moves and daily offers expire.
+              Today’s offers expire.
               {c.world.commitment && (
                 <strong className="red">
                   {' '}
@@ -731,20 +734,17 @@ function App({
                   {c.world.commitment.client} standing.
                 </strong>
               )}
-              {!c.lifeline && ' Lifeline stays available.'}
             </p>
             <DeadlineNotice ui={ui} />
             <Deadline c={c} />
             {c.funds - projection(c).at(-1)!.balance > c.management.budget && (
               <p className="red">
-                Projected costs exceed your seven-day budget of {cash(c.management.budget)}. Review
-                Finances [8].
+                Over your seven-day budget of {cash(c.management.budget)}. Finances [8].
               </p>
             )}
-            {timetable(c).map(({ s, v, course, cost, points }) => (
+            {timetable(c).map(({ s, course, cost }) => (
               <small key={s.id}>
-                {s.name} · {course.drill}
-                {v ? ' with ' + v.name : ''} · +{points} · {cash(cost)}
+                {s.name} · {course.drill} · {cash(cost)}
               </small>
             ))}
             <div className="row">

@@ -177,9 +177,7 @@ export function FieldTapes({ tapes, total, day, bookmark, jump, play }: Props) {
       <div className="tapeShelf">
         <div className="tapeHeading">
           <b>Recordings</b>
-          <span>
-            {tapes.length} of {total}
-          </span>
+          <span>{tapes.length}</span>
         </div>
         <div className="tapeList" aria-label="Recorded deployments">
           {tapes.map(({ report: r, number }) => {
@@ -191,7 +189,7 @@ export function FieldTapes({ tapes, total, day, bookmark, jump, play }: Props) {
                 aria-pressed={r === report}
                 onClick={() => change(r.day)}
               >
-                <span className="reelNumber">{number ? String(number).padStart(3, '0') : '—'}</span>
+                <span className="reelNumber">{number ? String(number).padStart(3, '0') : '–'}</span>
                 <span>
                   <b>{m.name}</b>
                   <small>{date(r.day)}</small>
@@ -201,7 +199,7 @@ export function FieldTapes({ tapes, total, day, bookmark, jump, play }: Props) {
             )
           })}
         </div>
-        {total > tapes.length && <small>{total - tapes.length} earlier entries in Career only</small>}
+        {total > tapes.length && <small>{total - tapes.length} earlier in Career only</small>}
       </div>
       <div className="tapeDeck">
         <div className="tapeHeading">

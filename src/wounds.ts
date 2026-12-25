@@ -190,10 +190,6 @@ export function careLabel(w: Wound) {
   return w.kind ?? woundKind(w)
 }
 
-export function woundSummary(w: Wound) {
-  return woundName(w) + ' · ' + (w.kind ?? woundKind(w)) + ' · ' + careLabel(w)
-}
-
 export function vitality(u: Casualty) {
   const open = usesWoundCare(u) ? openWounds(u).length : 0
   return clamp(u.blood - u.pain * 0.12 - u.human.shock * 0.18 - open * 7 - (u.infection ?? 0) * 10)
@@ -655,34 +651,4 @@ export function healthNote(s: Soldier) {
   if (open) return open + ' open wounds still need care'
   if (recovering) return recovering + ' wounds still recovering'
   return 'No current wound care'
-}
-
-export function fieldCareLabel(
-  field: InjuryRecord['fieldCare'],
-  splinted?: boolean,
-  late?: boolean,
-  tourniquet?: boolean,
-) {
-  if (tourniquet) return 'Tourniquet in the field'
-  if (splinted) return 'Splinted in the field'
-  if (field === 'untreated') return 'Reached the ward open'
-  if (field === 'dressed' && late) return 'Dressed late in the field'
-  if (field === 'dressed') return 'Dressed in the field'
-  return 'No dressing needed'
-}
-
-export function recoveryCareLabel(w: {
-  kind?: string
-  fieldCare?: InjuryRecord['fieldCare']
-  splinted?: boolean
-  tourniquet?: boolean
-  pressure?: boolean
-}) {
-  if (w.tourniquet) return 'tourniquet'
-  if (w.pressure) return 'pressure dressing · no tourniquet'
-  if (w.splinted) return 'splinted'
-  if (w.kind === 'fracture' && w.fieldCare === 'dressed') return 'dressed · unsplinted'
-  if (w.fieldCare === 'untreated') return 'left open in the field'
-  if (w.fieldCare === 'dressed') return 'dressed'
-  return ''
 }

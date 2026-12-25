@@ -32,13 +32,12 @@ export function CommandReview({ b, u, seek }: Props) {
         <label>
           <UserCheck size={14} /> Command change
         </label>
-        <span>Observer view</span>
+        <span>{prepared ? 'Named deputy' : 'Automatic'}</span>
       </div>
       <div className="succession">
         <strong>
           {name(h.fallen)} → {name(h.next)}
         </strong>
-        <span>{prepared ? 'Named deputy' : 'Automatic'}</span>
       </div>
       {h.bypassed && h.deputy != null && (
         <p>
@@ -47,35 +46,27 @@ export function CommandReview({ b, u, seek }: Props) {
       )}
       {moment(h.at, 'Took command')}
       {h.issued != null ? (
-        moment(h.issued, 'First order · +' + (h.issued - h.at).toFixed(2) + 's')
+        moment(h.issued, 'First order')
       ) : (
         <p>
           {ended
             ? 'No order issued'
             : b.time < h.ready
-              ? 'Reorganizing · ' + (h.ready - b.time).toFixed(1) + 's remaining'
-              : 'Waiting to issue first order'}
+              ? 'Reorganizing · ' + Math.ceil(h.ready - b.time) + 's'
+              : 'Waiting for first order'}
         </p>
       )}
       {receivers.length > 0 && (
-        <>
-          <div className="receiptCount">
-            <span>Received clear orders</span>
-            <b>
-              {count} / {receivers.length}
-            </b>
-          </div>
-          <div className="receiptBar">
-            {receivers.map((v) => (
-              <i key={v.id} className={v.received != null ? 'heard' : ''} />
-            ))}
-          </div>
+        <details open={receivers.some((v) => v.received === b.time)}>
+          <summary>
+            Orders received · {count} / {receivers.length}
+          </summary>
           {receivers
             .sort((a, c) => (a.received ?? Infinity) - (c.received ?? Infinity))
             .map((v) => (
               <div key={v.id}>
                 {v.received != null ? (
-                  moment(v.received, name(v.id) + ' · +' + (v.received - h.at).toFixed(2) + 's')
+                  moment(v.received, name(v.id))
                 ) : (
                   <p>
                     {name(v.id)} ·{' '}
@@ -84,15 +75,10 @@ export function CommandReview({ b, u, seek }: Props) {
                 )}
               </div>
             ))}
-        </>
+        </details>
       )}
       <details>
         <summary>Why {name(h.next)}?</summary>
-        <p>
-          {prepared
-            ? 'The deputy was ready. The planned handover shortens reorganization by 40%.'
-            : 'Ready soldiers rank first. The highest score wins, with roster order breaking ties.'}
-        </p>
         {h.candidates.map((v) => (
           <div key={v.id} className="candidateScore">
             <b>
@@ -101,16 +87,16 @@ export function CommandReview({ b, u, seek }: Props) {
             </b>
             <strong>{v.score.toFixed(1)}</strong>
             <small>
-              Leadership {v.leadership} · Experience +{v.experience.toFixed(1)} · Pressure −
-              {v.pressure.toFixed(1)}
-              {v.unavailable && ' · ' + v.unavailable}
+              {v.unavailable ??
+                'Leadership ' +
+                  v.leadership +
+                  ' · Experience +' +
+                  v.experience.toFixed(1) +
+                  ' · Pressure −' +
+                  v.pressure.toFixed(1)}
             </small>
           </div>
         ))}
-        <p>
-          Scores and roster at the moment of succession. Receipts show when each teammate first
-          understood the new leader’s orders.
-        </p>
       </details>
     </section>
   )

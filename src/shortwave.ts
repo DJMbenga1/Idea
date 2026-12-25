@@ -1,8 +1,7 @@
 import { groups } from './factions'
 import { reliefSize } from './warfare'
-import { roadReport } from './frontline'
 import { warning, requisition } from './civilDefence'
-import type { Company, Report } from './campaign'
+import type { Company } from './campaign'
 import {
   campaignRules,
   patrolKit,
@@ -25,19 +24,16 @@ export const stations = {
   USA: {
     frequency: 6005,
     name: 'Forces Radio Europe',
-    desk: 'U.S. liaison',
     source: 'American convoy logs',
   },
   Orna: {
     frequency: 6115,
     name: 'Radio Orna',
-    desk: 'District service',
     source: 'Road crews and weather stations',
   },
   USSR: {
     frequency: 6205,
     name: 'Moscow Service',
-    desk: 'Soviet liaison',
     source: 'Soviet railway reports',
   },
 }
@@ -216,16 +212,4 @@ export function fieldNote(m: Mission, rules: Rules = campaignRules) {
     (armour ? ' · ' + armour + ' in body armour' : '') +
     relief
   )
-}
-
-export function previous(c: Company) {
-  const r: Report | undefined = c.reports[0]
-  if (!r)
-    return c.day === 1 ? 'Orna bridge · First contact, 0540Z' : 'District command · No field return'
-  const m = r.record.plan.mission
-  const note = ['Day ' + r.day, m.location, m.client + ' contract', r.outcome]
-  if (r.field?.retreat?.side === 1) note.push(m.enemy + ' withdrew')
-  if (r.field?.forces[1].prisoners) note.push(r.field.forces[1].prisoners + ' taken prisoner')
-  if (r.aftermath) note.push(roadReport(r.aftermath))
-  return note.join(' · ')
 }

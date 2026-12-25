@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { Modal } from './ui'
 import text from './fieldManual.txt?raw'
+import './fieldManual.css'
 
 const chapters = text
   .trim()
@@ -17,6 +18,31 @@ const chapters = text
     }
   })
 const topics = chapters.flatMap((chapter) => chapter.topics)
+
+// Items start with "- " and a short term, closed by a full stop or a dot.
+function List({ text }: { text: string }) {
+  return (
+    <ul className="manualList">
+      {text
+        .slice(2)
+        .split('\n- ')
+        .map((item) => {
+          const [, term, rest] = item.match(/^(.{1,30}?)(?:\.| ·) ([^]+)$/) ?? []
+          return (
+            <li key={item}>
+              {term ? (
+                <>
+                  <b>{term}</b> {rest}
+                </>
+              ) : (
+                item
+              )}
+            </li>
+          )
+        })}
+    </ul>
+  )
+}
 
 export function FieldManual({ close }: { close: () => void }) {
   const list = useRef<HTMLElement>(null)
@@ -97,9 +123,9 @@ export function FieldManual({ close }: { close: () => void }) {
         {topic ? (
           <article key={topic.title} tabIndex={0}>
             <h3>{topic.title}</h3>
-            {topic.body.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
+            {topic.body.map((block, i) =>
+              block.startsWith('- ') ? <List key={i} text={block} /> : <p key={i}>{block}</p>,
+            )}
           </article>
         ) : (
           <p role="status">No matching topics.</p>

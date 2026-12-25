@@ -5,7 +5,6 @@ import { groundPoint, projectedRow } from './groundProjection'
 import { clamp } from './model'
 import type { Point } from './arena'
 import type { Battle } from './sim'
-import { winds } from './weather'
 
 export function FlareControl({ b, replay, aim }: { b: Battle; replay: boolean; aim: () => void }) {
   const f = b.environment?.flare
@@ -28,7 +27,7 @@ export function FlareControl({ b, replay, aim }: { b: Battle; replay: boolean; a
       className="icon director flareButton"
       aria-label="Aim illumination flare"
       aria-keyshortcuts="L"
-      title="One illumination flare · Lights both squads [L]"
+      title="Illumination flare · Lights both squads [L]"
       onClick={aim}
     >
       <Sun size={16} /> Flare ×1 <kbd>L</kbd>
@@ -152,9 +151,8 @@ export function FlareAim({
       <header>
         <strong>Illumination flare</strong>
         <span>
-          Ignites in {ignition}s · Burns for {burn}s · {calm ? 'Calm' : winds[env.wind].label + ' drift'}
+          Ignites in {ignition}s · Burns for {burn}s · Lights both squads
         </span>
-        <span>Light can expose either squad</span>
       </header>
       <footer>
         <output aria-label="Flare coordinates">

@@ -1,5 +1,6 @@
 import { RoofProfile, SplitPlot } from './fractureReview'
 import { Play } from 'lucide-react'
+import { capital } from './fate'
 import type { Contact, Shot } from './ballistics'
 
 const energy = (v: number) => Math.round(100 * v) + '%'
@@ -36,7 +37,7 @@ export function MaterialReview({
         const index = shot.contacts.indexOf(c)
         return (
           <button key={index} aria-pressed={active === c} onClick={() => select(index)}>
-            <span>{c.surface}</span>
+            <span>{capital(c.surface)}</span>
             <span>
               {energy(c.before)} → {energy(c.after)}
             </span>
@@ -63,13 +64,7 @@ export function MaterialReview({
             <b>{cm(hole.depth)} deep</b>
           </div>
           {hole.profile && <RoofProfile profile={hole.profile} cracks={hole.cracks ?? []} />}
-          {!!hole.weakened && <p>{cm(hole.weakened)} of this path crossed cracked tile.</p>}
-          <p>
-            {!hole.profile && (2000 * hole.radius).toFixed(0) + ' mm opening. '}
-            {active.result === 'Stopped'
-              ? 'A later round still meets the remaining material.'
-              : 'The next round can clear the same path.'}
-          </p>
+          {!hole.profile && <p>{(2000 * hole.radius).toFixed(0)} mm opening</p>}
         </>
       )}
       {fragment && (

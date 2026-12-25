@@ -215,7 +215,7 @@ export function options(c: Company, a: Soldier, b: Soldier) {
           ? 'Check for distress sooner, at the cost of firing time.'
           : label === 'Clear the air'
             ? 'Ease tension. A deep grudge may take several talks.'
-            : 'Build familiarity and morale without replacing their routine.'
+            : 'Build their bond and morale.'
     return { label, note, reason }
   })
   return { blocked, actions }

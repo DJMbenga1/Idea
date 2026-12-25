@@ -90,12 +90,11 @@ export function PlateStatus({ armor }: { armor: Armor }) {
           </div>
         ))}
       </div>
-      <p>Percent remaining in each zone, from the wearer’s left to right.</p>
     </details>
   )
 }
 
-function LayerPath({ track, depth, through }: { track: Track; depth: number; through: boolean }) {
+function LayerPath({ track, depth }: { track: Track; depth: number }) {
   const cm = (v: number) => (v * 100).toFixed(1) + ' cm'
   return (
     <div className="tissuePath">
@@ -113,19 +112,10 @@ function LayerPath({ track, depth, through }: { track: Track; depth: number; thr
         <div key={i} className="pathRow">
           <span className={l.kind}>{l.name}</span>
           <span>{cm(l.end - l.start)}</span>
-          <span>{(l.absorbed * 100).toFixed(1)}%</span>
+          <span>{Math.round(l.absorbed * 100)}%</span>
         </div>
       ))}
-      <p>
-        {through
-          ? (track.remainder * 100).toFixed(1) + '% carried into the next part of the flight'
-          : track.remainder > 0
-            ? 'Region boundary reached · ' +
-              (100 * track.remainder).toFixed(1) +
-              '% left when tracing ended'
-            : 'Energy spent at ' + cm(track.traveled)}
-        . Percentages use launch energy.
-      </p>
+      {track.remainder > 0 && <p>{Math.round(track.remainder * 100)}% carried on</p>}
     </div>
   )
 }
@@ -182,6 +172,15 @@ export function ImpactDetail({
   const track = strike.tissue?.track
   const internal = !!track && showAnatomy
   const contact = armor && strike.contact
+  const tissue =
+    strike.tissue &&
+    (strike.tissue.graze
+      ? 'Graze'
+      : strike.tissue.bone
+        ? 'Bone · ' + strike.tissue.bone
+        : track?.layers.some((l) => l.kind === 'Organ')
+          ? 'Organ'
+          : 'Soft tissue')
   const location = (strike.limb ? strike.limb.split(' ')[0] + ' ' : '') + strike.region
   return (
     <div className="mindSection impactReview">
@@ -219,56 +218,8 @@ export function ImpactDetail({
       </div>
       <div className="mindLine">
         <b>{location}</b>
-        <span>
-          {hit.stance} · {internal ? 'Internal view' : armor ? 'Teal marks armor' : 'No plates'}
-        </span>
+        <span>{tissue}</span>
       </div>
-      {track && (
-        <label className="toggleBones">
-          <input type="checkbox" checked={internal} onChange={(e) => setShowAnatomy(e.target.checked)} />
-          Show anatomy
-        </label>
-      )}
-      {strike.tissue && (
-        <p>
-          Path across region · {(strike.tissue.depth * 100).toFixed(1)} cm ·{' '}
-          {strike.tissue.graze
-            ? 'Graze'
-            : strike.tissue.bone
-              ? 'Bone in path · ' + strike.tissue.bone
-              : track?.layers.some((l) => l.kind === 'Organ')
-                ? 'Organ contact'
-                : 'Soft tissue'}
-        </p>
-      )}
-      {track && (
-        <LayerPath
-          through={shot.contacts[hit.contactIndex].result === 'Through'}
-          track={track}
-          depth={strike.tissue!.depth}
-        />
-      )}
-      {strike.response?.channel && (
-        <div className="responsePlot channelReport">
-          <div>
-            <span>Permanent channel</span>
-            <b>{(strike.response.channel.length * 100).toFixed(1)} cm long</b>
-          </div>
-          {strike.response.channel.profile ? (
-            <TearProfile profile={strike.response.channel.profile} flow={flow} />
-          ) : (
-            <div>
-              <span>Diameter at rest</span>
-              <b>{(strike.response.channel.radius * 2000).toFixed(1)} mm</b>
-            </div>
-          )}
-          <p>
-            The teal outline in Side view marks the channel. A later shot spends no energy over the part
-            it follows.
-          </p>
-        </div>
-      )}
-      {strike.response && <TissueResponse key={hit.contactIndex} response={strike.response} />}
       {armor && contact && before != null ? (
         <div className="plateImpact">
           <PlateGrid armor={armor} face={contact.face} zone={contact.zone} />
@@ -278,16 +229,14 @@ export function ImpactDetail({
               {residual === 0 ? 'Stopped' : before === 0 ? 'Open zone' : 'Penetrated'}
             </b>
             <p>
-              {zoneName(contact.zone)} as worn
+              {zoneName(contact.zone)}
               <br />
               {percent(before)} → {percent(armor[contact.face][contact.zone])} integrity
-              <br />
-              {Math.round((Math.acos(contact.incidence) * 180) / Math.PI)}° from normal
             </p>
           </div>
         </div>
       ) : armor ? (
-        <p>This contact fell outside plate coverage.</p>
+        <p>Outside plate coverage</p>
       ) : null}
       {shot.contacts[hit.contactIndex + 1]?.surface.endsWith('plate on exit') && (
         <p>
@@ -298,8 +247,41 @@ export function ImpactDetail({
       <p>
         {percent(incident)} energy on arrival
         {contact &&
-          (residual === 0 ? ' · Blunt impact only' : ' · ' + percent(residual) + ' reached the body')}
+          (residual === 0 ? ' · Blunt impact only' : ' · ' + percent(residual) + ' got through')}
       </p>
+      {(track || strike.response) && (
+        <details className="fieldNotes">
+          <summary>Wound path</summary>
+          {track && (
+            <label className="toggleBones">
+              <input
+                type="checkbox"
+                checked={internal}
+                onChange={(e) => setShowAnatomy(e.target.checked)}
+              />
+              Show anatomy
+            </label>
+          )}
+          {track && <LayerPath track={track} depth={strike.tissue!.depth} />}
+          {strike.response?.channel && (
+            <div className="responsePlot channelReport">
+              <div>
+                <span>Permanent channel</span>
+                <b>{(strike.response.channel.length * 100).toFixed(1)} cm</b>
+              </div>
+              {strike.response.channel.profile ? (
+                <TearProfile profile={strike.response.channel.profile} flow={flow} />
+              ) : (
+                <div>
+                  <span>Diameter at rest</span>
+                  <b>{(strike.response.channel.radius * 2000).toFixed(1)} mm</b>
+                </div>
+              )}
+            </div>
+          )}
+          {strike.response && <TissueResponse key={hit.contactIndex} response={strike.response} />}
+        </details>
+      )}
     </div>
   )
 }
