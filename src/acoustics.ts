@@ -1,4 +1,4 @@
-import { altitude, distance, elevation, foundation, intersect, type Point } from './arena'
+import { boxesAlong, altitude, distance, elevation, foundation, intersect, type Point } from './arena'
 import type { Environment } from './environment'
 import { footRange } from './evidence'
 import type { Unit } from './sim'
@@ -34,7 +34,7 @@ export function soundPath(env: Environment, listener: Point, source: Point) {
   const length = Math.hypot(span, dz)
   let barrier = 0,
     deck = false
-  for (const box of env.boxes) {
+  for (const box of boxesAlong(env.boxes, listener, source)) {
     const enter = intersect(listener, dx, dy, box)
     if (enter > 1) continue
     const exit = 1 - intersect(source, -dx, -dy, box)

@@ -3,6 +3,7 @@ import { footprintLocal, orient, rotate, solid, stopTurning } from './tumble'
 import { reach, sweepPrism, corners, thickness } from './prism'
 import { advanceDebris } from './debris'
 import {
+  fileBoxes,
   altitude,
   inside,
   elevation,
@@ -62,6 +63,7 @@ export type Collapse = {
 
 export function removeSection(b: Battle, box: Box, survivors: Box[]) {
   b.boxes.splice(b.boxes.indexOf(box), 1, ...survivors)
+  fileBoxes(b.boxes)
   b.dirty = true
   for (const unit of b.units) {
     if (unit.mind.shelter !== box) continue

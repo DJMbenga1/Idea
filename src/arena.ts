@@ -311,34 +311,138 @@ export function intersect(
 }
 export function clear(boxes: Box[], a: Point, b: Point, height: number, pad = 0) {
   if (Math.abs((a.lift ?? 0) - (b.lift ?? 0)) > 1.5) return false
-  return !boxes.some(
-    (o) =>
-      o.part !== 'deck' &&
-      o.part !== 'lintel' &&
-      (height > 0 || o.part !== 'door') &&
-      !!o.upper === !!a.lift &&
-      o.h > height &&
-      intersect(a, b.x - a.x, b.y - a.y, o, pad) <= 1,
-  )
+  const blocks = (o: Box) =>
+    o.part !== 'deck' &&
+    o.part !== 'lintel' &&
+    (height > 0 || o.part !== 'door') &&
+    !!o.upper === !!a.lift &&
+    o.h > height &&
+    intersect(a, b.x - a.x, b.y - a.y, o, pad) <= 1
+  const file = filed(boxes)
+  return file ? !file.some(a, b, pad, (i) => blocks(boxes[i])) : !boxes.some(blocks)
 }
+// File each box under the squares it touches, so that a segment only meets the
+// boxes beside it. The answers are identical to checking the complete list.
+const square = 6
+class Squares {
+  private west = 0
+  private north = 0
+  private columns = 0
+  private rows = 0
+  private lists: number[][]
+  private seen: Uint32Array
+  private trace = 0
+  readonly count: number
+  constructor(readonly boxes: Pick<Box, 'x' | 'y' | 'w' | 'd'>[]) {
+    this.count = boxes.length
+    let east = -Infinity,
+      south = -Infinity
+    this.west = this.north = Infinity
+    for (const o of boxes) {
+      this.west = Math.min(this.west, o.x)
+      this.north = Math.min(this.north, o.y)
+      east = Math.max(east, o.x + o.w)
+      south = Math.max(south, o.y + o.d)
+    }
+    if (boxes.length) {
+      this.columns = Math.floor((east - this.west) / square) + 1
+      this.rows = Math.floor((south - this.north) / square) + 1
+    }
+    this.lists = Array.from({ length: this.columns * this.rows }, () => [])
+    boxes.forEach((o, i) => {
+      const top = Math.floor((o.y - this.north) / square),
+        bottom = Math.floor((o.y + o.d - this.north) / square)
+      const left = Math.floor((o.x - this.west) / square),
+        right = Math.floor((o.x + o.w - this.west) / square)
+      for (let r = top; r <= bottom; r++)
+        for (let c = left; c <= right; c++) this.lists[r * this.columns + c].push(i)
+    })
+    this.seen = new Uint32Array(boxes.length)
+  }
+  // Stops at the first box for which the test holds.
+  some(a: Point, b: Point, pad: number, test: (i: number) => boolean) {
+    const { west, north, columns, rows, lists, seen } = this
+    const reach = pad + 1e-6
+    const trace = ++this.trace
+    const dx = b.x - a.x,
+      dy = b.y - a.y
+    const left = Math.min(a.x, b.x),
+      right = Math.max(a.x, b.x)
+    const from = Math.max(0, Math.floor((left - reach - west) / square)),
+      to = Math.min(columns - 1, Math.floor((right + reach - west) / square))
+    for (let c = from; c <= to; c++) {
+      let y1 = a.y,
+        y2 = b.y
+      if (dx) {
+        // Only the part of the segment that passes this column of squares.
+        const x1 = Math.min(right, Math.max(left, west + c * square - reach)),
+          x2 = Math.max(left, Math.min(right, west + (c + 1) * square + reach))
+        y1 = a.y + (dy * (x1 - a.x)) / dx
+        y2 = a.y + (dy * (x2 - a.x)) / dx
+      }
+      const top = Math.max(0, Math.floor((Math.min(y1, y2) - reach - north) / square)),
+        bottom = Math.min(rows - 1, Math.floor((Math.max(y1, y2) + reach - north) / square))
+      for (let r = top; r <= bottom; r++)
+        for (const i of lists[r * columns + c]) {
+          if (seen[i] === trace) continue
+          seen[i] = trace
+          if (test(i)) return true
+        }
+    }
+    return false
+  }
+}
+// Only the standing solids of a battle are worth filing. Everything that adds
+// or removes one calls this again. Other lists are short and used once.
+const files = new WeakMap<object, Squares>()
+export function fileBoxes(boxes: Box[]) {
+  files.set(boxes, new Squares(boxes))
+}
+const filed = (boxes: Box[]) => {
+  const file = files.get(boxes)
+  return file?.count === boxes.length ? file : undefined
+}
+// The boxes that a segment could touch, in the order they are listed.
+export function boxesAlong(boxes: Box[], a: Point, b: Point) {
+  const file = filed(boxes)
+  if (!file) return boxes
+  const found: number[] = []
+  file.some(a, b, 0, (i) => {
+    found.push(i)
+    return false
+  })
+  return found.sort((i, j) => i - j).map((i) => boxes[i])
+}
+
 // Visibility graph around expanded footprints. Reused by all soldiers in a battle.
 export class Paths {
   private floors = new Map<Stair, Paths>()
   private visible: (a: Point, b: Point, pad: number) => boolean
   nodes: Point[] = []
   links: number[][] = []
+  // Neighbours are worked out the first time a route passes through a corner.
+  private neighbours?: (number[] | undefined)[]
+  private wading?: Box[] | Paths
+  // Which way each node faces from its box, for the shortest route search.
+  private corners: number[] = []
   constructor(
     public boxes: Box[],
     public stairs: Stair[] = [],
     floor?: Box,
+    // Surveyed battlefields take the shortest route. Deep water turns it toward
+    // the nearest crossing, but never traps anyone: without a dry route the
+    // second graph wades straight through.
+    private survey?: { water?: Pick<Box, 'x' | 'y' | 'w' | 'd'>[] },
   ) {
+    const water = survey?.water
+    const original = boxes
     // Build a small independent graph per upper floor. Restrict corners to
     // the slab even after a breach removes an exterior wall.
     for (const stair of stairs) {
       const walls = boxes.filter((o) => o.upper && inside(stair.home, o, -0.01))
       this.floors.set(stair, new Paths(walls, [], stair.home))
     }
-    const interior = boxes.some((o) => o.part)
+    const interior = boxes.some((o) => o.part) || !!survey
     if (interior) {
       // A continuous run of wall and window sills needs only two ends
       // in the walking graph. Preserve the independent ballistics boxes.
@@ -357,6 +461,10 @@ export class Paths {
           walking[walking.length - 1] = { ...last, d: last.d + o.d }
         else walking.push(o)
       }
+      if (water?.length) {
+        this.wading = original
+        for (const o of water) walking.push({ ...o, kind: 'stone', h: 0.01 })
+      }
       this.boxes = boxes = walking
     }
     for (const b of boxes)
@@ -364,40 +472,20 @@ export class Paths {
         for (const y of [b.y - 0.6, b.y + b.d + 0.6]) {
           const p = floor ? { x, y, lift: storey } : { x, y }
           if (floor && !inside(floor, p, 0.8)) continue
-          if (clear(boxes, p, p, 0, 0.4)) this.nodes.push(p)
+          if (clear(boxes, p, p, 0, 0.4)) {
+            this.nodes.push(p)
+            if (survey) this.corners.push(x < b.x ? -1 : 1, y < b.y ? -1 : 1)
+          }
         }
     if (interior) {
-      // The walking list already contains one floor and no doors. Reject
-      // distant boxes before running the slab test for each pair of corners.
-      const barriers = boxes
-        .filter((o) => o.h > 0)
-        .map((o) => ({
-          o,
-          left: o.x - 0.4,
-          right: o.x + o.w + 0.4,
-          top: o.y - 0.4,
-          bottom: o.y + o.d + 0.4,
-        }))
-      // Reuse the same broad phase for the first and last leg of a
-      // route. Dense woodlands have over a thousand possible corners.
-      this.visible = (a, b, pad) => {
-        const left = Math.min(a.x, b.x),
-          right = Math.max(a.x, b.x)
-        const top = Math.min(a.y, b.y),
-          bottom = Math.max(a.y, b.y)
-        for (const wall of barriers) {
-          if (wall.left > right || wall.right < left || wall.top > bottom || wall.bottom < top) continue
-          if (intersect(a, b.x - a.x, b.y - a.y, wall.o, pad) <= 1) return false
-        }
-        return true
-      }
-      this.links = this.nodes.map(() => [])
-      for (let i = 0; i < this.nodes.length; i++)
-        for (let j = 0; j < i; j++)
-          if (this.visible(this.nodes[i], this.nodes[j], 0.4)) {
-            this.links[i].push(j)
-            this.links[j].push(i)
-          }
+      // The walking list already contains one floor and no doors. File each
+      // wall under the six-metre squares it touches, so a segment only meets
+      // the walls beside it. Large battlefields have a thousand corners.
+      const walls = boxes.filter((o) => o.h > 0)
+      const file = new Squares(walls)
+      this.visible = (a, b, pad) =>
+        !file.some(a, b, pad, (i) => intersect(a, b.x - a.x, b.y - a.y, walls[i], pad) <= 1)
+      this.neighbours = this.nodes.map(() => undefined)
       return
     }
     this.visible = (a, b, pad) => clear(boxes, a, b, 0, pad)
@@ -405,7 +493,30 @@ export class Paths {
       this.nodes.flatMap((q, j) => (i !== j && clear(boxes, p, q, 0, 0.4) ? [j] : [])),
     )
   }
+  // Test each pair in the order the complete graph used, so that recordings
+  // made with it still take the same turnings.
+  private linked(i: number) {
+    if (!this.neighbours) return this.links[i]
+    const known = this.neighbours[i]
+    if (known) return known
+    const { nodes, visible } = this
+    const near: number[] = []
+    for (let j = 0; j < nodes.length; j++)
+      if (
+        j !== i &&
+        (!this.survey || (this.rounds(i, nodes[j]) && this.rounds(j, nodes[i]))) &&
+        (j < i ? visible(nodes[i], nodes[j], 0.4) : visible(nodes[j], nodes[i], 0.4))
+      )
+        near.push(j)
+    return (this.neighbours[i] = near)
+  }
   find(a: Point, b: Point): Point[] {
+    const path = this.search(a, b)
+    if (path.length || !this.wading) return path
+    if (Array.isArray(this.wading)) this.wading = new Paths(this.wading, this.stairs, undefined, {})
+    return this.wading.search(a, b)
+  }
+  private search(a: Point, b: Point): Point[] {
     if (a.lift || b.lift) {
       const start = a.lift ? this.stairs.find((s) => inside(s.home, a, 0.75)) : undefined
       const end = b.lift ? this.stairs.find((s) => inside(s.home, b, 0.8)) : undefined
@@ -427,8 +538,72 @@ export class Paths {
     }
     return this.route(a, b)
   }
+  // A shortest route only turns where it bends around a corner. Leave out any
+  // leg that heads straight into the box or directly away from it.
+  private rounds(i: number, p: Point) {
+    const q = this.nodes[i]
+    const dx = (p.x - q.x) * this.corners[i * 2],
+      dy = (p.y - q.y) * this.corners[i * 2 + 1]
+    return !(dx > 0.2 && dy > 0.2) && !(dx < -0.2 && dy < -0.2)
+  }
+  private shortest(a: Point, b: Point) {
+    const { nodes, visible } = this
+    const n = nodes.length
+    const cost = new Float64Array(n).fill(Infinity),
+      direct = new Float64Array(n),
+      left = new Float64Array(n)
+    const prev = new Int32Array(n).fill(-1)
+    // 0 untested, 1 open, 2 settled.
+    const state = new Uint8Array(n)
+    for (let i = 0; i < n; i++) {
+      left[i] = distance(nodes[i], b)
+      direct[i] = this.rounds(i, a) ? distance(a, nodes[i]) : Infinity
+    }
+    let best = Infinity,
+      end = -1
+    for (;;) {
+      let f = best,
+        u = -1
+      for (let i = 0; i < n; i++) {
+        if (state[i] === 2) continue
+        const g = Math.min(cost[i], direct[i]) + left[i]
+        if (g < f) {
+          f = g
+          u = i
+        }
+      }
+      if (u < 0) break
+      if (direct[u] < cost[u]) {
+        // Test the first leg only when it matters.
+        if (!visible(a, nodes[u], 0.38)) {
+          direct[u] = Infinity
+          continue
+        }
+        cost[u] = direct[u]
+        prev[u] = -1
+      }
+      state[u] = 2
+      if (cost[u] + left[u] < best && visible(nodes[u], b, 0.38)) {
+        best = cost[u] + left[u]
+        end = u
+      }
+      for (const v of this.linked(u)) {
+        const s = cost[u] + distance(nodes[u], nodes[v])
+        if (state[v] !== 2 && s < cost[v]) {
+          cost[v] = s
+          prev[v] = u
+        }
+      }
+    }
+    const path: Point[] = []
+    if (end < 0) return path
+    path.push(b)
+    for (let u = end; u !== -1; u = prev[u]) path.unshift(nodes[u])
+    return path
+  }
   private route(a: Point, b: Point) {
     if (this.visible(a, b, 0.38)) return [b]
+    if (this.survey) return this.visible(b, b, 0.38) ? this.shortest(a, b) : []
     const score = this.nodes.map((p) => (this.visible(a, p, 0.38) ? distance(a, p) : Infinity))
     const prev = this.nodes.map(() => -1)
     const visited = new Uint8Array(score.length)
@@ -450,7 +625,7 @@ export class Paths {
         return path
       }
       visited[u] = 1
-      for (const v of this.links[u]) {
+      for (const v of this.linked(u)) {
         const s = best + distance(this.nodes[u], this.nodes[v])
         if (s < score[v]) {
           score[v] = s
@@ -488,9 +663,30 @@ const banks = [
   ]),
 )
 
-function bankHeight(slopes: number[][], x: number, y: number, merge = false) {
+// The banks near each sixteen-metre square, in their original order. Rows of
+// hills are only ever added while a district is being drawn.
+const slopes = new WeakMap<object, { count: number; squares: Map<number, number[][]> }>()
+function banksNear(all: number[][], x: number, y: number) {
+  if (all.length < 9) return all
+  let file = slopes.get(all)
+  if (file?.count !== all.length) slopes.set(all, (file = { count: all.length, squares: new Map() }))
+  const c = Math.floor(x / 16),
+    r = Math.floor(y / 16)
+  const key = (r + 512) * 1024 + c + 512
+  let near = file.squares.get(key)
+  if (!near) {
+    near = all.filter(
+      ([bx, by, w, d]) =>
+        bx + w >= c * 16 && bx - w <= c * 16 + 16 && by + d >= r * 16 && by - d <= r * 16 + 16,
+    )
+    file.squares.set(key, near)
+  }
+  return near
+}
+
+function bankHeight(all: number[][], x: number, y: number, merge = false) {
   let height = 0
-  for (const bank of slopes) {
+  for (const bank of banksNear(all, x, y)) {
     const dx = (x - bank[0]) / bank[2]
     if (Math.abs(dx) >= 1) continue
     const dy = (y - bank[1]) / bank[3]
@@ -544,14 +740,14 @@ export function sight(boxes: Box[], map: Terrain, from: Point, to: Point, eye: n
       if (elevation(map, a.x + t * dx, a.y + t * dy) >= origin + dz * t) return false
     }
   }
-  for (const o of boxes) {
+  const blocks = (o: Box) => {
     const t = intersect(a, dx, dy, o)
-    if (t > 1) continue
+    if (t > 1) return false
     const base = foundation(map, o)
-    if (origin + dz * t >= base + o.h) continue
+    if (origin + dz * t >= base + o.h) return false
     // An ascending ray can enter the footprint below a sill or a suspended floor.
-    if (o.part && origin + dz * (1 - intersect(b, -dx, -dy, o)) < base) continue
-    return false
+    return !(o.part && origin + dz * (1 - intersect(b, -dx, -dy, o)) < base)
   }
-  return true
+  const file = filed(boxes)
+  return file ? !file.some(a, b, 0, (i) => blocks(boxes[i])) : !boxes.some(blocks)
 }

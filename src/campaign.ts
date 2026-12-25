@@ -18,8 +18,10 @@ import { forecast } from './environment'
 import { aftermath, roadReport, type Aftermath } from './frontline'
 import { captured as heldByOpponent, fieldReport } from './warfare'
 import { requisition, warning } from './civilDefence'
-import { siteKey } from './sites'
+import { forgetGrounds, siteKey } from './sites'
 import { fieldSpec, missionTier } from './terrain'
+import { routeShare } from './routeBattle'
+import { judgeBonus, type Objective } from './bonus'
 import { sourceFor, type Station } from './shortwave'
 import { openFreight, type Manifest } from './freight'
 import {
@@ -40,7 +42,7 @@ import {
   mail,
 } from './management'
 export { mail } from './management'
-import { contracts, fieldImpact, nextMorning, startWorld, type World } from './world'
+import { contracts, fieldImpact, lapse, nextMorning, postBoard, startWorld, type World } from './world'
 import { operationReturn } from './operations'
 import { post } from './ledger'
 export { post } from './ledger'
@@ -97,8 +99,8 @@ import {
   type Ruin,
   weaponFamily,
 } from './model'
-import { saveSector, type Sector } from './sector'
-import { rescueReport, rescued } from './lifeline'
+import { sameSurvey, saveSector, type Sector } from './sector'
+import { planRecovery, rescueReport, rescued } from './lifeline'
 import { careHistory } from './triage'
 import { recordNight } from './nights'
 import { dressApplicants } from './wardrobe'
@@ -164,6 +166,10 @@ export type Result = {
 export type Report = {
   campaign?: { before: WarProgress; after: WarProgress }
   aftermath?: Aftermath
+  // The client's optional goal, judged from the finished battle.
+  objective?: Objective
+  // Part of the fee, when only some stages were finished.
+  share?: number
   field?: ReturnType<typeof fieldReport>
   source?: Station
   impact?: string
@@ -409,6 +415,7 @@ export function createCompany(seed = Math.floor(Math.random() * 4294967296), nam
   for (const s of founders) signArticles(c, s)
   civilCall(c)
   grievance(c, founders[1], true)
+  postBoard(c)
   return c
 }
 export function hire(c: Company, id: number) {
@@ -548,16 +555,7 @@ export function advance(
   if (expense) post(c, 'Daily pay & training', -expense)
   if (overheadCost) post(c, 'HQ, insurance & debt service', -overheadCost)
   const job = c.world.commitment
-  if (job && job.due <= c.day) {
-    c.standing[job.client] = clamp(c.standing[job.client] - 1, -4, 4)
-    delete c.world.commitment
-    mail(
-      c,
-      'Contract lapsed · ' + job.name,
-      job.client + ' withdrew the second stage. Standing lost with that office.',
-      'Contracts',
-    )
-  }
+  if (job && job.due <= c.day) lapse(c)
   c.day++
   nextMorning(c)
   c.stores.sold = {}
@@ -714,6 +712,7 @@ export function advance(
   morning(c)
   if (groups && dissent !== false) rollCall(c, dissent)
   civilCall(c)
+  postBoard(c)
 }
 export const offers = contracts
 
@@ -737,21 +736,29 @@ export function campaignPlan(
     const order = preparations?.[id]
     if (order) assigned[id] = { ...order }
   }
+  // Damage only fits the survey it was done to. Drop all of it together, or
+  // rubble from one field would lie across the open ground of another.
+  const ground = fieldSpec(
+    c.seed,
+    mission.map,
+    missionTier(mission, c.rep),
+    false,
+    mission.site,
+    rules,
+    mission.ground,
+  )
+  const kept = c.sectors?.[key]
+  const fits = kept ? sameSurvey(kept, ground) : !ground.ground
+  const sector = fits ? kept : undefined
+  const ruins = fits ? c.ruins?.[key] : undefined
   const plan = {
     ...settings,
     ...(Object.keys(assigned).length ? { preparations: assigned } : {}),
-    field: fieldSpec(
-      c.seed,
-      mission.map,
-      missionTier(mission, c.rep),
-      c.sectors?.[key]?.inherited ?? !!(c.sectors?.[key] || c.ruins?.[key]?.length),
-      mission.site,
-      rules,
-    ),
+    field: { ...ground, inherited: sector?.inherited ?? !!(sector || ruins?.length) },
     mission,
     conditions: forecast(mission),
-    ruins: c.ruins?.[key],
-    sector: c.sectors?.[key],
+    ruins,
+    sector,
     team: team.map((s) => {
       const draft = leaveBase(c, outfitted(c, s), team)
       const ties = loyalties(c, s, team)
@@ -767,7 +774,8 @@ export function campaignPlan(
       : {}),
   } satisfies Plan
   const operation = planOperation(plan)
-  return { ...plan, operation }
+  const recovery = planRecovery(plan)
+  return { ...plan, operation, ...(recovery ? { recovery } : {}) }
 }
 
 export function afterContract(standing: Standing, m: Mission, win: boolean): Standing {
@@ -907,11 +915,20 @@ export function settle(c: Company, b: Battle) {
     ]
   }
   const partial = b.outcome === 'Partial rescue'
-  const income = m.rescue ? (rescued(b) * m.pay) / 2 : win ? m.pay : 0
+  // Finished stages of a longer job are paid even when the last one fails. A
+  // final operation settles the war or it does not.
+  const share = m.rescue || m.finale ? Number(win) : routeShare(b)
+  const income = m.rescue
+    ? (rescued(b) * m.pay) / 2
+    : share < 1
+      ? 10 * Math.round((m.pay * share) / 10)
+      : m.pay
+  // A deputy costs part of the fee, not part of the work.
+  const done = b.deputy ? share / 0.8 + 1e-9 : share
   const before = progressAt(c, m.client)
   const previousFinalist = finalist(c)
   const old = rank(c.rep)
-  const rep = partial ? 0 : win ? reputationGain(m) : -Math.min(4, c.rep)
+  const rep = partial ? 0 : win ? reputationGain(m) : -Math.min(done >= 0.5 ? 2 : 4, c.rep)
   c.rep += rep
   if (win) c.victories++
   const results: Result[] = []
@@ -1122,7 +1139,7 @@ export function settle(c: Company, b: Battle) {
   }
   if (b.revision >= 12) updateBonds(c, field)
   if (!c.team.some((s) => s.id === c.leader)) c.leader = c.team[0]?.id ?? -1
-  const impact = fieldImpact(c, m, b.outcome, b.rubble.length + b.collapses.length, b.leg)
+  const impact = fieldImpact(c, m, b.outcome, b.rubble.length + b.collapses.length, b.leg, done)
   if (!partial) c.standing = afterContract(c.standing, m, win)
   // A client can pay for one post-operation survey at the depot or a damaged site.
   const survey =
@@ -1141,14 +1158,26 @@ export function settle(c: Company, b: Battle) {
     ;(result.notes ??= []).push(note)
     entry(c.files[survey.s.id], c.day, 'Service', 'Site inspection', m.name + ' · ' + note)
   }
+  const objective = judgeBonus(b)
+  const goal = objective?.pay ?? 0
+  if (goal) post(c, 'Side goal · ' + objective!.kind, goal)
   if (bonus) post(c, 'Road clearance · ' + m.location, bonus)
-  if (income) post(c, m.name + ' · ' + m.client, income)
+  if (income)
+    post(
+      c,
+      m.name +
+        ' · ' +
+        m.client +
+        (share < 1 && !m.rescue ? ' · ' + Math.round(share * 100) + '% of the fee' : ''),
+      income,
+    )
   cost += medical
   if (cost) post(c, m.name + (supplies ? ' · treatment' : ' · medical & ammunition'), -cost)
   const weight = creditJob(
     c.management.influence,
     m,
-    income,
+    // Part of a fee pays wages. It wins nobody the war.
+    win || m.rescue ? income : 0,
     results.reduce((sum, row) => sum + row.kills, 0),
   )
   cost += afterField(
@@ -1169,7 +1198,9 @@ export function settle(c: Company, b: Battle) {
     ...(supplies ? { supplies } : {}),
     ...(m.rescue ? { crew: rescueReport(b) } : {}),
     day: c.day,
-    income: income + allowance + bonus,
+    income: income + allowance + bonus + goal,
+    ...(objective ? { objective } : {}),
+    ...(share && share < 1 && !m.rescue ? { share } : {}),
     cost,
     rep,
     results,
@@ -1205,6 +1236,7 @@ export function settle(c: Company, b: Battle) {
   // Keep the one-time rescue available after it ages out of the recent reports.
   if (m.rescue && !m.task) c.lifeline = c.reports[0]
   c.reports.length = Math.min(c.reports.length, 30)
+  forgetGrounds(c)
   const decided = win && m.finale && c.battle.plan.mission.finale && previousFinalist === m.client
   if (decided) c.verdict = verdict(c, m)
   delete c.battle
@@ -1235,8 +1267,9 @@ export function settle(c: Company, b: Battle) {
     'Operation ' + m.name + ' · ' + b.outcome,
     bulletin(m, b.outcome) +
       (roads ? ' ' + roadReport(roads) : '') +
+      (objective ? ' Side goal · ' + objective.kind + (objective.met ? ' met.' : ' missed.') : '') +
       ' Field return ' +
-      cash(income + allowance + bonus - cost) +
+      cash(income + allowance + bonus + goal - cost) +
       ' before payroll. ' +
       results.filter((r) => r.status === 'Killed').length +
       ' killed. Review individual performance and the battle replay.',

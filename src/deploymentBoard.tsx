@@ -25,7 +25,8 @@ import {
   type Rules,
 } from './model'
 import { Battle } from './sim'
-import { sites } from './sites'
+import { siteName } from './sites'
+import { markedPositions } from './twists'
 import { playable } from './terrain'
 import { Preview } from './view'
 import './deploymentBoard.css'
@@ -74,14 +75,15 @@ export function RouteBrief({
   )
 }
 
-export function FieldBrief({ plan }: { plan: Plan }) {
+export function FieldBrief({ plan, history }: { plan: Plan; history?: string }) {
   const { width, height } = playable(plan)
   return (
     <div className="fieldBrief">
       <strong>
         {width} × {height} m
       </strong>
-      <span>{sites[plan.mission.map][plan.mission.site ?? 0][0]}</span>
+      <span>{siteName(plan.mission)}</span>
+      {history && <small>{history}</small>}
     </div>
   )
 }
@@ -121,6 +123,7 @@ export function DeploymentBoard({
   local,
   watch,
   finder,
+  history,
   close,
   start,
 }: {
@@ -129,6 +132,7 @@ export function DeploymentBoard({
   local?: boolean
   watch?: boolean
   finder?: boolean
+  history?: string
   close: () => void
   start: (plan: Plan) => void
 }) {
@@ -151,7 +155,7 @@ export function DeploymentBoard({
   const [lens, zoom] = useState({ factor: 1, left: 0, top: 0 })
   const count = placed.filter(Boolean).length
   const ready = count === squad.length
-  const intel = surveyIntel(plan, local, watch, finder)
+  const intel = markedPositions(plan.mission, surveyIntel(plan, local, watch, finder))
   const { grid, strip, reports, areas } = useMemo(() => surveyPaths(b, intel), [b, intel])
   const mapFraction = (p: Point) => ({
     x: (p.x - bounds.left) / bounds.width,
@@ -296,7 +300,7 @@ export function DeploymentBoard({
           {plan.mission.task ??
             (plan.adversary ? 'Playground' : plan.mission.defend ? 'Defense' : 'Capture')}
         </h2>
-        <FieldBrief plan={plan} />
+        <FieldBrief plan={plan} history={history} />
       </div>
       <div className="deploymentMap">
         <div className="surveyBar">

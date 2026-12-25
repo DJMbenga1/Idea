@@ -4,7 +4,8 @@ import { factions } from './factions'
 import { stations } from './liaison'
 import { Insignia } from './liaisonTelex'
 import { buildingCost, bunks, finderCost } from './management'
-import { cash, date, last, rank, rate, type Mission } from './model'
+import { bonusText } from './bonus'
+import { cash, date, last, rank, rate, type Mission, type Plan } from './model'
 import type { UI } from './ui'
 import { finalMission } from './world'
 import {
@@ -142,7 +143,7 @@ export function WarBoard({ ui }: { ui: UI }) {
   )
 }
 
-export function Stakes({ ui, m }: { ui: UI; m: Mission }) {
+export function Stakes({ ui, m, plan }: { ui: UI; m: Mission; plan?: Plan }) {
   const { c } = ui
   if (m.finale)
     return (
@@ -164,6 +165,15 @@ export function Stakes({ ui, m }: { ui: UI; m: Mission }) {
         {win.held > before.held && ' · ' + win.held + '/4 districts held'}
         {win.unlocks.length > 0 && ' · Unlock ' + win.unlocks.join(', ')}
       </p>
+      {m.bonus && (
+        <p>
+          <b className="extra">
+            Side goal · {m.bonus.kind} · +{cash(m.bonus.pay)}
+          </b>
+          <br />
+          {bonusText(m.bonus, plan)}. Optional, paid only with a win.
+        </p>
+      )}
     </div>
   )
 }

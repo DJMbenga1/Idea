@@ -6,6 +6,9 @@ import { sites } from './sites'
 import { weathers, windNames } from './weather'
 
 const key = 'blackridge.playground.v2'
+// The Playground opens on surveyed ground. The hand-made sites are one pick away.
+export const opening = (): Setup => ({ ...defaults(daylight), site: 1 })
+
 export type PlaygroundSetup = Setup & { simulation?: Rules }
 
 function validSquad(s: Squad) {
@@ -70,11 +73,11 @@ export function readPlayground(): { setup: PlaygroundSetup; warning?: string } {
     raw = localStorage.getItem(key)
   } catch {
     return {
-      setup: defaults(daylight),
+      setup: opening(),
       warning: 'Storage unavailable. Changes will last only in this tab.',
     }
   }
-  if (raw === null) return { setup: defaults(daylight) }
+  if (raw === null) return { setup: opening() }
   try {
     const setup: PlaygroundSetup = JSON.parse(raw)
     if (valid(setup)) {
@@ -93,7 +96,7 @@ export function readPlayground(): { setup: PlaygroundSetup; warning?: string } {
     // Truncated setup. Leave the original untouched until the player edits or resets.
   }
   return {
-    setup: defaults(daylight),
+    setup: opening(),
     warning: 'Cannot read the saved Playground setup. Editing or resetting will replace it.',
   }
 }

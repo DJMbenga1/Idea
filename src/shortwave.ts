@@ -5,6 +5,8 @@ import type { Company } from './campaign'
 import {
   campaignRules,
   patrolKit,
+  finalCap,
+  patrolCap,
   type Rules,
   type Mission,
   type Route,
@@ -102,6 +104,8 @@ export function broadcast(c: Company, station: Station) {
   return { key, id: scripts[station].id, text, notice }
 }
 
+const strengthCap = (m: Mission) => (m.finale ? finalCap : patrolCap)
+
 // An independent draw fixes the actual starting lane before the player picks
 // a listening watch. Weather, field RNG and the original quoted fees are unchanged.
 export function patrol(m: Mission, intel = false): Mission {
@@ -109,7 +113,7 @@ export function patrol(m: Mission, intel = false): Mission {
   const rng = random(m.seed ^ Math.imul(m.map + 1, 0x9e3779b1) ^ Math.imul(m.day, 0x85ebca6b))
   const lanes: Route[] = ['North', 'Center', 'South']
   const approach = lanes[Math.floor(rng() * lanes.length)]
-  const count = m.level ? clamp(m.count + Math.floor(rng() * 3) - 1, 3, 14) : m.count
+  const count = m.level ? clamp(m.count + Math.floor(rng() * 3) - 1, 3, strengthCap(m)) : m.count
   const guide = intel && m.level ? 1 : 0
   return {
     ...m,
@@ -123,7 +127,7 @@ export function patrol(m: Mission, intel = false): Mission {
 export const localSpot = (c: Company, list: Mission[]) => {
   // Honour a watch already logged before the government desk opened.
   if (onAir(c) === 'Orna') return list.find((m) => m.map === c.management.watch?.sector) ?? list[0]
-  // District crews cover the government order, or the sole follow-up.
+  // District crews cover the government order.
   return list.find((m) => m.client === 'Drevnik') ?? list[0]
 }
 
@@ -167,14 +171,20 @@ export function minimumStrength(m: Mission, source?: Station) {
 export function strengthLabel(m: Mission, source?: Station) {
   if (source || !m.estimate || m.level === 0) return String(m.count)
   const guide = m.guided ? 1 : 0
-  return minimumStrength(m, source) + '–' + Math.min(14 - guide, m.estimate + 1)
+  const low = minimumStrength(m, source)
+  // An order signed under the older, larger limit still prints a sound range.
+  return low + '–' + Math.max(low, Math.min(strengthCap(m) - guide, m.estimate + 1))
 }
+
+// Everyone can see that the sky will turn. When, and to what, takes the
+// district forecast. Older orders never announced it.
+export const turning = (m: Mission, sky = forecast(m)) => !!m.sky && !!sky.front
 
 export function outlook(c: Company, m: Mission) {
   const sky = forecast(m)
   return !m.patrol || onAir(c) === 'Orna' || hasWire(c)
     ? forecastText(sky, m.seed)
-    : sky.light + ' · ' + sky.weather + ' at departure'
+    : sky.light + ' · ' + sky.weather + ' at departure' + (turning(m, sky) ? ' · Changing' : '')
 }
 
 export function fieldNote(m: Mission, rules: Rules = campaignRules) {

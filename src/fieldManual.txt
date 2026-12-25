@@ -51,7 +51,7 @@ whole field.
 # Decide the war
 
 Press 3 to compare the clients. At rank 5 (120 reputation), a client with at least 50% influence
-offers a final operation. Finish any two-day commitment first or let it lapse.
+offers a final operation. Finish any second day you owe first or let it lapse.
 
 - USA · Negative Space. Retrieve evidence of Soviet supply movements for the Home Guard.
 - Drevnik · Open Session. Escort the Interior Minister to a vote on disarmament.
@@ -97,9 +97,13 @@ Press 5 to recruit, 7 for training and the weekly rota, and 8 for the budget, in
 
 # Contracts and standing
 
-All three clients offer work each morning unless you owe a second deployment. A two-day agreement
-reserves tomorrow if you win the first stage. Deploy again for a completion premium, or rest to break
-the agreement at a cost of one standing.
+All three clients offer work each morning. Some Moderate jobs lead to a second day, named before you
+sign. Win the first and the second heads the next morning’s list with $1,600 added to its fee. Resting or
+taking other work breaks the agreement and costs one standing.
+
+A side goal pays extra on top of the fee, only if you win. Missing it costs nothing. From the third day
+some orders also carry a change to the usual job, such as a night move or flak vests. The fee and the
+printed strength already allow for it.
 
 A win adds two standing with your client and costs one with the patrol’s sponsor, if any. Washington
 backs Northstar and the Home Guard. Moscow backs Vympel and the Workers’ Front. The Civil Guard is the
@@ -127,7 +131,7 @@ on larger jobs.
 
 # Build your company
 
-A win earns 10, 15 or 20 reputation by risk. Every 30 points raises company rank, up to rank 5. At
+A win earns 8, 15 or 24 reputation by risk. Every 30 points raises company rank, up to rank 5. At
 rank 2 the more expensive candidates will sign. At rank 3 you can install a radio direction finder
 for $2,400.
 
@@ -153,7 +157,8 @@ at the night detail. Filing an order pays for fuel at once. No order keeps the s
 Use a preset or tune with the wheel and arrows. Hold Shift for five-kilohertz steps.
 
 You can follow up one station’s leads per day. Forces Radio covers U.S. contracts, Moscow covers Soviet
-contracts. Radio Orna covers the government job or a sole second stage, and forecasts every sector.
+contracts. Radio Orna covers the government job and forecasts every sector. Changing beside a contract
+means the weather will turn during the fight.
 
 A question mark on the map means the patrol’s approach is unknown. A confirmed report marks its entry
 lane and strength. Fees stay fixed even if the opposition is stronger than expected.
@@ -391,36 +396,41 @@ three stops.
 Keep an unpinned operator in the circle to work, and keep enemies out. He needs a ground-floor path to the
 marker. Walls and closed doors block access. If you ordered Hold, switch to Advance to move on.
 
-On defence, the patrol wins after 12 seconds alone in a circle. On an assault, the patrol defends the
-circles. Clearing the patrol still leaves the work to do. Expect patrol reserves after A.
+On defence, the patrol wins after 20 seconds alone in a circle. That count waits until your squad could
+have reached the stop and starts afresh at each one. On an assault, the patrol defends the circles. Expect
+patrol reserves after A.
+
+A contest pauses the work. It fades only when nobody of yours is inside. Clearing the patrol still leaves
+the work to do, at double speed. The briefing says how the patrol means to fight. One that loses half its
+people may break off and leave. Finished stages are paid even if a later one fails.
 
 # Mission types
 
-- Convoy escort. Keep the crossing clear without interruption.
-- Village defense. Starts at the school and ends on the escape road. Enemy incursions add up across the
-  route.
-- Facility protection. Guard the linemen. Each second of interruption costs half a second of repairs.
+- Convoy escort. Form the column, then clear the eastern crossing.
+- Village defense. Starts at the school and ends on the escape road.
+- Facility protection. Guard the linemen while they work.
 - Reconnaissance. Record from separate bearings. Contested time counts.
-- VIP protection. The original leader must survive and stay at each stop.
-- Evacuation. Three pickups, seven uninterrupted seconds each. Each bus that leaves counts, even if you
+- VIP protection. The leader must stay at each stop. If he falls, one deputy takes over for less pay.
+- Evacuation. Three pickups, seven seconds each. Each bus that leaves counts, even if you
   withdraw.
 - Recovery. Only the named carrier can deliver the film. If he falls, hold a teammate within three metres
   of the case for three seconds.
 
 From day four:
 
-- Demolition raid. Arming the charges starts the extraction clock. An operator who was present must reach
-  the western transport and hold for four seconds.
-- Supply drop. Signal the aircraft, then hold the landing zone for seven uninterrupted seconds after the
+- Demolition raid. Arming the charges starts the extraction clock. An operator must then reach the
+  western transport and hold for four seconds.
+- Supply drop. Signal the aircraft, then hold the landing zone for seven seconds after the
   cargo lands.
 
 From day eight:
 
 - Road interception. Take the lookout to start the clock. Hold the road for the last five seconds before the
   car arrives. If it slips through B, fall back to C. High-risk jobs have two cars, one for B and one for C.
+  Missing the first costs 40% of the fee.
   Success gives four days of local intelligence.
-- Signal hunt. Clear the first stop, then record 12 seconds at the last. The station transmits three times
-  for eight seconds, six seconds apart. The recording survives gaps. Success gives six days of local
+- Signal hunt. Clear the first stop, then record 12 seconds at the last. The station transmits five times
+  for seven seconds, five seconds apart. The recording survives gaps. Success gives six days of local
   intelligence.
 
 # Operation Lifeline
@@ -443,16 +453,19 @@ needs a radio and must see the trigger. If everyone in the field falls, reserves
 
 # Battlefields
 
-Each district has four sites. Roads, buildings and slopes vary between companies. Damage and open doors
-stay at the site where you fought.
+Each district has its original battlefield and five kinds of site, each surveyed in four places. Roads,
+rivers, buildings and slopes vary between companies. Damage and open doors stay on the ground where you
+fought.
 
-- Karsk Valley. Open fields, orchards and stone walls.
-- Lesna Depot. Rail yards and blast walls.
-- Drava Pass. Wooded ridges and high ground.
-- Belov Mill. Timber stacks, brickworks and mill housing.
+- Karsk Valley. Open fields, orchards, river bridges and bare ridges.
+- Lesna Depot. Rail yards, blast walls and a canal.
+- Drava Pass. Wooded ridges, high ground and a mountain river.
+- Belov Mill. Timber stacks, brickworks, mill housing and clay pits.
 
-Convoys favour transport routes. Search and rescue and reconnaissance favour outlying sites. Higher company
-ranks open wider fronts.
+Cross rivers at a bridge or a ford. Wading is slow and has no cover. Convoys favour transport routes, village
+defense favours settlements, rescues favour outlying sites, reconnaissance and signal hunts favour high ground.
+New work moves you elsewhere. Second days, road clearances and counterattacks return to the same ground.
+Higher company ranks open wider fronts.
 
 # Enemy patrols
 

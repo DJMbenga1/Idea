@@ -13,6 +13,7 @@ import { moveUnit } from './motion'
 import { note } from './psychology'
 import type { Battle, Unit } from './sim'
 import { speak } from './voice'
+import { needsDressing } from './wounds'
 
 export interface Drag {
   patient: Unit
@@ -22,6 +23,14 @@ export interface Drag {
   linked: boolean
   linkedAt?: number
   lastMove: number
+}
+
+// A dressed wound that still seeps needs a tourniquet, which only a medic with
+// a trauma bag can apply. The crew is carried out anyway. It is a short walk,
+// and waiting for a medic who never came used to lose every such rescue.
+function fitToMove(b: Battle, p: Unit) {
+  if (p.bleeding <= 0.05) return true
+  return b.revision >= 65 && p.convoyIndex != null && !p.wounds.some(needsDressing)
 }
 
 // A casualty needs a clear pickup point and a walkable route back to the
@@ -50,7 +59,7 @@ export function collect(b: Battle, u: Unit) {
       p.human.surrendered ||
       p.evacuatedAt != null ||
       p.draggedBy ||
-      p.bleeding > 0.05 ||
+      !fitToMove(b, p) ||
       b.time - p.fell < 0.8
     )
       continue
@@ -85,9 +94,12 @@ export function collect(b: Battle, u: Unit) {
       !clear(b.boxes, p, pickup, 0, 0.32)
     )
       continue
-    const x = u.side
-      ? Math.min(b.bounds.right - 2, Math.max(78, p.x + 4))
-      : Math.max(b.bounds.left + 2, Math.min(22, p.x - 4))
+    // Pull people back a short way on a surveyed field, not to its old edge.
+    const x = b.plan.field?.ground
+      ? clamp(p.x + back * 18, b.bounds.left + 2, b.bounds.right - 2)
+      : u.side
+        ? Math.min(b.bounds.right - 2, Math.max(78, p.x + 4))
+        : Math.max(b.bounds.left + 2, Math.min(22, p.x - 4))
     if ((x - pickup.x) * back < 0) continue
     const exit =
       p.convoyIndex != null
@@ -177,7 +189,7 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
   if (
     u.down ||
     p.dead ||
-    (!rescue && p.bleeding > 0.05) ||
+    (!rescue && !fitToMove(b, p)) ||
     u.stunnedUntil > b.time ||
     u.panickedUntil > b.time ||
     u.stress > (rescue?.limit ?? 55) ||
@@ -247,10 +259,15 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
   // before a ground-floor handoff can take place.
   const grip = u.stair ? gripLength * Math.max(0, 1 - u.stair.progress * 4) : gripLength
   const t = Math.max(0, 1 - grip / Math.max(0.01, d))
-  const next = { x: p.x + (u.x - p.x) * t, y: p.y + (u.y - p.y) * t, lift: u.lift }
+  let next = { x: p.x + (u.x - p.x) * t, y: p.y + (u.y - p.y) * t, lift: u.lift }
   if (!clear(b.boxes, p, next, 0, 0.28) || !clear(b.boxes, next, u, 0, 0.18)) {
-    releasePatient(b, u)
-    return false
+    if (b.revision < 65) {
+      releasePatient(b, u)
+      return false
+    }
+    // Lift the casualty round a tight corner. Dropping them there left them
+    // against a wall where nobody could take hold again.
+    next = { x: u.x, y: u.y, lift: u.lift }
   }
   if (b.environment) p.lift = u.lift
   p.x = next.x
@@ -265,7 +282,14 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
     }
     return true
   }
-  if (!u.lift && !u.stair && distance(u, drag.exit) < 0.18) {
+  // Teammates waiting at the ambulance take the casualty across the last step.
+  const reach = b.revision >= 65 && p.convoyIndex != null ? 2 : 0.18
+  if (
+    !u.lift &&
+    !u.stair &&
+    distance(u, drag.exit) < reach &&
+    (reach < 1 || clear(b.boxes, u, drag.exit, 0))
+  ) {
     recordRescue(b, u, p, 'Evacuated')
     p.evacuatedAt = b.time
     if (b.revision >= 14) p.evacuatedBy = u.s.id

@@ -1,6 +1,6 @@
 import { original } from './bounds'
 import type { Point } from './arena'
-import { clamp, type Conditions, type Weather, type Wind, type Rules } from './model'
+import { clamp, clock, type Conditions, type Weather, type Wind, type Rules } from './model'
 
 export const winds: Record<Wind, { x: number; y: number; label: string }> = {
   North: { x: 0, y: -1, label: 'N ↑' },
@@ -73,9 +73,12 @@ export function weatherEvent(c: Conditions, time: number) {
   if (t === crossing) return 'Weather settled · ' + f.weather
 }
 
+// Short times keep the plain seconds used on older field forecasts.
+const frontTime = (start: number) => (start > 60 ? clock(start) : start + 's')
+
 export function forecastText(c: Conditions, seed: number) {
   const wind = windTo(c, seed)
-  const change = c.front ? ' → ' + c.front.weather + ' at ' + c.front.start + 's' : ''
+  const change = c.front ? ' → ' + c.front.weather + ' at ' + frontTime(c.front.start) : ''
   return (
     c.light +
     ' · ' +

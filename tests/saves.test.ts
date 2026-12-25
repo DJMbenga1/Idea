@@ -12,7 +12,7 @@ import {
   settle,
 } from '../src/campaign'
 import { daylight } from '../src/environment'
-import { readPlayground, writePlayground } from '../src/playgroundSave'
+import { opening, readPlayground, writePlayground } from '../src/playgroundSave'
 import { defaults, breachDrill } from '../src/scenario'
 import { serviceBook } from '../src/serviceBook'
 import { campaignRules, last, soldierNameLimit, type Plan } from '../src/model'
@@ -290,7 +290,7 @@ test('invalid Playground data falls back to a playable setup without overwriting
     device.setItem(key, raw)
     const restored = readPlayground()
     assert.ok(restored.warning)
-    assert.deepEqual(restored.setup, defaults(daylight))
+    assert.deepEqual(restored.setup, opening())
     assert.equal(device.getItem(key), raw)
   }
   device.setItem = () => {

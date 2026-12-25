@@ -17,7 +17,8 @@ import { resolveChallenge } from '../src/mutiny'
 import { dangerous } from '../src/friendlyFire'
 import { grudge, ties } from '../src/loyalties'
 import { reputation } from '../src/social'
-import { campaignRules, ready, type Rules } from '../src/model'
+import signedPatrols from './signedPatrols.json' with { type: 'json' }
+import { campaignRules, ready, type Mission, type Rules } from '../src/model'
 import { Battle, hz, resume } from '../src/sim'
 import { serviceBook } from '../src/serviceBook'
 
@@ -27,13 +28,17 @@ function company(seed = 2006) {
   hire(c, 2)
   return c
 }
+// The feud below is a recorded history. Keep the orders it grew from, which
+// were signed on the calendar before 0.40.0.
+const order = (c: Company) =>
+  ((signedPatrols as Record<string, unknown>)[c.seed + '/' + c.day] as Mission) ?? offers(c)[0]
 function deploy(
   c: Company,
   start: 'Balanced' | 'Advance' | 'Hold' = 'Balanced',
   rules: Rules = campaignRules,
 ) {
   const plan = structuredClone(
-    campaignPlan(c, offers(c)[0], c.team, { route: 'Center', start, reserve: 0 }, rules),
+    campaignPlan(c, order(c), c.team, { route: 'Center', start, reserve: 0 }, rules),
   )
   c.battle = { plan, rules, commands: [], tick: 0 }
   return new Battle(plan, rules)
@@ -117,7 +122,7 @@ test('a feud can be defused before deployment and the earlier briefing stays fro
   const c = dispute()
   const [w, a, v] = c.team
   const plan = structuredClone(
-    campaignPlan(c, offers(c)[0], c.team, { route: 'Center', start: 'Advance', reserve: 0 }),
+    campaignPlan(c, order(c), c.team, { route: 'Center', start: 'Advance', reserve: 0 }),
   )
   assert(plan.team[1].ties?.peers[2].feud)
   assert(!plan.team[0].ties?.peers[2]?.feud)
@@ -187,7 +192,7 @@ test('Iron Gate · Cole stops when Hayes falls silent and the same feud stays qu
 test('v0.31.0 Iron Gate · the south route keeps Cole alive', () => {
   const c = dispute()
   const plan = structuredClone(
-    campaignPlan(c, offers(c)[0], c.team, { route: 'South', start: 'Advance', reserve: 0 }),
+    campaignPlan(c, order(c), c.team, { route: 'South', start: 'Advance', reserve: 0 }),
   )
   const previous = new Battle(plan, '0.33.0')
   while (!previous.outcome && previous.time < 100) previous.step()
@@ -204,7 +209,7 @@ test('v0.31.0 Iron Gate · the south route keeps Cole alive', () => {
 test('Iron Gate · taking the south route brings Hayes and Cole together with fatal consequences', () => {
   const c = dispute()
   const plan = structuredClone(
-    campaignPlan(c, offers(c)[0], c.team, { route: 'South', start: 'Advance', reserve: 0 }),
+    campaignPlan(c, order(c), c.team, { route: 'South', start: 'Advance', reserve: 0 }),
   )
   c.battle = { plan, rules: '0.30.0', commands: [], tick: 0 }
   const b = new Battle(plan, '0.30.0')
@@ -222,7 +227,7 @@ test('Iron Gate · taking the south route brings Hayes and Cole together with fa
 test('Iron Gate · Cole can object to reinstatement when he leaves the infirmary', () => {
   const c = dispute()
   const plan = structuredClone(
-    campaignPlan(c, offers(c)[0], c.team, { route: 'North', start: 'Balanced', reserve: 0 }),
+    campaignPlan(c, order(c), c.team, { route: 'North', start: 'Balanced', reserve: 0 }),
   )
   const deployment = new Battle(plan, campaignRules)
   plan.field!.positions = deployment.allies.map((u) => ({ x: u.x, y: u.y - (u.s.id === 2 ? 1 : 0) }))

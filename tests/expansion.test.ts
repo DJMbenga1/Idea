@@ -205,7 +205,10 @@ test('legacy plans and original layout keep their dimensions while new objective
   assert.equal(playable(classic).area, 160 * 128)
   assert.equal(terrainFor(classic).land, undefined)
   for (const task of ['Convoy escort', 'Reconnaissance'] as const) {
-    const plan = fieldExercise(base, 6, 1, task)
+    // The surveyed fields that follow are larger again.
+    const wide = playable(fieldExercise(base, 6, 1, task))
+    assert.equal(wide.area, 250 * 198)
+    const plan = fieldExercise(base, 6, 1, task, '0.39.0')
     const bounds = playable(plan)
     assert.equal(bounds.area, 220 * 168)
     const stops = plan.operation!.stops
@@ -215,7 +218,7 @@ test('legacy plans and original layout keep their dimensions while new objective
       assert.ok(destination.x <= (bounds.left + bounds.right) / 2 + 8)
       assert.ok(bounds.right - destination.x >= 36)
     }
-    const b = new Battle(plan, campaignRules)
+    const b = new Battle(plan, '0.39.0')
     assert.ok(b.paths.find(stops.at(-2)!, destination).length)
     assert.equal(b.timed, false)
   }

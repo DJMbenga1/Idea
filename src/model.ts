@@ -1,4 +1,13 @@
-import { groups, opposition, type Balance, type Faction, type Foreign, type Opponent } from './factions'
+import {
+  factions,
+  groups,
+  opposition,
+  targets,
+  type Balance,
+  type Faction,
+  type Foreign,
+  type Opponent,
+} from './factions'
 export type { Faction } from './factions'
 import type { Box, Placement } from './arena'
 export const attributes = [
@@ -374,12 +383,35 @@ export function random(seed: number) {
     return seed / 4294967296
   }
 }
+// Offers are dealt again on every render, so each choice needs its own private
+// stream. The generator above is linear: neighbouring seeds would draw nearly
+// the same first numbers. Stir the company, the day and the purpose together.
+export function dealer(seed: number, day: number, salt: number) {
+  let n = (Math.imul(seed ^ salt, 0x9e3779b1) ^ Math.imul(day, 0x85ebca6b)) >>> 0
+  n = Math.imul(n ^ (n >>> 15), 0xc2b2ae35) >>> 0
+  n = Math.imul(n ^ (n >>> 13), 0x27d4eb2f) >>> 0
+  const rng = random((n ^ (n >>> 16)) >>> 0)
+  return {
+    rng,
+    pick: <T>(list: readonly T[]) => list[Math.floor(rng() * list.length)],
+    shuffle<T>(list: readonly T[]) {
+      const cards = [...list]
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1))
+        ;[cards[i], cards[j]] = [cards[j], cards[i]]
+      }
+      return cards
+    },
+  }
+}
 export type Order = 'Balanced' | 'Advance' | 'Hold' | 'Withdraw' | 'Reinforce'
 export type Route = 'North' | 'Center' | 'South'
 export type ReserveTrigger = 'Contact' | 'Casualty' | 'Zone threatened'
 export interface Mission {
   finale?: true
   site?: import('./sites').Site
+  // Which survey of that site. Absent on the districts drawn before 0.40.0.
+  ground?: number
   front?: import('./frontline').Front
   // Absent in previous saves and in fixed scenarios.
   blackout?: { siren: number; cut: number; circuit: 'Off' | 'Yard' | 'Hall' }
@@ -388,6 +420,14 @@ export interface Mission {
   guided?: boolean
   task?: import('./operations').Task
   stage?: 1 | 2
+  // The second day of a two-day contract, fixed when the first is offered.
+  next?: import('./operations').Task
+  // An optional goal with its own fee, judged once from the finished battle.
+  bonus?: import('./bonus').Bonus
+  // One change to the usual job. Absent on every order signed before 0.40.0.
+  twist?: import('./twists').Twist
+  // Weather can turn in the middle of the fight instead of at the start.
+  sky?: 1
   rescue?: boolean
   defend: boolean
   name: string
@@ -416,10 +456,10 @@ export function mixedPatrol(m: Mission, rules: Rules) {
 
 // Slot order matters. The last quarter may start in reserve, so put the
 // specialists in the first element. Never draw from the battle's random stream.
-export function patrolKit(
+function regularKit(
   m: Mission,
   index: number,
-  rules: Rules = campaignRules,
+  rules: Rules,
 ): Pick<Soldier, 'gun' | 'plates' | 'medic' | 'demolition'> {
   const american = groups[m.enemy].backer === 'USA'
   const line = american ? 1 : 0
@@ -441,6 +481,21 @@ export function patrolKit(
   if (index === otherLine + 1) return { gun: american ? 3 : 2, plates }
   return { gun, plates }
 }
+// A signed twist can change what the patrol carries. The first and third men
+// keep their usual weapons, so a report still identifies the sponsor.
+export function patrolKit(m: Mission, index: number, rules: Rules = campaignRules) {
+  const kit = regularKit(m, index, rules)
+  if (m.twist === 'Flak vests') return { ...kit, plates: index % 3 !== 0 }
+  if (m.twist === 'Marksmen' && index !== 0 && index !== 2 && !kit.medic && !kit.demolition) {
+    let before = 0
+    for (let i = 1; i < index; i++) {
+      const other = regularKit(m, i, rules)
+      if (i !== 2 && !other.medic && !other.demolition) before++
+    }
+    if (before < 2) return { ...kit, gun: 2 }
+  }
+  return kit
+}
 export type RadioMode = 'Full' | 'Reports' | 'Silent'
 export type Coordination = 'Squad' | 'Pairs'
 // Persist the footprint and level, not live structural graphs or shot references.
@@ -459,6 +514,7 @@ export interface Preparation {
 }
 export interface Plan {
   preparations?: Record<number, Preparation>
+  recovery?: import('./lifeline').RecoveryPlan
   operation?: import('./missionRoute').Operation
   // Missing on archived contracts and scripted drills.
   field?: {
@@ -466,6 +522,7 @@ export interface Plan {
     tier: number
     inherited: boolean
     expanded?: true
+    ground?: number
     positions?: import('./arena').Point[]
   }
   engineers?: number[]
@@ -562,7 +619,8 @@ export type Rules =
   | '0.37.0'
   | '0.38.0'
   | '0.39.0'
-export const campaignRules: Rules = '0.39.0'
+  | '0.40.0'
+export const campaignRules: Rules = '0.40.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -606,11 +664,15 @@ export const warfareVersions = {
   '0.37.0': { revision: 62, roles: 4 },
   '0.38.0': { revision: 63, roles: 4 },
   '0.39.0': { revision: 64, roles: 4 },
+  '0.40.0': { revision: 65, roles: 4 },
 } as const
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)
 export const expandedFields = (rules: Rules) =>
   rules === '0.23.0-wide' || (warfareRules(rules) && warfareVersions[rules].revision >= 49)
+// Fresh ground for each contract, with rivers, named places and more room.
+export const surveyedFields = (rules: Rules) =>
+  warfareRules(rules) && warfareVersions[rules].revision >= 65
 export const openBattles = (rules: Rules) => rules === '0.22.0-open' || expandedFields(rules)
 export const currentRules: Rules = '0.8.4'
 export const livingRules = (rules: Rules) =>
@@ -700,28 +762,75 @@ export const rankStep = 30
 export const maxRank = 5
 export const rank = (rep: number) => Math.min(maxRank, 1 + Math.floor(rep / rankStep))
 export const rate = (standing: number) => standing * 5
+// Routine work grows a little with the company. Hard work stays below the
+// twelve soldiers a full company can field against it.
+export const patrolCap = 12
+export const finalCap = 14
+const strengths = [
+  [2, 2, 3, 3, 4],
+  [4, 5, 6, 6, 7],
+  [6, 7, 9, 10, 11],
+]
+// Every regular fee starts here. Hard jobs carry a premium on top of the
+// rate per soldier, or the extra casualties would never be worth it.
+export const quote = (level: number, count: number, extra = 0) =>
+  600 + 900 * count + [0, 500, 2400][level] + extra
+
+// Deal the hardest job around all four districts every four days without
+// sending it to the same one twice in a row. Looking back one undisturbed deal
+// is enough, because the swap never moves the last card.
+function hardDistrict(seed: number, day: number) {
+  const deal = (block: number) => (block < 0 ? [2] : dealer(seed, block, 0x51ab3d).shuffle([0, 1, 2, 3]))
+  const block = Math.floor((day - 2) / 4)
+  const maps = deal(block)
+  if (maps[0] === deal(block - 1).at(-1)) [maps[0], maps[1]] = [maps[1], maps[0]]
+  return maps[(day - 2) % 4]
+}
+// Hardest first, to match the district dealt above.
+const boards = [
+  { share: 0.5, levels: [2, 1, 0, 0] },
+  { share: 0.25, levels: [2, 1, 1, 0] },
+  { share: 0.15, levels: [1, 1, 0, 0] },
+  { share: 0.1, levels: [2, 2, 1, 0] },
+]
+// One job per district and at least one from each client. The opening day is
+// always the same. Later days are dealt from the company's own seed.
+function openingBoard(day: number) {
+  return [0, 1, 2, 0].map((level, slot) => {
+    const client: Faction = slot === 1 ? 'Drevnik' : (Math.ceil(day / 2) + slot) % 2 ? 'USA' : 'USSR'
+    return { level, map: slot, client, enemy: opposition(client, day, level) }
+  })
+}
+function dailyBoard(seed: number, day: number) {
+  const { rng, pick, shuffle } = dealer(seed, day, 0x2f6e2b1)
+  let roll = rng()
+  const { levels } = boards.find((b) => (roll -= b.share) < 0) ?? boards[0]
+  const hard = hardDistrict(seed, day)
+  const maps = [hard, ...shuffle([0, 1, 2, 3].filter((map) => map !== hard))]
+  const clients = shuffle([...factions, pick(factions)])
+  return maps.map((map, slot) => {
+    const client = clients[slot]
+    return { level: levels[slot], map, client, enemy: pick(targets[client]) }
+  })
+}
 export function missions(
   day: number,
   rep: number,
   seed: number,
   standing: Standing = { USA: 0, USSR: 0, Drevnik: 0 },
 ): Mission[] {
-  // Rotate the government desk independently of the four districts. Keep
-  // one job per map, both routine slots and at least one offer per client.
-  const localSlot = [1, 2, 3, 0, 1, 3, 0][(day - 1) % 7]
-  return [0, 1, 2, 0].map<Mission>((level, slot) => {
-    const map = (day - 1 + slot) % places.length
+  const board = day > 1 ? dailyBoard(seed, day) : openingBoard(day)
+  return board.map<Mission>(({ level, map, client, enemy }, slot) => {
     const [name, story] = jobs[map][(day - 1) % jobs[map].length]
-    const client = slot === localSlot ? 'Drevnik' : (Math.ceil(day / 2) + slot) % 2 ? 'USA' : 'USSR'
-    const count = [2, 3 + rank(rep), 4 + 2 * rank(rep)][level]
-    const base = 600 + 900 * count + level * 400
+    const count = strengths[level][rank(rep) - 1]
+    const base = quote(level, count)
     const adjustment = Math.round((base * rate(standing[client])) / 100)
     return {
       defend: map === 1,
       name,
       location: places[map],
       client,
-      enemy: opposition(client, day, level),
+      enemy,
       story,
       count,
       adjustment,

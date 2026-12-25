@@ -1,3 +1,4 @@
+import { inWater } from './battlefield'
 import { fixtures, verge, scars } from './wallDetail'
 import type { FieldLens } from './fieldLens'
 import { doorLeaves } from './doorMotion'
@@ -85,7 +86,7 @@ export class OrbitScene {
   private holes = new THREE.InstancedMesh(spallGeometry(), this.tinted, 256)
   private stains = new THREE.InstancedMesh(stainGeometry(), this.tinted, 384)
   private ferns = new THREE.InstancedMesh(bracken(), this.tinted, 180)
-  private grass = new THREE.InstancedMesh(grassClump(), this.tinted, 2048)
+  private grass = new THREE.InstancedMesh(grassClump(), this.tinted, 6144)
   private leaves = new THREE.InstancedMesh(foliageCluster(), this.tinted, 1024)
   private trunk = new THREE.InstancedMesh(trunkGeometry(), this.tinted, 64)
   private bark = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.5, 1, 9), this.matte, 1024)
@@ -872,7 +873,8 @@ export class OrbitScene {
             y = j + rng()
           if (
             !near(x, y, elevation(env, x, y), 0.66) ||
-            env.homes.some((h) => inside(h, { x, y }, -0.4))
+            env.homes.some((h) => inside(h, { x, y }, -0.4)) ||
+            inWater(env.land, { x, y }, 0.5)
           )
             continue
           if (b.map === 2) {

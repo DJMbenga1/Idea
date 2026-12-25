@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Radio, Square, Video, Volume2 } from 'lucide-react'
-import { sites } from './sites'
+import { siteName } from './sites'
 import { playable, terrainFor } from './terrain'
 import { objective, radius } from './arena'
 import { fieldClip, fieldLines, sender, type FieldCall, type FieldTape } from './fieldNet'
@@ -16,7 +16,9 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
   const { plan, commands, rules } = record
   const { mission: m, team } = plan
   const bounds = playable(plan)
-  const siteName = m.site == null ? m.location : sites[m.map][m.site][0]
+  // Twenty-metre squares keep the letters within the alphabet on wide fields.
+  const step = bounds.width >= 260 ? 20 : 10
+  const place = m.site == null ? m.location : siteName(m)
   const { boxes, land } = useMemo(
     () => terrainFor(plan, livingRules(rules ?? '0.6.5')),
     [plan, m.map, rules],
@@ -45,7 +47,7 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
   return (
     <aside className="fieldPlot">
       <header>
-        <span>Squad plot &nbsp; / &nbsp; {siteName}</span>
+        <span>Squad plot &nbsp; / &nbsp; {place}</span>
         <time>{clock(tick / hz)}</time>
       </header>
       <div className="plotSheet">
@@ -53,18 +55,18 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
           viewBox={[bounds.left - 5, bounds.top - 5, bounds.width + 10, bounds.height + 10].join(' ')}
           className="tacticalSheet"
           role="img"
-          aria-label={'Friendly routes through ' + clock(tick / hz) + ' at ' + siteName}
+          aria-label={'Friendly routes through ' + clock(tick / hz) + ' at ' + place}
         >
           <defs>
             <pattern
               id="plotGrid"
               x={bounds.left}
               y={bounds.top}
-              width="10"
-              height="10"
+              width={step}
+              height={step}
               patternUnits="userSpaceOnUse"
             >
-              <path d="M10 0H0V10" stroke="#508765" strokeWidth=".23" fill="none" />
+              <path d={'M' + step + ' 0H0V' + step} stroke="#508765" strokeWidth=".23" fill="none" />
               <path d="M2 0H0V2" stroke="#70b284" fill="none" strokeWidth=".4" />
             </pattern>
             <pattern
@@ -104,6 +106,17 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
               overflow="hidden"
               aria-hidden
             >
+              {land.water?.map((o, i) => (
+                <rect
+                  key={'w' + i}
+                  x={o.x}
+                  y={o.y}
+                  width={o.w}
+                  height={o.d}
+                  fill="#3f86a5"
+                  opacity=".42"
+                />
+              ))}
               {land.roads.map(({ width, path }, i) => (
                 <polyline
                   key={i}
@@ -131,13 +144,13 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
             </svg>
           )}
           <g fontFamily="Display" fontSize="4" fill="#88bd95" textAnchor="middle">
-            {Array.from({ length: Math.floor(bounds.width / 10) }, (_, i) => (
-              <text key={i} x={bounds.left + i * 10 + 5} y={bounds.top - 1.4}>
+            {Array.from({ length: Math.floor(bounds.width / step) }, (_, i) => (
+              <text key={i} x={bounds.left + i * step + step / 2} y={bounds.top - 1.4}>
                 {String.fromCharCode(65 + i)}
               </text>
             ))}
-            {Array.from({ length: Math.floor(bounds.height / 10) }, (_, i) => (
-              <text key={i} x={bounds.left - 2.7} y={bounds.top + i * 10 + 6}>
+            {Array.from({ length: Math.floor(bounds.height / step) }, (_, i) => (
+              <text key={i} x={bounds.left - 2.7} y={bounds.top + i * step + step / 2 + 1}>
                 {i + 1}
               </text>
             ))}
@@ -166,10 +179,21 @@ function Plot({ record, tape, index }: { record: RecordBattle; tape: FieldTape; 
               />
             ),
           )}
+          {land?.places && (
+            <g fontFamily="Display" fontSize="3.6" fill="#b9d8b4" textAnchor="middle" opacity=".85">
+              {land.places
+                .filter((p) => bounds.contains(p, 6))
+                .map((p, i) => (
+                  <text key={i} x={p.x} y={p.y}>
+                    {p.name}
+                  </text>
+                ))}
+            </g>
+          )}
           {m.rescue ? (
             <>
               {[0, 1].map((i) => {
-                const p = beacon(m, i)
+                const p = plan.recovery?.beacons[i] ?? beacon(m, i)
                 return (
                   <path
                     key={i}

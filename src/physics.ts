@@ -19,7 +19,7 @@ import { traceAnatomy } from './anatomy'
 import { damageCover } from './destruction'
 import { removeSection, checkSupport } from './collapse'
 import { strikePlate } from './armor'
-import { storey, altitude, distance, sight, type Point, type Box, elevation } from './arena'
+import { fileBoxes, storey, altitude, distance, sight, type Point, type Box, elevation } from './arena'
 import { record, response, surface, type Surface } from './ballistics'
 import { weaponFamily, clamp } from './model'
 import { missing, tissuePath, bodyHit, eyeHeight, type Strike, type BodyStrike, type Limb } from './body'
@@ -35,13 +35,7 @@ import {
   woundControlRevision,
   woundDepthRevision,
 } from './wounds'
-import {
-  applyEyeHit,
-  keepsArmFight,
-  lastingRevision,
-  markUnnoticed,
-  recoverCrawler,
-} from './lasting'
+import { applyEyeHit, keepsArmFight, lastingRevision, markUnnoticed, recoverCrawler } from './lasting'
 import type { Battle, Unit, Round } from './sim'
 
 export type Impact = Point & {
@@ -290,8 +284,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     markUnnoticed(injury, armor ? 0 : amount * 95)
     if (injury.heldPain) u.pain = clamp(u.pain - injury.heldPain)
   }
-  if (b.revision >= lastingRevision)
-    applyEyeHit(u, part, hit.region, amount, armor, u.threatAngle)
+  if (b.revision >= lastingRevision) applyEyeHit(u, part, hit.region, amount, armor, u.threatAngle)
   if (b.revision >= woundDepthRevision) reopenDressed(u, part)
   recordInjury(b, u, injury, r)
   u.bleeding = b.revision >= woundDepthRevision ? remainingBleed(u) : u.bleeding + bleed
@@ -354,6 +347,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
 function revealWalls(b: Battle, house: Box, walls: Box[]) {
   if (b.revision >= 8) connectHouse(walls)
   b.boxes.splice(b.boxes.indexOf(house), 1, ...walls)
+  fileBoxes(b.boxes)
   b.dirty = true
   for (const unit of b.units) {
     if (unit.mind.shelter !== house) continue

@@ -1,3 +1,4 @@
+import type { Bounds } from './bounds'
 import { siteGround } from './siteGround'
 import { original } from './bounds'
 import { verge } from './wallDetail'
@@ -58,7 +59,7 @@ import { framing, type Camera } from './camera'
 export type { Camera } from './camera'
 
 type Ctx = CanvasRenderingContext2D
-const scaleY = 5 / 7
+export const scaleY = 5 / 7
 const earth = new Image()
 earth.src = '/art/terrain.webp'
 const scenery = new Image()
@@ -268,6 +269,74 @@ function structureShadow(g: Ctx, b: Box, map: Battle['terrain']) {
 }
 
 let cache: { signature: string; canvas: HTMLCanvasElement } | undefined
+// Shading reads the ground several million times. Measure it once every half
+// metre and blend between the samples.
+function heights(env: Environment) {
+  const { left, top, width, height } = env.bounds
+  const columns = Math.ceil(width * 2) + 6,
+    rows = Math.ceil(height * 2) + 6
+  const samples = new Float32Array(columns * rows)
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < columns; c++)
+      samples[r * columns + c] = elevation(env, left + c / 2, top + r / 2)
+  return (x: number, y: number) => {
+    const u = clamp((x - left) * 2, 0, columns - 2),
+      v = clamp((y - top) * 2, 0, rows - 2)
+    const c = Math.floor(u),
+      r = Math.floor(v)
+    const s = u - c,
+      t = v - r
+    const i = r * columns + c
+    return (
+      (samples[i] * (1 - s) + samples[i + 1] * s) * (1 - t) +
+      (samples[i + columns] * (1 - s) + samples[i + columns + 1] * s) * t
+    )
+  }
+}
+
+// Names of the landmarks on a surveyed field.
+function placeNames(
+  g: Ctx,
+  places: { name: string; x: number; y: number }[],
+  size: number,
+  project: (p: Point) => number,
+  avoid: Point[] = [],
+  edges?: Bounds,
+) {
+  // Move a name off a marker or another name. Leave it out if there is no room.
+  const taken = avoid.map((p) => {
+    const y = project(p)
+    return [p.x - size * 1.7, y - size * 1.7, p.x + size * 1.7, y + size * 1.7]
+  })
+  g.save()
+  g.setLineDash([])
+  g.font = '600 ' + size + 'px Terminal, monospace'
+  g.textAlign = 'center'
+  g.lineJoin = 'round'
+  g.lineWidth = size * 0.28
+  g.strokeStyle = '#0a1712c9'
+  g.fillStyle = '#e6e2c6d9'
+  for (const p of places) {
+    const half = g.measureText(p.name).width / 2 + size * 0.3
+    // Keep the whole name on the map.
+    const x = edges ? clamp(p.x, edges.left + half, edges.right - half) : p.x
+    if (edges && !edges.contains(p, size)) continue
+    const row = [0, -1.3, 1.3, -2.7, 2.7]
+      .map((n) => project(p) + n * size)
+      .find((y) =>
+        taken.every(
+          ([l, t, r, b]) => x + half < l || x - half > r || y + size * 0.25 < t || y - size * 0.85 > b,
+        ),
+      )
+    if (row == null) continue
+    const y = row
+    taken.push([x - half, y - size * 0.85, x + half, y + size * 0.25])
+    g.strokeText(p.name, x, y)
+    g.fillText(p.name, x, y)
+  }
+  g.restore()
+}
+
 function landscape(map: number, env?: Environment) {
   const grid = env?.bounds ?? original
   const signature = [
@@ -276,6 +345,7 @@ function landscape(map: number, env?: Environment) {
     env?.site,
     env?.field?.seed,
     env?.field?.tier,
+    env?.field?.ground,
     env?.field?.expanded,
     env?.field?.inherited,
   ].join('/')
@@ -284,12 +354,16 @@ function landscape(map: number, env?: Environment) {
   const top = grid.top * scaleY,
     height = grid.height * scaleY
   const canvas = document.createElement('canvas')
-  canvas.width = 2400
-  canvas.height = 1200
+  // Keep about fourteen pixels to the metre on the wide surveyed fields.
+  const surveyed = !!env?.field?.ground
+  const across = surveyed ? Math.min(3600, Math.round(width * 14)) : 2400
+  const down = surveyed ? Math.round((across * height) / width) : 1200
+  canvas.width = across
+  canvas.height = down
   const g = canvas.getContext('2d')!
   const rand = random(913 + map),
     boxes = env ? env.landmarks.slice() : arena(map)
-  g.scale(2400 / width, 1200 / height)
+  g.scale(across / width, down / height)
   g.translate(-left, -top)
   g.filter = [
     'saturate(73%) brightness(88%)',
@@ -301,20 +375,21 @@ function landscape(map: number, env?: Environment) {
   else if (earth.naturalWidth) g.drawImage(earth, left, top, width, height)
   g.filter = 'none'
   if (map === 2 || env) {
-    const shade = g.getImageData(0, 0, 2400, 1200)
+    const shade = g.getImageData(0, 0, across, down)
+    const rise = surveyed ? heights(env!) : (x: number, y: number) => elevation(env ?? map, x, y)
     const src = shade.data.slice()
     // Fill the span between projected samples. Fixed-height strips left rows
     // of unshaded terrain showing through the front faces of steep ridges.
     const rowsPerMetre = canvas.height / grid.height
     for (let x = 0; x < canvas.width; x++) {
       const east = left + (x * width) / canvas.width
-      let h = elevation(env ?? map, east, grid.top)
+      let h = rise(east, grid.top)
       let start = -Math.round(h * rowsPerMetre)
       for (let y = 0; y < canvas.height; y += 3) {
         const south = grid.top + y / rowsPerMetre
-        const slope = elevation(env ?? map, east + 1, south + 1) - h
+        const slope = rise(east + 1, south + 1) - h
         const light = clamp(1 - slope * 0.92, 0.35, 1.65)
-        h = elevation(env ?? map, east, grid.top + (y + 3) / rowsPerMetre)
+        h = rise(east, grid.top + (y + 3) / rowsPerMetre)
         const end = y + 3 - Math.round(h * rowsPerMetre)
         for (let row = Math.max(0, start); row < end; row++) {
           const sample = y + Math.floor(((row - start) * 3) / (end - start))
@@ -626,6 +701,8 @@ export function Preview({
       const west = grid.left + 7,
         east = grid.right - 7
       const y = 25 + (plan.route === 'North' ? -offset : plan.route === 'South' ? offset : 0)
+      if (env?.land?.places)
+        placeNames(g, env.land.places, grid.width * 0.0145, project, plan.operation?.stops, grid)
       const unknown = !!plan.mission.patrol && !identified && !plan.adversary
       const other = plan.adversary?.route ?? (identified ? plan.mission.patrol : undefined)
       const enemyY = 25 + (other === 'North' ? -offset : other === 'South' ? offset : 0)
@@ -634,7 +711,7 @@ export function Preview({
         const q = pickupPoint(plan.route)
         const pickupY = project(q)
         for (const i of convoy.keys()) {
-          const p = beacon(plan.mission, i)
+          const p = plan.recovery?.beacons[i] ?? beacon(plan.mission, i)
           line(g, '#ffc966', 0.35, p.x, project(p), q.x, pickupY)
           oval(g, '#ffc966', p.x, project(p), 1.4, 1.4)
         }
@@ -1398,6 +1475,16 @@ export function draw(
       overlay.setLineDash([])
       oval(overlay, '#91f5d2', other.x, screenY(b, other), 4 / scale, 4 / scale)
     }
+    const places = b.environment?.land?.places
+    // Names help from above. Up close they would only cover the fight.
+    if (places && !cinema && cam.zoom < 1.6)
+      placeNames(
+        overlay,
+        places,
+        11 / scale,
+        (p) => screenY(b, p),
+        b.plan.operation?.stops ?? [b.center],
+      )
     const window = b.plan.operation && !b.outcome ? missionWindow(b) : undefined
     const centerY = screenY(b, b.center)
     const edge = radius * scaleY

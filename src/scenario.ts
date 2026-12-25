@@ -11,6 +11,7 @@ import {
   normalizeSoldierName,
   currentRules,
   campaignRules,
+  surveyedFields,
   weapons,
   type Rules,
   temperaments,
@@ -29,7 +30,7 @@ import {
   type Force,
   type Coordination,
 } from './model'
-import { lifeline } from './lifeline'
+import { lifeline, planRecovery } from './lifeline'
 import { generateLooks, identity } from './wardrobe'
 import type { Placement } from './arena'
 import type { modes } from './ui'
@@ -399,10 +400,20 @@ export function fieldExercise(
   rules: Rules = campaignRules,
 ): Plan {
   const { map, seed } = base.mission
+  const surveyed = surveyedFields(rules)
+  // The two newest sites only exist on surveyed ground.
+  if (!surveyed && site > 3) site = 0
+  const ground = surveyed && site ? 1 : 0
   const plan: Plan = {
     ...base,
-    mission: { ...base.mission, site, location: maps[map][0], name: sites[map][site][0] },
-    field: fieldSpec(seed, map, tier, false, site, rules),
+    mission: {
+      ...base.mission,
+      site,
+      ...(ground ? { ground } : {}),
+      location: maps[map][0],
+      name: sites[map][site][0],
+    },
+    field: fieldSpec(seed, map, tier, false, site, rules, ground),
   }
   if (assignment && routeAssignments.includes(assignment)) {
     plan.elimination = false
@@ -410,6 +421,8 @@ export function fieldExercise(
     plan.mission.defend = orders[assignment].defend
     plan.mission.level = tier >= 5 ? 2 : tier >= 3 ? 1 : 0
     plan.operation = planOperation(plan)
+    const recovery = planRecovery(plan)
+    if (recovery) plan.recovery = recovery
   }
   return plan
 }

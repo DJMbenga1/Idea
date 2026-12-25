@@ -2,6 +2,8 @@ import { clear, distance, elevation, objective, type Box, type Point } from './a
 import { random, type Plan } from './model'
 import type { Task } from './operations'
 import { onRoute } from './siteTerrain'
+import type { Place } from './siteTerrain'
+import { inWater } from './battlefield'
 import { playable, terrainFor } from './terrain'
 
 export type Assignment = Exclude<Task, 'Search and rescue'>
@@ -97,11 +99,19 @@ const routes: Record<Assignment, RouteOrders> = {
 
 export type Stop = Point & { name: string; work: Work; seconds: number; landmark: string }
 export type CircleRole = 'contest' | 'defend' | 'attack'
+// Overrunning a stop takes the patrol this long alone, once your squad has had
+// a fair chance to get there.
+export const overrunSeconds = 20
+// Formations reach a stop at about 1.5 m/s, detours included. Every deadline on
+// a surveyed route comes from this one estimate.
+export const march = (metres: number) => Math.max(0, metres * 1.15 - 9) / 1.5
 export type Operation = {
   // Unversioned orders keep the original movement, pickup and radio rules on replay.
   // Revision 3 measures the walk to the checkpoint, including closed doors.
   // Revision 4 places each circle as a contest, a defence or an assault.
-  revision?: 2 | 3 | 4
+  // Revision 5 gives time to reach a stop, keeps work through a brief contest
+  // and pays for the stages that were finished.
+  revision?: 2 | 3 | 4 | 5
   task: Assignment
   stops: Stop[]
   limit: number
@@ -118,9 +128,24 @@ export const letters = ['A', 'B', 'C'] as const
 export const routeAssignments = Object.keys(routes) as Assignment[]
 export const conditionalStop = (op: Operation, index: number) =>
   (index === 1 && !!op.bypassBy) || (index === 2 && op.traffic?.twoCars === false)
-export const routeRisk = (op: Operation) => routes[op.task].risk
+// What still ends or costs the job once the short interruptions no longer do.
+const pacedRisk: Partial<Record<Assignment, string>> = {
+  'Supply drop': 'Cover the drop zone. The crates land after the beacon is lit.',
+  'Demolition raid': 'Once the charges are armed, get anyone to the western transport.',
+  'Convoy escort': 'Escort trucks east. Clearing pauses while the road is contested.',
+  'Facility protection': 'Guard the linemen. Repairs decay when nobody is there.',
+  'Village defense': 'Get to each stop before the patrol does.',
+  'VIP protection': 'If the leader falls, one deputy takes over for 20% less pay.',
+  'Signal hunt': 'Record 12s in all while the transmitter is on the air.',
+  Evacuation: 'Each bus that leaves is paid for. Boarding pauses under contest.',
+}
+export const routeRisk = (op: Operation, unpaid = false) =>
+  unpaid && pacedRoute(op) && op.task === 'VIP protection'
+    ? 'If the leader falls, one deputy takes over.'
+    : (pacedRoute(op) && pacedRisk[op.task]) || routes[op.task].risk
 export const surveyedRoute = (revision?: number) => (revision ?? 0) >= 3
 export const fairCircles = (revision?: number) => (revision ?? 0) >= 4
+export const pacedRoute = (op?: Operation) => (op?.revision ?? 0) >= 5
 // Opening patrols contest a middle circle. Standard defence holds the western
 // circle. Checkpoint contracts keep the defend flag from the signed mission.
 export function circleRole(plan: Plan): CircleRole | undefined {
@@ -138,7 +163,10 @@ export function circleBrief(plan: Plan) {
   if (!role) return ''
   if (plan.operation && fairCircles(plan.operation.revision) && role === 'attack')
     return 'The patrol holds the circles. Clear each stop. They win by stopping the squad.'
-  if (role === 'defend') return 'Hold each circle. The patrol wins after 12s alone.'
+  if (role === 'defend')
+    return (
+      'Hold each circle. The patrol wins after ' + (pacedRoute(plan.operation) ? 20 : 12) + 's alone.'
+    )
   if (role === 'contest') return 'Hold the middle circle alone, or defeat the other team.'
   return 'The patrol wins after 12s alone.'
 }
@@ -208,6 +236,7 @@ function survey(plan: Plan) {
     const { x, y } = p
     const local = nearby(x, y)
     if (x < 20 || !bounds.contains(p, 10) || !clear(local, p, p, 0, 1.4)) continue
+    if (inWater(land, p, 2.5)) continue
     const road = land ? onRoute(land, { x, y, w: 0, d: 0 }) : Math.abs(y - 35) < 3
     const rail = land?.rails.some((v) => Math.abs(v - y) <= 2)
     const high = elevation({ map, site, banks }, x, y)
@@ -224,10 +253,12 @@ function survey(plan: Plan) {
             : cover
               ? 'Cover'
               : 'Open ground'
+    const place = land?.places?.find((q) => distance(p, q) < q.radius * 0.6)
     points.push({
       x,
       y,
-      landmark,
+      landmark: place?.name ?? landmark,
+      place,
       value: {
         highway: (main ? onRoute(main, { x, y, w: 0, d: 0 }, 0.75) : road) ? 80 : 0,
         clearing: clear(local, p, p, 0, 7) ? 24 : cover ? 0 : 10,
@@ -239,6 +270,17 @@ function survey(plan: Plan) {
     })
   }
   return points
+}
+
+// What a stop's ground looks like on a surveyed battlefield. A school belongs
+// in a village, a lookout on a hill and a film canister in the woods.
+const settings: Record<Ground, Place['kind'][]> = {
+  road: ['checkpoint', 'hamlet', 'freight'],
+  shelter: ['hamlet', 'chapel', 'compound', 'farm', 'sawmill'],
+  ridge: ['hill', 'boulders', 'quarry', 'chapel'],
+  cover: ['ruin', 'wood', 'orchard', 'freight', 'quarry', 'boulders', 'gardens'],
+  clearing: ['farm', 'orchard', 'gardens', 'quarry'],
+  highway: ['checkpoint'],
 }
 
 // Freeze all options at signing. Positioning, squad changes and replay must
@@ -268,6 +310,36 @@ export function planOperation(plan: Plan): Operation | undefined {
   const eastKeep = hold ? 40 : 24
   const points = survey(plan)
   const stops: Stop[] = []
+  // On surveyed ground the route goes where the landmarks are. Defenders walk a
+  // short way to the first circle and the patrol has the longer approach. An
+  // attack crosses the field in legs of similar length.
+  function visit(order: Order, target: Point, lo: number, hi: number, [near, far] = [36, 62]) {
+    const [name, ground, work, seconds] = order
+    const previous = stops.at(-1)
+    const from = previous ?? { x: 12, y: 35 }
+    const reachable = points.filter((p) => stops.every((s) => distance(s, p) >= 30))
+    const inside = reachable.filter((p) => p.x >= lo && p.x <= hi)
+    let best = -Infinity,
+      pick
+    for (const p of inside.length ? inside : reachable) {
+      const walk = distance(from, p)
+      const fits = p.place && settings[ground].includes(p.place.kind)
+      const score =
+        p.value[ground] * 0.6 +
+        (fits ? 30 : p.place ? 9 : 0) -
+        distance(p, target) * 0.36 -
+        Math.max(0, near - walk) * 1.3 -
+        Math.max(0, walk - far) * 1.1 +
+        rng() * 12
+      if (score > best) {
+        best = score
+        pick = p
+      }
+    }
+    if (!pick) throw new Error('No reachable ground for ' + name)
+    const { x, y, landmark } = pick
+    stops.push({ x, y, landmark, name, work, seconds })
+  }
   function add(order: Order, target: Point, lo: number, hi: number) {
     const [name, ground, work, seconds] = order
     const previous = stops.at(-1)
@@ -319,7 +391,46 @@ export function planOperation(plan: Plan): Operation | undefined {
     const landmark = ground === 'highway' && pick.value.highway ? 'Road' : pick.landmark
     stops.push({ x, y, landmark, name, work, seconds })
   }
-  if (roadblock) {
+  if (field.ground) {
+    const away = side * height * (0.12 + rng() * 0.2)
+    const back = (rng() < 0.7 ? -side : side) * height * (0.08 + rng() * 0.22)
+    const near = { x: 30, y: 35 + away * 0.6 },
+      middle = { x: 56 + rng() * 10, y: 35 + away },
+      deep = { x: 84 + tier * 2, y: 35 + back }
+    if (roadblock) {
+      const east = { x: 84 + tier * 2 + rng() * 10, y: 35 },
+        west = { x: 36 + rng() * 12, y: 35 }
+      const road = points.filter((p) => p.value.highway).map((p) => p.x)
+      const span = [Math.min(...road), Math.max(...road)]
+      visit(diversion, east, Math.min(76, span[1] - 8), 108 + tier * 2, [0, 200])
+      visit(last, west, Math.max(24, span[0]), 58, [40, 70])
+      visit(first, { x: 58, y: 35 + away * 1.4 }, 44, 74, [34, 58])
+      stops.unshift(stops.pop()!)
+    } else if (hold) {
+      visit(first, near, 22, 44, [12, 26])
+      if (extended || optional) visit(diversion, { x: 60, y: 35 + back }, 42, 80, [34, 52])
+      visit(
+        last,
+        convoy ? { x: 74, y: 35 + away * 0.5 } : { x: stops.length > 1 ? 52 : 62, y: 35 + away },
+        convoy ? 50 : 36,
+        convoy ? 90 : 86,
+        [34, 54],
+      )
+    } else if (west) {
+      // Go in, do the work deep on their side of the field and come home.
+      if (raid && extended) visit(first, middle, 46, 74, [34, 58])
+      visit(raid ? diversion : first, raid ? middle : { ...middle, x: 72 }, 52, 96, [34, 66])
+      if (!raid && (extended || optional)) visit(diversion, { x: 52, y: 35 + back }, 36, 76, [30, 48])
+      visit(last, { x: 27, y: 35 + back * 0.6 }, 20, 38, [34, 60])
+    } else {
+      visit(first, middle, 46, 74, [36, 58])
+      if (extended || optional) visit(diversion, deep, 62, 104 + tier * 2, [34, 54])
+      visit(last, stops.length > 1 ? { x: 92 + tier * 2, y: 35 + away } : deep, 58, right - 24, [
+        34,
+        task === 'Reconnaissance' ? 66 : 54,
+      ])
+    }
+  } else if (roadblock) {
     // Choose both roadblocks first so the observation post must be off the road.
     add(diversion, { x: 81 + tier, y: 35 }, 80, 95 + tier)
     add(last, { x: 34, y: 35 }, 29, 50)
@@ -362,6 +473,36 @@ export function planOperation(plan: Plan): Operation | undefined {
   const work = stops.reduce((n, p) => n + p.seconds, 0)
   const limit = 5 * Math.ceil((56 + work + length * 0.63) / 5)
   const finalDistance = distance(stops.at(-2)!, stops.at(-1)!)
+  if (field.ground) {
+    const start = { x: 12, y: 35 }
+    return {
+      revision: 5,
+      task,
+      stops,
+      limit,
+      ...(optional
+        ? { bypassBy: 5 * Math.ceil((march(distance(start, stops[0])) + stops[0].seconds + 14) / 5) }
+        : {}),
+      ...(raid ? { extractionSeconds: 5 * Math.ceil((march(finalDistance) + 24) / 5) } : {}),
+      ...(roadblock
+        ? {
+            traffic: {
+              twoCars: major,
+              travel: [
+                Math.ceil(march(distance(stops[0], stops[1])) + 18),
+                Math.ceil(march(finalDistance) + 16),
+              ] as [number, number],
+            },
+          }
+        : {}),
+      ...(hunt
+        ? { signal: { delay: Math.ceil(march(finalDistance)) + 4, length: 7, gap: 5, count: 5 } }
+        : {}),
+      ...(task === 'Supply drop'
+        ? { flightSeconds: Math.max(21, Math.ceil(march(finalDistance)) + 5) }
+        : {}),
+    }
+  }
   return {
     revision: 4,
     task,

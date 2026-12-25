@@ -47,6 +47,7 @@ import {
   campaignRules,
   openBattles,
   soldierRole,
+  surveyedFields,
   warfareRules,
   warfareVersions,
   livingRules,
@@ -93,7 +94,6 @@ import {
   type Setup,
   teamName,
   slot,
-  defaults,
   medicDrill,
   rallyDrill,
   rescueDrill,
@@ -110,7 +110,7 @@ import {
 } from './scenario'
 import { tendencies } from './temperament'
 import { personalities } from './judgment'
-import { readPlayground, writePlayground, type PlaygroundSetup } from './playgroundSave'
+import { opening, readPlayground, writePlayground, type PlaygroundSetup } from './playgroundSave'
 function randomSeed() {
   return Math.floor(Math.random() * 999999) + 1
 }
@@ -960,11 +960,11 @@ function Terrain({
   const [notice, hint] = useState('')
   const placed = plan.placements ?? []
   const map = plan.mission.map
-  const { boxes, banks } = terrainFor(plan, !!plan.conditions)
+  const { boxes, banks, land } = terrainFor(plan, !!plan.conditions)
   const terrain = plan.conditions ? { map, banks, site: plan.mission.site } : map
   const bounds = playable(plan)
   const accepts = (p: Placement) =>
-    plan.field ? canBuild(boxes, piece(p), plan) : fits(boxes, piece(p))
+    plan.field ? canBuild(boxes, piece(p), plan, land) : fits(boxes, piece(p))
   function position(e: MouseEvent<HTMLDivElement>): Placement {
     const rect = e.currentTarget.getBoundingClientRect()
     const x = Math.round(bounds.left + ((e.clientX - rect.left) / rect.width) * bounds.width)
@@ -1603,7 +1603,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
         </button>
         <span className="spacer" />
         {!result && (
-          <button className="text" onClick={() => preset(defaults(daylight))}>
+          <button className="text" onClick={() => preset(opening())}>
             <RefreshCw size={14} />
             Reset setup
           </button>
@@ -1732,14 +1732,28 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   id="simulation"
                   value={version}
                   onChange={(e) => {
+                    const next = e.target.value as Rules
+                    // Leaving the surveyed rules returns to an original site, and
+                    // coming back picks surveyed ground again.
+                    const from = surveyedFields(version),
+                      to = surveyedFields(next)
+                    const picked = setup.site ?? 0
+                    const site =
+                      from && !to && (picked === 1 || picked > 3)
+                        ? 0
+                        : !from && to && !picked
+                          ? 1
+                          : undefined
                     update({
-                      simulation: e.target.value as Rules,
+                      simulation: next,
+                      ...(site == null ? {} : { site: site as Site }),
                       conditions: setup.conditions ?? daylight,
                       placements: [],
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} · Grenade blasts</option>
+                  <option value={campaignRules}>v{campaignRules} · Surveyed ground</option>
+                  <option value="0.39.0">v0.39.0 · Grenade blasts</option>
                   <option value="0.38.0">v0.38.0 · Human-like battlefield</option>
                   <option value="0.37.0">v0.37.0 · Lasting wounds</option>
                   <option value="0.36.0">v0.36.0 · Manner in the field</option>
@@ -1821,11 +1835,13 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                       value={setup.site ?? 0}
                       onChange={(e) => update({ site: +e.target.value as Site, placements: [] })}
                     >
-                      {sites[setup.map].map(([name, description], i) => (
-                        <option key={name} value={i} title={description}>
-                          {name}
-                        </option>
-                      ))}
+                      {sites[setup.map]
+                        .slice(0, surveyedFields(version) ? 6 : 4)
+                        .map(([name, description], i) => (
+                          <option key={name} value={i} title={description}>
+                            {name}
+                          </option>
+                        ))}
                     </select>
                   </>
                 )}
@@ -1863,7 +1879,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                 )}
                 {plan.operation ? (
                   <p>
-                    {routeRisk(plan.operation)} {circleBrief(plan)}
+                    {routeRisk(plan.operation, true)} {circleBrief(plan)}
                   </p>
                 ) : (
                   <>

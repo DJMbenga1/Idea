@@ -13,6 +13,7 @@ import {
   type Stair,
 } from './arena'
 import { note } from './psychology'
+import { inWater } from './battlefield'
 import { onRoute, type Landscape } from './siteTerrain'
 import { playable, terrainFor } from './terrain'
 import { fieldBounds, original, type Bounds } from './bounds'
@@ -21,26 +22,59 @@ import { flareAt, flareLight, type Flare } from './flare'
 import { damageCover } from './destruction'
 import { restoreSector } from './sector'
 import { interiors } from './buildings'
-import { clamp, random, type Conditions, type Mission, type Plan, type Ruin, type Wind } from './model'
+import {
+  clamp,
+  dealer,
+  random,
+  type Conditions,
+  type Mission,
+  type Plan,
+  type Ruin,
+  type Wind,
+} from './model'
 import type { Battle, Unit } from './sim'
 
 export const daylight: Conditions = { light: 'Day', weather: 'Clear' }
 
 export function forecast(m: Mission): Conditions {
-  const rand = random(m.seed ^ Math.imul(m.day, 19343))
+  // Orders without the new signature keep the weather already printed on them.
+  const rand = m.sky ? dealer(m.seed, m.day, 0x3a1f77).rng : random(m.seed ^ Math.imul(m.day, 19343))
   const hour = rand(),
     weather = rand()
-  const initial = weather < 0.5 ? 'Clear' : weather < 0.8 ? 'Rain' : 'Fog'
+  const foul = m.twist === 'Bad weather'
+  const initial = foul
+    ? weather < 0.6
+      ? 'Rain'
+      : 'Fog'
+    : weather < 0.5
+      ? 'Clear'
+      : weather < 0.8
+        ? 'Rain'
+        : 'Fog'
   const wind = windNames[Math.floor(rand() * windNames.length)]
   const next = weathers.filter((w) => w !== initial)
-  return {
-    light: m.blackout ? 'Night' : hour < 0.48 ? 'Day' : hour < 0.72 ? 'Dusk' : 'Night',
-    weather: initial,
-    wind,
-    ...(rand() < 0.5
-      ? { front: { weather: next[Math.floor(rand() * next.length)], start: rand() < 0.5 ? 5 : 10 } }
-      : {}),
-  }
+  const light =
+    m.blackout || m.twist === 'Night move'
+      ? 'Night'
+      : hour < 0.48
+        ? 'Day'
+        : hour < 0.72
+          ? 'Dusk'
+          : 'Night'
+  if (rand() >= 0.5) return { light, weather: initial, wind }
+  const coming = next[Math.floor(rand() * next.length)]
+  const roll = rand()
+  // A signed forecast turns once the squad is committed. A rescue is over
+  // sooner, so its weather has to arrive while the casualties are still out.
+  const start = !m.sky
+    ? roll < 0.5
+      ? 5
+      : 10
+    : m.rescue
+      ? 20 + 10 * Math.floor(roll * 3)
+      : 40 + 10 * Math.floor(roll * 8)
+  if (foul) return { light, weather: initial, wind }
+  return { light, weather: initial, wind, front: { weather: coming, start } }
 }
 
 type Brush = Point & { radius: number }
@@ -147,37 +181,26 @@ export class Environment {
     this.windStep = x + y * grid.width
     // Vegetation belongs to the terrain, independent of team and combat RNG.
     const rand = random(plan.field?.seed ?? map + 51439)
-    const extent = plan.field ? fieldBounds(map, 6, plan.field.expanded) : grid
+    const surveyed = !!plan.field?.ground
+    const extent = plan.field ? fieldBounds(map, 6, plan.field.expanded, surveyed) : grid
     const scale = plan.field?.expanded ? extent.area / fieldBounds(map, 6).area : 1
-    const density = this.site ? [1, 0.8, 0.6, 1.45][this.site] : 1
+    const density = this.site ? [1, 0.8, 0.6, 1.45, 1, 0.9][this.site] : 1
     for (let i = 0; i < [45, 21, 258, 12][map] * (plan.field ? 2.55 : 1) * density * scale; i++) {
       const x = extent.left + 2 + rand() * (extent.width - 4),
         y = extent.top + 2 + rand() * (extent.height - 4),
         radius = 1.3 + rand() * 2
       if (
         !grid.contains({ x, y }, 0) ||
+        inWater(land, { x, y }, radius * 0.5) ||
         this.homes.some((h) => inside(h, { x, y }, -radius)) ||
         (land
           ? onRoute(land, { x, y, w: 0, d: 0 }, radius * 0.7)
           : map === 3 && x > 19 && x < 81 && y > 20 && y < 50)
       )
         continue
-      this.brush.push({ x, y, radius })
-      for (
-        let j = Math.max(grid.top, Math.floor(y - radius));
-        j < Math.min(grid.bottom, y + radius);
-        j++
-      )
-        for (
-          let k = Math.max(grid.left, Math.floor(x - radius));
-          k < Math.min(grid.right, x + radius);
-          k++
-        ) {
-          const r = Math.hypot(k + 0.5 - x, j + 0.5 - y) / radius
-          if (r < 1)
-            this.foliage[cell(k, j, grid)] = Math.min(1, this.foliage[cell(k, j, grid)] + 1 - r * r)
-        }
+      this.plant({ x, y, radius })
     }
+    for (const p of land?.thickets ?? []) if (grid.contains(p, p.radius)) this.plant(p)
     for (const home of this.homes) {
       const lamp = {
         home,
@@ -191,13 +214,33 @@ export class Environment {
     }
     this.changed()
     if (map === 3 || map === 1) {
-      this.yard = [38, 62].map((x) => ({ x, y: 35, radius: 12, strength: 0.95 }))
+      // On surveyed ground the masts stand at the two works nearest the middle.
+      const works = land?.places
+        ?.filter((p) => !['wood', 'hill', 'quarry', 'boulders'].includes(p.kind))
+        .toSorted((a, b) => distance(a, { x: 50, y: 35 }) - distance(b, { x: 50, y: 35 }))
+      const masts = works?.length ? works.slice(0, 2) : [38, 62].map((x) => ({ x, y: 35 }))
+      this.yard = masts.map(({ x, y }) => ({ x, y, radius: 12, strength: 0.95 }))
       this.lights.push(...this.yard)
     }
     if (plan.mission.blackout?.circuit === 'Hall') {
       const center = { x: 50, y: 35 }
       this.standby = this.lights.toSorted((a, b) => distance(a, center) - distance(b, center))[0]?.home
     }
+  }
+  // Grow one bush over the foliage samples used by sight and movement.
+  private plant({ x, y, radius }: Brush) {
+    const grid = this.bounds
+    this.brush.push({ x, y, radius })
+    for (let j = Math.max(grid.top, Math.floor(y - radius)); j < Math.min(grid.bottom, y + radius); j++)
+      for (
+        let k = Math.max(grid.left, Math.floor(x - radius));
+        k < Math.min(grid.right, x + radius);
+        k++
+      ) {
+        const r = Math.hypot(k + 0.5 - x, j + 0.5 - y) / radius
+        if (r < 1)
+          this.foliage[cell(k, j, grid)] = Math.min(1, this.foliage[cell(k, j, grid)] + 1 - r * r)
+      }
   }
   cutPower(circuit: NonNullable<Mission['blackout']>['circuit']) {
     this.lights = this.lights.filter((lamp) =>
@@ -305,8 +348,10 @@ export class Environment {
     if (mix >= 1) return front.weather
     return weather + ' → ' + front.weather + ' ' + Math.round(mix * 100) + '%'
   }
+  // Wading is slow and offers no shelter. The planner prefers a crossing.
   pace(p: Point) {
-    return (1 - 0.13 * this.exposedRain(p)) * (1 - this.density(p) * 0.32)
+    const wading = !p.lift && inWater(this.land, p) ? 0.42 : 1
+    return wading * (1 - 0.13 * this.exposedRain(p)) * (1 - this.density(p) * 0.32)
   }
   // Integrate obscurants along the actual sloped eye ray. A distant
   // observer above a hedge can still lose a crouching target inside it.

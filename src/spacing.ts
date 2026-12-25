@@ -208,6 +208,8 @@ export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number
     if (alt) return alt
   }
   if (free(next)) return next
+  // People carrying a casualty squeeze past teammates who stand in a narrow gap.
+  if (b.revision >= 65 && u.drag && wait > 0.5) return next
   // If the assigned stop is occupied, settle alongside it. Never move
   // the objective, the aid point or the route belonging to another soldier.
   if (
@@ -252,6 +254,8 @@ export function spacedStep(b: Battle, u: Unit, p: Point, d: number, step: number
     const detour = new Paths(
       [...b.boxes, { kind: 'stone', x: mate.x - 0.18, y: mate.y - 0.18, w: 0.36, d: 0.36, h: 1 }],
       b.paths.stairs,
+      undefined,
+      b.environment?.field?.ground ? { water: b.environment.land!.water } : undefined,
     )
     const path = detour.find(u, u.path.at(-1)!)
     if (path.length) u.path = path

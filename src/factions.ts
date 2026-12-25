@@ -1,4 +1,4 @@
-import type { Mission } from './model'
+import { finalCap, patrolCap, type Mission } from './model'
 
 export const factions = ['USA', 'Drevnik', 'USSR'] as const
 export type Faction = (typeof factions)[number]
@@ -20,12 +20,13 @@ export const groups = {
   USSR: { label: 'Soviet Army', backer: 'USSR' },
 } as const
 export type Opponent = keyof typeof groups
-const targets = {
+export const targets = {
   USA: ['Workers’ Front', 'Vympel', 'Civil Guard'],
   USSR: ['Home Guard', 'Northstar', 'Civil Guard'],
   Drevnik: ['Vympel', 'Northstar', 'Red Hand', 'Free Orna', 'Workers’ Front', 'Home Guard'],
 } as const
 
+// The opening day only. Later boards draw from the company's own seed.
 export function opposition(client: Faction, day: number, level: number): Opponent {
   const pool = targets[client]
   return pool[(day - 1 + level) % pool.length]
@@ -75,5 +76,7 @@ export function resistance(m: Mission, balance: Balance): Mission {
   const gap = Math.max(...factions.map((f) => balance[f])) - balance[side]
   if (gap <= 0) return m
   const extra = gap >= 0.6 ? 2 : gap >= 0.3 ? 1 : 0
-  return { ...m, resistance: gap, count: Math.min(14, m.count + extra) }
+  // Final operations are already reduced by every friendly district.
+  const cap = Math.max(m.count, m.finale ? finalCap : patrolCap)
+  return { ...m, resistance: gap, count: Math.min(cap, m.count + extra) }
 }

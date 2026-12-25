@@ -1,3 +1,4 @@
+import { marchingEffort } from './momentum'
 import { footfall } from './footfalls'
 import { checkBump } from './attention'
 import { edge } from './attributes'
@@ -114,6 +115,10 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
     (p && !clear(b.boxes, q, p, 0, 0.38))
   ) {
     v.x = v.y = 0
+    // A detour or a cut corner can leave the next leg grazing a wall. Plan again
+    // from here instead of standing there until the order changes.
+    if (b.revision >= 65 && p && u.path[0] === p && Math.floor(b.time) > Math.floor(b.time - dt))
+      if (!clear(b.boxes, u, p, 0, 0.38)) u.path = []
     return
   }
   const blocker = b.units.find(
@@ -144,6 +149,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   const march = u.preparation?.pace
   const effort =
     (march === 'Conserve' ? 0.7 : march === 'Hustle' ? 1.3 : 1) *
+    marchingEffort(b, u) *
     (step * 0.45 + climb * 1.9 + change * fraction * 0.056) *
     (1 + load * 0.045) *
     (1 - edge(u.s, 'Stamina') * 0.024) *
@@ -170,5 +176,9 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   footfall(b, u, step)
   u.moving = true
   u.movingTime += dt
-  if (p && u.path[0] === p && distance(u, p) <= (b.environment ? 0.08 : 0.001)) u.path.shift()
+  if (p && u.path[0] === p && distance(u, p) <= (b.environment ? 0.08 : 0.001)) {
+    // Take the corner exactly when the next leg only just clears it.
+    const onward = u.path[1]
+    if (b.revision < 65 || !onward || onward.lift || clear(b.boxes, u, onward, 0, 0.38)) u.path.shift()
+  }
 }

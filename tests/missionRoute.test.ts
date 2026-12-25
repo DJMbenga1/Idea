@@ -30,6 +30,7 @@ import { Battle, hz, limit, resume, tick, type Unit } from '../src/sim'
 import { onRoute } from '../src/siteTerrain'
 import { terrainFor } from '../src/terrain'
 import { fieldImpact } from '../src/world'
+import signedPatrols from './signedPatrols.json' with { type: 'json' }
 
 const standing = { start: 'Advance', route: 'Center', reserve: 0 } as const
 function draft(task: Operation['task'], changes: Partial<Mission> = {}, seed = 1337) {
@@ -101,7 +102,12 @@ test('new routes keep defence circles off the patrol edge and assault circles ou
 
 test('circle briefings name the contest, defence and assault rules', () => {
   const c = createCompany(1)
-  const capture = campaignPlan(c, offers(c).find((m) => !m.task && !m.defend)!, c.team, standing)
+  const capture = campaignPlan(
+    c,
+    offers(c).find((m) => !m.task && !m.defend)!,
+    c.team,
+    standing,
+  )
   assert.equal(circleRole(capture), 'contest')
   assert.equal(circleBrief(capture), 'Hold the middle circle alone, or defeat the other team.')
   const defence = draft('Facility protection')
@@ -115,15 +121,27 @@ test('circle briefings name the contest, defence and assault rules', () => {
 
 test('an assault patrol holding a circle does not take the mission, while defence still falls', () => {
   const assault = routed('Reconnaissance')
-  occupy(assault, 12, assault.units.find((u) => u.side)!)
+  occupy(
+    assault,
+    12,
+    assault.units.find((u) => u.side)!,
+  )
   assert.equal(assault.outcome, undefined)
   const defence = routed('Facility protection')
-  occupy(defence, 12, defence.units.find((u) => u.side)!)
+  occupy(
+    defence,
+    12,
+    defence.units.find((u) => u.side)!,
+  )
   assert.equal(defence.outcome, 'Defeated')
   const signed = draft('Reconnaissance')
   signed.operation!.revision = 3
   const old = new Battle(signed)
-  occupy(old, 12, old.units.find((u) => u.side)!)
+  occupy(
+    old,
+    12,
+    old.units.find((u) => u.side)!,
+  )
   assert.equal(old.outcome, 'Defeated')
 })
 
@@ -507,8 +525,7 @@ test('checkpoint defenders avoid positions isolated from the bus by a wall', () 
     { x: stop.x + 4, y: stop.y },
     { x: stop.x - 4, y: stop.y },
   ].find(
-    (p) =>
-      b.bounds.contains(p, 1) && clear(b.boxes, p, p, 0, 0.45) && clear(b.boxes, p, stop, 0, 0.45),
+    (p) => b.bounds.contains(p, 1) && clear(b.boxes, p, p, 0, 0.45) && clear(b.boxes, p, stop, 0, 0.45),
   )
   assert.ok(slot)
   // The slot itself is open, but the wall cuts it off from the bus.
@@ -935,7 +952,7 @@ for (const [rules, cases] of [
     campaignRules,
     [
       [1, 4, 'Demolition raid'],
-      [6, 6, 'Supply drop'],
+      [2, 10, 'Supply drop'],
       [8, 13, 'Signal hunt'],
       [3, 11, 'Road interception'],
     ],
@@ -945,16 +962,20 @@ for (const [rules, cases] of [
     for (const [seed, day, task] of cases) {
       const c = createCompany(seed)
       while (c.day < day) advance(c)
-      const m = offers(c).find((m) => m.task === task && !m.level)!
+      // These orders were signed on the calendar before 0.40.0, on ground without a survey.
+      // The current supply drop comes from today's register instead. On the older route the
+      // patrol takes the landing zone before the squad can walk there.
+      const today = rules === campaignRules && task === 'Supply drop'
+      const m = today
+        ? offers(c).find((o) => o.task === task && !o.level)!
+        : (signedPatrols[`${seed}/${day}` as keyof typeof signedPatrols] as Mission)
+      assert.equal(m.task, task)
       const p = campaignPlan(c, m, c.team, standing, rules)
       if (rules === '0.10.0') delete p.operation!.revision
       const a = p.operation!.stops[0]
-      // The fair-circle supply drop is a close fight on the usual start.
-      // One metre east still wins on the current rules and replays cleanly.
-      const shift = rules === campaignRules && task === 'Supply drop' ? 1 : 0
       p.field.positions = [
-        { x: 15 + shift, y: a.y - 2 },
-        { x: 15 + shift, y: a.y + 2 },
+        { x: 15, y: a.y - 2 },
+        { x: 15, y: a.y + 2 },
       ]
       const b = new Battle(p, rules)
       for (const [i, point] of p.field.positions.entries()) {

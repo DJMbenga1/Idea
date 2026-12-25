@@ -282,8 +282,21 @@ export function assess(b: Battle, u: Unit) {
         }
         if (!clear(b.boxes, approach, mate, 0.1)) approach = { x: mate.x, y: mate.y, lift: mate.lift }
       }
-      if (crew && (!clear(b.boxes, approach, mate, 0, 0.36) || !b.paths.find(u, approach).length))
-        continue
+      const usable = (p: Point) => clear(b.boxes, p, mate, 0, 0.36) && b.paths.find(u, p).length > 0
+      if (crew && !usable(approach)) {
+        // A wall to the west of the casualty must not leave them untreated.
+        const { x, y } = mate
+        const other =
+          b.revision >= 65 &&
+          [
+            { x, y: y - 1.04 },
+            { x, y: y + 1.04 },
+            { x: x + 1.04, y },
+            { x, y },
+          ].find(usable)
+        if (!other) continue
+        approach = other
+      }
       score = urgency
       drag = undefined
       patient = mate

@@ -44,7 +44,8 @@ function start(c: Company, rules: Rules = campaignRules) {
   const plan = structuredClone(
     campaignPlan(
       c,
-      offers(c)[0],
+      // A rescue brings its own casualties, and forbids leaving them.
+      offers(c).find((m) => !m.rescue)!,
       c.team,
       {
         route: 'Center',

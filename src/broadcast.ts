@@ -152,7 +152,7 @@ export function morning(c: Company) {
       name +
       ', day two. ' +
       task +
-      ' is due today. Resting breaks the agreement.'
+      ' is due today. Resting or taking other work breaks the agreement.'
     )
   }
   if (c.day === 1) return 'Foreign-backed militias clash along the Orna. Drevnik wants its roads back.'
@@ -246,15 +246,6 @@ export function transmissions(c: Company, preset: Preset): Transmission[] {
   }
   const client = preset === 1 ? 'USA' : preset === 2 ? 'USSR' : 'Drevnik'
   const offers = contracts(c).filter((m) => m.client === client)
-  if (!offers.length)
-    return [
-      {
-        map: w.commitment!.map,
-        title: 'No orders today',
-        detail: w.commitment!.name + ' · Other work resumes tomorrow.',
-        ...recording(preset, 'Waiting'),
-      },
-    ]
   const calls: Transmission[] = offers.map((order) => ({
     map: order.map,
     order,
@@ -265,10 +256,11 @@ export function transmissions(c: Company, preset: Preset): Transmission[] {
       strengthLabel(order, sourceFor(c, order)) +
       ' hostiles · ' +
       order.enemy +
-      (order.stage ? ' · Day ' + order.stage + '/2' : ''),
+      (order.stage ? ' · Day ' + order.stage + '/2' : '') +
+      (order.stage === 2 ? ' · Due today' : ''),
     ...recording(preset, order.task ?? 'Capture'),
   }))
-  if (client === 'USA' && !c.lifeline && !w.commitment) {
+  if (client === 'USA' && !c.lifeline) {
     const order = lifeline(c.day, c.seed, c.standing.USA, c.management.influence)
     calls.push({
       order,

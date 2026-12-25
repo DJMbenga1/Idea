@@ -1,3 +1,4 @@
+import { searching } from './momentum'
 import type { Post, WatchReport } from './perimeter'
 import { observeAllies, personalPriority, threatenedAlly, type Ally, type Watch } from './temperament'
 import { combatRole, targetFactors, type Suppression } from './combatRoles'
@@ -37,7 +38,7 @@ import {
   type Bias,
 } from './psychology'
 export { experience, reaction, note, type Entry } from './psychology'
-import { altitude, clear, distance, sight, type Box, type Point } from './arena'
+import { altitude, clear, distance, radius, sight, type Box, type Point } from './arena'
 import { eyeHeight, aimHeight, gaze } from './body'
 import { weaponFamily, clamp, last } from './model'
 import type { Battle, Unit } from './sim'
@@ -215,9 +216,7 @@ export function senses(u: Unit) {
   const dark = blinded(u)
   return {
     half: half * (1 - tunnelVision(u) * 0.58) * (dark ? 0.42 : 1 - sight * 0.38),
-    range: dark
-      ? 5
-      : Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22) * (1 - sight * 0.46),
+    range: dark ? 5 : Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22) * (1 - sight * 0.46),
   }
 }
 function facing(u: Unit, p: Point, d: number, angle = gaze(u)) {
@@ -423,10 +422,7 @@ export function hear(b: Battle, shooter: Unit) {
     if (
       (path?.shotCost ?? d) >
       (b.revision >= lastingRevision
-        ? hearReach(
-            u,
-            (!path && muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1 - masked * 13,
-          )
+        ? hearReach(u, (!path && muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1 - masked * 13)
         : (!path && muffled ? 26 : 42) + u.s.stats.Awareness - u.stress * 0.1 - masked * 13)
     )
       continue
@@ -565,8 +561,7 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
     return false
   if (b.revision >= lastingRevision) {
     const eyes = sightOf(u)
-    const side =
-      ((v.x - u.x) * -Math.sin(gaze(u)) + (v.y - u.y) * Math.cos(gaze(u))) / Math.max(0.01, d)
+    const side = ((v.x - u.x) * -Math.sin(gaze(u)) + (v.y - u.y) * Math.cos(gaze(u))) / Math.max(0.01, d)
     const blocked = side >= 0 ? eyes.left : eyes.right
     if (blocked >= 0.72 && d > 4) return false
     if (blocked >= 0.35 && d > range * (1 - blocked * 0.42)) return false
@@ -579,13 +574,15 @@ function identify(b: Battle, u: Unit, v: Unit, known: Contact | undefined) {
   const checking = u.mind.recheck && distance(u.mind.recheck, v) < 8
   const visibility =
     visibleFraction(b, u, v, eyeHeight(u, now), eyeHeight(v, now)) * smokeBetween(b, u, v)
-  const reach =
+  const reach = Math.max(
+    searching(b) && distance(u, b.center) <= radius && distance(v, b.center) <= radius ? 16 : 0,
     (range +
       (firing ? 19 : 0) +
       (alerted ? 5 : 0) +
       (v.moving ? 4 : 0) -
       (v.stance === 'Prone' ? 15 : v.stance === 'Crouching' ? 6 : 0)) *
-    visibility
+      visibility,
+  )
   if (d > reach || !sight(b.boxes, b.terrain, u, v, eyeHeight(u, now), eyeHeight(v, now))) return false
   if (known?.visible || d <= 3 || (d <= 20 && dot > 0.78 && v.stance === 'Standing')) return true
   const dusk =
