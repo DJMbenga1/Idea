@@ -25,6 +25,7 @@ whole field.
 - L · Freight
 - B · Barracks
 - O · Off duty
+- A · Annals
 - W · Outlook
 - J · Journal
 - M · Manual
@@ -282,6 +283,32 @@ Arrange one meeting a day, with three days between meetings for the same pair.
 A dispute delays calls between the pair. A bond of 50% marks a close friend. Real help, verified reports
 and reliable cover earn familiarity. After three steps, radio exchanges speed up without rehearsal.
 Friendly fire or lost cover costs a step.
+
+Under each pair you can read why one man thinks what he does of the other. Select a reason to open the
+event behind it.
+
+# Annals · A
+
+What the men get up to when you are not looking. They argue, lend, steal, confide, fight, forgive and
+make things, each according to his nature. Nobody plans it.
+
+- Threads. The longest stories, from the first cause to the latest result.
+- Made here. Everything the company has made, and where it ended up.
+- Unsettled. Open debts, grudges and thefts.
+- Turning points. Hides everything that did not matter much.
+
+Use the up and down keys to move through the list. Select a cause or a result to follow it. The annals
+hold only what the company knows. A thief stays unnamed until he is caught, seen or owns up. His Mind
+page may show that he is ashamed of something, but not what.
+
+Some matters come to your Inbox for a ruling. You can always leave the men to settle it. A man punished
+for something he did not do takes it to heart, and so does the man who did it.
+
+# Mind
+
+Under Character, Mind describes a man’s nature, what he believes, where he comes from and what is on his
+mind. Candidates have one as well. Strong memories come back to him, change with time and can change him.
+A secret is only hinted at until he tells it or somebody else does.
 
 # Barracks · B
 

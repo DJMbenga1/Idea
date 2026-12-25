@@ -233,7 +233,7 @@ export function CommandMenu({
           <kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm
           <span className="spacer" />{' '}
           <span>
-            v0.14.0
+            v0.15.0
             {desktopBuild && <> &nbsp; / &nbsp; Desktop build {desktopBuild}</>}
           </span>
         </footer>

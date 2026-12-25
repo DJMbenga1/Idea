@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { openYard } from '../src/annals'
 import { missions, soldier } from '../src/model'
 import { Battle } from '../src/sim'
 import { fieldKit, identity, generateLooks, portraitPosition } from '../src/wardrobe'
@@ -138,6 +139,8 @@ test('every sculpt stays inside its portrait cell, with different geometry acros
 test('named applicants keep their photos and receive gear specific to the campaign', () => {
   const a = createCompany()
   a.seed = 1986
+  // The two campaigns differ in equipment only, not in how the evenings went.
+  openYard(a).still = true
   const b = structuredClone(a)
   b.seed = 1987
   for (let day = 1; day < 5; day++) {

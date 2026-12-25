@@ -50,6 +50,7 @@ import './terminal.css'
 import './management.css'
 import type { Bookmark, Playback } from './tapes'
 import { OffDuty } from './offDuty'
+import { Annals } from './annalsView'
 import { timetable } from './school'
 import { Dossier } from './dossier'
 import { memberById } from './career'
@@ -103,6 +104,7 @@ type Dialog =
   | 'shortwave'
   | 'barracks'
   | 'offDuty'
+  | 'annals'
   | 'manual'
   | 'settings'
   | 'advance'
@@ -142,7 +144,7 @@ function App({
   const [modal, show] = useState<Dialog | undefined>(profile ? 'profile' : undefined),
     [index, setIndex] = useState(0)
   const [initialTab, showTab] = useState<
-    'Debrief' | 'Relationships' | 'Development' | 'Outlook' | 'Journal'
+    'Debrief' | 'Relationships' | 'Development' | 'Outlook' | 'Journal' | 'Mind'
   >()
   const [reminder, chooseReminder] = useState<UI['reminder']>()
   const [tape, project] = useState<Playback>()
@@ -150,6 +152,7 @@ function App({
   const [message, jump] = useState<number>()
   const [other, showOther] = useState<number>()
   const [pair, choosePair] = useState<number[]>()
+  const [passage, turnTo] = useState<{ id?: number; person?: number }>()
   const [facilities, openFacilities] = useState(false)
   const [network, setNetwork] = useState<number>()
   const [gear, selectGear] = useState<UI['factionGear']>()
@@ -275,6 +278,11 @@ function App({
       choosePair(a != null && b != null ? [a, b] : undefined)
       show('offDuty')
     },
+    annals: (id, person) => {
+      if (!c.yard) return
+      turnTo({ id, person })
+      show('annals')
+    },
     profile: (id, tab, withId) => {
       chooseReminder(undefined)
       showOther(withId)
@@ -311,6 +319,7 @@ function App({
       else if (key === 'w' && c.team.length) ui.profile(priority(c).id, 'Outlook')
       else if (key === 'j' && c.team.length) ui.profile(c.team[0].id, 'Journal')
       else if (key === 'b') ui.barracks()
+      else if (key === 'a') ui.annals()
       else if (key === 'o') ui.offDuty()
       else if (key === 'c' && !end) ui.civil()
       else if (key === 'r' && !end) show('radio')
@@ -597,6 +606,9 @@ function App({
       )}
       {modal === 'barracks' && c.team.length > 0 && <Barracks ui={ui} initial={index} close={close} />}
       {modal === 'offDuty' && <OffDuty ui={ui} initial={pair} close={close} />}
+      {modal === 'annals' && (
+        <Annals ui={ui} initial={passage?.id} person={passage?.person} close={close} />
+      )}
       {modal === 'profile' && s && (
         <Dossier
           play={project}
@@ -648,6 +660,9 @@ function App({
               </button>
               <button disabled={c.team.length < 2 && !c.encounters?.length} onClick={() => ui.offDuty()}>
                 <span>O</span>Off duty
+              </button>
+              <button disabled={!c.yard} onClick={() => ui.annals()}>
+                <span>A</span>Annals
               </button>
               <button disabled={!c.team.length} onClick={() => ui.profile(priority(c).id, 'Outlook')}>
                 <span>W</span>Outlook

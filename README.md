@@ -43,6 +43,24 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 [Campaign progression audit and balance notes](PROGRESSION.md)
 
+## Campaign v0.15.0 · The annals
+
+Every man at Orna now has a mind of his own, and what happens between them follows from it. Nobody writes the story in advance. Each evening the men look at one another, weigh what they feel, owe, know and believe, and do what they most want to do. What one man does becomes a reason for the next.
+
+**Who he is.** Eighteen leanings, such as temper, spite, guile, tenderness and thirst, and ten beliefs, about orders, God, money, mercy and which side ought to win. Something once made him that way. He has a family at home, a fear, an odd habit, and sometimes a thing he does not talk about. Open **Personnel → Character → Mind** to read what can be known of him. Candidates have a Mind page too, so read it before you sign them.
+
+**What he feels.** The same event lands differently on different men. One man robbed is furious, and another is only sad. Strong feelings last. They come back on anniversaries, or across a table from the man concerned, and they turn into something else with time. A few change him for good.
+
+**What they do.** They argue and change each other's minds, sit up with whoever is in trouble, play cards on credit, lend money and ask for it back. They confide in each other, and sometimes talk. They steal, and accuse the wrong man. They fight, apologise and make peace between friends. They play tricks in long chains, hand out nicknames, and make songs, carvings and radios about what they have seen. Letters from home bring children, funerals and bills. The dead are buried by men who remember what was owed.
+
+**The annals.** At base, press **A**. **Threads** picks out the longest stories. Select any event to see **What led to it** and **What came of it**. **Made here** lists every work and where it ended up. **Unsettled** shows open debts, grudges and thefts. You learn what the company knows. A thief stays unnamed until he is caught, seen or owns up.
+
+**Your part.** Now and then something reaches the **Inbox**: a theft, a fight, a secret, the card school, a man who needs an advance. You can always leave it to them. Make a man pay for something he did not do and he will remember who made him.
+
+**Why he thinks so.** In **Off duty [O]**, each pair now lists the reasons behind what one man thinks of the other. Select a reason to open the event.
+
+Combat rules are unchanged. The yard reaches the field through trust, bonds, grudges, strain and morale, which already mattered there. The same campaign seed and the same decisions tell the same story. Older saves open as they are, and start their annals with the next evening.
+
 ## Combat v0.42.0 · Keeping low
 
 **A steadier picture.** The map zoom and the cinema lens stop before a soldier outgrows the camera feed, so the picture keeps its coarse 1986 raster. Puddles, prints, rubble, names and other fine detail fade in with distance instead of switching on and off.
@@ -1616,6 +1634,7 @@ In the earlier campaign, all 224 checks finished before the limit. Difficulty st
 - `src/model.ts` defines weapons, operator attributes, contracts and the seeded random generator.
 - `src/campaign.ts` owns personnel, transactions, date advancement and contract settlement.
 - `src/social.ts` tracks individual tendencies, trust, reports and nearby interactions. `src/identity.ts` generates manner, values and tastes, scores how two people fit together, and colours daily needs. `src/growth.ts` connects those events to friendships, coaching and learning. `src/conversations.ts` handles meetings and checks promises against actual assignments.
+- `src/yard.ts` runs the evening: one table of rules, each with how much a man wants to do a thing and what follows if he does. `src/nature.ts` makes the man, `src/feelings.ts` decides how he takes it and what he remembers, and `src/annals.ts` keeps the record and its causes. `src/homefront.ts` brings the post, `src/works.ts` describes what they make, `src/fieldYard.ts` reads a finished battle, and `src/matters.ts` handles the few things that need a ruling. `tests/yard.test.ts` covers all of it.
 - `src/companyLife.ts` selects off-duty conversations, handles appointments and records how an agreement played out. `src/links.ts` holds the small amount of relationship history needed during combat. `src/offDuty.tsx` presents both perspectives and links them to field reports.
 - `src/impressions.ts` defines personal memories and field habits. `src/debrief.ts` turns recorded incidents into memories, tracks practice and applies feedback. `src/afterAction.tsx` connects conversations to the service file.
 - `src/career.ts` maintains service files. `src/dossier.tsx` displays them and `src/serviceBook.ts` writes the chapters and printable records.

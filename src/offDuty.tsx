@@ -10,6 +10,7 @@ import { linkLabel, linkText, strain } from './links'
 import { arrange, options, perspective, together, type Encounter } from './companyLife'
 import type { Company } from './campaign'
 import { standing } from './fileNotes'
+import { reasons } from './yard'
 import './offDuty.css'
 
 export function Transcript({ ui, e }: { ui: UI; e: Encounter }) {
@@ -140,6 +141,32 @@ export function PairRoutine({ s, v }: { s: Soldier; v: Soldier }) {
         <strong>{kind ?? 'Learning his voice'}</strong>
         {kind && ' · ' + linkText[kind]}
       </small>
+    </div>
+  )
+}
+function Reasons({ ui, s, v }: { ui: UI; s: Soldier; v: Soldier }) {
+  const list = reasons(ui.c, s, v)
+  return (
+    <div>
+      <b>
+        {last(s)} on {last(v)}
+      </b>
+      {list.map((r) => {
+        const row = (
+          <>
+            {r.text}
+            <i data-bad={r.weight < 0 || undefined}>{r.weight > 0 ? '+' + r.weight : '−' + -r.weight}</i>
+          </>
+        )
+        return r.event == null ? (
+          <span key={r.text}>{row}</span>
+        ) : (
+          <button key={r.text} onClick={() => ui.annals(r.event)}>
+            {row}
+          </button>
+        )
+      })}
+      {!list.length && <span>Has no strong opinion yet.</span>}
     </div>
   )
 }
@@ -312,6 +339,12 @@ export function OffDuty({ ui, initial, close }: { ui: UI; initial?: number[]; cl
                 )
               )
             })}
+            {c.yard && (
+              <div className="messReasons">
+                <Reasons ui={ui} s={a} v={b} />
+                <Reasons ui={ui} s={b} v={a} />
+              </div>
+            )}
             {history.length !== visits.length && (
               <button className="fileLink" onClick={() => show(undefined)}>
                 Return to latest talk ↑

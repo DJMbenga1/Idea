@@ -1,3 +1,4 @@
+import { openYard } from '../src/annals'
 import { millRules } from './fixtures'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -180,6 +181,8 @@ test('a difficult conversation competes with coaching, softens strain once and c
   const c = createCompany(1988),
     s = c.team[0],
     f = c.files[0]
+  // Left to themselves they might settle it, or make it worse, the same night.
+  openYard(c).still = true
   const b = deploy(c)
   b.allies[0].friendlyHits.push(1)
   b.allies[0].hold = 4

@@ -92,7 +92,7 @@ export interface Tour {
     jams: number
   }
 }
-type Nature = {
+export type Nature = {
   professionalism: number
   loyalty: number
   ambition: number
@@ -101,6 +101,7 @@ type Nature = {
   coping: number
 }
 export interface File {
+  mind?: import('./nature').Mind
   dissent?: import('./mutiny').Dissent
   loyalties?: import('./loyalties').Loyalties
   life?: import('./lives').Life

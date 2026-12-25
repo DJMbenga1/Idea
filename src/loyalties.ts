@@ -22,6 +22,13 @@ type Cause =
   | 'Took sides'
   | 'Friction'
   | 'Upstaged'
+  | 'Theft'
+  | 'False accusation'
+  | 'Fist fight'
+  | 'Unpaid debt'
+  | 'Gave him away'
+  | 'Made a fool of him'
+  | 'Broke his work'
 export type Grudge = {
   cause: Cause
   day: number
@@ -110,6 +117,34 @@ const hurts: Record<Cause, [string, string]> = {
   Upstaged: [
     'I know the number they gave him. I’d like to know who was watching my end of the road.',
     'He can have the praise. I’d like my name left on the work.',
+  ],
+  Theft: [
+    'It’s not the money. I left that locker open because I thought I could.',
+    'I count everything twice now. He did that. That’s what he took.',
+  ],
+  'False accusation': [
+    'He said it in front of everyone. He’ll have to take it back in front of everyone.',
+    'They all looked at their plates. Not one of them looked at me.',
+  ],
+  'Fist fight': [
+    'My jaw still clicks when I eat. I think of him three times a day.',
+    'I’ve been hit before. It’s the look on his face I can’t shift.',
+  ],
+  'Unpaid debt': [
+    'I don’t need it back. I need him to stop walking the long way round the yard.',
+    'He bought a round on Friday. With whose money, I’d like to know.',
+  ],
+  'Gave him away': [
+    'I told one man. One. And I could hear it in the washroom by morning.',
+    'I’d kept that shut for years. He had it for a week.',
+  ],
+  'Made a fool of him': [
+    'I laughed along with it. I’d like to know what else I was supposed to do.',
+    'They’ll have forgotten by Sunday. I won’t have.',
+  ],
+  'Broke his work': [
+    'I found the pieces in the stove. He hadn’t even let it burn properly.',
+    'You can’t be angry at a thing like that. You just stand there holding the bits.',
   ],
 }
 export function slight(
@@ -255,7 +290,7 @@ function takeSide(c: Company, source: Soldier, listener: Soldier, day: number) {
     listener.id,
   )
 }
-function evidence(c: Company, s: Soldier, id: number, day: number, weight: number) {
+export function evidence(c: Company, s: Soldier, id: number, day: number, weight: number) {
   const t = tie(c, s, id)
   if (t.recent !== day) t.days++
   t.strength = Math.min(14, t.strength + weight)

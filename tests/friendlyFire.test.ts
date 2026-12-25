@@ -10,6 +10,7 @@ import {
   offers,
   type Company,
 } from '../src/campaign'
+import { openYard } from '../src/annals'
 import { arrange } from '../src/companyLife'
 import { concerns, review } from '../src/debrief'
 import { openCase, options, reply } from '../src/management'
@@ -26,10 +27,12 @@ function company(seed = 2006) {
   const c = createCompany(seed)
   c.funds = 300000
   hire(c, 2)
+  openYard(c).still = true
   return c
 }
-// The feud below is a recorded history. Keep the orders it grew from, which
-// were signed on the calendar before 0.40.0.
+// The feud below is a recorded history. Keep the evenings and the orders it grew
+// from, which were signed on the calendar before 0.40.0. What the yard does to a
+// feud is covered in yard.test.ts.
 const order = (c: Company) =>
   ((signedPatrols as Record<string, unknown>)[c.seed + '/' + c.day] as Mission) ?? offers(c)[0]
 function deploy(
