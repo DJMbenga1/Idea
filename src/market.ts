@@ -56,6 +56,16 @@ const catalogs: Product[][] = [
     ...line('Grenade', 1),
   ],
 ]
+// Added in v0.43.0. These lots have their own keys and rolls, so an existing
+// save keeps the stock and prices it already had today.
+const newLot = 50
+const newer: Product[][] = [
+  // Orna sells rifles only with Civil Guard backing.
+  line('Grenade', 2, 5),
+  [...line('Weapon', 13, 14, 15, 16), ...line('Grenade', 3, 5)],
+  [...line('Weapon', 10, 11, 19, 20), ...line('Grenade', 2, 4)],
+  [...line('Weapon', 12, 17, 18, 21), ...line('Grenade', 3, 4)],
+]
 const civilGuard = [...line('Weapon', 0, 1), ...line('Vest', 0), ...line('Helmet', 0)]
 
 export function supplier(network: number) {
@@ -96,13 +106,16 @@ export function listings(c: Company, network: number, view: 'shop' | 'faction' =
     // Exclusive lots have their own keys and rolls. Changing tabs, unlocking
     // a model or losing Civil Guard access never refreshes an existing lot.
     const lot = required ? 100 + required : index
+    const separate = required > 0 || index >= newLot
     const key = [c.day, network, lot].join('-')
     const lotSeed = seed ^ Math.imul(lot + 1, 0x27d4eb2d)
-    const rng = required ? random(lotSeed) : daily
+    const rng = separate ? random(lotSeed) : daily
     const locked = required > tier
     const surplus = network === 3
     const condition =
-      surplus && ['Weapon', 'Vest', 'Helmet', 'Sidearm'].includes(slot) ? 45 + Math.floor(rng() * 41) : 100
+      surplus && ['Weapon', 'Vest', 'Helmet', 'Sidearm'].includes(slot)
+        ? 45 + Math.floor(rng() * 41)
+        : 100
     const factor = surplus ? 0.44 + 0.17 * rng() : 1 + (rng() - 0.5) * 0.24 - standing * 0.04
     const base = spec({ slot, model }).price
     const opening = c.day === 1 && !surplus
@@ -140,7 +153,11 @@ export function listings(c: Company, network: number, view: 'shop' | 'faction' =
   }
   const exclusive = side ? factionGear[side].map((product, i) => offer(product, i, i + 1)) : []
   if (view === 'faction') return exclusive
-  return [...catalog.map((product, i) => offer(product, i)), ...exclusive.filter((o) => !o.locked)]
+  return [
+    ...catalog.map((product, i) => offer(product, i)),
+    ...newer[network].map((product, i) => offer(product, newLot + i)),
+    ...exclusive.filter((o) => !o.locked),
+  ]
 }
 // Immediate release of pre-positioned imports is available on mobilisation day.
 // An order placed with the same dealer draws down the same finite allocation.

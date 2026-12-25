@@ -1,5 +1,6 @@
 import { inside } from './arena'
 import { clamp, random } from './model'
+import { gasLife, gasRadius, smokeLife, type BlastMark, type GrenadeKind } from './ordnance'
 import type { Battle } from './sim'
 import { winds } from './weather'
 
@@ -10,6 +11,8 @@ const scaleY = 5 / 7
 const blastLife = 5.4
 // Breach charges already flash and drop rubble. Only a grenade burst is drawn here.
 const grenadeMark = 6
+const burst = (blast: BlastMark) =>
+  blast.kind === 'concussion' || (!blast.kind && blast.radius >= grenadeMark)
 
 // The monitor buffer is about 352 pixels wide. A mark thinner than one
 // of those pixels disappears when the camera pulls back to the map.
@@ -123,7 +126,7 @@ export function drawOrdnanceGround(g: Ctx, b: Battle, time: number, project: Pro
   g.save()
   g.lineCap = 'butt'
   for (const blast of b.ordnance.blasts) {
-    if (blast.radius < grenadeMark) continue
+    if (!burst(blast)) continue
     const age = time - blast.time
     if (age < 0 || age > blastLife) continue
     const fade = clamp(1 - age / blastLife, 0.88, 1)
@@ -154,7 +157,15 @@ export function drawOrdnanceGround(g: Ctx, b: Battle, time: number, project: Pro
       const d = 0.22 + scorch() ** 0.7 * 1.85
       const p = project(blast.x + Math.cos(a) * d, blast.y + Math.sin(a) * d, 0.03)
       g.fillStyle =
-        i % 5 === 0 ? '#1a120c' : i % 4 === 0 ? '#c4b496' : i % 3 === 0 ? '#3a2618' : i % 2 ? '#705339' : '#93907b'
+        i % 5 === 0
+          ? '#1a120c'
+          : i % 4 === 0
+            ? '#c4b496'
+            : i % 3 === 0
+              ? '#3a2618'
+              : i % 2
+                ? '#705339'
+                : '#93907b'
       const s = chipSize * (0.85 + scorch() * 0.55)
       g.fillRect(p.x, p.y, s * (1.05 + scorch() * 0.4), s * (0.7 + scorch() * 0.35))
     }
@@ -216,7 +227,7 @@ function paintSmokeScreen(
 ) {
   for (const cloud of b.ordnance.smoke) {
     if (cloud.until <= time) continue
-    const born = Math.max(0, 18 - (cloud.until - time))
+    const born = Math.max(0, smokeLife - (cloud.until - time))
     const fade = clamp((cloud.until - time) / 3.2, 0, 1) * clamp(born / 0.55, 0.25, 1)
     const spread = clamp(born / 1.6, 0.32, 1)
     const seed = seedOf(cloud.x, cloud.y, 4)
@@ -227,8 +238,7 @@ function paintSmokeScreen(
       const reach = cloud.radius * spread * (0.08 + rand() * 0.72)
       const rise = 0.7 + rand() * 1.3 + Math.min(born, 7) * 0.04
       const driftX = cloud.x + Math.cos(angle) * reach + winds[wind].x * Math.min(born, 9) * 0.34
-      const driftY =
-        cloud.y + Math.sin(angle) * reach * 0.9 + winds[wind].y * Math.min(born, 9) * 0.34
+      const driftY = cloud.y + Math.sin(angle) * reach * 0.9 + winds[wind].y * Math.min(born, 9) * 0.34
       const p = project(driftX, driftY, rise)
       const tone = i % 3 === 0 ? '#9c9e91' : i % 2 ? '#a7a99f' : '#c8c9bc'
       const edge = 1 - reach / Math.max(0.4, cloud.radius * spread)
@@ -241,13 +251,87 @@ function paintSmokeScreen(
   }
 }
 
-function paintFireSmoke(
-  g: Ctx,
-  b: Battle,
-  time: number,
-  project: Project,
-  wind: keyof typeof winds,
-) {
+// Thinner than smoke, low to the ground, and a sick yellow. The ground inside
+// stays visible, because so do the people in it.
+function paintGas(g: Ctx, b: Battle, time: number, project: Project, wind: keyof typeof winds) {
+  for (const cloud of b.ordnance.gas) {
+    if (cloud.until <= time) continue
+    const born = Math.max(0, gasLife - (cloud.until - time))
+    const fade = clamp((cloud.until - time) / 4, 0, 1)
+    const reach = gasRadius(cloud, time)
+    const seed = seedOf(cloud.x, cloud.y, 11)
+    const cell = Math.max(0.3, pixel(g, 0.36))
+    const driftX = winds[wind].x * Math.min(born, 6) * 0.1
+    const driftY = winds[wind].y * Math.min(born, 6) * 0.1
+    // An even tint shows how far it reaches, whatever the zoom.
+    g.beginPath()
+    for (let i = 0; i < 24; i++) {
+      const angle = (i / 24) * Math.PI * 2
+      const wide = reach * (0.94 + 0.06 * Math.sin(i * 2.4 + time * 0.5))
+      const p = project(cloud.x + Math.cos(angle) * wide, cloud.y + Math.sin(angle) * wide, 0.1)
+      if (i) g.lineTo(p.x, p.y)
+      else g.moveTo(p.x, p.y)
+    }
+    g.globalAlpha = fade * 0.24
+    g.fillStyle = '#cfc56f'
+    g.fill()
+    for (let i = 0; i < 150; i++) {
+      const rand = roll(seed, i)
+      const angle = rand() * Math.PI * 2 + Math.sin(time * 0.4 + i) * 0.12
+      const d = reach * Math.sqrt(rand())
+      const p = project(
+        cloud.x + Math.cos(angle) * d + driftX,
+        cloud.y + Math.sin(angle) * d + driftY,
+        0.15 + rand() * 0.9 + 0.12 * Math.sin(time * 0.9 + i),
+      )
+      g.globalAlpha = fade * (0.34 + 0.2 * (1 - d / Math.max(0.5, reach)))
+      g.fillStyle = i % 3 === 0 ? '#d8cf8a' : i % 2 ? '#b9b06a' : '#c9c49c'
+      g.fillRect(p.x, p.y, cell * (1.4 + rand() * 1.2), cell * (0.8 + rand() * 0.6))
+    }
+    g.globalAlpha = 1
+  }
+}
+
+// A white star for a few frames and a small puff. No crater.
+function drawFlash(g: Ctx, b: Battle, time: number, project: Project) {
+  for (const blast of b.ordnance.blasts) {
+    const age = time - blast.time
+    if (blast.kind !== 'stun' || age < 0 || age > 2.2) continue
+    const seed = seedOf(blast.x, blast.y, 13)
+    if (age < 0.28) {
+      const heat = 1 - age / 0.28
+      const seat = project(blast.x, blast.y, 0.4)
+      g.globalAlpha = heat
+      for (let i = 0; i < 18; i++) {
+        const rand = roll(seed, i)
+        const angle = (i / 18) * Math.PI * 2 + rand() * 0.2
+        const length = (1.1 + rand() * 1.7) * (0.6 + age * 3)
+        const tip = project(blast.x + Math.cos(angle) * length, blast.y + Math.sin(angle) * length, 0.5)
+        line(g, i % 3 ? '#ffffff' : '#fff4c4', pixel(g, 0.12), seat.x, seat.y, tip.x, tip.y)
+      }
+      const w = pixel(g, 0.9) * (0.6 + heat * 0.6)
+      g.fillStyle = '#ffffff'
+      g.fillRect(seat.x - w / 2, seat.y - w / 2, w, w)
+    }
+    for (let i = 0; i < 16; i++) {
+      const rand = roll(seed, 40 + i)
+      const angle = rand() * Math.PI * 2
+      const d = (0.2 + rand() * 0.9) * Math.min(1, 0.4 + age)
+      const p = project(
+        blast.x + Math.cos(angle) * d,
+        blast.y + Math.sin(angle) * d,
+        0.3 + age * 0.5 + rand() * 0.4,
+      )
+      const w = pixel(g, 0.17)
+      g.globalAlpha = 0.6 * clamp(1 - age / 2.2, 0, 1)
+      g.fillStyle = i % 2 ? '#d9dace' : '#b7b9ae'
+      g.fillRect(p.x, p.y, w * 1.4, w)
+    }
+    g.globalAlpha = 1
+  }
+}
+
+function paintFireSmoke(g: Ctx, b: Battle, time: number, project: Project, wind: keyof typeof winds) {
   for (const fire of b.ordnance.fires) {
     if (fire.until <= time) continue
     const heatLeft = clamp(fire.fuel / 3.2, 0.3, 1)
@@ -341,7 +425,7 @@ function speck(g: Ctx, world: number) {
 
 function drawBlast(g: Ctx, b: Battle, time: number, project: Project, wind: keyof typeof winds) {
   for (const blast of b.ordnance.blasts) {
-    if (blast.radius < grenadeMark) continue
+    if (!burst(blast)) continue
     const raw = time - blast.time
     // Playback can sit a fraction under the detonation tick. Still draw that frame.
     if (raw < -1 / 40 || raw > 3.5) continue
@@ -376,8 +460,7 @@ function drawBlast(g: Ctx, b: Battle, time: number, project: Project, wind: keyo
           blast.y + Math.sin(a) * spread * 0.86 + drift.y * climb * 0.46,
           rise,
         )
-        const tone =
-          i % 5 === 0 ? '#f2f2e8' : i % 3 === 0 ? '#c5c6bb' : i % 2 ? '#5a5c55' : '#2c2e2a'
+        const tone = i % 5 === 0 ? '#f2f2e8' : i % 3 === 0 ? '#c5c6bb' : i % 2 ? '#5a5c55' : '#2c2e2a'
         fleck(
           g,
           p.x,
@@ -466,7 +549,15 @@ function drawBlast(g: Ctx, b: Battle, time: number, project: Project, wind: keyo
             0.16 + u * 0.42,
           )
           const w = speck(g, 0.1)
-          fleck(g, p.x - w * 0.4, p.y - w * 0.65, w, w * 1.35, step < 2 ? '#ea6010' : '#ffb937', heat * 0.88)
+          fleck(
+            g,
+            p.x - w * 0.4,
+            p.y - w * 0.65,
+            w,
+            w * 1.35,
+            step < 2 ? '#ea6010' : '#ffb937',
+            heat * 0.88,
+          )
         }
       }
       g.globalAlpha = previous
@@ -535,6 +626,15 @@ function drawBlast(g: Ctx, b: Battle, time: number, project: Project, wind: keyo
   }
 }
 
+// Body and highlight, so each kind can be told apart in the air.
+const shells: Record<GrenadeKind, [string, string]> = {
+  frag: ['#3a4034', '#8d9478'],
+  smoke: ['#c8c2b2', '#efe8d6'],
+  concussion: ['#26282a', '#6f7476'],
+  stun: ['#7d8386', '#dfe4e6'],
+  incendiary: ['#8f3a22', '#e08a5a'],
+  gas: ['#7f7a3c', '#d8cf8a'],
+}
 function drawFlying(g: Ctx, b: Battle, time: number, project: Project) {
   for (const shot of b.ordnance.flying) {
     const span = Math.max(0.01, shot.due - time)
@@ -549,11 +649,11 @@ function drawFlying(g: Ctx, b: Battle, time: number, project: Project) {
     g.beginPath()
     g.ellipse(shade.x, shade.y, 0.1, 0.05, 0, 0, Math.PI * 2)
     g.fill()
-    g.fillStyle = shot.kind === 'smoke' ? '#c8c2b2' : '#3a4034'
+    g.fillStyle = shells[shot.kind][0]
     g.beginPath()
     g.ellipse(p.x, p.y, 0.11, 0.07, -0.4, 0, Math.PI * 2)
     g.fill()
-    g.fillStyle = shot.kind === 'smoke' ? '#efe8d6' : '#8d9478'
+    g.fillStyle = shells[shot.kind][1]
     g.beginPath()
     g.ellipse(p.x - 0.02, p.y - 0.015, 0.045, 0.026, -0.4, 0, Math.PI * 2)
     g.fill()
@@ -572,6 +672,8 @@ export function drawOrdnance(g: Ctx, b: Battle, time: number, project: Project) 
   paintFireSmoke(g, b, time, project, wind)
   drawFire(g, b, time, project, wind)
   drawBlast(g, b, time, project, wind)
+  paintGas(g, b, time, project, wind)
+  drawFlash(g, b, time, project)
   drawFlying(g, b, time, project)
   g.restore()
 }

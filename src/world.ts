@@ -226,7 +226,12 @@ export function contracts(c: Company) {
 export const secondDayPay = 1600
 const allTwists = Object.keys(twists) as Twist[]
 function prepareMission(c: Company, m: Mission, used?: (Twist | undefined)[]) {
-  const budget: Mission = { ...resistance(m, c.management.influence), sky: 1 }
+  const budget: Mission = {
+    ...resistance(m, c.management.influence),
+    sky: 1,
+    // The opening day teaches the ordinary patrol.
+    ...(m.day > 1 ? { drilled: 1 as const } : {}),
+  }
   const dark = forecast(budget).light === 'Night' || nightOrder(c)?.map === m.map
   const twist = used && dealTwist(budget, dark, used)
   const order = applyTwist(

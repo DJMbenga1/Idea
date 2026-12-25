@@ -9,6 +9,7 @@ import {
   type Opponent,
 } from './factions'
 export type { Faction } from './factions'
+import { dealCallings, type PatrolKit } from './callings'
 import type { Box, Placement } from './arena'
 export const attributes = [
   'Marksmanship',
@@ -157,6 +158,160 @@ const variants = [
     kick: 0.029,
     interval: 1.6,
   },
+  // Carried by every side from v0.43.0. Three more for each kind of soldier.
+  {
+    family: 0,
+    name: 'Zastava M70',
+    stock: 0x6b4427,
+    price: 820,
+    length: 0.94,
+    weight: 3.85,
+    speed: 720,
+    spread: 0.94,
+    kick: 0.022,
+  },
+  {
+    family: 0,
+    name: 'AMD-65',
+    type: 'Short rifle',
+    stock: 0x3f4447,
+    price: 760,
+    length: 0.85,
+    weight: 3.2,
+    speed: 670,
+    spread: 1.12,
+    kick: 0.025,
+    burst: 3,
+    interval: 1.42,
+    penetration: 0.95,
+  },
+  {
+    family: 0,
+    name: 'Valmet Rk 62',
+    stock: 0x33403a,
+    price: 1240,
+    length: 0.91,
+    weight: 4.0,
+    speed: 715,
+    spread: 0.8,
+    kick: 0.021,
+    interval: 1.7,
+  },
+  {
+    family: 1,
+    name: 'FN FNC',
+    type: 'Assault rifle',
+    stock: 0x35393a,
+    price: 1340,
+    length: 1.0,
+    weight: 3.8,
+    speed: 915,
+    spread: 0.8,
+    kick: 0.014,
+    interval: 1.6,
+    penetration: 0.94,
+  },
+  {
+    family: 1,
+    name: 'XM177E2',
+    type: 'Short carbine',
+    stock: 0x2b2f31,
+    price: 980,
+    length: 0.76,
+    weight: 2.6,
+    speed: 790,
+    spread: 1.04,
+    kick: 0.018,
+    interval: 1.34,
+    penetration: 0.82,
+  },
+  {
+    family: 1,
+    name: 'L85A1',
+    type: 'Bullpup rifle',
+    stock: 0x4a5340,
+    price: 1290,
+    length: 0.79,
+    weight: 4.3,
+    speed: 920,
+    spread: 0.72,
+    kick: 0.012,
+    burst: 2,
+    interval: 1.66,
+    penetration: 0.95,
+  },
+  {
+    family: 2,
+    name: 'M1A Match',
+    stock: 0x7a4d29,
+    price: 1880,
+    length: 1.13,
+    weight: 4.9,
+    speed: 855,
+    spread: 0.46,
+    kick: 0.03,
+    interval: 1.95,
+  },
+  {
+    family: 2,
+    name: 'Type 57',
+    type: 'Battle rifle',
+    stock: 0x5d3b22,
+    price: 1290,
+    weight: 4.5,
+    speed: 840,
+    spread: 0.64,
+    kick: 0.035,
+    interval: 1.75,
+  },
+  {
+    family: 2,
+    name: 'Drava M85',
+    stock: 0x4d5138,
+    price: 2140,
+    length: 1.2,
+    weight: 5.4,
+    speed: 880,
+    spread: 0.42,
+    kick: 0.027,
+    interval: 2.15,
+    penetration: 1.32,
+  },
+  {
+    family: 3,
+    name: 'RPKS',
+    stock: 0x53382b,
+    price: 1760,
+    length: 1.14,
+    weight: 4.8,
+    spread: 1.24,
+    interval: 1.92,
+  },
+  {
+    family: 3,
+    name: 'Zastava M72',
+    stock: 0x6b4427,
+    price: 1990,
+    length: 1.03,
+    weight: 5.5,
+    speed: 750,
+    spread: 1.1,
+    kick: 0.018,
+    interval: 2.05,
+  },
+  {
+    family: 3,
+    name: 'Valmet M78',
+    stock: 0x33403a,
+    price: 2160,
+    length: 1.06,
+    weight: 4.95,
+    speed: 720,
+    spread: 1.14,
+    kick: 0.018,
+    burst: 7,
+    interval: 2.2,
+  },
 ]
 export const weapons = [
   ...standardWeapons,
@@ -209,6 +364,10 @@ export interface ServiceHistory {
 export type Force = 'PMC' | Foreign
 export type Appearance = { force: Force; seed: number; portrait: number }
 export interface Soldier {
+  // Set on generated patrols only. See callings.ts.
+  calling?: import('./callings').Calling
+  // One extra grenade of this kind for a Playground soldier.
+  pouch?: import('./ordnance').Special
   strike?: number
   stoodDown?: number
   ties?: import('./resolve').Allegiance
@@ -428,6 +587,9 @@ export interface Mission {
   twist?: import('./twists').Twist
   // Weather can turn in the middle of the fight instead of at the start.
   sky?: 1
+  // The patrol has specialists and the newer battle plans. Absent on every
+  // order signed before 0.43.0.
+  drilled?: 1
   rescue?: boolean
   defend: boolean
   name: string
@@ -483,7 +645,7 @@ function regularKit(
 }
 // A signed twist can change what the patrol carries. The first and third men
 // keep their usual weapons, so a report still identifies the sponsor.
-export function patrolKit(m: Mission, index: number, rules: Rules = campaignRules) {
+function issuedKit(m: Mission, index: number, rules: Rules) {
   const kit = regularKit(m, index, rules)
   if (m.twist === 'Flak vests') return { ...kit, plates: index % 3 !== 0 }
   if (m.twist === 'Marksmen' && index !== 0 && index !== 2 && !kit.medic && !kit.demolition) {
@@ -496,6 +658,17 @@ export function patrolKit(m: Mission, index: number, rules: Rules = campaignRule
   }
   return kit
 }
+export const drilledPatrol = (m: Mission, rules: Rules) =>
+  !!m.drilled &&
+  !(m.rescue && !m.task) &&
+  warfareRules(rules) &&
+  warfareVersions[rules].revision >= arsenalRevision
+export function patrolKits(m: Mission, rules: Rules = campaignRules): PatrolKit[] {
+  const kits = Array.from({ length: m.count }, (_, i) => issuedKit(m, i, rules))
+  return drilledPatrol(m, rules) ? dealCallings(m, kits) : kits
+}
+export const patrolKit = (m: Mission, index: number, rules: Rules = campaignRules): PatrolKit =>
+  drilledPatrol(m, rules) ? patrolKits(m, rules)[index] : issuedKit(m, index, rules)
 export type RadioMode = 'Full' | 'Reports' | 'Silent'
 export type Coordination = 'Squad' | 'Pairs'
 // Persist the footprint and level, not live structural graphs or shot references.
@@ -622,7 +795,8 @@ export type Rules =
   | '0.40.0'
   | '0.41.0'
   | '0.42.0'
-export const campaignRules: Rules = '0.42.0'
+  | '0.43.0'
+export const campaignRules: Rules = '0.43.0'
 // The role and squad AI branches developed independently. Only the combined
 // rules enable both. Keep each recorded version's original feature set.
 export const warfareVersions = {
@@ -669,10 +843,13 @@ export const warfareVersions = {
   '0.40.0': { revision: 65, roles: 4 },
   '0.41.0': { revision: 66, roles: 4 },
   '0.42.0': { revision: 67, roles: 4 },
+  '0.43.0': { revision: 68, roles: 4 },
 } as const
 // From here on soldiers run, flinch, linger and shoot like frightened people.
 // Every behaviour behind this gate leaves earlier recordings untouched.
 export const humanRevision = 66
+// Specialist grenades and enemy callings.
+export const arsenalRevision = 68
 export const lifelike = (b: { revision: number }) => b.revision >= humanRevision
 export const warfareRules = (rules?: Rules): rules is keyof typeof warfareVersions =>
   rules != null && Object.hasOwn(warfareVersions, rules)

@@ -1,7 +1,7 @@
 {
   "name": "drevnik-86",
   "private": true,
-  "version": "0.14.0+combat.0.42.0",
+  "version": "0.14.0+combat.0.43.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,7 +21,8 @@
     "warfare": "node --import tsx scripts/warfare.ts",
     "campaign-warfare": "node --import tsx scripts/campaignWarfare.ts",
     "human": "tsx scripts/humanStudy.ts",
-    "balance": "tsx scripts/balance.ts"
+    "balance": "tsx scripts/balance.ts",
+    "patrols": "tsx scripts/patrolStudy.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",

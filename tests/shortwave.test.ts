@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { advance, createCompany, loadCompany, offers, settle, type Company } from '../src/campaign'
-import { campaignRules, missions, type Plan, type Mission } from '../src/model'
+import { campaignRules, missions, weapons, type Plan, type Mission } from '../src/model'
 import { addAsset } from '../src/logistics'
 import { Battle, resume, type Outcome } from '../src/sim'
 import { openCase, options, reply } from '../src/management'
@@ -102,7 +102,7 @@ test('reported lanes, manpower, equipment and initial positions agree with the a
       const note = fieldNote(m)
       assert.match(note, new RegExp(m.patrol!))
       if (m.level) assert.ok(note.includes(groups[m.enemy].backer === 'USA' ? 'M14' : 'RPK'))
-      for (const u of enemy) assert.ok(note.includes(['AKM', 'CAR-15', 'M14', 'RPK'][u.s.gun]))
+      for (const u of enemy) assert.ok(note.includes(weapons[u.s.gun].name))
       if (m.level === 2)
         assert.ok(note.includes(enemy.filter((u) => u.s.plates).length + ' in body armour'))
       const replay = resume(reload(c).battle!, false)

@@ -77,6 +77,7 @@ export type Slot = {
   face: number
   level: number
   gun: number
+  pouch?: import('./ordnance').Special
   plates: boolean
   trait: Temperament
 }
@@ -209,6 +210,7 @@ export function member(config: Slot, side: number) {
   s.ops = [0, 4, 12, 28][config.level]
   s.gun = config.gun
   s.plates = config.plates
+  if (config.pouch) s.pouch = config.pouch
   s.temperament = config.trait
   if (config.medic) s.medic = true
   else if (config.demolition) s.demolition = true
@@ -320,6 +322,7 @@ export function applyReadiness(settings: Setup, plan: Plan) {
         charges: s.demolition ? 2 : 0,
         extraKg: optic ? 0.45 : brake ? 0.2 : 0,
         dressings: s.medic ? 3 : 1,
+        ...(s.pouch ? { specials: { [s.pouch]: 1 } } : {}),
         magazines: Array.from({ length: count }, (_, n) => ({
           id: (side ? 'R' : 'G') + String(i + 1).padStart(2, '0') + '-' + String.fromCharCode(65 + n),
           rounds: n === 0 && slot.supply === 'Short' ? Math.min(9, capacity) : capacity,

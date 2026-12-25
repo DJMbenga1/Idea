@@ -16,7 +16,7 @@ import { integrityAt } from './destruction'
 import { clear, distance, radius, sight, inside, type Box, type Point } from './arena'
 import { certainty, currentContact, experience } from './perception'
 import { projected, relevance } from './memory'
-import { smokeBetween } from './ordnance'
+import { hazards, smokeBetween } from './ordnance'
 import type { Battle, Unit } from './sim'
 
 export const coverNames = {
@@ -76,7 +76,7 @@ export function stops(u: Unit, box: Box, primary: Point, reach: number): Point[]
 
 // Nobody takes shelter beside a blaze.
 const burning = (b: Battle, p: Point) =>
-  lifelike(b) && b.ordnance.fires.some((f) => f.until > b.time && distance(f, p) < f.radius + 1.2)
+  lifelike(b) && hazards(b).some((f) => distance(f, p) < f.radius + 1.2)
 
 // Before contact, bound toward the assigned lane. A line from the far side
 // of the objective is a terrain test only. It never enters sensory memory.

@@ -185,9 +185,9 @@ needs a working weapon and ammunition. Return an item before issuing it to a tea
 A weapon change stows incompatible magazines and draws up to five loaded ones. Spare rifle magazines come
 empty. Top up draws loose rounds of the right caliber. Dealer weapons include three full magazines.
 
-- AKM, RPK, AKMS and Sokol-82 share magazines.
-- CAR-15, M16A2 and Orna K-80 share magazines.
-- M14, M21 and Drava M83 share magazines.
+- AKM, RPK, AKMS, Sokol-82, M70, AMD-65, Rk 62, RPKS, M72 and M78 share magazines.
+- CAR-15, M16A2, Orna K-80, FNC, XM177E2 and L85A1 share magazines.
+- M14, M21, Drava M83, M1A Match, Type 57 and Drava M85 share magazines.
 
 Capacity is 12 kg, 22 with a field pack and 26 with the Drava patrol pack. Weight slows movement. Without
 a radio, an operator relies on nearby visual orders. Worn weapons jam more often. Service repairs
@@ -473,6 +473,18 @@ On Moderate and High risk, a patrol of six or more covers all six roles, countin
 or five bring demolition when attacking you and a medic when defending. Five on High risk bring both. A
 matching shortwave watch confirms the numbers.
 
+After the opening day, patrols also bring specialists. The same watch counts them.
+
+- Sentry. Holds a forward post.
+- Scout and raider. Come round the side.
+- Grenadier. Throws early at anyone behind cover.
+- Sharpshooter. Watches from distant ground and moves after a few shots.
+- Heavy gunner. Slow, with a helmet and plates.
+- Veteran. Steadies the patrol.
+- Conscript. Scares easily.
+
+Each force has its own habits. Civil Guard grenadiers carry tear gas. Red Hand sends raiders.
+
 # Playground · P
 
 Test a matchup without risking the company. Set the terrain, mission, weather and both squads, then deploy.
@@ -559,7 +571,13 @@ An isolated soldier facing a nearby enemy can surrender.
 A soldier running low looks for cover before changing magazines. Movement, heat, recoil and low supplies
 shorten his bursts. If a weapon jams or runs dry at close range, he draws his sidearm.
 
-Fragmentation grenades reach 12 to 28 metres. Each side can deploy one smoke screen.
+Fragmentation grenades reach 10 to 28 metres. Soldiers choose what to throw from what they carry.
+
+- Smoke. Hides a crossing for 18 seconds.
+- Concussion. Small blast without fragments, safer near teammates.
+- Stun. Blinds anyone who sees it for up to four seconds.
+- Incendiary. Burns on the ground and clears cover. Rain shortens it.
+- Tear gas. Drives men out of a six metre circle and spoils their aim.
 
 # Changes of command
 

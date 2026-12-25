@@ -1,6 +1,7 @@
 import { daylight } from './environment'
 import { habits, memories } from './impressions'
 import { livingRules, weapons, type Rules } from './model'
+import { specialKinds } from './ordnance'
 import { defaults, levels, maps, objectives, routes, traits, type Setup, type Squad } from './scenario'
 import { sites } from './sites'
 import { weathers, windNames } from './weather'
@@ -30,6 +31,7 @@ function validSquad(s: Squad) {
         Number.isInteger(v.gun) &&
         !!weapons[v.gun] &&
         traits.includes(v.trait) &&
+        (v.pouch == null || specialKinds.includes(v.pouch)) &&
         (v.name == null || typeof v.name === 'string') &&
         (v.habit == null || Object.hasOwn(habits, v.habit)) &&
         (v.memory == null || Object.hasOwn(memories, v.memory)),

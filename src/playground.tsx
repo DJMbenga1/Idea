@@ -58,11 +58,15 @@ import {
   last,
   clock,
   soldier,
-  standardWeapons,
+  arsenalRevision,
+  weaponFamily,
+  weaponRoles,
+  weapons,
   type Plan,
   type Route,
   type Temperament,
 } from './model'
+import { grenadeKinds } from './ordnance'
 import { Avatar, Modal, modes } from './ui'
 import { Live } from './live'
 import { SoldierName } from './soldierName'
@@ -111,6 +115,19 @@ import {
 import { tendencies } from './temperament'
 import { personalities } from './judgment'
 import { opening, readPlayground, writePlayground, type PlaygroundSetup } from './playgroundSave'
+// Every weapon, under the kind of soldier who carries it.
+const weaponOptions = weaponRoles.map((role, family) => (
+  <optgroup key={role} label={role}>
+    {weapons.map((w, id) =>
+      weaponFamily(id) === family ? (
+        <option key={w.name} value={id}>
+          {w.name}
+        </option>
+      ) : null,
+    )}
+  </optgroup>
+))
+
 function randomSeed() {
   return Math.floor(Math.random() * 999999) + 1
 }
@@ -123,6 +140,7 @@ function Team({
   medical,
   newTactics,
   readiness,
+  arsenal,
   soldierOrders,
   specialists,
   personal,
@@ -141,6 +159,7 @@ function Team({
   lived: boolean
   newTactics: boolean
   readiness: boolean
+  arsenal: boolean
   soldierOrders: boolean
   personal: boolean
   medical: boolean
@@ -398,11 +417,7 @@ function Team({
               value={p.gun}
               onChange={(e) => update(i, { gun: +e.target.value })}
             >
-              {standardWeapons.map((w, id) => (
-                <option key={w.name} value={id}>
-                  {w.name}
-                </option>
-              ))}
+              {weaponOptions}
             </select>
             <button
               className={'icon plate ' + (p.plates ? 'armored' : '')}
@@ -497,13 +512,32 @@ function Team({
                     value={selected.gun}
                     onChange={(e) => update(editing, { gun: +e.target.value })}
                   >
-                    {standardWeapons.map((w, i) => (
-                      <option key={w.name} value={i}>
-                        {w.name}
-                      </option>
-                    ))}
+                    {weaponOptions}
                   </select>
                 </div>
+                {arsenal && (
+                  <div className="field">
+                    <label htmlFor="pouch">Extra grenade</label>
+                    <select
+                      id="pouch"
+                      value={selected.pouch ?? ''}
+                      onChange={(e) =>
+                        update(editing, { pouch: (e.target.value || undefined) as Slot['pouch'] })
+                      }
+                    >
+                      <option value="">None</option>
+                      {grenadeKinds.map(
+                        (g) =>
+                          g.kind !== 'frag' &&
+                          g.kind !== 'smoke' && (
+                            <option key={g.kind} value={g.kind}>
+                              {g.name}
+                            </option>
+                          ),
+                      )}
+                    </select>
+                  </div>
+                )}
                 {readiness && (
                   <>
                     <div className="field">
@@ -1522,6 +1556,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
   const outlook = nights || version === '0.9.5'
   const school = outlook || version === '0.9.4' || version === '0.9.6-visual'
   const readiness = warfareRules(version) && warfareVersions[version].revision >= 38
+  const arsenal = warfareRules(version) && warfareVersions[version].revision >= arsenalRevision
   const newMemories = warfareRules(version) && warfareVersions[version].revision >= 45
   const tier = setup.fieldTier ?? 4
   function setupPlan(settings: Setup) {
@@ -1752,7 +1787,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} · Keeping low</option>
+                  <option value={campaignRules}>v{campaignRules} · Specialists</option>
+                  <option value="0.42.0">v0.42.0 · Keeping low</option>
                   <option value="0.41.0">v0.41.0 · Human instincts</option>
                   <option value="0.40.0">v0.40.0 · Surveyed ground</option>
                   <option value="0.39.0">v0.39.0 · Grenade blasts</option>
@@ -2072,6 +2108,7 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                   school={school}
                   relations={school || version === '0.9.3'}
                   readiness={readiness}
+                  arsenal={arsenal}
                   soldierOrders={openBattles(version)}
                   personal={warfareRules(version) || (version.startsWith('0.9.') && version !== '0.9.0')}
                   specialists={warfareRules(version) && warfareVersions[version].roles >= 2}

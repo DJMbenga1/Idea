@@ -24,6 +24,7 @@ import {
 import { Avatar, type UI } from './ui'
 import { Inspection } from './inspection'
 import { cash, date, weapons, last, places } from './model'
+import { grenadeKinds } from './ordnance'
 import {
   caliber,
   calibers,
@@ -348,10 +349,10 @@ export function Armory({ ui }: { ui: UI }) {
                     ? group.length + ' mags · ' + group.reduce((n, m) => n + m.rounds, 0) + ' rd'
                     : slot === 'Grenade'
                       ? [
-                          group.filter((g) => g.model !== 1).length &&
-                            group.filter((g) => g.model !== 1).length + ' frag',
-                          group.filter((g) => g.model === 1).length &&
-                            group.filter((g) => g.model === 1).length + ' smoke',
+                          ...grenadeKinds.map((g, model) => {
+                            const n = group.filter((v) => v.model === model).length
+                            return n && n + ' ' + g.kind
+                          }),
                         ]
                           .filter(Boolean)
                           .join(' · ')

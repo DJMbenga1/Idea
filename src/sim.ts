@@ -19,6 +19,9 @@ import {
   pistolOut,
   rifleDry,
   sidearmOf,
+  choking,
+  issueSpecials,
+  noSpecials,
 } from './ordnance'
 import { combatRole, suppressing, type Suppression } from './combatRoles'
 import { deployField } from './deployment'
@@ -27,6 +30,8 @@ import { recordStride } from './locomotion'
 import type { Stop } from './missionRoute'
 import { inObjective, openStop } from './routeBattle'
 import { lying, patrolStance } from './stance'
+import { trainFor } from './callings'
+import { assignErrands, callingOrder, runErrands } from './patrolTactics'
 import { escapeFire as leaveFire, quietStart, springTrap, watchLull } from './momentum'
 import { duration, timedDefense, updateObjective } from './operations'
 import { direct, type Cut } from './director'
@@ -84,6 +89,7 @@ import { offerCover, radioMode, updateTeam, type TeamCall } from './team'
 import { launchPoint, shotHeight } from './posture'
 import { finishResponse, hesitating, recordResponse } from './psychology'
 import {
+  arsenalRevision,
   lifelike,
   clamp,
   last,
@@ -306,6 +312,7 @@ export interface Unit extends Point, Feed {
   drawn: 'rifle' | 'sidearm'
   frags: number
   smokes: number
+  specials: Record<import('./ordnance').Special, number>
   nextThrow: number
   lastThrow: number
   blasted?: number
@@ -472,6 +479,7 @@ export function makeUnit(
     drawn: 'rifle',
     frags: 0,
     smokes: 0,
+    specials: noSpecials(),
     nextThrow: 0,
     lastThrow: -20,
     sparesMedical: Math.max(0, (s.equipment?.dressings ?? 0) - 1),
@@ -631,6 +639,8 @@ export class Battle {
   mode(u: Unit): Order {
     if (!u.side) return this.revision >= 48 && resisting(this, u) ? 'Hold' : this.order
     if (this.plan.adversary) return this.plan.adversary.start
+    const own = callingOrder(this, u)
+    if (own) return own
     const front = this.war && this.plan.mission.front
     if (front?.posture === 'Regrouping' && this.time < 8) return 'Balanced'
     if (front?.posture === 'Entrenched' && !u.cover && this.time < 8) return 'Advance'
@@ -769,6 +779,7 @@ export class Battle {
       for (const k of Object.keys(s.stats) as (keyof Soldier['stats'])[])
         s.stats[k] = Math.round(7 + mission.level * 1.6 + this.rng() * 4 + (mission.resistance ?? 0) * 3)
       Object.assign(s, patrolKit(mission, i, this.rules))
+      trainFor(s)
       s.guns = [s.gun]
       const lane = mission.patrol === 'North' ? -11 : mission.patrol === 'South' ? 11 : 0
       this.units.push(makeUnit(s, 1, i, mission.count, lane, false, this.revision < 29))
@@ -872,9 +883,11 @@ export class Battle {
           if (u.s.equipment) issueCarriedKit(u)
           else if (u.side === 1 || plan.adversary)
             issuePatrolKit(u, u.slot, u.s.origin === 'United States' || [1, 2, 4, 5].includes(u.s.gun))
+          if (this.revision >= arsenalRevision && !u.s.equipment) issueSpecials(u, mission.enemy)
           if (plan.rescueDrill || plan.triageDrill) {
             u.frags = 0
             u.smokes = 0
+            u.specials = noSpecials()
           }
         }
         const history = u.s.history
@@ -895,6 +908,7 @@ export class Battle {
     }
     // A patrol lying in wait stays where it chose to stand.
     if (lying(patrolStance(plan))) for (const u of this.units) if (u.side) u.goal = { x: u.x, y: u.y }
+    if (plan.field) assignErrands(this)
     if (this.environment) {
       overwatch(this, 0)
       overwatch(this, 1)
@@ -1695,6 +1709,7 @@ export class Battle {
         u.pain * 0.006 +
         (1 - u.balance) * 0.8) *
       // A running man is hard to hit.
+      (choking(this, u) ? 1.7 : 1) *
       (lifelike(this) && v ? 1 + 0.22 * Math.min(5, Math.hypot(v.velocity.x, v.velocity.y)) : 1)
     const jitter = () => (this.rng() + this.rng() + this.rng() - 1.5) * 2
     const lateral = jitter() * error + u.drift
@@ -1865,6 +1880,7 @@ export class Battle {
     if (this.revision >= 65 && this.tick % hz === 0) {
       watchLull(this)
       springTrap(this)
+      runErrands(this)
     }
     if (this.war?.update(this, 1 / hz)) return
     if (this.plan.reserveTrigger) this.callReserves()

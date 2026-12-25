@@ -43,6 +43,45 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 [Campaign progression audit and balance notes](PROGRESSION.md)
 
+## Combat v0.43.0 · Specialists
+
+**Weapons.** Every class of soldier has three more weapons. They use the class’s own magazines. The American, Soviet and surplus dealers stock them, and Orna Supply sells two of the new grenades.
+
+| Class | New weapons |
+| --- | --- |
+| Rifleman | Zastava M70, AMD-65, Valmet Rk 62 |
+| Assault | FN FNC, XM177E2, L85A1 |
+| Marksman | M1A Match, Type 57, Drava M85 |
+| Gunner | RPKS, Zastava M72, Valmet M78 |
+
+**Grenades.** Four new kinds join fragmentation and smoke. Soldiers on both sides choose between the ones they carry by range, cover and how near their teammates are.
+
+| Grenade | Thrown | What it does |
+| --- | --- | --- |
+| Concussion | 7–22 m | A smaller blast without fragments. Opens doors and stuns. |
+| Stun | 8–18 m | Blinds anyone who sees it for up to four seconds. |
+| Incendiary | 10–24 m | Burns on the ground for about 14 seconds, or 6 in the rain. |
+| Tear gas | 12–26 m | Drives men out of a 6 m circle for about 16 seconds and spoils their aim. |
+
+**Enemy specialists.** After the opening day, patrols bring men with a calling as well as a weapon. A matching shortwave watch counts them for you.
+
+| Calling | Where he starts and what he does |
+| --- | --- |
+| Sentry | Holds a forward post until he meets someone. |
+| Scout | Light and quick. Goes round the side the patrol was reported on. |
+| Raider | Comes in from the other flank with a stun grenade and keeps coming. |
+| Grenadier | Carries a full pouch and throws early at anyone behind cover. |
+| Sharpshooter | Watches from high or distant ground and moves after a few shots. |
+| Heavy | Helmet, plates and a support gun. Slow. Never more than one in a patrol. |
+| Veteran | An experienced leader who keeps the patrol together. |
+| Conscript | Little training. Stays close to his friends and frightens easily. |
+
+Each force sends its own mix. The Red Hand leans on raiders, Free Orna on scouts and the Home Guard on conscripts. Civil Guard grenadiers carry tear gas.
+
+**Battle plans.** Patrols have four more ways to set themselves out: pairs posted well forward, lines one behind another, the high ground, and an attack in waves. Specialists work from the objective and from what they have seen. None of them is told where your squad is.
+
+Try any weapon or an extra grenade in the Playground. Run `npm run patrols` to compare patrols with and without specialists. Signed orders, saved battles and replays from earlier versions keep their own patrols and rules. Choose **Simulation → v0.42.0** for the previous ones.
+
 ## Combat v0.42.0 · Keeping low
 
 **A steadier picture.** The map zoom and the cinema lens stop before a soldier outgrows the camera feed, so the picture keeps its coarse 1986 raster. Puddles, prints, rubble, names and other fine detail fade in with distance instead of switching on and off.
@@ -881,7 +920,7 @@ Older saves use the signed contracts and kills in your debriefs. Paid work that 
 | Drevnik | Drava patrol pack | Orna K-80 | Civil Guard vest | Drava M83 |
 | USSR | Buran brake | AKMS | 6B3 vest | Sokol-82 |
 
-The M16A2 and Orna K-80 take CAR-15 magazines. The M21 and Drava M83 take M14 magazines. The AKMS and Sokol-82 accept both AKM and RPK magazines.
+The M16A2 and Orna K-80 take CAR-15 magazines. The M21 and Drava M83 take M14 magazines. The AKMS and Sokol-82 accept both AKM and RPK magazines. The weapons added in v0.43.0 take the magazines of their class.
 
 You keep access when you switch clients. The further your leading client pulls ahead of each rival, the more that rival charges, up to 90% extra. Both rival dealers reduce daily quantities and may withhold individual items for the day, including exclusives. Check the dealer heading for the current surcharge. Orna still restocks ammunition, magazines and dressings daily. Karsk never sells exclusive models.
 

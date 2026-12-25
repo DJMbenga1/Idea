@@ -2,6 +2,7 @@ import { clear, distance, elevation, sight, type Point } from './arena'
 import { inWater } from './battlefield'
 import { random, type Plan, type Route } from './model'
 import type { Battle } from './sim'
+import { likes, startingPost } from './patrolTactics'
 import { heldStop, patrolStance } from './stance'
 
 export type Intelligence = 0 | 1 | 2
@@ -85,7 +86,8 @@ function approach(route?: Route) {
 
 // Generate the patrol from the signed mission alone. No player coordinates,
 // UI state or draws from the combat random stream affect the result.
-function patrolPositions(b: Battle, count: number) {
+function patrolPositions(b: Battle, men: Battle['units']) {
+  const count = men.length
   const { mission, adversary } = b.plan
   const { height, top, right } = b.bounds
   const rand = random(mission.seed ^ 0x8abb2619)
@@ -105,7 +107,7 @@ function patrolPositions(b: Battle, count: number) {
           : 34
         : 26
   const west = ground ? (mission.defend || mission.rescue ? 44 : 62) : mission.defend ? 57 : 66
-  const candidates: { p: Point; score: number }[] = []
+  const candidates: { p: Point; score: number; high: number; watches: boolean }[] = []
   function assess(p: Point, cover: number) {
     if (p.x < west || p.x > right - 5 || !b.bounds.contains(p, 3) || !clear(b.boxes, p, p, 0, 0.55))
       return
@@ -126,6 +128,8 @@ function patrolPositions(b: Battle, count: number) {
     const exposed = ground && distance(p, squad) < 100 && sight(b.boxes, b.terrain, p, squad, 1.6, 1.4)
     candidates.push({
       p,
+      high,
+      watches,
       score: cover + Math.min(high, 3) * 1.2 + Number(watches) * 3 + rand() * 5 - Number(exposed) * 14,
     })
   }
@@ -154,11 +158,22 @@ function patrolPositions(b: Battle, count: number) {
     if (stance === 'Sweep')
       return { x: first.x + 42 + (i % 2) * 5, y: 35 + side * height * 0.33 + row * 6 }
     if (stance === 'Push') return { x: first.x + 58 + (i % 2) * 5, y: first.y + row * 6 }
+    if (stance === 'Outposts')
+      // Pairs well forward, and the rest waiting behind them.
+      return i < count / 2
+        ? { x: first.x + 28, y: first.y + ((i >> 1) % 2 ? -1 : 1) * height * 0.24 + (i % 2) * 6 }
+        : { x: first.x + 58, y: first.y + row * 6 }
+    if (stance === 'Depth' || stance === 'Waves')
+      return {
+        x: first.x + (stance === 'Depth' ? 30 : 44) + (i % 3) * 14,
+        y: first.y + (Math.floor(i / 3) - (Math.ceil(count / 3) - 1) / 2) * 11 + (i % 3) * 4,
+      }
+    if (stance === 'High ground') return { x: first.x + 40, y: first.y + row * 9 }
     if (stance === 'Pincer')
       return { x: first.x + 50 + (i % 3) * 5, y: first.y + (i % 2 ? -1 : 1) * height * 0.3 }
   }
   for (let i = 0; i < count; i++) {
-    const wanted = post(i)
+    const wanted = startingPost(b, men[i], i, stops[0], stance) ?? post(i)
     // The lead element follows the approach reported on shortwave.
     // Other patrols screen the checkpoints from cover.
     const guard = b.plan.operation?.stops[i % 3]
@@ -178,7 +193,7 @@ function patrolPositions(b: Battle, count: number) {
         ? Math.max(west + 5, guard.x + 18)
         : west + (right - 5 - west) * [0.25, 0.6, 0.85][i % 3]
     const ranked = candidates
-      .map(({ p, score }) => {
+      .map(({ p, score, high, watches }) => {
         const gap = occupied.reduce((n, q) => Math.min(n, distance(p, q)), height)
         return {
           p,
@@ -187,7 +202,8 @@ function patrolPositions(b: Battle, count: number) {
             score -
             Math.abs(p.y - targetY) * 0.28 -
             Math.abs(p.x - targetX) * 0.13 +
-            Math.min(gap, 18) * 0.32,
+            Math.min(gap, 18) * 0.32 +
+            likes(men[i], stance, high, watches),
         }
       })
       .sort((a, c) => c.value - a.value)
@@ -273,7 +289,7 @@ export function deployField(b: Battle) {
     placed.push(spot)
   }
   const enemy = b.units.filter((u) => u.side && !u.reserve)
-  const patrol = patrolPositions(b, enemy.length)
+  const patrol = patrolPositions(b, enemy)
   enemy.forEach((u, i) => Object.assign(u, patrol[i]))
   for (const side of [0, 1]) {
     const reserves = b.units.filter((u) => u.side === side && u.reserve)

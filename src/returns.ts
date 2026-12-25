@@ -1,5 +1,6 @@
 import { captured } from './warfare'
-import { acceptsMagazine, weapons } from './model'
+import { acceptsMagazine, weaponFamily, weapons } from './model'
+import { grenadeKinds } from './ordnance'
 import type { Company } from './campaign'
 import { addAsset, caliber, issued, spec, syncIssue, type Asset } from './logistics'
 import type { Battle, Unit } from './sim'
@@ -50,6 +51,7 @@ export function checkIn(c: Company, b: Battle, field: Unit[]): ReturnSheet | und
     let remaining = Number(u.kit) + u.sparesMedical
     let frags = u.frags
     let smokes = u.smokes
+    const specials = { ...u.specials }
     const pistolRounds = [u.sideMag, ...u.sideSpare]
     const pistolMags = items
       .filter((i) => i.slot === 'Sidearm magazine')
@@ -66,7 +68,8 @@ export function checkIn(c: Company, b: Battle, field: Unit[]): ReturnSheet | und
         continue
       }
       if (i.slot === 'Grenade') {
-        const left = i.model === 1 ? smokes-- : frags--
+        const kind = grenadeKinds[i.model]?.kind ?? 'frag'
+        const left = kind === 'smoke' ? smokes-- : kind === 'frag' ? frags-- : specials[kind]--
         if (left <= 0) {
           missing.add(i)
           continue
@@ -139,7 +142,11 @@ export function checkIn(c: Company, b: Battle, field: Unit[]): ReturnSheet | und
           'Magazine',
           source,
           // A recovered magazine may have been passed between an AKM and an RPK.
-          acceptsMagazine(0, model) && mag.capacity ? (mag.capacity === weapons[0].mag ? 0 : 3) : model,
+          acceptsMagazine(0, model) && mag.capacity
+            ? mag.capacity === weapons[0].mag
+              ? 0
+              : 3
+            : weaponFamily(model),
           undefined,
           100,
           mag.rounds + Number(chamber?.source === mag.id),

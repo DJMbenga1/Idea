@@ -1,3 +1,4 @@
+import { watching } from './patrolTactics'
 import { activePlay, baseIsFiring, beginPlay } from './plays'
 import { smokeBetween } from './ordnance'
 import {
@@ -1401,6 +1402,10 @@ export function lookAt(b: Battle, u: Unit) {
     return { x: u.x + Math.cos(angle) * 10, y: u.y + Math.sin(angle) * 10 }
   }
   if (!c && u.mind.watch && b.time < u.mind.watch.until) return u.mind.watch.point
+  if (!c && u.mind.errand) {
+    const ground = watching(b, u)
+    if (ground) return ground
+  }
   const ahead = u.moving ? travelDirection(u) : u.side ? Math.PI : 0
   let angle = ahead,
     offset = u.mind.sweep
@@ -1522,7 +1527,7 @@ export function intention(b: Battle, u: Unit) {
     }
   if (u.mind.throwing)
     return {
-      title: u.mind.throwing.kind === 'frag' ? 'Throw grenade' : 'Throw smoke',
+      title: u.mind.throwing.kind === 'smoke' ? 'Throw smoke' : 'Throw grenade',
       reason: u.mind.throwing.why + '.',
     }
   if (u.breach)

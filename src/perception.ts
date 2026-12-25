@@ -244,6 +244,12 @@ export function createMind() {
     // An angle that failed twice from the same stop is left alone a while.
     blockedStop: undefined as (Point & { number: number; tries: number; until: number }) | undefined,
     throwing: undefined as import('./ordnance').Throw | undefined,
+    // Last breath of tear gas.
+    gassedAt: -99,
+    // What a sentry, sharpshooter or flanker has gone off to do.
+    errand: undefined as import('./patrolTactics').Errand | undefined,
+    briefed: false,
+    vantages: 0,
     // Where a leader's call or a gap in the squad is taking him.
     going: undefined as Point | undefined,
     waitedAt: 0,
@@ -297,9 +303,13 @@ export function senses(u: Unit) {
   )
   const sight = sightLoss(u)
   const dark = blinded(u)
+  // Settled behind a scope on the ground he was sent to watch.
+  const scope = u.mind.errand?.kind === 'Overwatch' && !u.moving ? 18 : 0
   return {
     half: half * (1 - tunnelVision(u) * 0.58) * (dark ? 0.42 : 1 - sight * 0.38),
-    range: dark ? 5 : Math.max(14, 34 + alert * 1.4 + veteran * 3 - load * 22) * (1 - sight * 0.46),
+    range: dark
+      ? 5
+      : Math.max(14, 34 + scope + alert * 1.4 + veteran * 3 - load * 22) * (1 - sight * 0.46),
   }
 }
 function facing(u: Unit, p: Point, d: number, angle = gaze(u)) {

@@ -8,7 +8,7 @@ import { senses } from './perception'
 import { experience, note, reaction } from './psychology'
 import { turn } from './tactics'
 import { speak } from './voice'
-import type { Flying } from './ordnance'
+import { hazards, type Flying } from './ordnance'
 import type { Battle, Unit } from './sim'
 
 // What a body does before the mind has a plan: run, drop, freeze, get out of
@@ -106,7 +106,7 @@ function dropEverything(b: Battle, u: Unit) {
 // was sent to, stay as they were.
 export function escapeFire(b: Battle, u: Unit, dt: number) {
   const m = u.mind
-  const fires = b.ordnance.fires.filter((f) => f.until > b.time)
+  const fires = hazards(b)
   const burning = (p: Point, margin: number) => fires.some((f) => distance(p, f) < f.radius + margin)
   if (!fires.length || !burning(u, m.inFire ? 1.2 : 0)) {
     if (m.inFire) {
@@ -118,7 +118,8 @@ export function escapeFire(b: Battle, u: Unit, dt: number) {
   if (u.down || u.stair || u.lift || u.drag || u.stunnedUntil > b.time) return false
   if (!m.inFire) {
     m.inFire = true
-    note(b, u, 'Action', 'Out of the fire', 'The ground is burning. Get clear before anything else.')
+    if (!fires.some((f) => f.gas && distance(u, f) < f.radius))
+      note(b, u, 'Action', 'Out of the fire', 'The ground is burning. Get clear before anything else.')
   }
   dropEverything(b, u)
   u.pinned = false
@@ -138,7 +139,7 @@ export function escapeFire(b: Battle, u: Unit, dt: number) {
   }
   if (u.stance !== 'Standing') changeStance(u, 'Standing', b.time, b.terrain)
   if (exit) rush(b, u, exit, dt)
-  u.state = 'Leaving fire'
+  u.state = near.gas ? 'Leaving gas' : 'Leaving fire'
   return true
 }
 
@@ -146,8 +147,10 @@ export function escapeFire(b: Battle, u: Unit, dt: number) {
 // open he waits for the fire to die down.
 export function skirtFire(b: Battle, u: Unit, p: Point | undefined): Point | undefined {
   if (!p || !lifelike(b)) return p
-  for (const fire of b.ordnance.fires) {
-    if (fire.until <= b.time) continue
+  for (const fire of hazards(b)) {
+    // Gas blows away. Wait at the edge rather than walk round and round.
+    if (fire.gas && distance(p, fire) < fire.radius + 0.7 && distance(u, fire) < fire.radius + 1.5)
+      return
     const edge = fire.radius + 0.7
     const here = distance(u, fire)
     if (here < fire.radius + 0.2) continue
@@ -238,7 +241,7 @@ export function dodgeGrenade(b: Battle, u: Unit, dt: number) {
   if (!scare) {
     if (u.drag || u.stair || u.down || u.stunnedUntil > b.time) return false
     for (const g of b.ordnance.flying) {
-      if (g.kind !== 'frag' || g.from === u.s.id) continue
+      if (g.kind === 'smoke' || g.kind === 'gas' || g.from === u.s.id) continue
       const at = { x: g.tx, y: g.ty, lift: u.lift }
       if (distance(u, at) > 8.5 || g.seen == null) continue
       const shout = g.called?.[u.side]

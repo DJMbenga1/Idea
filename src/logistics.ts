@@ -3,7 +3,7 @@ import { freshArmor, type Armor } from './armor'
 import type { Company } from './campaign'
 import { post } from './ledger'
 import { weaponFamily, acceptsMagazine, magazineKg, weapons, type Soldier } from './model'
-import { grenadeKinds, sidearms } from './ordnance'
+import { grenadeKinds, sidearms, specialKinds, type Special } from './ordnance'
 
 export const slots = [
   'Weapon',
@@ -80,6 +80,7 @@ export interface Equipment {
   sidearm?: { model: number; condition: number; magazines: number[] }
   frags?: number
   smokes?: number
+  specials?: Partial<Record<Special, number>>
   armor?: Armor
   helmet: number
   radio: boolean
@@ -114,7 +115,12 @@ const gear = {
   Radio: ['Field radio', 310, 0.9, 'Enables squad calls and long-range orders.'],
   Pack: ['Field pack', 185, 1, 'Raises carrying capacity from 12 to 22 kg.'],
   Dressing: ['Field dressing', 28, 0.3, 'One treatment. Carry up to four.'],
-  Sidearm: ['PM', 260, 0.73, 'Service pistol. Drawn when the rifle is empty, jammed, or the fight is inside 7 m.'],
+  Sidearm: [
+    'PM',
+    260,
+    0.73,
+    'Service pistol. Drawn when the rifle is empty, jammed, or the fight is inside 7 m.',
+  ],
   'Sidearm magazine': ['PM magazine', 18, 0.08, '9×18 · 8 rounds · sold loaded'],
   Grenade: ['Fragmentation grenade', 48, 0.6, 'Thrown 12–28 m. Blast and fragments. Can start a fire.'],
 } as const
@@ -262,7 +268,13 @@ function baseSpec({ slot, model, issue }: Product) {
         name: gun.name,
         price: gun.price,
         kg: gun.weight,
-        detail: gun.type + ' · ' + gun.caliber + ' · ' + gun.mag + ' rd · drawn at close range or when the rifle cannot fire',
+        detail:
+          gun.type +
+          ' · ' +
+          gun.caliber +
+          ' · ' +
+          gun.mag +
+          ' rd · drawn at close range or when the rifle cannot fire',
       }
     }
     case 'Sidearm magazine': {
@@ -360,7 +372,9 @@ export const issued = (c: Company, id: number) => c.stores.items.filter((i) => i
 export const mass = (item: Asset) =>
   spec(item).kg +
   item.rounds *
-    (item.slot === 'Sidearm magazine' ? sidearms[item.model]?.roundWeight ?? 0.01 : weapons[item.model].roundWeight)
+    (item.slot === 'Sidearm magazine'
+      ? (sidearms[item.model]?.roundWeight ?? 0.01)
+      : weapons[item.model].roundWeight)
 export const weight = (items: Asset[]) => items.reduce((n, i) => n + mass(i), 0)
 export function capacity(items: Asset[]) {
   const pack = items.find((i) => i.slot === 'Pack')
@@ -389,6 +403,10 @@ export function outfitted(c: Company, s: Soldier): Soldier {
   const brake = get('Brake')
   const vestGrade = plates?.grade ?? vest?.issue?.grade
   const helmetGrade = kit(helmet)?.grade ?? helmet?.issue?.grade
+  const specials = specialKinds.flatMap((kind) => {
+    const n = items.filter((i) => i.slot === 'Grenade' && grenadeKinds[i.model]?.kind === kind).length
+    return n ? [[kind, n] as const] : []
+  })
   return {
     ...s,
     gun: gun?.model ?? 0,
@@ -419,6 +437,7 @@ export function outfitted(c: Company, s: Soldier): Soldier {
       }),
       frags: items.filter((i) => i.slot === 'Grenade' && i.model === 0).length,
       smokes: items.filter((i) => i.slot === 'Grenade' && i.model === 1).length,
+      ...(specials.length && { specials: Object.fromEntries(specials) }),
       dressings: items.filter((i) => i.slot === 'Dressing').length,
       ...(armor ? { armor: structuredClone(armor) } : {}),
       helmet: helmet?.condition ?? 0,
@@ -487,7 +506,9 @@ export function exchange(c: Company, id: number, item: Asset) {
     if (taking) {
       let count = next.filter((i) => i.slot === 'Sidearm magazine').length
       const mags = c.stores.items
-        .filter((i) => i.slot === 'Sidearm magazine' && i.holder == null && i.model === item.model && i.rounds)
+        .filter(
+          (i) => i.slot === 'Sidearm magazine' && i.holder == null && i.model === item.model && i.rounds,
+        )
         .sort((a, b) => b.rounds - a.rounds)
       for (const m of mags) {
         if (count >= 2) break

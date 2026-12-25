@@ -15,7 +15,7 @@ export function combatRole(b: Battle, u: Unit) {
 }
 
 export function roleSuffix(b: Battle, u: Unit) {
-  const role = u.medic ? 'Medic' : combatRole(b, u)
+  const role = u.medic ? 'Medic' : (u.s.calling ?? combatRole(b, u))
   return role ? ' · ' + role : ''
 }
 

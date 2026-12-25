@@ -1,4 +1,5 @@
 import { weaponFamily } from './model'
+import { gasLife, smokeLife } from './ordnance'
 import { rescueMarks } from './rescue'
 import { releases } from './trauma'
 import { altitude, inside, type Point } from './arena'
@@ -245,7 +246,8 @@ export class BattleAudio {
       const range = Math.hypot(blast.x - this.ear.x, blast.y - this.ear.y)
       const delay = range / 343
       this.sample(range > distant ? 'frag-far' : this.pick(['frag-1', 'frag-2', 'frag-3']), blast, z, {
-        gain: 1.4,
+        // A stun grenade is a crack. A concussion grenade has no fragments.
+        gain: blast.kind === 'stun' ? 0.95 : blast.kind ? 1.2 : 1.4,
         delay,
         loud: true,
       })
@@ -257,8 +259,11 @@ export class BattleAudio {
       }
     }
     for (const cloud of b.ordnance.smoke)
-      if (cloud.until - 18 > since)
+      if (cloud.until - smokeLife > since)
         this.sample('smoke', cloud, altitude(b.terrain, cloud) + 0.2, { gain: 0.5 })
+    for (const cloud of b.ordnance.gas)
+      if (cloud.until - gasLife > since)
+        this.sample('smoke', cloud, altitude(b.terrain, cloud) + 0.2, { gain: 0.6 })
     for (const [fire, src] of this.fires)
       if (!b.ordnance.fires.some((f) => f === fire)) {
         src.stop()

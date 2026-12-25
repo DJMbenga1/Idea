@@ -1,10 +1,11 @@
+import { callingCount } from './callings'
 import { groups } from './factions'
 import { reliefSize } from './warfare'
 import { warning, requisition } from './civilDefence'
 import type { Company } from './campaign'
 import {
   campaignRules,
-  patrolKit,
+  patrolKits,
   finalCap,
   patrolCap,
   type Rules,
@@ -192,8 +193,8 @@ export function fieldNote(m: Mission, rules: Rules = campaignRules) {
   let armour = 0,
     medics = 0,
     demolition = 0
-  for (let i = 0; i < m.count; i++) {
-    const kit = patrolKit(m, i, rules)
+  const kits = patrolKits(m, rules)
+  for (const kit of kits) {
     if (kit.medic) medics++
     if (kit.demolition) demolition++
     models.set(kit.gun, (models.get(kit.gun) ?? 0) + 1)
@@ -210,6 +211,9 @@ export function fieldNote(m: Mission, rules: Rules = campaignRules) {
       ? ' · ' + demolition + (demolition === 1 ? ' demolition specialist' : ' demolition specialists')
       : '') +
     (armour ? ' · ' + armour + ' in body armour' : '') +
+    callingCount(kits)
+      .map((text) => ' · ' + text)
+      .join('') +
     relief
   )
 }

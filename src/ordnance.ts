@@ -3,7 +3,9 @@ import { alarm } from './human'
 import { experience, note } from './psychology'
 import { fileBoxes, altitude, clear, distance, sight, type Box, type Point } from './arena'
 import { eyeHeight, gaze } from './body'
-import { lifelike, clamp, weapons } from './model'
+import { pouch } from './callings'
+import type { Opponent } from './factions'
+import { arsenalRevision, lifelike, clamp, weapons } from './model'
 import type { Wound } from './care'
 import type { Limb } from './body'
 import { missing } from './body'
@@ -77,7 +79,68 @@ export const grenadeKinds = [
     price: 24,
     detail: 'Lays smoke for about 18 seconds. Soldiers use it to cross or break contact.',
   },
+  {
+    name: 'Concussion grenade',
+    kind: 'concussion' as const,
+    kg: 0.44,
+    price: 42,
+    detail:
+      'Thrown 7–22 m. Blast without fragments. Smaller danger area, so it can be used nearer to teammates. Opens doors and stuns.',
+  },
+  {
+    name: 'Stun grenade',
+    kind: 'stun' as const,
+    kg: 0.38,
+    price: 58,
+    detail: 'Thrown 8–18 m. Flash and noise. Anyone who sees it cannot aim for up to four seconds.',
+  },
+  {
+    name: 'Incendiary grenade',
+    kind: 'incendiary' as const,
+    kg: 0.9,
+    price: 76,
+    detail: 'Thrown 10–24 m at cover. Burns on the ground for about 14 seconds, or 6 in the rain.',
+  },
+  {
+    name: 'Tear gas grenade',
+    kind: 'gas' as const,
+    kg: 0.5,
+    price: 54,
+    detail:
+      'Thrown 12–26 m. Drives people out of a 6 m circle for about 16 seconds and spoils their aim.',
+  },
 ]
+export type GrenadeKind = (typeof grenadeKinds)[number]['kind']
+export const specialKinds = ['concussion', 'stun', 'incendiary', 'gas'] as const
+export type Special = (typeof specialKinds)[number]
+export const noSpecials = (): Record<Special, number> => ({
+  concussion: 0,
+  stun: 0,
+  incendiary: 0,
+  gas: 0,
+})
+const grenadeOf = (kind: GrenadeKind) => grenadeKinds.find((g) => g.kind === kind)!
+const isSpecial = (kind: GrenadeKind): kind is Special => kind !== 'frag' && kind !== 'smoke'
+export const carried = (u: Unit, kind: GrenadeKind) =>
+  isSpecial(kind) ? u.specials[kind] : kind === 'frag' ? u.frags : u.smokes
+function spend(u: Unit, kind: GrenadeKind) {
+  if (isSpecial(kind)) u.specials[kind]--
+  else if (kind === 'frag') u.frags--
+  else u.smokes--
+}
+export const specialKg = (u: Unit) =>
+  specialKinds.reduce((sum, kind) => sum + u.specials[kind] * grenadeOf(kind).kg, 0)
+
+// How far teammates have to be from the landing point, and how long it lies
+// there before it works.
+const handling: Record<GrenadeKind, { clear: number; fuse: number }> = {
+  frag: { clear: 12, fuse: 1.15 },
+  smoke: { clear: 3, fuse: 0.4 },
+  concussion: { clear: 7.5, fuse: 1.15 },
+  stun: { clear: 7.5, fuse: 0.85 },
+  incendiary: { clear: 6, fuse: 0.3 },
+  gas: { clear: 8, fuse: 0.5 },
+}
 
 export type SidearmCarry = {
   model: number
@@ -91,7 +154,7 @@ export type Flying = {
   tx: number
   ty: number
   due: number
-  kind: 'frag' | 'smoke'
+  kind: GrenadeKind
   from: number
   side: number
   // When it left the hand, when each man could first understand it, and the
@@ -101,20 +164,37 @@ export type Flying = {
   called?: ((Point & { at: number }) | undefined)[]
 }
 // An arm going back. The throw comes at the end of it.
-export type Throw = { at: Point; kind: 'frag' | 'smoke'; since: number; due: number; why: string }
+export type Throw = { at: Point; kind: GrenadeKind; since: number; due: number; why: string }
 
-export type BlastMark = Point & { time: number; radius: number }
+export type BlastMark = Point & { time: number; radius: number; kind?: 'concussion' | 'stun' }
 export type SmokeCloud = Point & { radius: number; until: number }
-export type FirePatch = Point & { radius: number; until: number; fuel: number }
+export type FirePatch = Point & { radius: number; until: number; fuel: number; gas?: true }
 
 export type Ordnance = {
   flying: Flying[]
   blasts: BlastMark[]
   smoke: SmokeCloud[]
   fires: FirePatch[]
+  gas: SmokeCloud[]
 }
 
-export const emptyOrdnance = (): Ordnance => ({ flying: [], blasts: [], smoke: [], fires: [] })
+export const emptyOrdnance = (): Ordnance => ({ flying: [], blasts: [], smoke: [], fires: [], gas: [] })
+export const smokeLife = 18
+export const gasLife = 16
+// It takes a couple of seconds to spread.
+export const gasRadius = (c: SmokeCloud, time: number) =>
+  c.until <= time ? 0 : c.radius * clamp(0.35 + (time - (c.until - gasLife)) * 0.32, 0.35, 1)
+// Ground nobody stays on: flames, and gas once there is any.
+export function hazards(b: Battle): FirePatch[] {
+  const fires = b.ordnance.fires.filter((f) => f.until > b.time)
+  if (!b.ordnance.gas.length) return fires
+  return fires.concat(
+    b.ordnance.gas
+      .filter((c) => c.until > b.time)
+      .map((c) => ({ ...c, radius: gasRadius(c, b.time), fuel: 0, gas: true as const })),
+  )
+}
+export const choking = (b: Battle, u: Unit) => b.time - u.mind.gassedAt < 2.5
 
 export function sidearmOf(model: number) {
   return sidearms[model] ?? sidearms[0]
@@ -219,7 +299,7 @@ function groupedContacts(u: Unit, target: Point) {
   return u.mind.contacts.filter((c) => c.visible && distance(c, target) < 5).length
 }
 
-function throwAt(b: Battle, u: Unit, target: Point, kind: 'frag' | 'smoke') {
+function throwAt(b: Battle, u: Unit, target: Point, kind: GrenadeKind) {
   const scatter =
     (b.rng() - 0.5) *
     (kind === 'frag' ? 2.4 : 1.6) *
@@ -248,25 +328,31 @@ function throwAt(b: Battle, u: Unit, target: Point, kind: 'frag' | 'smoke') {
     y: u.y,
     tx,
     ty,
-    due: b.time + flight + (kind === 'frag' ? 1.15 : 0.4),
+    due: b.time + flight + handling[kind].fuse,
     kind,
     from: u.s.id,
     side: u.side,
     ...(lifelike(b) ? { born: b.time, seen: new Map<number, number>() } : {}),
   })
-  u.nextThrow = b.time + 4.5
+  u.nextThrow = b.time + (u.s.calling === 'Grenadier' ? 3 : 4.5)
   u.lastThrow = b.time
   u.moving = false
-  u.state = kind === 'frag' ? 'Throwing grenade' : 'Throwing smoke'
-  b.log(b.name(u) + (kind === 'frag' ? ' threw a fragmentation grenade' : ' threw smoke'), 'neutral', u)
+  u.state = kind === 'smoke' ? 'Throwing smoke' : 'Throwing grenade'
+  const name = grenadeOf(kind).name
+  b.log(
+    b.name(u) +
+      (kind === 'smoke'
+        ? ' threw smoke'
+        : ' threw ' + (kind === 'incendiary' ? 'an ' : 'a ') + name.toLowerCase()),
+    'neutral',
+    u,
+  )
   note(
     b,
     u,
     'Action',
-    kind === 'frag' ? 'Grenade away' : 'Smoke away',
-    kind === 'frag'
-      ? 'Fragmentation grenade. Remaining ' + u.frags + '.'
-      : 'Smoke. Remaining ' + u.smokes + '.',
+    kind === 'smoke' ? 'Smoke away' : 'Grenade away',
+    (kind === 'smoke' ? 'Smoke' : name) + '. Remaining ' + carried(u, kind) + '.',
   )
 }
 
@@ -315,6 +401,7 @@ export function considerKit(b: Battle, u: Unit) {
   )
     return false
 
+  if (b.revision >= arsenalRevision && throwSpecial(b, u)) return true
   if (modern && throwFrag(b, u)) return true
 
   if (
@@ -393,26 +480,25 @@ function windUp(b: Battle, u: Unit, at: Point, kind: Throw['kind'], why: string)
   }
   u.burst = u.aimed = 0
   u.path = []
-  u.state = kind === 'frag' ? 'Readying grenade' : 'Readying smoke'
+  u.state = kind === 'smoke' ? 'Readying smoke' : 'Readying grenade'
   return true
 }
 
 function finishThrow(b: Battle, u: Unit, act: Throw) {
-  const frag = act.kind === 'frag'
-  if (u.woundTime >= act.since || b.time - act.due > 0.5 || !(frag ? u.frags : u.smokes)) {
+  const smoke = act.kind === 'smoke'
+  if (u.woundTime >= act.since || b.time - act.due > 0.5 || !carried(u, act.kind)) {
     u.mind.throwing = undefined
     u.nextThrow = Math.max(u.nextThrow, b.time + 2)
     return false
   }
-  u.state = frag ? 'Readying grenade' : 'Readying smoke'
+  u.state = smoke ? 'Readying smoke' : 'Readying grenade'
   if (b.time < act.due) return true
   u.mind.throwing = undefined
-  if (!friendsClear(b, u, act.at, frag ? 12 : 3)) return false
-  if (frag) u.frags--
-  else u.smokes--
+  if (!friendsClear(b, u, act.at, handling[act.kind].clear)) return false
+  spend(u, act.kind)
   throwAt(b, u, act.at, act.kind)
-  if (!frag) awaitSmoke(b, u, act.at)
-  if (frag) note(b, u, 'Judgment', 'Grenade', act.why + '. Teammates are clear of the burst.')
+  if (smoke) awaitSmoke(b, u, act.at)
+  else note(b, u, 'Judgment', 'Grenade', act.why + '. Teammates are clear of the burst.')
   return true
 }
 
@@ -446,6 +532,53 @@ function smokeHelps(b: Battle, u: Unit, target: Point) {
   return Math.hypot(target.x + dx * t - cloud.x, target.y + dy * t - cloud.y) < 7
 }
 
+// The right tool, if he has it. Gas and fire move people out of cover. Noise
+// and light open the last few metres. A small blast is for close quarters or
+// for when teammates are too near for fragments.
+function throwSpecial(b: Battle, u: Unit) {
+  if (!specialKinds.some((kind) => u.specials[kind] > 0)) return false
+  const mark = knownBurst(b, u)
+  const grenadier = u.s.calling === 'Grenadier'
+  if (!mark || (u.moving && !u.cover && !u.pinned && !grenadier)) return false
+  const range = distance(u, mark)
+  const reach = throwReach(u, 28)
+  if (range > reach) return false
+  const eager = grenadier || u.s.calling === 'Raider'
+  if (!eager && !u.pinned && !rifleDry(u) && u.shots < 3) return false
+  const grouped = groupedContacts(u, mark) >= 2
+  const blocked = !sight(b.boxes, b.terrain, u, mark, 1.4, 1.1)
+  const covered = !blocked && !sight(b.boxes, b.terrain, u, mark, 1.4, 0.4)
+  // It is what he is there for. He does not wait to be shown a wall.
+  const hard = blocked || covered || grenadier
+  const has = (kind: Special, from: number, to: number) =>
+    u.specials[kind] > 0 &&
+    range >= from &&
+    range <= Math.min(to, reach) &&
+    friendsClear(b, u, mark, handling[kind].clear + throwSpread(range) * 2)
+  const quiet = (list: Point[], gap: number) => list.every((p) => distance(p, mark) > gap)
+  const kind: Special | undefined =
+    (hard || grouped) && quiet(b.ordnance.gas, 7) && has('gas', 12, 26)
+      ? 'gas'
+      : hard && quiet(b.ordnance.fires, 3.5) && has('incendiary', 10, 24)
+        ? 'incendiary'
+        : (hard || range < 13) && (u.advancing || eager || range < 13) && has('stun', 8, 18)
+          ? 'stun'
+          : (hard || grouped || u.pinned || rifleDry(u)) && has('concussion', 7, 22)
+            ? 'concussion'
+            : undefined
+  if (!kind) return false
+  const why = blocked
+    ? 'Shot blocked'
+    : covered
+      ? 'Covered contact'
+      : grouped
+        ? 'Grouped contact'
+        : range < 13
+          ? 'Close contact'
+          : 'Rifle cannot settle it'
+  return windUp(b, u, mark, kind, why)
+}
+
 function throwFrag(b: Battle, u: Unit) {
   if (u.frags <= 0) return false
   const mark = knownBurst(b, u)
@@ -462,7 +595,7 @@ function throwFrag(b: Battle, u: Unit) {
     ? !blocked && !sight(b.boxes, b.terrain, u, mark, 1.4, 0.4)
     : 'cover' in mark && !!mark.cover
   const hardTarget = grouped >= 2 || covered || blocked
-  const ready = u.pinned || rifleDry(u) || u.shots >= 3
+  const ready = u.pinned || rifleDry(u) || u.shots >= (u.s.calling === 'Grenadier' ? 1 : 3)
   if (!ready || (!hardTarget && !u.pinned && !rifleDry(u))) return false
   if (!friendsClear(b, u, mark, lifelike(b) ? 12 + throwSpread(range) * 2 : 12)) return false
   const why = blocked
@@ -493,6 +626,7 @@ function blastWound(
   severity: number,
   burn: number,
   at?: Point,
+  fragments = true,
 ) {
   const modern = b.revision >= blastRevision && !burn && !!at
   const dist = at ? distance(u, at) : 99
@@ -507,7 +641,7 @@ function blastWound(
     time: b.time,
     severity,
     bleed: burn > 0.4 ? severity * 0.35 : severity * 1.15,
-    blunt: burn > 0,
+    blunt: burn > 0 || !fragments,
     burn: burn || undefined,
     dressed: false,
     angle,
@@ -541,7 +675,7 @@ function blastWound(
     from.hits++
     u.attacker = from
   }
-  const lost = modern ? tearLimbs(b, u, at!, severity, dist, angle) : []
+  const lost = modern && fragments ? tearLimbs(b, u, at!, severity, dist, angle) : []
   if (modern)
     recordInjury(b, u, wound, {
       x: u.x,
@@ -559,7 +693,13 @@ function blastWound(
     b.log(
       b.name(u) +
         ' killed · ' +
-        (burn ? 'Blast and fire' : torn ? 'Blast, limbs lost' : 'Fragmentation blast'),
+        (burn
+          ? 'Blast and fire'
+          : torn
+            ? 'Blast, limbs lost'
+            : fragments
+              ? 'Fragmentation blast'
+              : 'Blast'),
       u.side ? 'bad' : 'good',
       u,
     )
@@ -644,8 +784,15 @@ function tearLimbs(b: Battle, u: Unit, at: Point, severity: number, dist: number
   return lost
 }
 
-export function detonate(b: Battle, at: Point, from: Unit | undefined, radius: number, power: number) {
-  b.ordnance.blasts.push({ ...at, time: b.time, radius })
+export function detonate(
+  b: Battle,
+  at: Point,
+  from: Unit | undefined,
+  radius: number,
+  power: number,
+  kind?: 'concussion',
+) {
+  b.ordnance.blasts.push({ ...at, time: b.time, radius, ...(kind ? { kind } : {}) })
   b.environment?.emit(at, 22)
   for (const u of b.units) {
     if (u.reserve || u.evacuatedAt != null || u.dead) continue
@@ -681,7 +828,8 @@ export function detonate(b: Battle, at: Point, from: Unit | undefined, radius: n
       u.stunnedUntil = Math.max(u.stunnedUntil, b.time + 0.35)
       continue
     }
-    blastWound(b, u, from, severity, 0, at)
+    blastWound(b, u, from, severity, 0, at, !kind)
+    if (kind) u.stunnedUntil = Math.max(u.stunnedUntil, b.time + 1.2 + severity * 2)
     if (b.revision >= blastRevision && !u.down && d > 0.2 && d < radius) {
       const push = (1 - d / radius) * 0.7
       const next = {
@@ -697,11 +845,73 @@ export function detonate(b: Battle, at: Point, from: Unit | undefined, radius: n
   }
   // Light wood before the burst breaks it. A shattered crate is already gone
   // from the field, and the older pass only scorched what was still standing.
+  if (kind) {
+    // Pressure alone opens doors and splits crates. It starts no fires.
+    strikeField(b, at, from, radius, power * 0.7)
+    return
+  }
   if (b.revision >= blastRevision && radius >= 6) {
     lightFuel(b, at, radius, power)
     strikeField(b, at, from, radius, power)
   }
   lightFuel(b, at, radius, power)
+}
+
+// Light and noise. Whoever saw it is blind for a few seconds, more if he was
+// facing it. A wall leaves him only deaf.
+export function flash(b: Battle, at: Point, from?: Unit) {
+  const radius = 8
+  b.ordnance.blasts.push({ ...at, time: b.time, radius, kind: 'stun' })
+  b.environment?.emit(at, 8)
+  b.log('Stun grenade · flash', 'neutral')
+  for (const u of b.units) {
+    if (u.reserve || u.evacuatedAt != null || u.down) continue
+    const d = distance(u, at)
+    if (d > radius || !!u.lift !== !!at.lift) continue
+    const seen = sight(b.boxes, b.terrain, u, at, eyeHeight(u, b.time), 0.5)
+    const facing = Math.cos(Math.atan2(at.y - u.y, at.x - u.x) - gaze(u)) > 0.1
+    // The man who threw it looks away. His own side heard him shout.
+    const ready = u === from ? 0.2 : from && u.side === from.side ? 0.5 : 1
+    const strength = ready * (1 - (0.55 * d) / radius) * (!seen ? 0.12 : facing ? 1 : 0.6)
+    u.stress = clamp(u.stress + 22 * strength)
+    alarm(u, 12 * strength)
+    u.burst = u.aimed = 0
+    u.stunnedUntil = Math.max(u.stunnedUntil, b.time + 0.3 + 3.7 * strength)
+    if (!seen) continue
+    u.suppression = undefined
+    u.mind.throwing = undefined
+    note(b, u, 'Judgment', 'Blinded', 'A flash and a bang. Nothing to see or hear for a moment.')
+  }
+}
+
+function burst(b: Battle, at: Point, from: Unit | undefined) {
+  ignite(b, at, 5.5)
+  const fire = b.ordnance.fires.find((f) => distance(f, at) < 2.2)
+  if (fire) fire.radius = Math.max(fire.radius, 2.7)
+  for (const u of b.units) {
+    if (u.reserve || u.evacuatedAt != null || u.dead || !!u.lift !== !!at.lift) continue
+    const d = distance(u, at)
+    if (d < 1.9) blastWound(b, u, from, 0.34 * (1 - d / 2.6), 0.6, at)
+  }
+  lightFuel(b, at, 2.6, 1.2)
+}
+
+function spreadGas(b: Battle, dt: number) {
+  const { gas } = b.ordnance
+  if (!gas.length) return
+  for (const u of b.units) {
+    // It lies low. The floor above stays clear.
+    if (u.down || u.reserve || u.evacuatedAt != null || u.lift) continue
+    if (!gas.some((c) => distance(c, u) < gasRadius(c, b.time))) continue
+    if (b.time - u.mind.gassedAt > 6)
+      note(b, u, 'Judgment', 'Tear gas', 'Eyes streaming. Get out of it before anything else.')
+    u.mind.gassedAt = b.time
+    u.stress = clamp(u.stress + dt * 11)
+    u.fatigue = clamp(u.fatigue + dt * 4)
+    alarm(u, dt * 4)
+    u.aimed = u.burst = 0
+  }
+  b.ordnance.gas = gas.filter((c) => c.until > b.time)
 }
 
 function lightFuel(b: Battle, at: Point, radius: number, power: number) {
@@ -855,9 +1065,17 @@ export function advanceOrdnance(b: Battle, dt: number) {
     if (shot.due > b.time) continue
     const thrower = b.units.find((u) => u.s.id === shot.from)
     if (shot.kind === 'smoke') {
-      b.ordnance.smoke.push({ x: shot.tx, y: shot.ty, radius: 7.5, until: b.time + 18 })
+      b.ordnance.smoke.push({ x: shot.tx, y: shot.ty, radius: 7.5, until: b.time + smokeLife })
       b.log('Smoke · screen laid', 'neutral')
-    } else {
+    } else if (shot.kind === 'gas') {
+      // Rain washes it out early. The cloud still has to build first.
+      b.ordnance.gas.push({ x: shot.tx, y: shot.ty, radius: rain ? 4.6 : 6, until: b.time + gasLife })
+      b.log('Tear gas · cloud spreading', 'neutral')
+    } else if (shot.kind === 'stun') flash(b, { x: shot.tx, y: shot.ty }, thrower)
+    else if (shot.kind === 'incendiary') burst(b, { x: shot.tx, y: shot.ty }, thrower)
+    else if (shot.kind === 'concussion')
+      detonate(b, { x: shot.tx, y: shot.ty }, thrower, 5.4, 1.35, 'concussion')
+    else {
       // Throws scatter and men dodge, so the burst itself carries farther.
       if (lifelike(b)) detonate(b, { x: shot.tx, y: shot.ty }, thrower, 7.4, 1.75)
       else detonate(b, { x: shot.tx, y: shot.ty }, thrower, 6.5, 1.55)
@@ -867,6 +1085,7 @@ export function advanceOrdnance(b: Battle, dt: number) {
   // Scorch and the thinning smoke column outlast the burst itself.
   b.ordnance.blasts = b.ordnance.blasts.filter((m) => b.time - m.time < 5.4)
   b.ordnance.smoke = b.ordnance.smoke.filter((c) => c.until > b.time)
+  spreadGas(b, dt)
   const burned = b.revision >= blastRevision ? new Set<number>() : undefined
   for (const fire of b.ordnance.fires) {
     fire.fuel -= dt * (rain ? 0.55 : 0.18)
@@ -905,6 +1124,7 @@ export function issueCarriedKit(u: Unit) {
   if (!kit) return
   u.frags = kit.frags ?? 0
   u.smokes = kit.smokes ?? 0
+  Object.assign(u.specials, kit.specials)
   if (!kit.sidearm) return
   const magazines = [...kit.sidearm.magazines]
   u.sidearm = { ...kit.sidearm, magazines }
@@ -918,4 +1138,14 @@ export function issuePatrolKit(u: Unit, index: number, american: boolean) {
   u.sideSpare = [u.sideMag, u.sideMag]
   u.frags = index % 3 === 0 ? 1 : 0
   u.smokes = index % 4 === 1 ? 1 : 0
+}
+// What a calling or a Playground choice adds to, or puts in place of, that.
+export function issueSpecials(u: Unit, enemy: Opponent) {
+  if (u.s.pouch) u.specials[u.s.pouch]++
+  if (!u.s.calling) return
+  const { frags, smokes, specials } = pouch(u.s.calling, enemy)
+  u.frags = frags
+  u.smokes = smokes
+  Object.assign(u.specials, specials)
+  if (u.s.calling === 'Heavy') u.helmet = 100
 }

@@ -54,11 +54,11 @@ export function indispensable(b: Battle, u: Unit) {
 export type Lull = { since: number; work: number; nearest: number; stage: number; standoff?: number }
 export const quietStart = (): Lull => ({ since: 0, work: 0, nearest: Infinity, stage: 0 })
 
-function slot(b: Battle, u: Unit) {
+export function slot(b: Battle, u: Unit) {
   const p = { x: b.center.x + (u.side ? 3 : -3), y: b.center.y + ((u.slot % 5) - 2) * 2 }
   return clear(b.boxes, p, b.center, 0.1, 0.45) && b.paths.find(u, p).length ? p : { ...b.center }
 }
-function send(b: Battle, u: Unit, goal: Point) {
+export function send(b: Battle, u: Unit, goal: Point) {
   u.goal = goal
   u.path = []
   u.post = u.cover = u.mind.team.leg = undefined
