@@ -603,8 +603,8 @@ export function Board({ ui }: { ui: UI }) {
       )}
       {c.world.commitment && (
         <p className="red">
-          {c.world.commitment.name}, day two, is due today. Resting or taking other work breaks the
-          agreement and costs 1 {c.world.commitment.client} standing.
+          {c.world.commitment.name} is due today. Resting or other work costs 1{' '}
+          {c.world.commitment.client} standing.
         </p>
       )}
       <table className="contractList">
@@ -641,25 +641,21 @@ export function Board({ ui }: { ui: UI }) {
                     {territorial(m) && ' · Territory'}
                     {m.stage && ' · Day ' + m.stage + '/2'}
                   </small>
-                  <small className="jobLine">
-                    {summary(m)}
-                    {m.next && (
-                      <>
-                        {' '}
-                        <i>Leads to {m.next.toLowerCase()}.</i>
-                      </>
-                    )}
+                  <small className={m.next && 'extra'} title={summary(m)}>
+                    {m.next ? 'Leads to ' + m.next.toLowerCase() + '.' : summary(m)}
                   </small>
                 </td>
                 <td>{m.location}</td>
                 <td>
                   {sky.light} · {sky.weather}
-                  {turning(m, sky) && <small>Changing</small>}
-                  {m.twist && <small className="extra">{m.twist}</small>}
-                  {m.blackout && <small className="gold">Blackout {clock(m.blackout.cut)}</small>}
-                  {m.front?.closedThrough && (
-                    <small className="gold">Road blocked · +{cash(clearancePay)}</small>
-                  )}
+                  <small className="conditions">
+                    {turning(m, sky) && <span>Changing</span>}
+                    {m.twist && <span className="extra">{m.twist}</span>}
+                    {m.blackout && <span className="gold">Blackout {clock(m.blackout.cut)}</span>}
+                    {m.front?.closedThrough && (
+                      <span className="gold">Road blocked · +{cash(clearancePay)}</span>
+                    )}
+                  </small>
                 </td>
                 <td>
                   {strengthLabel(m, source)} · {m.enemy}

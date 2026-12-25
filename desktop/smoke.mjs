@@ -44,7 +44,7 @@ try {
   await page.getByRole('button', { name: 'Deploy squad' }).click()
   const briefing = await page.locator('.deploymentHead .fieldBrief').innerText()
   assert.match(briefing, /Pine Hollow/)
-  assert.match(briefing, /220 × 168 m/)
+  assert.match(briefing, /250 × 198 m/)
   assert.equal(await page.locator('.surveyGoal').count(), 3)
   const markers = page.locator('.operatorFix')
   // Inspect the east roadblock, then place a soldier in the west by keyboard.

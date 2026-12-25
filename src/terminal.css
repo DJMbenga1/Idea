@@ -125,9 +125,14 @@
 .twist b {
   color: #ffe29b;
 }
-.contractList .jobLine i {
-  color: #ffe29b;
-  font-style: normal;
+.contractList td:is(:nth-child(2), :nth-child(7)),
+.conditions span {
+  white-space: nowrap;
+}
+.contractList .conditions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1ch;
 }
 .contractList :is(th, td):nth-last-child(2) {
   text-align: right;
@@ -212,7 +217,11 @@
 }
 @media (max-height: 800px) {
   .contractList :is(th, td) {
-    padding-block: 8px;
+    padding: 6px 9px;
+  }
+  .contractList td small {
+    line-height: 1.25;
+    margin-top: 2px;
   }
   .planning .padding.flow {
     padding: 15px 18px;
