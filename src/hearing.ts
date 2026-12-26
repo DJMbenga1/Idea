@@ -1,3 +1,4 @@
+import { hearCount, hearAnswer } from './aftermath'
 import { soundPath } from './acoustics'
 import { distance } from './arena'
 import { alarm, reactToSquad } from './human'
@@ -70,7 +71,13 @@ function teammate(b: Battle, u: Unit, speaker: Unit | undefined, cue: VoiceCue) 
     return
   }
   if (cue.line === 'surrender') {
-    note(b, u, 'Sound', 'Heard a surrender', 'Someone nearby called that they give up. Check before firing.')
+    note(
+      b,
+      u,
+      'Sound',
+      'Heard a surrender',
+      'Someone nearby called that they give up. Check before firing.',
+    )
     return
   }
   if (cue.line === 'aid' || cue.line === 'safe') {
@@ -100,12 +107,25 @@ function teammate(b: Battle, u: Unit, speaker: Unit | undefined, cue: VoiceCue) 
     note(b, u, 'Sound', 'Heard an order', name + ' · ' + lines[cue.line])
     return
   }
+  if (cue.line === 'check') {
+    if (speaker) hearCount(b, u, speaker)
+    return
+  }
+  if (cue.line === 'fine' || cue.line === 'wounded') {
+    if (speaker) hearAnswer(b, u, speaker, cue.line)
+    return
+  }
   if (cue.line === 'moving') {
     note(b, u, 'Sound', 'Moving call', name + ' is moving. Hold the lane if you can see it.')
   }
 }
 
-function enemyShout(b: Battle, u: Unit, cue: VoiceCue, heard: { length: number; muffled: boolean; rain: boolean }) {
+function enemyShout(
+  b: Battle,
+  u: Unit,
+  cue: VoiceCue,
+  heard: { length: number; muffled: boolean; rain: boolean },
+) {
   const label =
     cue.line === 'surrender'
       ? 'Surrender shout'

@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { hazard } from './resolve'
 import { recordRescue } from './rescue'
 import { changingAction, transferPose } from './animation'
@@ -193,9 +194,7 @@ export function advanceDrag(b: Battle, u: Unit, dt: number) {
     u.stunnedUntil > b.time ||
     u.panickedUntil > b.time ||
     u.stress > (rescue?.limit ?? 55) ||
-    (rescue
-      ? u.pinned || takingRefuge(u) || b.war?.retreat?.side === u.side
-      : b.time - u.lastThreat < 0.45) ||
+    (rescue ? u.pinned || takingRefuge(u) || leaving(b, u) : b.time - u.lastThreat < 0.45) ||
     b.time - drag.lastMove > 2.5 ||
     (u.target && distance(u, u.target) < 9)
   ) {

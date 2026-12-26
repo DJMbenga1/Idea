@@ -20,6 +20,9 @@ export const lines = {
   command: "On me! I've got the squad!",
   flank: 'Go round the side!',
   back: 'Fall back! Fall back!',
+  check: 'Anyone hit? Sound off!',
+  fine: "I'm all right.",
+  wounded: "I'm hit, but I'm still here.",
 }
 export type VoiceCue = {
   line: keyof typeof lines

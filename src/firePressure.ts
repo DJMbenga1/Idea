@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { roll } from './instinct'
 import { altitude, clear, distance, type Box, type Point } from './arena'
 import { clamp, lifelike } from './model'
@@ -27,7 +28,7 @@ export function underFire(b: Battle, u: Unit) {
     !u.breach &&
     u.convoyIndex == null &&
     b.mode(u) !== 'Withdraw' &&
-    b.war?.retreat?.side !== u.side
+    !leaving(b, u)
   )
     return fire
 }

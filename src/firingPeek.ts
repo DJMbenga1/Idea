@@ -1,7 +1,8 @@
+import { leaving } from './withdrawal'
 import { clear, distance, sight, type Box, type Point } from './arena'
 import { protects } from './cover'
 import { underFire } from './firePressure'
-import { lifelike } from './model'
+import { lifelike, seasoned } from './model'
 import { blockedPoint, currentContact, experience, note, tag, type Contact } from './perception'
 import { reaction } from './psychology'
 import type { Battle, Unit } from './sim'
@@ -19,6 +20,8 @@ export type FiringPeek = {
   // When he turned to a second man from the same position.
   switched?: number
   back?: number
+  // Only a look: nobody has been seen, he wants to know what is out there.
+  look?: boolean
   shots: number
   reason: string
 }
@@ -45,26 +48,57 @@ function edgeOfCover(b: Battle, u: Unit, box: Box, c: Contact, reach: number) {
   if (b.revision >= 63 && b.time - u.lastThreat < 3.2) ordered.reverse()
   return ordered.find(
     (p) =>
-        distance(u, p) <= reach &&
-        b.bounds.contains(p) &&
-        (!u.mind.holdPoint || distance(p, u.mind.holdPoint) <= 5) &&
-        clear(b.boxes, u, p, 0, 0.42) &&
-        lane(b, u, p, c) &&
-        !b.units.some(
-          (v) =>
-            v !== u &&
-            v.side === u.side &&
-            !v.down &&
-            !v.reserve &&
-            (distance(p, v) < 1.35 || (v.cover && distance(p, v.cover) < 1.35)),
-        ) &&
-        !u.mind.contacts.some(
-          (other) =>
-            other !== c &&
-            (other.visible || b.time - other.at < 1.5) &&
-            sight(b.boxes, b.terrain, p, other, 1.45, 1.4),
-        ),
-    )
+      distance(u, p) <= reach &&
+      b.bounds.contains(p) &&
+      (!u.mind.holdPoint || distance(p, u.mind.holdPoint) <= 5) &&
+      clear(b.boxes, u, p, 0, 0.42) &&
+      lane(b, u, p, c) &&
+      !b.units.some(
+        (v) =>
+          v !== u &&
+          v.side === u.side &&
+          !v.down &&
+          !v.reserve &&
+          (distance(p, v) < 1.35 || (v.cover && distance(p, v.cover) < 1.35)),
+      ) &&
+      !u.mind.contacts.some(
+        (other) =>
+          other !== c &&
+          (other.visible || b.time - other.at < 1.5) &&
+          sight(b.boxes, b.terrain, p, other, 1.45, 1.4),
+      ),
+  )
+}
+
+// He wants to see the ground on that side, not the very spot the noise came
+// from. The nearest corner that opens a few more metres of it will do.
+function lookingEdge(b: Battle, u: Unit, box: Box, c: Contact) {
+  if (u.lift || box.kind === 'tree') return
+  const ends: Point[] = []
+  if (u.x < box.x || u.x > box.x + box.w)
+    for (const y of [box.y - 0.56, box.y + box.d + 0.56]) ends.push({ x: u.x, y })
+  if (u.y < box.y || u.y > box.y + box.d)
+    for (const x of [box.x - 0.56, box.x + box.w + 0.56]) ends.push({ x, y: u.y })
+  return ends
+    .sort((a, d) => distance(u, a) - distance(u, d))
+    .find((p) => {
+      if (distance(u, p) > 3 || !b.bounds.contains(p) || !clear(b.boxes, u, p, 0, 0.42)) return false
+      if (u.mind.holdPoint && distance(p, u.mind.holdPoint) > 5) return false
+      const taken = b.units.some(
+        (v) =>
+          v !== u &&
+          v.side === u.side &&
+          !v.down &&
+          !v.reserve &&
+          (distance(p, v) < 1.35 ||
+            (!!v.mind.firingPeek?.edge && distance(p, v.mind.firingPeek.edge) < 1.6)),
+      )
+      if (taken) return false
+      const d = distance(p, c),
+        r = Math.min(9, d * 0.6)
+      const far = { x: p.x + ((c.x - p.x) * r) / d, y: p.y + ((c.y - p.y) * r) / d }
+      return sight(b.boxes, b.terrain, p, far, 1.6, 1.2) && !sight(b.boxes, b.terrain, u, far, 1.6, 1.2)
+    })
 }
 
 function peekRoll(b: Battle, u: Unit, salt: number) {
@@ -116,7 +150,7 @@ export function updatePeek(b: Battle, u: Unit) {
     t.support != null ||
     u.panickedUntil > now ||
     b.mode(u) === 'Withdraw' ||
-    b.war?.retreat?.side === u.side ||
+    leaving(b, u) ||
     (m.coverGoal && m.coverGoal !== u.goal) ||
     (fire && !protects(b, box, home, fire.bearing))
   )
@@ -198,7 +232,7 @@ export function updatePeek(b: Battle, u: Unit) {
         (old.edge && fire) ||
         now >= old.until ||
         !c ||
-        c.number !== old.focus ||
+        (c.number !== old.focus && (!old.look || c.visible)) ||
         distance(u, c) < 8 ||
         (fired && !u.burst && !supporting && !t.requests.length) ||
         (old.edge && !clear(b.boxes, u, old.edge, 0, 0.39)))
@@ -215,7 +249,9 @@ export function updatePeek(b: Battle, u: Unit) {
         now +
         (cautious ? 1.5 : bold ? 0.64 : 1) +
         green * 0.4 +
-        (b.revision >= 63 ? peekRoll(b, u, 3) * 0.45 + (u.human.fear > 40 ? 0.25 : 0) : 0)
+        (b.revision >= 63
+          ? peekRoll(b, u, 3) * (seasoned(b) ? 1.8 : 0.45) + (u.human.fear > 40 ? 0.25 : 0)
+          : 0)
       note(b, u, 'Action', 'Ducking back', old.reason)
     }
     if (old.back != null) {
@@ -227,6 +263,21 @@ export function updatePeek(b: Battle, u: Unit) {
     return (m.firingPeek = old)
   }
 
+  // He is safe behind it and can see nothing. After a while he wants to know,
+  // and goes to the corner for a look round it.
+  const look =
+    seasoned(b) &&
+    !!c &&
+    !c.visible &&
+    !fire &&
+    !helping &&
+    c.cue !== 'Fallen' &&
+    now - c.at < 12 &&
+    now - u.lastThreat > (cautious ? 7 : bold ? 3 : 5) &&
+    m.settledAt >= 0 &&
+    now - m.settledAt > (cautious ? 3 : bold ? 1 : 1.8) + 1.5 * peekRoll(b, u, 9) &&
+    now > m.nextLook &&
+    !sight(b.boxes, b.terrain, u, c, 1.64, 1.3)
   if (
     !c ||
     danger ||
@@ -240,9 +291,9 @@ export function updatePeek(b: Battle, u: Unit) {
     (m.duckBack && now < m.duckBack.until) ||
     distance(u, home) >= 0.2 ||
     distance(u, c) < 9 ||
-    now - c.at > 4.5 ||
+    (now - c.at > 4.5 && !look) ||
     (m.blockedStop?.number === c.number && now < m.blockedStop.until) ||
-    (!c.visible && c.source !== 'Sight' && !helping) ||
+    (!c.visible && c.source !== 'Sight' && !helping && !look) ||
     !protects(b, box, home, c)
   )
     return
@@ -263,12 +314,14 @@ export function updatePeek(b: Battle, u: Unit) {
       fire ||
       now - u.lastThreat < 2.3 ||
       t.covering != null ||
-      c.source !== 'Sight' ||
+      (c.source !== 'Sight' && !look) ||
       sight(b.boxes, b.terrain, u, c, 1.39, 1.08)
     )
       return
-    edge = edgeOfCover(b, u, box, c, (bold || protective ? 1.6 : cautious ? 0.96 : 1.3) - green * 0.18)
+    const reach = (bold || protective ? 1.6 : cautious ? 0.96 : 1.3) - green * 0.18
+    edge = look ? lookingEdge(b, u, box, c) : edgeOfCover(b, u, box, c, reach)
     if (!edge) return
+    if (look) m.nextLook = now + 12 + 8 * peekRoll(b, u, 10)
   }
   const base =
     (cautious
@@ -297,7 +350,11 @@ export function updatePeek(b: Battle, u: Unit) {
     (edge ? 'Check the near corner' : 'Rise above the ' + m.coverKind) +
     ' for ' +
     tag(c) +
-    (helping ? ' to cover a teammate.' : ' and return fire if clear.')
+    (look
+      ? ' and see whether they are still there.'
+      : helping
+        ? ' to cover a teammate.'
+        : ' and return fire if clear.')
   m.peeks++
   m.peekUntil = now + duration
   u.leaveAt = Math.max(u.leaveAt, m.peekUntil + 0.5)
@@ -306,6 +363,7 @@ export function updatePeek(b: Battle, u: Unit) {
     home,
     box,
     edge,
+    look: !!edge && look,
     focus: c.number,
     since: now,
     until: m.peekUntil,

@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { soundPath } from './acoustics'
 import { clear, distance, sight, type Box, type Point } from './arena'
 import { coverAt, coverNames, protects, stops } from './cover'
@@ -82,7 +83,7 @@ function free(b: Battle, u: Unit) {
     u.stunnedUntil <= b.time &&
     u.convoyIndex == null &&
     b.mode(u) !== 'Withdraw' &&
-    b.war?.retreat?.side !== u.side
+    !leaving(b, u)
   )
 }
 

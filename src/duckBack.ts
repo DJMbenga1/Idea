@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { distance, sight, type Box } from './arena'
 import { eyeHeight, stanceProgress } from './body'
 import { protects } from './cover'
@@ -45,7 +46,7 @@ export function duckBack(b: Battle, u: Unit, avoid: boolean) {
     m.team.covering != null ||
     m.team.leg ||
     m.watch?.ally != null ||
-    b.war?.retreat?.side === u.side ||
+    leaving(b, u) ||
     aggression(b, u) ||
     !b.boxes.includes(box) ||
     m.contacts.some((t) => t.visible && (t.allyAtRisk || distance(t, u) <= 10))

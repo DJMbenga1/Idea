@@ -363,7 +363,8 @@ test('a new order from the player ends an older call to fall back', () => {
   run(0.6)
   assert.equal(u.mind.options[0]?.title, 'Fall back')
   b.command('Advance')
-  run(3)
+  // The leader hears it first and passes it on.
+  run(5)
   assert.equal(b.order, 'Advance')
   assert.notEqual(u.mind.play?.intent, 'Break')
   assert.notEqual(u.mind.options[0]?.title, 'Fall back')

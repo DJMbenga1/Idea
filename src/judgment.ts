@@ -1,5 +1,8 @@
+import { leaving } from './withdrawal'
+import { nextLook, tidiesUp } from './idle'
 import { watching } from './patrolTactics'
-import { activePlay, baseIsFiring, beginPlay } from './plays'
+import { looksForMate, staring } from './aftermath'
+import { activePlay, baseIsFiring, beginPlay, waitsHisTurn } from './plays'
 import { smokeBetween } from './ordnance'
 import {
   gathering,
@@ -11,10 +14,11 @@ import {
   staysBack,
   urged,
   winded,
+  tiredAt,
 } from './habits'
-import { running } from './instinct'
+import { roll, running } from './instinct'
 import { indispensable } from './momentum'
-import { shortOfTime } from './routeBattle'
+import { inObjective, shortOfTime } from './routeBattle'
 import { fieldWeights } from './identity'
 import { relation, acted, rivalry } from './resolve'
 import { personalWeights, actingOn, practice, stoodBy } from './convictions'
@@ -38,14 +42,23 @@ import { underFire } from './firePressure'
 import { cancelPeek, updatePeek } from './firingPeek'
 import { squadPlay } from './maneuver'
 import { retainPosition, waitForFire } from './crossing'
-import { coverAt, planCover } from './cover'
+import { believed, coverAt, planCover } from './cover'
 import { searchPoint } from './memory'
-import { clear, distance, inside, radius, sight } from './arena'
-import { weaponFamily, clamp, last, lifelike, weapons, type Temperament } from './model'
+import { clear, distance, inside, radius, sight, type Point } from './arena'
+import { weaponFamily, clamp, last, lifelike, weapons, type Temperament, seasoned } from './model'
 import { shotHeight } from './posture'
 import { condition } from './care'
 import { rememberDuring, applyHabit, signed, rapport } from './social'
-import { bearing, certainty, currentContact, experience, note, tag, type Option } from './perception'
+import {
+  bearing,
+  certainty,
+  currentContact,
+  experience,
+  note,
+  tag,
+  type Contact,
+  type Option,
+} from './perception'
 import { heardLook } from './hearing'
 import { holdingDrill } from './buildings'
 import { speak } from './voice'
@@ -64,7 +77,7 @@ const quietPlans = new Set(['Check contact', 'Hold position', 'Recheck sector'])
 function patrol(b: Battle, u: Unit) {
   const m = u.mind
   if (
-    b.war?.retreat?.side === u.side ||
+    leaving(b, u) ||
     !b.plan.elimination ||
     b.mode(u) === 'Hold' ||
     u.target ||
@@ -198,7 +211,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     m.shelter &&
     distance(u, u.cover) < 0.2 &&
     b.boxes.includes(m.shelter) &&
-    b.war?.retreat?.side !== u.side &&
+    !leaving(b, u) &&
     !t.requests.length &&
     !support
   m.confidence = Math.round(
@@ -232,6 +245,8 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       (prepare ? 0.5 : bold ? 0.15 : watch || protective ? 0.24 : 0.31)
   if (modern) {
     m.weapon = chooseWeapon(b, u)
+    if (!u.advancing && !covering && !u.target && !incoming && tidiesUp(b, u))
+      beginReload(b, u, 3.45 - u.s.stats.Fieldcraft * 0.06)
     if (seekSafety(b, u, topOff)) {
       cancelPeek(u)
       return
@@ -280,7 +295,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   if (human && m.threatSince < 0 && (contact || incoming)) m.threatSince = now
   // Once he has decided he is on his own, a quiet spell does not undo it.
   const lastMan = human && !!m.alone && !m.pressOn
-  const hurry = urgent || b.war?.retreat?.side === u.side
+  const hurry = urgent || leaving(b, u)
   const play = human
     ? activePlay(
         b,
@@ -298,7 +313,14 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     : undefined
   const called = play && play.state !== 'Arrived' ? play : undefined
   const falling = play?.intent === 'Break'
-  const bound = called && (falling || called.state || baseIsFiring(b, u)) ? called : undefined
+  // The pair waits four seconds or so for the others to open up. After that
+  // it goes on its own, unless somebody is standing there looking at it.
+  const tired =
+    seasoned(b) &&
+    !!called &&
+    called.until - now < 10.5 - 1.5 * roll(b, u, called.until * 20) &&
+    !contact?.visible
+  const bound = called && (falling || called.state || baseIsFiring(b, u) || tired) ? called : undefined
   // Thrown smoke is worth nothing until it has built, and little after that.
   if (m.smoke && (now > m.smokeAt + 8 || distance(u, m.smoke) > 26)) m.smoke = undefined
   const screened =
@@ -308,8 +330,28 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !u.pinned &&
     !fire &&
     m.contacts.every((c) => now - c.at > 4 || c.cue === 'Fallen' || smokeBetween(b, u, c) < 0.55)
-  m.lingering = lingers(b, u, contact, hurry || screened || !!bound)
-  const arrived = distance(u, u.goal) < 0.2
+  if (seasoned(b) && u.cover && m.shelter && m.settledAt < 0 && distance(u, u.cover) < 0.2)
+    m.settledAt = now
+  // Pressed to get there is one thing. Too late to take a look is another.
+  const breath =
+    seasoned(b) &&
+    !shortOfTime(b, u) &&
+    b.duration - now >= 20 &&
+    !b.war?.closing &&
+    !screened &&
+    !bound &&
+    !leaving(b, u)
+  m.lingering = lingers(b, u, contact, hurry || screened || !!bound, breath)
+  // He had a place in the circle a moment ago. It is still his.
+  const kept =
+    seasoned(b) &&
+    m.stood?.center === b.center &&
+    now - m.stood.at < 20 &&
+    mode === 'Balanced' &&
+    !hurry &&
+    !b.plan.elimination &&
+    inObjective(b, u)
+  const arrived = distance(u, u.goal) < 0.2 || kept
   const formation = formationPoint(b, u)
   const zone = b.war?.current.zone ?? 'A'
   const far = !b.plan.elimination && distance(u, b.center) > radius
@@ -325,7 +367,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       })
   const behind = !!u.cover && distance(u, u.cover) < 0.2
   const watchPlan =
-    personal && !contact && !urgent && !danger && b.war?.retreat?.side !== u.side
+    personal && !contact && !urgent && !danger && !leaving(b, u)
       ? chooseWatch(b, u, behind && scout)
       : undefined
   const guarding = watchPlan?.ally != null
@@ -352,7 +394,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !u.post &&
     !u.jam &&
     !u.reload &&
-    b.war?.retreat?.side !== u.side &&
+    !leaving(b, u) &&
     (!contact || distance(u, contact) >= 10)
 
   const rival = weighMemories && !danger && !support && mode !== 'Hold' ? rivalry(u) : undefined
@@ -394,7 +436,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       !committed &&
       !u.post &&
       !u.aid &&
-      b.war?.retreat?.side !== u.side
+      !leaving(b, u)
     ) {
       const cue = concern.event === 'Loss' ? 'Squadmate killed' : 'Panic nearby'
       if (title === 'Advance' && !bold) factors[cue] = cautious ? -18 : -9
@@ -533,7 +575,12 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !covering &&
     !duty &&
     !lowAmmo &&
-    b.war?.retreat?.side !== u.side
+    !leaving(b, u)
+  const missing = looksForMate(
+    b,
+    u,
+    human && free && !support && !contact && !u.target && !t.requests.length && now - u.lastThreat > 5,
+  )
   const search = searches(b, u, human && free && !support && !contact && !u.target && !t.requests.length)
   if (search)
     add('Search the zone', 'Somebody must still be hiding in here. Look behind the walls.', {
@@ -561,7 +608,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     u.s.role !== 'Guard' &&
     !rifle.guard &&
     t.requesting == null &&
-    u.fatigue < 70 &&
+    u.fatigue < tiredAt(b, u, 70, 58) &&
     seen < 2 &&
     (!contact || distance(u, contact) >= 14)
   if (
@@ -601,7 +648,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !(human && gravity(u) >= 0.45) &&
     u.s.role !== 'Guard' &&
     !u.post &&
-    u.fatigue < 70 &&
+    u.fatigue < tiredAt(b, u, 70, 58) &&
     t.requesting == null &&
     (contact
       ? distance(u, contact) >= 12
@@ -632,6 +679,10 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     add('Close up', 'Catch up with ' + last(together.mate.s) + ' before going in.', {
       'Keep together': 90,
     })
+  else if (missing)
+    add('Close up', 'Nobody answered for ' + missing.name + '. Go and look where he was.', {
+      'No answer': 92,
+    })
   else if (together)
     add('Wait for the others', 'Let ' + last(together.mate.s) + ' catch up before going in.', {
       'Keep together': 90,
@@ -649,6 +700,16 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
         Unwilling: unready && !bound.state ? (falling ? -8 : -40) : 0,
       },
     )
+  if (waitsHisTurn(b, u) && !u.aid && !fire && mode !== 'Advance' && mode !== 'Withdraw')
+    add(u.cover ? 'Use cover' : 'Hold position', 'Cover the others while they fall back.', {
+      'Covering the withdrawal': 85,
+    })
+  if (play?.state === 'Arrived' && play.at && !contact && !fire && !urgent)
+    add(u.cover ? 'Use cover' : 'Hold position', 'Watch the ground where they were.', {
+      'Hold where he was sent': 60,
+      'Leader intent': 35,
+    })
+  if (staring(b, u)) add('Hold position', 'Still looking at the man he shot.', { 'First man down': 120 })
   // A canister is on its way to screen this ground. Give it time to bloom.
   if (human && m.smoke && now < m.smokeAt && !urgent && (behind || u.stance === 'Prone'))
     add('Wait for smoke', 'Let the smoke build before crossing.', { 'Smoke on the way': 100 })
@@ -787,17 +848,20 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     !u.pinned &&
     now - u.lastThreat > 1.2 &&
     shotHeight(b, u, u.target, 0.32) != null
-  if (fire && !point && !fromGround && (!u.target || distance(u, u.target) > 8)) {
+  // He is up and running because of that fire. Lying down in it helps nobody.
+  const breaking = seasoned(b) && falling && !!bound?.state && !u.pinned
+  if (!breaking && fire && !point && !fromGround && (!u.target || distance(u, u.target) > 8)) {
     add('Get low', 'No short route to shelter. Get down and watch the direction of fire.', {
       'Open ground under fire': 100,
     })
   } else if (
+    !breaking &&
     tactical &&
     !point &&
     !u.target &&
     now - u.lastThreat < 1.1 &&
     !u.aid &&
-    b.war?.retreat?.side !== u.side
+    !leaving(b, u)
   ) {
     add('Get low', 'Incoming fire and no reachable shelter. Drop and check the bearing.', {
       'Caught in the open': 95,
@@ -893,6 +957,12 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       {
         ...(scan ? { 'Contact check': 6 + scan.level * 3 } : {}),
         [fresh ? 'Recent evidence' : 'Old evidence']: fresh ? 65 : 27,
+        ...(fresh && !incoming && previous !== 'Check contact' && alreadyChecked(b, u, contact)
+          ? { 'Same quarter as before': -38 }
+          : {}),
+        ...(seasoned(b) && previous === 'Check contact' && now - m.chosenAt < 1.5
+          ? { 'Look properly': 25 }
+          : {}),
         [u.trait]: watch ? 10 : bold ? -7 : cautious ? 6 : 0,
         'Incoming fire': incoming ? 7 : 0,
         'Hold assigned sector': covering ? 25 : 0,
@@ -998,7 +1068,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
       ...(green ? { 'First deployments': 12 } : {}),
     })
     if (behind && u.study && contact) witnessed(u, 'Cover selection')
-  } else if (point && contact && threat && !move && !(guard && !behind)) {
+  } else if (point && !(scout && seasoned(b)) && contact && threat && !move && !(guard && !behind)) {
     const settled = distance(u, point) < 0.2
     if (
       u.study &&
@@ -1185,6 +1255,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
   const habit = u.impressions?.habit
   if (habit && weights[0].factors[habit]) applyHabit(b, u, choice, weights[0].factors[habit])
   commitSupport(b, u, choice, point)
+  if (choice === 'Check contact' && contact) m.checked = { at: now, x: contact.x, y: contact.y }
   if (previous !== choice) {
     m.chosenAt = now
     m.previousPlan = previous ?? ''
@@ -1202,6 +1273,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     }
   }
   if (choice === 'Guard objective' && post) {
+    m.stood = { center: b.center, at: now }
     m.perimeter = post
     if (post.stop !== previousPost?.stop) u.path = []
     if (post.relief != null && post.relief !== previousPost?.relief)
@@ -1240,7 +1312,7 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     choice === 'Fall back'
   m.going =
     choice === 'Close up'
-      ? together?.point
+      ? (missing ?? together?.point)
       : choice === 'Search the zone'
         ? search
         : choice === 'Flank' || choice === 'Fall back'
@@ -1271,7 +1343,22 @@ export function decide(b: Battle, u: Unit, supported: boolean) {
     }
     m.sweep = (m.sweep <= 0 ? 1 : -1) * (0.32 + b.rng() * 0.36) * (watch ? 1.4 : bold ? 0.67 : 1)
     if (tactical) m.scanStep++
+    if (seasoned(b) && !contact) {
+      m.idle = nextLook(b, u)
+      if (u.stress <= 25 && now - u.lastThreat >= 8) m.nextSweep = now + m.idle.seconds
+    }
   }
+}
+
+// He stopped and looked that way a moment ago. Another shot from the same
+// quarter does not stop him again.
+function alreadyChecked(b: Battle, u: Unit, c: Contact) {
+  const old = u.mind.checked
+  if (!seasoned(b) || !old || c.source === 'Sight' || distance(u, c) < 12) return false
+  const since = b.time - old.at
+  const bearingTo = (p: Point) => Math.atan2(p.y - u.y, p.x - u.x)
+  const same = Math.cos(bearingTo(c) - bearingTo(old))
+  return since < 5 ? same > 0.5 : since < 12 && (distance(old, c) < 10 || same > 0.88)
 }
 
 function ownedSector(b: Battle, u: Unit, ahead: number) {
@@ -1336,7 +1423,11 @@ function intentAdvance(b: Battle, u: Unit) {
     u.mind.team.crossing
   )
     return 0
-  if (intent === 'Flank') return u.mind.team.leg?.flank ? 6 : 0
+  if (intent === 'Flank') {
+    if (u.mind.team.leg?.flank) return 6
+    // The others go round. He stays and shoots.
+    return seasoned(b) && u.mind.play?.aim && !u.mind.play.point ? -16 : 0
+  }
   if (intent === 'Base of fire') return -8
   if (intent === 'Break') return -12
   return 0
@@ -1346,6 +1437,13 @@ export function lookAt(b: Battle, u: Unit) {
   u.mind.headOnly = false
   if (running(b, u) && u.path[0]) return u.path[0]
   if (u.target) return u.target
+  // A man with a score to settle has eyes for nobody else.
+  if (seasoned(b) && u.feud && !u.feud.outcome) {
+    const him = u.mind.allies.find((a) => a.id === u.feud?.peer)
+    if (him) return him
+  }
+  const held = u.mind.play
+  if (held?.state === 'Arrived' && held.at && b.time < held.until && !currentContact(u)) return held.at
   if (u.mind.glimpse && b.time < u.mind.glimpse.until && !currentContact(u)) return u.mind.glimpse
   if (
     b.revision >= 63 &&
@@ -1358,6 +1456,16 @@ export function lookAt(b: Battle, u: Unit) {
     return { x: u.mind.cornerCheck.x, y: u.mind.cornerCheck.y }
   if (b.revision >= 63 && u.mind.roomCheck && b.time < u.mind.roomCheck.until)
     return { x: u.mind.roomCheck.x, y: u.mind.roomCheck.y }
+  const corner = u.mind.corner
+  if (
+    corner &&
+    !corner.looked &&
+    b.time - corner.at < 4 &&
+    u.lastThreat <= corner.at &&
+    u.path.some((p) => distance(p, corner) < 1) &&
+    !currentContact(u)?.visible
+  )
+    return corner.look
   const heard = b.revision >= 63 ? heardLook(u, b.time) : undefined
   const t = u.mind.team
   const tactical =
@@ -1389,6 +1497,16 @@ export function lookAt(b: Battle, u: Unit) {
   if (c && c.source !== 'Sight' && b.time < u.mind.orientAt) return
   const post = u.mind.perimeter
   if (!c && post && post.center === b.center && !u.aid && !u.drag) {
+    const look = u.mind.idle
+    if (look && !u.moving) {
+      if (look.at) {
+        u.mind.headOnly = true
+        return look.at
+      }
+      const tight = look.kind === 'Back' || look.kind === 'Wide' ? 1 : 0.7
+      const angle = Math.atan2(post.point.y - u.y, post.point.x - u.x) + look.offset * tight
+      return { x: u.x + Math.cos(angle) * 10, y: u.y + Math.sin(angle) * 10 }
+    }
     // Stagger over-the-shoulder checks so guards can still notice a quiet
     // approach from behind without the whole line looking away at once.
     const phase = (u.mind.scanStep + u.slot) % 12
@@ -1410,21 +1528,38 @@ export function lookAt(b: Battle, u: Unit) {
   let angle = ahead,
     offset = u.mind.sweep
   const keepWatching = b.revision >= 34 ? b.time < u.mind.peekUntil : !u.moving
-  if (c && (b.time - c.at < 3.2 || keepWatching)) {
+  // Now and then his eyes go back to where the last one was.
+  const mindful = !!c && believed(b, c) > 0 && u.mind.scanStep % 4 !== 0
+  // Nobody else to worry about, and he knows exactly where that one went.
+  const pinsDown =
+    seasoned(b) &&
+    !!c &&
+    !u.moving &&
+    c.source === 'Sight' &&
+    c.cue !== 'Fallen' &&
+    u.mind.contacts.filter((k) => b.time - k.at < 8).length === 1 &&
+    b.time - c.at < 5 + 1.5 * experience(u)
+  if (c && (b.time - c.at < 3.2 || keepWatching || mindful || pinsDown)) {
     const estimate = searchPoint(b, u, c)
     angle = Math.atan2(estimate.y - u.y, estimate.x - u.x)
-    offset *= b.time - c.at < 0.6 || c.cue === 'Fallen' ? 0 : 0.57
+    offset *= pinsDown || b.time - c.at < 0.6 || c.cue === 'Fallen' ? 0 : 0.57
   } else if (!c && u.mind.recheck) {
     const s = u.mind.recheck
     angle = Math.atan2(s.y - u.y, s.x - u.x)
     offset *= 0.24
+  } else if (!c && u.mind.idle) {
+    const look = u.mind.idle
+    u.mind.sector = ownedSector(b, u, ahead)
+    if (look.at) {
+      u.mind.headOnly = true
+      return look.at
+    }
+    angle = ahead
+    offset = look.offset
   } else if (b.revision >= 63 && !c) {
     const sector = ownedSector(b, u, ahead)
     u.mind.sector = sector
-    if (
-      rifleman(b, u) &&
-      (b.revision < 36 || (u.mind.scanStep % 4 < 2 && b.war?.retreat?.side !== u.side))
-    ) {
+    if (rifleman(b, u) && (b.revision < 36 || (u.mind.scanStep % 4 < 2 && !leaving(b, u)))) {
       angle = u.side ? Math.PI : 0
       offset = flankSweep(b, u)
     } else {
@@ -1444,11 +1579,7 @@ export function lookAt(b: Battle, u: Unit) {
         )
       }
     }
-  } else if (
-    !c &&
-    rifleman(b, u) &&
-    (b.revision < 36 || (u.mind.scanStep % 4 < 2 && b.war?.retreat?.side !== u.side))
-  ) {
+  } else if (!c && rifleman(b, u) && (b.revision < 36 || (u.mind.scanStep % 4 < 2 && !leaving(b, u)))) {
     angle = u.side ? Math.PI : 0
     offset = flankSweep(b, u)
   } else if (b.revision >= 34) {
@@ -1520,7 +1651,7 @@ export function intention(b: Battle, u: Unit) {
       reason: 'Stop treatment if the danger returns.',
     }
   }
-  if (b.war?.retreat?.side === u.side)
+  if (leaving(b, u) && b.war?.retreat)
     return {
       title: 'Withdraw',
       reason: 'Fall back to the deployment line. ' + b.war.retreat.reason + '.',

@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 // Only field observations and the frozen briefing reach these decisions.
 // Reading a plan, listing a target or scoring a route records nothing.
 import { clamp, last } from './model'
@@ -55,12 +56,7 @@ export function acted(b: Battle, u: Unit, id: number, kind: Motive, detail: stri
 }
 export function resisting(b: Battle, u: Unit) {
   const r = u.squad.refusal
-  return (
-    !!r &&
-    (r.until == null || b.time < r.until) &&
-    r.from === u.squad.commander &&
-    b.war?.retreat?.side !== u.side
-  )
+  return !!r && (r.until == null || b.time < r.until) && r.from === u.squad.commander && !leaving(b, u)
 }
 export function refuse(b: Battle, u: Unit, from: number, hold: boolean) {
   const state = u.reflection

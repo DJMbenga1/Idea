@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { yieldToRoute } from './maneuver'
 import { protects } from './cover'
 import { currentContact } from './perception'
@@ -48,7 +49,7 @@ export function matchPace(b: Battle, u: Unit, p: Point, d: number, speed: number
     m.team.covering != null ||
     b.time - u.lastThreat < 2.3 ||
     b.time - u.woundTime < 4.8 ||
-    b.war?.retreat?.side === u.side ||
+    leaving(b, u) ||
     u.human.response ||
     aggression(b, u) ||
     (u.target && distance(u, u.target) < 10)

@@ -195,6 +195,8 @@ test('a witnessed medic loss extends rifleman volunteering range without grantin
       fell: 0,
     })
     u.mind.witnessed.add(assault.s.id)
+    // In a lull anybody would go. This is about a fight still going on.
+    u.lastThreat = b.time - 3
     assess(b, u)
     assert.equal(u.aid?.patient.s.id, medic ? assault.s.id : undefined)
     assert.ok(!u.medic && !u.traumaBag)

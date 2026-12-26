@@ -200,9 +200,9 @@ test('a held shot is reviewable from the tick before it and remains deterministi
     ['0.26.0', 'Rafael Costa', 29],
     ['0.27.0', 'Rafael Costa', 31],
     ['0.30.0', 'Noah Cole', 58],
-    [campaignRules, 'Evan Hayes', 40],
+    [campaignRules, 'Rafael Costa', 40],
   ] as const) {
-    const b = new Battle(toPlan(rules === campaignRules ? { ...s, seed: 42805 } : s, true), rules)
+    const b = new Battle(toPlan(rules === campaignRules ? { ...s, seed: 42713 } : s, true), rules)
     while (b.time < deadline && !b.outcome && !heldShot(b)) b.step()
     const actor = heldShot(b)
     assert(actor)

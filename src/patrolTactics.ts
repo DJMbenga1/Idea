@@ -78,7 +78,8 @@ function begin(b: Battle, u: Unit, kind: Errand['kind'], goal: Point, moves = 0)
 }
 function finish(b: Battle, u: Unit) {
   u.mind.errand = undefined
-  send(b, u, slot(b, u))
+  // With news on its way he stays with what he knows until it reaches him.
+  if (!u.mind.word) send(b, u, slot(b, u))
 }
 
 function wayRound(b: Battle, u: Unit, index: number): Point | undefined {
@@ -112,6 +113,11 @@ export function assignErrands(b: Battle) {
   runErrands(b)
 }
 
+export function goAgain(b: Battle, u: Unit) {
+  if (u.s.calling !== 'Raider' && u.s.calling !== 'Scout') return
+  const p = wayRound(b, u, u.slot)
+  if (p && distance(u, p) > 12 && distance(u, p) < distance(u, b.center) + 20) begin(b, u, 'Flank', p)
+}
 // A place on his own side with a view of the zone, not too long a walk away.
 function firstVantage(b: Battle, u: Unit): Point | undefined {
   let best: Point | undefined,
@@ -163,6 +169,7 @@ export function runErrands(b: Battle) {
       // into the middle with a long rifle.
       if (
         u.s.calling === 'Sharpshooter' &&
+        !u.mind.word &&
         u.mind.vantages < 6 &&
         !b.war?.retreat &&
         b.progress[0] < 2 &&

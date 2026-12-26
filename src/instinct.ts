@@ -1,8 +1,10 @@
+import { tiredAt } from './habits'
+import { leaving, hunted } from './withdrawal'
 import { clear, distance, sight, type Point } from './arena'
 import { eyeHeight, gaze } from './body'
 import { cancelAid, changeStance, impairment } from './care'
 import { protects, stops } from './cover'
-import { lifelike } from './model'
+import { lifelike, seasoned } from './model'
 import { moveUnit } from './motion'
 import { senses } from './perception'
 import { experience, note, reaction } from './psychology'
@@ -31,21 +33,37 @@ export function roll(b: Battle, u: Unit, salt: number) {
   )
 }
 
+// Somebody steps out in front of him while he runs. The rifle comes up.
+function meets(b: Battle, u: Unit, left: number) {
+  const m = u.mind
+  if (!seasoned(b) || !u.mag || u.reload || u.jam || left < 2) return false
+  if (b.time - u.lastThreat < 1.5 || u.human.fear > 60) return false
+  // Somebody is covering him across. He keeps running.
+  if (m.team.support != null) return false
+  if (b.time - m.metAt < 1.5) return true
+  const reach = u.trait === 'Assertive' ? 18 : u.trait === 'Cautious' ? 11 : 14
+  const ahead = (c: Point) => Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - u.face) > 0.17
+  if (!m.contacts.some((c) => c.visible && c.cue !== 'Fallen' && distance(u, c) < reach && ahead(c)))
+    return false
+  m.metAt = b.time
+  return true
+}
 // Run for cover with the head down and the rifle at the side. The decision
 // belongs to one stop, so a passing glimpse cannot turn it back into a walk.
 export function running(b: Battle, u: Unit) {
   const m = u.mind
   if (!lifelike(b)) return false
   const open = m.hustle && !u.cover && u.advancing && m.contacts.length > 0
+  const flight = !u.cover && hunted(b, u)
   if (
-    (!u.cover && !open) ||
+    (!u.cover && !open && !flight) ||
     !u.path.length ||
     u.aid ||
     u.drag ||
     u.pinned ||
     u.stair ||
     u.lift ||
-    u.fatigue > 85 ||
+    u.fatigue > tiredAt(b, u, 85, 62) ||
     u.panickedUntil > b.time ||
     u.stunnedUntil > b.time ||
     m.coverKind === 'clear lane' ||
@@ -55,8 +73,15 @@ export function running(b: Battle, u: Unit) {
     m.runTo = undefined
     return false
   }
-  if (!u.cover) return distance(u, u.path.at(-1)!) >= 0.9
+  if (!u.cover) {
+    const rest = distance(u, u.path.at(-1)!)
+    return rest >= 0.9 && (flight || !meets(b, u, rest))
+  }
   const left = distance(u, u.cover)
+  if (meets(b, u, left)) {
+    m.runTo = undefined
+    return false
+  }
   if (m.runTo === u.cover) {
     if (left >= 0.9) return true
     m.runTo = undefined
@@ -79,7 +104,7 @@ export function fleeing(b: Battle, u: Unit) {
     u.moving &&
     !!u.path[0] &&
     distance(u, u.path[0]) > 0.3 &&
-    (b.war?.retreat?.side === u.side || (!!u.mind.refuge?.moving && u.mind.refuge.purpose !== 'Reload'))
+    (leaving(b, u) || (!!u.mind.refuge?.moving && u.mind.refuge.purpose !== 'Reload'))
   )
 }
 

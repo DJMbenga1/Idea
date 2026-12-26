@@ -1,6 +1,8 @@
+import type { Contact } from './perception'
+import { leaving } from './withdrawal'
 import { fieldAid } from './identity'
 import { alone } from './habits'
-import { bond, takingRefuge } from './human'
+import { bond, takingRefuge, recognizeLoss, sureOfDeath } from './human'
 import { coverAt } from './cover'
 import { smokeBetween } from './ordnance'
 import { hazard, loyalty } from './resolve'
@@ -12,13 +14,14 @@ import { recallDrill, applied, witnessed } from './drills'
 import { memoryOf, strength } from './impressions'
 import { rememberDuring, careExchange, aidReach } from './social'
 import { edge } from './attributes'
-import { triageScore, waiting } from './triage'
+import { needsAid, triageScore, waiting } from './triage'
+import { knownDown } from './cooperation'
 import { collect, type Drag } from './evacuation'
 import { beginRescue, planRescue } from './extraction'
 import { speak } from './voice'
 import { note } from './psychology'
 import { clear, distance, sight, type Point, type Terrain } from './arena'
-import { last, clamp, lifelike } from './model'
+import { last, clamp, lifelike, seasoned } from './model'
 import type { Limb, Part, Stance } from './body'
 import type { Unit, Battle } from './sim'
 import {
@@ -151,6 +154,15 @@ export function cancelAid(b: Battle, u: Unit) {
   u.nextAid = b.time + 2
   u.path = []
 }
+// Nothing near him and nobody about.
+const quiet = (b: Battle, u: Unit) =>
+  b.time - u.lastThreat >= 5 &&
+  !u.mind.contacts.some((c) => c.cue !== 'Fallen' && (c.visible || b.time - c.at < 7))
+
+// How long he keeps in mind that somebody was reported down.
+const heardOf = (b: Battle, u: Unit, mate: Unit) =>
+  b.time - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < (seasoned(b) ? 60 : 10)
+
 // Can he afford to turn his back? An enemy in plain view comes first, unless
 // a teammate, smoke or a wall takes care of him. Too much fear also decides it.
 export function exposedToEnemy(b: Battle, u: Unit, patient: Unit) {
@@ -163,17 +175,95 @@ export function exposedToEnemy(b: Battle, u: Unit, patient: Unit) {
   )
     return false
   if (u.human.fear > (u.medic || u.trait === 'Protective' ? 60 : 55)) return true
-  if (u.mind.alone || alone(b, u)) return true
-  const support = u.mind.team.support
+  // The last man standing still helps his friend once it has gone quiet.
+  if ((u.mind.alone || alone(b, u)) && !(seasoned(b) && quiet(b, u))) return true
+  // Somebody has agreed to watch over him while he works on the wound.
+  const support = u.mind.team.support ?? (seasoned(b) && !patient.dead ? u.mind.team.duty : undefined)
   if (support != null && b.signals[support].task === 'Aid') return false
   return u.mind.contacts.some(
     (c) =>
-      c.visible &&
+      (c.visible || (seasoned(b) && stillThere(b, u, c))) &&
       distance(u, c) < 40 &&
       smokeBetween(b, u, c) > 0.5 &&
       !(distance(u, patient) < 1.5 && coverAt(b, u, c)),
   )
 }
+// He ducked out of sight a moment ago. That is no time to put the rifle down.
+const stillThere = (b: Battle, u: Unit, c: Contact) =>
+  c.source === 'Sight' && c.cue !== 'Fallen' && b.time - c.at < 2.5 && distance(u, c) < 25
+
+// A man lying still and silent. Nobody knows until somebody has knelt beside
+// him, but nobody runs out for him a third time either.
+const worthChecking = (b: Battle, u: Unit, mate: Unit) =>
+  seasoned(b) &&
+  mate.convoyIndex == null &&
+  !sureOfDeath(b, u, mate) &&
+  (mate.checks ?? 0) < 2 &&
+  !bleedingNearby(b, u)
+
+// Somebody close by whom he knows to be hurt and could treat, with nobody
+// seeing to him.
+const bleedingNearby = (b: Battle, u: Unit) =>
+  b.units.some(
+    (p) =>
+      p !== u &&
+      p.side === u.side &&
+      needsAid(p) &&
+      helperNeedsCare(p, u.medic, u.traumaBag) &&
+      distance(u, p) < 12 &&
+      knownDown(u, p.s.id) &&
+      (hasDressing(u) || hasDressing(p)) &&
+      !p.draggedBy &&
+      !b.units.some((v) => v.aid?.patient === p),
+  )
+
+// Once it has gone quiet the nearest free man crosses the field for a friend
+// who is down. In a fight he only goes as far as he dares.
+function goesFar(b: Battle, u: Unit, mate: Unit, d: number) {
+  if (!seasoned(b) || !mate.down || b.mode(u) === 'Hold' || !quiet(b, u)) return false
+  return !b.units.some(
+    (v) =>
+      v !== u &&
+      v.side === u.side &&
+      !v.down &&
+      !v.reserve &&
+      !v.aid &&
+      !v.drag &&
+      hasDressing(v) &&
+      distance(v, mate) < d - 3 &&
+      // He has to know about it and be in a state to go.
+      (v.mind.witnessed.has(mate.s.id) || heardOf(b, v, mate)) &&
+      !v.pinned &&
+      !v.mind.refuge &&
+      v.panickedUntil <= b.time &&
+      v.stress <= 46 &&
+      !takingRefuge(v) &&
+      ((quiet(b, v) && b.mode(v) !== 'Hold') ||
+        (distance(v, mate) < 6.5 && !v.target && b.time - v.lastThreat > 1.45)) &&
+      !exposedToEnemy(b, v, mate) &&
+      // And he has to be able to do something for him.
+      (mate.dead ? worthChecking(b, v, mate) : helperNeedsCare(mate, v.medic, v.traumaBag)),
+  )
+}
+
+// Anyone still crying out comes first.
+function checksBody(b: Battle, u: Unit, mate: Unit) {
+  const calling = [...u.mind.heardDown].some(
+    ([id, p]) => id !== mate.s.id && b.time - p.at < 6 && distance(u, p) < 25,
+  )
+  return (
+    seasoned(b) &&
+    mate !== u &&
+    mate.convoyIndex == null &&
+    !mate.pronounced &&
+    !calling &&
+    !bleedingNearby(b, u) &&
+    u.panickedUntil <= b.time &&
+    b.time - u.lastThreat >= 0.55 &&
+    !exposedToEnemy(b, u, mate)
+  )
+}
+
 // Only a single volunteer may commit to a given patient. A kit is spent on completion.
 export function assess(b: Battle, u: Unit) {
   const now = b.time
@@ -230,7 +320,7 @@ export function assess(b: Battle, u: Unit) {
     !self &&
     !u.reserve &&
     !(b.revision >= lastingRevision && (lostArm(u) || lostLeg(u))) &&
-    b.war?.retreat?.side !== u.side &&
+    !leaving(b, u) &&
     !b.plan.mission.rescue &&
     !b.plan.triageDrill
   if (unsafe && !canPull) return
@@ -248,14 +338,12 @@ export function assess(b: Battle, u: Unit) {
       // A voice calling from behind a wall is enough to go and look.
       const called = human && mate.down ? u.mind.heardDown.get(mate.s.id) : undefined
       const reported =
-        crew ||
-        now - (u.squad.casualties.get(mate.s.id) ?? -Infinity) < 10 ||
-        (!!called && now - called.at < 20 && distance(called, mate) < 3)
+        crew || heardOf(b, u, mate) || (!!called && now - called.at < 20 && distance(called, mate) < 3)
       if (
         mate.side !== u.side ||
         (!canPull && !hasDressing(u) && !hasDressing(mate)) ||
         mate.reserve ||
-        mate.dead ||
+        (mate.dead && !worthChecking(b, u, mate)) ||
         mate.draggedBy ||
         mate.evacuatedAt != null ||
         mate.human.surrendered ||
@@ -269,7 +357,7 @@ export function assess(b: Battle, u: Unit) {
           !u.mind.witnessed.has(mate.s.id) &&
           (b.revision >= 42 || distance(u, mate) > 2.5)) ||
         (b.revision >= woundCareRevision
-          ? !helperNeedsCare(mate, u.medic, u.traumaBag)
+          ? !mate.dead && !helperNeedsCare(mate, u.medic, u.traumaBag)
           : mate.bleeding <= 0.05) ||
         (mate.down && now - mate.fell < 0.5)
       )
@@ -278,7 +366,7 @@ export function assess(b: Battle, u: Unit) {
       if (u.stress > 46 + personal) continue
       const d = distance(u, mate)
       if (b.units.some((v) => !v.down && v.aid?.patient === mate)) continue
-      const pull = canPull && !crew ? planRescue(b, u, mate) : undefined
+      const pull = canPull && !crew && !mate.dead ? planRescue(b, u, mate) : undefined
       if (!pull && !crew && exposedToEnemy(b, u, mate)) continue
       if (!pull && (!canTreat || (!hasDressing(u) && !hasDressing(mate)))) continue
       if (
@@ -294,14 +382,17 @@ export function assess(b: Battle, u: Unit) {
             ? protective
               ? 5
               : 3.8
-            : (protective ? 9.6 : 6.5) + (reported ? 3 : 0) + u.s.stats.Fieldcraft * 0.18) ||
+            : (protective ? 9.6 : 6.5) + (reported ? 3 : 0) + u.s.stats.Fieldcraft * 0.18) +
+            (goesFar(b, u, mate, d) ? 28 : 0) ||
           (!b.environment && !clear(b.boxes, u, mate, 0, 0.36)))
       )
         continue
-      const urgency =
+      const need =
         b.revision >= 14
           ? triageScore(b, u, mate, d, rescue)
           : (mate.s.id === rescue ? 34 : 14) - d + (100 - mate.blood) * 0.1 + mate.bleeding
+      // A silent man waits until everybody who can still be helped has been.
+      const urgency = mate.dead ? need / 1e4 - 0.5 : need
       if (urgency <= score) continue
       if (pull) {
         score = urgency
@@ -357,6 +448,7 @@ export function assess(b: Battle, u: Unit) {
 
 export function startAid(b: Battle, u: Unit, patient: Unit, stop: Point, afterPull = false) {
   const equipped = u.medic && u.traumaBag
+  if (patient.dead) patient.checks = (patient.checks ?? 0) + 1
   if (patient !== u)
     stoodBy(b, u, patient.s.id, 'Went to his aid. Will consider a safe approach 2 m farther away.')
   const memory = memoryOf(u, patient.s.id, 'Rescue')
@@ -409,6 +501,21 @@ export function treat(b: Battle, u: Unit, dt: number) {
   const aid = u.aid
   if (!aid) return false
   const patient = aid.patient
+  if (patient.dead && checksBody(b, u, patient)) {
+    if (distance(u, patient) > 1.46 || u.stair) return false
+    u.moving = false
+    u.velocity.x = u.velocity.y = 0
+    u.state = 'Checking ' + last(patient.s)
+    changeStance(u, 'Crouching', b.time, b.terrain)
+    aid.elapsed += dt
+    if (aid.elapsed < 1.6 - u.s.stats.Fieldcraft * 0.03) return true
+    patient.pronounced = { by: u.s.id, at: b.time }
+    u.aid = undefined
+    u.nextAid = b.time + 2
+    b.log(b.name(u) + ' · ' + last(patient.s) + ' is gone', 'bad', u)
+    recognizeLoss(b, u, patient)
+    return true
+  }
   if (
     patient.dead ||
     (aid.usePatientKit && !hasDressing(patient)) ||
@@ -423,6 +530,7 @@ export function treat(b: Battle, u: Unit, dt: number) {
     (patient !== u && exposedToEnemy(b, u, patient))
   ) {
     cancelAid(b, u)
+    if (seasoned(b) && patient.dead && bleedingNearby(b, u)) u.nextAid = b.time
     return false
   }
   if (

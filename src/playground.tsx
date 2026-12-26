@@ -1787,7 +1787,8 @@ export function Playground({ fromMenu = false }: { fromMenu?: boolean }) {
                     })
                   }}
                 >
-                  <option value={campaignRules}>v{campaignRules} · Specialists</option>
+                  <option value={campaignRules}>v{campaignRules} · What a man knows</option>
+                  <option value="0.43.0">v0.43.0 · Specialists</option>
                   <option value="0.42.0">v0.42.0 · Keeping low</option>
                   <option value="0.41.0">v0.41.0 · Human instincts</option>
                   <option value="0.40.0">v0.40.0 · Surveyed ground</option>

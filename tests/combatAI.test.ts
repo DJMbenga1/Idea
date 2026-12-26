@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { distance, Paths, piece, sight, type Box } from '../src/arena'
+import { gaze } from '../src/body'
 import { daylight } from '../src/environment'
 import { campaignRules, type Rules } from '../src/model'
 import { defaults, toPlan, type Squad } from '../src/scenario'
@@ -157,12 +158,12 @@ test('a stationary guard physically turns and identifies a silent rear contact b
     v.x = side ? 62 : 38
     think(b, u)
     assert(!u.target)
-    while (!u.target && b.time < 13) {
+    while (!u.target && b.time < 40) {
       b.tick++
       b.update(u)
     }
     assert.equal(u.target, v)
-    assert(Math.cos(u.face - (side ? 0 : Math.PI)) > 0)
+    assert(Math.cos(gaze(u) - (side ? 0 : Math.PI)) > 0)
     assert.equal(u.shots, 0)
     assert.equal(u.travel, 0)
   }
@@ -210,12 +211,12 @@ test('a withdrawal cancels a bound and never plans another on the way back', () 
   think(b, u)
   assert(u.cover)
   b.war!.withdraw(b, 0, 'Radio order')
-  for (let i = 0; i < hz; i++) {
-    b.tick++
-    b.update(u)
-    assert(!u.cover)
+  // The word takes a moment to sink in. From then on he never looks for a stop.
+  for (let i = 0; i < 4 * hz; i++) {
+    b.step()
+    if (u.mind.leaving?.off) assert(!u.cover)
   }
-  assert(u.x < 12)
+  assert(u.mind.leaving?.off && u.x < 12)
   assert.equal(u.goal.x, 3)
 })
 

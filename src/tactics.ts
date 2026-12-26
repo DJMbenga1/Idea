@@ -1,5 +1,5 @@
 import { gravity, kneels, unsettle } from './habits'
-import { fleeing, running } from './instinct'
+import { fleeing, roll, running } from './instinct'
 import { considerFlank, travelDirection } from './attention'
 import { incomingRecall, traumaReminder } from './outlook'
 import { nearbySupport } from './social'
@@ -11,10 +11,10 @@ import { staysLow, watched } from './lowWalk'
 import { duckBack } from './duckBack'
 import { checkCover, shotHeight } from './posture'
 import { clear, distance, sight, type Point } from './arena'
-import { weaponFamily, clamp, last, lifelike } from './model'
+import { weaponFamily, clamp, last, lifelike, seasoned } from './model'
 import { eyeHeight } from './body'
 import { changeStance } from './care'
-import { blocked, experience, perceive, incoming, reaction, note } from './perception'
+import { blocked, currentContact, experience, perceive, incoming, reaction, note } from './perception'
 import { hearVoices } from './hearing'
 import { updateFireteam } from './fireteam'
 import { decide } from './judgment'
@@ -78,6 +78,29 @@ export function turn(u: Unit, point: Point | undefined, dt: number, scanning = f
   }
   u.face += clamp(delta, -step, step)
   return Math.abs(delta) <= step + 0.001
+}
+
+// On the way through a stop with nobody about, he does not bob down and up.
+const passing = (b: Battle, u: Unit, behind: boolean) =>
+  behind && u.mind.threatSince < 0 && !u.mind.contacts.length && b.time - u.mind.settledAt < 1.6
+// How long he stays down after the last reason to.
+const patience = (b: Battle, u: Unit) =>
+  (u.trait === 'Assertive' ? 2 : u.trait === 'Cautious' ? 4 : 3) + 1.6 * roll(b, u, u.stanceAt * 40 + 9)
+// Whether what he is behind hides him on one knee.
+function kneeHides(b: Battle, u: Unit) {
+  const box = u.mind.shelter
+  const from = underFire(b, u)?.bearing ?? currentContact(u)
+  return !!box && !!from && !sight([box], b.terrain, u, from, 1.15, 1.6)
+}
+// Lying down is for shooting from the bipod. With a wall a step in front of
+// his face a gunner kneels like anybody else.
+function firesFromGround(b: Battle, u: Unit) {
+  const c = u.mind.contacts.find((c) => c.cue !== 'Fallen')
+  const at = c ?? { x: u.x + (u.side ? -20 : 20), y: u.y }
+  const d = Math.max(1, distance(u, at)),
+    r = Math.min(6, d * 0.6)
+  const p = { x: u.x + ((at.x - u.x) * r) / d, y: u.y + ((at.y - u.y) * r) / d }
+  return sight(b.boxes, b.terrain, u, p, 0.42, 0.9)
 }
 
 export function think(b: Battle, u: Unit) {
@@ -153,13 +176,21 @@ export function think(b: Battle, u: Unit) {
   const lately = human && !u.moving && !u.advancing && watched(b, u, 4)
   const brace = (!u.advancing && (!!best || lately) && !u.cover) || behind
   const treating = u.aid?.started
+  // Only a man in real trouble goes flat behind something that would hide him
+  // on one knee.
+  const flat =
+    u.pinned ||
+    u.panickedUntil > now ||
+    (u.mind.blastUntil > now && !running(b, u)) ||
+    u.mind.options[0]?.title === 'Get low'
+  const knee = seasoned(b) && behind && !flat && kneeHides(b, u)
+  const wary = u.mind.contacts.length > 0 || now - u.lastThreat < 6
+  const bipod =
+    brace && weaponFamily(u.s.gun) === 3 && (!human || (wary && (!seasoned(b) || firesFromGround(b, u))))
   let next: Unit['stance'] =
-    shouldDuck ||
-    (brace &&
-      weaponFamily(u.s.gun) === 3 &&
-      (!human || u.mind.contacts.length > 0 || now - u.lastThreat < 6))
+    (shouldDuck || bipod) && !knee
       ? 'Prone'
-      : brace || u.stress > 30
+      : (shouldDuck && knee) || (brace && !(seasoned(b) && passing(b, u, behind))) || u.stress > 30
         ? 'Crouching'
         : 'Standing'
   // A calm gunner stays high enough to see over the obstacle while bracing.
@@ -199,6 +230,41 @@ export function think(b: Battle, u: Unit) {
     if (shock?.kind === 'Frozen' && now - shock.at < 1) next = u.stance
     if (title === 'Stay down') next = now - u.lastThreat < 6 || watched(b, u, 6) ? 'Prone' : 'Crouching'
   }
+  if (next !== 'Standing') u.mind.lowAt = now
+  const loses = (stance: 'Prone' | 'Crouching') => {
+    if (!best) return false
+    const [eye, muzzle] = stance === 'Prone' ? [0.42, 0.32] : [1.15, 0.97]
+    return (
+      !sight(b.boxes, b.terrain, u, best, eye, eyeHeight(best, now)) ||
+      shotHeight(b, u, best, muzzle) == null
+    )
+  }
+  // The reason to stay low does not go away the moment nobody reminds him.
+  if (
+    seasoned(b) &&
+    next === 'Standing' &&
+    u.stance !== 'Standing' &&
+    u.mind.threatSince >= 0 &&
+    !(best && (!u.moving || loses('Crouching'))) &&
+    u.injury !== 'leg' &&
+    u.fatigue <= 78 &&
+    now - u.mind.lowAt < patience(b, u)
+  )
+    next = 'Crouching'
+  // He has a man in his sights. Nothing short of danger makes him kneel down
+  // out of sight of him.
+  if (
+    seasoned(b) &&
+    next !== u.stance &&
+    next !== 'Standing' &&
+    u.stance !== 'Prone' &&
+    !shouldDuck &&
+    !hurt &&
+    now - u.lastThreat > 2.3 &&
+    gravity(u) < 0.3 &&
+    loses(next)
+  )
+    next = u.stance
   if (!shouldDuck && (u.mind.peekUntil > now || u.mind.raisedUntil > now)) next = 'Standing'
   if (hurt && !shouldDuck)
     next = u.injury === 'leg' && !u.cover && now - u.woundTime < 1.6 ? 'Prone' : 'Crouching'

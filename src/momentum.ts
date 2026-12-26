@@ -93,7 +93,9 @@ export function watchLull(b: Battle) {
   if (quiet >= 40 && lull.stage < 2) {
     lull.stage = 2
     war.deploy(b, 1, 'Closing in')
-    const patrol = b.units.filter((u) => u.side && present(u))
+    // A man on a post was told to stay there for longer than this.
+    const posted = (u: Unit) => b.time < 75 && !!u.mind.stand && u.goal === u.mind.stand
+    const patrol = b.units.filter((u) => u.side && present(u) && !posted(u))
     if (patrol.length && !war.routed) {
       for (const u of patrol) {
         const clue = u.mind.contacts[0] ?? u.mind.archive[0]?.point

@@ -43,6 +43,26 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 [Campaign progression audit and balance notes](PROGRESSION.md)
 
+## Combat v0.45.0 · What a man knows
+
+Soldiers on both sides used to share more than they should. An order changed every man on the same tick, a dead friend was known to be dead from across the field, and a patrol knew at once that you had finished a stage. From v0.45.0 a man acts on what he has seen, heard or been told, and in his own time.
+
+**Orders and news.** Your order reaches the leader first and the others by voice or radio, usually within three seconds. A man finishes what he is doing before he acts on it, and nobody leaves a wall under fire because of a word. When the leader falls, the next man takes over once he knows it, or once no order has come for a while. A patrol hears about a finished stage late, and its reserve is sent for by a leader who knows he has lost somebody. A reported position is a fair bearing and a guess at the range.
+
+**Falling back.** Nobody turns round on the same breath. Men in the open run at once. Two or three in cover keep the enemy's heads down for a few seconds and follow. A broken patrol goes from one piece of cover to the next. A withdrawal now gives survivors up to **twelve seconds**. When the leader calls to break contact, half the squad covers while the other half goes.
+
+**After a fight.** Nobody can tell from a distance whether a man is dead. Somebody goes over and kneels beside him. The leader asks who is still there, the men answer, and the nearest free man goes to look for one who does not. A part-used magazine is changed for a full one when it has gone quiet, one man of a pair at a time. An enemy lying on the ground is worth a second look.
+
+**Shooting.** Close in, a man fires longer bursts with hardly a pause. Far off he takes his time. He waits with the rifle on the spot where an enemy ducked, does not kneel out of sight of a man he is aiming at, and does not reach for smoke with one at twenty metres. A runner who meets somebody in front of him stops and shoots.
+
+**Behind cover.** A wall that hides a kneeling man is not a reason to lie down. He stays low for a few seconds after the last shot, shows himself less often when each look finds nobody, and may go to the corner to see what is out there. He slows down before a corner that hides the next stretch, and looks round it if somebody could be there.
+
+**The patrol.** Pickets and men on high ground stay on their posts until the patrol has met somebody. One or two hold the circle. A push arrives together, the arms of a pincer wait for each other, and a second wave sets out twenty to forty seconds after the first. Nobody waits more than a dozen seconds at the last cover before the circle. The men who stay behind on a **Flank** open fire, so the pair has something to go under.
+
+**Quiet moments.** Men step off one after another. Each has his own way of looking about: ahead, along his sector, at a friend, and now and then behind him.
+
+Nobody shoots straighter or sees farther than before. Run `npm run human` to count odd behaviour, and `npm run human -- 64 0.43.0` to compare. Signed orders, saved battles and replays keep the rules they were recorded with. Choose **Simulation → v0.43.0** for the previous ones.
+
 ## Combat v0.43.0 · Specialists
 
 **Weapons.** Every class of soldier has three more weapons. They use the class’s own magazines. The American, Soviet and surplus dealers stock them, and Orna Supply sells two of the new grenades.
@@ -80,7 +100,7 @@ Each force sends its own mix. The Red Hand leans on raiders, Free Orna on scouts
 
 **Battle plans.** Patrols have four more ways to set themselves out: pairs posted well forward, lines one behind another, the high ground, and an attack in waves. Specialists work from the objective and from what they have seen. None of them is told where your squad is.
 
-Try any weapon or an extra grenade in the Playground. Run `npm run patrols` to compare patrols with and without specialists. Signed orders, saved battles and replays from earlier versions keep their own patrols and rules. Choose **Simulation → v0.42.0** for the previous ones.
+Try any weapon or an extra grenade in the Playground. Run `npm run patrols` to compare patrols with and without specialists. Signed orders, saved battles and replays from earlier versions keep their own patrols and rules. Choose **Simulation → v0.42.0** for the ones before.
 
 ## Campaign v0.15.0 · The annals
 
@@ -694,7 +714,7 @@ Press **P → Reset setup**, select **Simulation → v0.10.0** and **Original la
 - **Return to the sector.** Capture orders remember the last alternate objective at each site. Contracts with a checkpoint route retain the site's damage and generate their own stops. Completing a scheduled checkpoint does not trigger a road closure.
 - **Squad decisions.** A two-second enemy claim raises the priority of getting inside the circle. A changed objective or a closing deadline also encourages movement. Soldiers still obey Hold and consider suppression, danger, support and medical work. The public clock conveys no enemy coordinates.
 - **Reinforcements.** Patrols keep one soldier in four back, drawn from their listed strength. On single-zone jobs, a casualty, pressure or a threatened objective can bring the reserves in before the usual 00:14 deadline. Recent campaign fighting can move the deadline to 00:08 or 00:20. In Playground the checkbox stages reserves for both sides. In a campaign you still choose your reserves and use **Reinforce**. If the deployed group falls, available reserves take over.
-- **Withdrawal.** A computer-led force can break after three seconds without ammunition or after losing two thirds of its strength while every survivor is under strain. An active claim delays that decision. The company's **Withdraw** order still travels by radio. Once acknowledged, the squad gives up the objective and falls back for up to eight seconds. Fire, injury and first aid continue. Survivors can leave sooner if everyone reaches the deployment strip.
+- **Withdrawal.** A computer-led force can break after three seconds without ammunition or after losing two thirds of its strength while every survivor is under strain. An active claim delays that decision. The company's **Withdraw** order still travels by radio. Once acknowledged, the squad gives up the objective and falls back for up to twelve seconds. Fire, injury and first aid continue. Survivors can leave sooner if everyone reaches the deployment strip.
 - **Surrender and custody.** An isolated soldier who can see two opponents within 12 metres can surrender when out of ammunition or close to breaking with high fear or blood loss. Surrender ends combat for that soldier. A guard needs two uninterrupted seconds within five metres, on the same floor with clear sight and no active ally of the prisoner nearby. Losing contact breaks custody. At the end, guards take their prisoners even on withdrawal. The winner takes the remaining surrendered opponents. On a timeout only guarded prisoners change hands. Use **Personnel** for exchanges and releases.
 - **Director and review.** The Director frames both sides of a contact, follows care and command changes, and cuts to shifts in control. It selects shots on the simulation clock. **Field analysis** compares deployments, fire, casualties, surrenders and prisoners. Each zone lists its longest continuous claim. A defender can occupy a zone without claiming it. The turning points also appear in archived campaign reports.
 

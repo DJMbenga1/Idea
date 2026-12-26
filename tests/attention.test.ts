@@ -216,6 +216,8 @@ test('hearing a close friend fall behind you raises alarm but confirming a death
   for (const side of [0, 1]) {
     const { b, u, mate, step } = patrol(side)
     Object.assign(mate, { x: u.x - step * 2, y: u.y, down: true, dead: true })
+    // He has already knelt beside him once.
+    mate.pronounced = { by: u.s.id, at: b.time }
     u.s.bonds = { [mate.s.id]: 90 }
     noticeCasualty(b, u, mate)
     assert(!u.mind.witnessed.has(mate.s.id))

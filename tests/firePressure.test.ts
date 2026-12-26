@@ -47,10 +47,10 @@ function lane(side = 0, gap = 1, rules: Rules = campaignRules) {
     b.update(u)
   }
   // The first round out of nowhere takes a moment to understand.
-  const flinch = () => {
-    assert.notEqual(u.stance, 'Prone')
-    for (let i = 0; i < hz && u.stance !== 'Prone'; i++) tick()
-    assert.equal(u.stance, 'Prone')
+  const flinch = (low: 'Prone' | 'Crouching' = 'Prone') => {
+    if (low === 'Prone') assert.notEqual(u.stance, low)
+    for (let i = 0; i < hz && u.stance !== low; i++) tick()
+    assert.equal(u.stance, low)
   }
   return { b, u, enemy, mate, wall, sign, incoming, terrain, tick, flinch }
 }
@@ -70,11 +70,12 @@ test('on both teams a stopped bullet warns a nearby defender without locating th
     assert.equal(underFire(b, u)?.source, 'Cover hit')
     assert(!underFire(b, mate))
     tick()
-    flinch()
+    // The wall is high enough to hide him on one knee.
+    flinch('Crouching')
     assert(!u.target && !u.advancing)
     assert.equal(u.mind.shelter, wall)
     assert.equal(intention(b, u).title, 'Wait out fire')
-    assert.equal(u.stance, 'Prone')
+    assert.equal(u.stance, 'Crouching')
     assert.equal(u.shots, 0)
   }
 })
@@ -230,7 +231,7 @@ for (const rules of ['0.28.0', campaignRules] as const)
     () => {
       const s = defaults(daylight)
       s.map = 0
-      if (rules === campaignRules) s.seed = 42841
+      if (rules === campaignRules) s.seed = 42703
       const b = new Battle(toPlan(s, true), rules)
       while (!b.outcome && b.time < 25 && !underFireEvent(b)) b.step()
       const actor = underFireEvent(b)

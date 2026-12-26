@@ -529,15 +529,16 @@ Simulation runs older combat rules.
 
 Issue squad orders from the radio bar. Balanced lets soldiers use their judgment. Advance presses on. Hold
 keeps them in place, with moves of up to five metres to shelter. Orders take time to arrive. Stress and
-low leadership delay them.
+low leadership delay them. The leader hears first and passes the word on, so the squad changes over a
+few seconds. A man under fire behind a wall stays there until it is safe to move.
 
 Gold markers are yours. You see both sides, but a soldier must see a target before he can fire.
 
 On a junction contract, hold the zone alone for 18 seconds or neutralize the enemy. During depot defense,
 deny the enemy a capture for one minute. A long stalemate or an empty zone can move the objective once.
 
-Ordinary battles have no time limit. +60s skips up to a minute. A withdrawal gives survivors up to eight
-seconds to break contact and pays nothing.
+Ordinary battles have no time limit. +60s skips up to a minute. A withdrawal gives survivors up to twelve
+seconds to break contact and pays nothing. A few men cover the rest and follow.
 
 # Six combat roles
 
@@ -580,6 +581,9 @@ the lane. Incoming fire, a recall or a lost guard can break off the move. Hold o
 Pair partners keep covering each other after the squad leader falls. Radio silence or missing radios limit
 them to shouts at close range.
 
+Before a corner that hides the next stretch a soldier slows down. If somebody could be there, he stops
+and looks round it first.
+
 Soldiers use nearby cover on the way to an objective. Under fire they duck, change cover or crawl. Low cover
 protects a prone man. High walls block his view as well as the enemy’s.
 
@@ -592,6 +596,14 @@ Low morale lowers his breaking point. Losing a close friend usually makes a sold
 occasions he flees or rushes the enemy. Several kills in one battle can make him overconfident.
 
 An isolated soldier facing a nearby enemy can surrender.
+
+# After a fight
+
+When it goes quiet the leader asks who is still there. The men answer. The nearest free man goes to look
+for anyone who does not.
+
+A man lying still may be dead or unconscious. The others learn which when somebody kneels beside him, or
+after half a minute without a sign of life.
 
 # Ammunition
 
@@ -609,7 +621,7 @@ Fragmentation grenades reach 10 to 28 metres. Soldiers choose what to throw from
 # Changes of command
 
 Choose a deputy before deployment to shorten the handover. Without one, the squad selects a successor. Expect
-a delay before his first order.
+a delay before his first order. If nobody saw the leader fall, it takes longer for the next man to notice.
 
 ## Communications
 

@@ -72,7 +72,17 @@ import {
 import { Battle, skipSeconds, hz, type Unit, type Event, tick, resume } from './sim'
 import { tunnelVision } from './human'
 import { partnerName } from './cooperation'
-import { cash, currentRules, weapons, clock, last, clamp, type RecordBattle, type Order } from './model'
+import {
+  cash,
+  currentRules,
+  seasoned,
+  weapons,
+  clock,
+  last,
+  clamp,
+  type RecordBattle,
+  type Order,
+} from './model'
 import { Avatar, Modal, modes, explanation } from './ui'
 import './live.css'
 
@@ -2521,7 +2531,10 @@ export function Live({
         <Modal title="Order withdrawal?" close={() => ask(false)}>
           <p>
             {rescue ? 'Only completed evacuations are paid.' : 'No payout.'}
-            {b.war && ' The squad can come under fire for up to eight seconds while falling back.'}
+            {b.war &&
+              ' The squad can come under fire for up to ' +
+                (seasoned(b) ? 'twelve' : 'eight') +
+                ' seconds while falling back.'}
           </p>
           <div className="actions">
             <button className="secondary" onClick={() => ask(false)}>

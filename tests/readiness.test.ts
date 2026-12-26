@@ -72,7 +72,7 @@ test('both sides move to shelter before a tactical or empty reload, stay low and
       while (!u.reload && b.time < 9) run(1 / hz)
       assert.ok(u.reload)
       assert.ok(distance(u, stop) < 0.2)
-      assert.equal(u.stance, 'Prone')
+      assert.equal(u.stance, 'Crouching')
       assert.equal(intention(b, u).title, 'Reload in cover')
       assert.equal(
         u.shotLog.filter((shot) => shot.feed?.inserted !== 'sidearm').length,
@@ -210,6 +210,8 @@ test('a later death needs a personal observation and cannot trigger twice', () =
   noticeCasualty(b, u, mate, true)
   assert.equal(u.human.losses, undefined)
   mate.dead = true
+  // Somebody has already knelt beside him and said so.
+  mate.pronounced = { by: 99, at: b.time - 1 }
   mate.x = 3
   noticeCasualty(b, u, mate)
   assert.equal(u.human.losses, undefined)
@@ -223,6 +225,7 @@ test('a later death needs a personal observation and cannot trigger twice', () =
 test('grief is usual, flight and reckless attacks are rare and seeded per friend', () => {
   const { b, u, mate } = fixture()
   mate.down = mate.dead = true
+  mate.pronounced = { by: 99, at: b.time - 1 }
   u.s.bonds = { [mate.s.id]: 25 }
   recognizeLoss(b, u, mate)
   assert.equal(u.human.response, undefined)
@@ -245,6 +248,7 @@ test('grief is usual, flight and reckless attacks are rare and seeded per friend
     const f = fixture(0, campaignRules, [])
     f.b.plan.mission.seed = seeds.get(kind)!
     f.mate.dead = f.mate.down = true
+    f.mate.pronounced = { by: 99, at: f.b.time - 1 }
     f.u.s.bonds = { [f.mate.s.id]: 90 }
     recognizeLoss(f.b, f.u, f.mate)
     assert.equal(f.u.human.response?.kind, kind)

@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { distance, durability, foundation, intersect, type Box, type Point } from './arena'
 import { removeSection } from './collapse'
 import { damageCover } from './destruction'
@@ -66,7 +67,7 @@ function readyToBreach(b: Battle, u: Unit) {
     u.mind.team.covering != null ||
     u.mind.team.support != null ||
     b.mode(u) === 'Hold' ||
-    b.war?.retreat?.side === u.side
+    leaving(b, u)
   )
 }
 

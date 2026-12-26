@@ -1,3 +1,10 @@
+import { closeIn, pause, pauseCap, rounds } from './cadence'
+import { setOff, waitsToGo } from './idle'
+import { answerCount } from './aftermath'
+import { covering, leaving, wordDelay } from './withdrawal'
+import { hearWord, runPosts, takePosts } from './posts'
+import { planStart, runStart } from './startline'
+import { baseFire } from './plays'
 import { areaFire, areaLane } from './areaFire'
 import { dodgeGrenade, escapeFire, fleeing, running, skirtFire } from './instinct'
 import { blockAngle, currentContact } from './perception'
@@ -116,6 +123,7 @@ import {
   type Temperament,
   temperaments,
   weaponFamily,
+  seasoned,
 } from './model'
 import {
   arena,
@@ -356,6 +364,9 @@ export interface Unit extends Point, Feed {
   jam: number
   jams: number
   fell: number
+  // Who knelt beside him and found him dead, and how many have set out to.
+  pronounced?: { by: number; at: number }
+  checks?: number
   woundTime: number
   lastShot: number
   movingTime: number
@@ -531,6 +542,8 @@ export class Battle {
   rng
   units: Unit[] = []
   handovers: Handover[] = []
+  // When a patrol on its posts first met somebody, and when it went back in.
+  garrison: { alarm?: number; counter?: number } = {}
   signals: TeamCall[] = []
   rounds: Round[] = []
   ordnance = emptyOrdnance()
@@ -637,7 +650,10 @@ export class Battle {
   duration: number
   readonly captureSeconds: number
   mode(u: Unit): Order {
-    if (!u.side) return this.revision >= 48 && resisting(this, u) ? 'Hold' : this.order
+    // He stays to cover the others and has not been released yet.
+    if (covering(this, u)) return 'Hold'
+    if (!u.side)
+      return this.revision >= 48 && resisting(this, u) ? 'Hold' : (u.mind.standing?.order ?? this.order)
     if (this.plan.adversary) return this.plan.adversary.start
     const own = callingOrder(this, u)
     if (own) return own
@@ -903,12 +919,17 @@ export class Battle {
       const stop = plan.operation?.revision ? this.center : u.goal
       if (!clear(this.boxes, u.goal, stop, (plan.operation?.revision ?? 0) >= 3 ? 0.1 : 0, 0.42))
         u.goal = { ...this.center }
+      setOff(this, u)
       u.advancing = this.mode(u) === 'Advance'
       u.cool = this.rng() * 0.2
     }
     // A patrol lying in wait stays where it chose to stand.
     if (lying(patrolStance(plan))) for (const u of this.units) if (u.side) u.goal = { x: u.x, y: u.y }
     if (plan.field) assignErrands(this)
+    if (plan.field) {
+      takePosts(this)
+      planStart(this)
+    }
     if (this.environment) {
       overwatch(this, 0)
       overwatch(this, 1)
@@ -1085,8 +1106,29 @@ export class Battle {
             u.reserve = false
             u.state = 'Deploying'
           }
-    } else this.order = o
+    } else {
+      if (seasoned(this)) for (const u of this.allies) u.mind.standing ??= { order: this.order, due: 0 }
+      this.order = o
+    }
     this.net(o, this.leader)
+    // This word is for the reserve. The men already out there carry on.
+    if (seasoned(this) && o === 'Reinforce') {
+      if (this.leader) this.leader.squad.nextCall = 0
+      if (!this.war) this.log('Reserves deployed', 'good')
+      return
+    }
+    // The word reaches each man in his own time, and he finishes what he is
+    // doing before he acts on it. A man who is down acts on it if he gets up.
+    if (seasoned(this)) {
+      for (const u of this.allies) {
+        if (u.dead) continue
+        const s = u.mind.standing!
+        s.next = o
+        s.due = this.time + (u.reserve ? 0 : wordDelay(this, u, this.leader, this.tick))
+      }
+      this.log(o + ' acknowledged', 'good')
+      return
+    }
     // A new order ends whatever the leader had called before it.
     if (lifelike(this) && o !== 'Reinforce')
       for (const u of this.allies) {
@@ -1150,8 +1192,43 @@ export class Battle {
       o === 'Secured' ? 'good' : 'bad',
     )
   }
+  // The order has reached this man. What he was doing decides how he takes it.
+  private takeOrder(u: Unit) {
+    const s = u.mind.standing!,
+      o = s.next!
+    s.order = o
+    s.next = undefined
+    // What the leader has said since he took this order himself still stands.
+    const own = this.leader !== u ? this.leader?.mind.standing : undefined
+    const since = own && own.order === o && !own.next ? own.due : Infinity
+    const q = u.squad
+    if (q.order && q.order.sent < since) q.order = undefined
+    if (q.pending && q.pending.sent < since) q.pending = undefined
+    if (q.repeat && q.repeat.sent < since) q.repeat = undefined
+    q.plan = undefined
+    if (!q.order) u.mind.intent = undefined
+    if (u.mind.play?.until !== q.order?.play?.until) u.mind.play = q.order?.play
+    u.mind.pressOn = u.mind.alone != null
+    u.squad.lastHeard = this.time
+    u.squad.listeners = []
+    u.squad.replies = []
+    u.squad.nextCall = 0
+    if (u.squad.refusal?.until != null) {
+      delete u.squad.refusal
+      u.squad.status = 'Assembling'
+    }
+    if (u.squad.status === 'Linked' && !u.squad.order) u.squad.status = 'Assembling'
+    u.mind.bias = undefined
+    u.mind.perimeter = undefined
+    // Nobody steps out from behind his wall into fire because of a word.
+    if (!u.cover) u.path = []
+    if (o === 'Advance' && !u.pinned && this.time - u.lastThreat > 2) u.leaveAt = this.time
+    u.nextThink = this.time
+  }
   update(u: Unit) {
     const human = lifelike(this)
+    if (u.mind.standing?.next && this.time >= u.mind.standing.due) this.takeOrder(u)
+    if (u.mind.answerTo != null) answerCount(this, u)
     if (human) {
       // The body answers first. Everything else has to wait.
       if (dodgeGrenade(this, u, 1 / hz) || escapeFire(this, u, 1 / hz)) return
@@ -1209,7 +1286,8 @@ export class Battle {
       if (this.revision >= 38 && scanning) u.mind.weapon = chooseWeapon(this, u)
       return
     }
-    if (this.revision >= 39 && (u.human.rally || (scanning && u === leader))) rally(this, u, scanning)
+    if (this.revision >= 39 && (u.human.rally || (scanning && (u === leader || seasoned(this)))))
+      rally(this, u, scanning)
     if (u.human.rally || u.stunnedUntil > this.time || u.aid) {
       u.mind.perimeter = undefined
       cancelPeek(u)
@@ -1252,7 +1330,7 @@ export class Battle {
     // A supporting rifleman covers the approach from an upstairs window,
     // then rejoins the squad. Aid, danger and explicit orders take priority.
     const post = mode === 'Balanced' ? u.post : undefined
-    const retreating = this.war?.retreat?.side === u.side
+    const retreating = leaving(this, u)
     const watch =
       u.mind.perimeter?.center === this.center && !u.human.rally && !retreating
         ? u.mind.perimeter
@@ -1297,6 +1375,7 @@ export class Battle {
     const move =
       approach &&
       (u.escape || u.aid || u.cover || !hesitating(u, this.time)) &&
+      !waitsToGo(this, u) &&
       (!!u.escape || !u.pinned || !!crawl) &&
       push &&
       u.panickedUntil <= this.time &&
@@ -1478,6 +1557,7 @@ export class Battle {
       return
     }
     if (!v) {
+      baseFire(this, u)
       if (human) areaFire(this, u)
       if (u.suppression) {
         const point = u.suppression
@@ -1596,6 +1676,8 @@ export class Battle {
         m.snap = 1.45
       }
     }
+    const quick = seasoned(this)
+    if (quick && !u.burst && distance(u, v) < closeIn) u.cool = Math.min(u.cool, pauseCap(u, v))
     if (!u.moving) u.state = u.aimed < needed ? 'Aiming' : u.cover ? 'In cover' : 'Engaging'
     if (u.aimed < needed || (u.cool > 0 && (this.revision < 36 || !followUp(this, u)))) return
     if (!sight(this.boxes, this.terrain, u, v, eyeHeight(u, this.time), eyeHeight(v, this.time))) {
@@ -1647,6 +1729,8 @@ export class Battle {
         note(this, u, 'Action', 'Suppress contact', 'Fire a sustained burst to pin the threat.')
       const burst = plan?.burst || gun.burst
       u.burst = suppress ? 7 : haste ? burst : burstSize(this, u, v, burst)
+      if (quick && !suppress && !haste) u.burst = rounds(this, u, v, u.burst)
+      u.mind.burstLength = u.burst
       if (this.revision >= 43 && !haste && u.moving && distance(u, v) > 12)
         u.burst = Math.min(u.burst, u.trait === 'Assertive' ? 2 : 1)
     }
@@ -1655,7 +1739,9 @@ export class Battle {
     u.burst--
     if (this.revision >= 52) spaceBurst(this, u)
     if (peek && !u.burst) u.nextThink = this.time
-    u.cool = u.burst ? 0.14 : (0.44 + gun.interval + this.rng() * 0.65) * (1 - haste * 0.21)
+    const rest = () =>
+      quick ? pause(this, u, v, u.mind.burstLength) : 0.44 + gun.interval + this.rng() * 0.65
+    u.cool = u.burst ? 0.14 : rest() * (1 - haste * 0.21)
     if (this.revision >= 38 && !u.mag) u.nextThink = this.time
   }
   fire(u: Unit, v: Unit, discipline = 1) {
@@ -1881,7 +1967,10 @@ export class Battle {
       watchLull(this)
       springTrap(this)
       runErrands(this)
+      runPosts(this)
+      runStart(this)
     }
+    if (this.tick % 5 === 0) hearWord(this)
     if (this.war?.update(this, 1 / hz)) return
     if (this.plan.reserveTrigger) this.callReserves()
     const alive = this.units.filter(active)

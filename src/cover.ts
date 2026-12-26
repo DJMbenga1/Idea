@@ -1,3 +1,5 @@
+import type { Contact } from './perception'
+import { leaving } from './withdrawal'
 import {
   alreadyWeighed,
   beenThere,
@@ -7,7 +9,7 @@ import {
   stepsBack,
   waitsForPartner,
 } from './habits'
-import { lifelike } from './model'
+import { lifelike, seasoned } from './model'
 import { underFire, type FirePressure } from './firePressure'
 import { stuckBarrel } from './posture'
 import { breachAvailable } from './demolition'
@@ -80,8 +82,8 @@ const burning = (b: Battle, p: Point) =>
 
 // Before contact, bound toward the assigned lane. A line from the far side
 // of the objective is a terrain test only. It never enters sensory memory.
-function approachCover(b: Battle, u: Unit, lane: Point) {
-  const axis = { x: b.center.x + (u.side ? -18 : 18), y: b.center.y }
+function approachCover(b: Battle, u: Unit, lane: Point, known?: Point) {
+  const axis = known ?? { x: b.center.x + (u.side ? -18 : 18), y: b.center.y }
   const pace = b.revision >= 35 ? crossingPace(u, b.revision) : 0
   const reach = (b.mode(u) === 'Advance' ? 14 : 11) + Math.max(0, pace) * 2
   const remaining = distance(u, u.goal)
@@ -155,9 +157,30 @@ function approachCover(b: Battle, u: Unit, lane: Point) {
       })
     }
   }
+  // A stop must not lead him into a yard he has to walk back out of.
+  if (options.length && seasoned(b)) {
+    const from = walk(b, u, u.goal)
+    const near = options.sort((a, c) => a.cost - c.cost).slice(0, 8)
+    options.length = 0
+    for (const o of near)
+      if (options.length < 3 && o.length + walk(b, o.point, u.goal) <= from + 3.5) options.push(o)
+  }
   if (options.length) return review(b, u, options)
 }
 
+// How sure he still is, from 0 to 1, that a man he lost sight of is where he
+// went. It fades over twenty seconds unless somebody goes and looks.
+export function believed(b: Battle, c: Contact) {
+  if (!seasoned(b) || c.visible || c.lastLost == null || !c.lostAt || c.cue === 'Fallen') return 0
+  const age = b.time - c.lastLost
+  return age > 20 ? 0 : Math.max(0, Math.min(1, 0.95 - age * 0.035))
+}
+
+function walk(b: Battle, from: Point, to: Point) {
+  const path = b.paths.find(from, to)
+  if (!path.length) return Infinity
+  return path.reduce((n, p, i) => n + distance(i ? path[i - 1] : from, p), 0)
+}
 // Compare the next few metres of the ordinary route with a diversion to
 // shelter. Only this soldier's recent estimates can make a crossing risky.
 function exposedAdvance(b: Battle, u: Unit, destination: Point) {
@@ -171,11 +194,13 @@ function exposedAdvance(b: Battle, u: Unit, destination: Point) {
   const end = Math.min(1, 5 / Math.max(0.1, distance(u, next)))
   let exposure = 0
   for (const c of u.mind.contacts) {
-    if (!c.visible && b.time - c.at > 2.5) continue
-    const weight = certainty(c, b.time)
+    const kept = believed(b, c)
+    if (!c.visible && b.time - c.at > 2.5 && !kept) continue
+    const weight = Math.max(certainty(c, b.time), kept)
+    const from = kept ? c.lostAt! : c
     for (const t of [0.25, 0.6, 1]) {
       const p = along(u, next, end * t)
-      if (sight(b.boxes, b.terrain, p, c, 1.35, 1.45))
+      if (sight(b.boxes, b.terrain, p, from, 1.35, 1.45))
         exposure += (weight / 3) * (lifelike(b) ? smokeBetween(b, p, c) : 1)
     }
     if (exposure >= 1.5) return 1.5
@@ -234,10 +259,12 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     now = b.time
   const threat = coverThreat(b, u)
   const fire = underFire(b, u)
-  const axis = fire?.bearing ?? threat
+  // Where the enemy was when the leader sent him here.
+  const sent = seasoned(b) && m.play?.state === 'Arrived' && now < m.play.until ? m.play.at : undefined
+  const axis = fire?.bearing ?? threat ?? sent
   const tactical = b.revision >= 34
   const mode = b.mode(u)
-  const retiring = b.war?.retreat?.side === u.side
+  const retiring = leaving(b, u)
   if (tactical) {
     if (mode === 'Hold') m.holdPoint ??= { x: u.x, y: u.y }
     else m.holdPoint = undefined
@@ -262,10 +289,21 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
       return { point: u.cover, candidate: undefined, exposed: 0, scout: false, threat }
     }
   }
+  // He knows about somebody but has not seen him lately. He goes on from stop
+  // to stop, not straight across the ground that man was watching.
+  const stale =
+    seasoned(b) &&
+    !!threat &&
+    !threat.visible &&
+    !fresh &&
+    !danger &&
+    !m.lingering &&
+    threat.cue !== 'Fallen'
   const scout =
     tactical &&
     !fire &&
-    !threat &&
+    (!threat || stale) &&
+    !sent &&
     mode !== 'Hold' &&
     !retiring &&
     !urgent &&
@@ -282,6 +320,7 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     !b.plan.mission.rescue &&
     !(m.alone && !m.pressOn) &&
     !breachAvailable(b, u)
+  let kept: { point: Point; box: Box; kind: string } | undefined
   if (u.cover) {
     const normal = (mode === 'Advance' ? 0.55 : 1.15) + (u.slot % 3) * 0.18
     const pause = b.revision >= 35 ? observationTime(u, normal, b.revision) : normal
@@ -300,12 +339,22 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
         (!m.shelter ||
           (u.pinned && distance(u, u.cover) > (lifelike(b) ? 8 : 2.5)) ||
           (distance(u, u.cover) > fire.exposedLimit && fire.at >= m.evaluatedAt))) ||
-      (!axis && (!scout || !m.shelter || checked)) ||
+      ((!axis || (stale && scout)) && (!scout || !m.shelter || checked)) ||
       changed ||
       invalid ||
-      (now >= u.leaveAt && !m.lingering) ||
+      (now >= u.leaveAt && !m.lingering && !sent) ||
       !clear(b.boxes, u.cover, u.cover, 0, 0.38)
     ) {
+      if (
+        seasoned(b) &&
+        axis &&
+        m.shelter &&
+        !invalid &&
+        !changed &&
+        !fire &&
+        distance(u, u.cover) < 0.2
+      )
+        kept = { point: u.cover, box: m.shelter, kind: m.coverKind }
       u.cover = undefined
       m.shelter = undefined
       m.coverKind = ''
@@ -326,12 +375,22 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
       if (low) fire.exposedLimit = Math.max(fire.exposedLimit, Math.min(12, 5 + low))
       const reach = u.pinned ? Math.min(8, 2.5 + low) : Math.min(14, 9 + low)
       candidate = shelter(b, u, true, threat, false, reach, fire)
-    } else if (threat && !danger && alreadyWeighed(b, u, threat)) {
+    } else if (threat && !(seasoned(b) && scout) && !danger && alreadyWeighed(b, u, threat)) {
       u.nextCover = now + 0.5
     } else if (threat && (!tactical || (!retiring && (threat.visible || fresh || danger)))) {
       u.nextCover = now + (danger ? 0.52 : 1.05)
       candidate = shelter(b, u, danger, threat)
       if (candidate && stepsBack(b, u, threat, candidate.point)) candidate = undefined
+      // No better place than this one. He stays and looks again shortly.
+      if (kept && candidate && distance(candidate.point, u.goal) > distance(u, u.goal) - 3) {
+        candidate = undefined
+        if (mode === 'Hold' || now - m.settledAt < 20) {
+          u.cover = kept.point
+          m.shelter = kept.box
+          m.coverKind = kept.kind
+          u.leaveAt = now + 2
+        }
+      }
     } else if (
       scout &&
       // Far out and nothing heard yet: walk on in file.
@@ -340,7 +399,7 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
       distance(u, u.goal) > 4
     ) {
       u.nextCover = now + 0.65
-      candidate = approachCover(b, u, lane)
+      candidate = approachCover(b, u, lane, stale ? threat : undefined)
     }
   }
   // A wall can still stop rounds after it has become a dead end for observation.
@@ -382,7 +441,9 @@ export function planCover(b: Battle, u: Unit, { fresh, danger, urgent, lane }: A
     tactical &&
     mode !== 'Hold' &&
     ((threat && (threat.visible || fresh || now - u.lastThreat < 2.3)) ||
-      (!urgent && lifelike(b) && m.lanes.some((l) => now - l.at < 10)))
+      (!urgent &&
+        lifelike(b) &&
+        (m.lanes.some((l) => now - l.at < 10) || m.contacts.some((c) => believed(b, c) > 0))))
       ? exposedAdvance(b, u, t.leg?.point ?? lane)
       : 0
   return { point: candidate?.point ?? u.cover, candidate, exposed, scout, threat }

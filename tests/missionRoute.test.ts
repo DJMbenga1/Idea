@@ -27,6 +27,7 @@ import {
 } from '../src/routeBattle'
 import { defaults, fieldExercise, toPlan } from '../src/scenario'
 import { saveSector } from '../src/sector'
+import { hearWord } from '../src/posts'
 import { Battle, hz, limit, resume, tick, type Unit } from '../src/sim'
 import { onRoute } from '../src/siteTerrain'
 import { terrainFor } from '../src/terrain'
@@ -48,6 +49,12 @@ function occupy(b: Battle, seconds: number, ...units: Unit[]) {
     b.tick++
     updateObjective(b, units, 1 / hz)
   }
+}
+
+// Long enough for word of the next stage to have reached every guard.
+function told(b: Battle) {
+  b.tick += 30 * hz
+  hearWord(b)
 }
 
 test('the campaign surveys separated, accessible stops on all sixteen battlefields', () => {
@@ -210,7 +217,13 @@ test('an early checkpoint opens the shortcut, a late one forces the diversion an
     assert.equal(shortcutAvailable(b), false)
     assert.equal(b.leg, late ? 1 : 2)
     assert.deepEqual(b.center, xy(stops[b.leg]))
-    assert.ok(b.units.every((u) => !u.reserve && distance(u.goal, b.center) < radius))
+    assert.ok(b.allies.every((u) => !u.reserve && distance(u.goal, b.center) < radius))
+    // The patrol hears of it later, and its reserve is sent for after that.
+    const tick = b.tick
+    told(b)
+    assert.ok(b.units.every((u) => u.reserve || distance(u.goal, b.center) < radius))
+    assert.ok(b.war!.reliefAt! > tick / hz)
+    b.tick = tick
     assert.equal(b.war!.current.zone, late ? 'B' : 'C')
     if (late) occupy(b, stops[1].seconds, b.units[0])
     occupy(b, stops[2].seconds, b.units[0])
@@ -550,6 +563,7 @@ test('checkpoint defenders avoid positions isolated from the bus by a wall', () 
   occupy(b, 7, b.allies[0])
   assert.deepEqual(b.center, xy(stop))
   assert.notDeepEqual(guard.goal, slot)
+  told(b)
   assert.ok(b.units.every((u) => clear(b.boxes, u.goal, b.center, 0, 0.45)))
 })
 

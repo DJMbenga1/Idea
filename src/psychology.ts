@@ -2,7 +2,7 @@ import { morningResponse } from './alertness'
 import { secondThoughts } from './outlook'
 import { orient } from './drills'
 import { edge } from './attributes'
-import { clamp } from './model'
+import { clamp, seasoned } from './model'
 import { gaze } from './body'
 import type { Battle, Unit } from './sim'
 import type { Contact, Option } from './perception'
@@ -216,6 +216,26 @@ export function beginResponse(b: Battle, u: Unit, c: Contact, choices: number) {
     Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - u.face) > 0.965
   ) {
     m.carryAim = c.lastAim * (1 - since / 1.15) * (0.5 + 0.25 * experience(u))
+  }
+  // He was waiting for him, with the rifle on the very spot.
+  const waiting =
+    seasoned(b) &&
+    !switching &&
+    c.lastLost != null &&
+    since >= 0.4 &&
+    since < 9 &&
+    !u.moving &&
+    b.time - m.movedAt > 0.8 &&
+    b.time - u.lastThreat > 1 &&
+    !u.reload &&
+    !u.jam &&
+    !u.pinned &&
+    !u.aid &&
+    Math.cos(Math.atan2(c.y - u.y, c.x - u.x) - u.face) > 0.99
+  if (waiting) {
+    m.carryAim = Math.max(m.carryAim, 0.2 + 0.3 * experience(u))
+    delay = Math.max(0.25, delay * 0.8)
+    pause *= 0.5
   }
   c.lastAim = undefined
   if (u.study)

@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { hearSupport } from './crossing'
 import { lifelike, weaponFamily } from './model'
 import { altitude, distance, sight, type Point } from './arena'
@@ -20,7 +21,7 @@ export function fireMission(b: Battle, u: Unit) {
     call.ended != null ||
     b.time >= call.until ||
     u.mind.primary !== call.fire.focus ||
-    b.war?.retreat?.side === u.side ||
+    leaving(b, u) ||
     (call.task === 'Move' && b.mode(u) === 'Hold') ||
     knownDown(u, call.recipients[0].to) ||
     u.down ||

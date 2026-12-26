@@ -1,3 +1,5 @@
+import { tell } from './posts'
+import { engaged, setOff } from './idle'
 import { clear, distance, radius, type Point } from './arena'
 import {
   letters,
@@ -9,7 +11,7 @@ import {
   type Operation,
   type Stop,
 } from './missionRoute'
-import { last, lifelike, type Plan } from './model'
+import { last, lifelike, type Plan, seasoned } from './model'
 import type { Battle, Unit } from './sim'
 
 // Only corners within the capture radius can contribute to a short walk.
@@ -317,6 +319,13 @@ function redirect(b: Battle, message: string) {
   for (const u of b.units) {
     // A patrol that has already broken off keeps going.
     if (u.side && b.war?.retreat?.rout) continue
+    if (u.side && seasoned(b) && !b.plan.adversary && !u.reserve) {
+      // Nobody on the other side has told them. Word comes round in its own time.
+      const place = { x: stop.x + 3, y: stop.y + ((u.slot % 5) - 2) * 2 }
+      const open = clear(b.boxes, place, b.center, 0.1, 0.45) && b.paths.find(u, place).length
+      tell(b, u, open ? place : { ...b.center })
+      continue
+    }
     const p = { x: stop.x + (u.side ? 3 : -3), y: stop.y + ((u.slot % 5) - 2) * 2 }
     // A reachable slot behind a wall can leave both squads standing still
     // on opposite sides of a contested checkpoint.
@@ -324,7 +333,9 @@ function redirect(b: Battle, message: string) {
     const open = clear(b.boxes, p, revision ? b.center : p, surveyedRoute(revision) ? 0.1 : 0, 0.45)
     u.goal = !b.droppedFilm && open && b.paths.find(u, p).length ? p : { ...b.center }
     u.path = []
-    u.post = u.cover = u.mind.team.leg = undefined
+    // The next stop can wait until he is out of this.
+    if (!(seasoned(b) && engaged(b, u))) u.post = u.cover = u.mind.team.leg = undefined
+    setOff(b, u)
     u.mind.perimeter = undefined
     u.squad.pending = u.squad.order = u.squad.repeat = undefined
     u.squad.nextCall = u.nextThink = 0
@@ -407,7 +418,9 @@ function complete(b: Battle, worker: Unit, allies: Unit[]) {
     b.net('Extract', worker)
     b.log('Transport leaving in ' + countdown(b.extractBy - b.time), 'bad')
   }
-  b.war?.deploy(b, 1, 'Counterattack at ' + letters[b.leg])
+  if (seasoned(b) && b.war && !b.plan.adversary)
+    b.war.reliefAt ??= b.time + 6 + (b.plan.mission.seed % 7)
+  else b.war?.deploy(b, 1, 'Counterattack at ' + letters[b.leg])
 }
 
 export function updateRoute(b: Battle, present: Unit[], dt: number) {

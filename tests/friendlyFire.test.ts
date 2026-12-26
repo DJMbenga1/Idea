@@ -268,11 +268,8 @@ function lane(c: Company, rules: Rules = campaignRules) {
   Object.assign(u, { x: 11, y: 35, face: 0, stress: 32, lastThreat: 0, nextThink: 0 })
   Object.assign(v, { x: 16, y: 35, face: 0, nextThink: 6 })
   Object.assign(w, { x: 11, y: 30, face: 0, nextThink: 6 })
-  return b
-}
-// A lung wound kills at once only some of the time. Take a draw where it does.
-function fatal(b: Battle) {
-  for (let i = 0; i < 46; i++) b.rng()
+  // He would throw smoke straight ahead, between the two of them.
+  Object.assign(b.environment!, { deployed: [true, true] })
   return b
 }
 function run(b: Battle) {
@@ -304,7 +301,7 @@ test('a deliberate miss is still an attack and a witness remembers the shooter',
 
 test('deliberate fire can kill a teammate permanently without rewarding a hit or kill', () => {
   const c = dispute()
-  const b = fatal(lane(c))
+  const b = lane(c)
   const [, u, v] = b.allies
   const rounds = u.mag
   run(b)
@@ -525,7 +522,7 @@ test('silence at the deadline brings a response, even without an early release',
 
 test('a fatal attack still gets a hearing. An extension runs from the scheduled return and alienates friends', () => {
   const c = dispute()
-  const b = fatal(lane(c))
+  const b = lane(c)
   run(b)
   finish(c, b)
   const d = reload(c)

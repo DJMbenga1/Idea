@@ -1,16 +1,25 @@
+import { leaving } from './withdrawal'
+import { inObjective } from './routeBattle'
 import { crouchRevision } from './lowWalk'
 import { running } from './instinct'
 import { marchingEffort } from './momentum'
 import { footfall } from './footfalls'
 import { checkBump } from './attention'
 import { edge } from './attributes'
-import { climb as takeStairs, considerCorner, holdingDrill, openDoor } from './buildings'
+import {
+  blindCorner,
+  lookRound,
+  climb as takeStairs,
+  considerCorner,
+  holdingDrill,
+  openDoor,
+} from './buildings'
 import { stanceProgress } from './body'
 import { onRubble } from './collapse'
 import { clear, distance, elevation, type Point } from './arena'
 import { impairment } from './care'
 import { loadKg } from './handling'
-import { clamp } from './model'
+import { clamp, seasoned } from './model'
 import { matchPace, spacedStep } from './spacing'
 import type { Battle, Unit } from './sim'
 
@@ -18,13 +27,7 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number, dash: boo
   // Use the normal Advance pace for an assault push, including its fatigue cost.
   const mode = b.mode(u)
   const march = u.preparation?.pace
-  const pressing =
-    mode === 'Balanced' &&
-    u.assaulting &&
-    !u.cover &&
-    !u.aid &&
-    !u.drag &&
-    b.war?.retreat?.side !== u.side
+  const pressing = mode === 'Balanced' && u.assaulting && !u.cover && !u.aid && !u.drag && !leaving(b, u)
   const grade =
     elevation(b.terrain, u.x + (p.x - u.x) / d, u.y + (p.y - u.y) / d) - elevation(b.terrain, u.x, u.y)
   const pace =
@@ -70,14 +73,26 @@ function stride(b: Battle, u: Unit, p: Point, d: number, load: number, dash: boo
   )
 }
 
+// One free step does not mean that the way is clear. He is still being held up
+// for as long as he has not got anywhere.
+const stuck = (b: Battle, u: Unit) =>
+  seasoned(b) &&
+  u.mind.yieldSince >= 0 &&
+  b.time - u.mind.yieldSince < 5 &&
+  !!u.mind.yieldAt &&
+  distance(u, u.mind.yieldAt) < 0.5
+
 // The path planner requests a velocity. Braking and steering share a finite
 // acceleration budget. A collision overrides momentum, even between waypoints.
 export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   if (holdingDrill(b, u)) {
     u.velocity.x = u.velocity.y = 0
     u.mind.pace = undefined
+    if (seasoned(b)) u.moving = false
     return
   }
+  const corner = p ? blindCorner(b, u) : undefined
+  if (corner && lookRound(b, u)) return
   if ((u.stair || u.lift || p?.lift) && takeStairs(b, u, p, dt)) {
     u.mind.pace = undefined
     return
@@ -100,6 +115,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
     const back = 1.05 + u.s.stats.Fitness * 0.025
     speed = Math.min(speed, back + Math.max(0, forward + 0.65) * 1.8)
   }
+  if (corner && !corner.looked && speed) speed = Math.min(speed, corner.hot ? 1.15 : 1.6)
   if (b.revision >= 44 && rush) u.mind.pace = undefined
   else if (b.revision >= 44) {
     u.mind.pace = p && speed ? matchPace(b, u, p, d, speed) : undefined
@@ -107,7 +123,26 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
   }
   const next = speed && p ? spacedStep(b, u, p, d, Math.min(d, speed * dt)) : undefined
   if (p && !next && u.path[0] === p && d > 0.001) {
-    if (u.mind.yieldSince < 0) u.mind.yieldSince = b.time
+    if (u.mind.yieldSince < 0) {
+      u.mind.yieldSince = b.time
+      u.mind.yieldAt = { x: u.x, y: u.y }
+    }
+    // The place he was making for is taken. This one will do.
+    if (
+      seasoned(b) &&
+      b.time - u.mind.yieldSince > 2.4 &&
+      !u.cover &&
+      !u.aid &&
+      !u.drag &&
+      !u.mind.going &&
+      u.path.at(-1) === u.goal &&
+      b.war &&
+      inObjective(b, u)
+    ) {
+      u.goal = { x: u.x, y: u.y }
+      u.path = []
+      u.nextThink = b.time
+    }
     if (b.time - u.mind.yieldSince > 1.1 && u.cover && !u.aid) {
       u.cover = undefined
       u.mind.shelter = undefined
@@ -116,7 +151,7 @@ export function moveUnit(b: Battle, u: Unit, p: Point | undefined, dt: number) {
       u.nextCover = b.time + 0.8
       u.nextThink = b.time
     }
-  } else u.mind.yieldSince = -1
+  } else if (!(p && stuck(b, u))) u.mind.yieldSince = -1
   const v = u.velocity
   const dx = (next ? (next.x - u.x) / dt : 0) - v.x
   const dy = (next ? (next.y - u.y) / dt : 0) - v.y

@@ -1,5 +1,6 @@
+import { roll } from './instinct'
 import { altitude, elevation, distance, sight, type Point } from './arena'
-import { lifelike, weapons } from './model'
+import { lifelike, weapons, seasoned } from './model'
 import { aimHeight, eyeHeight, pose, stanceProgress } from './body'
 import { currentContact, note, tag } from './perception'
 import type { Battle, Unit } from './sim'
@@ -53,6 +54,9 @@ function lineHeight(b: Battle, u: Unit, v: Mark, up: number, z?: number, origin:
   if (sight(b.boxes, b.terrain, origin, v, z, center)) return center
   const exposed = center + (eyeHeight(v, b.time) - center) * 0.78
   if (sight(b.boxes, b.terrain, origin, v, z, exposed)) return exposed
+  // A head over the wall is enough to shoot at.
+  const crown = eyeHeight(v, b.time) - 0.04
+  if (seasoned(b) && sight(b.boxes, b.terrain, origin, v, z, crown)) return crown
   return undefined
 }
 
@@ -97,7 +101,20 @@ export function checkCover(b: Battle, u: Unit, behind: boolean, avoid: boolean) 
   const careful = u.trait === 'Cautious'
   if (u.stress > (careful ? 17 : 27)) return
   m.peekUntil = now + (careful ? 0.85 : u.trait === 'Watchful' ? 1.5 : 1.15)
-  m.nextPeek = m.peekUntil + 1.4
+  if (seasoned(b)) {
+    // Each look that finds nobody makes the next one longer in coming. If
+    // they shot at him here, he is in even less of a hurry.
+    if (!m.looks || m.looks.at !== m.settledAt || c.visible || c.at > m.looks.last)
+      m.looks = { at: m.settledAt, count: 0, last: now }
+    const warned = u.lastThreat > m.settledAt && now - u.lastThreat < 12
+    m.looks.count += warned ? 2 : 1
+    m.looks.last = now
+    const wait = 1.6 + 2.2 * roll(b, u, m.peeks * 7 + 5)
+    m.nextPeek =
+      m.peekUntil +
+      Math.min(9, wait * (0.7 + 0.5 * m.looks.count)) +
+      (warned ? 1.5 * roll(b, u, m.peeks * 7 + 6) : 0)
+  } else m.nextPeek = m.peekUntil + 1.4
   m.peeks++
   note(
     b,

@@ -1,3 +1,5 @@
+import { headCount } from './aftermath'
+import { roll } from './instinct'
 import { refuse, acted, resisting } from './resolve'
 import { takingRefuge } from './human'
 import { recordSignal } from './signals'
@@ -7,7 +9,7 @@ import { adjustSlot } from './formation'
 export { formationPoint } from './formation'
 import { clear, distance, sight, type Point } from './arena'
 import { familiarity, knownDown } from './cooperation'
-import { clamp, last, lifelike, random, weaponFamily } from './model'
+import { clamp, last, lifelike, random, weaponFamily, seasoned } from './model'
 import { stopNear } from './plays'
 import { speak } from './voice'
 import { experience, note, reaction, strain } from './psychology'
@@ -19,10 +21,19 @@ export type SquadIntent = 'Bound' | 'Base of fire' | 'Flank' | 'Hold' | 'Break'
 export type Play = {
   intent: SquadIntent
   until: number
+  // When the call itself ran out, once a man has stayed on longer.
+  called?: number
   point?: Point
   // How far this man has got with it.
   state?: 'Started' | 'Arrived' | 'Dropped'
   startedAt?: number
+  // The second half waits until then before it goes.
+  after?: number
+  // Where the leader said the enemy is.
+  at?: Point
+  // The same place, for the men who stay and shoot, and how often they have.
+  aim?: Point
+  bursts?: number
 }
 type Direction = {
   sent: number
@@ -45,7 +56,7 @@ type Listener = { id: number; point?: Point; reply?: 'Confirmed' | 'Repeated' | 
 type Distress = { patient: number; from: string; sent: number; due: number }
 export interface SquadState {
   // The leader's own running plan. He sticks to it unless something breaks.
-  plan?: Play & { losses: number; points: Map<number, Point> }
+  plan?: Play & { losses: number; points: Map<number, Point>; later?: Map<number, number> }
   commander: number
   ready: number
   nextCall: number
@@ -96,6 +107,7 @@ export function inCommand(b: Battle, u: Unit) {
     !u.down &&
     !u.reserve &&
     !takingRefuge(u) &&
+    !u.mind.unaware &&
     (!coordinated(b, u) ||
       (u.squad.ready <= b.time && u.panickedUntil <= b.time && u.stunnedUntil <= b.time))
   )
@@ -120,6 +132,8 @@ export function succeed(b: Battle, fallen: Unit) {
   b.net('Takeover', next, 'Relieved ' + last(fallen.s))
   b.log(b.name(next) + ' takes command', 'neutral', next)
   if (lifelike(b)) next.mind.takingOver = { from: fallen.s.id, at: b.time }
+  if (seasoned(b) && coordinated(b, next) && !knownDown(next, fallen.s.id))
+    next.mind.unaware = { from: fallen.s.id, at: b.time, pause: next.squad.ready - b.time }
   if (coordinated(b, next)) {
     const pause = next.squad.ready - b.time
     const prepared = b.plan.deputies?.[next.side] === next.s.id && !b.handovers.at(-1)?.bypassed
@@ -204,11 +218,12 @@ function commitIntent(b: Battle, leader: Unit, threat: boolean): SquadIntent {
   const intent = chooseIntent(b, leader, threat)
   s.plan = undefined
   if (!threat || !contact || intent === 'Hold') return intent
-  const plan = {
+  const plan: NonNullable<SquadState['plan']> = {
     intent,
     until: b.time + (intent === 'Break' ? 10 : 14),
     losses,
     points: new Map<number, Point>(),
+    ...(seasoned(b) ? { at: { x: contact.x, y: contact.y } } : {}),
   }
   s.plan = plan
   const away = Math.atan2(leader.y - contact.y, leader.x - contact.x)
@@ -218,16 +233,28 @@ function commitIntent(b: Battle, leader: Unit, threat: boolean): SquadIntent {
       !v.reserve &&
       v.convoyIndex == null &&
       !knownDown(leader, v.s.id) &&
-      distance(v, leader) < 24,
+      distance(v, leader) < (seasoned(b) ? 34 : 24),
   )
   const send = (v: Unit, x: number, y: number, reach: number) => {
-    const p = stopNear(b, v, { x, y }, contact, plan.points.values())
+    const p = stopNear(b, v, { x, y }, contact, plan.points.values(), intent)
     if (!p || distance(v, p) > reach || distance(p, contact) < 9) return false
     plan.points.set(v.s.id, p)
     return true
   }
   if (intent === 'Break') {
     for (const v of team) send(v, v.x + Math.cos(away) * 9, v.y + Math.sin(away) * 9, 16)
+    if (seasoned(b)) {
+      // Every other man stays until the rest have gone.
+      const going = team
+        .filter((v) => plan.points.has(v.s.id))
+        .sort((a, c) => distance(a, contact) - distance(c, contact) || a.slot - c.slot)
+      plan.later = new Map(
+        going
+          .filter((_, i) => i % 2)
+          .map((v) => [v.s.id, b.time + 3 + 1.2 * roll(b, v, 640 + b.time * 4)]),
+      )
+      if (plan.later.size) plan.until += 3
+    }
     if (plan.points.size) speak(b, leader, 'back')
   } else if (intent === 'Flank' && distance(leader, contact) > 16 && team.length >= 3) {
     // Two men go wide on the side they already stand on. The rest shoot.
@@ -252,6 +279,11 @@ function commitIntent(b: Battle, leader: Unit, threat: boolean): SquadIntent {
         if (distance(v, { x, y }) > 5 && send(v, x, y, 28)) break
       }
     if (plan.points.size) speak(b, leader, 'flank')
+  }
+  // Nobody can get round. Do not announce something nobody will do.
+  if (seasoned(b) && intent === 'Flank' && !plan.points.size) {
+    s.plan = undefined
+    return 'Base of fire'
   }
   return intent
 }
@@ -335,7 +367,15 @@ function dispatch(b: Battle, leader: Unit) {
       misheard: v !== leader && formation !== 'Hold' && roll < risk,
       intent,
       ...(s.plan
-        ? { play: { intent: s.plan.intent, until: s.plan.until, point: s.plan.points.get(v.s.id) } }
+        ? {
+            play: {
+              intent: s.plan.intent,
+              until: s.plan.until,
+              point: s.plan.points.get(v.s.id),
+              ...(seasoned(b) ? { at: s.plan.at, after: s.plan.later?.get(v.s.id) } : {}),
+              ...(seasoned(b) && s.plan.points.size ? { aim: s.plan.at } : {}),
+            },
+          }
         : {}),
     }
   }
@@ -409,7 +449,19 @@ function handleReplies(b: Battle, leader: Unit) {
       repeated: true,
       misheard: false,
       intent: order.intent,
-      play: order.play && { ...order.play, point: s.plan?.points.get(r.from) },
+      play: order.play && {
+        ...order.play,
+        point: s.plan?.points.get(r.from),
+        // His own turn, and nothing of how far the leader has got with it.
+        ...(seasoned(b) && {
+          after: s.plan?.later?.get(r.from),
+          until: order.play.called ?? order.play.until,
+          called: undefined,
+          state: undefined,
+          startedAt: undefined,
+          bursts: undefined,
+        }),
+      },
       due: b.time + 0.25 + d * 0.018 + leader.stress * 0.008 + reaction(v) * 0.5,
     }
   }
@@ -469,9 +521,20 @@ function receive(b: Battle, u: Unit, order: Direction) {
   if (lifelike(b)) {
     // The same call repeated is no new call. He carries on where he is.
     const old = u.mind.play
-    const same = old && old.until === order.play?.until && old.intent === order.play.intent
+    const same =
+      old && (old.called ?? old.until) === order.play?.until && old.intent === order.play.intent
     // Nor does silence about it stop a man who is already on his way.
-    if (!same && !(old?.state === 'Started' && !order.play)) u.mind.play = order.play
+    if (
+      !same &&
+      !(old?.state === 'Started' && !order.play) &&
+      !(
+        seasoned(b) &&
+        old &&
+        (old.state === 'Started' || (old.state === 'Arrived' && b.time < old.until)) &&
+        !order.play?.point
+      )
+    )
+      u.mind.play = order.play
   }
   if (b.revision >= 63) {
     u.mind.intent =
@@ -571,10 +634,41 @@ function announceCommand(b: Battle, u: Unit) {
   }
 }
 
+// Nobody hands him the squad. He sees the leader fall, is told, or notices
+// that no order has come for a while. A named deputy notices sooner.
+function learnsHeLeads(b: Battle, u: Unit, gap: NonNullable<Unit['mind']['unaware']>) {
+  const deputy = b.plan.deputies?.[u.side] === u.s.id
+  const patience = (deputy ? 5 : 9) + (deputy ? 1.5 : 5) * roll(b, u, gap.at * 20)
+  const told =
+    knownDown(u, gap.from) ||
+    // Whoever saw it says so as soon as they meet.
+    b.units.some(
+      (v) =>
+        v !== u &&
+        v.side === u.side &&
+        !v.down &&
+        !v.reserve &&
+        distance(u, v) < 9 &&
+        knownDown(v, gap.from),
+    )
+  if (!told && b.time - gap.at <= patience) return
+  u.mind.unaware = undefined
+  u.squad.ready = u.squad.nextCall = b.time + gap.pause
+  if (!told)
+    note(
+      b,
+      u,
+      'Judgment',
+      'No word from the leader',
+      'Nobody has answered for a while. Somebody has to give the orders.',
+    )
+}
 export function updateSquad(b: Battle, u: Unit) {
   if (lifelike(b)) announceCommand(b, u)
+  if (u.mind.unaware) learnsHeLeads(b, u, u.mind.unaware)
   if (!coordinated(b, u)) return
   const s = u.squad
+  if (seasoned(b) && b.commander(u.side) === u && inCommand(b, u)) headCount(b, u)
   if (s.refusal && (!resisting(b, u) || knownDown(u, s.refusal.from))) {
     delete s.refusal
     if (s.status === 'Refusing')

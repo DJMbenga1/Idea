@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { altitude, distance, sight, type Point } from './arena'
 import { roll } from './instinct'
 import { weaponFamily } from './model'
@@ -41,7 +42,7 @@ export function areaFire(b: Battle, u: Unit) {
   const m = u.mind,
     c = currentContact(u)
   if (!c || c.visible || u.suppression || c.cue === 'Fallen' || m.team.covering != null) return
-  if (b.war?.retreat?.side === u.side) return
+  if (leaving(b, u)) return
   const family = weaponFamily(u.s.gun)
   const since = b.time - u.lastThreat
   // Told to take his time and make rounds count, he shoots at men only. The

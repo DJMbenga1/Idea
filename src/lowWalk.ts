@@ -1,3 +1,4 @@
+import { tiredAt } from './habits'
 import { distance } from './arena'
 import { fleeing, running } from './instinct'
 import type { Battle, Unit } from './sim'
@@ -15,7 +16,7 @@ const known = (b: Battle, u: Unit, range: number) =>
 export function staysLow(b: Battle, u: Unit) {
   if (b.revision < crouchRevision || u.stair || u.drag || u.breach) return false
   // Running, breaking off and an all-out advance are upright work.
-  if (running(b, u) || fleeing(b, u) || u.mind.rush || u.fatigue > 78) return false
+  if (running(b, u) || fleeing(b, u) || u.mind.rush || u.fatigue > tiredAt(b, u, 78, 64)) return false
   if (u.injury === 'leg') return false
   const shotAt = b.time - u.lastThreat < 7
   if (u.path.length) {

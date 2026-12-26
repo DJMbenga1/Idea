@@ -5,7 +5,7 @@ import { fileBoxes, altitude, clear, distance, sight, type Box, type Point } fro
 import { eyeHeight, gaze } from './body'
 import { pouch } from './callings'
 import type { Opponent } from './factions'
-import { arsenalRevision, lifelike, clamp, weapons } from './model'
+import { arsenalRevision, lifelike, clamp, weapons, seasoned } from './model'
 import type { Wound } from './care'
 import type { Limb } from './body'
 import { missing } from './body'
@@ -208,6 +208,11 @@ export function sidearmReady(u: Unit) {
   return !!u.sidearm && u.sidearm.condition > 0 && (u.sideMag > 0 || u.sideSpare.some((n) => n > 0))
 }
 
+// With an enemy this near he shoots. He does not feel for a canister.
+function tooClose(b: Battle, u: Unit) {
+  if (!seasoned(b) || u.pinned || rifleDry(u) || b.mode(u) === 'Withdraw') return false
+  return u.mind.contacts.some((c) => c.visible && c.cue !== 'Fallen' && distance(u, c) < 20)
+}
 export function rifleDry(u: Unit) {
   return !u.mag || u.reload > 0 || u.jam > 0 || (!!u.fault && u.fault !== 'Misfire' && !u.chamber)
 }
@@ -408,6 +413,7 @@ export function considerKit(b: Battle, u: Unit) {
     u.smokes > 0 &&
     target &&
     range > 11 &&
+    !tooClose(b, u) &&
     range < (b.revision >= lastingRevision ? throwReach(u, 36) : 36) &&
     (lifelike(b)
       ? smokeHelps(b, u, target)

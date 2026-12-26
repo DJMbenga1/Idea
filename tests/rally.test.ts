@@ -83,6 +83,9 @@ test('a rally needs local contact and a free leader from start to finish', () =>
     rally(b, leader, true)
     return leader.human.rally
   }
+  // Within a few steps a voice carries round the corner. Farther off he has to
+  // see the man.
+  mate.x = 19
   wall(true)
   assert.equal(check(), undefined)
   nearbySupport(b, leader)
@@ -104,6 +107,8 @@ test('a rally needs local contact and a free leader from start to finish', () =>
   assert.equal(check(), undefined)
   leader.mind.team.covering = undefined
   Object.assign(other, { x: 15, y: 36 })
+  // A rattled man is no use to anybody. A calm friend would speak up.
+  other.human.fear = 60
   rally(b, other, true)
   assert.equal(other.human.rally, undefined)
   assert(check())
@@ -155,20 +160,23 @@ test('trust changes relief, both panic clocks agree, and a shorter episode never
   for (const kind of ['Frozen', 'Panicking', 'Fleeing'] as const) assert(run(90, kind) < run(10, kind))
 })
 
-test('a leader helps one person at a time and cannot finish a call after a change of command', () => {
-  const { b, leader, mate, other } = squad()
-  Object.assign(other, { x: 14, y: 36 })
-  panic(b, mate)
-  panic(b, other).until -= 6
-  other.panickedUntil -= 6
-  rally(b, leader, true)
-  assert.equal(leader.human.rally?.mate, mate.s.id)
-  b.leader = other
-  b.tick += hz
-  rally(b, leader, false)
-  assert.equal(leader.human.rally, undefined)
-  assert(!mate.human.steadied && !other.human.steadied)
-})
+for (const rules of ['0.43.0', campaignRules] as const)
+  test(`v${rules} a leader helps one person at a time, and what he says after losing command`, () => {
+    const { b, leader, mate, other } = squad(0, rules)
+    Object.assign(other, { x: 14, y: 36 })
+    panic(b, mate)
+    panic(b, other).until -= 6
+    other.panickedUntil -= 6
+    rally(b, leader, true)
+    assert.equal(leader.human.rally?.mate, mate.s.id)
+    b.leader = other
+    b.tick += hz
+    rally(b, leader, false)
+    assert.equal(leader.human.rally, undefined)
+    // He used to need his rank to be heard. A calm friend no longer does.
+    assert.equal(!!mate.human.steadied, rules === campaignRules)
+    assert(!other.human.steadied)
+  })
 
 test('a visible close friend gets a guard even from a reserved soldier, with no invented target', () => {
   for (const side of [0, 1])
@@ -215,6 +223,7 @@ test('witnesses react to the same loss according to temperament, once and withou
     leader.trait = trait
     leader.s.bonds = { [mate.s.id]: 10 }
     mate.down = mate.dead = true
+    mate.pronounced = { by: 99, at: b.time - 1 }
     mate.attacker = b.units.find((v) => v.side !== leader.side)
     wall(true)
     noticeCasualty(b, leader, mate)

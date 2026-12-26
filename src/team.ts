@@ -1,3 +1,6 @@
+import { tiredAt } from './habits'
+import { leaving } from './withdrawal'
+import { roll } from './instinct'
 import { breakCrossing, lostSupport, waitForFire, type Crossing } from './crossing'
 import { coverAt, coverNames } from './cover'
 import { stoodBy } from './convictions'
@@ -34,7 +37,7 @@ import {
 import { fix, sameLevel } from './evidence'
 import { inCommand } from './squad'
 import { distance, sight, type Point } from './arena'
-import { lifelike, weaponFamily, last } from './model'
+import { lifelike, weaponFamily, last, seasoned } from './model'
 import { areaLane } from './areaFire'
 import { underFire } from './firePressure'
 import { blockedPoint } from './perception'
@@ -158,6 +161,21 @@ function record(b: Battle, u: Unit, call: TeamCall) {
   t.log.unshift(call.id)
   if (t.log.length > 80) t.log.pop()
 }
+// "Two hundred, left of the barn." Nobody reads out a grid reference. The
+// bearing is fair, the range is a guess, and the guess stays the same for a
+// while.
+function describe(b: Battle, u: Unit, c: Point & { number: number }) {
+  const salt = 700 + c.number * 31 + Math.floor(b.time / 12) * 7
+  const skill = 1.3 - 0.02 * u.s.stats.Awareness
+  const off = (n: number) => (roll(b, u, salt + n) * 2 - 1) * skill
+  const range = distance(u, c) * (1 + off(0) * 0.2)
+  const angle = Math.atan2(c.y - u.y, c.x - u.x) + off(1) * 0.1
+  return {
+    x: Math.max(b.bounds.left, Math.min(b.bounds.right, u.x + Math.cos(angle) * range)),
+    y: Math.max(b.bounds.top, Math.min(b.bounds.bottom, u.y + Math.sin(angle) * range)),
+    lift: c.lift,
+  }
+}
 export function transmit(
   b: Battle,
   u: Unit,
@@ -167,6 +185,7 @@ export function transmit(
   task?: Task,
 ) {
   if (!listeners.length) return
+  const told = seasoned(b) && kind === 'Contact' ? describe(b, u, c) : c
   const call: TeamCall = {
     id: b.signals.length,
     kind,
@@ -174,7 +193,7 @@ export function transmit(
     from: u.s.id,
     sent: b.time,
     origin: fix(b, u),
-    point: fix(b, c),
+    point: fix(b, told),
     track: c.number,
     recipients: [],
     until:
@@ -210,7 +229,7 @@ export function transmit(
       expected,
       ...(lag !== normal ? { adjustment: lag - normal } : {}),
     })
-    enqueue(v, { at: expected, seen: b.time, sender: last(u.s), point: fix(b, c), call: call.id })
+    enqueue(v, { at: expected, seen: b.time, sender: last(u.s), point: fix(b, told), call: call.id })
   }
   return call
 }
@@ -324,7 +343,7 @@ function offerVoiceCover(b: Battle, u: Unit) {
     return
   if (
     squadPlay(b, u) &&
-    (b.war?.retreat?.side === u.side ||
+    (leaving(b, u) ||
       b.mode(u) === 'Hold' ||
       u.mag < 4 ||
       u.drag ||
@@ -380,7 +399,7 @@ export function offerCover(b: Battle, u: Unit) {
     return
   if (
     squadPlay(b, u) &&
-    (b.war?.retreat?.side === u.side ||
+    (leaving(b, u) ||
       b.mode(u) === 'Hold' ||
       u.mag < 4 ||
       u.drag ||
@@ -626,7 +645,7 @@ function reasonToStay(b: Battle, u: Unit, call: TeamCall, contact?: Contact) {
     return 'Seeking shelter'
   if (b.revision >= 54 && call.fire && (u.human.rally || u.convoyIndex != null || u.stunnedUntil > now))
     return 'Unavailable'
-  if (call.fire && b.war?.retreat?.side === u.side) return 'Withdrawing'
+  if (call.fire && leaving(b, u)) return 'Withdrawing'
   if (u.drag?.rescue || (call.fire && (u.post || u.drag || u.stair || u.lift || u.breach)))
     return 'Assigned elsewhere'
   if (now >= call.until) return 'Time elapsed'
@@ -641,7 +660,7 @@ function reasonToStay(b: Battle, u: Unit, call: TeamCall, contact?: Contact) {
   if (now - u.woundTime < 4.8 || u.bleeding > 0.28) return 'Wounded'
   if (now - u.lastThreat < 0.85) return 'Incoming fire'
   if (call.fire) {
-    if (u.fatigue > 70) return 'Exhausted'
+    if (u.fatigue > tiredAt(b, u, 70, 58)) return 'Exhausted'
     if (distance(u, call.point) < 11 || (contact && distance(u, contact) < 11)) return 'Threat too close'
     if (contact?.cue === 'Firing this way' && distance(contact, call.point) > 6.5)
       return 'Exposed to another shooter'
@@ -660,7 +679,7 @@ function reasonToStay(b: Battle, u: Unit, call: TeamCall, contact?: Contact) {
   )
     return 'No matching threat'
   if (distance(u, contact) < 11) return 'Threat too close'
-  if (u.fatigue > 70) return 'Exhausted'
+  if (u.fatigue > tiredAt(b, u, 70, 58)) return 'Exhausted'
 }
 function reply(b: Battle, u: Unit, call: TeamCall, reason: string, move = false) {
   const r = call.recipients[0]
@@ -985,11 +1004,14 @@ export function updateTeam(b: Battle, u: Unit) {
       call.fire.focus = focus.number
     const track = call.fire?.focus ?? call.track
     const current = u.mind.contacts.find((c) => c.number === track)
+    // He guards a man with his hands full for as long as they are full.
+    const service = guarding(b, call)
+    if (service && now > call.until - 0.5 && now - call.sent < 10 && stillBusy(b, call))
+      call.until = now + 1
     // Watching an empty lane is still covering it. That is the job.
     const holding =
       lifelike(b) &&
-      !!call.fire &&
-      (call.task === 'Move' || call.task === 'Rescue') &&
+      (service || (!!call.fire && (call.task === 'Move' || call.task === 'Rescue'))) &&
       !u.target &&
       currentlyOpen(b, u, call)
     // Keep the enemy's head down until the mate is across.
@@ -1031,7 +1053,7 @@ export function updateTeam(b: Battle, u: Unit) {
 
     const why =
       unable ??
-      (call.fire && b.war?.retreat?.side === u.side ? 'Withdrawing' : undefined) ??
+      (call.fire && leaving(b, u) ? 'Withdrawing' : undefined) ??
       (call.fire && call.task === 'Move' && b.mode(u) === 'Hold' ? 'Hold orders' : undefined) ??
       (call.fire && knownDown(u, call.recipients[0].to) ? 'Teammate down' : undefined) ??
       (now >= call.until
@@ -1042,15 +1064,17 @@ export function updateTeam(b: Battle, u: Unit) {
             !holding &&
             !(current?.source === 'Sight' && now < t.bracedUntil)
           ? 'Lost sight'
-          : u.moving
+          : u.moving && !(service && now - call.sent < 0.8)
             ? 'Changed position'
-            : u.target && u.mind.primary !== track
-              ? 'Changed focus'
-              : u.state === 'Checking fire'
-                ? 'Lane blocked'
-                : u.state === 'Raising weapon'
-                  ? 'Obstructed'
-                  : undefined)
+            : service
+              ? undefined
+              : u.target && u.mind.primary !== track
+                ? 'Changed focus'
+                : u.state === 'Checking fire'
+                  ? 'Lane blocked'
+                  : u.state === 'Raising weapon'
+                    ? 'Obstructed'
+                    : undefined)
     if (why) release(b, u, why)
   }
   if (t.support != null) {
@@ -1072,7 +1096,7 @@ export function updateTeam(b: Battle, u: Unit) {
     r.progress = progress
     const why =
       unable ??
-      (call.fire && b.war?.retreat?.side === u.side ? 'Withdrawing' : undefined) ??
+      (call.fire && leaving(b, u) ? 'Withdrawing' : undefined) ??
       (now >= call.until
         ? 'Time elapsed'
         : call.fire && b.mode(u) === 'Hold'
@@ -1114,7 +1138,7 @@ export function requestCover(
     t.settleUntil > now
   )
     return
-  if (squadPlay(b, u) && (b.war?.retreat?.side === u.side || u.drag || u.stair)) return
+  if (squadPlay(b, u) && (leaving(b, u) || u.drag || u.stair)) return
   const task: Task = rescue ?? (u.aid ? 'Aid' : u.reload > 1.25 ? 'Reload' : 'Move')
   if (task === 'Move') {
     if (
@@ -1201,10 +1225,7 @@ function refusal(
   const t = u.mind.team
   if (q.task === 'Move' && u.squad.refusal?.from === mate.s.id && u.squad.refusal.until == null)
     return 'Rejecting his command'
-  if (
-    squadPlay(b, u) &&
-    (b.war?.retreat?.side === u.side || (q.task === 'Move' && (u.moving || u.mag < 4)))
-  )
+  if (squadPlay(b, u) && (leaving(b, u) || (q.task === 'Move' && (u.moving || u.mag < 4))))
     return 'Cannot hold lane'
   if (q.task === 'Rescue' && (u.moving || u.mag < 4)) return 'Cannot hold lane'
   if (takingRefuge(u) || u.mind.refuge) return 'Seeking shelter'
@@ -1229,7 +1250,8 @@ function refusal(
   if (local ? focus?.number !== local.number && (!open || !!focus?.visible) : focus?.visible)
     return 'Watching another threat'
   if (distance(u, local ?? q.point) < 10) return 'Threat too close'
-  if (u.state === 'Checking fire' || u.state === 'Raising weapon') return 'Firing lane obstructed'
+  if (!guarding(b, q) && (u.state === 'Checking fire' || u.state === 'Raising weapon'))
+    return 'Firing lane obstructed'
   if (u.cover && distance(u, u.cover) > 0.3 && !setAtEdge(u)) return 'Still moving to safety'
   if (waitingForSupport(b, u, mate, q)) return 'Waiting for my own support'
 }
@@ -1246,6 +1268,22 @@ function fireDownLane(b: Battle, u: Unit, at: Point) {
   }
 }
 
+// Watching over a man who is dressing a wound or changing a magazine takes a
+// view of the ground in front of him, not an enemy in the sights.
+const guarding = (b: Battle, c: TeamCall) => seasoned(b) && (c.task === 'Aid' || c.task === 'Reload')
+function stillBusy(b: Battle, call: TeamCall) {
+  const mate = b.units.find((v) => v.s.id === call.recipients[0]?.to)
+  return !!mate && !mate.down && (call.task === 'Aid' ? !!mate.aid?.started : mate.reload > 0)
+}
+function approachTo(q: TeamCall) {
+  const d = distance(q.origin, q.point),
+    t = Math.min(14, d * 0.6) / Math.max(0.1, d)
+  return {
+    ...q.point,
+    x: q.origin.x + (q.point.x - q.origin.x) * t,
+    y: q.origin.y + (q.point.y - q.origin.y) * t,
+  }
+}
 function answerRequests(b: Battle, u: Unit, focus?: Contact) {
   const t = u.mind.team,
     now = b.time
@@ -1272,9 +1310,16 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
       distance(u, q.point) > 10 &&
       sight(b.boxes, b.terrain, u, q.point, 1.43, local ? 1.45 : 1.2) &&
       !blockedPoint(b, u, q.point, 1.2)
+    const service = guarding(b, q)
+    const guardPoint = service ? approachTo(q) : undefined
+    if (guardPoint && !local?.visible)
+      open =
+        distance(u, mate) < 18 &&
+        distance(u, q.point) > 10 &&
+        sight(b.boxes, b.terrain, u, guardPoint, 1.43, 1.2)
     // Low behind something, he first has to bring the rifle over it. Nobody
     // hears that he is covering before he is.
-    if (open && !areaLane(b, u, { ...q.point, height: 1.15 })) {
+    if (open && !service && !areaLane(b, u, { ...q.point, height: 1.15 })) {
       const asked = r.checking ?? now
       if (now - asked < 1.8 && now < q.until - 0.6 && !u.pinned && !underFire(b, u) && !u.moving) {
         r.checking = asked
@@ -1400,7 +1445,10 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
     r.result = 'Agreed'
     r.reason = taskName(q.task) + ' support'
     // With no sighting of his own he works from the reported place alone.
-    const lane = local ?? { ...q.point, number: -1 }
+    const lane =
+      guardPoint && !local?.visible
+        ? { ...guardPoint, number: -1 }
+        : (local ?? { ...q.point, number: -1 })
     r.track = lane.number
     const call = transmit(b, u, lane, 'Cover', [mate], q.task)!
     q.response = call.id
@@ -1410,7 +1458,8 @@ function answerRequests(b: Battle, u: Unit, focus?: Contact) {
     t.laneBursts = 0
     if (open && call.fire && !u.target) fireDownLane(b, u, q.point)
     if (b.revision >= 63) speak(b, u, 'covering')
-    if (call.fire) u.advancing = false
+    if (call.fire || service) u.advancing = false
+    if (service && !u.cover) u.path = []
     t.nextOffer = now + 5.4 - experience(u)
     note(b, u, 'Radio', 'Covering ' + last(mate.s), taskName(q.task) + ' request. Hold this sector.')
   }

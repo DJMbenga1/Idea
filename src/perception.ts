@@ -1,3 +1,4 @@
+import { felled, noticeBody } from './aftermath'
 import { roll } from './instinct'
 import { searching } from './momentum'
 import type { Post, WatchReport } from './perimeter'
@@ -41,7 +42,7 @@ import {
 export { experience, reaction, note, type Entry } from './psychology'
 import { altitude, clear, distance, radius, sight, type Box, type Point } from './arena'
 import { eyeHeight, aimHeight, gaze } from './body'
-import { lifelike, weaponFamily, clamp, last } from './model'
+import { lifelike, seasoned, weaponFamily, clamp, last, type Order } from './model'
 import type { Battle, Unit } from './sim'
 
 // Tracks are local observations. Neither a sound nor a teammate's message carries
@@ -68,6 +69,8 @@ export type Contact = Point & {
   recognition: number
   cued: boolean
   lastLost?: number
+  // Where he himself last saw him, whatever anybody has reported since.
+  lostAt?: Point
   // When and how clearly he last had a solid view of a man still in sight.
   solidAt?: number
   solidVisibility?: number
@@ -276,6 +279,52 @@ export function createMind() {
     // Voices calling for help, and where they came from.
     heardDown: new Map<number, Point & { at: number }>(),
     play: undefined as import('./squad').Play | undefined,
+
+    // Everything below belongs to v0.45.0 and stays unset under older rules.
+    // When he goes, once his side is pulling out.
+    leaving: undefined as import('./withdrawal').Leaving | undefined,
+    // The order he is working to, and one on its way to him.
+    standing: undefined as { order: Order; next?: Order; due: number } | undefined,
+    // Quiet moments: where his eyes rest, and when he last looked behind him.
+    idle: undefined as import('./idle').Look | undefined,
+    lastBack: undefined as number | undefined,
+    // Where he last saw each of the others.
+    mates: new Map<number, Point & { at: number }>(),
+    // Not before this does he get up and go.
+    setOff: 0,
+    // Command has passed to him and he does not know it yet.
+    unaware: undefined as { from: number; at: number; pause: number } | undefined,
+    // A corner he cannot see round, just ahead of him.
+    corner: undefined as import('./buildings').Corner | undefined,
+    // He guarded this circle a moment ago.
+    stood: undefined as { center: Point; at: number } | undefined,
+    // The last cue he stopped for.
+    checked: undefined as (Point & { at: number }) | undefined,
+    // Times he has shown himself at one stop without finding anybody.
+    looks: undefined as { at: number; count: number; last: number } | undefined,
+    nextLook: 0,
+    lowAt: -9,
+    metAt: -9,
+    // When he next gets off his knee for a stretch, and when he next sits back.
+    rise: undefined as { from: number; until: number; count: number } | undefined,
+    rest: undefined as { from: number; until: number; count: number } | undefined,
+    // The place a patrol post was given, and news of the next stage.
+    stand: undefined as Point | undefined,
+    word: undefined as { goal: Point; at: number } | undefined,
+    startAt: undefined as { at: number; wave: number; goal: Point } | undefined,
+    element: undefined as number | undefined,
+    yieldAt: undefined as Point | undefined,
+    burstLength: 0,
+    // Enemies on the ground he has already noticed.
+    bodies: new Set<number>(),
+    stareUntil: 0,
+    // The count after a fight.
+    fightAt: 0,
+    countedAt: 0,
+    count: undefined as { at: number; asked: number[]; heard: Set<number> } | undefined,
+    answerAt: 0,
+    answerTo: undefined as number | undefined,
+    missing: undefined as (Point & { id: number; name: string; until: number }) | undefined,
   }
 }
 export const tag = (c: { number: number }) =>
@@ -551,6 +600,7 @@ export function hear(b: Battle, shooter: Unit) {
     const near = path?.quietCost ?? d
     if (!muffled && near < 10)
       u.mind.noiseUntil = Math.max(u.mind.noiseUntil, b.time + 1.6 * (1 - near / 10))
+    if (near < 45) u.mind.fightAt = b.time
     if (u.side === shooter.side || u.mind.contacts.some((c) => c.visible && c.id === shooter.s.id))
       continue
     if (
@@ -647,10 +697,18 @@ export function noticeCasualty(b: Battle, u: Unit, mate: Unit, falling = false) 
       ' m away. Stress increased.',
   )
 }
+// The farther off the thing he describes, the less a report pins down.
+function reportRadius(b: Battle, msg: Message) {
+  const call = msg.call == null ? undefined : b.signals[msg.call]
+  if (!seasoned(b) || !call) return 2.2
+  return Math.max(2.2, Math.min(7, distance(call.origin, msg.point) * 0.13))
+}
 function listen(b: Battle, u: Unit) {
   while (u.message && u.message.at <= b.time) {
     const msg = u.message
-    receive(b, u, msg, () => report(b, u, msg.point, 'Radio', 'Radio from ' + msg.sender, 2.2, msg.seen))
+    receive(b, u, msg, () =>
+      report(b, u, msg.point, 'Radio', 'Radio from ' + msg.sender, reportRadius(b, msg), msg.seen),
+    )
     u.message = u.mind.messages.shift()
   }
   if (b.time < u.mind.nextListen || (u.target && b.revision < 42)) return
@@ -772,6 +830,11 @@ function lose(b: Battle, u: Unit, c: Contact) {
   c.visible = false
   if (b.revision >= 35) c.personalReason = undefined
   c.lastLost = b.time
+  // What he saw himself stays with him well after others have moved the mark.
+  if (seasoned(b)) {
+    c.expires = b.time + retention(u) * 2.2
+    c.lostAt = { x: c.x, y: c.y, lift: c.lift }
+  }
   c.cued = false
   c.lastAim = u.target?.s.id === c.id ? Math.min(0.75, u.aimed) : 0
   stamp(b, c, 'Lost sight', 'Sight', b.time)
@@ -850,12 +913,23 @@ export function observeFall(b: Battle, u: Unit, v: Unit) {
     c.id = undefined
     c.expires =
       b.time +
-      (others ? 0.4 : v.dead && distance(u, v) < 15 ? 0.9 : 1.9) +
+      (others
+        ? 0.4
+        : seasoned(b)
+          ? // Alive or dead looks the same from here.
+            distance(u, v) < 15
+            ? 1.6 + roll(b, u, b.tick)
+            : 2.2 + roll(b, u, b.tick) * 2.2
+          : v.dead && distance(u, v) < 15
+            ? 0.9
+            : 1.9) +
       (u.trait === 'Cautious' ? 0.5 : 0) -
       experience(u) * 0.3
     c.clearedSince = undefined
     m.observedFalls++
+    m.bodies.add(v.s.id)
     confirmKill(b, u, v)
+    felled(b, u, v)
     note(b, u, 'Sight', 'Saw ' + tag(c) + ' fall', 'Keeps the rifle on him a moment longer.')
     rank(b, u)
     return
@@ -1013,12 +1087,32 @@ function falseAlarm(b: Battle, u: Unit) {
   )
 }
 
+// He comes upon a man on the ground and stops on him until he is sure.
+function findBody(b: Battle, u: Unit, v: Unit, old?: Contact) {
+  const c = old ?? makeContact(u, v, 'Sight', b.time, 'Fallen', 0.75, 0.9)
+  Object.assign(c, {
+    x: v.x,
+    y: v.y,
+    lift: v.lift,
+    at: b.time,
+    source: 'Sight',
+    cue: 'Fallen',
+    visible: false,
+  })
+  c.id = undefined
+  c.lastLost = b.time
+  c.lostAt = undefined
+  c.expires = b.time + 0.9 + (u.trait === 'Cautious' ? 0.5 : 0) + 0.9 * roll(b, u, v.s.id + 640)
+  note(b, u, 'Sight', 'Man on the ground', 'Not moving. Checking him before going on.')
+}
+
 export function perceive(b: Battle, u: Unit) {
   listen(b, u)
   falseAlarm(b, u)
   if (b.revision >= 35) observeAllies(b, u, senses(u))
   const m = u.mind,
     now = b.time
+  if (seasoned(b)) for (const a of m.allies) m.mates.set(a.id, { x: a.x, y: a.y, lift: a.lift, at: now })
   let best: Unit | undefined, primary: Contact | undefined
   for (const v of b.units) {
     if (v.side === u.side) {
@@ -1027,6 +1121,7 @@ export function perceive(b: Battle, u: Unit) {
     }
     if (v.reserve) continue
     let c = m.contacts.find((c) => c.id === v.s.id)
+    if (v.down && noticeBody(b, u, v)) findBody(b, u, v, c)
     const identified = !v.down && identify(b, u, v, c)
     if (!identified) {
       if (identified === false) {

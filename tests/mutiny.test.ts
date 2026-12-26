@@ -221,6 +221,7 @@ test('a severe refusal survives order cycling, silence, a saved checkpoint and t
   assert.equal(legacy.mode(legacy.allies[2]), 'Advance')
   b.pending = { order: 'Withdraw', due: b.tick }
   b.transmit()
+  b.tick += 4 * hz
   assert(!resisting(b, cole))
 })
 test('relieving the rejected commander ends the field standoff but leaves a record of it', () => {

@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { lifelike, weaponFamily } from './model'
 import type { combatRole } from './combatRoles'
 import { clear, distance, radius, sight, type Point } from './arena'
@@ -86,7 +87,7 @@ export function yieldToRoute(b: Battle, u: Unit, next: Point) {
     u.stair ||
     b.time - u.lastThreat < 2.3 ||
     b.time - u.woundTime < 4.8 ||
-    b.war?.retreat?.side === u.side
+    leaving(b, u)
   )
     return false
   for (const r of u.mind.team.routes) {

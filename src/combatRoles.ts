@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { weaponFamily, weaponRoles } from './model'
 import { distance, sight, type Point } from './arena'
 import { eyeHeight } from './body'
@@ -31,7 +32,7 @@ export function watchFromRear(b: Battle, u: Unit, mates: Unit[]) {
     u.s.role === 'Mover' ||
     (u.post && (u.lift || distance(u, u.post) < 5)) ||
     u.stair ||
-    b.war?.retreat?.side === u.side ||
+    leaving(b, u) ||
     b.duration - b.time < 20 ||
     b.progress[1 - u.side] >= 2 ||
     b.plan.mission.rescue
@@ -94,7 +95,7 @@ export function suppressing(b: Battle, u: Unit, v: Unit) {
     combatRole(b, u) === 'Gunner' &&
     !u.moving &&
     !u.advancing &&
-    b.war?.retreat?.side !== u.side &&
+    !leaving(b, u) &&
     distance(u, v) >= 10 &&
     (u.mind.team.covering != null || b.time - v.lastShot < 1.5 || v.moving)
   )

@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { distance, type Point } from './arena'
 import { gaze } from './body'
 import { bearing, reaction } from './perception'
@@ -41,7 +42,7 @@ function available(b: Battle, u: Unit) {
     u.burst ||
     m.team.covering != null ||
     m.team.duty != null ||
-    b.war?.retreat?.side === u.side
+    leaving(b, u)
   )
 }
 

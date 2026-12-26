@@ -1,14 +1,16 @@
 import { timedDefense } from './operations'
 import { clear, distance, objective, sight, type Point } from './arena'
-import { lifelike, type Plan } from './model'
+import { lifelike, type Plan, seasoned } from './model'
 import { approachBy } from './deployment'
 import { pacedRoute } from './missionRoute'
+import { followWithdrawal, planWithdrawal } from './withdrawal'
 import type { Battle, Event, Unit } from './sim'
 
 type Side = Unit['side']
 type Zone = 'A' | 'B' | 'C' | 'F'
 export const reliefSize = (count: number) => Math.floor(count / 4)
 export const withdrawalSeconds = 8
+export const orderlySeconds = 12
 
 // A surviving approach belongs to the sector. The recording owns the pre-battle copy.
 export function openingZone(plan: Plan) {
@@ -44,6 +46,9 @@ export class Warfare {
   retreat?: { side: Side; until: number; reason: string; rout?: boolean }
   // A patrol that breaks during an operation leaves, but the work goes on.
   routed = false
+  // When the patrol's reserve sets out, and when its leader first knew of a loss.
+  reliefAt?: number
+  private lossAt?: number
   get closing() {
     return this.retreat?.rout ? undefined : this.retreat
   }
@@ -95,10 +100,16 @@ export class Warfare {
   }
   withdraw(b: Battle, side: Side, reason: string) {
     if (this.closing) return
-    this.retreat = { side, until: Math.min(b.duration, b.time + withdrawalSeconds), reason }
+    // Going in turn takes longer than everybody running at once.
+    const seconds = seasoned(b) ? orderlySeconds : withdrawalSeconds
+    this.retreat = { side, until: Math.min(b.duration, b.time + seconds), reason }
     b.pending = undefined
-    this.fallBack(b, side)
+    this.pullOut(b, side)
     this.mark(b, 'Withdrawal', sideName(b, side) + ' withdrawing · ' + reason, b.commander(side))
+  }
+  private pullOut(b: Battle, side: Side) {
+    if (seasoned(b)) planWithdrawal(b, side)
+    else this.fallBack(b, side)
   }
   private fallBack(b: Battle, side: Side) {
     for (const u of b.units) {
@@ -118,7 +129,7 @@ export class Warfare {
     // A patrol on its way out no longer claims the stop.
     b.progress[1] = 0
     this.retreat = { side: 1, until: b.time + 30, reason, rout: true }
-    this.fallBack(b, 1)
+    this.pullOut(b, 1)
     this.mark(b, 'Withdrawal', sideName(b, 1) + ' breaking off · ' + reason, b.commander(1), 'good')
   }
   // A withdrawal concedes the objective. Keep ballistics, aid and prisoner
@@ -132,6 +143,7 @@ export class Warfare {
     )
       this.command(b, dt)
     if (!this.retreat) return false
+    followWithdrawal(b)
     if (this.retreat.rout) {
       // Those who are still in somebody's sight walk off rather than vanish.
       const late = b.time - this.retreat.until
@@ -185,6 +197,17 @@ export class Warfare {
       if (waiting) {
         // Fresh patrols hold their relief force for the first checkpoint.
         // A returning garrison still follows its known reinforcement schedule.
+        if (seasoned(b) && side && b.plan.operation && !b.plan.mission.front) {
+          // The leader sends for them once he knows he has lost somebody, or
+          // some time after word of a finished stage has come back.
+          const lead = b.commander(1)
+          if (lead && !lead.down && lead.squad.casualties.size + lead.mind.witnessed.size)
+            this.lossAt ??= b.time
+          if (b.time >= (this.reliefAt ?? Infinity))
+            this.deploy(b, side, 'Moving to ' + this.current.zone)
+          else if (this.lossAt != null && b.time >= this.lossAt + 7) this.deploy(b, side, 'Casualty')
+          continue
+        }
         if (side && b.plan.operation && !b.plan.mission.front && !b.leg) continue
         const reason = losses
           ? 'Casualty'

@@ -1,9 +1,11 @@
+import { startLine } from './startline'
+import { leaving } from './withdrawal'
 import { clear, distance, radius, sight, type Point } from './arena'
 import { holdingDrill } from './buildings'
 import { knownDown } from './cooperation'
 import { takingRefuge } from './human'
 import { roll } from './instinct'
-import { lifelike } from './model'
+import { lifelike, seasoned } from './model'
 import { currentContact, type Contact } from './perception'
 import { experience } from './psychology'
 import { inObjective, shortOfTime } from './routeBattle'
@@ -18,7 +20,14 @@ const partnerOf = (b: Battle, u: Unit) =>
 
 // The enemy has just gone out of sight. Stay put and watch the place for a
 // few seconds instead of walking out after him.
-export function lingers(b: Battle, u: Unit, contact: Contact | undefined, hurry: boolean) {
+export function lingers(
+  b: Battle,
+  u: Unit,
+  contact: Contact | undefined,
+  hurry: boolean,
+  // In a hurry, but not so short of time that he cannot take a look first.
+  breath = false,
+) {
   const m = u.mind,
     now = b.time
   if (!lifelike(b)) return false
@@ -26,9 +35,9 @@ export function lingers(b: Battle, u: Unit, contact: Contact | undefined, hurry:
     !contact ||
     contact.visible ||
     contact.cue === 'Fallen' ||
-    hurry ||
+    (hurry && !breath) ||
     m.team.support != null ||
-    b.war?.retreat?.side === u.side ||
+    leaving(b, u) ||
     !u.cover ||
     !m.shelter ||
     m.coverKind === 'clear lane' ||
@@ -43,6 +52,12 @@ export function lingers(b: Battle, u: Unit, contact: Contact | undefined, hurry:
       (b.mode(u) === 'Advance' ? 0.6 : 1) +
     (shotAt ? 3 : 0)
   const settled = now - m.settledAt
+  if (hurry)
+    return (
+      contact.source === 'Sight' &&
+      now - contact.at < 6 &&
+      settled < 2.4 + 1.6 * roll(b, u, m.settledAt * 40 + 1)
+    )
   if (settled >= patience * 1.8) return false
   const sure = contact.source === 'Sight' || shotAt
   return settled < 3 || now - contact.at < patience * (sure ? 1 : 0.55)
@@ -133,10 +148,11 @@ export function spent(b: Battle, u: Unit) {
   }
   if (m.spentSince == null) {
     const pressed = now - u.lastThreat < 6 || m.contacts.length > 0
-    if ((u.fatigue > 80 && pressed) || h.fear > 48 || h.exhaustion > 55) m.spentSince = now
+    if ((u.fatigue > tiredAt(b, u, 80, 56) && pressed) || h.fear > 48 || h.exhaustion > 55)
+      m.spentSince = now
   } else if (
     now - m.spentSince > 4 &&
-    u.fatigue < 62 &&
+    u.fatigue < tiredAt(b, u, 62, 38) &&
     h.fear < Math.max(36, (h.dread ?? 0) + 3) &&
     h.exhaustion < 50
   )
@@ -168,11 +184,15 @@ export function urged(b: Battle, u: Unit) {
   return true
 }
 
+// The effort model was made lighter and these limits were not, so nobody was
+// ever out of breath. Each man has his own limit now.
+export const tiredAt = (b: Battle, u: Unit, old: number, limit: number) =>
+  seasoned(b) ? limit + (u.s.stats.Fitness - 12) : old
 export function winded(b: Battle, u: Unit, busy: boolean) {
   const m = u.mind
   if (m.windedSince == null) {
-    if (u.fatigue > 85) m.windedSince = b.time
-  } else if (u.fatigue < 62) m.windedSince = undefined
+    if (u.fatigue > tiredAt(b, u, 85, 50)) m.windedSince = b.time
+  } else if (u.fatigue < tiredAt(b, u, 62, 32)) m.windedSince = undefined
   return m.windedSince != null && !busy && !u.target
 }
 
@@ -231,9 +251,46 @@ export function kneels(b: Battle, u: Unit) {
     holdingDrill(b, u)
   )
     return false
+  if (seasoned(b)) return onKnee(b, u)
   if ((now + u.s.id * 3.7) % 19 < 2.5 && now - u.lastThreat > 10) return false
   const ahead = m.perimeter?.point ?? { x: u.x + (u.side ? -14 : 14), y: u.y }
   return sight(b.boxes, b.terrain, u, ahead, 1.15, 1.3)
+}
+
+// Each man gets up and sits back in his own time. Two heads up side by side
+// is one too many, so he waits for the other to come down.
+function onKnee(b: Battle, u: Unit) {
+  const m = u.mind,
+    now = b.time
+  const quiet = now - u.lastThreat > 10
+  if (!m.rise || now > m.rise.until) {
+    const count = (m.rise?.count ?? 0) + 1
+    const from = now + 9 + 26 * roll(b, u, 5000 + count)
+    m.rise = { from, until: from + 1.6 + 5 * roll(b, u, 6000 + count), count }
+  }
+  if (now >= m.rise.from && quiet) {
+    const other = b.units.some(
+      (v) =>
+        v !== u &&
+        v.side === u.side &&
+        !v.down &&
+        !v.moving &&
+        v.stance === 'Standing' &&
+        distance(u, v) < 10 &&
+        m.allies.some((a) => a.id === v.s.id),
+    )
+    if (u.stance === 'Standing' || !other) return false
+  }
+  const ahead = m.perimeter?.point ?? { x: u.x + (u.side ? -14 : 14), y: u.y }
+  if (sight(b.boxes, b.terrain, u, ahead, 1.15, 1.3)) return true
+  if (m.perimeter || m.overwatch) return false
+  // From down there he sees nothing. He still does not stand for ever.
+  if (!m.rest || now > m.rest.until) {
+    const count = (m.rest?.count ?? 0) + 1
+    const from = now + (u.stance === 'Standing' ? 10 : 4) + 22 * roll(b, u, 8000 + count)
+    m.rest = { from, until: from + 6 + 12 * roll(b, u, 9000 + count), count }
+  }
+  return now >= m.rest.from && quiet
 }
 
 export const gravity = (u: Unit) =>
@@ -280,6 +337,8 @@ export function alone(b: Battle, u: Unit) {
 export function gathering(b: Battle, u: Unit, quiet: boolean) {
   const m = u.mind,
     now = b.time
+  const line = quiet ? startLine(b, u) : undefined
+  if (line) return { kind: 'Wait for the others' as const, mate: line, point: undefined }
   if (
     !lifelike(b) ||
     !quiet ||
@@ -297,7 +356,8 @@ export function gathering(b: Battle, u: Unit, quiet: boolean) {
     (b.war && b.war.phases.length > 1) ||
     u.post ||
     u.lift ||
-    m.gathered > 20
+    m.gathered > 20 ||
+    m.stand
   )
     return
   let mate: Unit | undefined,
@@ -305,13 +365,17 @@ export function gathering(b: Battle, u: Unit, quiet: boolean) {
   for (const v of b.units) {
     if (v === u || v.side !== u.side || v.reserve || v.convoyIndex != null || knownDown(u, v.s.id))
       continue
+    // Nobody waits for a man who was told to stay where he is.
+    if (seasoned(b) && (v.mind.stand || (v.mind.errand && v.mind.errand.kind !== 'Flank'))) continue
     const d = distance(u, v)
     if (d < gap) {
       gap = d
       mate = v
     }
   }
-  if (!mate || gap < 14 || gap > 60) return
+  // Once he has set out after the others he goes until he is with them.
+  const after = seasoned(b) && u.mind.options[0]?.title === 'Close up'
+  if (!mate || gap < (after ? 9 : 14) || gap > 60) return
   const range = distance(u, b.center)
   if (range > distance(mate, b.center)) {
     if (!m.rejoin || distance(m.rejoin, mate) > 4) {
@@ -343,7 +407,7 @@ export function searches(b: Battle, u: Unit, quiet: boolean) {
     u.stair ||
     b.war!.closing ||
     b.mode(u) === 'Hold' ||
-    u.fatigue > 85 ||
+    u.fatigue > tiredAt(b, u, 85, 62) ||
     now - u.lastThreat < 6 ||
     now - since < 10 + 6 * roll(b, u, since * 20) ||
     !inObjective(b, u) ||

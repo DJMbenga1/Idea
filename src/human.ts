@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { fieldNerve } from './identity'
 import { nerveCost, casualtyRecall } from './outlook'
 import { strength } from './impressions'
@@ -5,7 +6,7 @@ import { rememberDuring, affinity } from './social'
 import { edge } from './attributes'
 import { speak } from './voice'
 import { distance } from './arena'
-import { clamp, last, lifelike, random } from './model'
+import { clamp, last, lifelike, random, seasoned } from './model'
 import { alone, gravity } from './habits'
 import { roll } from './instinct'
 import { cancelAid, changeStance } from './care'
@@ -31,6 +32,8 @@ export interface Human {
   nextRally?: number
   steadied?: { by: string; episode: number; at: number; saved: number }
   confirmed?: number
+  // Enemies he saw go down to his own rifle, dead or not.
+  felled?: number
   momentum?: { until: number; reckless: boolean; detail: string }
   shock: number
   fear: number
@@ -175,7 +178,12 @@ export function recover(b: Battle, u: Unit, dt: number) {
     r &&
     (r.until <= b.time ||
       (r.kind === 'Wants to help' &&
-        !b.units.some((v) => v.side === u.side && v.s.id === r.mate && !v.dead && v.bleeding > 0.05)))
+        !b.units.some(
+          (v) =>
+            v.side === u.side &&
+            v.s.id === r.mate &&
+            (v.dead ? !sureOfDeath(b, u, v) : v.bleeding > 0.05),
+        )))
   )
     h.response = undefined
 }
@@ -284,10 +292,22 @@ export function reactToSquad(b: Battle, u: Unit, mate: Unit, event: 'Loss' | 'Pa
   u.nextThink = Math.min(u.nextThink, b.time)
 }
 
+// Nobody is told who is dead. Somebody has to kneel down and look, unless the
+// wound leaves no doubt or he has been lying there far too long.
+export function sureOfDeath(b: Battle, u: Unit, mate: Unit) {
+  if (!mate.dead) return false
+  if (!seasoned(b)) return true
+  const d = distance(u, mate),
+    word = mate.pronounced
+  if (word && (word.by === u.s.id || (b.time > word.at + 0.4 && d < 24))) return true
+  if (b.time - Math.max(mate.fell, mate.deathAt ?? 0) > 30) return true
+  return d < 9 && mate.wounds.some((w) => w.severed || (w.part === 'head' && w.severity > 0.7))
+}
 // A witnessed death is distinct from seeing a friend fall unconscious.
 // Handle delayed blood loss once, even if the initial fall was already seen.
 export function recognizeLoss(b: Battle, u: Unit, mate: Unit) {
   if (b.revision < 38 || !mate.dead || u.down || u.reserve || u.side !== mate.side || u === mate) return
+  if (!sureOfDeath(b, u, mate)) return
   const lost = (u.human.losses ??= [])
   if (lost.includes(mate.s.id)) return
   lost.push(mate.s.id)
@@ -299,14 +319,7 @@ export function recognizeLoss(b: Battle, u: Unit, mate: Unit) {
   speak(b, u, 'loss')
   const detail = 'Saw ' + last(mate.s) + ' die. Bond ' + Math.round(attachment) + '%. '
   note(b, u, 'Judgment', 'Lost a friend', detail)
-  if (
-    takingRefuge(u) ||
-    u.panickedUntil > b.time ||
-    u.drag ||
-    u.stair ||
-    b.war?.retreat?.side === u.side
-  )
-    return
+  if (takingRefuge(u) || u.panickedUntil > b.time || u.drag || u.stair || leaving(b, u)) return
   u.human.momentum = undefined
   const roll = impulse(b, u, mate.s.id)
   const flee = 0.025 + (u.trait === 'Cautious' ? 0.035 : 0) + Math.max(0, 55 - u.s.morale) * 0.001
@@ -384,13 +397,13 @@ export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
     u.human.fear = clamp(u.human.fear + fear)
     rememberDuring(b, u, loss, 'Seeing ' + last(mate.s) + ' fall brought it back. Fear +' + fear + '.')
   }
-  if (b.revision >= 38 && mate.dead) {
+  if (b.revision >= 38 && sureOfDeath(b, u, mate)) {
     if (seen) recognizeLoss(b, u, mate)
     return
   }
   if (takingRefuge(u) || u.human.response?.kind === 'Reckless attack') return
   if (attachment < 50 || u.panickedUntil > b.time || u.human.surrendered) return
-  if (mate.dead) speak(b, u, 'loss')
+  if (mate.dead && !seasoned(b)) speak(b, u, 'loss')
   const detail = (seen ? 'Saw ' : 'Heard ') + last(mate.s) + ' go down. Bond ' + attachment + '%. '
   const veteran = experience(u)
   const steady =
@@ -403,8 +416,7 @@ export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
   } else if (
     (u.trait !== 'Assertive' || (u.social?.values.Empathy ?? 0) >= 70) &&
     u.kit &&
-    !mate.dead &&
-    mate.bleeding > 0.05 &&
+    (mate.dead ? seasoned(b) : mate.bleeding > 0.05) &&
     !u.aid &&
     (u.trait === 'Protective' || steady + ((u.social?.values.Empathy ?? 50) - 50) * 0.14 >= 15)
   ) {
@@ -426,7 +438,7 @@ export function witness(b: Battle, u: Unit, mate: Unit, seen: boolean) {
 // or make a stand. He changes his mind only when he finds the others again.
 function lastStanding(b: Battle, u: Unit) {
   const m = u.mind
-  if (u.down || u.reserve || u.convoyIndex != null || b.war?.retreat?.side === u.side) return
+  if (u.down || u.reserve || u.convoyIndex != null || leaving(b, u)) return
   const left = alone(b, u)
   if (m.alone && m.companyAt > m.aloneAt) {
     m.alone = undefined
@@ -487,7 +499,7 @@ export function checkNerve(b: Battle, u: Unit) {
     !u.drag &&
     !u.stair &&
     u.convoyIndex == null &&
-    b.war?.retreat?.side !== u.side &&
+    !leaving(b, u) &&
     (u.target || b.time - u.lastThreat < 3 || u.human.fear >= 38) &&
     pressure(u) >= 32 &&
     margin >= -8 - (45 - u.s.morale) * 0.55

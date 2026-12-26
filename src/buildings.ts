@@ -1,3 +1,7 @@
+import { shortOfTime } from './routeBattle'
+import { seasoned } from './model'
+import { leaving } from './withdrawal'
+import { fleeing, roll, running } from './instinct'
 import { combatRole } from './combatRoles'
 import { startDoor } from './doorMotion'
 import {
@@ -197,7 +201,14 @@ function houseAt(b: Battle, p: Point) {
 }
 
 function enteringHouse(b: Battle, u: Unit, q: Point) {
-  const dest = houseAt(b, q) ?? houseAt(b, u.goal)
+  // Look a step and a half ahead, not one tick.
+  const next = seasoned(b) ? u.path[0] : undefined
+  let ahead: Point | undefined
+  if (next) {
+    const t = Math.min(1, 1.6 / Math.max(0.01, distance(u, next)))
+    ahead = { x: u.x + (next.x - u.x) * t, y: u.y + (next.y - u.y) * t }
+  }
+  const dest = houseAt(b, q) ?? (ahead && houseAt(b, ahead)) ?? houseAt(b, u.goal)
   return !!dest && !inside(dest, u, -0.15)
 }
 
@@ -239,6 +250,59 @@ export function holdingDrill(b: Battle, u: Unit) {
   if (u.mind.cornerCheck && b.time < u.mind.cornerCheck.until) return true
   if (u.mind.roomCheck && b.time < u.mind.roomCheck.until) return true
   return false
+}
+
+export type Corner = Point & { at: number; look: Point; hot: boolean; looked: boolean }
+
+// Slow down before a corner that hides the next stretch, turn the head into it
+// first, and stop for a look if somebody may be there. One look per corner.
+export function blindCorner(b: Battle, u: Unit): Corner | undefined {
+  const m = u.mind,
+    at = u.path[0],
+    next = u.path[1]
+  if (!seasoned(b) || !at || !next || at.lift || next.lift || u.lift || u.stair) return
+  if (u.drag || u.aid || m.rush || m.hustle || m.team.support != null || m.play?.intent === 'Break')
+    return
+  const d = distance(u, at)
+  if (d > 2.2 || b.time - u.lastThreat < 2) return
+  if (running(b, u) || fleeing(b, u) || leaving(b, u) || shortOfTime(b, u)) return
+  const old = m.corner
+  if (old && distance(old, at) < 1 && b.time - old.at < 12) return old
+  const toward = Math.atan2(at.y - u.y, at.x - u.x),
+    beyond = Math.atan2(next.y - at.y, next.x - at.x),
+    leg = distance(at, next)
+  if (d < 0.5 || leg < 2.5 || Math.cos(beyond - toward) > 0.82) return
+  const reach = Math.min(8, leg)
+  const look = { x: at.x + Math.cos(beyond) * reach, y: at.y + Math.sin(beyond) * reach }
+  if (sight(b.boxes, b.terrain, u, look, 1.6, 1.2)) return
+  // Somebody he can see is already round it.
+  const cleared = m.allies.some(
+    (v) =>
+      distance(v, look) < reach + 1 &&
+      distance(v, at) < 9 &&
+      sight(b.boxes, b.terrain, v, look, 1.5, 1.2),
+  )
+  if (cleared) return
+  const hot =
+    m.contacts.some((c) => c.cue !== 'Fallen' && b.time - c.at < 20) || b.time - u.lastThreat < 20
+  if (!hot && distance(u, b.center) > 40) return
+  return (m.corner = { x: at.x, y: at.y, at: b.time, look, hot, looked: false })
+}
+export function lookRound(b: Battle, u: Unit) {
+  const c = u.mind.corner
+  if (!c || c.looked || distance(u, c) > 0.35) return false
+  c.looked = true
+  if (!c.hot) return false
+  const base = u.trait === 'Cautious' ? 0.85 : u.trait === 'Assertive' ? 0.3 : 0.55
+  u.mind.cornerCheck = {
+    ...c.look,
+    until: b.time + base * (0.7 + 0.7 * roll(b, u, c.at * 40 + 11)),
+    reason: 'Look round the corner before going on.',
+  }
+  u.nextThink = Math.min(u.nextThink, b.time)
+  u.velocity.x = u.velocity.y = 0
+  u.moving = false
+  return true
 }
 
 export function considerCorner(b: Battle, u: Unit, q: Point) {

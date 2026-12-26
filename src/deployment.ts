@@ -1,6 +1,6 @@
 import { clear, distance, elevation, sight, type Point } from './arena'
 import { inWater } from './battlefield'
-import { random, type Plan, type Route } from './model'
+import { random, type Plan, type Route, seasoned } from './model'
 import type { Battle } from './sim'
 import { likes, startingPost } from './patrolTactics'
 import { heldStop, patrolStance } from './stance'
@@ -235,7 +235,10 @@ function patrolPositions(b: Battle, men: Battle['units']) {
 export function approachBy(b: Battle, side: 0 | 1, waiting: Battle['units']) {
   const rivals = b.units.filter((u) => u.side !== side && !u.down && !u.reserve)
   // Start from the direction the force came from, then try the flanks.
-  const home = side ? 0 : Math.PI
+  // A patrol's reserve goes round the side where its leader has met nobody.
+  const boss = seasoned(b) && side ? b.commander(1) : undefined
+  const met = boss && !boss.down ? boss.mind.contacts.find((c) => b.time - c.at < 20) : undefined
+  const home = side ? (met ? (met.y > b.center.y ? -0.7 : 0.7) : 0) : Math.PI
   const placed: Point[] = []
   const free = (p: Point, gap: number) =>
     b.bounds.contains(p, 4) &&
@@ -249,6 +252,8 @@ export function approachBy(b: Battle, side: 0 | 1, waiting: Battle['units']) {
   search: for (const far of [46, 54, 40, 64])
     for (let i = 0; i < 9; i++) {
       const angle = home + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 0.35
+      // Never from behind the squad.
+      if (met && Math.cos(angle) < 0.15) continue
       const p = { x: b.center.x + Math.cos(angle) * far, y: b.center.y + Math.sin(angle) * far }
       if (!free(p, 0) || !b.paths.find(p, b.center).length) continue
       entry = p

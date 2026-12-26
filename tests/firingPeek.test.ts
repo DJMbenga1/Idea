@@ -32,7 +32,8 @@ for (const corner of [false, true])
       assert.equal(!!peek.edge, corner)
       let during = 0
       // He runs across now. Once he has arrived the guard may move on too.
-      while (b.time < 10.5) {
+      const isDown = () => peek.back && distance(home, g) < 0.2 && g.stance !== 'Standing'
+      while (b.time < 12 && !isDown()) {
         tick()
         assert.equal(g.cover, home)
         if (g.lastShot !== b.time) continue
@@ -59,8 +60,9 @@ for (const corner of [false, true])
       const relief = b.signals.find((c) => c.returnedFor === call.id)
       if (relief) assert.equal(relief.from, mover.s.id)
       else assert.equal(mover.mind.team.returnTo?.call, call.id)
-      assert(peek.back && distance(home, g) < 0.2)
-      assert.equal(g.stance, 'Prone')
+      // The wall hides him on one knee, so he has no need to lie down.
+      assert(isDown())
+      assert.equal(g.stance, 'Crouching')
     })
   }
 
@@ -74,7 +76,7 @@ test('a shot at the corner aborts the peek and brings the guard back behind the 
   for (let i = 0; i < hz; i++) tick()
   assert.equal(g.shots, 0)
   assert(distance(home, g) < 0.2)
-  assert.equal(g.stance, 'Prone')
+  assert.equal(g.stance, 'Crouching')
   assert.equal(g.cover, home)
   assert(!b.signals.some((c) => c.kind === 'Cover'))
 })

@@ -1,4 +1,4 @@
-import { clamp } from './model'
+import { clamp, seasoned } from './model'
 import { distance, storey, type Point } from './arena'
 import type { Contact, Source } from './perception'
 import type { Battle, Unit } from './sim'
@@ -95,6 +95,15 @@ export function corroborate(
     c.visible ||
     at < c.at ||
     c.trail.some((e) => e.source === source && e.label === cue && at - e.observed < 0.8)
+  )
+    return false
+  // Nobody argues him out of what he saw himself a moment ago.
+  if (
+    seasoned(b) &&
+    source === 'Radio' &&
+    c.source === 'Sight' &&
+    c.lastLost != null &&
+    at - c.lastLost < 10
   )
     return false
   const age = at - c.at

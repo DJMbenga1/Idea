@@ -1,3 +1,4 @@
+import { leaving } from './withdrawal'
 import { clear, distance, sight, type Point } from './arena'
 import { suppressing } from './combatRoles'
 import { impairment } from './care'
@@ -43,7 +44,7 @@ export function aggression(b: Battle, u: Unit) {
     u.panickedUntil > b.time ||
     u.bleeding > 0.28 ||
     b.time - u.woundTime < 2 ||
-    b.war?.retreat?.side === u.side ||
+    leaving(b, u) ||
     takingRefuge(u)
   )
     return 0
@@ -201,7 +202,7 @@ export function seekSafety(b: Battle, u: Unit, topOff = false) {
     u.drag ||
     u.stair ||
     u.panickedUntil > now ||
-    b.war?.retreat?.side === u.side
+    leaving(b, u)
   ) {
     if (m.refuge && !m.shelter) {
       u.cover = undefined
