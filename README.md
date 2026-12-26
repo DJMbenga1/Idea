@@ -43,6 +43,22 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 [Campaign progression audit and balance notes](PROGRESSION.md)
 
+## Combat v0.44.0 · Measured risk
+
+**Risk means risk.** The risk printed on a contract now decides how dangerous its patrol is to your squad, as well as how many men it has.
+
+| Risk | The patrol | Contracts that cost a soldier, v0.43.0 → v0.44.0 |
+| --- | --- | --- |
+| Low | Slow to aim, poor shots, no fragmentation grenades | 24% → 2% |
+| Moderate | Better shots with the usual kit | 47% → 18% |
+| High | The best shots, in numbers | 67% → 44% |
+
+**Your soldiers are harder to kill.** A bullet or blast does a company soldier about a third less harm than the same hit does an enemy. Once down he bleeds at 40% of the usual rate, so there is time to reach him. One rifle hit now rarely takes off an arm or a leg. A teammate who shoots him on purpose is as deadly as ever.
+
+**No hidden crowds.** A rival office that is far behind can add one rifle to a low-risk patrol. It used to add two, which doubled some of them.
+
+The figures count anyone killed, crippled or captured, from two to four soldiers on Low risk, four or six on Moderate and six on High, with nobody giving orders. Run `npm run risk` to repeat them, or `npm run risk -- 12 20 0.43.0` for the earlier rules. Contracts already under way and old replays keep their own rules. Both Playground squads still fight on equal terms.
+
 ## Combat v0.43.0 · Specialists
 
 **Weapons.** Every class of soldier has three more weapons. They use the class’s own magazines. The American, Soviet and surplus dealers stock them, and Orna Supply sells two of the new grenades.

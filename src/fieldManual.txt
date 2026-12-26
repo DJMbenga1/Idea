@@ -496,6 +496,13 @@ Higher company ranks open wider fronts.
 
 # Enemy patrols
 
+The printed risk is the risk to your squad. Low-risk patrols are small, slow to aim, poor shots and carry no
+fragmentation grenades. Moderate patrols shoot better and carry the usual kit. High-risk patrols aim best and
+come in numbers. Losses on Low risk are rare, but a soldier left untreated can still die.
+
+Your soldiers are harder to kill than the men they fight. The same hit wounds them less, and they bleed more
+slowly once they are down. Reach them in time and most of them live.
+
 On Moderate and High risk, a patrol of six or more covers all six roles, counting reserves. Patrols of four
 or five bring demolition when attacking you and a medic when defending. Five on High risk bring both. A
 matching shortwave watch confirms the numbers.

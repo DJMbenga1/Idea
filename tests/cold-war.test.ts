@@ -158,7 +158,8 @@ test('sustained support mobilizes both rival networks and a switch reverses the 
         assert.ok(resistance(m, balance).resistance! > (resistance(m, previous).resistance ?? 0))
       }
     }
-    for (const m of patrols) assert.equal(resistance(m, balance).count, m.count + 2)
+    // A routine patrol gains one rifle at most, so its printed risk stays true.
+    for (const m of patrols) assert.equal(resistance(m, balance).count, m.count + (m.level ? 2 : 1))
     const next = list.find((m) => m.client === rivals[0])!
     const before = balance[client]
     creditJob(balance, next, next.pay, 0)
@@ -172,7 +173,8 @@ test('reinforcements and training are frozen in the signed patrol and replay', (
   const base = offers(c)[0]
   c.management.influence = { USA: 0.85, USSR: 0.05, Drevnik: 0.1 }
   const job = offers(c)[0]
-  assert.equal(job.count, base.count + 2)
+  assert.equal(job.level, 0)
+  assert.equal(job.count, base.count + 1)
   assert.equal(job.pay, base.pay)
   const plan: Plan = { team: c.team, mission: job, route: 'Center', start: 'Advance', reserve: 0 }
   const old = new Battle({ ...plan, mission: base })

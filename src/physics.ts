@@ -2,6 +2,7 @@ import { helmetBlock, plateBonus, spec } from './logistics'
 import { shotPenetration } from './ordnance'
 import { recordInjury, injuryEffect } from './trauma'
 import { recordFlyby } from './experience'
+import { harm } from './risk'
 import { changingAction, beginFall } from './animation'
 import { criticalBlood } from './triage'
 import { speak } from './voice'
@@ -205,8 +206,11 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     const carried = b.revision >= 8 ? (hit.tissue?.track?.remainder ?? 0) : 0
     record(b, r, owner + ' · ' + region + coverage, carried ? 'Through' : 'Hit', carried)
   }
+  // Nothing about him helps against a teammate who means to kill him.
+  const betrayed = r.intended === u && r.shot.deliberate === u.s.id
   const factor =
-    part === 'head'
+    (betrayed ? 1 : harm(u)) *
+    (part === 'head'
       ? 1.55
       : part === 'torso'
         ? 1.04
@@ -214,7 +218,7 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
           ? 0.85
           : part === 'arm'
             ? 0.42
-            : 0.54
+            : 0.54)
   // A perforated plate still transfers some of the absorbed energy as blunt
   // trauma. Only the penetrating component causes bleeding.
   // A shallow edge clip transfers less trauma than a strike through the
@@ -280,7 +284,9 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     : limb &&
       !missing(u, limb) &&
       !graze &&
-      (legacySever || (deposited > 0.73 && (joint || shattered || u.injuries.includes(limb))))
+      // A single hit on a joint seldom costs a company soldier the limb.
+      (legacySever ||
+        (deposited > 0.73 && (u.injuries.includes(limb) || (!u.hardy && (joint || shattered)))))
   const absorbed = incident - penetrating
   const burn = b.battlefieldTrauma && plate && absorbed >= 0.32 ? Math.min(1, absorbed) : 0
   if (burn) u.pain = clamp(u.pain + burn * 19)
@@ -348,6 +354,8 @@ export function wound(b: Battle, u: Unit, r: Round, hit: Strike | BodyStrike) {
     (sever && !(b.revision >= lastingRevision && keepsArmFight(limb, u.conscious, u.trauma))) ||
     (b.battlefieldTrauma && injuryEffect(injury) === 'Open skull') ||
     u.conscious <= 12 ||
+    // Hardy or not, nobody fights on after a square hit to the head.
+    (u.hardy && part === 'head' && amount >= 0.5) ||
     u.trauma >= 1.05
   )
     casualty(b, u, killed, detail)

@@ -75,7 +75,9 @@ export function resistance(m: Mission, balance: Balance): Mission {
   if (!side) return m
   const gap = Math.max(...factions.map((f) => balance[f])) - balance[side]
   if (gap <= 0) return m
-  const extra = gap >= 0.6 ? 2 : gap >= 0.3 ? 1 : 0
+  const wave = gap >= 0.6 ? 2 : gap >= 0.3 ? 1 : 0
+  // Two more rifles would double a routine patrol and make its printed risk a lie.
+  const extra = m.level ? wave : Math.min(1, wave)
   // Final operations are already reduced by every friendly district.
   const cap = Math.max(m.count, m.finale ? finalCap : patrolCap)
   return { ...m, resistance: gap, count: Math.min(cap, m.count + extra) }

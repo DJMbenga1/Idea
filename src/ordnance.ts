@@ -1,3 +1,4 @@
+import { harm } from './risk'
 import { roll } from './instinct'
 import { alarm } from './human'
 import { experience, note } from './psychology'
@@ -628,6 +629,7 @@ function blastWound(
   at?: Point,
   fragments = true,
 ) {
+  severity *= harm(u)
   const modern = b.revision >= blastRevision && !burn && !!at
   const dist = at ? distance(u, at) : 99
   const part = severity > 0.85 ? 'torso' : severity > 0.45 ? 'abdomen' : 'leg'
