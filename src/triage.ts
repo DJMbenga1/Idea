@@ -1,4 +1,5 @@
 import { loyalty } from './resolve'
+import { bleedShare } from './risk'
 import { timecode, last } from './model'
 import { distance } from './arena'
 import type { Battle, Unit } from './sim'
@@ -26,7 +27,9 @@ export function needsAid(p: Unit) {
 
 // At rest and without compression. Deliberately a projection, not a future event.
 export function untreatedSeconds(p: Unit) {
-  return needsAid(p) ? Math.max(0, p.blood - criticalBlood) / Math.max(0.05, p.bleeding) : Infinity
+  return needsAid(p)
+    ? Math.max(0, p.blood - criticalBlood) / Math.max(0.05, p.bleeding * bleedShare(p))
+    : Infinity
 }
 
 export function urgency(p: Unit) {

@@ -2,6 +2,7 @@ import type { Contact } from './perception'
 import { leaving } from './withdrawal'
 import { fieldAid } from './identity'
 import { alone } from './habits'
+import { bleedShare } from './risk'
 import { bond, takingRefuge, recognizeLoss, sureOfDeath } from './human'
 import { coverAt } from './cover'
 import { smokeBetween } from './ordnance'
@@ -85,7 +86,7 @@ export function injuryName(w: Wound) {
   return w.blunt ? 'Vest impact' : w.organs?.length ? w.organs.join(' + ') : (w.limb ?? w.part)
 }
 export const bloodLossRate = (u: Unit) =>
-  u.dead ? 0 : u.bleeding * (u.moving ? 1.23 : 1) * (u.compression ? 0.35 : 1)
+  u.dead ? 0 : u.bleeding * (u.moving ? 1.23 : 1) * (u.compression ? 0.35 : 1) * bleedShare(u)
 export function condition(u: Unit) {
   if (u.dead) return 'Killed'
   if (u.evacuatedAt != null) return 'Evacuated'

@@ -43,6 +43,22 @@ Read field letters after deployments one and three. In **Personnel → Profile �
 
 [Campaign progression audit and balance notes](PROGRESSION.md)
 
+## Combat v0.46.0 · Measured risk
+
+**Risk means risk.** The risk printed on a contract now decides how dangerous its patrol is to your squad, as well as how many men it has.
+
+| Risk | The patrol | Contracts that cost a soldier, v0.43.0 → v0.46.0 |
+| --- | --- | --- |
+| Low | Slow to aim, poor shots, no fragmentation grenades | 23% → 4% |
+| Moderate | Better shots with the usual kit | 47% → 26% |
+| High | The best shots, in numbers | 86% → 36% |
+
+**Your soldiers are harder to kill.** A bullet or blast does a company soldier about a third less harm than the same hit does an enemy. Once down he bleeds at 40% of the usual rate, so there is time to reach him. One rifle hit now rarely takes off an arm or a leg. A teammate who shoots him on purpose is as deadly as ever.
+
+**No hidden crowds.** A rival office that is far behind can add one rifle to a low-risk patrol. It used to add two, which doubled some of them.
+
+The figures count anyone killed, crippled or captured, from two to four soldiers on Low risk, four or six on Moderate and six on High, with nobody giving orders. They come from 48 fights on Low risk, 34 on Moderate and 36 on High. Run `npm run risk -- 12 20 0.46.0 01` to repeat the first two and `npm run risk -- 40 20 0.46.0 2` for High, or put `0.43.0` in place of `0.46.0` for the earlier rules. Contracts already under way and old replays keep their own rules. Both Playground squads still fight on equal terms.
+
 ## Combat v0.45.0 · What a man knows
 
 Soldiers on both sides used to share more than they should. An order changed every man on the same tick, a dead friend was known to be dead from across the field, and a patrol knew at once that you had finished a stage. From v0.45.0 a man acts on what he has seen, heard or been told, and in his own time.

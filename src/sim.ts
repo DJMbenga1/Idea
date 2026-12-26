@@ -1,3 +1,4 @@
+import { applyRisk } from './risk'
 import { closeIn, pause, pauseCap, rounds } from './cadence'
 import { setOff, waitsToGo } from './idle'
 import { answerCount } from './aftermath'
@@ -356,6 +357,10 @@ export interface Unit extends Point, Feed {
   attacker?: Unit
   blood: number
   bleeding: number
+  // Set by the risk of the contract. Absent under rules before v0.46.0.
+  hardy?: boolean
+  scatter?: number
+  aimDelay?: number
   conscious: number
   helmet: number
   armor: Armor
@@ -923,6 +928,7 @@ export class Battle {
       u.advancing = this.mode(u) === 'Advance'
       u.cool = this.rng() * 0.2
     }
+    applyRisk(this)
     // A patrol lying in wait stays where it chose to stand.
     if (lying(patrolStance(plan))) for (const u of this.units) if (u.side) u.goal = { x: u.x, y: u.y }
     if (plan.field) assignErrands(this)
@@ -1646,7 +1652,8 @@ export class Battle {
         (1 - u.balance) * 0.28 +
         (gun.weight - 3) * 0.04 +
         (u.moving ? 0.14 : 0) +
-        (u.trait === 'Methodical' ? 0.09 : u.trait === 'Assertive' ? -0.06 : 0),
+        (u.trait === 'Methodical' ? 0.09 : u.trait === 'Assertive' ? -0.06 : 0) +
+        (u.aimDelay ?? 0),
       0.37,
       3.1,
     ))
@@ -1775,6 +1782,7 @@ export class Battle {
     if (!pistol && weapons[u.s.gun].burst === 1 && range >= 18) witnessed(u, 'Fire discipline')
     const error =
       discipline *
+      (u.scatter ?? 1) *
       (0.04 - u.s.stats.Marksmanship * 0.00145) *
       gun.spread *
       (1 - (u.s.equipment?.weaponTuning?.spread ?? 0) / 100) *
